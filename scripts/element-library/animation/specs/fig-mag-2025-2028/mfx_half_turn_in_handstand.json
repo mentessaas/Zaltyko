@@ -9,7 +9,7 @@
     "joint": "han",
     "at": [
      170,
-     260
+     264
     ],
     "keys": [
      {
@@ -25,120 +25,12 @@
         180
        ],
        "leg_n": [
-        232,
-        232
-       ],
-       "leg_f": [
-        128,
-        128
-       ],
-       "head": 0,
-       "facing": 1,
-       "front": true,
-       "yaw": 0,
-       "yawPivot": "han"
-      }
-     },
-     {
-      "dt": 0.5,
-      "pose": {
-       "torso": 180,
-       "arm_n": [
-        180,
-        180
-       ],
-       "arm_f": [
-        180,
-        180
-       ],
-       "leg_n": [
-        232,
-        232
-       ],
-       "leg_f": [
-        128,
-        128
-       ],
-       "head": 0,
-       "facing": 1,
-       "front": true,
-       "yaw": 0,
-       "yawPivot": "han"
-      }
-     },
-     {
-      "dt": 0.6,
-      "pose": {
-       "torso": 180,
-       "arm_n": [
-        180,
-        180
-       ],
-       "arm_f": [
-        180,
-        180
-       ],
-       "leg_n": [
-        268,
-        268
-       ],
-       "leg_f": [
-        92,
-        92
-       ],
-       "head": 0,
-       "facing": 1,
-       "front": true,
-       "yaw": 0,
-       "yawPivot": "han"
-      }
-     },
-     {
-      "dt": 0.6,
-      "pose": {
-       "torso": 180,
-       "arm_n": [
-        180,
-        180
-       ],
-       "arm_f": [
-        180,
-        180
-       ],
-       "leg_n": [
-        325,
-        325
-       ],
-       "leg_f": [
-        35,
-        35
-       ],
-       "head": 0,
-       "facing": 1,
-       "front": true,
-       "yaw": 0,
-       "yawPivot": "han"
-      }
-     },
-     {
-      "dt": 0.45,
-      "pose": {
-       "torso": 180,
-       "arm_n": [
-        180,
-        180
-       ],
-       "arm_f": [
-        180,
-        180
-       ],
-       "leg_n": [
         360,
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
@@ -164,8 +56,47 @@
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
+       ],
+       "head": 0,
+       "facing": 1,
+       "front": true,
+       "yaw": 0,
+       "yawPivot": "han"
+      }
+     }
+    ],
+    "view": "front"
+   }
+  },
+  {
+   "contact": {
+    "joint": "han",
+    "at": [
+     170,
+     264
+    ],
+    "keys": [
+     {
+      "dt": 0,
+      "pose": {
+       "torso": 180,
+       "arm_n": [
+        180,
+        180
+       ],
+       "arm_f": [
+        180,
+        180
+       ],
+       "leg_n": [
+        360,
+        360
+       ],
+       "leg_f": [
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
@@ -175,7 +106,7 @@
       }
      },
      {
-      "dt": 0.4,
+      "dt": 0.3,
       "pose": {
        "torso": 180,
        "arm_n": [
@@ -183,26 +114,26 @@
         180
        ],
        "arm_f": [
-        196,
-        166
+        180,
+        180
        ],
        "leg_n": [
         360,
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
-       "front": true,
+       "front": false,
        "yaw": -45.0,
        "yawPivot": "han"
       }
      },
      {
-      "dt": 0.4,
+      "dt": 0.32,
       "pose": {
        "torso": 180,
        "arm_n": [
@@ -218,18 +149,18 @@
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
-       "front": true,
+       "front": false,
        "yaw": -90.0,
        "yawPivot": "han"
       }
      },
      {
-      "dt": 0.033,
+      "dt": 0.32,
       "pose": {
        "torso": 180,
        "arm_n": [
@@ -245,69 +176,32 @@
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
-       "yaw": 0,
+       "front": false,
+       "yaw": -135.0,
        "yawPivot": "han"
       }
-     },
+     }
+    ],
+    "view": "side",
+    "cameraFrom": "front",
+    "cameraTransitionS": 0.3
+   }
+  },
+  {
+   "contact": {
+    "joint": "han",
+    "at": [
+     170,
+     264
+    ],
+    "keys": [
      {
-      "dt": 0.4,
-      "pose": {
-       "torso": 180,
-       "arm_n": [
-        182,
-        182
-       ],
-       "arm_f": [
-        198,
-        168
-       ],
-       "leg_n": [
-        355,
-        355
-       ],
-       "leg_f": [
-        -5,
-        -5
-       ],
-       "head": 8,
-       "facing": 1,
-       "yaw": -45.0,
-       "yawPivot": "han"
-      }
-     },
-     {
-      "dt": 0.4,
-      "pose": {
-       "torso": 180,
-       "arm_n": [
-        182,
-        182
-       ],
-       "arm_f": [
-        182,
-        182
-       ],
-       "leg_n": [
-        355,
-        355
-       ],
-       "leg_f": [
-        -5,
-        -5
-       ],
-       "head": 8,
-       "facing": 1,
-       "yaw": -90.0,
-       "yawPivot": "han"
-      }
-     },
-     {
-      "dt": 0.033,
+      "dt": 0,
       "pose": {
        "torso": 180,
        "arm_n": [
@@ -323,8 +217,35 @@
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
+       ],
+       "head": 0,
+       "facing": 1,
+       "front": false,
+       "yaw": -135.0,
+       "yawPivot": "han"
+      }
+     },
+     {
+      "dt": 0.32,
+      "pose": {
+       "torso": 180,
+       "arm_n": [
+        180,
+        180
+       ],
+       "arm_f": [
+        180,
+        180
+       ],
+       "leg_n": [
+        360,
+        360
+       ],
+       "leg_f": [
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
@@ -350,8 +271,8 @@
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
@@ -377,8 +298,8 @@
         360
        ],
        "leg_f": [
-        0,
-        0
+        360,
+        360
        ],
        "head": 0,
        "facing": 1,
@@ -387,15 +308,18 @@
        "yawPivot": "han"
       }
      }
-    ]
+    ],
+    "view": "front",
+    "cameraFrom": "side",
+    "cameraTransitionS": 0.3
    }
   }
  ],
  "poster": {
-  "main": 102,
+  "main": 41,
   "ghosts": [
-   65,
-   136
+   0,
+   60
   ]
  }
 }
