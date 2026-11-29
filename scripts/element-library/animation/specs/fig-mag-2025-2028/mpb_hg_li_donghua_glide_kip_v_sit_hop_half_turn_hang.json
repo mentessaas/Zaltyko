@@ -346,7 +346,7 @@
               ],
               "torso": 0,
               "head": 0.0,
-              "facing": -1,
+              "facing": 1,
               "front": false
             }
           },
@@ -371,7 +371,7 @@
               ],
               "torso": 0,
               "head": 0.0,
-              "facing": -1,
+              "facing": 1,
               "front": false
             }
           },
@@ -396,7 +396,7 @@
               ],
               "torso": 0,
               "head": 0.0,
-              "facing": -1,
+              "facing": 1,
               "front": false
             }
           }
