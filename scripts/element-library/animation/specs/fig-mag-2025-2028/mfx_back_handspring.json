@@ -279,14 +279,14 @@
     ],
     "land": {
      "joint": "han",
-     "at": "floor@149.91"
+     "at": "floor@199.91"
     }
    }
   },
   {
    "contact": {
     "joint": "han",
-    "at": "floor@149.91",
+    "at": "floor@199.91",
     "keys": [
      {
       "dt": 0,
@@ -339,7 +339,7 @@
       }
      },
      {
-      "dt": 0.07,
+      "dt": 0.05,
       "pose": {
        "torso": -208,
        "head": 0,
