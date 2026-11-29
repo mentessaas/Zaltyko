@@ -458,7 +458,7 @@
                 209
               ],
               "head": 0,
-              "facing": -1,
+              "facing": 1,
               "arch": 0
             }
           }
