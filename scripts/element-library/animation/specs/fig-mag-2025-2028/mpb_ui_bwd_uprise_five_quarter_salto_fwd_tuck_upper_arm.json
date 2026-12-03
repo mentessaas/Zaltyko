@@ -659,10 +659,7 @@
     {
       "contact": {
         "joint": "han",
-        "at": [
-          180,
-          153
-        ],
+        "at": "rail@180",
         "underBar": true,
         "keys": [
           {

@@ -137,34 +137,88 @@
             }
           },
           {
-            "dt": 0.4,
+            "dt": 0.3,
             "pose": {
-              "torso": 18.3,
+              "torso": 17.5,
               "arm_n": [
-                108.3,
-                48.3
+                107.5,
+                47.5
               ],
               "arm_f": [
-                108.3,
-                48.3
+                107.5,
+                47.5
               ],
               "leg_n": [
-                78.3,
-                98.3
+                107.5,
+                107.5
               ],
               "leg_f": [
-                78.3,
-                98.3
+                107.5,
+                107.5
               ],
               "head": 0,
               "facing": 1,
               "front": false,
-              "yaw": 90.0,
+              "yaw": 135.0,
               "yawPivot": "han"
             }
           },
           {
-            "dt": 0.4,
+            "dt": 0.3,
+            "pose": {
+              "torso": 41.6,
+              "arm_n": [
+                131.7,
+                71.7
+              ],
+              "arm_f": [
+                131.7,
+                71.7
+              ],
+              "leg_n": [
+                101.7,
+                101.7
+              ],
+              "leg_f": [
+                101.7,
+                101.7
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": false,
+              "yaw": 270.0,
+              "yawPivot": "han"
+            }
+          },
+          {
+            "dt": 0.3,
+            "pose": {
+              "torso": 65.8,
+              "arm_n": [
+                155.8,
+                95.8
+              ],
+              "arm_f": [
+                155.8,
+                95.8
+              ],
+              "leg_n": [
+                95.8,
+                95.8
+              ],
+              "leg_f": [
+                95.8,
+                95.8
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": false,
+              "yaw": 405.0,
+              "yawPivot": "han"
+            }
+          },
+          {
+            "dt": 0.3,
             "pose": {
               "torso": 90.0,
               "arm_n": [
@@ -186,23 +240,23 @@
               "head": 0,
               "facing": 1,
               "front": false,
-              "yaw": 180.0,
+              "yaw": 540.0,
               "yawPivot": "han"
             }
           }
         ],
         "twist": {
-          "total": 180
+          "total": 540
         },
         "underBar": true
       }
     }
   ],
   "poster": {
-    "main": 72,
+    "main": 74,
     "ghosts": [
       0,
-      24
+      64
     ]
   },
   "authoringNotes": "The key visual distinction is the Makuts and the upper-arm catch after Makuts; the preceding swing or circle is supported by the rails. Keep the release, catch and contact sequence visible. No exact limb angles beyond the named body shape are prescribed by this pose record. Round 5: central flight shape now matches the named tuck/pike/layout; support-only longitudinal turn uses measured yaw across the factual turn phase."

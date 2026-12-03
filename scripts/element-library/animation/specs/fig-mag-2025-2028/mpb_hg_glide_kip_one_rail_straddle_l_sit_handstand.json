@@ -7,7 +7,11 @@
     {
       "contact": {
         "joint": "han",
-        "at": "rail@185",
+        "at": [
+          185,
+          153
+        ],
+        "underBar": true,
         "keys": [
           {
             "dt": 0,
@@ -31,7 +35,7 @@
               ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           },
           {
@@ -56,7 +60,7 @@
               ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           },
           {
@@ -81,61 +85,161 @@
               ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           },
           {
-            "dt": 0.5,
+            "dt": 0.35,
             "pose": {
-              "torso": 115,
+              "torso": 40,
               "arm_n": [
-                115,
-                115
+                120,
+                120
               ],
               "arm_f": [
-                115,
-                115
+                120,
+                120
               ],
               "leg_n": [
-                230,
-                235
-              ],
-              "leg_f": [
-                230,
-                235
-              ],
-              "head": 0,
-              "facing": 1,
-              "front": false
-            }
-          },
-          {
-            "dt": 0.5,
-            "pose": {
-              "torso": 150,
-              "arm_n": [
                 150,
                 150
               ],
-              "arm_f": [
+              "leg_f": [
                 150,
                 150
               ],
-              "leg_n": [
-                270,
-                270
-              ],
-              "leg_f": [
-                390,
-                390
-              ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           },
           {
-            "dt": 0.5,
+            "dt": 0.35,
+            "pose": {
+              "torso": 8,
+              "arm_n": [
+                178,
+                178
+              ],
+              "arm_f": [
+                178,
+                178
+              ],
+              "leg_n": [
+                98,
+                98
+              ],
+              "leg_f": [
+                94,
+                94
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": 0
+            }
+          },
+          {
+            "dt": 0.6,
+            "pose": {
+              "torso": 8,
+              "arm_n": [
+                178,
+                178
+              ],
+              "arm_f": [
+                178,
+                178
+              ],
+              "leg_n": [
+                98,
+                98
+              ],
+              "leg_f": [
+                94,
+                94
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": 0
+            }
+          },
+          {
+            "dt": 0.45,
+            "pose": {
+              "torso": 55,
+              "arm_n": [
+                168,
+                168
+              ],
+              "arm_f": [
+                168,
+                168
+              ],
+              "leg_n": [
+                118,
+                118
+              ],
+              "leg_f": [
+                112,
+                112
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": 0
+            }
+          },
+          {
+            "dt": 0.45,
+            "pose": {
+              "torso": 130,
+              "arm_n": [
+                175,
+                175
+              ],
+              "arm_f": [
+                175,
+                175
+              ],
+              "leg_n": [
+                200,
+                200
+              ],
+              "leg_f": [
+                192,
+                192
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": 0
+            }
+          },
+          {
+            "dt": 0.45,
+            "pose": {
+              "torso": 180,
+              "arm_n": [
+                180,
+                180
+              ],
+              "arm_f": [
+                180,
+                180
+              ],
+              "leg_n": [
+                300,
+                300
+              ],
+              "leg_f": [
+                290,
+                290
+              ],
+              "head": 0,
+              "facing": 1,
+              "front": 0
+            }
+          },
+          {
+            "dt": 0.3,
             "pose": {
               "torso": 180,
               "arm_n": [
@@ -156,11 +260,10 @@
               ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           }
-        ],
-        "underBar": true
+        ]
       }
     },
     {
@@ -194,11 +297,11 @@
               ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           },
           {
-            "dt": 0.18,
+            "dt": 0.4,
             "pose": {
               "torso": 180,
               "arm_n": [
@@ -219,7 +322,7 @@
               ],
               "head": 0,
               "facing": 1,
-              "front": false
+              "front": 0
             }
           }
         ]
