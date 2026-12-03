@@ -6,6 +6,22 @@ All notable changes to Zaltyko are documented here. Format follows
 > SHA referenced corresponds to commits on `zaltyko-onboarding-ZAL-137`.
 > For commits on previous branches, refer to the git history directly.
 
+## 2026-12-03 — Plantillas de niveles RFEG 2027 (fase D, local)
+
+### Añadido
+
+- Datos de hechos RFEG 2027: GAF Base 1–10 (296) y GAM Base 1–5 (276), con página y URL oficial; es la única edición ofrecida.
+- Prueba anti-copia de 2027 con `RFEG_2027_GAF_TEXT_PATH` y `RFEG_2027_GAM_TEXT_PATH`, y comparación con los niveles Base de los perfiles `ES:*`.
+- Cambios 2026 → 2027 confirmados contra los PDF en `docs/producto/niveles-y-progresion.md`.
+
+### Retirado
+
+- Plantillas RFEG 2026 (`rfeg-2026/`), retiradas antes de activarse: sus datos GAM Base 3–4 no coincidían con el PDF. La clave de importación solo admite `rfeg_2027_(gaf|gam)_base`. Los PDF 2026 versionados se conservan.
+
+### Límites
+
+- Bandera `ZALTYKO_FEDERATION_LEVEL_TEMPLATES_ENABLED` apagada; no hay SQL nueva ni se aplicó la candidata de 2026. `catalog.ts` sin cambios. Vía Olímpica fuera.
+
 ## 2026-11-24 — Plantillas de niveles RFEG 2026 (fase D, local)
 
 ### Añadido
