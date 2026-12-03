@@ -1,4 +1,6 @@
-"""Beam dismounts named backward (salto_bwd, gainer) turned clockwise while facing +1 (a forward salto: the take-off
+"""(Round 9b: also used for bb_lobaznyuk_arabian_salto_tucked, bb_jump_fwd_half_twist_salto_bwd_tucked and
+mfx_jump_fwd_half_turn_double_salto_bwd_tucked, found by work/r9_saltodir2.py.)
+Beam dismounts named backward (salto_bwd, gainer) turned clockwise while facing +1 (a forward salto: the take-off
 leans back, then the body turns head-forward), and those named forward turned counter-clockwise (backward). Found by
 work/r9_saltodir.py. Flip the salto's rotation sign and keep the landing poses continuous (torso and limbs shifted by
 one full turn of 720 deg the other way). Shapes are relative to the trunk, so tucks and pikes are unchanged.
@@ -64,3 +66,10 @@ if __name__ == '__main__' and sys.argv[1:2] == ['--takeoff-dt']:
         s = load(k); s['timeline'][0]['contact']['keys'][-1]['dt'] = 0.2
         if 'twist' in k: s['timeline'][1]['flight']['riseM'] = 0.9   # twisting doubles: 0.94 -> 0.9 m
         save(s); print(k, 'last take-off interval 0.2 s')
+
+
+if __name__ == '__main__' and sys.argv[1:] == ['--arabian-double-takeoff']:
+    # round 9b: after the flip, the push-off (back to vertical in 0.05 s) turned the trunk forward 11 deg at
+    # release (CREV); end it 5 deg back. More lean or a longer interval breaks the launch fit (momentum warning).
+    s = load('bb_dismount_arabian_double_salto_fwd_tucked'); kk = s['timeline'][0]['contact']['keys'][-1]
+    kk['dt'] = 0.05; kk['pose'].update(torso=-5, arm_n=[0, 0], arm_f=[0, 0]); save(s); print('arabian double take-off -5')

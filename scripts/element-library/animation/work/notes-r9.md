@@ -46,3 +46,18 @@ Base: origin/main b8a7221d (886 accepted). Branch anim/r9. Clean room: no FIG PD
 - CREV on bar releases: the engine's launch-tangent fit turns the trunk back for 2 frames before release on hang and
   support releases (tested 10 key variants on the Solis base; it never goes away). List in the report.
 - `landsnap` (new check) on 10 accepted elements that land on the hands after a half twist with the old facing.
+
+## Round 9b (coordinator review of a07f591d)
+- `work/r9_saltodir2.py`: salto direction vs name on beam and floor (not vaults), longest flight, facing at the last
+  contact before it; a key naming both directions takes the first one (the take-off; after a half turn the screen
+  sign stays). 0 mismatches after these fixes.
+- Flipped with `bb_salto_direction.py`: bb_dismount_aerial_walkover_fwd_{half,full,one_half}_twist (now forward),
+  bb_dismount_arabian_double_salto_fwd_tucked and bb_lobaznyuk_arabian_salto_tucked (backward take-off sign),
+  bb_jump_fwd_half_twist_salto_bwd_tucked and mfx_jump_fwd_half_turn_double_salto_bwd_tucked (forward take-off sign).
+  The arabian double's push-off ends 5 deg back (`--arabian-double-takeoff`; the 0 deg push turned the trunk forward
+  at release, more lean broke the launch fit).
+- `bb_jump_handspring.py`: bb_jump_bwd_half_twist_handspring_fwd, both flights counter-clockwise, hand support and
+  landing mirrored, feet land at beam@158 (the other side of the hands).
+- `bb_cartwheel_salto.py`: bb_dismount_aerial_cartwheel_into_salto_bwd_tucked (Kim) rebuilt: face-on aerial cartwheel
+  along the beam, quarter turn on the second foot to the side view with the back to the end (facing -1), then the
+  round-8 tucked salto mirrored (backward, clockwise) onto the mat.
