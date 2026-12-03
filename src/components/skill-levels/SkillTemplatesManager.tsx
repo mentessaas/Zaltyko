@@ -586,7 +586,7 @@ function TemplateEditor({
       </div>
       {template.archived ? <p className={ownerTone.noticeWarning}>Plantilla archivada. Restáurala desde la lista para editarla.</p> : null}
       {template.source === "starter" ? <p className={ownerTone.noticeNeutral}>{STARTER_TEMPLATE_NOTICE}</p> : null}
-      {template.sourceLabel ? <p className={ownerTone.noticeNeutral}>{template.sourceLabel}. Consulta siempre el documento oficial de la RFEG.</p> : null}
+      {template.sourceLabel ? <p className={ownerTone.noticeNeutral}>{template.sourceLabel.replace(/\.+$/, "")}. Consulta siempre el documento oficial de la RFEG.</p> : null}
       <p className={ownerUi.help}>
         {skillDisciplineLabels[discipline]}. Lo que quites se archiva: el progreso ya registrado se conserva.
       </p>
