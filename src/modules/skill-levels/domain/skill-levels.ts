@@ -256,7 +256,7 @@ export const createTemplateCommandSchema = z.discriminatedUnion("source", [
       ...scopeShape,
       clientRequestId: z.guid(),
       source: z.literal("federation"),
-      federationTemplateKey: z.string().regex(/^rfeg_2026_(gaf|gam)_base$/),
+      federationTemplateKey: z.string().regex(/^rfeg_(2026|2027)_(gaf|gam)_base$/),
       name: templateNameSchema.nullable().optional(),
     })
     .strict(),

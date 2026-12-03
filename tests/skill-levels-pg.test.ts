@@ -11,6 +11,7 @@ vi.mock("server-only", () => ({}));
 import { db } from "@/db";
 import gaf from "@/modules/skill-levels/data/federation/rfeg-2026/gaf.json";
 import gam from "@/modules/skill-levels/data/federation/rfeg-2026/gam.json";
+import gaf2027 from "@/modules/skill-levels/data/federation/rfeg-2027/gaf.json";
 import {
   createSkillTemplate,
   evaluateSkills,
@@ -552,6 +553,17 @@ describe.skipIf(!disposablePgEnabled)("niveles y progresión en PostgreSQL desec
       element.apparatus === "pommel_horse" && element.description?.includes("pág. 5")
     );
     expect(setaElement?.description).toContain("Seta (caballo con arcos de iniciación)");
+
+    const imported2027 = await createSkillTemplate({
+      actor: ownerA,
+      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2027_gaf_base" },
+    });
+    const copy2027 = await getSkillTemplate({ actor: ownerA, templateId: imported2027.id, query: s1() });
+    expect(copy2027.name).toBe("GAF · RFEG Base 2027");
+    expect(copy2027.description).toContain("Edición rfeg-2027.");
+    expect(copy2027.levels).toHaveLength(gaf2027.levels.length);
+    expect(copy2027.levels[0]!.elements[0]!.description)
+      .toContain("Fuente: RFEG, Programa técnico GAF 2027, pág. 5.");
     expect((await listSkillTemplates({ actor: ownerB, query: { organizationId: b.organizationId, locationId: b.locationIds[0]! } })).templates.map((entry) => entry.id)).not.toContain(imported.id);
 
     if (previousFederationFlag === undefined) delete process.env[FEDERATION_LEVEL_TEMPLATES_ENV_FLAG];

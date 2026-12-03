@@ -335,11 +335,11 @@ function CreateTemplateForm({
 
       {source === "federation" ? (
         <fieldset className="grid gap-2">
-          <legend className={ownerUi.label}>Plantilla RFEG 2026</legend>
+          <legend className={ownerUi.label}>Plantilla RFEG</legend>
           {federationTemplates.map((template) => (
             <label key={template.key} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-z-line bg-white px-3 py-2">
               <input type="radio" name="federation-template" className="mt-1 h-5 w-5 accent-[#1E3FA8]" checked={federationTemplateKey === template.key} onChange={() => setFederationTemplateKey(template.key)} />
-              <span><span className="block text-sm font-semibold text-z-ink">{template.name}</span><span className={ownerUi.help}>{skillDisciplineLabels[template.discipline]} · {template.levelCount} niveles · Fuente: RFEG, {template.description.match(/Programa técnico[^;]*/)?.[0] ?? "programa técnico 2026"}</span></span>
+              <span><span className="block text-sm font-semibold text-z-ink">{template.name}</span><span className={ownerUi.help}>{skillDisciplineLabels[template.discipline]} · {template.levelCount} niveles · Fuente: RFEG, {template.description.match(/Programa técnico[^;]*/)?.[0] ?? "programa técnico"}</span></span>
             </label>
           ))}
           <p className={ownerTone.noticeNeutral}>Se importa una copia editable. Consulta el documento oficial antes de competir; Zaltyko no está afiliado a la RFEG.</p>

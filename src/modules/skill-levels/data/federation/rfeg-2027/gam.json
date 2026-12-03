@@ -1,0 +1,1976 @@
+{
+  "federation": "RFEG",
+  "edition": "rfeg-2027",
+  "consultedOn": "2026-12-03",
+  "documentDate": "2026-10-21",
+  "sourceDocument": "Programa técnico de Base 2027 (GAM)",
+  "sourceUrl": "https://rfegimnasia.es/wp-content/uploads/2026/11/GAM_PROGRAMA-TECNICO-NIVELES_2027.pdf",
+  "key": "rfeg_2027_gam_base",
+  "discipline": "artistic_male",
+  "sportProfileVersion": "rfeg-2026-v2",
+  "validThrough": "2027-12-31",
+  "levels": [
+    {
+      "name": "Base 1",
+      "page": 4,
+      "requirements": [
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Voltereta adelante lanzada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Pino con impulso.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Sapo mantenido 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Plancha dorsal 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Medio giro a plancha facial 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Voltereta atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Paso por pino.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Voltereta adelante desde pino.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Rondada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Salto arriba.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Condición: Pista de 12 × 12 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 4,
+          "fact": "Condición: Recorrido en dos diagonales.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 5,
+          "fact": "Cuatro molinos en total.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 5,
+          "fact": "Salida alemana.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 5,
+          "fact": "Condición: Seta sin arco o con un arco.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 5,
+          "fact": "Condición: Diámetro 40–70 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 5,
+          "fact": "Condición: Altura 40–60 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 5,
+          "fact": "Condición: Colchoneta 10–20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Elevación de piernas extendidas hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Suspensión invertida agrupada y carpada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Vela extendida mantenida 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Cuatro vuelos en cada sentido (adelante/atrás).",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Salida por detrás con apoyo en las anillas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Condición: Anillas a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Condición: Colchoneta adicional de seguridad de 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 6,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 7,
+          "fact": "Salto a elegir: mortal adelante agrupado, carpado o extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 7,
+          "fact": "Condición: Trampolín doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 7,
+          "fact": "Condición: Colchonetas a 80 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Subida asistida al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Sentado en bandas con cuerpo extendido 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Impulso por delante sobre bandas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Balanceo atrás hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Salida lateral extendida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Condición: Paralelas a 1,50 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Condición: Colchoneta de 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Condición: Trampolín sencillo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 8,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Vuelta atrás con piernas extendidas hasta apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Despegue corto y báscula a vuelo por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Salida buscando apoyo en la barra.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Condición: Barra fija a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Condición: Colchoneta adicional de seguridad de 25 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 9,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        }
+      ]
+    },
+    {
+      "name": "Base 2",
+      "page": 10,
+      "requirements": [
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Paloma.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "León.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Lanzamiento de pierna con cuarto de giro.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Rueda lateral.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Pino a spagat mantenido 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Medio molino.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Plancha dorsal pasajera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Medio giro a plancha facial pasajera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Elevación de caderas y piernas hasta la vertical.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Voltereta atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Balanza 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Mortal adelante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Lanzamiento de pierna con medio giro.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Rondada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Flic-flac.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Salto arriba.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Condición: Pista de 12 × 12 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Condición: Recorrido diagonal, lateral y diagonal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 11,
+          "fact": "Seis molinos en total.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 11,
+          "fact": "Salida alemana.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 11,
+          "fact": "Condición: Seta sin arco o con un arco.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 11,
+          "fact": "Condición: Diámetro de seta de 40–70 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 11,
+          "fact": "Condición: Altura de seta de 40–60 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Seta (caballo con arcos de iniciación)",
+          "page": 11,
+          "fact": "Condición: Colchoneta de 10–20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Subida asistida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Ángulo en apoyo 5 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Bajada controlada a vela.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Vuelos en ambos sentidos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Dislocación atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Salida de mortal atrás extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Condición: Anillas a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Condición: Colchoneta de seguridad de 20 cm adicional.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 12,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 13,
+          "fact": "Salto a elegir: paloma, rondada, mortal adelante extendido o entrada Yurchenko sin mortal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 13,
+          "fact": "Condición: Caballo de salto a 1,10 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 13,
+          "fact": "Condición: Colchonetas a la altura de la plataforma.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 13,
+          "fact": "Condición: Trampolín doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 13,
+          "fact": "Condición: La entrada Yurchenko exige trampolín simple.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Carrera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Subida al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Sentado en bandas 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Impulso por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Balanceo atrás a 45° como mínimo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Salida lateral extendida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Condición: Paralelas a 1,60 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Condición: Colchoneta 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Condición: Trampolín doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 14,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Vuelta atrás con piernas extendidas al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Despegue hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Vuelta atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Báscula a vuelo por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Mortal de salida agrupado o carpado.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Condición: Barra fija a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Condición: Colchoneta adicional de seguridad de 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 15,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        }
+      ]
+    },
+    {
+      "name": "Base 3",
+      "page": 16,
+      "requirements": [
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Paloma.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Mortal adelante agrupado.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Paso lanzado con cuarto de giro.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Rueda lateral.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Pino 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Spagat frontal o lateral, o sapo, 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Plancha dorsal pasajera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Medio giro a plancha facial pasajera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Elevación de caderas y piernas a la vertical.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Quinta.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Balanza 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Rondada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Flic-flac.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Mortal atrás agrupado.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Condición: Pista de 12 × 12 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 16,
+          "fact": "Condición: Recorrido diagonal, lateral y diagonal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 17,
+          "fact": "Ocho molinos rusos en total.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 17,
+          "fact": "Salida alemana.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 17,
+          "fact": "Condición: Caballo sin arcos a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 17,
+          "fact": "Condición: Colchoneta de 10 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 17,
+          "fact": "Condición: Hasta dos colchonetas adicionales de 25 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Ángulo en suspensión 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Vela extendida 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Vuelos en ambos sentidos hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Dislocación adelante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Dislocación atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Salida de mortal atrás extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Condición: Anillas a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Condición: Colchoneta de seguridad de 20 cm opcional.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 18,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 19,
+          "fact": "Salto FIG con 1,5 puntos añadidos a su valor de dificultad.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 19,
+          "fact": "Condición: Caballo de salto a 1,20 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 19,
+          "fact": "Condición: Trampolín sencillo o doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Carrera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Kippe o larga.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Vuelos en ambos sentidos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Moy al apoyo braquial.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Libre desde apoyo braquial.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Impulso por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Salida de mortal atrás agrupado o carpado.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Condición: Paralelas a 1,80 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Condición: Colchoneta 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 19,
+          "fact": "Condición: Uso de trampolín opcional.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Kippe.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Despegue hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Vuelta de apoyo atrás con cuerpo extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Báscula a balanceo por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Medio giro con cambio de ambas manos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Salida de mortal agrupado, carpado o extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Condición: Barra fija a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Condición: Colchoneta de 20 cm y 10 m de longitud.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Condición: Colchoneta de seguridad opcional.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 20,
+          "fact": "Condición: Entrenador presente.",
+          "elementKey": null
+        }
+      ]
+    },
+    {
+      "name": "Base 4",
+      "page": 21,
+      "requirements": [
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Dos mortales adelante agrupados.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Rueda lateral.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Pino mantenido 2 s.",
+          "elementKey": "mfx_handstand_hold"
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Voltereta a pie con piernas separadas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Olímpico.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Bajada controlada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Salto con medio giro.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Quinta.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Balanza 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Rondada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Flic-flac.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Mortal atrás: opciones agrupada, carpada o extendida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Condición: Pista de 12 × 12 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 21,
+          "fact": "Condición: Recorrido diagonal, lateral y diagonal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 22,
+          "fact": "Ocho molinos rusos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 22,
+          "fact": "Ocho klimenkos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 22,
+          "fact": "Condición: Se admiten dos subidas, la segunda entre las secciones 2 y 3.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 22,
+          "fact": "Condición: Caballo sin arcos a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 22,
+          "fact": "Condición: Colchoneta de 10 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 22,
+          "fact": "Condición: Se permite una colchoneta adicional de 25 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Ángulo en suspensión 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Vela extendida 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Vuelos en ambos sentidos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Libre a ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Voltereta adelante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Dislocación atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Salida de mortal atrás extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Condición: Anillas a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 23,
+          "fact": "Condición: Colchoneta de 20 cm y colchoneta de seguridad opcional.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 24,
+          "fact": "Salto libre del Código FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 24,
+          "fact": "Condición: Caballo de salto a 1,25 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 24,
+          "fact": "Condición: Trampolín sencillo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Carrera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Salón al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Moy al apoyo braquial.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Libre desde apoyo braquial.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Impulso por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Mortal atrás de salida, agrupado, carpado o extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Condición: Salida opcional de mortal adelante, con o sin medio giro, tras un balanceo extra.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Condición: Paralelas a 1,80 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Condición: Colchoneta 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 25,
+          "fact": "Condición: Trampolín sencillo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Libre al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Cuarta a 45° como mínimo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Dos molinos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Poltrón.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Balanceo atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Cambio con medio giro.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás) hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Salida de mortal agrupada, carpada o extendida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Condición: Barra fija a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 26,
+          "fact": "Condición: Colchoneta de seguridad opcional.",
+          "elementKey": null
+        }
+      ]
+    },
+    {
+      "name": "Base 5",
+      "page": 27,
+      "requirements": [
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Mortal adelante extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Mortal adelante agrupado.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Rueda lateral.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Pino mantenido 2 s.",
+          "elementKey": "mfx_handstand_hold"
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Voltereta a pie con piernas separadas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Olímpico.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Bajada controlada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Salto con medio giro.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Quinta con brazos y piernas extendidos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Balanza 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Rondada.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Flic-flac.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Mortal atrás con pirueta en plancha.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Condición: Pista de 12 × 12 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 27,
+          "fact": "Condición: Recorrido diagonal, lateral y diagonal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Dos tijeras adelante.",
+          "elementKey": "mph_double_scissor_fwd"
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Dos molinos en los arcos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Elemento del grupo 3, de valor A.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Dos molinos rusos como mínimo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Salida alemana.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Condición: Caballo con arcos a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "pommel_horse",
+          "sourceApparatus": "Caballo con arcos",
+          "page": 28,
+          "fact": "Condición: Se admiten molinos adicionales.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Vela 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Dislocación adelante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Dominación atrás a Stalder 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Voltereta adelante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Vuelos en ambos sentidos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Dislocación atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Salida de doble mortal atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "rings",
+          "sourceApparatus": "Anillas",
+          "page": 29,
+          "fact": "Condición: Altura y colchoneta según FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 30,
+          "fact": "Salto libre del Código FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 30,
+          "fact": "Condición: Caballo de salto a 1,35 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 30,
+          "fact": "Condición: Trampolín sencillo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Carrera.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Salón al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Vuelo atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Moy con piernas rectas o flexionadas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Vuelta a la suspensión.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Kippe.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Ángulo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás)",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Mortal de salida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Condición: Paralelas a 1,80 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Condición: Colchoneta 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "parallel_bars",
+          "sourceApparatus": "Paralelas",
+          "page": 31,
+          "fact": "Condición: Trampolín opcional.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Libre hasta horizontal.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Quinta.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Dos molinos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Molino.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Poltrón.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Vuelo atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Cambio por delante.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Balanceos en ambos sentidos (adelante/atrás)",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Salida de mortal agrupada, carpada o extendida.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Condición: Barra fija a altura FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Condición: Colchoneta 20 cm.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "high_bar",
+          "sourceApparatus": "Barra fija",
+          "page": 32,
+          "fact": "Condición: Colchoneta de seguridad opcional.",
+          "elementKey": null
+        }
+      ]
+    }
+  ]
+}

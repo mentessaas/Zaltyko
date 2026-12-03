@@ -178,7 +178,8 @@
 ### 4. Plantillas de niveles de federación
 
 1. **Dónde viven.** En datos JSON versionados por edición:
-   `src/modules/skill-levels/data/federation/rfeg-2026/{gaf,gam}.json`.
+   `src/modules/skill-levels/data/federation/rfeg-<año>/{gaf,gam}.json`
+   (2026 y 2027; cada edición es una plantilla distinta).
    La clave de disciplina es `artistic_female` o `artistic_male`. La
    importación crea una copia de academia; no importa material FMG.
 2. **Contenido.** Cada fichero declara federación, documento, edición, fecha
@@ -214,8 +215,9 @@
    propios. La prueba anti-copia compara secuencias de ocho palabras con las
    extracciones locales del PDF.
 6. **RFEG primero:** GAF Base 1–10 y GAM Base 1–5, edición 2026, vigente hasta
-   el 31-12-2026 según los documentos disponibles. La edición 2027 queda
-   pendiente de obtener y revisar su PDF; después se estudiará Vía Olímpica.
+   el 31-12-2026 según los documentos disponibles. La edición 2027 (programas
+   GAF de 14-10-2026 y GAM de 21-10-2026) se añade con las mismas reglas y su
+   URL oficial; la 2026 se conserva. Después se estudiará Vía Olímpica.
 7. **FMG bloqueada (3 y 3b).** La Pirámide GAF usa rutinas y el código JO de
    USA Gymnastics, que prohíbe resúmenes y adaptaciones sin permiso escrito.
    El esqueleto espera al abogado (L11, L12) o a una licencia de la FMG o de

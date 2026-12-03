@@ -18,7 +18,7 @@ source:
 
 ## Competencia — backlog derivado de la investigación del 2026-11-10
 
-- P2 · Incorporar RFEG 2027 cuando se disponga del PDF oficial; verificar vigencia, URL oficial, niveles, aparatos, requisitos y páginas. No copiar texto, ilustraciones ni secuencias.
+- Hecho en local (03-12-2026) · RFEG 2027 GAF Base 1–10 y GAM Base 1–5 con URL oficial y páginas; rama `feat/rfeg-2027`. Pendiente: revisión, PR y decidir el perfil `rfeg-2027` de `catalog.ts`.
 - Hecho en local · Cotejo página a página de las fichas RFEG 2026 contra los PDF y prueba anti-copia. Antes de promover la candidata o encender la bandera, siguen pendientes la revisión y autorización de Elvis para ese entorno.
 
 Fuente: `docs/research/competencia/plan-validacion-30-dias.md`. No construir nada solo porque lo tenga un competidor.
@@ -39,7 +39,7 @@ Producto: `docs/producto/biblioteca-de-elementos.md`. Orden y hashes: `docs/depl
 - P1 · Siguientes tandas de GAF: asimétricas, barra y suelo; después, GAM (`fig-mag-2025-2028`).
 - Pendiente de autorización · Prueba en staging (buscar, añadir desde la biblioteca, evaluar, ver en el guion, retirar un elemento), con permiso de Elvis para cada candidata, la semilla y la bandera.
 - Hecho en local · Fase D RFEG 2026: GAF Base 1–10 y GAM Base 1–5, solo hechos, con página y bandera apagada.
-- P2 · Añadir RFEG 2027 cuando se disponga del PDF oficial y revisar la edición antes de una PR.
+- P2 · RFEG 2027 Vía Olímpica (GAF VO1–VO10, GAM Benjamín–Juvenil), solo hechos.
 - Deuda · Con la migración de la biblioteca en todos los entornos, quitar el conjunto antiguo de columnas de las detecciones de niveles, guiones y derechos de datos (PR propia).
 - Pendiente de autorización · Retirada de las tablas antiguas (`20261119122000_retire_legacy_skill_catalog_candidate.sql`), después de la fase C y primero en staging.
 - P1 · Corregir los specs de animación que fallan el nuevo validador geométrico. La auditoría del 25-11 validó 563 archivos del worktree `animaciones`: 266 tienen problemas de superficie de contacto, despeje de viga/barra, colisión con aparato o límites del lienzo. Revisar anillas y barras para marcar `underBar` solo en fases colgadas correctas. No editar las copias de `anim-cx-*` hasta coordinar sus lotes. Evidencia: `scripts/element-library/animation/work/geometry-audit.md`.
