@@ -1,0 +1,7 @@
+- `fx_handspring_fwd_or_flyspring` — OK: reused the accepted front-pass entry; advanced the one-foot hurdle and cleared the trailing leg, with a continuous handspring release.
+- `fx_handspring_fwd_full_twist_mostepanova` — OK: chose the post-hands 360° Mostepanova; kept the turn visible through mirrored shapes and aligned the landing.
+- `fx_aerial_walkover_fwd` — OK: used a no-hand aerial walkover shape with a raised arc and a controlled floor landing.
+- `fx_aerial_cartwheel_or_aerial_roundoff` — OK: chose a front-view no-hand aerial cartwheel as the shared-box representative and aligned its floor landing.
+- `fx_flic_flac_all_variations` — OK: chose the standard two-foot flik-flak representative and lengthened hand support through a continuous release.
+- `fx_flic_flac_full_twist_before_support` — OK: kept the 360° twist in flight before hand contact, mirrored the post-twist shapes, and smoothed the arm transition.
+- `mfx_handspring_salto_fwd_tucked` — OK: kept the handspring support and tucked forward salto in one flight, with no intervening foot contact.
