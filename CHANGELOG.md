@@ -10,9 +10,13 @@ All notable changes to Zaltyko are documented here. Format follows
 
 ### Añadido
 
-- Datos de hechos RFEG 2027: GAF Base 1–10 (296) y GAM Base 1–5 (276), con página y URL oficial; la edición 2026 se conserva y ambas se ofrecen por separado.
+- Datos de hechos RFEG 2027: GAF Base 1–10 (296) y GAM Base 1–5 (276), con página y URL oficial; es la única edición ofrecida.
 - Prueba anti-copia de 2027 con `RFEG_2027_GAF_TEXT_PATH` y `RFEG_2027_GAM_TEXT_PATH`, y comparación con los niveles Base de los perfiles `ES:*`.
-- Cambios 2026 → 2027 en `docs/producto/niveles-y-progresion.md`.
+- Cambios 2026 → 2027 confirmados contra los PDF en `docs/producto/niveles-y-progresion.md`.
+
+### Retirado
+
+- Plantillas RFEG 2026 (`rfeg-2026/`), retiradas antes de activarse: sus datos GAM Base 3–4 no coincidían con el PDF. La clave de importación solo admite `rfeg_2027_(gaf|gam)_base`. Los PDF 2026 versionados se conservan.
 
 ### Límites
 

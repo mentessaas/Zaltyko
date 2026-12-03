@@ -1,5 +1,3 @@
-import gaf2026 from "../data/federation/rfeg-2026/gaf.json";
-import gam2026 from "../data/federation/rfeg-2026/gam.json";
 import gaf2027 from "../data/federation/rfeg-2027/gaf.json";
 import gam2027 from "../data/federation/rfeg-2027/gam.json";
 import { SKILL_APPARATUS, type SkillApparatus, type SkillDiscipline } from "./skill-levels";
@@ -74,12 +72,11 @@ function normalize(data: FederationTemplateFile, discipline: SkillDiscipline): F
   };
 }
 
-// Newest edition first: the import form preselects the first entry.
+// Only the current edition is offered. RFEG 2026 was retired before the
+// flag was ever switched on (its GAM Base 3-4 data had errors).
 export const RFEG_FEDERATION_TEMPLATES: readonly FederationTemplate[] = [
   normalize(gaf2027, "artistic_female"),
   normalize(gam2027, "artistic_male"),
-  normalize(gaf2026, "artistic_female"),
-  normalize(gam2026, "artistic_male"),
 ];
 
 export function findFederationTemplate(key: string): FederationTemplate | null {

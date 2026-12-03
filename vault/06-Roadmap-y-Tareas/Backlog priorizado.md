@@ -19,7 +19,7 @@ source:
 ## Competencia — backlog derivado de la investigación del 2026-11-10
 
 - Hecho en local (03-12-2026) · RFEG 2027 GAF Base 1–10 y GAM Base 1–5 con URL oficial y páginas; rama `feat/rfeg-2027`. Pendiente: revisión, PR y decidir el perfil `rfeg-2027` de `catalog.ts`.
-- Hecho en local · Cotejo página a página de las fichas RFEG 2026 contra los PDF y prueba anti-copia. Antes de promover la candidata o encender la bandera, siguen pendientes la revisión y autorización de Elvis para ese entorno.
+- Retirado (03-12-2026) · Fichas RFEG 2026: se borraron sin activarse porque sus datos GAM Base 3–4 no coincidían con el PDF. Antes de promover la candidata o encender la bandera para 2027, siguen pendientes la revisión y autorización de Elvis.
 
 Fuente: `docs/research/competencia/plan-validacion-30-dias.md`. No construir nada solo porque lo tenga un competidor.
 - P1 · Activar invitaciones de entrenadoras. Depende del correo transaccional aislado.
@@ -38,7 +38,7 @@ Producto: `docs/producto/biblioteca-de-elementos.md`. Orden y hashes: `docs/depl
 - P1 · Tanda 2: salto, grupos 4 y 5.
 - P1 · Siguientes tandas de GAF: asimétricas, barra y suelo; después, GAM (`fig-mag-2025-2028`).
 - Pendiente de autorización · Prueba en staging (buscar, añadir desde la biblioteca, evaluar, ver en el guion, retirar un elemento), con permiso de Elvis para cada candidata, la semilla y la bandera.
-- Hecho en local · Fase D RFEG 2026: GAF Base 1–10 y GAM Base 1–5, solo hechos, con página y bandera apagada.
+- Hecho en local · Fase D RFEG: edición 2027 (GAF Base 1–10, GAM Base 1–5), solo hechos, con página y bandera apagada; 2026 retirada.
 - P2 · RFEG 2027 Vía Olímpica (GAF VO1–VO10, GAM Benjamín–Juvenil), solo hechos.
 - Deuda · Con la migración de la biblioteca en todos los entornos, quitar el conjunto antiguo de columnas de las detecciones de niveles, guiones y derechos de datos (PR propia).
 - Pendiente de autorización · Retirada de las tablas antiguas (`20261119122000_retire_legacy_skill_catalog_candidate.sql`), después de la fase C y primero en staging.

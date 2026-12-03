@@ -82,11 +82,11 @@ function templateView(libraryAvailable: boolean): SkillTemplateView {
 }
 
 const federationFactSource =
-  "Fuente: RFEG, Programa técnico GAF 2026, pág. 5. Aparato RFEG: Suelo. Rueda lateral.";
+  "Fuente: RFEG, Programa técnico GAF 2027, pág. 5. Aparato RFEG: Suelo. Rueda lateral.";
 const federationTemplateView: SkillTemplateView = {
   ...templateView(false),
   source: "federation",
-  sourceLabel: "Fuente: RFEG, Programa técnico GAF 2026",
+  sourceLabel: "Fuente: RFEG, Programa técnico GAF 2027",
   levels: [{
     id: LEVEL,
     position: 1,
