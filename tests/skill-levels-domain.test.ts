@@ -231,7 +231,7 @@ describe("plantillas de ejemplo", () => {
     const result = saveTemplateCommandSchema.safeParse({
       ...scope,
       expectedRevision: 1,
-      name: "GAM · RFEG Base 2026",
+      name: "GAM · RFEG Base 2027",
       description: null,
       archived: false,
       levels: [level],

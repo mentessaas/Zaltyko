@@ -9,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
-import gaf from "@/modules/skill-levels/data/federation/rfeg-2026/gaf.json";
-import gam from "@/modules/skill-levels/data/federation/rfeg-2026/gam.json";
+import gaf from "@/modules/skill-levels/data/federation/rfeg-2027/gaf.json";
+import gam from "@/modules/skill-levels/data/federation/rfeg-2027/gam.json";
 import {
   createSkillTemplate,
   evaluateSkills,
@@ -520,31 +520,32 @@ describe.skipIf(!disposablePgEnabled)("niveles y progresión en PostgreSQL desec
     expect((await listSkillTemplates({ actor: ownerA, query: s1() })).federationTemplates).toEqual([]);
     await expect(createSkillTemplate({
       actor: ownerA,
-      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2026_gaf_base" },
+      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2027_gaf_base" },
     })).rejects.toMatchObject({ code: "NOT_FOUND" });
 
     process.env[FEDERATION_LEVEL_TEMPLATES_ENV_FLAG] = "true";
     const visible = await listSkillTemplates({ actor: ownerA, query: s1() });
-    expect(visible.federationTemplates.map((entry) => entry.key)).toContain("rfeg_2026_gaf_base");
+    expect(visible.federationTemplates.map((entry) => entry.key)).toContain("rfeg_2027_gaf_base");
     await expect(createSkillTemplate({
       actor: coachA1,
-      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2026_gaf_base" },
+      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2027_gaf_base" },
     })).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
 
     const imported = await createSkillTemplate({
       actor: ownerA,
-      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2026_gaf_base" },
+      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2027_gaf_base" },
     });
     const copy = await getSkillTemplate({ actor: ownerA, templateId: imported.id, query: s1() });
-    expect(copy).toMatchObject({ source: "federation", sourceLabel: expect.stringContaining("RFEG") });
+    expect(copy).toMatchObject({ source: "federation", sourceLabel: expect.stringContaining("RFEG"), name: "GAF · RFEG Base 2027" });
+    expect(copy.description).toContain("Edición rfeg-2027.");
     expect(copy.levels).toHaveLength(10);
     expect(copy.levels[0]!.elements).toHaveLength(gaf.levels[0]!.requirements.length);
     expect(copy.levels[0]!.elements[0]!.description)
-      .toContain("Fuente: RFEG, Programa técnico GAF 2026, pág. 5.");
+      .toContain("Fuente: RFEG, Programa técnico GAF 2027, pág. 5.");
 
     const importedGam = await createSkillTemplate({
       actor: ownerA,
-      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2026_gam_base" },
+      command: { ...s1(), clientRequestId: randomUUID(), source: "federation", federationTemplateKey: "rfeg_2027_gam_base" },
     });
     const gamCopy = await getSkillTemplate({ actor: ownerA, templateId: importedGam.id, query: s1() });
     expect(gamCopy.levels[0]!.elements).toHaveLength(gam.levels[0]!.requirements.length);

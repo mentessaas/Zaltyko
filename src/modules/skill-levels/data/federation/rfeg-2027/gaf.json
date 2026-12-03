@@ -1,11 +1,11 @@
 {
   "federation": "RFEG",
-  "edition": "rfeg-2026",
-  "consultedOn": "2026-11-24",
-  "documentDate": "2025-09-26",
-  "sourceDocument": "Programa técnico GAF 2026",
-  "sourceUrl": null,
-  "key": "rfeg_2026_gaf_base",
+  "edition": "rfeg-2027",
+  "consultedOn": "2026-12-03",
+  "documentDate": "2026-10-14",
+  "sourceDocument": "Programa técnico GAF 2027",
+  "sourceUrl": "https://rfegimnasia.es/wp-content/uploads/2026/11/GAF_PROGRAMA-TECNICO_2027-14oct.pdf",
+  "key": "rfeg_2027_gaf_base",
   "discipline": "artistic_female",
   "levels": [
     {
@@ -16,28 +16,28 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 5,
-          "fact": "Carrera de aproximación.",
+          "fact": "Carrera con aceleración y antesalto.",
           "elementKey": null
         },
         {
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 5,
-          "fact": "Salto en extensión tras el impulso en trampolín.",
+          "fact": "Bote a dos pies en el trampolín y salto extendido.",
           "elementKey": null
         },
         {
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 5,
-          "fact": "Entrada a pino con bloqueo.",
+          "fact": "Impulso a pino en bloqueo.",
           "elementKey": null
         },
         {
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 5,
-          "fact": "Recepción tumbada boca arriba.",
+          "fact": "Caída tumbada boca arriba en bloqueo.",
           "elementKey": null
         },
         {
@@ -51,14 +51,14 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 5,
-          "fact": "Condición: Recepción sobre colchonetas a 60 cm.",
+          "fact": "Condición: Colchonetas a 60 cm.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 5,
-          "fact": "Apoyo con pies en la banda inferior durante 3 s.",
+          "fact": "Pies en la banda 3 s.",
           "elementKey": null
         },
         {
@@ -86,14 +86,14 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 5,
-          "fact": "Vuelta atrás hasta el apoyo.",
+          "fact": "Vuelta atrás al apoyo.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 5,
-          "fact": "Salida con impulso atrás.",
+          "fact": "Salida con impulso atrás y piernas juntas.",
           "elementKey": null
         },
         {
@@ -101,6 +101,20 @@
           "sourceApparatus": "Paralelas asimétricas",
           "page": 5,
           "fact": "Recepción de pie.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 5,
+          "fact": "Condición: Banda inferior.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 5,
+          "fact": "Entrada: salto al apoyo facial y paso a horcajadas.",
           "elementKey": null
         },
         {
@@ -135,21 +149,28 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 5,
-          "fact": "Equilibrio en passé durante 2 s con cada pierna.",
+          "fact": "Equilibrio en passé con pie plano 2 s con cada pierna.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 5,
-          "fact": "Dos elevaciones de pierna al frente, una por lado, hasta la horizontal.",
+          "fact": "Dos lanzamientos de pierna al frente a 90° como mínimo, uno con cada pierna.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 5,
-          "fact": "Pasos de danza con desplazamiento lateral.",
+          "fact": "Desplazamiento lateral con pasos de danza.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 5,
+          "fact": "Salida: salto en el extremo de la barra.",
           "elementKey": null
         },
         {
@@ -184,7 +205,14 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 5,
-          "fact": "Rueda lateral.",
+          "fact": "Antesalto.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 5,
+          "fact": "Rueda lateral con recepción a pies juntos.",
           "elementKey": null
         },
         {
@@ -205,7 +233,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 5,
-          "fact": "Voltereta al frente.",
+          "fact": "Voltereta adelante.",
           "elementKey": null
         },
         {
@@ -228,13 +256,6 @@
           "page": 5,
           "fact": "Condición: Ejercicio de hasta 1 min.",
           "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 5,
-          "fact": "Salida: salto en el extremo de la barra.",
-          "elementKey": null
         }
       ]
     },
@@ -246,42 +267,42 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 6,
-          "fact": "Paloma con recepción de espalda en colchoneta.",
+          "fact": "Paloma con caída de espaldas en colchoneta.",
           "elementKey": null
         },
         {
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 6,
-          "fact": "Condición: Una acción de salto.",
+          "fact": "Condición: Un trampolín.",
           "elementKey": null
         },
         {
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 6,
-          "fact": "Condición: Recepción a 60 cm.",
+          "fact": "Condición: Colchonetas a 60 cm.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 6,
-          "fact": "Escuadra mantenida 3 s.",
+          "fact": "Escuadra 3 s.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 6,
-          "fact": "Apoyo con pies en la banda inferior durante 3 s.",
+          "fact": "Pies en la banda 3 s.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 6,
-          "fact": "Dos vuelos en ambos sentidos (adelante/atrás).",
+          "fact": "Dos vuelos adelante y atrás.",
           "elementKey": null
         },
         {
@@ -302,21 +323,28 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 6,
-          "fact": "Impulso atrás hasta horizontal.",
+          "fact": "Impulso atrás con piernas juntas a la horizontal.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 6,
-          "fact": "Vuelta al apoyo.",
+          "fact": "Regreso al apoyo.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 6,
-          "fact": "Recepción de pie.",
+          "fact": "Salida con impulso atrás y recepción de pie.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 6,
+          "fact": "Condición: Banda inferior.",
           "elementKey": null
         },
         {
@@ -337,7 +365,7 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 6,
-          "fact": "Equilibrio en passé durante 2 s.",
+          "fact": "Equilibrio en passé con pie plano 2 s.",
           "elementKey": null
         },
         {
@@ -351,14 +379,21 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 6,
-          "fact": "Dos elevaciones de pierna al frente, una por lado.",
+          "fact": "Dos lanzamientos de pierna al frente, uno con cada pierna.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 6,
-          "fact": "Equilibrio en cada pierna durante 2 s, al menos a la horizontal.",
+          "fact": "Mantenimiento de cada pierna a la horizontal como mínimo 2 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 6,
+          "fact": "Salida: salto en el extremo de la barra.",
           "elementKey": null
         },
         {
@@ -386,7 +421,14 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 6,
-          "fact": "Galope.",
+          "fact": "Doble paso de galope.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 6,
+          "fact": "Antesalto.",
           "elementKey": null
         },
         {
@@ -407,7 +449,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 6,
-          "fact": "Voltereta al frente.",
+          "fact": "Voltereta adelante.",
           "elementKey": null
         },
         {
@@ -448,7 +490,14 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 7,
-          "fact": "Salto a elegir: paloma con recepción dorsal o medio con repulsión y recepción de rodillas.",
+          "fact": "Salto a elegir: paloma con caída de espaldas o medio con repulsión y caída de rodillas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 7,
+          "fact": "Condición: Un trampolín.",
           "elementKey": null
         },
         {
@@ -459,24 +508,31 @@
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
           "page": 7,
-          "fact": "Escuadra mantenida 3 s.",
+          "fact": "Condición: Colchoneta suplementaria de recepción, de menor densidad.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 7,
-          "fact": "Apoyo con pies en la banda inferior durante 3 s.",
+          "fact": "Escuadra 3 s.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 7,
-          "fact": "Tres balanceos en ambos sentidos (adelante/atrás)",
+          "fact": "Pies en la banda 3 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 7,
+          "fact": "Tres vuelos adelante y atrás.",
           "elementKey": null
         },
         {
@@ -490,14 +546,28 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 7,
-          "fact": "Impulso atrás con piernas juntas hasta horizontal.",
+          "fact": "Impulso atrás con piernas juntas a la horizontal.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 7,
-          "fact": "Salida tipo poltrón.",
+          "fact": "Segunda vuelta atrás al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 7,
+          "fact": "Salida: poltrón.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 7,
+          "fact": "Condición: Banda inferior.",
           "elementKey": null
         },
         {
@@ -511,14 +581,14 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 7,
-          "fact": "Rol al frente con apoyo de manos hasta posición dorsal.",
+          "fact": "Rol adelante con agarre de manos hasta posición de espaldas.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 7,
-          "fact": "Vertical con desviación mínima de 30°.",
+          "fact": "Vertical a 30° como mínimo.",
           "elementKey": null
         },
         {
@@ -532,6 +602,13 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 7,
+          "fact": "Salida: rondada con apoyo de manos al final de la barra.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 7,
           "fact": "Condición: Barra a 1 m.",
           "elementKey": null
         },
@@ -539,21 +616,28 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 7,
-          "fact": "Condición: Salida en rondada.",
+          "fact": "Condición: Ejercicio de hasta 1 min.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 7,
+          "fact": "Condición: Valor de dificultad máximo A.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 7,
-          "fact": "Pasaje de danza FIG.",
+          "fact": "Pasaje de danza FIG de valor A.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 7,
-          "fact": "Giro completo en passé.",
+          "fact": "Giro de 360° en passé.",
           "elementKey": "fx_turn_1_one_foot_low_leg"
         },
         {
@@ -567,7 +651,21 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 7,
+          "fact": "Salto extendido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 7,
           "fact": "Voltereta atrás.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 7,
+          "fact": "Antesalto.",
           "elementKey": null
         },
         {
@@ -588,7 +686,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 7,
-          "fact": "Voltereta al frente.",
+          "fact": "Voltereta con salto y medio giro.",
           "elementKey": null
         },
         {
@@ -599,24 +697,17 @@
           "elementKey": null
         },
         {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 7,
-          "fact": "Ejercicio de hasta 1 min.",
+          "fact": "Condición: Ejercicio de hasta 1 min.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 7,
-          "fact": "Ejercicio de hasta 1 min.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
-          "page": 7,
-          "fact": "Condición: Un trampolín.",
+          "fact": "Condición: Valor de dificultad máximo A.",
           "elementKey": null
         }
       ]
@@ -629,7 +720,14 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 8,
-          "fact": "Salto a elegir: paloma con recepción dorsal o medio con repulsión y recepción de pie.",
+          "fact": "Salto a elegir: paloma con caída de espaldas o medio con repulsión y caída de pie.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 8,
+          "fact": "Condición: Un trampolín.",
           "elementKey": null
         },
         {
@@ -643,7 +741,7 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 8,
-          "fact": "Tres balanceos en ambos sentidos (adelante/atrás)",
+          "fact": "Tres vuelos adelante y atrás.",
           "elementKey": null
         },
         {
@@ -657,14 +755,28 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 8,
-          "fact": "Impulso atrás con piernas juntas hasta horizontal.",
+          "fact": "Impulso atrás con piernas juntas a la horizontal.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 8,
-          "fact": "Salida tipo poltrón con medio giro.",
+          "fact": "Segunda vuelta atrás al apoyo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 8,
+          "fact": "Salida: poltrón con medio giro (6.102 del código).",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 8,
+          "fact": "Condición: Banda inferior o superior.",
           "elementKey": null
         },
         {
@@ -678,21 +790,21 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 8,
-          "fact": "Tres saltos A distintos.",
+          "fact": "Tres saltos A diferentes.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 8,
-          "fact": "Vertical con desviación mínima de 10°.",
+          "fact": "Vertical a 10° como mínimo.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 8,
-          "fact": "Rol al frente con manos hasta posición dorsal.",
+          "fact": "Rol adelante con agarre de manos hasta posición de espaldas.",
           "elementKey": null
         },
         {
@@ -713,21 +825,42 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 8,
+          "fact": "Salida según el código FIG; se admite rondada con manos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 8,
           "fact": "Condición: Barra a 1,25 m.",
           "elementKey": null
         },
         {
-          "apparatus": "floor",
-          "sourceApparatus": "Suelo",
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
           "page": 8,
-          "fact": "Pasaje de danza FIG.",
+          "fact": "Condición: Ejercicio de hasta 1 min.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 8,
+          "fact": "Condición: Valor de dificultad máximo B.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 8,
-          "fact": "Giro de 360° en passé (elemento 2.101)",
+          "fact": "Pasaje de danza FIG de valor A o B.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 8,
+          "fact": "Giro de 360° en passé (elemento 2.101).",
           "elementKey": "fx_turn_1_one_foot_low_leg"
         },
         {
@@ -755,7 +888,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 8,
-          "fact": "Paloma desde una pierna.",
+          "fact": "Paloma de una pierna.",
           "elementKey": null
         },
         {
@@ -769,35 +902,21 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 8,
-          "fact": "Arco atrás desde una pierna.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 8,
-          "fact": "Ejercicio de hasta 1 min.",
+          "fact": "Flic-flac atrás desde una pierna.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 8,
-          "fact": "Ejercicio de hasta 1 min.",
+          "fact": "Condición: Ejercicio de hasta 1 min.",
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 8,
-          "fact": "Condición: Se permite banda inferior o superior.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
-          "page": 8,
-          "fact": "Condición: Un trampolín.",
+          "fact": "Condición: Valor de dificultad máximo B.",
           "elementKey": null
         }
       ]
@@ -817,14 +936,21 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 9,
-          "fact": "Condición: Plataforma a 1 m.",
+          "fact": "Condición: Trampolín simple o doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 9,
+          "fact": "Condición: Plataforma de salto a 1 m.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 9,
-          "fact": "Un vuelo en cada sentido (adelante/atrás)",
+          "fact": "Dos vuelos adelante y atrás.",
           "elementKey": null
         },
         {
@@ -838,21 +964,28 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 9,
-          "fact": "Impulso atrás con piernas juntas hasta horizontal.",
+          "fact": "Impulso atrás con piernas juntas, a la horizontal como mínimo.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 9,
-          "fact": "Vuelta al apoyo.",
+          "fact": "Vuelta atrás al apoyo.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 9,
-          "fact": "Salida tipo poltrón con medio giro.",
+          "fact": "Salida: poltrón con medio giro (6.102 del código).",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 9,
+          "fact": "Condición: Banda inferior o superior.",
           "elementKey": null
         },
         {
@@ -866,7 +999,7 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 9,
-          "fact": "Tres saltos diferentes.",
+          "fact": "Tres elementos de danza o salto distintos.",
           "elementKey": null
         },
         {
@@ -880,7 +1013,7 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 9,
-          "fact": "Rol al frente con apoyo de manos, sin pausa, hasta posición libre.",
+          "fact": "Rol adelante con manos, sin pausa, hasta posición libre.",
           "elementKey": null
         },
         {
@@ -894,21 +1027,42 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 9,
+          "fact": "Salida según el código FIG; se admite rondada con o sin manos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 9,
           "fact": "Condición: Barra a 1,25 m.",
           "elementKey": null
         },
         {
-          "apparatus": "floor",
-          "sourceApparatus": "Suelo",
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
           "page": 9,
-          "fact": "Pasaje de danza FIG.",
+          "fact": "Condición: Ejercicio de hasta 1 min.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 9,
+          "fact": "Condición: Valor de dificultad máximo B.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 9,
-          "fact": "Giro completo de grupo 2.",
+          "fact": "Pasaje de danza FIG con un elemento B como mínimo.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 9,
+          "fact": "Giro de 360° del grupo 2.",
           "elementKey": null
         },
         {
@@ -936,7 +1090,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 9,
-          "fact": "Paloma desde dos piernas.",
+          "fact": "Paloma de dos piernas.",
           "elementKey": null
         },
         {
@@ -954,31 +1108,24 @@
           "elementKey": null
         },
         {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 9,
-          "fact": "Ejercicio de hasta 1 min.",
+          "fact": "Flic-flac desde una pierna.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 9,
-          "fact": "Ejercicio de hasta 1 min.",
+          "fact": "Condición: Ejercicio de hasta 1 min.",
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 9,
-          "fact": "Condición: Se permite banda inferior o superior.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
-          "page": 9,
-          "fact": "Condición: Trampolín simple o doble.",
+          "fact": "Condición: Valor de dificultad máximo B.",
           "elementKey": null
         }
       ]
@@ -991,7 +1138,14 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 10,
-          "fact": "Salto del grupo FIG 1.",
+          "fact": "Salto FIG del grupo 1.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 10,
+          "fact": "Condición: Trampolín simple o doble.",
           "elementKey": null
         },
         {
@@ -1005,7 +1159,7 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 10,
-          "fact": "Kippe en las bandas inferior y superior.",
+          "fact": "Kippe en banda inferior y en banda superior.",
           "elementKey": null
         },
         {
@@ -1019,21 +1173,35 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 10,
-          "fact": "Un cambio de banda.",
+          "fact": "Un cambio de banda; se admite saltar de la inferior a la superior.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 10,
-          "fact": "Vuelta atrás al apoyo.",
+          "fact": "Vuelta atrás al apoyo (A, 2.105 del código).",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 10,
-          "fact": "Elemento 2.105.",
+          "fact": "Condición: Valor de dificultad máximo B.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 10,
+          "fact": "Condición: Máximo ocho elementos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 3,
+          "fact": "Condición: Sin elementos con vuelo en la misma banda.",
           "elementKey": null
         },
         {
@@ -1061,14 +1229,14 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 10,
-          "fact": "Condición: Un elemento de danza o el salto libre debe tener, como mínimo, valor B.",
+          "fact": "Condición: Un elemento de danza o el salto, de valor B como mínimo.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 10,
-          "fact": "Dos elementos acrobáticos distintos.",
+          "fact": "Dos elementos acrobáticos diferentes.",
           "elementKey": null
         },
         {
@@ -1089,6 +1257,20 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 10,
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 10,
+          "fact": "Condición: Valor de dificultad máximo C.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 10,
           "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
@@ -1110,7 +1292,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Condición: Un elemento de danza o el salto libre debe tener valor B.",
+          "fact": "Condición: Un elemento de danza o el salto, de valor B.",
           "elementKey": null
         },
         {
@@ -1131,14 +1313,14 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Mortal atrás.",
+          "fact": "Mortal atrás agrupado, carpado o en plancha.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Paloma desde dos piernas.",
+          "fact": "Paloma de dos piernas.",
           "elementKey": null
         },
         {
@@ -1152,49 +1334,49 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Giro y medio en passé.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
-          "page": 10,
-          "fact": "Uso de uno o dos trampolines.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 10,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 10,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
+          "fact": "Salto.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
+          "fact": "Rueda.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Giro y medio en passé (B).",
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 10,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Condición: Valor de dificultad máximo B.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 10,
+          "fact": "Condición: Máximo ocho elementos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 3,
+          "fact": "Condición: Sin dobles mortales.",
           "elementKey": null
         }
       ]
@@ -1214,6 +1396,13 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 11,
+          "fact": "Condición: Trampolín simple o doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 11,
           "fact": "Condición: Plataforma de salto a 1,25 m.",
           "elementKey": null
         },
@@ -1221,35 +1410,49 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 11,
-          "fact": "Kippe en las bandas inferior y superior.",
+          "fact": "Impulso atrás a la vertical, con piernas juntas o separadas.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 11,
-          "fact": "Impulso atrás hasta vertical.",
+          "fact": "Cambio de banda; se admite vuelta de plantas para pasar a la banda superior.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 11,
-          "fact": "Cambio de banda.",
+          "fact": "Quinta, Stalder o pisada a 45° (B).",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 11,
-          "fact": "Se admite vuelta de plantas para subir.",
+          "fact": "Vuelta de molino (A).",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 11,
-          "fact": "Quinta, Stalder o pisada a 45°, valor B.",
+          "fact": "Condición: Valor de dificultad máximo C.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 11,
+          "fact": "Condición: Máximo ocho elementos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 3,
+          "fact": "Condición: Sin elementos con vuelo en la misma banda.",
           "elementKey": null
         },
         {
@@ -1270,28 +1473,28 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 11,
-          "fact": "Condición: Un elemento de danza o el salto libre debe tener, como mínimo, valor B.",
+          "fact": "Condición: Un elemento de danza o el salto, de valor B como mínimo.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 11,
-          "fact": "Elementos acrobáticos en las direcciones adelante o lateral y atrás.",
+          "fact": "Elementos acrobáticos en direcciones distintas: adelante o lateral, y atrás.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 11,
-          "fact": "Elemento acrobático de valor mínimo B distinto de R2.",
+          "fact": "Elemento acrobático de valor B como mínimo, distinto del de R2.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 11,
-          "fact": "Giro grupo 3, rol o tijera conforme al código.",
+          "fact": "Giro del grupo 3, o rol o tijera según el código FIG.",
           "elementKey": null
         },
         {
@@ -1299,6 +1502,27 @@
           "sourceApparatus": "Barra de equilibrio",
           "page": 11,
           "fact": "Condición: Barra a 1,25 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 11,
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 11,
+          "fact": "Condición: Valor de dificultad máximo C.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 11,
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
         {
@@ -1312,7 +1536,14 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Salto libre de valor B.",
+          "fact": "Salto libre.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 11,
+          "fact": "Condición: Un elemento de danza o el salto, de valor B.",
           "elementKey": null
         },
         {
@@ -1326,70 +1557,49 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Al menos una hacia atrás.",
+          "fact": "Al menos una línea hacia atrás.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Mortal adelante libre.",
+          "fact": "Mortal adelante libre; puede ir en una línea o ser la salida.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Giro del grupo 2 de valor mínimo B.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
-          "page": 11,
-          "fact": "Uso de uno o dos trampolines.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 11,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 11,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 11,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Giro del grupo 2 de valor B como mínimo.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Valor de dificultad máximo B en acrobacia y C en danza.",
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 11,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Máximo ocho elementos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 3,
+          "fact": "Condición: Sin dobles mortales.",
           "elementKey": null
         }
       ]
@@ -1403,6 +1613,13 @@
           "sourceApparatus": "Salto",
           "page": 12,
           "fact": "Salto FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 12,
+          "fact": "Condición: Trampolín simple o doble.",
           "elementKey": null
         },
         {
@@ -1423,21 +1640,42 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 12,
-          "fact": "Vuelta libre atrás a 45° mínimo mediante quinta, Stalder o pisada.",
+          "fact": "Quinta, Stalder o pisada a 45°.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 12,
-          "fact": "Un cambio de banda.",
+          "fact": "Un cambio de banda, de la superior a la inferior o al revés.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 12,
-          "fact": "Impulso atrás a vertical.",
+          "fact": "Impulso atrás a la vertical, con piernas juntas o separadas.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 12,
+          "fact": "Condición: Valor de dificultad máximo D.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 12,
+          "fact": "Condición: Máximo ocho elementos.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 3,
+          "fact": "Condición: Sin elementos con vuelo en la misma banda.",
           "elementKey": null
         },
         {
@@ -1458,21 +1696,21 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 12,
-          "fact": "Dos elementos acrobáticos.",
+          "fact": "Dos elementos acrobáticos en serie.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 12,
-          "fact": "Elemento acrobático con vuelo en dirección adelante, lateral o atrás, distinto de R2.",
+          "fact": "Elemento acrobático con vuelo adelante, lateral o atrás, distinto del de R2.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 12,
-          "fact": "Giro grupo 3, rol o tijera conforme al código.",
+          "fact": "Giro del grupo 3, o rol o tijera según el código FIG.",
           "elementKey": null
         },
         {
@@ -1480,6 +1718,20 @@
           "sourceApparatus": "Barra de equilibrio",
           "page": 12,
           "fact": "Condición: Barra a 1,25 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 12,
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 12,
+          "fact": "Condición: Valor de dificultad máximo D.",
           "elementKey": null
         },
         {
@@ -1507,21 +1759,21 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 12,
-          "fact": "Condición: Un elemento de danza o el salto libre debe tener valor C.",
+          "fact": "Condición: Un elemento de danza o el salto, de valor C.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 12,
-          "fact": "Dos líneas acrobáticas FIG diferentes, adelante o atrás.",
+          "fact": "Dos líneas acrobáticas FIG distintas, adelante o atrás.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 12,
-          "fact": "Mortal adelante libre.",
+          "fact": "Mortal adelante libre; puede ir en una línea o ser la salida.",
           "elementKey": null
         },
         {
@@ -1532,52 +1784,31 @@
           "elementKey": null
         },
         {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 12,
-          "fact": "Uso de uno o dos trampolines.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 12,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 12,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 12,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 12,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
+          "fact": "Condición: Valor de dificultad máximo C en acrobacia y D en danza.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 12,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 12,
-          "fact": "Máximo ocho elementos.",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 3,
+          "fact": "Condición: Sin dobles mortales.",
           "elementKey": null
         }
       ]
@@ -1597,6 +1828,13 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 13,
+          "fact": "Condición: Trampolín simple o doble.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 13,
           "fact": "Condición: Plataforma de salto a 1,25 m.",
           "elementKey": null
         },
@@ -1604,21 +1842,35 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 13,
-          "fact": "Uno o dos requisitos de composición FIG.",
+          "fact": "Entre uno y dos requisitos de composición FIG.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 13,
-          "fact": "Condición: No se permite elemento con vuelo en la misma banda.",
+          "fact": "Condición: Sin elementos con vuelo en la misma banda.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 13,
-          "fact": "Condición: Se admiten cambios entre bandas.",
+          "fact": "Condición: Cambio de banda en cualquier sentido.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 13,
+          "fact": "Condición: Valor de dificultad máximo D.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 13,
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
         {
@@ -1639,28 +1891,28 @@
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 13,
-          "fact": "Dos elementos acrobáticos distintos.",
+          "fact": "Dos elementos acrobáticos en serie.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 13,
-          "fact": "Uno con vuelo.",
+          "fact": "Al menos uno de ellos con vuelo.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 13,
-          "fact": "Elemento acrobático adelante, lateral o atrás distinto de R2.",
+          "fact": "Elemento acrobático adelante, lateral o atrás, distinto del de R2.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 13,
-          "fact": "Giro grupo 3, rol o tijera conforme al código.",
+          "fact": "Giro del grupo 3, o rol o tijera según el código FIG.",
           "elementKey": null
         },
         {
@@ -1668,6 +1920,27 @@
           "sourceApparatus": "Barra de equilibrio",
           "page": 13,
           "fact": "Condición: Barra a 1,25 m.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 13,
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 13,
+          "fact": "Condición: Valor de dificultad máximo D.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 13,
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
         {
@@ -1688,7 +1961,7 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 13,
-          "fact": "Condición: Un elemento de danza o el salto libre debe tener, como mínimo, valor C.",
+          "fact": "Condición: Un elemento de danza o el salto, de valor C como mínimo.",
           "elementKey": null
         },
         {
@@ -1709,63 +1982,35 @@
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 13,
-          "fact": "Giro de grupo 2 de valor B mínimo.",
+          "fact": "Giro del grupo 2 de valor B como mínimo.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 13,
-          "fact": "Condición: No se permiten dobles mortales.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
-          "page": 13,
-          "fact": "Uso de uno o dos trampolines.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 13,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 13,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 13,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Sin dobles mortales.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 13,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
+          "fact": "Condición: Ejercicio de hasta 1 min 15 s.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 13,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Valor de dificultad máximo D.",
           "elementKey": null
         },
         {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 13,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         }
       ]
@@ -1785,6 +2030,13 @@
           "apparatus": "vault",
           "sourceApparatus": "Salto",
           "page": 14,
+          "fact": "Condición: Un trampolín.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "vault",
+          "sourceApparatus": "Salto",
+          "page": 14,
           "fact": "Condición: Plataforma de salto a 1,25 m.",
           "elementKey": null
         },
@@ -1792,28 +2044,35 @@
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 14,
-          "fact": "Dos o tres requisitos de composición FIG.",
+          "fact": "Entre dos y tres requisitos de composición FIG.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 14,
-          "fact": "Condición: No se permite elemento con vuelo en la misma banda.",
+          "fact": "Condición: Sin elementos con vuelo en la misma banda.",
           "elementKey": null
         },
         {
           "apparatus": "uneven_bars",
           "sourceApparatus": "Paralelas asimétricas",
           "page": 14,
-          "fact": "Condición: Se admiten cambios entre bandas.",
+          "fact": "Condición: Valor de dificultad máximo D.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "uneven_bars",
+          "sourceApparatus": "Paralelas asimétricas",
+          "page": 14,
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
         {
           "apparatus": "beam",
           "sourceApparatus": "Barra de equilibrio",
           "page": 14,
-          "fact": "Tres requisitos de composición FIG.",
+          "fact": "Tres requisitos de composición FIG como mínimo.",
           "elementKey": null
         },
         {
@@ -1831,17 +2090,31 @@
           "elementKey": null
         },
         {
-          "apparatus": "floor",
-          "sourceApparatus": "Suelo",
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
           "page": 14,
-          "fact": "Uno a tres requisitos de composición FIG.",
+          "fact": "Condición: Valor de dificultad máximo D.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "beam",
+          "sourceApparatus": "Barra de equilibrio",
+          "page": 14,
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 14,
-          "fact": "Condición: No se permiten dobles mortales.",
+          "fact": "Entre uno y tres requisitos de composición FIG.",
+          "elementKey": null
+        },
+        {
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
+          "page": 14,
+          "fact": "Condición: Sin dobles mortales.",
           "elementKey": null
         },
         {
@@ -1852,57 +2125,22 @@
           "elementKey": null
         },
         {
-          "apparatus": "vault",
-          "sourceApparatus": "Salto",
+          "apparatus": "floor",
+          "sourceApparatus": "Suelo",
           "page": 14,
-          "fact": "Condición: Un trampolín.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 14,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 14,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "beam",
-          "sourceApparatus": "Barra de equilibrio",
-          "page": 14,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Valor de dificultad máximo D.",
           "elementKey": null
         },
         {
           "apparatus": "floor",
           "sourceApparatus": "Suelo",
           "page": 14,
-          "fact": "Ejercicio de hasta 1 min 15 s.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "floor",
-          "sourceApparatus": "Suelo",
-          "page": 14,
-          "fact": "Máximo ocho elementos.",
-          "elementKey": null
-        },
-        {
-          "apparatus": "uneven_bars",
-          "sourceApparatus": "Paralelas asimétricas",
-          "page": 14,
-          "fact": "Máximo ocho elementos.",
+          "fact": "Condición: Máximo ocho elementos.",
           "elementKey": null
         }
       ]
     }
   ],
   "sportProfileVersion": "rfeg-2026-v2",
-  "validThrough": "2026-12-31"
+  "validThrough": "2027-12-31"
 }

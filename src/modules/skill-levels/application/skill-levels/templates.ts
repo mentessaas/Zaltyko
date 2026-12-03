@@ -481,7 +481,9 @@ export async function createSkillTemplate(input: ActorInput & { command: unknown
             ? prior.starterKey === command.starterKey && (!command.name || prior.name === command.name)
             : command.source === "federation"
               ? findFederationTemplate(command.federationTemplateKey)?.discipline === prior.discipline &&
-                prior.description?.startsWith("Fuente: RFEG,") === true &&
+                prior.description?.startsWith(
+                  `Fuente: RFEG, ${findFederationTemplate(command.federationTemplateKey)?.sourceTitle}.`
+                ) === true &&
                 (!command.name || prior.name === command.name)
               : prior.name === command.name);
       if (!same) throw idempotencyConflict();
@@ -521,7 +523,7 @@ export async function createSkillTemplate(input: ActorInput & { command: unknown
       if (!federationTemplate) throw notFound("Plantilla de federación no encontrada");
       discipline = federationTemplate.discipline;
       name = command.name ?? federationTemplate.name;
-      description = `Fuente: RFEG, ${federationTemplate.sourceTitle}. Edición rfeg-2026. Consultado el ${federationTemplate.sourceCheckedOn}. El documento oficial es la referencia válida.`;
+      description = `Fuente: RFEG, ${federationTemplate.sourceTitle}. Edición ${federationTemplate.edition}. Consultado el ${federationTemplate.sourceCheckedOn}. El documento oficial es la referencia válida.`;
       const catalogIds = access.storageShape === "with_catalog_links"
         ? await resolveFederationElementIds(tx, federationTemplate)
         : new Map<string, string>();
