@@ -238,7 +238,7 @@
       "flight": {
         "riseM": 0.1,
         "rotation": 0,
-        "twist": 270,
+        "twist": 269.0,
         "twistWindow": [
           0.1,
           0.9

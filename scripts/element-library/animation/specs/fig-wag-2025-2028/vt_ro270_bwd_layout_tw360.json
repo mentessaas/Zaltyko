@@ -887,10 +887,10 @@
           "at": "table@432"
         },
         "durationS": 0.24,
-        "twist": 270,
+        "twist": 270.0,
         "twistWindow": [
           0.0,
-          1.0
+          0.8
         ]
       }
     },

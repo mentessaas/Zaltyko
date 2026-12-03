@@ -1174,47 +1174,47 @@
             "pose": {
               "torso": 716,
               "arm_n": [
-                731,
-                731
+                722.5768740770245,
+                722.5768740770245
               ],
               "arm_f": [
-                731,
-                731
+                725.1877917219183,
+                725.1877917219183
               ],
               "leg_n": [
-                882,
-                896
+                886.8635564259964,
+                886.8635564259964
               ],
               "leg_f": [
-                881,
-                895
+                886.7987093668121,
+                886.7987093668121
               ],
               "head": 0,
-              "facing": 1
+              "facing": -1
             }
           },
           {
             "dt": 0.16,
             "pose": {
-              "torso": 738,
+              "torso": 708,
               "arm_n": [
-                858,
-                853
+                685,
+                680
               ],
               "arm_f": [
-                855,
-                850
+                685,
+                680
               ],
               "leg_n": [
-                838.38,
-                929.06
+                940,
+                870
               ],
               "leg_f": [
-                838.38,
-                929.06
+                940,
+                870
               ],
               "head": 0,
-              "facing": 1
+              "facing": -1
             }
           },
           {
@@ -1222,23 +1222,23 @@
             "pose": {
               "torso": 720,
               "arm_n": [
-                732,
-                732
+                708,
+                708
               ],
               "arm_f": [
-                729,
-                729
+                711,
+                711
               ],
               "leg_n": [
                 900,
                 900
               ],
               "leg_f": [
-                899,
-                899
+                901,
+                901
               ],
               "head": 0,
-              "facing": 1
+              "facing": -1
             }
           }
         ]
@@ -1258,7 +1258,7 @@
     "mustShow": [
       "round-off entry and clear hand push from the table",
       "airborne phase and two-foot landing on the mat",
-      "no somersault rotation; 180° entry turn plus no longitudinal twist in flight; keep body shape distinct"
+      "no somersault rotation; 180\u00b0 entry turn plus no longitudinal twist in flight; keep body shape distinct"
     ],
     "physics": {
       "comRise": "medium",
