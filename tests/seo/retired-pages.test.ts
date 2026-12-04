@@ -23,12 +23,10 @@ import LocaleSobreNosotrosPage from "@/app/(site)/[locale]/sobre-nosotros/page";
 // URLs that search engines still list (or did) and what each must answer.
 // 301 → closest live page; 410 → nothing replaces it.
 const RETIRED_MARKETING: ReadonlyArray<[path: string, status: 301 | 410, location?: string]> = [
-  ["/gimnasia-ritmica", 301, "/features"],
-  ["/gimnasia-ritmica/espana", 301, "/features"],
-  ["/es/gimnasia-ritmica/espana", 301, "/features"],
-  ["/gimnasia-artistica", 301, "/features"],
-  ["/en/rhythmic-gymnastics", 301, "/features"],
-  ["/artistic-gymnastics/spain", 301, "/features"],
+  ["/gimnasia-ritmica/espana", 301, "/gimnasia-ritmica"],
+  ["/es/gimnasia-ritmica/espana", 301, "/gimnasia-ritmica"],
+  ["/en/rhythmic-gymnastics", 301, "/gimnasia-ritmica"],
+  ["/artistic-gymnastics/spain", 301, "/gimnasia-artistica"],
   ["/gimnasia-acrobatica", 410],
   ["/trampolin", 410],
   ["/es/trampolin/espana", 410],
@@ -64,6 +62,10 @@ describe("retired marketing pages", () => {
       expect(retiredMarketingOutcome(path)).toBeNull();
     }
   );
+
+  it.each(["/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel"])("keeps landing %s live", path => {
+    expect(retiredMarketingOutcome(path)).toBeNull();
+  });
 });
 
 describe("sitemap", () => {

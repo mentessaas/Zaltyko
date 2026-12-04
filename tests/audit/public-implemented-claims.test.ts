@@ -94,6 +94,29 @@ function visibleSource(path: string): string {
     .replace(/\{\/\*[\s\S]*?\*\/\}/g, " ");
 }
 const HAND_WRITTEN = [
+  "src/app/(site)/landings/LandingHero.tsx",
+  "src/app/(site)/landings/LandingStatement.tsx",
+  "src/app/(site)/landings/LandingFacts.tsx",
+  "src/app/(site)/landings/LandingFaq.tsx",
+  "src/app/(site)/landings/LandingLinks.tsx",
+  "src/app/(site)/landings/LandingClose.tsx",
+  "src/app/(site)/landings/LibraryPiece.tsx",
+  "src/app/(site)/landings/LibraryScoreboard.tsx",
+  "src/app/(site)/landings/SessionScriptCard.tsx",
+  "src/app/(site)/landings/RhythmicLevelPiece.tsx",
+  "src/app/(site)/landings/ApparatusWall.tsx",
+  "src/app/(site)/landings/TimezonePiece.tsx",
+  "src/app/(site)/landings/GymWords.tsx",
+  "src/app/(site)/landings/PesoFeesPiece.tsx",
+  "src/app/(site)/landings/MexicoToday.tsx",
+  "src/app/(site)/landings/ExcelColumns.tsx",
+  "src/app/(site)/landings/ImportSteps.tsx",
+  "src/app/(site)/landings/landing-copy.ts",
+  "src/app/gimnasia-artistica/page.tsx",
+  "src/app/gimnasia-ritmica/page.tsx",
+  "src/app/espana/page.tsx",
+  "src/app/mexico/page.tsx",
+  "src/app/pasar-de-excel/page.tsx",
   "src/app/(site)/mat/HomeSections.tsx",
   "src/app/(site)/mat/MatHero.tsx",
   "src/app/(site)/pricing.tsx",
@@ -119,6 +142,7 @@ const matching = (text: string, patterns: RegExp[]) => patterns.filter((pattern)
 describe("lo que se anuncia como disponible está activo", () => {
   it("cada función destacada nombra lo que la respalda y sus ficheros existen", () => {
     expect(IMPLEMENTED_HIGHLIGHTS.map((item) => item.id)).toEqual([
+      "biblioteca",
       "niveles",
       "familias",
       "equipo",

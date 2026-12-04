@@ -65,6 +65,24 @@ export const ESSENTIAL_FAQS = [
  * ZALTYKO_TEAM_ACCESS_ENABLED is on.
  */
 export const IMPLEMENTED_HIGHLIGHTS = [
+  // Element library: applied in production on 27-11-2026 (candidates 20261119120000 and 20261119120500, flags ELEMENT_LIBRARY and DESCRIPTIONS on), in every plan. Announced from 04-12-2026; animations stay off and are never claimed.
+  {
+    id: "biblioteca",
+    title: "Biblioteca de elementos",
+    featureName: "Biblioteca de 1.301 elementos de artística femenina y masculina con grupo, valor y descripción en español",
+    text: "Busca entre los 1.301 elementos del Código de Puntuación de artística femenina y masculina, cada uno con su grupo, su valor y una descripción en español. Los añades a tus niveles o a los bloques del guion de una sesión. Está en todos los planes, también en Gratis.",
+    evidence: {
+      route: "/owner/skills/biblioteca, /owner/skills (niveles) y el guion de la sesión",
+      files: [
+        "src/modules/element-library/data/editions.json",
+        "src/components/element-library/ElementLibraryBrowser.tsx",
+        "src/components/element-library/CatalogElementPicker.tsx",
+        "src/app/owner/skills/biblioteca/page.tsx",
+        "docs/deployment/candidates/20261119120000_element_library_candidate.sql",
+        "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
+      ],
+    },
+  },
   // Levels and the family portal were activated in production on 15-11-2026
   // (candidates 20261114121000 and 20261114121500, flags on). They are
   // announced on the home page since 04-12-2026 by decision of the owner; the

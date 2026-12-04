@@ -160,6 +160,10 @@ export function SpeaksGymnastics(): JSX.Element {
               Gimnastas, grupos, aparatos, niveles y sesiones. Ni socios ni
               membresías de un programa genérico.
             </p>
+            <p className="mt-4 flex flex-wrap gap-x-5">
+              <Link href="/gimnasia-artistica" className="inline-flex min-h-11 items-center font-bold text-white underline decoration-2 underline-offset-[5px]">Gimnasia artística</Link>
+              <Link href="/gimnasia-ritmica" className="inline-flex min-h-11 items-center font-bold text-white underline decoration-2 underline-offset-[5px]">Gimnasia rítmica</Link>
+            </p>
           </div>
           <div className="border-t-[3px] border-white pt-[18px]">
             <h3 className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[2rem]">
@@ -177,6 +181,10 @@ export function SpeaksGymnastics(): JSX.Element {
             <p className="mt-3 text-[1.0625rem] leading-relaxed text-white/90">
               Cada sede con su zona horaria. La academia trabaja en euros o en
               pesos mexicanos.
+            </p>
+            <p className="mt-4 flex flex-wrap gap-x-5">
+              <Link href="/espana" className="inline-flex min-h-11 items-center font-bold text-white underline decoration-2 underline-offset-[5px]">España</Link>
+              <Link href="/mexico" className="inline-flex min-h-11 items-center font-bold text-white underline decoration-2 underline-offset-[5px]">México</Link>
             </p>
           </div>
         </div>
@@ -217,6 +225,7 @@ export function FirstDay(): JSX.Element {
             Subes tus gimnastas con sus tutores y su grupo. Ves cada fila antes
             de guardarla, y las repetidas no se crean dos veces.
           </p>
+          <Link href="/pasar-de-excel" className="mt-6 inline-flex min-h-11 items-center font-bold text-mat underline decoration-2 underline-offset-[5px]">Cómo pasar de Excel a Zaltyko</Link>
         </div>
         <div className="flex min-w-0 items-center justify-center">
           <ImportPiece />

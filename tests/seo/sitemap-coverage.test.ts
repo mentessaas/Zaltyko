@@ -10,11 +10,13 @@ describe("essential launch sitemap", () => {
     const entries = await sitemap();
     const paths = entries.map(entry => new URL(entry.url).pathname);
     expect(paths).toEqual([
-      ...ESSENTIAL_PUBLIC_ROUTES,
+      "/", "/features", "/pricing", "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
+      "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad",
       ...helpArticles.map(article => `/help/${article.slug}`),
       "/llms.txt",
       "/llms-full.txt",
     ]);
+    expect(paths.slice(0, ESSENTIAL_PUBLIC_ROUTES.length)).toEqual(ESSENTIAL_PUBLIC_ROUTES);
     expect(helpArticles.length).toBeGreaterThan(0);
     expect(new Set(paths).size).toBe(paths.length);
     for (const path of paths) {

@@ -1,6 +1,8 @@
 /** Public scope of the first release. Historical implementations stay in Git. */
 export const ESSENTIAL_PUBLIC_ROUTES = [
-  "/", "/features", "/pricing", "/faq", "/contact", "/ayuda",
+  "/", "/features", "/pricing",
+  "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
+  "/faq", "/contact", "/ayuda",
   "/terminos", "/politica-privacidad",
 ] as const;
 
@@ -69,11 +71,6 @@ export type RetiredMarketingOutcome =
   | { status: 410 };
 
 const RETIRED_MARKETING_RULES: ReadonlyArray<{ pattern: RegExp; outcome: RetiredMarketingOutcome }> = [
-  // Discipline clusters the launch still serves: /features covers artística and rítmica.
-  {
-    pattern: /^\/(?:gimnasia-artistica|gimnasia-ritmica|artistic-gymnastics|rhythmic-gymnastics)(?:\/|$)/,
-    outcome: { status: 301, location: "/features" },
-  },
   // Disciplines outside the launch focus: the live site says it covers only
   // artística and rítmica, so no page is an equivalent; sending them to the
   // home page would be a soft 404.
@@ -89,9 +86,21 @@ const RETIRED_MARKETING_RULES: ReadonlyArray<{ pattern: RegExp; outcome: Retired
   { pattern: /^\/blog(?:\/|$)/, outcome: { status: 410 } },
 ];
 
+/**
+ * Discipline landings (stage 3 of the public site, 04-12-2026). Their old
+ * cluster URLs (localized, per country, in English) answer 301 to the landing.
+ */
+const LANDING_ALIASES: ReadonlyArray<{ pattern: RegExp; landing: string }> = [
+  { pattern: /^\/(?:gimnasia-artistica|artistic-gymnastics)(?:\/|$)/, landing: "/gimnasia-artistica" },
+  { pattern: /^\/(?:gimnasia-ritmica|rhythmic-gymnastics)(?:\/|$)/, landing: "/gimnasia-ritmica" },
+];
+
 /** Outcome for a retired marketing URL, or null when the path is not retired. */
 export function retiredMarketingOutcome(pathname: string): RetiredMarketingOutcome | null {
-  const unlocalized = decodedPath(pathname).replace(/^\/(?:es|en)(?=\/)/, "");
+  const decoded = decodedPath(pathname);
+  const unlocalized = decoded.replace(/^\/(?:es|en)(?=\/)/, "");
+  const alias = LANDING_ALIASES.find(({ pattern }) => pattern.test(unlocalized));
+  if (alias) return decoded === alias.landing ? null : { status: 301, location: alias.landing };
   return RETIRED_MARKETING_RULES.find(({ pattern }) => pattern.test(unlocalized))?.outcome ?? null;
 }
 

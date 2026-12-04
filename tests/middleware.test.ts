@@ -178,8 +178,8 @@ describe("middleware", () => {
     ["/comparativas/zaltyko-vs-excel", "/features"],
     ["/sobre-nosotros", "/"],
     ["/modules/comunicacion", "/features"],
-    ["/es/gimnasia-ritmica/espana", "/features"],
-    ["/en/artistic-gymnastics", "/features"],
+    ["/es/gimnasia-ritmica/espana", "/gimnasia-ritmica"],
+    ["/en/artistic-gymnastics", "/gimnasia-artistica"],
   ])("permanently redirects retired marketing %s to %s", async (path, location) => {
     const response = await middleware(new NextRequest(`https://zaltyko.test${path}?next=https://other.invalid`));
     expect(response.status).toBe(301);
@@ -377,7 +377,7 @@ describe("middleware", () => {
     expect(response.headers.get("x-middleware-next")).toBeNull();
   });
 
-  it("sends historical SEO clusters to the essential Spanish capabilities", async () => {
+  it("sends historical SEO clusters to the discipline landing", async () => {
     const response = await middleware(
       new NextRequest("https://zaltyko.test/gimnasia-artistica/espana", {
         headers: { "accept-language": "es-ES" },
@@ -386,7 +386,14 @@ describe("middleware", () => {
 
     expect(response.status).toBe(301);
     expect(response.headers.get("location")).toBe(
-      "https://zaltyko.test/features"
+      "https://zaltyko.test/gimnasia-artistica"
     );
+  });
+
+  it("does not redirect a live artistic gymnastics landing", async () => {
+    const response = await middleware(new NextRequest("https://zaltyko.test/gimnasia-artistica"));
+    expect(response.status).not.toBe(301);
+    expect(response.status).not.toBe(404);
+    expect(response.status).not.toBe(410);
   });
 });

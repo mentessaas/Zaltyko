@@ -7,6 +7,17 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-04 — Páginas de artística, rítmica, España, México y Excel (rama `feat/public-landings`)
+
+- Cinco páginas públicas nuevas con el lenguaje de la portada: `/gimnasia-artistica`, `/gimnasia-ritmica`, `/espana`, `/mexico` y `/pasar-de-excel`. Textos, hechos («Hoy» / «Todavía no») y preguntas en `src/app/(site)/landings/landing-copy.ts`, cada bloque con el código o la bandera que lo respalda.
+- Piezas vivas nuevas: buscador de la biblioteca con 16 fichas reales (`library-sample.ts`, comprobadas contra los datos por un test), nivel de rítmica por aparato con diploma, sedes con su hora local (Península/Canarias y cuatro zonas de México) y cuotas en pesos. Reutiliza niveles, importación, cuotas, calculadora y «Tócalo» de la portada.
+- La biblioteca de elementos (en producción desde el 27-11-2026, en todos los planes) entra en el catálogo como destacado `biblioteca`. No se mencionan las animaciones (apagadas).
+- México: solo plan Gratis, sin CFDI ni funciones federativas, y se dice que la biblioteca usa el vocabulario de España (la capa mexicana sigue apagada en producción).
+- Rutas: las cinco entran en `ESSENTIAL_PUBLIC_ROUTES` (y por tanto en el sitemap). Las antiguas URL de clúster de artística y rítmica (`/es/...`, `/.../espana`, inglés) pasan de 301 a `/features` a 301 a su página nueva.
+- Enlaces desde el pie (columna «Para tu club») y desde la portada («Habla gimnasia» y «Día 1»).
+- Construido por Codex con encargo cerrado y revisado por Claude (textos del cierre que repetían el CTA ambiguo, lista de definiciones y cabecera de tabla para axe).
+- Verificación local: `tsc` y ESLint pasan; 280 pruebas dirigidas pasan; axe sin infracciones en las cinco páginas y en `/` a 1440 y 375 px; sin desplazamiento horizontal; todas las piezas probadas con clics.
+
 ## 2026-12-04 — Producto y Precios con piezas vivas (rama `feat/public-product-pricing`, sin fusionar)
 
 - `/features` deja las cinco pestañas de texto: índice de módulos fijo bajo la barra y una sección por módulo con el texto del catálogo y una pieza viva. Siete piezas son las de la portada (estado compartido con `StoryProvider`); dos son nuevas y con estado propio: `WeekSchedule` (los días de la clase crean las sesiones, fechas fijas en UTC) y `GymnastCard` (ficha con familia e historial, archivar y recuperar). Al final, «Y además» con el resto de destacados.
