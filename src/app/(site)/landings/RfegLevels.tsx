@@ -21,7 +21,7 @@ export function RfegLevels(): JSX.Element {
                   className="flex min-w-0 flex-col justify-end rounded-sm bg-mat px-1 pb-2 pt-3 text-center text-white sm:px-1.5"
                   style={{ height: `${3.5 + i * 0.55}rem` }}
                 >
-                  <span className="hidden text-[0.625rem] font-bold uppercase text-white/80 sm:block">
+                  <span className="sr-only text-[0.625rem] font-bold uppercase text-white/80 sm:not-sr-only sm:block">
                     Base
                   </span>
                   <span className="font-display text-[clamp(1.25rem,2.4vw,2rem)] font-black leading-none tabular [font-stretch:64%]">
