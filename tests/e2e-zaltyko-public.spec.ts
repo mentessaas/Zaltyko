@@ -360,19 +360,9 @@ test.describe("Zaltyko public site smoke", () => {
     );
   });
 
-  test("public changelog shows shipped improvements instead of a placeholder", async ({
-    page,
-  }) => {
-    await gotoPublic(page, "/changelog");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "Lo que estamos mejorando en Zaltyko"
-    );
-    await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(
-      "Empleo más seguro"
-    );
-    await expect(page.getByText("Próximamente", { exact: true })).toHaveCount(
-      0
-    );
+  test("retired changelog answers 410 Gone", async ({ request }) => {
+    const response = await request.get("/changelog");
+    expect(response.status()).toBe(410);
   });
 
   test("Club CTA explains the real self-serve next step", async ({

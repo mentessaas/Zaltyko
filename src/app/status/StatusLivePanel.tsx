@@ -102,19 +102,19 @@ export default function StatusLivePanel() {
     : null;
 
   return (
-    <div className="mt-8">
+    <div className="">
       <div className="grid gap-3 sm:grid-cols-3" role="region" aria-label="Estado de los servicios">
         {cards.map((card) => (
-          <div key={card.name} className="rounded-lg border bg-card px-5 py-4 text-left">
-            <p className="text-sm font-semibold text-foreground">{card.name}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{card.description}</p>
+          <div key={card.name} className="border-t-[3px] border-mat-night bg-white pt-4 text-left">
+            <p className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night">{card.name}</p>
+            <p className="mt-1 text-sm text-ramp-600">{card.description}</p>
             <p className={`mt-3 text-xs font-semibold ${statusClasses[card.status]}`} aria-live="polite">
               {statusLabel[card.status]}
             </p>
           </div>
         ))}
       </div>
-      <p className="mt-4 text-center text-xs text-muted-foreground" aria-live="polite">
+      <p className="mt-8 text-sm text-ramp-600" aria-live="polite">
         {checkedAt ? `Última comprobación: ${checkedAt}` : "Comprobación en curso…"}
       </p>
     </div>

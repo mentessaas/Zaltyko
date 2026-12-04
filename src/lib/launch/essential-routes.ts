@@ -82,6 +82,9 @@ const RETIRED_MARKETING_RULES: ReadonlyArray<{ pattern: RegExp; outcome: Retired
   { pattern: /^\/(?:modules|comparativas)(?:\/|$)/, outcome: { status: 301, location: "/features" } },
   // The company story page is withdrawn; home is the closest live page.
   { pattern: /^\/sobre-nosotros(?:\/|$)/, outcome: { status: 301, location: "/" } },
+  // The changelog listed retired features (job board, «atletas») and stopped
+  // in September 2026; nothing replaces it (04-12-2026).
+  { pattern: /^\/changelog(?:\/|$)/, outcome: { status: 410 } },
   // Blog articles have no live equivalent at all.
   { pattern: /^\/blog(?:\/|$)/, outcome: { status: 410 } },
 ];
