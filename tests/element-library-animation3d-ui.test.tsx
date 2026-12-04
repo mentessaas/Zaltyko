@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  createViewer: vi.fn(),
+  viewer: {
+    setTime: vi.fn(), setView: vi.fn(), setFollow: vi.fn(), setTrail: vi.fn(),
+    render: vi.fn(), resize: vi.fn(), setActive: vi.fn(), dispose: vi.fn(),
+  },
+}));
+
+vi.mock("@/modules/element-library/animation3d/viewer", () => ({ createViewer: mocks.createViewer }));
+
+import { ElementAnimation3D } from "@/modules/element-library/animation3d/ElementAnimation3D";
+
+const clip = {
+  formatVersion: 3,
+  edition: "fig-wag-2025-2028",
+  elementKey: "fx_salto_bwd_tuck_pike_or_stretched",
+  apparatus: "floor",
+  apparatusParams: { floorSize: 12 },
+  fps: 30,
+  duration: 1,
+  bones: ["pelvis"],
+  quatScale: 10000,
+  posScale: 1000,
+  root: [[0, 0, 0]],
+  com: [[0, 900, 0]],
+  quats: [[0, 0, 0, 10000]],
+  phases: [
+    { t: 0, name: "Inicio", cue: "Mantén el cuerpo alineado." },
+    { t: 0.6, name: "Batida", cue: "Empuja el suelo con los pies." },
+    { t: 0.9, name: "Recepción", cue: "Flexiona para amortiguar." },
+  ],
+  source: "fisica",
+};
+
+function jsonResponse(data: unknown) {
+  return { ok: true, json: async () => ({ data }) };
+}
+
+function renderAnimation() {
+  return render(<ElementAnimation3D
+    elementId="00000000-0000-4000-8000-000000000001"
+    edition={clip.edition}
+    elementKey={clip.elementKey}
+    organizationId="00000000-0000-4000-8000-000000000002"
+    locationId="00000000-0000-4000-8000-000000000003"
+  />);
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(clip)));
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mocks.createViewer.mockReset().mockResolvedValue(mocks.viewer);
+  for (const value of Object.values(mocks.viewer)) value.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("ElementAnimation3D", () => {
+  it("si WebGL no está disponible, deja las fases en texto y no crea canvas", async () => {
+    mocks.createViewer.mockRejectedValueOnce(new Error("WebGL unavailable"));
+    const { container } = renderAnimation();
+
+    expect(await screen.findByText("La animación no se puede mostrar en este dispositivo.")).toBeTruthy();
+    expect(screen.getAllByText("Batida").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Empuja el suelo con los pies.").length).toBeGreaterThan(0);
+    expect(container.querySelector("canvas")).toBeNull();
+  });
+
+  it("no muestra nada cuando la API devuelve data null", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(null) as Response);
+    const { container } = renderAnimation();
+    await waitFor(() => expect(container.firstChild).toBeNull());
+    expect(mocks.createViewer).not.toHaveBeenCalled();
+  });
+
+  it("con movimiento reducido inicia pausada en el comienzo de la fase central", async () => {
+    renderAnimation();
+
+    expect(await screen.findByRole("button", { name: "Reproducir" })).toBeTruthy();
+    await waitFor(() => expect(mocks.createViewer).toHaveBeenCalledOnce());
+    expect((screen.getByRole("slider", { name: "Tiempo de la animación" }) as HTMLInputElement).value).toBe("0.6");
+    expect(mocks.viewer.setTime).toHaveBeenCalledWith(0.6);
+  });
+});
