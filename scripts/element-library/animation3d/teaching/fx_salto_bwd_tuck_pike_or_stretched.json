@@ -1,0 +1,94 @@
+{
+ "reviewedByElvis": false,
+ "phases": [
+  {
+   "key": 0.05,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "shoulder",
+   "student": "Ponte recta, brazos arriba y cuerpo apretado.",
+   "why": "Un cuerpo en tensión transmite toda la fuerza de las piernas al salto; si algo está flojo, parte de la fuerza se pierde.",
+   "error": "Ves la espalda arqueada y las costillas fuera. Viene de un abdomen flojo desde el principio.",
+   "fix": "Aprieta abdomen y glúteos antes de mover los brazos."
+  },
+  {
+   "key": 0.75,
+   "focus": [
+    "arms",
+    "knees"
+   ],
+   "angle": "knee",
+   "student": "Sube a las puntas mientras bajas los brazos atrás, y dobla un poco las rodillas, rápido.",
+   "why": "Una flexión corta y rápida carga las piernas como un muelle. Agacharse mucho o quedarse abajo gasta esa energía.",
+   "error": "Ves una sentadilla profunda o una pausa abajo. Viene de querer coger más fuerza bajando más.",
+   "fix": "Siéntate atrás sin adelantar las rodillas y sube sin pararte: brazos y piernas terminan a la vez."
+  },
+  {
+   "key": 1.04,
+   "focus": [
+    "arms",
+    "legs"
+   ],
+   "angle": "knee",
+   "student": "Empuja el suelo y sube los brazos hasta las orejas: primero salta alto, luego gira.",
+   "why": "Altura y giro se deciden en el suelo; en el aire ya no se pueden cambiar. Los brazos hacia arriba dan altura y hacia atrás dan giro: aquí se busca altura.",
+   "error": "Ves los hombros y la cabeza irse atrás antes de despegar y un salto bajo. Viene de tener prisa por girar.",
+   "fix": "Termina de estirarte mirando al frente, brazos arriba y no atrás; la cadera sube por delante."
+  },
+  {
+   "key": 1.39,
+   "focus": [
+    "knees",
+    "hips"
+   ],
+   "angle": "hip",
+   "student": "Lleva las rodillas al pecho y agárralas fuerte: hazte una bola.",
+   "why": "Al agruparte, la masa se acerca al eje de giro y giras más rápido sin empujar más, como una patinadora que cierra los brazos.",
+   "error": "Ves las rodillas separadas o el pecho que baja a las rodillas. Viene de agrupar flojo o de doblar el tronco en vez de subir la cadera.",
+   "fix": "Sube las rodillas hacia el pecho, no bajes el pecho; manos firmes en las espinillas y mirada a las rodillas."
+  },
+  {
+   "key": 1.56,
+   "focus": [
+    "hips",
+    "legs"
+   ],
+   "angle": "hip",
+   "student": "Cuando estés de espaldas al suelo, ábrete y lleva los pies hacia el suelo.",
+   "why": "Al abrirte, la masa se aleja del eje y el giro se frena: así llegas de pie sin pasarte.",
+   "error": "Caes sentada si abres pronto o con poco giro; caes de rodillas o hacia atrás si abres tarde.",
+   "fix": "Abre después de pasar de espaldas al suelo; si te falta giro, agrupa más tiempo; si te sobra, abre antes."
+  },
+  {
+   "key": 1.75,
+   "focus": [
+    "knees",
+    "feet"
+   ],
+   "angle": "knee",
+   "student": "Cae con los pies juntos y dobla las rodillas para frenar suave.",
+   "why": "Doblar tobillos, rodillas y caderas alarga el tiempo de frenada y reduce el golpe que reciben las articulaciones.",
+   "error": "Ves las piernas rígidas o un paso atrás. Viene de abrir tarde o de no amortiguar.",
+   "fix": "Si caes hacia atrás, estírate rápido con los brazos arriba, no atrás; si caes sentada, amortigua más y empuja con las puntas."
+  },
+  {
+   "key": 2.5,
+   "focus": [
+    "trunk"
+   ],
+   "student": "Estírate y termina quieta con los brazos arriba.",
+   "why": "Quedarte quieta demuestra que el giro fue el justo: el centro de masas acaba encima de los pies.",
+   "error": "Pasos o saltitos al final. Vienen casi siempre de la batida o de la apertura, no de la recepción.",
+   "fix": "Corrige la fase de antes: más altura en la batida y apertura a tiempo."
+  }
+ ],
+ "sources": [
+  "Sokolov y Nikolaev (1961), Обучение акробатическим прыжкам",
+  "Federazione Ginnastica d'Italia, fichas didácticas de suelo (Corpo libero GAF)",
+  "Penitente et al. (2011), cinemática de la preparación del mortal atrás",
+  "Moreno González (2010), EFDeportes 147",
+  "Federazione Ginnastica d'Italia, Corpo libero GAM (posición de la cabeza)"
+ ]
+}

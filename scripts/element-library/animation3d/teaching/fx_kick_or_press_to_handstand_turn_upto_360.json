@@ -1,0 +1,97 @@
+{
+ "reviewedByElvis": false,
+ "phases": [
+  {
+   "key": 0.1,
+   "focus": [
+    "arms",
+    "legs"
+   ],
+   "angle": "shoulder",
+   "student": "Paso largo, pierna de delante doblada, brazos pegados a las orejas.",
+   "why": "Los brazos alineados con el tronco forman una palanca larga: el cuerpo bajará en bloque hasta las manos.",
+   "error": "Ves un paso corto y luego una patada fuerte para compensar. Ahí empieza la caída hacia el puente.",
+   "fix": "Paso largo y piernas muy separadas; la pierna de atrás se coloca arriba, no se lanza."
+  },
+  {
+   "key": 0.55,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Baja brazos, tronco y pierna de atrás a la vez, como una tabla.",
+   "why": "Si el cuerpo baja recto, la pierna sube a la vez que bajan las manos y la cadera llega justo encima de ellas.",
+   "error": "Ves el tronco doblarse y las manos llegar solas al suelo, con la cabeza metida.",
+   "fix": "La pierna sube mientras las manos bajan; mira tus dedos al llegar."
+  },
+  {
+   "key": 0.84,
+   "focus": [
+    "arms",
+    "shoulders",
+    "head"
+   ],
+   "angle": "shoulder",
+   "student": "Manos al ancho de los hombros, dedos abiertos, brazos rectos y cabeza entre los brazos.",
+   "why": "Con los brazos rectos el peso lo sostienen los huesos; los dedos abiertos dan una base ancha para corregir el equilibrio.",
+   "error": "Ves los codos ceder o las manos muy juntas. Viene de poca fuerza o de no tener referencia.",
+   "fix": "Codos bloqueados y manos al ancho de los hombros; empuja el suelo."
+  },
+  {
+   "key": 1.15,
+   "focus": [
+    "legs",
+    "hips"
+   ],
+   "angle": "hip",
+   "student": "Sube primero la cadera sobre las manos y luego junta las piernas arriba.",
+   "why": "Si la cadera llega antes que las piernas, el cuerpo se apila sobre las manos y la patada no hace falta que sea fuerte.",
+   "error": "Ves que te pasas y caes hacia delante. Viene de un impulso excesivo.",
+   "fix": "Impulso suave: cadera primero y después las piernas."
+  },
+  {
+   "key": 2.0,
+   "focus": [
+    "shoulders",
+    "trunk",
+    "legs"
+   ],
+   "angle": "shoulder",
+   "student": "Arriba apila el cuerpo: pies sobre cadera, cadera sobre hombros, hombros sobre manos. Corrige con los dedos.",
+   "why": "Con el cuerpo rígido, el equilibrio se corrige con la presión de la mano: dedos si caes hacia delante, base de la mano si caes hacia atrás. Corregir con cadera o codos funciona peor.",
+   "error": "Ves la espalda en arco y las costillas fuera, o correcciones con la cadera. Viene de hombros cerrados y abdomen flojo.",
+   "fix": "Empuja el suelo con los hombros hacia las orejas, aprieta glúteos y abdomen y corrige solo con los dedos."
+  },
+  {
+   "key": 3.4,
+   "focus": [
+    "legs",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Baja una pierna con control, sin doblar los brazos.",
+   "why": "Bajar una pierna adelanta el centro de masas poco a poco y permite llegar al suelo con control.",
+   "error": "Ves caer los dos pies a la vez o los codos doblarse.",
+   "fix": "Baja en bloque y en línea, una pierna detrás de otra; brazos rectos hasta que el pie toque."
+  },
+  {
+   "key": 4.3,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "knee",
+   "student": "Sube el tronco con los brazos arriba y termina en estocada.",
+   "why": "Terminar en estocada con los brazos junto a las orejas demuestra control de principio a fin.",
+   "error": "Brazos que bajan antes que el tronco o un paso de más.",
+   "fix": "Brazos pegados a las orejas mientras sube el tronco; los pies no se mueven."
+  }
+ ],
+ "sources": [
+  "National Recreation Gymnastics (NRG), progresiones de enseñanza: vertical",
+  "Revisión sistemática sobre el equilibrio en la vertical (Frontiers in Sports and Active Living, 2025)",
+  "Manual de habilidades motoras básicas en gimnasia artística (Universidad de Concepción, 2023)",
+  "Federazione Ginnastica d'Italia, fichas de suelo; mobilesport (BASPO)"
+ ]
+}

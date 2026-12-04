@@ -1,0 +1,100 @@
+{
+ "reviewedByElvis": false,
+ "sources": [
+  "Moreno González (2010), progresión pedagógica de la rondada y el flic-flac (EFDeportes 147)",
+  "Manual de habilidades motoras básicas en gimnasia artística (Universidad de Concepción, 2023)",
+  "Sokolov y Nikolaev (1961), enseñanza de los saltos acrobáticos: volteos atrás",
+  "Federazione Ginnastica d'Italia, fichas de suelo GAF y GAM; mobilesport (BASPO)",
+  "Jesús Carballo, «La acrobacia: flic flac atrás» (2020)"
+ ],
+ "phases": [
+  {
+   "key": 0.05,
+   "focus": [
+    "arms",
+    "trunk"
+   ],
+   "angle": "shoulder",
+   "student": "De pie, pies juntos y brazos arriba junto a las orejas, cuerpo apretado.",
+   "why": "Empezar alto y recto deja todo el recorrido de brazos y piernas para el impulso.",
+   "error": "Ves un bote o saltito antes de empezar. Viene de creer que da potencia; solo distrae y rompe el ritmo.",
+   "fix": "Sin rebote: de quieta a sentarse en un solo gesto."
+  },
+  {
+   "key": 0.38,
+   "focus": [
+    "hips",
+    "knees",
+    "arms"
+   ],
+   "angle": "knee",
+   "student": "Siéntate hacia atrás como en una silla, sin adelantar las rodillas, y baja los brazos atrás.",
+   "why": "Al llevar la cadera atrás, el centro de masas sale por detrás de los pies: esa pérdida de equilibrio es la que inicia el giro, no la espalda.",
+   "error": "Ves las rodillas pasar por delante de las puntas o una sentadilla muy profunda. Viene de buscar potencia o de no atreverse a caer atrás.",
+   "fix": "Siéntate en una caja detrás de ti para sentir la caída; espinillas casi verticales y rodillas a menos de 90°."
+  },
+  {
+   "key": 0.6,
+   "focus": [
+    "legs",
+    "arms",
+    "head"
+   ],
+   "angle": "hip",
+   "student": "Empuja fuerte con las piernas hacia atrás y arriba mientras los brazos suben rectos junto a las orejas. Cabeza entre los brazos.",
+   "why": "La extensión de piernas y el balanceo de brazos lanzan el cuerpo en parábola hacia las manos; con la cabeza neutra el cuerpo va recto y no se tuerce.",
+   "error": "Ves la cabeza echarse atrás antes que los brazos, o un vuelo corto con las manos cerca de los pies. Viene del miedo o de un empuje de piernas flojo.",
+   "fix": "Gomaespuma bajo la barbilla para mantener la cabeza; saltos de espaldas a una pila de colchonetas buscando distancia."
+  },
+  {
+   "key": 0.8,
+   "focus": [
+    "arms",
+    "shoulders"
+   ],
+   "angle": "elbow",
+   "student": "Llega a las manos con los brazos rectos, al ancho de los hombros, y el cuerpo ligeramente arqueado.",
+   "why": "El brazo recto transmite el giro al suelo sin perder energía; si el codo cede, el cuerpo se hunde y el giro se frena.",
+   "error": "Ves los codos doblarse al tocar o las manos muy abiertas. Viene de poca fuerza o de susto, o de colocar mal las manos.",
+   "fix": "Verticales y empujes con brazos rectos; marca en el suelo dónde van las manos y junta los pulgares."
+  },
+  {
+   "key": 0.95,
+   "focus": [
+    "shoulders",
+    "hips",
+    "legs"
+   ],
+   "angle": "hip",
+   "student": "Empuja el suelo con los hombros y baja las piernas juntas rápido hacia el suelo, cerrando un poco la cadera.",
+   "why": "El empuje de hombros y el cierre de cadera (la corveta) frenan el tronco y aceleran las piernas: los hombros suben tan rápido como bajan los pies.",
+   "error": "Ves las piernas bajar antes de pasar la vertical o los hombros quedarse por delante de las manos. Viene de cerrar las piernas antes de tiempo.",
+   "fix": "Pies estirados hasta pasar la vertical; practica la corveta desde una caja o sobre colchonetas escalonadas."
+  },
+  {
+   "key": 1.15,
+   "focus": [
+    "feet",
+    "knees",
+    "arms"
+   ],
+   "angle": "knee",
+   "student": "Cae con los dos pies juntos, pecho arriba, rodillas un poco dobladas y brazos junto a las orejas.",
+   "why": "Con el tronco casi vertical y las rodillas algo flexionadas se frena el giro sin perder el equilibrio y se puede enlazar otro elemento.",
+   "error": "Ves el pecho caer hacia delante o una sentadilla al tocar. Viene de un empuje de manos flojo o de cerrar la cadera demasiado.",
+   "fix": "Empuje de hombros más rápido y brazos arriba al caer; termina estirada, sin saltito final."
+  },
+  {
+   "key": 1.8,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Termina de pie, cuerpo recto y brazos arriba, sin pasos.",
+   "why": "Quedarse quieta demuestra que el giro llegó justo a los pies.",
+   "error": "Ves pasos hacia atrás al caer. Viene de llegar con el centro de masas por detrás de los pies.",
+   "fix": "Más cierre de cadera en la corveta y pies un poco por detrás del cuerpo al tocar."
+  }
+ ]
+}

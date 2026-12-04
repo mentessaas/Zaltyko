@@ -38,6 +38,8 @@ const config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // UI components also live in modules (element-library viewers): without this their classes are never generated.
+    "./src/modules/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

@@ -1,0 +1,101 @@
+{
+ "reviewedByElvis": false,
+ "sources": [
+  "León Guzmán (1999), tesis sobre los errores técnicos en la paloma de manos (Universidad de Extremadura)",
+  "Manual de habilidades motoras básicas en gimnasia artística (Universidad de Concepción, 2023)",
+  "Sokolov y Nikolaev (1961), enseñanza de los saltos acrobáticos",
+  "Federazione Ginnastica d'Italia, fichas de suelo GAF y GAM; mobilesport (BASPO)",
+  "Jesús Carballo, «La acrobacia: la paloma» (2020)"
+ ],
+ "phases": [
+  {
+   "key": 0.15,
+   "focus": [
+    "arms",
+    "legs"
+   ],
+   "angle": "shoulder",
+   "student": "Sal del pasito sobre la pierna de delante, brazos arriba pegados a las orejas.",
+   "why": "El pasito largo y bajo guarda la velocidad de la carrera; esa velocidad es la que luego se convierte en giro al poner las manos.",
+   "error": "Ves un salto alto antes de las manos. Viene de un pasito que sube en vez de avanzar y gasta la velocidad.",
+   "fix": "Pasito largo y bajo, como si pasaras por debajo de una cuerda; brazos ya arriba."
+  },
+  {
+   "key": 0.4,
+   "focus": [
+    "legs",
+    "trunk",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Dobla la pierna de delante y alarga tronco y brazos hacia el suelo, lejos del pie.",
+   "why": "Poner las manos lejos del pie alarga el cuerpo como una palanca: la pierna de atrás sube rápida y llega más giro a las manos.",
+   "error": "Ves las manos casi pegadas al pie. Viene de mala medida o de miedo a ir hacia delante.",
+   "fix": "Marca en el suelo dónde van el pie y las manos; alcanza la marca con los brazos junto a las orejas."
+  },
+  {
+   "key": 0.47,
+   "focus": [
+    "arms",
+    "shoulders",
+    "head"
+   ],
+   "angle": "shoulder",
+   "student": "Manos al ancho de los hombros, brazos rectos y cabeza entre los brazos mirando tus manos.",
+   "why": "Con el brazo alineado con el tronco (unos 180° de hombro) el empuje sale recto hacia arriba; con el hombro cerrado el empuje se pierde hacia delante.",
+   "error": "Ves los hombros por delante de las manos y el ángulo entre brazos y tronco cerrado. Viene de hombros poco flexibles o de llegar con el pecho.",
+   "fix": "Hombros detrás de las manos al apoyar; trabaja movilidad de hombros y vertical contra la pared."
+  },
+  {
+   "key": 0.58,
+   "focus": [
+    "shoulders",
+    "arms",
+    "legs"
+   ],
+   "angle": "shoulder",
+   "student": "Rebota en el suelo empujando con los hombros, muy rápido, mientras la pierna de atrás sube con fuerza.",
+   "why": "El empuje corto de los hombros frena la cadera y eleva el centro de masas: así el cuerpo pasa la vertical y gana altura para caer de pie.",
+   "error": "Ves las manos quedarse mucho tiempo en el suelo o los codos ceder. Es el fallo más frecuente: viene de no repulsar.",
+   "fix": "Repulsión contra la pared con el menor contacto posible; una palmada sonora justo al apoyar marca el momento."
+  },
+  {
+   "key": 0.75,
+   "focus": [
+    "trunk",
+    "legs",
+    "head"
+   ],
+   "angle": "hip",
+   "student": "Vuela con el cuerpo en arco apretado, piernas juntas y estiradas, sin soltar los brazos de las orejas.",
+   "why": "En el aire el giro ya está decidido; mantener el cuerpo largo y tenso lo deja llegar a los pies con el pecho arriba.",
+   "error": "Ves rodillas o tobillos doblados, o la barbilla al pecho. Viene de falta de tensión o de miedo al pasar por la vertical.",
+   "fix": "Aprieta glúteos y piernas; mira tus manos hasta caer. La barbilla al pecho hace voltear."
+  },
+  {
+   "key": 0.9,
+   "focus": [
+    "feet",
+    "knees",
+    "hips"
+   ],
+   "angle": "knee",
+   "student": "Cae con los dos pies a la vez, pecho arriba y cadera adelante, rodillas un poco flexionadas.",
+   "why": "Caer con la cadera delante y las rodillas algo dobladas reparte el impacto en tobillos, rodillas y cadera y deja el cuerpo listo para encadenar otro salto.",
+   "error": "Ves la cadera doblarse y el pecho caer al tocar el suelo. Viene de bajar la cabeza al caer o de un vuelo corto.",
+   "fix": "Cabeza un poco atrás al caer y cadera hacia delante; practica caídas desde la vertical sobre colchoneta."
+  },
+  {
+   "key": 1.3,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Termina de pie, cuerpo recto y brazos arriba, sin pasos de más.",
+   "why": "Absorber poco y quedarse quieto demuestra que el giro y la caída estaban equilibrados.",
+   "error": "Ves pasos hacia delante tras caer. Viene de llegar con el centro de masas delante de los pies.",
+   "fix": "Más altura en el vuelo y menos distancia; pies juntos un poco por delante del cuerpo al tocar."
+  }
+ ]
+}

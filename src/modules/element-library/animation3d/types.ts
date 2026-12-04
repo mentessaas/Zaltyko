@@ -8,6 +8,12 @@ const apparatusParamsSchema = z.record(
   z.number().finite().min(-100).max(100),
 ).refine((value) => Object.keys(value).length <= 16, "Too many apparatus parameters.");
 
+// Teaching layer (docs: "modo enseñar"): body parts to highlight and the joint whose angle is drawn.
+export const ELEMENT_3D_FOCUS_PARTS = ["arms", "shoulders", "trunk", "hips", "legs", "knees", "feet", "head"] as const;
+export const ELEMENT_3D_ANGLE_JOINTS = ["hip", "knee", "shoulder", "elbow"] as const;
+export type Element3DFocusPart = (typeof ELEMENT_3D_FOCUS_PARTS)[number];
+export type Element3DAngleJoint = (typeof ELEMENT_3D_ANGLE_JOINTS)[number];
+
 export const elementAnimation3dSchema = z.object({
   formatVersion: z.literal(3),
   edition: z.string().min(1).max(64),
@@ -28,7 +34,18 @@ export const elementAnimation3dSchema = z.object({
     t: z.number().finite().min(0).max(30),
     name: z.string().trim().min(1).max(80),
     cue: z.string().trim().min(1).max(240),
+    // Optional teaching fields: the same instruction in simple words, the biomechanical reason,
+    // the typical error and its fix, the instant that best shows the phase, and what to highlight.
+    student: z.string().trim().min(1).max(240).optional(),
+    why: z.string().trim().min(1).max(320).optional(),
+    error: z.string().trim().min(1).max(240).optional(),
+    fix: z.string().trim().min(1).max(240).optional(),
+    key: z.number().finite().min(0).max(30).optional(),
+    focus: z.array(z.enum(ELEMENT_3D_FOCUS_PARTS)).max(4).optional(),
+    angle: z.enum(ELEMENT_3D_ANGLE_JOINTS).optional(),
   }).strict()).min(1).max(12),
+  // Spans [start, end] in seconds where the body is airborne, derived by the exporter.
+  flights: z.array(z.tuple([z.number().finite().min(0).max(30), z.number().finite().min(0).max(30)])).max(6).optional(),
   source: z.enum(["fisica", "captura-cmu"]),
 }).strict().superRefine((clip, context) => {
   if (clip.root.length !== clip.com.length || clip.root.length !== clip.quats.length) {
@@ -46,7 +63,16 @@ export const elementAnimation3dSchema = z.object({
     if (index > 0 && phase.t < clip.phases[index - 1]!.t) {
       context.addIssue({ code: "custom", path: ["phases", index, "t"], message: "Phases must be ordered by time." });
     }
+    const phaseEnd = clip.phases[index + 1]?.t ?? clip.duration;
+    if (phase.key !== undefined && (phase.key < phase.t || phase.key > phaseEnd)) {
+      context.addIssue({ code: "custom", path: ["phases", index, "key"], message: "Key instant must fall inside its phase." });
+    }
   });
+  for (const [index, [start, end]] of (clip.flights ?? []).entries()) {
+    if (start >= end || end > clip.duration) {
+      context.addIssue({ code: "custom", path: ["flights", index], message: "Flight span must be ordered and inside the clip." });
+    }
+  }
   if (clip.apparatus === "floor" && !(clip.apparatusParams.floorSize > 0)) {
     context.addIssue({ code: "custom", path: ["apparatusParams", "floorSize"], message: "Floor size must be positive." });
   }
