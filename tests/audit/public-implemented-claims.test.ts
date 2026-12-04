@@ -25,15 +25,18 @@ const REPO = process.cwd();
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
 
 /**
- * Built but not announced: family portal (261) and clash warnings (284). The
- * clash warnings read the class coaches of PR 276, but they are a minimal,
- * unvalidated version (docs/producto/avisos-de-choque.md) and are not
- * promised publicly.
+ * Built but not announced: clash warnings (284). They read the class coaches
+ * of PR 276, but they are a minimal, unvalidated version
+ * (docs/producto/avisos-de-choque.md) and are not promised publicly.
+ *
+ * The family portal (261) left this list on 04-12-2026: it has been active in
+ * production since 15-11-2026 and the owner decided to announce it on the
+ * home page, always as part of the Club plan and as read-only (highlight
+ * «familias»).
  */
 const DORMANT: RegExp[] = [
   /\bchoques?\b/i,
   // Paraphrases of the same dormant features.
-  /familias (consultan|ven) (sus )?cuotas/i,
   /planific/i,
   /(avisa|aviso).{0,30}(solap|choque|coinciden)/i,
 ];
@@ -116,6 +119,8 @@ const matching = (text: string, patterns: RegExp[]) => patterns.filter((pattern)
 describe("lo que se anuncia como disponible está activo", () => {
   it("cada función destacada nombra lo que la respalda y sus ficheros existen", () => {
     expect(IMPLEMENTED_HIGHLIGHTS.map((item) => item.id)).toEqual([
+      "niveles",
+      "familias",
       "equipo",
       "titulares",
       "guion-y-seguimiento",

@@ -105,6 +105,6 @@ WCAG 2.2 AA is the product bar (validated in production on landing surfaces). Co
 - **Lo que se publica sale de una sola fuente:** `src/lib/launch/essential-public-catalog.ts` (`ESSENTIAL_FEATURES`, `ESSENTIAL_FAQS`).
   - **Qué abarca:** gimnastas y familias, grupos y clases, asistencia por sesión, cuotas con registro manual de pagos y resumen de actividad.
   - **Dónde:** configuración administrativa para España y México.
-  - **Qué no se promete en la web:** importación de CSV o Excel, portal familiar, cobro automático, evaluaciones, eventos ni multisede como funciones del lanzamiento.
+  - **Qué no se promete en la web:** cobro automático, evaluaciones, eventos ni multisede como funciones del lanzamiento. Desde el 04-12-2026 la portada sí anuncia los niveles con diploma y el portal de familias (activos en producción desde el 15-11-2026); el portal, siempre como parte de Club y solo de consulta. La importación desde Excel o CSV ya figura en el catálogo público.
   - **Control:** lo vigila `tests/audit/public-claims.catalog.test.ts`.
 - **Nota:** las capacidades listadas más arriba describen el producto completo en el código. No todas forman parte del lanzamiento público.
