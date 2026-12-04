@@ -322,7 +322,6 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
       <div className={`${ownerUi.card} grid content-start gap-2`}>
         <div aria-live="polite" aria-atomic="true">
           <h3 className={ownerUi.label}>{displayedPhase?.name}</h3>
-          <p className="text-sm text-z-ink">{cue}</p>
         </div>
         <p className={ownerUi.help}>Fase {displayedPhaseIndex + 1} de {clip.phases.length}</p>
         <div className="grid gap-2">{renderPhaseRows()}</div>
