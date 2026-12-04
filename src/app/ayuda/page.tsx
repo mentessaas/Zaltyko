@@ -44,7 +44,7 @@ const faqs = [
   },
   {
     question: "¿Puedo cobrar automáticamente las cuotas a las familias?",
-    answer: "No en este lanzamiento. Puedes registrar manualmente los pagos que reciba la academia y consultar qué importes siguen pendientes.",
+    answer: "Todavía no. Hoy registras a mano los pagos que recibe la academia y ves qué importes siguen pendientes. Cuando se active, el cobro de cuotas irá incluido en el plan Club sin coste adicional.",
   },
   {
     question: "¿Cómo puedo cambiar de plan?",

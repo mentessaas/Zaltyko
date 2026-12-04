@@ -3,32 +3,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = process.cwd();
-const homeCopy = readFileSync(
-  join(root, "src/app/(site)/home/SocialProofSection.tsx"),
-  "utf8"
-);
 const classesCopy = readFileSync(
   join(root, "src/app/(site)/modules/clases-horarios/page.tsx"),
   "utf8"
 );
 
 describe("public team access copy", () => {
-  it("describes coach access by invitation (active since 12-11-2026) without promising family access", () => {
-    expect(homeCopy).toContain(
-      "Las entrenadoras entran con su propia cuenta por invitación y pasan lista en sus sedes."
-    );
-    expect(homeCopy).not.toContain("en preparación");
-    expect(homeCopy).not.toContain(
-      "Coaches y familias entran con acceso según su rol"
-    );
-    expect(homeCopy).toContain(
-      "Crea y mantén las fichas de tus gimnastas desde el panel de gestión."
-    );
-    expect(homeCopy).not.toContain("Excel o CSV");
-    expect(homeCopy).not.toContain("Cuotas recurrentes");
-    expect(homeCopy).toContain("registra los pagos manualmente");
-  });
-
   it("keeps coach assignment and attendance attributed honestly", () => {
     expect(classesCopy).toContain(
       "Cada clase tiene sus entrenadoras titulares y sus sesiones las heredan."

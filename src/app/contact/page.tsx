@@ -131,7 +131,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
         text="Consulta nuestro centro de ayuda con guías y tutoriales."
         actions={
           <Link href="/ayuda" className={tapeOutlineButtonClass}>
-            Ver preguntas frecuentes
+            Ir a la ayuda
           </Link>
         }
       />

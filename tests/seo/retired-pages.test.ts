@@ -27,6 +27,7 @@ const RETIRED_MARKETING: ReadonlyArray<[path: string, status: 301 | 410, locatio
   ["/es/gimnasia-ritmica/espana", 301, "/gimnasia-ritmica"],
   ["/en/rhythmic-gymnastics", 301, "/gimnasia-ritmica"],
   ["/artistic-gymnastics/spain", 301, "/gimnasia-artistica"],
+  ["/changelog", 410],
   ["/gimnasia-acrobatica", 410],
   ["/trampolin", 410],
   ["/es/trampolin/espana", 410],

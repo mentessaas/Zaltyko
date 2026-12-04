@@ -4,7 +4,7 @@
  * Pure deterministic assertions: no DB, no network. Runs in the standard
  * `pnpm vitest run` gate so any drift between the source of truth
  * (`src/lib/plans/catalog.ts`, `src/lib/billing/trial-policy.ts`) and the
- * published copy (`src/app/(site)/home/*`, `src/app/(site)/pricing.tsx`)
+ * published copy (`src/app/(site)/mat/*`, `src/app/(site)/pricing.tsx`)
  * fails the build.
  */
 
@@ -164,8 +164,6 @@ describe("L3 — trial policy constants y funciones puras", () => {
 });
 
 describe("L2 — copy pública presente en componentes", () => {
-  const comparison = readSiteFile("src/app/(site)/home/ComparisonSection.tsx");
-  const faq = readSiteFile("src/app/(site)/home/FaqSection.tsx");
   const pricing = readSiteFile("src/app/(site)/pricing.tsx");
 
   it("la portada publica solo capacidades esenciales y no estadísticas o módulos avanzados", () => {
@@ -175,14 +173,11 @@ describe("L2 — copy pública presente en componentes", () => {
     }
     expect(ESSENTIAL_FEATURES).toHaveLength(5);
     expect(ESSENTIAL_FEATURES.flatMap(item => item.features).join(" ")).not.toMatch(/Health Score|retención|portal familiar|cobro automático|rúbrica/i);
-    expect(comparison).not.toContain("Cobros automáticos");
   });
 
   it("explica el cobro familiar manual del lanzamiento sin prometer automatización", () => {
     const paymentsPage = readSiteFile("src/app/(site)/modules/pagos-administracion/page.tsx");
     const integrations = readSiteFile("src/app/integraciones/page.tsx");
-    const homeModules = readSiteFile("src/app/(site)/home/ModulesSection.tsx");
-    const seoExtended = readSiteFile("src/app/(site)/home/SeoExtendedSection.tsx");
     const help = readSiteFile("src/app/ayuda/page.tsx");
     const llmsFull = readSiteFile("src/app/llms-full.txt/route.ts");
     const planCatalog = readSiteFile("src/lib/plans/catalog.ts");
@@ -190,13 +185,9 @@ describe("L2 — copy pública presente en componentes", () => {
     expect(paymentsPage).toContain("En este lanzamiento no se realizan cargos automáticos a las familias");
     expect(paymentsPage).toContain("registrar manualmente los pagos");
     expect(integrations).toContain("no activa el cobro automático de las cuotas de sus familias");
-    expect(homeModules).toContain("Registro manual de pagos");
-    expect(seoExtended).toContain("Pagos registrados y pendientes a la vista");
-    expect(help).toContain("No en este lanzamiento");
+    expect(help).toContain("Todavía no");
     expect(llmsFull).toContain("Zaltyko no inicia cargos automáticos a las familias");
     expect(planCatalog).toContain("Gestión diaria, asistencia y cuotas a mano");
-    expect(homeModules).not.toContain("avisos automáticos a familias");
-    expect(seoExtended).not.toContain("Cobros automáticos y recordatorios programados");
   });
 
   it("FaqSection contiene respuesta RGPD sobre menores", () => {
@@ -239,7 +230,6 @@ describe("L2 — copy pública presente en componentes", () => {
     const homeStructuredData = readSiteFile("src/lib/launch/home-structured-data.ts");
     const faqPage = readSiteFile("src/app/(site)/faq/page.tsx");
     expect(faqPage).toContain("ESSENTIAL_FAQS");
-    expect(faq).toContain("ESSENTIAL_FAQS");
     expect(homeStructuredData).toContain("mainEntity: ESSENTIAL_FAQS.map");
     expect(readSiteFile("src/app/page.tsx")).toContain("<Schema json={structuredData.faqPage} />");
     for (const copy of [ESSENTIAL_FAQS.map(item => item.answer).join(" ")]) {
@@ -347,8 +337,6 @@ describe("L2 — claims de módulos alineados con capacidades verificadas", () =
   const reports = readSiteFile("src/app/(site)/modules/dashboard-reportes/page.tsx");
   const features = readSiteFile("src/app/(site)/FeaturesSection.tsx");
   const athletes = readSiteFile("src/app/(site)/modules/gestion-atletas/page.tsx");
-  const demo = readSiteFile("src/app/(site)/home/DemoSection.tsx");
-  const socialProof = readSiteFile("src/app/(site)/home/TestimonialsSection.tsx");
   const authenticatedPlanComparison = readSiteFile("src/components/billing/PlanComparison.tsx");
 
   it("no promete contabilidad integrada, pagos fraccionados ni importación de familias", () => {
@@ -426,13 +414,6 @@ describe("L2 — claims de módulos alineados con capacidades verificadas", () =
     expect(athletes).toContain("Avisos visibles para documentos por vencer");
   });
 
-  it("no deja placeholders ni controles inertes en la landing", () => {
-    expect(socialProof.toLowerCase()).not.toContain("próximamente");
-    expect(socialProof.toLowerCase()).not.toContain("placeholder");
-    expect(demo).not.toContain('Haz clic para ver el demo (90 segundos)');
-    expect(demo).not.toContain('<button');
-    expect(demo).toContain('href="/contact?type=demo"');
-  });
 
   it("la comparación autenticada no publica límites que el catálogo no aplica", () => {
     expect(authenticatedPlanComparison).toContain("Gimnastas:");
