@@ -24,6 +24,11 @@ ACCEPTED = {
     # approved by Elvis on 2026-12-04 ("aún se pueden afinar mucho más pero es aceptable")
     "fx_kick_or_press_to_handstand_turn_upto_360": ("fig-wag-2025-2028", "fx_kick_or_press_to_handstand_turn_upto_360"),
     "mfx_handstand_hold": ("fig-mag-2025-2028", "mfx_handstand_hold"),
+    # accepted on 2026-12-04 by Claude on Elvis's behalf ("decide tú"); Elvis still looks at them before production
+    "fx_handspring_fwd_or_flyspring": ("fig-wag-2025-2028", "fx_handspring_fwd_or_flyspring"),
+    "mfx_handspring_fwd": ("fig-mag-2025-2028", "mfx_handspring_fwd"),
+    "fx_roll_bwd_to_handstand_turn_180_360": ("fig-wag-2025-2028", "fx_roll_bwd_to_handstand_turn_180_360"),
+    "mfx_roll_bwd_through_handstand_half_turn": ("fig-mag-2025-2028", "mfx_roll_bwd_through_handstand_half_turn"),
 }
 
 

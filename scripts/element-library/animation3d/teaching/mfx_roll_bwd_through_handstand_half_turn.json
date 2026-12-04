@@ -1,0 +1,101 @@
+{
+ "reviewedByElvis": false,
+ "sources": [
+  "National Recreation Gymnastics (NRG), progresiones de enseñanza: voltereta atrás a vertical",
+  "Human Kinetics, Tumbling Basics (técnica de la voltereta atrás)",
+  "Manual de habilidades motoras básicas en gimnasia artística (Universidad de Concepción, 2023)",
+  "Federazione Ginnastica d'Italia, fichas de suelo GAF y GAM; mobilesport (BASPO)",
+  "Revisión sistemática sobre el equilibrio en la vertical (Frontiers in Sports and Active Living, 2025)"
+ ],
+ "phases": [
+  {
+   "key": 0.02,
+   "student": "Empieza en cuclillas, peso en la punta de los pies y brazos delante.",
+   "why": "Desde cuclillas el centro de masas ya está bajo: la caída atrás es corta y da tiempo a colocar las manos.",
+   "error": "Ves el peso en los talones y una caída sentada sin control. Viene de no preparar la posición.",
+   "fix": "Peso adelante y espalda ya algo redonda antes de dejarse caer.",
+   "focus": [
+    "legs",
+    "trunk"
+   ],
+   "angle": "knee"
+  },
+  {
+   "key": 0.3,
+   "focus": [
+    "arms",
+    "head",
+    "trunk"
+   ],
+   "angle": "elbow",
+   "student": "Siéntate cerca de los talones, barbilla al pecho y manos junto a las orejas, palmas arriba como si llevaras una bandeja.",
+   "why": "Con las manos ya junto a las orejas, apoyan el suelo justo cuando lo necesitas y quitan el peso del cuello.",
+   "error": "Ves las manos a los lados o la cabeza hacia atrás. Viene de no preparar las manos antes de rodar.",
+   "fix": "«Manos de pizza» junto a las orejas al sentarte; sujeta un pañuelo con la barbilla para mantenerla."
+  },
+  {
+   "key": 0.6,
+   "focus": [
+    "trunk",
+    "knees",
+    "head"
+   ],
+   "angle": "hip",
+   "student": "Rueda con la espalda redonda y las rodillas cerca del pecho. Mira tu barriga.",
+   "why": "Una espalda redonda rueda como una pelota: el contacto avanza suave y la cabeza no carga peso.",
+   "error": "Ves la espalda abrirse antes de tiempo o el cuerpo torcerse hacia un hombro. Viene de falta de tensión o de un apoyo desigual.",
+   "fix": "Mantente redondo hasta el empuje; practica en colchonetas en V que obligan a rodar recto."
+  },
+  {
+   "key": 0.9,
+   "focus": [
+    "arms",
+    "shoulders",
+    "hips"
+   ],
+   "angle": "elbow",
+   "student": "Empuja fuerte el suelo justo antes de que las piernas lleguen arriba y lleva los pies hacia el techo, no hacia atrás.",
+   "why": "El empuje de los hombros convierte el giro de la espalda en subida: si llega a tiempo, la cabeza sale del suelo y la cadera queda sobre las manos.",
+   "error": "Ves los pies irse hacia atrás o la cabeza quedarse apoyada. Viene de un empuje tardío o débil, o de abrir el cuerpo tarde.",
+   "fix": "Empuja antes de que la cadera pase por detrás de las manos; cuña inclinada y paneles para sentir el empuje."
+  },
+  {
+   "key": 1.2,
+   "focus": [
+    "arms",
+    "shoulders",
+    "trunk"
+   ],
+   "angle": "shoulder",
+   "student": "Arriba, brazos rectos, cuerpo recto y apretado, piernas juntas.",
+   "why": "Con el cuerpo apilado (pies sobre cadera, cadera sobre hombros, hombros sobre manos) el equilibrio se sostiene con poca fuerza.",
+   "error": "Ves la vertical caer hacia delante con la cabeza delante de las manos. Viene de que el centro de masas pasó por delante de las muñecas.",
+   "fix": "Cabeza entre los brazos y empuja hacia arriba a lo largo del cuerpo; pies sobre la cadera durante el empuje."
+  },
+  {
+   "key": 2.0,
+   "focus": [
+    "shoulders",
+    "arms",
+    "trunk"
+   ],
+   "angle": "shoulder",
+   "student": "Pasa el peso a una mano y gira con dos pasos cortos de manos, cuerpo apretado.",
+   "why": "Al cargar una mano, el centro de masas tiene que quedar justo encima de ella; los pasos cortos mantienen el cuerpo apilado mientras gira.",
+   "error": "Ves el cuerpo doblarse por la cadera o los pasos de mano largos. Viene de no pasar el peso del todo antes de mover la otra mano.",
+   "fix": "Primero hombro sobre la mano de apoyo, después mueve la otra; practica caminar en vertical contra la pared."
+  },
+  {
+   "key": 3.5,
+   "focus": [
+    "legs",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Baja una pierna con control, brazos rectos, y termina en estocada con los brazos arriba.",
+   "why": "Bajar una pierna adelanta el centro de masas poco a poco y permite llegar al suelo con control.",
+   "error": "Ves caer los dos pies a la vez o los codos doblarse. Viene de soltar la tensión al acabar el giro.",
+   "fix": "Una pierna detrás de otra y brazos rectos hasta que el pie toque; termina en estocada sin pasos."
+  }
+ ]
+}
