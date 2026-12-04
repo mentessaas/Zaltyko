@@ -16,7 +16,8 @@ source:
 - `Navbar` admite una pieza opcional (`extra`); solo la usa la portada para el reloj, oculto por debajo de 640 px.
 - Construcción delegada a Codex con encargo cerrado y revisada por Claude. Correcciones de la revisión: clases sin estilo que Codex dejó del boceto, cabecera de los dispositivos, diploma, etiquetas de estado, y la maquetación de móvil del primer pantallazo, la pizarra, las cuotas y la tabla de importación.
 - Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 104 pruebas dirigidas pasan (auditoría de textos públicos, estado de la historia, enlaces de demo, contratos de textos y de tema); axe (WCAG 2.0–2.2 A y AA) sin infracciones a 1440 px y a 375 px tras usar todas las piezas; sin desbordamiento horizontal ni peticiones que no sean GET.
-- Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada. La demo sigue diciendo que el portal de familias está «En preparación» (`src/components/demo/DemoFamilyNote.tsx`) y hay que corregirlo. Documentos que siguen diciendo que niveles y familias están apagados: `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y partes de `docs/deployment/candidates/README.md`.
+- El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
+- Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada. Documentos que siguen diciendo que niveles y familias están apagados: `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y partes de `docs/deployment/candidates/README.md`.
 
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
