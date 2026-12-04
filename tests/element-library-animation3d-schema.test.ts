@@ -38,4 +38,28 @@ describe("elementAnimation3dSchema", () => {
     expect(elementAnimation3dSchema.safeParse({ ...clip, body: "m" }).success).toBe(true);
     expect(elementAnimation3dSchema.safeParse({ ...clip, body: "x" }).success).toBe(false);
   });
+
+  it("acepta y valida los campos de enseñanza y vuelo", () => {
+    const teaching = {
+      ...clip,
+      phases: [{
+        t: 0,
+        name: "Inicio",
+        cue: "Mantén el cuerpo alineado.",
+        student: "Ponte recta.",
+        why: "La tensión transmite la fuerza.",
+        error: "Espalda arqueada.",
+        fix: "Aprieta el abdomen.",
+        key: 0.5,
+        focus: ["arms"],
+        angle: "hip",
+      }],
+      flights: [[0.2, 0.6]],
+    };
+
+    expect(elementAnimation3dSchema.safeParse(teaching).success).toBe(true);
+    expect(elementAnimation3dSchema.safeParse({ ...teaching, phases: [{ ...teaching.phases[0], key: 5 }] }).success).toBe(false);
+    expect(elementAnimation3dSchema.safeParse({ ...teaching, phases: [{ ...teaching.phases[0], focus: ["wings"] }] }).success).toBe(false);
+    expect(elementAnimation3dSchema.safeParse({ ...teaching, flights: [[0.6, 0.2]] }).success).toBe(false);
+  });
 });

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createViewer: vi.fn(),
   viewer: {
     setTime: vi.fn(), setView: vi.fn(), setFollow: vi.fn(), setTrail: vi.fn(),
+    setTeaching: vi.fn(), setBiomechanics: vi.fn(),
     render: vi.fn(), resize: vi.fn(), setActive: vi.fn(), dispose: vi.fn(),
   },
 }));
@@ -29,8 +30,8 @@ const clip = {
   com: [[0, 900, 0]],
   quats: [[0, 0, 0, 10000]],
   phases: [
-    { t: 0, name: "Inicio", cue: "Mantén el cuerpo alineado." },
-    { t: 0.6, name: "Batida", cue: "Empuja el suelo con los pies." },
+    { t: 0, name: "Inicio", cue: "Mantén el cuerpo alineado.", student: "Ponte recta.", why: "La tensión transmite la fuerza.", error: "Espalda arqueada.", fix: "Aprieta el abdomen.", key: 0.3, focus: ["trunk"], angle: "shoulder" },
+    { t: 0.6, name: "Batida", cue: "Empuja el suelo con los pies.", student: "Salta alto.", why: "La altura se decide aquí.", error: "Cabeza atrás.", fix: "Mira al frente.", key: 0.8, focus: ["legs", "arms"], angle: "knee" },
     { t: 0.9, name: "Recepción", cue: "Flexiona para amortiguar." },
   ],
   source: "fisica",
@@ -84,12 +85,56 @@ describe("ElementAnimation3D", () => {
     expect(mocks.createViewer).not.toHaveBeenCalled();
   });
 
-  it("con movimiento reducido inicia pausada en el comienzo de la fase central", async () => {
+  it("con movimiento reducido inicia pausada en el instante clave de la fase central", async () => {
     renderAnimation();
 
     expect(await screen.findByRole("button", { name: "Reproducir" })).toBeTruthy();
     await waitFor(() => expect(mocks.createViewer).toHaveBeenCalledOnce());
-    expect((screen.getByRole("slider", { name: "Tiempo de la animación" }) as HTMLInputElement).value).toBe("0.6");
-    expect(mocks.viewer.setTime).toHaveBeenCalledWith(0.6);
+    expect((screen.getByRole("slider", { name: "Tiempo de la animación" }) as HTMLInputElement).value).toBe("0.8");
+    expect(mocks.viewer.setTime).toHaveBeenCalledWith(0.8);
+  });
+
+  it("muestra el contenido de entrenador y cambia al texto de alumno", async () => {
+    renderAnimation();
+
+    expect(await screen.findByText("Error típico")).toBeTruthy();
+    // reduced motion starts on the middle phase (Batida)
+    expect(screen.getByText("Cabeza atrás.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Alumno" }));
+    expect(screen.queryByText("Error típico")).toBeNull();
+    expect(screen.getAllByText("Salta alto.").length).toBeGreaterThan(0);
+  });
+
+  it("avanza por fases, salta al instante clave y actualiza el foco", async () => {
+    renderAnimation();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Inicio/ }));
+    expect((screen.getByRole("slider", { name: "Tiempo de la animación" }) as HTMLInputElement).value).toBe("0.3");
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await waitFor(() => expect((screen.getByRole("slider", { name: "Tiempo de la animación" }) as HTMLInputElement).value).toBe("0.8"));
+    expect(screen.getAllByText("Fase 2 de 3").length).toBeGreaterThan(0);
+    expect(mocks.viewer.setTeaching).toHaveBeenLastCalledWith({ focus: ["legs", "arms"], angle: "knee" });
+  });
+
+  it("deshabilita la navegación en los extremos y permite seleccionar una fase", async () => {
+    renderAnimation();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Inicio/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Paso a paso" }));
+    expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^Recepción/ }));
+    expect(screen.getByRole("button", { name: "Siguiente" })).toBeDisabled();
+    expect(screen.getAllByText("Fase 3 de 3").length).toBeGreaterThan(0);
+  });
+
+  it("activa y oculta los puntos clave y la biomecánica", async () => {
+    renderAnimation();
+
+    expect(await screen.findByText(/vueltas\/s/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Puntos clave" }));
+    expect(mocks.viewer.setTeaching).toHaveBeenLastCalledWith({ focus: [], angle: null });
+    fireEvent.click(screen.getByRole("button", { name: "Biomecánica" }));
+    expect(screen.queryByText(/vueltas\/s/)).toBeNull();
+    expect(mocks.viewer.setBiomechanics).toHaveBeenLastCalledWith(false);
   });
 });
