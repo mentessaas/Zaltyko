@@ -80,7 +80,7 @@ export const ARTISTIC: LandingCopy = {
     },
     {
       kind: "not-yet",
-      text: "Los niveles de cada federación no vienen cargados: los defines tú. Zaltyko no está vinculado a ninguna federación.",
+      text: "Zaltyko no está vinculado a ninguna federación ni gestiona licencias ni competiciones.",
     },
   ],
   faqs: [
