@@ -29,6 +29,9 @@ ACCEPTED = {
     "mfx_handspring_fwd": ("fig-mag-2025-2028", "mfx_handspring_fwd"),
     "fx_roll_bwd_to_handstand_turn_180_360": ("fig-wag-2025-2028", "fx_roll_bwd_to_handstand_turn_180_360"),
     "mfx_roll_bwd_through_handstand_half_turn": ("fig-mag-2025-2028", "mfx_roll_bwd_through_handstand_half_turn"),
+    # accepted by Elvis on 2026-12-04 ("lo acepto por ahora"), scored 8.5/10 by Claude
+    "fx_flic_flac_all_variations": ("fig-wag-2025-2028", "fx_flic_flac_all_variations"),
+    "mfx_back_handspring": ("fig-mag-2025-2028", "mfx_back_handspring"),
 }
 
 
