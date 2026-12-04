@@ -8,9 +8,9 @@
     "trunk"
    ],
    "angle": "shoulder",
-   "student": "De pie delante de la barra, con los brazos estirados al frente.",
-   "why": "Empezar a la distancia justa permite llegar a la barra con los brazos estirados y el cuerpo largo.",
-   "error": "Colocarse demasiado cerca de la barra.",
+   "student": "De pie frente a la barra, a un paso, con los brazos estirados al frente.",
+   "why": "La distancia justa deja agarrar con los brazos estirados y el cuerpo largo, que es lo que alarga el balanceo.",
+   "error": "Ves a la gimnasta pegada a la barra. Luego el planeo sale corto.",
    "fix": "Sepárate hasta que los brazos queden estirados al agarrar."
   },
   {
@@ -20,9 +20,9 @@
     "hips"
    ],
    "angle": "hip",
-   "student": "Agarra la barra con los brazos rectos y lleva la cadera atrás.",
-   "why": "La cadera atrás y los brazos rectos convierten el salto en un péndulo largo: cuanto más largo, más impulso lleva el planeo.",
-   "error": "Doblar los brazos al agarrar.",
+   "student": "Agarra con los brazos rectos y lleva la cadera atrás.",
+   "why": "Brazos rectos y cadera atrás convierten el salto en un péndulo largo; cuanto más largo, más energía acumula el planeo.",
+   "error": "Ves los codos doblados al agarrar. Viene de tirar de la barra en vez de colgarse de ella.",
    "fix": "Brazos como cuerdas: empuja la barra lejos de ti."
   },
   {
@@ -32,9 +32,9 @@
     "arms"
    ],
    "angle": "hip",
-   "student": "Deslízate por debajo de la barra con las piernas juntas y los pies cerca del suelo.",
-   "why": "El cuerpo se balancea como un péndulo colgado de las manos; con los pies bajos y adelante el péndulo es largo y acumula velocidad.",
-   "error": "Dejar caer los pies al suelo o doblar las rodillas.",
+   "student": "Deslízate por debajo con las piernas juntas y los pies cerca del suelo.",
+   "why": "El cuerpo hace de péndulo colgado de las manos. La cadera se queda atrás hasta pasar bajo la barra; así el péndulo es largo y gana velocidad.",
+   "error": "Ves los pies arrastrando o las rodillas dobladas. Viene de saltar poco o de soltar el abdomen.",
    "fix": "Abdomen apretado y pies «patinando» justo por encima de la colchoneta."
   },
   {
@@ -44,10 +44,10 @@
     "legs"
    ],
    "angle": "hip",
-   "student": "Al final del balanceo, estírate entera: cuerpo largo.",
-   "why": "Estirarse del todo lleva el péndulo a su punto más alto; desde ahí, la vuelta atrás trae la fuerza para subir.",
-   "error": "No llegar a estirar la cadera.",
-   "fix": "Empuja los pies lejos y abre los hombros hasta sentir el cuerpo en línea."
+   "student": "Al final del balanceo, estírate entera: cadera adelante y hombros abiertos.",
+   "why": "La extensión completa es la que da energía al kip. Cuanto más te estires aquí, más fácil es la fase siguiente.",
+   "error": "Ves un planeo corto, sin llegar a estirarse. Viene de cerrar los pies a la barra antes de tiempo.",
+   "fix": "Espera a estirarte del todo; empuja los brazos atrás para que los hombros se adelanten."
   },
   {
    "key": 1.6,
@@ -56,10 +56,10 @@
     "hips"
    ],
    "angle": "hip",
-   "student": "Sube rápido los pies hasta la barra, con las piernas rectas.",
-   "why": "Cerrar la cadera acerca la masa a la barra justo cuando el balanceo vuelve: el péndulo se acorta y gana velocidad para subir.",
-   "error": "Subir los pies tarde o con las rodillas dobladas.",
-   "fix": "En cuanto termines de estirarte, pies a la barra de golpe."
+   "student": "Sube los tobillos a la barra rápido, con las piernas rectas, antes de volver.",
+   "why": "Cerrar la cadera acerca la masa a la barra justo cuando el balanceo vuelve: el péndulo se acorta y gira más rápido.",
+   "error": "Llegan las rodillas a la barra en vez de los tobillos, o el cierre llega tarde. Viene de un planeo corto.",
+   "fix": "Tobillos a la barra de golpe, mirándote los pies, sin echar la cabeza atrás."
   },
   {
    "key": 2.0,
@@ -68,10 +68,10 @@
     "hips"
    ],
    "angle": "shoulder",
-   "student": "Empuja la barra hacia abajo por las piernas, como si te subieras unos pantalones.",
-   "why": "Los brazos rectos empujan la barra hacia la cadera mientras la cadera se abre: ese gesto sube el centro de masas por encima de la barra.",
-   "error": "Doblar los brazos y tirar como en una dominada.",
-   "fix": "Brazos rectos y empuje hacia abajo y atrás; la barra no se separa de las piernas."
+   "student": "Desliza la barra por las piernas hasta la cadera empujando con los brazos rectos, como si te subieras unos pantalones.",
+   "why": "Al extender y subir la cadera, el centro de masas se acerca a la barra y el empuje de brazos rectos termina de subirlo por encima.",
+   "error": "Ves los codos doblados y los hombros adelantados, o las piernas que se separan de la barra. Viene de las prisas por llegar arriba.",
+   "fix": "Piernas pegadas a la barra hasta la cadera y empuje hacia abajo y atrás con los brazos estirados."
   },
   {
    "key": 2.5,
@@ -80,10 +80,15 @@
     "trunk"
    ],
    "angle": "shoulder",
-   "student": "Termina arriba, con los brazos rectos y el cuerpo firme.",
-   "why": "Con los hombros por delante de la barra y el cuerpo en tensión, el peso queda sobre las manos y el apoyo es estable.",
-   "error": "Quedarse con los hombros detrás de la barra.",
-   "fix": "Hombros adelante, mirada al frente y abdomen apretado."
+   "student": "Termina arriba con los brazos rectos y el cuerpo firme.",
+   "why": "Con los hombros justo encima de la barra y el cuerpo en tensión, el peso cae sobre las manos y el apoyo es estable.",
+   "error": "Hombros detrás de la barra o cuerpo flojo. Viene de una subida con los brazos doblados.",
+   "fix": "Corrige la subida: brazos estirados todo el empuje y hombros sobre la barra al final."
   }
+ ],
+ "sources": [
+  "Federazione Ginnastica d'Italia, ficha didáctica de paralelas asimétricas (Vailati y Colombo)",
+  "Revisión brasileña sobre el kip (2022), Revista Brasileira de Ciência e Movimento",
+  "USA Gymnastics, artículo técnico de marzo de 2012 sobre el impulso y el kip"
  ]
 }

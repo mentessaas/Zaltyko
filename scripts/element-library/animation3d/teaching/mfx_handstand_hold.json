@@ -8,10 +8,10 @@
     "legs"
    ],
    "angle": "shoulder",
-   "student": "Da un paso largo, dobla la pierna de delante y sube los brazos pegados a las orejas.",
-   "why": "Los brazos arriba alineados con el tronco forman una palanca larga: así el cuerpo bajará en bloque hasta las manos.",
-   "error": "Brazos por delante de la cabeza o pierna de atrás doblada.",
-   "fix": "Orejas tapadas por los brazos y la pierna de atrás estirada desde la cadera hasta la punta."
+   "student": "Paso largo, pierna de delante doblada, brazos pegados a las orejas.",
+   "why": "Los brazos alineados con el tronco forman una palanca larga: el cuerpo bajará en bloque hasta las manos.",
+   "error": "Ves un paso corto y luego una patada fuerte para compensar. Ahí empieza la caída hacia el puente.",
+   "fix": "Paso largo y piernas muy separadas; la pierna de atrás se coloca arriba, no se lanza."
   },
   {
    "key": 0.55,
@@ -21,9 +21,9 @@
    ],
    "angle": "hip",
    "student": "Baja brazos, tronco y pierna de atrás a la vez, como una tabla.",
-   "why": "Si el cuerpo baja recto, la pierna de atrás sube a la vez que bajan las manos y el centro de masas llega justo encima de las manos.",
-   "error": "Doblar el tronco y bajar primero las manos.",
-   "fix": "Piensa en una tabla que gira sobre el pie de delante."
+   "why": "Si el cuerpo baja recto, la pierna sube a la vez que bajan las manos y la cadera llega justo encima de ellas.",
+   "error": "Ves el tronco doblarse y las manos llegar solas al suelo, con la cabeza metida.",
+   "fix": "La pierna sube mientras las manos bajan; mira tus dedos al llegar."
   },
   {
    "key": 0.84,
@@ -33,10 +33,10 @@
     "head"
    ],
    "angle": "shoulder",
-   "student": "Pon las manos en el suelo con los brazos rectos y la cabeza entre los brazos.",
-   "why": "Los brazos rectos sostienen el peso con los huesos y no con los músculos; la cabeza entre los brazos mantiene el cuerpo alineado.",
-   "error": "Manos demasiado cerca del pie o codos doblados.",
-   "fix": "Manos lejos, a un paso de distancia, y codos bloqueados."
+   "student": "Manos al ancho de los hombros, dedos abiertos, brazos rectos y cabeza entre los brazos.",
+   "why": "Con los brazos rectos el peso lo sostienen los huesos; los dedos abiertos dan una base ancha para corregir el equilibrio.",
+   "error": "Ves los codos ceder o las manos muy juntas. Viene de poca fuerza o de no tener referencia.",
+   "fix": "Codos bloqueados y manos al ancho de los hombros; empuja el suelo."
   },
   {
    "key": 1.15,
@@ -45,10 +45,10 @@
     "hips"
    ],
    "angle": "hip",
-   "student": "Lanza la pierna de atrás hacia arriba y empuja el suelo con la de delante.",
-   "why": "La pierna de atrás, larga y estirada, lleva el impulso; el empujón de la otra termina de subir la cadera sobre las manos.",
-   "error": "Patada con la rodilla doblada o demasiado fuerte: te pasas.",
-   "fix": "Pierna estirada y patada medida: lo justo para juntar los pies arriba."
+   "student": "Sube primero la cadera sobre las manos y luego junta las piernas arriba.",
+   "why": "Si la cadera llega antes que las piernas, el cuerpo se apila sobre las manos y la patada no hace falta que sea fuerte.",
+   "error": "Ves que te pasas y caes hacia delante. Viene de un impulso excesivo.",
+   "fix": "Impulso suave: cadera primero y después las piernas."
   },
   {
    "key": 2.2,
@@ -58,10 +58,10 @@
     "legs"
    ],
    "angle": "shoulder",
-   "student": "Arriba, aprieta todo el cuerpo: piernas juntas, puntas estiradas y hombros abiertos.",
-   "why": "Con el cuerpo recto y apretado, el centro de masas queda encima de las manos y basta con mover un poco los dedos para mantener el equilibrio.",
-   "error": "Espalda arqueada (en «plátano») o hombros cerrados.",
-   "fix": "Mete costillas, aprieta glúteos y empuja el suelo hacia arriba con los hombros."
+   "student": "Arriba apila el cuerpo: pies sobre cadera, cadera sobre hombros, hombros sobre manos. Corrige con los dedos.",
+   "why": "Con el cuerpo rígido, el equilibrio se corrige con la presión de la mano: dedos si caes hacia delante, base de la mano si caes hacia atrás. Corregir con cadera o codos funciona peor.",
+   "error": "Ves la espalda en arco y las costillas fuera, o correcciones con la cadera. Viene de hombros cerrados y abdomen flojo.",
+   "fix": "Empuja el suelo con los hombros hacia las orejas, aprieta glúteos y abdomen y corrige solo con los dedos."
   },
   {
    "key": 3.8,
@@ -70,10 +70,10 @@
     "arms"
    ],
    "angle": "hip",
-   "student": "Baja una pierna despacio, sin doblar los brazos.",
-   "why": "Bajar una pierna adelanta el centro de masas poco a poco y te permite llegar al suelo con control.",
-   "error": "Caer de golpe o doblar los codos.",
-   "fix": "Baja la pierna como si pesara poco y mantén los brazos rectos hasta que el pie toque."
+   "student": "Baja una pierna con control, sin doblar los brazos.",
+   "why": "Bajar una pierna adelanta el centro de masas poco a poco y permite llegar al suelo con control.",
+   "error": "Ves caer los dos pies a la vez o los codos doblarse.",
+   "fix": "Baja en bloque y en línea, una pierna detrás de otra; brazos rectos hasta que el pie toque."
   },
   {
    "key": 4.7,
@@ -83,9 +83,15 @@
    ],
    "angle": "knee",
    "student": "Sube el tronco con los brazos arriba y termina en estocada.",
-   "why": "Terminar en estocada, con los brazos junto a las orejas, demuestra que el movimiento estuvo controlado de principio a fin.",
-   "error": "Subir con los brazos bajos o dar un paso extra.",
-   "fix": "Los brazos suben con el tronco, pegados a las orejas, y los pies no se mueven."
+   "why": "Terminar en estocada con los brazos junto a las orejas demuestra control de principio a fin.",
+   "error": "Brazos que bajan antes que el tronco o un paso de más.",
+   "fix": "Brazos pegados a las orejas mientras sube el tronco; los pies no se mueven."
   }
+ ],
+ "sources": [
+  "National Recreation Gymnastics (NRG), progresiones de enseñanza: vertical",
+  "Revisión sistemática sobre el equilibrio en la vertical (Frontiers in Sports and Active Living, 2025)",
+  "Manual de habilidades motoras básicas en gimnasia artística (Universidad de Concepción, 2023)",
+  "Federazione Ginnastica d'Italia, fichas de suelo; mobilesport (BASPO)"
  ]
 }

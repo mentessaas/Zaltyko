@@ -8,10 +8,10 @@
     "arms"
    ],
    "angle": "shoulder",
-   "student": "Ponte recta y estira los brazos arriba.",
-   "why": "Un cuerpo alineado y en tensión transmite al salto toda la fuerza de las piernas.",
-   "error": "Espalda arqueada o costillas abiertas.",
-   "fix": "Aprieta abdomen y glúteos; mirada al frente."
+   "student": "Ponte recta, brazos arriba y cuerpo apretado.",
+   "why": "Un cuerpo en tensión transmite toda la fuerza de las piernas al salto; si algo está flojo, parte de la fuerza se pierde.",
+   "error": "Ves la espalda arqueada y las costillas fuera. Viene de un abdomen flojo desde el principio.",
+   "fix": "Aprieta abdomen y glúteos antes de mover los brazos."
   },
   {
    "key": 0.75,
@@ -20,10 +20,10 @@
     "knees"
    ],
    "angle": "knee",
-   "student": "Baja los brazos y dobla un poco las piernas, como un muelle.",
-   "why": "Doblar y estirar rápido carga los músculos como un muelle; los brazos bajan para poder subir con fuerza.",
-   "error": "Agacharse demasiado o quedarse parada abajo.",
-   "fix": "Flexión corta y rápida: baja y sube sin pausa."
+   "student": "Sube a las puntas mientras bajas los brazos atrás, y dobla un poco las rodillas, rápido.",
+   "why": "Una flexión corta y rápida carga las piernas como un muelle. Agacharse mucho o quedarse abajo gasta esa energía.",
+   "error": "Ves una sentadilla profunda o una pausa abajo. Viene de querer coger más fuerza bajando más.",
+   "fix": "Siéntate atrás sin adelantar las rodillas y sube sin pararte: brazos y piernas terminan a la vez."
   },
   {
    "key": 1.04,
@@ -32,10 +32,10 @@
     "legs"
    ],
    "angle": "knee",
-   "student": "Empuja el suelo y lanza los brazos arriba. Salta alto antes de girar.",
-   "why": "La altura y el giro se deciden aquí: una vez en el aire ya no se pueden cambiar. Empujar hacia arriba da tiempo de vuelo; los brazos y el pecho subiendo inician el giro atrás.",
-   "error": "Echar la cabeza y los hombros atrás antes de terminar de empujar: el salto sale bajo y hacia atrás.",
-   "fix": "Termina de estirar piernas y brazos mirando al frente; después agrupa."
+   "student": "Empuja el suelo y sube los brazos hasta las orejas: primero salta alto, luego gira.",
+   "why": "Altura y giro se deciden en el suelo; en el aire ya no se pueden cambiar. Los brazos hacia arriba dan altura y hacia atrás dan giro: aquí se busca altura.",
+   "error": "Ves los hombros y la cabeza irse atrás antes de despegar y un salto bajo. Viene de tener prisa por girar.",
+   "fix": "Termina de estirarte mirando al frente, brazos arriba y no atrás; la cadera sube por delante."
   },
   {
    "key": 1.39,
@@ -44,10 +44,10 @@
     "hips"
    ],
    "angle": "hip",
-   "student": "Rodillas al pecho y agárrate las espinillas: hazte una bola.",
-   "why": "Al hacerte pequeña, la masa queda cerca del eje de giro y giras más rápido sin empujar más, igual que una patinadora que cierra los brazos.",
-   "error": "Agrupar abierto o echar la cabeza atrás: el giro se queda lento.",
-   "fix": "Rodillas al pecho, no pecho a las rodillas; mirada a las rodillas."
+   "student": "Lleva las rodillas al pecho y agárralas fuerte: hazte una bola.",
+   "why": "Al agruparte, la masa se acerca al eje de giro y giras más rápido sin empujar más, como una patinadora que cierra los brazos.",
+   "error": "Ves las rodillas separadas o el pecho que baja a las rodillas. Viene de agrupar flojo o de doblar el tronco en vez de subir la cadera.",
+   "fix": "Sube las rodillas hacia el pecho, no bajes el pecho; manos firmes en las espinillas y cabeza sin echarla atrás."
   },
   {
    "key": 1.56,
@@ -56,10 +56,10 @@
     "legs"
    ],
    "angle": "hip",
-   "student": "Cuando veas el suelo, abre el cuerpo y busca el suelo con los pies.",
-   "why": "Al estirarte, la masa se aleja del eje y el giro se frena: así llegas de pie y no te pasas.",
-   "error": "Abrir tarde (caes sentada o hacia atrás) o demasiado pronto (te quedas corta).",
-   "fix": "Abre al ver la colchoneta delante, con el pecho arriba."
+   "student": "Cuando estés de espaldas al suelo, ábrete y lleva los pies hacia el suelo.",
+   "why": "Al abrirte, la masa se aleja del eje y el giro se frena: así llegas de pie sin pasarte.",
+   "error": "Caes sentada si abres pronto o con poco giro; caes de rodillas o hacia atrás si abres tarde.",
+   "fix": "Abre después de pasar de espaldas al suelo; si te falta giro, agrupa más tiempo; si te sobra, abre antes."
   },
   {
    "key": 1.75,
@@ -69,9 +69,9 @@
    ],
    "angle": "knee",
    "student": "Cae con los pies juntos y dobla las rodillas para frenar suave.",
-   "why": "Doblar tobillos, rodillas y caderas alarga el tiempo de frenada, y así el golpe que reciben las articulaciones es menor.",
-   "error": "Caer con las piernas rígidas o con el pecho hundido.",
-   "fix": "Rodillas sobre los pies, pecho arriba y brazos al frente."
+   "why": "Doblar tobillos, rodillas y caderas alarga el tiempo de frenada y reduce el golpe que reciben las articulaciones.",
+   "error": "Ves las piernas rígidas o un paso atrás. Viene de abrir tarde o de no amortiguar.",
+   "fix": "Si caes hacia atrás, estírate rápido con los brazos arriba, no atrás; si caes sentada, amortigua más y empuja con las puntas."
   },
   {
    "key": 2.5,
@@ -79,9 +79,15 @@
     "trunk"
    ],
    "student": "Estírate y termina quieta con los brazos arriba.",
-   "why": "Terminar quieta demuestra control: el centro de masas queda justo encima de los pies.",
-   "error": "Dar pasos o saltitos.",
-   "fix": "Aprieta el cuerpo y fija la mirada en un punto."
+   "why": "Quedarte quieta demuestra que el giro fue el justo: el centro de masas acaba encima de los pies.",
+   "error": "Pasos o saltitos al final. Vienen casi siempre de la batida o de la apertura, no de la recepción.",
+   "fix": "Corrige la fase de antes: más altura en la batida y apertura a tiempo."
   }
+ ],
+ "sources": [
+  "Sokolov y Nikolaev (1961), Обучение акробатическим прыжкам",
+  "Federazione Ginnastica d'Italia, fichas didácticas de suelo (Corpo libero GAF)",
+  "Penitente et al. (2011), cinemática de la preparación del mortal atrás",
+  "Moreno González (2010), EFDeportes 147"
  ]
 }
