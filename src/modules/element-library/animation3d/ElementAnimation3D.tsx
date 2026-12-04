@@ -18,6 +18,8 @@ const SPEEDS = [
   { value: 0.5, label: "½×" },
   { value: 0.25, label: "¼×" },
 ];
+// The shared secondary button has no pressed look; without one the chosen view and speed cannot be told apart.
+const TOGGLE_BUTTON = `${ownerUi.secondaryButton} aria-pressed:border-z-brand-500 aria-pressed:bg-z-brand-50 aria-pressed:text-z-brand-700`;
 const ATTRIBUTION = "Animaciones propias de Zaltyko, calculadas a partir de la técnica del elemento. No reproducen los dibujos del Código de Puntuación.";
 const CMU_ATTRIBUTION = "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.";
 
@@ -188,40 +190,21 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
 
   return (
     <section ref={section} className="grid gap-3" aria-label="Animación 3D propia del elemento">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)]">
-        {!viewerFailed ? (
-          <div className={`${ownerUi.cardFlush} p-2 text-z-ink`}>
-            <div
-              ref={canvasHost}
-              className="relative aspect-video min-h-56 w-full overflow-hidden rounded-lg touch-none"
-              aria-label="Vista 3D de la gimnasta. Arrastra para girar y pellizca para acercar."
-            />
-          </div>
-        ) : null}
-        <div className={`${ownerUi.card} grid content-start gap-2`}>
-          <div aria-live="polite" aria-atomic="true">
-            <h3 className={ownerUi.label}>{currentPhase?.name}</h3>
-            <p className={ownerUi.help}>{currentPhase?.cue}</p>
-          </div>
-          <h4 className={ownerUi.smallLabel}>Fases del elemento</h4>
-          <ol className="grid list-decimal gap-2 pl-5 text-sm text-z-ink">
-            {clip.phases.map((phase) => (
-              <li key={`${phase.t}:${phase.name}`}>
-                <span className="font-medium">{phase.name}</span>
-                <span className="block text-z-soft">{phase.cue}</span>
-              </li>
-            ))}
-          </ol>
+      {!viewerFailed ? (
+        <div className={`${ownerUi.cardFlush} p-2 text-z-ink`}>
+          <div
+            ref={canvasHost}
+            className="relative aspect-video min-h-56 w-full overflow-hidden rounded-lg touch-none"
+            aria-label="Vista 3D de la gimnasta. Arrastra para girar y pellizca para acercar."
+          />
         </div>
-      </div>
-
-      {fallback ? <p className={ownerUi.help}>{fallback}</p> : null}
+      ) : null}
 
       {!viewerFailed ? (
         <div className="grid gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Vistas de la animación">
             {VIEWS.map((option) => (
-              <button key={option.key} type="button" className={ownerUi.secondaryButton} aria-pressed={view === option.key} onClick={() => setView(option.key)}>
+              <button key={option.key} type="button" className={TOGGLE_BUTTON} aria-pressed={view === option.key} onClick={() => setView(option.key)}>
                 {option.label}
               </button>
             ))}
@@ -232,15 +215,15 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
             </button>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Velocidad">
               {SPEEDS.map((option) => (
-                <button key={option.value} type="button" className={ownerUi.secondaryButton} aria-pressed={speed === option.value} onClick={() => setSpeed(option.value)}>
+                <button key={option.value} type="button" className={TOGGLE_BUTTON} aria-pressed={speed === option.value} onClick={() => setSpeed(option.value)}>
                   {option.label}
                 </button>
               ))}
             </div>
-            <button type="button" className={ownerUi.secondaryButton} aria-pressed={trail} onClick={() => setTrail((current) => !current)}>
+            <button type="button" className={TOGGLE_BUTTON} aria-pressed={trail} onClick={() => setTrail((current) => !current)}>
               Trayectoria
             </button>
-            <button type="button" className={ownerUi.secondaryButton} aria-pressed={follow} onClick={() => setFollow((current) => !current)}>
+            <button type="button" className={TOGGLE_BUTTON} aria-pressed={follow} onClick={() => setFollow((current) => !current)}>
               Seguir a la gimnasta
             </button>
           </div>
@@ -264,6 +247,24 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
           </label>
         </div>
       ) : null}
+
+      <div className={`${ownerUi.card} grid content-start gap-2`}>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 className={ownerUi.label}>{currentPhase?.name}</h3>
+          <p className={ownerUi.help}>{currentPhase?.cue}</p>
+        </div>
+        <h4 className={ownerUi.smallLabel}>Fases del elemento</h4>
+        <ol className="grid list-decimal gap-2 pl-5 text-sm text-z-ink">
+          {clip.phases.map((phase) => (
+            <li key={`${phase.t}:${phase.name}`}>
+              <span className="font-medium">{phase.name}</span>
+              <span className="block text-z-soft">{phase.cue}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {fallback ? <p className={ownerUi.help}>{fallback}</p> : null}
 
       {reducedMotion ? <p className={ownerUi.help}>La animación empieza pausada porque está activada la opción de reducir movimiento.</p> : null}
       <p className={ownerUi.help}>{ATTRIBUTION}</p>
