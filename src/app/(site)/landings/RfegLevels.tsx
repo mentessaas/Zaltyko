@@ -12,19 +12,19 @@ export function RfegLevels(): JSX.Element {
               {label}
             </h3>
             <ol
-              className="mt-5 flex flex-wrap items-end gap-2"
+              className="mt-5 grid grid-cols-10 items-end gap-1 sm:gap-1.5"
               aria-label={`Niveles RFEG 2027 de ${label.toLowerCase()}`}
             >
               {Array.from({ length: levels }, (_, i) => (
                 <li
                   key={i}
-                  className="flex w-[4.5rem] flex-col justify-end rounded-sm bg-mat px-2 pb-2 pt-3 text-white"
+                  className="flex min-w-0 flex-col justify-end rounded-sm bg-mat px-1 pb-2 pt-3 text-center text-white sm:px-1.5"
                   style={{ height: `${3.5 + i * 0.55}rem` }}
                 >
-                  <span className="text-[0.6875rem] font-bold uppercase text-white/80">
+                  <span className="hidden text-[0.625rem] font-bold uppercase text-white/80 sm:block">
                     Base
                   </span>
-                  <span className="font-display text-[2rem] font-black leading-none tabular [font-stretch:64%]">
+                  <span className="font-display text-[clamp(1.25rem,2.4vw,2rem)] font-black leading-none tabular [font-stretch:64%]">
                     {i + 1}
                   </span>
                 </li>
