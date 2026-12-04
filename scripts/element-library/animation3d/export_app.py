@@ -4,6 +4,10 @@ Usage: python export_app.py <prototype clips dir>
 Writes src/modules/element-library/data/<edition>/animaciones3d/<elementKey>.json for every entry of
 ACCEPTED: 30 fps (the viewer slerps between frames), rotations as integers x10000, positions in mm.
 Only elements Elvis has approved by eye belong in ACCEPTED (ADR-0032 §8).
+
+Teaching content (what to do in simple words, why, typical error, fix, key instant, body parts to
+highlight, key angle) lives in teaching/<elementKey>.json, one entry per phase in the same order,
+and is merged into the phases here. Flight intervals are derived from the centre-of-mass path.
 """
 import json
 import sys
@@ -20,6 +24,51 @@ ACCEPTED = {
 }
 
 
+HERE = Path(__file__).resolve().parent
+FOCUS = {"arms", "shoulders", "trunk", "hips", "legs", "knees", "feet", "head"}
+ANGLES = {"hip", "knee", "shoulder", "elbow"}
+TEXT_LIMITS = {"student": 240, "why": 320, "error": 240, "fix": 240}
+
+
+def flights(clip):
+    """[t0, t1] spans where the centre of mass is in free fall (vertical acceleration = -g) for 0.15 s or more."""
+    com, fps = clip["com"], clip["fps"]
+    out, start = [], None
+    for i in range(1, len(com) - 1):
+        ay = (com[i + 1][1] - 2 * com[i][1] + com[i - 1][1]) * fps * fps
+        free = abs(ay + 9.81) < 1.5
+        if free and start is None:
+            start = i
+        if not free and start is not None:
+            if (i - start) / fps >= 0.15:
+                # the second difference misses one frame at each end of the flight
+                out.append([round((start - 1) / fps, 3), round(i / fps, 3)])
+            start = None
+    return out
+
+
+def teaching(clip, element_key):
+    """Clip phases with the teaching fields merged in; plain phases when the element has no teaching file."""
+    phases = [{"t": round(p["t"], 3), "name": p["name"], "cue": p["cue"]} for p in clip["phases"]]
+    path = HERE / "teaching" / f"{element_key}.json"
+    if not path.exists():
+        return phases
+    extra = json.loads(path.read_text())["phases"]
+    if len(extra) != len(phases):
+        sys.exit(f"{element_key}: {len(extra)} teaching entries for {len(phases)} phases")
+    for i, (phase, add) in enumerate(zip(phases, extra)):
+        end = phases[i + 1]["t"] if i + 1 < len(phases) else clip["duration"]
+        if not phase["t"] <= add["key"] <= end:
+            sys.exit(f"{element_key}: key {add['key']} is outside phase {phase['name']} [{phase['t']}, {end}]")
+        if not set(add["focus"]) <= FOCUS or add.get("angle", "hip") not in ANGLES:
+            sys.exit(f"{element_key}: unknown focus or angle in phase {phase['name']}")
+        for field, limit in TEXT_LIMITS.items():
+            if not 0 < len(add[field]) <= limit:
+                sys.exit(f"{element_key}: {field} of phase {phase['name']} must have 1-{limit} characters")
+        phase.update({k: add[k] for k in ("student", "why", "error", "fix", "key", "focus", "angle") if k in add})
+    return phases
+
+
 def export(clip, edition, element_key):
     step = clip["fps"] // 30
     idx = list(range(0, len(clip["root"]), step))
@@ -33,7 +82,7 @@ def export(clip, edition, element_key):
         "quatScale": 10000, "posScale": 1000,
         "root": mm(clip["root"]), "com": mm(clip["com"]),
         "quats": [[round(x * 10000) for x in clip["quats"][i]] for i in idx],
-        "phases": clip["phases"], "source": clip["source"],
+        "phases": teaching(clip, element_key), "flights": flights(clip), "source": clip["source"],
     }
 
 

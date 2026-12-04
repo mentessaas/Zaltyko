@@ -1,0 +1,89 @@
+{
+ "reviewedByElvis": false,
+ "phases": [
+  {
+   "key": 0.1,
+   "focus": [
+    "arms",
+    "trunk"
+   ],
+   "angle": "shoulder",
+   "student": "De pie delante de la barra, con los brazos estirados al frente.",
+   "why": "Empezar a la distancia justa permite llegar a la barra con los brazos estirados y el cuerpo largo.",
+   "error": "Colocarse demasiado cerca de la barra.",
+   "fix": "Sepárate hasta que los brazos queden estirados al agarrar."
+  },
+  {
+   "key": 0.5,
+   "focus": [
+    "arms",
+    "hips"
+   ],
+   "angle": "hip",
+   "student": "Agarra la barra con los brazos rectos y lleva la cadera atrás.",
+   "why": "La cadera atrás y los brazos rectos convierten el salto en un péndulo largo: cuanto más largo, más impulso lleva el planeo.",
+   "error": "Doblar los brazos al agarrar.",
+   "fix": "Brazos como cuerdas: empuja la barra lejos de ti."
+  },
+  {
+   "key": 0.85,
+   "focus": [
+    "legs",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Deslízate por debajo de la barra con las piernas juntas y los pies cerca del suelo.",
+   "why": "El cuerpo se balancea como un péndulo colgado de las manos; con los pies bajos y adelante el péndulo es largo y acumula velocidad.",
+   "error": "Dejar caer los pies al suelo o doblar las rodillas.",
+   "fix": "Abdomen apretado y pies «patinando» justo por encima de la colchoneta."
+  },
+  {
+   "key": 1.25,
+   "focus": [
+    "trunk",
+    "legs"
+   ],
+   "angle": "hip",
+   "student": "Al final del balanceo, estírate entera: cuerpo largo.",
+   "why": "Estirarse del todo lleva el péndulo a su punto más alto; desde ahí, la vuelta atrás trae la fuerza para subir.",
+   "error": "No llegar a estirar la cadera.",
+   "fix": "Empuja los pies lejos y abre los hombros hasta sentir el cuerpo en línea."
+  },
+  {
+   "key": 1.6,
+   "focus": [
+    "legs",
+    "hips"
+   ],
+   "angle": "hip",
+   "student": "Sube rápido los pies hasta la barra, con las piernas rectas.",
+   "why": "Cerrar la cadera acerca la masa a la barra justo cuando el balanceo vuelve: el péndulo se acorta y gana velocidad para subir.",
+   "error": "Subir los pies tarde o con las rodillas dobladas.",
+   "fix": "En cuanto termines de estirarte, pies a la barra de golpe."
+  },
+  {
+   "key": 2.0,
+   "focus": [
+    "arms",
+    "hips"
+   ],
+   "angle": "shoulder",
+   "student": "Empuja la barra hacia abajo por las piernas, como si te subieras unos pantalones.",
+   "why": "Los brazos rectos empujan la barra hacia la cadera mientras la cadera se abre: ese gesto sube el centro de masas por encima de la barra.",
+   "error": "Doblar los brazos y tirar como en una dominada.",
+   "fix": "Brazos rectos y empuje hacia abajo y atrás; la barra no se separa de las piernas."
+  },
+  {
+   "key": 2.5,
+   "focus": [
+    "arms",
+    "trunk"
+   ],
+   "angle": "shoulder",
+   "student": "Termina arriba, con los brazos rectos y el cuerpo firme.",
+   "why": "Con los hombros por delante de la barra y el cuerpo en tensión, el peso queda sobre las manos y el apoyo es estable.",
+   "error": "Quedarse con los hombros detrás de la barra.",
+   "fix": "Hombros adelante, mirada al frente y abdomen apretado."
+  }
+ ]
+}

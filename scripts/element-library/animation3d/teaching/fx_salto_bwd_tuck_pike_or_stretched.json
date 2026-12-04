@@ -1,0 +1,87 @@
+{
+ "reviewedByElvis": false,
+ "phases": [
+  {
+   "key": 0.05,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "shoulder",
+   "student": "Ponte recta y estira los brazos arriba.",
+   "why": "Un cuerpo alineado y en tensión transmite al salto toda la fuerza de las piernas.",
+   "error": "Espalda arqueada o costillas abiertas.",
+   "fix": "Aprieta abdomen y glúteos; mirada al frente."
+  },
+  {
+   "key": 0.75,
+   "focus": [
+    "arms",
+    "knees"
+   ],
+   "angle": "knee",
+   "student": "Baja los brazos y dobla un poco las piernas, como un muelle.",
+   "why": "Doblar y estirar rápido carga los músculos como un muelle; los brazos bajan para poder subir con fuerza.",
+   "error": "Agacharse demasiado o quedarse parada abajo.",
+   "fix": "Flexión corta y rápida: baja y sube sin pausa."
+  },
+  {
+   "key": 1.0,
+   "focus": [
+    "arms",
+    "legs"
+   ],
+   "angle": "knee",
+   "student": "Empuja el suelo y lanza los brazos arriba. Salta alto antes de girar.",
+   "why": "La altura y el giro se deciden aquí: una vez en el aire ya no se pueden cambiar. Empujar hacia arriba da tiempo de vuelo; los brazos y el pecho subiendo inician el giro atrás.",
+   "error": "Echar la cabeza y los hombros atrás antes de terminar de empujar: el salto sale bajo y hacia atrás.",
+   "fix": "Termina de estirar piernas y brazos mirando al frente; después agrupa."
+  },
+  {
+   "key": 1.39,
+   "focus": [
+    "knees",
+    "hips"
+   ],
+   "angle": "hip",
+   "student": "Rodillas al pecho y agárrate las espinillas: hazte una bola.",
+   "why": "Al hacerte pequeña, la masa queda cerca del eje de giro y giras más rápido sin empujar más, igual que una patinadora que cierra los brazos.",
+   "error": "Agrupar abierto o echar la cabeza atrás: el giro se queda lento.",
+   "fix": "Rodillas al pecho, no pecho a las rodillas; mirada a las rodillas."
+  },
+  {
+   "key": 1.56,
+   "focus": [
+    "hips",
+    "legs"
+   ],
+   "angle": "hip",
+   "student": "Cuando veas el suelo, abre el cuerpo y busca el suelo con los pies.",
+   "why": "Al estirarte, la masa se aleja del eje y el giro se frena: así llegas de pie y no te pasas.",
+   "error": "Abrir tarde (caes sentada o hacia atrás) o demasiado pronto (te quedas corta).",
+   "fix": "Abre al ver la colchoneta delante, con el pecho arriba."
+  },
+  {
+   "key": 1.75,
+   "focus": [
+    "knees",
+    "feet"
+   ],
+   "angle": "knee",
+   "student": "Cae con los pies juntos y dobla las rodillas para frenar suave.",
+   "why": "Doblar tobillos, rodillas y caderas alarga el tiempo de frenada, y así el golpe que reciben las articulaciones es menor.",
+   "error": "Caer con las piernas rígidas o con el pecho hundido.",
+   "fix": "Rodillas sobre los pies, pecho arriba y brazos al frente."
+  },
+  {
+   "key": 2.5,
+   "focus": [
+    "trunk"
+   ],
+   "student": "Estírate y termina quieta con los brazos arriba.",
+   "why": "Terminar quieta demuestra control: el centro de masas queda justo encima de los pies.",
+   "error": "Dar pasos o saltitos.",
+   "fix": "Aprieta el cuerpo y fija la mirada en un punto."
+  }
+ ]
+}
