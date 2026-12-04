@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-04 — Producto y Precios con piezas vivas (rama `feat/public-product-pricing`, sin fusionar)
+
+- `/features` deja las cinco pestañas de texto: índice de módulos fijo bajo la barra y una sección por módulo con el texto del catálogo y una pieza viva. Siete piezas son las de la portada (estado compartido con `StoryProvider`); dos son nuevas y con estado propio: `WeekSchedule` (los días de la clase crean las sesiones, fechas fijas en UTC) y `GymnastCard` (ficha con familia e historial, archivar y recuperar). Al final, «Y además» con el resto de destacados.
+- `/pricing` pasa a dos planes en dos columnas (desaparece la tercera columna vacía), cada uno con su pregunta y Club destacado, y añade la calculadora «¿Cuánto pagarías?» (`plan-quote.ts`, con tests): con gimnastas, personas del equipo y sedes dice qué plan toca y su precio con IVA por línea, con las cifras del catálogo y de `saas-pricing.ts`.
+- `ClubBoard` expone `ClubBoardDevice` para reutilizar la pizarra; la portada no cambia.
+- `globals.css`: el `body` pasa de `overflow-x: hidden` a `clip` (con `hidden` de respaldo). Con `hidden`, el `body` era su propio contenedor de scroll y ningún `position: sticky` se quedaba fijo (tampoco la banda de la demo ni los títulos de `/faq` y `/ayuda`).
+- Tests: `tests/plan-quote.test.ts` nuevo; el test de color de las antiguas pestañas se sustituye por la guarda que sigue teniendo sentido; el E2E de pestañas de `/features` pasa a comprobar el índice de módulos.
+- Construido por Codex con encargo cerrado y revisado por Claude (índice que no se quedaba fijo, pizarra de Resumen demasiado estrecha).
+- Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 110 pruebas dirigidas pasan; axe sin infracciones en `/features`, `/pricing` y `/` a 1440 y 375 px tras usar las piezas; sin desbordamiento ni peticiones que no sean GET.
+
 ## 2026-12-04 — DOMPurify a 3.5.0 por GHSA-hrxw-jjj6-2g2j
 
 - La CI de la PR 426 falló en «Dependency Security & SBOM»: aviso nuevo de gravedad alta en `dompurify` < 3.5.0 (SAFE_FOR_TEMPLATES con `<form>` anidado al volver a analizar la salida). Es transitiva: `jspdf`, `jspdf-autotable`, `posthog-js` y `swagger-ui-react`.

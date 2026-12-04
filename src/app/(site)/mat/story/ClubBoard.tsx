@@ -63,7 +63,11 @@ export function SessionRow({
             onClick={() =>
               dispatch({ type: "record_list", sessionId: session.id })
             }
-            className="inline-flex min-h-11 items-center rounded-md border-2 border-mat bg-mat px-[14px] text-sm font-extrabold text-white transition-colors hover:bg-mat-deep"
+            className={cn(
+              "inline-flex min-h-11 items-center rounded-md border-2 border-mat",
+              "bg-mat px-[14px] text-sm font-extrabold text-white",
+              "transition-colors hover:bg-mat-deep"
+            )}
           >
             Pasar lista
           </button>
@@ -73,10 +77,118 @@ export function SessionRow({
   );
 }
 
-export function ClubBoard(): JSX.Element {
+export function ClubBoardDevice({
+  className,
+}: {
+  className?: string;
+}): JSX.Element {
   const { state } = useStory();
   const missed = missedLists(state);
   const due = overdueFees(state);
+  return (
+    <TabletFrame className={className}>
+      <AppHead
+        compact
+        title="Club Demo Cinta Azul"
+        right={
+          <span className="font-display text-[1.625rem] font-black leading-none tabular text-white [font-stretch:64%]">
+            17:30
+          </span>
+        }
+        sub="Hoy en el club · ejemplo con datos ficticios"
+      />
+      <div className="grid min-w-0 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <ul>
+            {state.sessions.map((session) => (
+              <SessionRow key={session.id} session={session} action />
+            ))}
+          </ul>
+        </div>
+        <div className="min-w-0 border-t border-chalk-line p-5 sm:px-[22px] lg:border-l lg:border-t-0">
+          <p className="floor-label text-[0.8125rem] leading-[1.1rem] text-ramp-600">
+            Necesita tu atención
+          </p>
+          <ul
+            aria-live="polite"
+            className="mt-2.5 border-t-[3px] border-mat-night"
+          >
+            {missed.length > 0 && (
+              <li className="flex gap-3.5 border-b border-chalk-line py-4">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-[13px] w-[13px] shrink-0 rounded-[50%] bg-mat"
+                />
+                <div>
+                  <b className="block font-bold leading-tight">
+                    {missed.length}{" "}
+                    {missed.length === 1
+                      ? "lista sin pasar"
+                      : "listas sin pasar"}
+                  </b>
+                  <span className="text-sm text-ramp-500">
+                    Últimos 7 días · la más reciente:{" "}
+                    {missed[missed.length - 1].group}
+                  </span>
+                </div>
+              </li>
+            )}
+            <li className="flex gap-3.5 border-b border-chalk-line py-4">
+              <span
+                aria-hidden="true"
+                className="mt-2 h-[13px] w-[13px] shrink-0 rounded-[50%] bg-mat"
+              />
+              <div>
+                <b className="block font-bold leading-tight">
+                  2 solicitudes de prueba nuevas
+                </b>
+                <span className="text-sm text-ramp-500">
+                  Familias que piden una clase de prueba
+                </span>
+              </div>
+            </li>
+            {due.length > 0 && (
+              <li className="flex gap-3.5 border-b border-chalk-line py-4">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-[13px] w-[13px] shrink-0 rounded-[50%] bg-signal"
+                />
+                <div>
+                  <b className="block font-bold leading-tight">
+                    {due.length}{" "}
+                    {due.length === 1 ? "cuota vencida" : "cuotas vencidas"}
+                  </b>
+                  <span className="text-sm text-ramp-500">
+                    Emitidas y sin cobrar del todo
+                  </span>
+                </div>
+              </li>
+            )}
+            <li className="flex gap-3.5 border-b border-chalk-line py-4">
+              <span
+                aria-hidden="true"
+                className="mt-2 h-[13px] w-[13px] shrink-0 rounded-[50%] bg-chalk-line"
+              />
+              <div>
+                <b className="block font-bold leading-tight">
+                  1 clase completa
+                </b>
+                <span className="text-sm text-ramp-500">
+                  Sin plazas libres hoy
+                </span>
+              </div>
+            </li>
+          </ul>
+          <p className="mt-3 text-[0.8125rem] text-ramp-500">
+            Cada cifra sale de lo que toques en esta página.
+          </p>
+        </div>
+      </div>
+    </TabletFrame>
+  );
+}
+
+export function ClubBoard(): JSX.Element {
   return (
     <>
       <section
@@ -92,7 +204,10 @@ export function ClubBoard(): JSX.Element {
           </p>
           <h2
             id="board-title"
-            className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(3rem,8.6vw,8.5rem)]"
+            className={cn(
+              "font-display font-black uppercase leading-[0.88] tracking-[-0.012em]",
+              "[font-stretch:64%] [text-wrap:balance] text-[clamp(3rem,8.6vw,8.5rem)]"
+            )}
           >
             Ahora es <span className="tape-strip">una sola pizarra.</span>
             <ChalkTally
@@ -106,107 +221,7 @@ export function ClubBoard(): JSX.Element {
             La lista que has pasado arriba ya está aquí. Pasa la que falta y
             mira cómo cambia lo que necesita tu atención.
           </p>
-          <TabletFrame className="relative z-[2] mt-14 mb-[-120px]">
-            <AppHead
-              compact
-              title="Club Demo Cinta Azul"
-              right={
-                <span className="font-display text-[1.625rem] font-black leading-none tabular text-white [font-stretch:64%]">
-                  17:30
-                </span>
-              }
-              sub="Hoy en el club · ejemplo con datos ficticios"
-            />
-            <div className="grid min-w-0 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-              <div className="min-w-0">
-                <ul>
-                  {state.sessions.map((session) => (
-                    <SessionRow key={session.id} session={session} action />
-                  ))}
-                </ul>
-              </div>
-              <div className="min-w-0 border-t border-chalk-line p-5 sm:px-[22px] lg:border-l lg:border-t-0">
-                <p className="floor-label text-[0.8125rem] leading-[1.1rem] text-ramp-600">
-                  Necesita tu atención
-                </p>
-                <ul
-                  aria-live="polite"
-                  className="mt-2.5 border-t-[3px] border-mat-night"
-                >
-                  {missed.length > 0 && (
-                    <li className="flex gap-3.5 border-b border-chalk-line py-4">
-                      <span
-                        aria-hidden="true"
-                        className="mt-2 h-[13px] w-[13px] shrink-0 rounded-full bg-mat"
-                      />
-                      <div>
-                        <b className="block font-bold leading-tight">
-                          {missed.length}{" "}
-                          {missed.length === 1
-                            ? "lista sin pasar"
-                            : "listas sin pasar"}
-                        </b>
-                        <span className="text-sm text-ramp-500">
-                          Últimos 7 días · la más reciente:{" "}
-                          {missed[missed.length - 1].group}
-                        </span>
-                      </div>
-                    </li>
-                  )}
-                  <li className="flex gap-3.5 border-b border-chalk-line py-4">
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 h-[13px] w-[13px] shrink-0 rounded-full bg-mat"
-                    />
-                    <div>
-                      <b className="block font-bold leading-tight">
-                        2 solicitudes de prueba nuevas
-                      </b>
-                      <span className="text-sm text-ramp-500">
-                        Familias que piden una clase de prueba
-                      </span>
-                    </div>
-                  </li>
-                  {due.length > 0 && (
-                    <li className="flex gap-3.5 border-b border-chalk-line py-4">
-                      <span
-                        aria-hidden="true"
-                        className="mt-2 h-[13px] w-[13px] shrink-0 rounded-full bg-signal"
-                      />
-                      <div>
-                        <b className="block font-bold leading-tight">
-                          {due.length}{" "}
-                          {due.length === 1
-                            ? "cuota vencida"
-                            : "cuotas vencidas"}
-                        </b>
-                        <span className="text-sm text-ramp-500">
-                          Emitidas y sin cobrar del todo
-                        </span>
-                      </div>
-                    </li>
-                  )}
-                  <li className="flex gap-3.5 border-b border-chalk-line py-4">
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 h-[13px] w-[13px] shrink-0 rounded-full bg-chalk-line"
-                    />
-                    <div>
-                      <b className="block font-bold leading-tight">
-                        1 clase completa
-                      </b>
-                      <span className="text-sm text-ramp-500">
-                        Sin plazas libres hoy
-                      </span>
-                    </div>
-                  </li>
-                </ul>
-                <p className="mt-3 text-[0.8125rem] text-ramp-500">
-                  Cada cifra sale de lo que toques en esta página.
-                </p>
-              </div>
-            </div>
-          </TabletFrame>
+          <ClubBoardDevice className="relative z-[2] mt-14 mb-[-120px]" />
         </div>
       </section>
       <div aria-hidden="true" className="chalk-field h-[120px]" />
