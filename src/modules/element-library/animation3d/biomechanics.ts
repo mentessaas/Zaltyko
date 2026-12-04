@@ -4,6 +4,7 @@ import type { ElementAnimation3DClip } from "./types";
 // what the offline engine computed (ADR-0032), it never simulates.
 
 export type Vec3 = [number, number, number];
+const GRAVITY = 9.81;
 export type FlightStats = { start: number; end: number; airTime: number; rise: number; takeoffSpeed: number };
 
 function frameIndex(clip: ElementAnimation3DClip, time: number): number {
@@ -66,12 +67,20 @@ export function flightStats(clip: ElementAnimation3DClip): FlightStats[] {
     const base = clip.com[first]![1]!;
     let top = base;
     for (let index = first; index <= final; index += 1) top = Math.max(top, clip.com[index]![1]!);
+    // In the air the centre of mass follows a parabola, so the take-off velocity follows exactly from
+    // where it starts, where it ends and how long it flies; frame differences would blur it.
+    const airTime = end - start;
+    const from = clip.com[first]!;
+    const to = clip.com[final]!;
+    const horizontalX = (to[0]! - from[0]!) / clip.posScale / airTime;
+    const horizontalZ = (to[2]! - from[2]!) / clip.posScale / airTime;
+    const vertical = (to[1]! - from[1]!) / clip.posScale / airTime + GRAVITY * airTime / 2;
     return {
       start,
       end,
-      airTime: end - start,
+      airTime,
       rise: (top - base) / clip.posScale,
-      takeoffSpeed: speed(comVelocity(clip, start + 1 / clip.fps)),
+      takeoffSpeed: Math.hypot(horizontalX, vertical, horizontalZ),
     };
   });
 }
