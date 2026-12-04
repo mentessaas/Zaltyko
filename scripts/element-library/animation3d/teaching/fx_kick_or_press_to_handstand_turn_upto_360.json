@@ -1,0 +1,91 @@
+{
+ "reviewedByElvis": false,
+ "phases": [
+  {
+   "key": 0.1,
+   "focus": [
+    "arms",
+    "legs"
+   ],
+   "angle": "shoulder",
+   "student": "Da un paso largo, dobla la pierna de delante y sube los brazos pegados a las orejas.",
+   "why": "Los brazos arriba alineados con el tronco forman una palanca larga: así el cuerpo bajará en bloque hasta las manos.",
+   "error": "Brazos por delante de la cabeza o pierna de atrás doblada.",
+   "fix": "Orejas tapadas por los brazos y la pierna de atrás estirada desde la cadera hasta la punta."
+  },
+  {
+   "key": 0.55,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Baja brazos, tronco y pierna de atrás a la vez, como una tabla.",
+   "why": "Si el cuerpo baja recto, la pierna de atrás sube a la vez que bajan las manos y el centro de masas llega justo encima de las manos.",
+   "error": "Doblar el tronco y bajar primero las manos.",
+   "fix": "Piensa en una tabla que gira sobre el pie de delante."
+  },
+  {
+   "key": 0.84,
+   "focus": [
+    "arms",
+    "shoulders",
+    "head"
+   ],
+   "angle": "shoulder",
+   "student": "Pon las manos en el suelo con los brazos rectos y la cabeza entre los brazos.",
+   "why": "Los brazos rectos sostienen el peso con los huesos y no con los músculos; la cabeza entre los brazos mantiene el cuerpo alineado.",
+   "error": "Manos demasiado cerca del pie o codos doblados.",
+   "fix": "Manos lejos, a un paso de distancia, y codos bloqueados."
+  },
+  {
+   "key": 1.15,
+   "focus": [
+    "legs",
+    "hips"
+   ],
+   "angle": "hip",
+   "student": "Lanza la pierna de atrás hacia arriba y empuja el suelo con la de delante.",
+   "why": "La pierna de atrás, larga y estirada, lleva el impulso; el empujón de la otra termina de subir la cadera sobre las manos.",
+   "error": "Patada con la rodilla doblada o demasiado fuerte: te pasas.",
+   "fix": "Pierna estirada y patada medida: lo justo para juntar los pies arriba."
+  },
+  {
+   "key": 2.0,
+   "focus": [
+    "shoulders",
+    "trunk",
+    "legs"
+   ],
+   "angle": "shoulder",
+   "student": "Arriba, aprieta todo el cuerpo: piernas juntas, puntas estiradas y hombros abiertos.",
+   "why": "Con el cuerpo recto y apretado, el centro de masas queda encima de las manos y basta con mover un poco los dedos para mantener el equilibrio.",
+   "error": "Espalda arqueada (en «plátano») o hombros cerrados.",
+   "fix": "Mete costillas, aprieta glúteos y empuja el suelo hacia arriba con los hombros."
+  },
+  {
+   "key": 3.4,
+   "focus": [
+    "legs",
+    "arms"
+   ],
+   "angle": "hip",
+   "student": "Baja una pierna despacio, sin doblar los brazos.",
+   "why": "Bajar una pierna adelanta el centro de masas poco a poco y te permite llegar al suelo con control.",
+   "error": "Caer de golpe o doblar los codos.",
+   "fix": "Baja la pierna como si pesara poco y mantén los brazos rectos hasta que el pie toque."
+  },
+  {
+   "key": 4.3,
+   "focus": [
+    "trunk",
+    "arms"
+   ],
+   "angle": "knee",
+   "student": "Sube el tronco con los brazos arriba y termina en estocada.",
+   "why": "Terminar en estocada, con los brazos junto a las orejas, demuestra que el movimiento estuvo controlado de principio a fin.",
+   "error": "Subir con los brazos bajos o dar un paso extra.",
+   "fix": "Los brazos suben con el tronco, pegados a las orejas, y los pies no se mueven."
+  }
+ ]
+}

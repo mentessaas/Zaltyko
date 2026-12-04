@@ -21,6 +21,9 @@ MAX_BYTES = 120_000
 ACCEPTED = {
     "ub_glide_kip": ("fig-wag-2025-2028", "ub_glide_kip_lb"),
     "fx_salto_bwd_tucked": ("fig-wag-2025-2028", "fx_salto_bwd_tuck_pike_or_stretched"),
+    # approved by Elvis on 2026-12-04 ("aún se pueden afinar mucho más pero es aceptable")
+    "fx_kick_or_press_to_handstand_turn_upto_360": ("fig-wag-2025-2028", "fx_kick_or_press_to_handstand_turn_upto_360"),
+    "mfx_handstand_hold": ("fig-mag-2025-2028", "mfx_handstand_hold"),
 }
 
 
@@ -77,7 +80,8 @@ def export(clip, edition, element_key):
     mm = lambda rows: [[round(x * 1000) for x in rows[i]] for i in idx]
     return {
         "formatVersion": 3, "edition": edition, "elementKey": element_key,
-        "apparatus": clip["apparatus"], "apparatusParams": clip["apparatusParams"],
+        "apparatus": clip["apparatus"], **({"body": clip["body"]} if clip.get("body") else {}),
+        "apparatusParams": clip["apparatusParams"],
         "fps": 30, "duration": clip["duration"], "bones": clip["bones"],
         "quatScale": 10000, "posScale": 1000,
         "root": mm(clip["root"]), "com": mm(clip["com"]),
