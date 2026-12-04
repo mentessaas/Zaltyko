@@ -1,8 +1,10 @@
 import Link from "next/link";
 
 import { ZaltykoLockup } from "@/components/brand/ZaltykoMark";
+import { LANDINGS } from "@/app/(site)/landings/landing-copy";
 
 const footerLinks: { title: string; links: { label: string; href: string }[] }[] = [
+  { title: "Para tu club", links: LANDINGS.map((landing) => ({ label: landing.linkLabel, href: landing.path })) },
   {
     title: "Producto",
     links: [
@@ -47,7 +49,7 @@ export default function Footer() {
             </p>
           </div>
 
-          <nav aria-label="Pie de página" className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3">
+          <nav aria-label="Pie de página" className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
             {footerLinks.map((section) => (
               <div key={section.title} className="min-w-0">
                 <h2 className="floor-label border-b-[3px] border-white pb-2 text-white">{section.title}</h2>

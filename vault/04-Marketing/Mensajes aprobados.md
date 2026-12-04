@@ -111,6 +111,12 @@ Usar en entrevistas, demos manuales y documentos internos; no publicar como prom
 - App nativa/branded para padres como parte del MVP.
 - Vincular usuarios existentes a una academia sin aceptacion explicita.
 
+## Landings públicas por disciplina, país e importación — 2026-12-04
+
+Se incorporan `/gimnasia-artistica`, `/gimnasia-ritmica`, `/espana`, `/mexico` y `/pasar-de-excel` al catálogo público. El copy aprobado de estas páginas vive en `src/app/(site)/landings/landing-copy.ts`; cualquier ajuste posterior debe mantener los hechos, límites y preguntas de ese archivo alineados con el producto. Las rutas antiguas de clúster de artística y rítmica redirigen a sus páginas nuevas.
+
+La biblioteca de 1.301 elementos de artística femenina y masculina se anuncia como disponible en todos los planes, también en Gratis, con grupo, valor y descripción en español. Rítmica permite escribir los elementos del nivel por aparato; no se anuncia una biblioteca de elementos de rítmica. Las páginas de España y México conservan sus precios, moneda, funciones y límites específicos. La página de Excel describe únicamente la importación de gimnastas, tutores y grupos y sus límites visibles; no promete importar pagos ni historial.
+
 ## Regla
 
 Todo cambio de copy publico debe revisarse contra [[Inventario de producto]] y [[Pricing]].

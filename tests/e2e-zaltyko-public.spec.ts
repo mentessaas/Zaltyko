@@ -62,6 +62,21 @@ test.afterEach(() => {
   ).toEqual(expectedBlockedPublicApiMutations);
 });
 
+test("discipline, country and Excel landings render", async ({ page }) => {
+  const landings = [
+    ["/gimnasia-artistica", "Artística,"],
+    ["/gimnasia-ritmica", "Rítmica,"],
+    ["/espana", "Tu club en España,"],
+    ["/mexico", "En México,"],
+    ["/pasar-de-excel", "Del Excel a Zaltyko,"],
+  ] as const;
+  for (const [path, titleLead] of landings) {
+    const response = await page.goto(path, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    expect(response?.status(), path).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(titleLead);
+  }
+});
+
 async function gotoPublic(page: import("@playwright/test").Page, path: string) {
   // Next dev puede abortar la primera navegación cuando compila una ruta
   // dinámica fría. Reintentamos solo ese error concreto; cualquier otro
@@ -308,8 +323,8 @@ test.describe("Zaltyko public site smoke", () => {
     }
 
     const movedRoutes: Array<[string, string]> = [
-      ["/es/gimnasia-artistica/espana", "/features"],
-      ["/es/gimnasia-ritmica/espana", "/features"],
+      ["/es/gimnasia-artistica/espana", "/gimnasia-artistica"],
+      ["/es/gimnasia-ritmica/espana", "/gimnasia-ritmica"],
     ];
     for (const [path, livePath] of movedRoutes) {
       const response = await request.get(path);
