@@ -103,6 +103,7 @@ const HAND_WRITTEN = [
   "src/app/(site)/landings/LibraryPiece.tsx",
   "src/app/(site)/landings/LibraryScoreboard.tsx",
   "src/app/(site)/landings/SessionScriptCard.tsx",
+  "src/app/(site)/landings/RfegLevels.tsx",
   "src/app/(site)/landings/RhythmicLevelPiece.tsx",
   "src/app/(site)/landings/ApparatusWall.tsx",
   "src/app/(site)/landings/TimezonePiece.tsx",
