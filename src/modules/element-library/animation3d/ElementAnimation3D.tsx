@@ -18,8 +18,6 @@ const SPEEDS = [
   { value: 0.5, label: "½×" },
   { value: 0.25, label: "¼×" },
 ];
-// The shared secondary button has no pressed look; without one the chosen view and speed cannot be told apart.
-const TOGGLE_BUTTON = `${ownerUi.secondaryButton} aria-pressed:border-z-brand-500 aria-pressed:bg-z-brand-50 aria-pressed:text-z-brand-700`;
 const ATTRIBUTION = "Animaciones propias de Zaltyko, calculadas a partir de la técnica del elemento. No reproducen los dibujos del Código de Puntuación.";
 const CMU_ATTRIBUTION = "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.";
 
@@ -194,7 +192,7 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
         <div className={`${ownerUi.cardFlush} p-2 text-z-ink`}>
           <div
             ref={canvasHost}
-            className="relative aspect-video min-h-56 w-full overflow-hidden rounded-lg touch-none"
+            className="relative aspect-video w-full overflow-hidden rounded-lg touch-none"
             aria-label="Vista 3D de la gimnasta. Arrastra para girar y pellizca para acercar."
           />
         </div>
@@ -204,7 +202,7 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
         <div className="grid gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Vistas de la animación">
             {VIEWS.map((option) => (
-              <button key={option.key} type="button" className={TOGGLE_BUTTON} aria-pressed={view === option.key} onClick={() => setView(option.key)}>
+              <button key={option.key} type="button" className={ownerUi.toggleButton} aria-pressed={view === option.key} onClick={() => setView(option.key)}>
                 {option.label}
               </button>
             ))}
@@ -215,15 +213,15 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
             </button>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Velocidad">
               {SPEEDS.map((option) => (
-                <button key={option.value} type="button" className={TOGGLE_BUTTON} aria-pressed={speed === option.value} onClick={() => setSpeed(option.value)}>
+                <button key={option.value} type="button" className={ownerUi.toggleButton} aria-pressed={speed === option.value} onClick={() => setSpeed(option.value)}>
                   {option.label}
                 </button>
               ))}
             </div>
-            <button type="button" className={TOGGLE_BUTTON} aria-pressed={trail} onClick={() => setTrail((current) => !current)}>
+            <button type="button" className={ownerUi.toggleButton} aria-pressed={trail} onClick={() => setTrail((current) => !current)}>
               Trayectoria
             </button>
-            <button type="button" className={TOGGLE_BUTTON} aria-pressed={follow} onClick={() => setFollow((current) => !current)}>
+            <button type="button" className={ownerUi.toggleButton} aria-pressed={follow} onClick={() => setFollow((current) => !current)}>
               Seguir a la gimnasta
             </button>
           </div>
