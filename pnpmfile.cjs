@@ -10,7 +10,7 @@ const PATCHED_DEPENDENCIES = new Map([
   ["ip-address", "^10.7.4"],
   ["js-yaml", "^4.3.2"],
   ["basic-ftp", "^6.2.1"],
-  ["dompurify", "^3.4.17"],
+  ["dompurify", "^3.5.0"],
   ["zod", "^4.6.7"],
   ["proxy-addr", "^2.0.8"],
   ["source-map-js", "^1.2.2"],
