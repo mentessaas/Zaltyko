@@ -442,7 +442,9 @@ export async function createViewer(
     const setView = (view: ElementAnimation3DView) => {
       activeView = view;
       const direction = views[view].clone().normalize();
-      const distance = follow ? 4 : spanDistance;
+      // Closer on narrow screens (phones), where the figure would otherwise be tiny.
+      const followDistance = container.clientWidth > 0 && container.clientWidth < 480 ? 3.1 : 4;
+      const distance = follow ? followDistance : spanDistance;
       controls!.target.copy(target);
       camera.position.copy(target).addScaledVector(direction, distance);
       camera.lookAt(target);

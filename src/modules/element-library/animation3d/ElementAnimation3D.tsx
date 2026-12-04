@@ -265,7 +265,7 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
         <div className={`${ownerUi.cardFlush} p-2 text-z-ink`}>
           <div
             ref={canvasHost}
-            className="relative aspect-video w-full overflow-hidden rounded-lg touch-none"
+            className="relative aspect-[4/3] w-full overflow-hidden rounded-lg touch-none sm:aspect-video"
             aria-label="Vista 3D de la gimnasta. Arrastra para girar y pellizca para acercar."
           />
         </div>
@@ -315,6 +315,21 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
               }}
             />
           </label>
+        </>
+      ) : null}
+
+      {/* The explanation sits right under the time controls so it stays next to the figure on a phone. */}
+      <div className={`${ownerUi.card} grid content-start gap-2`}>
+        <div aria-live="polite" aria-atomic="true">
+          <h3 className={ownerUi.label}>{displayedPhase?.name}</h3>
+          <p className="text-sm text-z-ink">{cue}</p>
+        </div>
+        <p className={ownerUi.help}>Fase {displayedPhaseIndex + 1} de {clip.phases.length}</p>
+        <div className="grid gap-2">{renderPhaseRows()}</div>
+      </div>
+
+      {!viewerFailed ? (
+        <>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Modo">
             <button type="button" className={ownerUi.toggleButton} aria-pressed={!stepMode} onClick={() => {
               stopAtRef.current = null;
@@ -350,15 +365,6 @@ export function ElementAnimation3D({ elementId, edition, elementKey, organizatio
           </div>
         </>
       ) : null}
-
-      <div className={`${ownerUi.card} grid content-start gap-2`}>
-        <div aria-live="polite" aria-atomic="true">
-          <h3 className={ownerUi.label}>{displayedPhase?.name}</h3>
-          <p className="text-sm text-z-ink">{cue}</p>
-        </div>
-        <p className={ownerUi.help}>Fase {displayedPhaseIndex + 1} de {clip.phases.length}</p>
-        <div className="grid gap-2">{renderPhaseRows()}</div>
-      </div>
 
       {biomechanics ? (
         <section className={`${ownerUi.card} grid gap-2`} aria-label="Biomecánica">
