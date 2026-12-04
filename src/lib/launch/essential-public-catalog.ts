@@ -65,6 +65,43 @@ export const ESSENTIAL_FAQS = [
  * ZALTYKO_TEAM_ACCESS_ENABLED is on.
  */
 export const IMPLEMENTED_HIGHLIGHTS = [
+  // Levels and the family portal were activated in production on 15-11-2026
+  // (candidates 20261114121000 and 20261114121500, flags on). They are
+  // announced on the home page since 04-12-2026 by decision of the owner; the
+  // family portal always as part of the Club plan and as read-only.
+  {
+    id: "niveles",
+    title: "Niveles y diplomas",
+    featureName: "Niveles por elementos con paso de nivel y diploma imprimible",
+    text: "Cada nivel tiene sus elementos, obligatorios u opcionales, y el equipo marca los que cada gimnasta ha conseguido. Cuando tiene todos los obligatorios, la pasas de nivel con un clic. Desde ese momento puedes imprimir su diploma o guardarlo como PDF.",
+    evidence: {
+      route: "/owner/skills, /owner/skills/evaluate y /owner/skills/diploma/[athleteId]/[passId]",
+      files: [
+        "src/app/owner/skills/page.tsx",
+        "src/components/skill-levels/SkillAthletePanel.tsx",
+        "src/components/skill-levels/SkillDiploma.tsx",
+        "src/modules/skill-levels/domain/skill-levels.ts",
+        "docs/deployment/candidates/20261114121000_skill_levels_candidate.sql",
+      ],
+    },
+  },
+  {
+    id: "familias",
+    title: "Las familias, con su propio acceso",
+    featureName: "Portal de familias de solo consulta en el plan Club: horario, avisos, niveles y cuotas",
+    text: "Con el plan Club das acceso a cada familia a su portal. Allí consulta el horario y las próximas sesiones de sus gimnastas, los avisos de la academia, sus niveles y diplomas y el estado de sus cuotas. Es solo de consulta: no cambia nada ni ve a otras familias.",
+    evidence: {
+      route: "/familia y /owner/familias",
+      files: [
+        "src/app/familia/page.tsx",
+        "src/app/owner/familias/page.tsx",
+        "src/components/family-portal/FamilyPortalShell.tsx",
+        "src/components/family-portal/FamilyFeesView.tsx",
+        "src/components/family-portal/FamilySkillsSection.tsx",
+        "docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql",
+      ],
+    },
+  },
   {
     id: "equipo",
     title: "Tus entrenadoras, con su propia cuenta",

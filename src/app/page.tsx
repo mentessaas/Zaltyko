@@ -4,14 +4,20 @@ import Navbar from "@/app/(site)/Navbar";
 import Footer from "@/app/(site)/Footer";
 import MatHero from "@/app/(site)/mat/MatHero";
 import {
-  AfternoonBoard,
-  BeforeAfter,
+  AfternoonMoments,
+  FirstDay,
   ImplementedNow,
   MatClose,
   MatFaq,
-  ModuleRegister,
+  OneBoard,
   PlansLine,
+  SpeaksGymnastics,
+  TryIt,
 } from "@/app/(site)/mat/HomeSections";
+import { ApparatusBand } from "@/app/(site)/mat/story/ApparatusBand";
+import { LastNight } from "@/app/(site)/mat/story/LastNight";
+import { StoryClock } from "@/app/(site)/mat/story/StoryClock";
+import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
 import { SkipLink } from "@/components/ui/skip-link";
 import { homeStructuredData } from "@/lib/launch/home-structured-data";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
@@ -33,16 +39,22 @@ export default function HomePage() {
   return (
     <>
       <SkipLink href="#main-content">Saltar al contenido principal</SkipLink>
-      <Navbar />
-      <main id="main-content">
-        <MatHero />
-        <AfternoonBoard />
-        <ModuleRegister />
-        <ImplementedNow />
-        <BeforeAfter />
-        <PlansLine />
-        <MatFaq />
-        <MatClose />
+      <Navbar extra={<StoryClock />} />
+      <main id="main-content" className="overflow-x-clip">
+        <StoryProvider>
+          <MatHero />
+          <ApparatusBand />
+          <LastNight />
+          <OneBoard />
+          <AfternoonMoments />
+          <SpeaksGymnastics />
+          <FirstDay />
+          <TryIt />
+          <ImplementedNow />
+          <PlansLine />
+          <MatFaq />
+          <MatClose />
+        </StoryProvider>
       </main>
       <Footer />
       <Schema json={structuredData.softwareApplication} />

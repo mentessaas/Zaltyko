@@ -13,7 +13,7 @@ Recorrido sin registro por una academia de gimnasia **ficticia** («Club Demo Ci
 | 5. Cobros (cuotas) | `/demo/cuotas` | `ManualPaymentForm` |
 | 6. Portal de familia | `/demo/familia`, `/demo/familia/cuotas`, `/demo/familia/gimnastas/[id]` | `FamilyHomeView`, `FamilyFeesView`, `FamilyAthleteView` |
 
-Las vistas del portal de familia se extrajeron de las páginas de `/familia` (sin cambiar su comportamiento) para compartirlas. El portal figura «En preparación» en la web pública: la demo lo dice en un aviso.
+Las vistas del portal de familia se extrajeron de las páginas de `/familia` (sin cambiar su comportamiento) para compartirlas. Desde el 04-12-2026 la web pública anuncia el portal como parte del plan Club y solo de consulta: la demo lo dice en un aviso.
 
 ## Cómo garantiza que no toca nada
 

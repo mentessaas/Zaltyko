@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ESSENTIAL_FAQS, ESSENTIAL_FEATURES } from "@/lib/launch/essential-public-catalog";
+import { ESSENTIAL_FAQS, ESSENTIAL_FEATURES, IMPLEMENTED_HIGHLIGHTS } from "@/lib/launch/essential-public-catalog";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -404,10 +404,16 @@ describe("L2 — claims de módulos alineados con capacidades verificadas", () =
     expect(readSiteFile("src/components/onboarding/LimitIndicator.tsx")).toContain("benefits: plan.features");
   });
 
-  it("el escaparate no promete un portal para familias", () => {
-    const home = readSiteFile("src/app/page.tsx").toLowerCase();
-    expect(home).not.toMatch(/portal familiar|portal de familias/);
-    expect(ESSENTIAL_FEATURES.flatMap(item => item.features).join(" ")).not.toMatch(/portal familiar/i);
+  // Since 04-12-2026 the home page announces the family portal (active in
+  // production since 15-11-2026), but only through the «familias» highlight:
+  // tied to the Club plan and described as read-only. The five base modules
+  // still do not include it.
+  it("el portal de familias se anuncia solo dentro de Club y como consulta", () => {
+    const family = IMPLEMENTED_HIGHLIGHTS.find(item => item.id === "familias")!;
+    expect(family.text).toMatch(/plan Club/);
+    expect(family.text).toMatch(/solo de consulta/);
+    expect(family.featureName).toMatch(/plan Club/);
+    expect(ESSENTIAL_FEATURES.flatMap(item => item.features).join(" ")).not.toMatch(/portal familiar|portal de familias/i);
   });
 
   it("no publica funciones de eventos o documentos que aún no son operativas", () => {

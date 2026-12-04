@@ -6,7 +6,9 @@ y A2): sustituir el grupo de WhatsApp sin perder el control. Continúa el portal
 de solo lectura de P2 #16 (`docs/producto/portal-familias.md`), que no tenía
 forma de dar acceso a las familias.
 
-Estado: **dormido**. Detrás de `ZALTYKO_FAMILY_ACCESS_ENABLED` (apagada, solo
+**Estado a 04-12-2026: aplicada en staging y en producción el 15-11-2026 con autorización de Elvis, con `ZALTYKO_FAMILY_ACCESS_ENABLED=true` en ambos entornos. La portada pública lo anuncia desde el 04-12-2026 como parte del plan Club y solo de consulta. El texto de abajo describe el estado anterior y se conserva como historia.**
+
+Estado anterior: **dormido**. Detrás de `ZALTYKO_FAMILY_ACCESS_ENABLED` (apagada, solo
 vale `true`) y de la candidata
 `docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql`,
 que requiere autorización de Elvis. Sin las dos cosas, `/owner/familias`,

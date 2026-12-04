@@ -179,7 +179,9 @@ se promueva a `supabase/migrations` en una PR propia con su cadena de replay.
 
 ## Niveles y progresión por aparato (candidata nueva, sin aplicar)
 
-**Estado: `20261114121000_skill_levels_candidate.sql` no está aplicada en ningún entorno y requiere autorización de Elvis.** No consta en la tabla de arriba: esa tabla recoge lo aplicado el 12-11-2026.
+**Estado a 04-12-2026: aplicada en staging y en producción el 15-11-2026 con autorización de Elvis, con `ZALTYKO_SKILL_LEVELS_ENABLED=true` en ambos entornos. El texto de abajo describe el estado anterior y se conserva como historia.**
+
+Estado anterior: `20261114121000_skill_levels_candidate.sql` no estaba aplicada en ningún entorno y requería autorización de Elvis. No consta en la tabla de arriba: esa tabla recoge lo aplicado el 12-11-2026.
 
 - **Qué crea.** Cinco relaciones nuevas en `zaltyko` (`skill_templates`, `skill_levels`, `skill_elements`, `athlete_skill_progress`, `athlete_level_passes`), aditivas, con RLS `ENABLE` + `FORCE` y `REVOKE` a `anon` y `authenticated`. Reinstalar aborta antes de tocar nada si alguna ya existe.
 - **Bandera.** Además de las tablas hace falta `ZALTYKO_SKILL_LEVELS_ENABLED=true` (apagada por defecto). Con una de las dos cosas sin hacer, la función no existe (404 en páginas, 503 en API, nada en `/familia`).
@@ -482,9 +484,10 @@ aceptar, el servidor rellena `staff_profiles.member_id`.
 
 ## Candidato del acceso de familias y los avisos de sesión
 
-**Estado: requiere autorización de Elvis para aplicarse.** No se ha aplicado
-en ningún entorno (ni staging ni producción). La CI verde no equivale a
-autorización. La función sigue además detrás de
+**Estado a 04-12-2026: aplicada en staging y en producción el 15-11-2026 con autorización de Elvis, con `ZALTYKO_FAMILY_ACCESS_ENABLED=true` en ambos entornos. El texto de abajo describe el estado anterior y se conserva como historia.**
+
+Estado anterior: requería autorización de Elvis para aplicarse y no se había
+aplicado en ningún entorno. La función sigue además detrás de
 `ZALTYKO_FAMILY_ACCESS_ENABLED`, apagada por defecto (solo vale el valor
 exacto `true`).
 

@@ -8,6 +8,15 @@ source:
 
 # Decisiones
 
+## 2026-12-04 — Portada nueva y qué se anuncia en ella (decisión de Elvis)
+
+- Elvis pidió una web pública mejor que la de FlipBiz (competidor de EE. UU.). La auditoría está en `docs/research/competencia/flipbiz-2026-12-04.md`. De FlipBiz se toma la estructura (dolor, giro, un módulo por pantalla, un mensaje, un botón); no su aspecto ni sus capturas. Se mantiene «Magnesio sobre tapiz».
+- Alcance decidido: toda la web pública, por etapas publicadas por separado (portada; Producto y Precios; páginas nuevas; limpieza). El producto se enseña con piezas vivas de datos ficticios rotulados, no con capturas.
+- **La portada pasa a anunciar los niveles con diploma y el portal de familias.** Los dos están activos en producción desde el 15-11-2026. Elvis lo decidió el 04-12-2026, primero al aprobar el boceto y después de forma expresa para el portal. El portal se anuncia siempre como parte del plan Club y solo de consulta. Sustituye a la regla anterior de `PRODUCT.md` («no se promete portal familiar en la web») y al test «el escaparate no promete un portal para familias».
+- Los textos de las piezas de la portada usan las palabras de la aplicación real: «Pasar lista», «Ahora», «Necesita tu atención», «Registrar pago recibido», «Pasar de nivel», «Diploma de nivel».
+- Sin testimonios hasta que un club los autorice; sigue en pie la regla de `vault/04-Marketing/Mensajes aprobados.md`.
+- Sin medición nueva: la analítica pública está apagada a propósito en el código (`src/lib/optional-tracking-policy.ts`, `src/lib/growth/client.ts`). Encenderla es una decisión aparte, todavía no tomada.
+
 ## 2026-11-24 — Borrar solicitudes de contacto no convertidas a los seis meses (decisión de Elvis)
 
 - Las solicitudes de contacto que no llegan a ser clientes se borran seis meses después de su última actividad.

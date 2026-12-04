@@ -177,6 +177,72 @@ body {
     line-height: 1rem;
   }
 
+  /* Noche de pabellón: la portada de noche (anoche y esta noche). */
+  .night-field {
+    background-color: #0B1430;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      radial-gradient(90% 70% at 50% 110%, rgba(30, 63, 168, 0.55), transparent 70%);
+    color: #ffffff;
+  }
+
+  /* Tira de cinta: la frase que importa va sobre un trozo de cinta de límite. */
+  .tape-strip {
+    display: inline-block;
+    background: #ffffff;
+    color: #14307F;
+    padding: 0.05em 0.16em 0.03em;
+    margin: 0.05em 0;
+    transform: rotate(-1.4deg);
+    box-shadow: 0 0.07em 0 rgba(11, 20, 48, 0.28);
+  }
+  .tape-strip-blue {
+    background: #1E3FA8;
+    color: #ffffff;
+  }
+
+  /* Hora de fondo: cifra de marcador en contorno, solo decorativa. */
+  .ghost-time {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+    color: transparent;
+    font-family: var(--font-space-grotesk), ui-sans-serif, system-ui;
+    font-stretch: 64%;
+    font-weight: 900;
+    line-height: 0.8;
+    font-variant-numeric: tabular-nums;
+    -webkit-text-stroke: 2px #D5DAE3;
+  }
+  .ghost-time-night {
+    -webkit-text-stroke-color: rgba(143, 180, 255, 0.22);
+  }
+
+  /* Banda de aparatos y caída del diploma. */
+  .apparatus-track {
+    display: flex;
+    width: max-content;
+    animation: apparatus-slide 46s linear infinite;
+  }
+  .diploma-land {
+    animation: diploma-land 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes apparatus-slide {
+    to { transform: translateX(-50%); }
+  }
+  @keyframes diploma-land {
+    from { transform: translateY(-70px) rotate(-8deg) scale(0.9); opacity: 0; }
+    to { transform: rotate(4deg); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .apparatus-track,
+    .diploma-land {
+      animation: none;
+    }
+  }
+
   .tabular {
     font-variant-numeric: tabular-nums;
   }

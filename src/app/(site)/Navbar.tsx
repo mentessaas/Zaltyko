@@ -19,7 +19,7 @@ const links = [
  * Barra pública «Magnesio sobre tapiz»: la zona de seguridad azul oscuro
  * que rodea el tapiz. El enlace activo lleva debajo un tramo de cinta blanca.
  */
-export default function Navbar() {
+export default function Navbar({ extra }: { extra?: React.ReactNode } = {}) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -91,6 +91,7 @@ export default function Navbar() {
           </ul>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {extra}
             <Link
               href="/auth/login"
               className="hidden min-h-11 items-center rounded-md px-3 text-sm font-semibold text-white/85 transition-colors hover:text-white focus-visible:ring-white focus-visible:ring-offset-mat-deep sm:inline-flex"
