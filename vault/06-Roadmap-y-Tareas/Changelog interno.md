@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-04 — DOMPurify a 3.5.0 por GHSA-hrxw-jjj6-2g2j
+
+- La CI de la PR 426 falló en «Dependency Security & SBOM»: aviso nuevo de gravedad alta en `dompurify` < 3.5.0 (SAFE_FOR_TEMPLATES con `<form>` anidado al volver a analizar la salida). Es transitiva: `jspdf`, `jspdf-autotable`, `posthog-js` y `swagger-ui-react`.
+- Se sube el mínimo a `^3.5.0` en `pnpmfile.cjs` y `pnpm-workspace.yaml`; el lockfile resuelve 3.5.1 y no cambia nada más.
+- Verificación local: `pnpm audit --audit-level high --prod` sin avisos altos, `pnpm audit:env` pasa, `tests/pnpm-security-hook.test.ts` pasa (15/15) y `generateReceiptPDF` genera un PDF válido con la versión nueva.
+- Se ponen al día las notas de estado de `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y `docs/deployment/candidates/README.md`, que seguían diciendo que niveles y familias estaban sin aplicar (se aplicaron en producción el 15-11-2026).
+
 ## 2026-12-04 — Portada nueva «la tarde contada por el reloj» (rama `feat/public-home-story`, sin fusionar)
 
 - `/` se rehace: primer pantallazo con pase de lista en un móvil que pinta palotes en el tapiz, banda de aparatos, escena «anoche 22:14», pizarra «Hoy en el club», cuatro momentos de la tarde (cuotas, niveles y diploma, portal de familias, entrenadoras), «Habla gimnasia», importación desde Excel, demo, «Todo lo que ya hace hoy», planes, preguntas y cierre «esta noche 22:14». El reloj de la barra avanza con la página.
@@ -17,7 +24,7 @@ source:
 - Construcción delegada a Codex con encargo cerrado y revisada por Claude. Correcciones de la revisión: clases sin estilo que Codex dejó del boceto, cabecera de los dispositivos, diploma, etiquetas de estado, y la maquetación de móvil del primer pantallazo, la pizarra, las cuotas y la tabla de importación.
 - Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 104 pruebas dirigidas pasan (auditoría de textos públicos, estado de la historia, enlaces de demo, contratos de textos y de tema); axe (WCAG 2.0–2.2 A y AA) sin infracciones a 1440 px y a 375 px tras usar todas las piezas; sin desbordamiento horizontal ni peticiones que no sean GET.
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
-- Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada. Documentos que siguen diciendo que niveles y familias están apagados: `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y partes de `docs/deployment/candidates/README.md`.
+- Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
 
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 

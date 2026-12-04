@@ -2,7 +2,9 @@
 
 Fecha: 14 de noviembre de 2026. Origen: análisis de competencia (`documentacion/Zaltyko/auditoria-2026-11-14/brechas-competencia.md`, punto A6; el seguimiento de habilidades de iClassPro como referencia). Continúa los objetivos y observaciones por gimnasta (`docs/producto/objetivos-y-observaciones.md`).
 
-**Estado: apagado y sin aplicar en ningún entorno.** Necesita dos cosas a la vez:
+**Estado a 04-12-2026: aplicada en staging y en producción el 15-11-2026 con autorización de Elvis, con `ZALTYKO_SKILL_LEVELS_ENABLED=true` en ambos entornos. La portada pública lo anuncia desde el 04-12-2026. El texto de abajo describe el estado anterior y se conserva como historia.**
+
+~~Estado: apagado y sin aplicar en ningún entorno.~~ Necesita dos cosas a la vez:
 
 1. El candidato SQL `docs/deployment/candidates/20261114121000_skill_levels_candidate.sql`, que **requiere autorización de Elvis** antes de aplicarse en staging o producción.
 2. La bandera de servidor `ZALTYKO_SKILL_LEVELS_ENABLED=true` (por defecto `false`, documentada en `.env.example`).
