@@ -17,6 +17,10 @@ const ElementAnimation = dynamic(
   () => import("@/modules/element-library/animation/ElementAnimation").then((module) => module.ElementAnimation),
   { ssr: false },
 );
+const ElementAnimation3D = dynamic(
+  () => import("@/modules/element-library/animation3d/ElementAnimation3D").then((module) => module.ElementAnimation3D),
+  { ssr: false },
+);
 
 /**
  * Ficha de un elemento (ADR-0029 §1.8 y §2): aparato, grupo, valor, referencia
@@ -27,6 +31,7 @@ export function ElementCard({
   scope,
   card,
   animationsEnabled,
+  animations3dEnabled,
   groupLabel,
   onNoteSaved,
   onReload,
@@ -34,6 +39,7 @@ export function ElementCard({
   scope: LibraryScope;
   card: CatalogElementCard;
   animationsEnabled: boolean;
+  animations3dEnabled?: boolean;
   groupLabel?: string | null;
   onNoteSaved: (note: ElementNoteView | null) => void;
   onReload: () => void;
@@ -74,7 +80,16 @@ export function ElementCard({
 
   return (
     <div className="grid gap-5">
-      {animationsEnabled ? (
+      {animations3dEnabled ? (
+        <ElementAnimation3D
+          key={`${card.edition.code}:${card.elementKey}:3d`}
+          elementId={card.id}
+          edition={card.edition.code}
+          elementKey={card.elementKey}
+          organizationId={scope.organizationId}
+          locationId={scope.locationId}
+        />
+      ) : animationsEnabled ? (
         <ElementAnimation
           key={`${card.edition.code}:${card.elementKey}`}
           elementId={card.id}
