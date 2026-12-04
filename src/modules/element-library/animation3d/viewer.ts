@@ -255,6 +255,8 @@ export async function createViewer(
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      // setSize clears the canvas: repaint now, or a paused animation stays blank after a resize or rotation.
+      render();
     };
     // setSize(..., false) leaves the CSS size alone: without this the canvas shows at its buffer size (2x on retina).
     Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
