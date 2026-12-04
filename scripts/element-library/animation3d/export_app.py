@@ -48,7 +48,8 @@ def flights(clip):
         if free and start is None:
             start = i
         if not free and start is not None:
-            if (i - start) / fps >= 0.15:
+            # a clip that opens in the air (end of a hurdle) has no take-off to measure: not a flight
+            if (i - start) / fps >= 0.15 and start > 1:
                 # the second difference misses one frame at each end of the flight
                 out.append([round((start - 1) / fps, 3), round(i / fps, 3)])
             start = None
