@@ -1,345 +1,473 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { Check } from "lucide-react";
 
-import { ChalkTally } from "@/components/mat/ChalkTally";
 import { DisclosureAccordion } from "@/components/ui/disclosure-accordion";
 import { PUBLIC_PRODUCT_PLANS, formatPlanAmount } from "@/lib/plans/catalog";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
 import { cn } from "@/lib/utils";
-
 import {
   ESSENTIAL_FAQS,
   ESSENTIAL_FEATURES,
   IMPLEMENTED_HIGHLIGHTS,
   IN_PREPARATION,
 } from "@/lib/launch/essential-public-catalog";
+import { tapeButtonClass } from "@/app/(site)/mat/PublicPage";
+import { ClubBoard } from "./story/ClubBoard";
+import { FeesPiece } from "./story/FeesPiece";
+import { LevelsPiece } from "./story/LevelsPiece";
+import { FamilyPhone } from "./story/FamilyPhone";
+import { CoachPiece } from "./story/CoachPiece";
+import { ImportPiece } from "./story/ImportPiece";
 
-/* ─────────────────────────────────────────────────────────────────────────
-   La tarde en pista: el panel de dirección contado como una pizarra de
-   sesiones. Datos de ejemplo, rotulados como tales.
-   ───────────────────────────────────────────────────────────────────────── */
+export function OneBoard(): JSX.Element {
+  return <ClubBoard />;
+}
 
-const SAMPLE_SESSIONS = [
-  { time: "16:30", group: "Iniciación GAF", place: "Pista 2 · Suelo y barra", present: 11, capacity: 14, state: "done" as const },
-  { time: "17:00", group: "Rítmica Pre-benjamín", place: "Tapiz rítmica", present: 9, capacity: 12, state: "done" as const },
-  { time: "17:30", group: "Base 3 GAF", place: "Pista 1 · Suelo", present: 7, capacity: 10, state: "live" as const },
-  { time: "18:30", group: "Competición GAM", place: "Anillas y paralelas", present: 0, capacity: 8, state: "next" as const },
-  { time: "19:00", group: "Adultos", place: "Pista 2 · Suelo", present: 0, capacity: 14, state: "next" as const },
-];
-
-const STATE_LABEL = { done: "Lista pasada", live: "En pista", next: "Próxima" } as const;
-
-// Solo lo que el lanzamiento ya calcula: listas por pasar de las sesiones de
-// hoy, cuotas emitidas pendientes e inscripciones por estado.
-const SAMPLE_PENDING = [
-  { tone: "signal" as const, title: "2 cuotas de octubre pendientes", detail: "Emitidas a familias de Base 3 y Rítmica" },
-  { tone: "mat" as const, title: "2 listas por pasar", detail: "Competición GAM y Adultos, esta tarde" },
-  { tone: "mat" as const, title: "3 inscripciones en prueba", detail: "Iniciación GAF y Rítmica Pre-benjamín" },
-];
-
-export function AfternoonBoard() {
+export function AfternoonMoments(): JSX.Element {
   return (
-    <section aria-labelledby="afternoon-title" className="chalk-field border-b border-chalk-line">
-      <div className="mx-auto max-w-7xl px-6 py-20 sm:px-10 lg:px-14 lg:py-28">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
+    <>
+      <Moment
+        time="18:15"
+        label="Recepción. Una madre pregunta si ya pagó."
+        title={
+          <>
+            Sabes quién ha pagado <TapeBlue>sin abrir la libreta.</TapeBlue>
+          </>
+        }
+        body="Cuotas mensuales por familia: lo emitido, lo recibido y lo que falta, al momento."
+        piece={<FeesPiece />}
+      />
+      <Moment
+        flip
+        time="18:40"
+        label="Pista 1. Vera clava lo que le faltaba."
+        title={
+          <>
+            Cada gimnasta sabe <TapeBlue>qué le falta para subir.</TapeBlue>
+          </>
+        }
+        body="Cada nivel tiene sus elementos. Los marcas desde la pista y, cuando tiene todos los obligatorios, la pasas de nivel y se lleva su diploma."
+        piece={<LevelsPiece />}
+      />
+      <Moment
+        time="19:05"
+        label="En casa. La familia de Vera abre el móvil."
+        title={
+          <>
+            Las familias ven lo suyo. <TapeBlue>Y nada más.</TapeBlue>
+          </>
+        }
+        body="Con el plan Club, cada familia entra a su portal, solo para consultar: horario, avisos, niveles y cuotas. Lo que has tocado en esta página ya les ha llegado: compruébalo."
+        piece={<FamilyPhone />}
+      />
+      <Moment
+        flip
+        time="19:10"
+        label="Vestuario. Marta cierra su sesión."
+        title={
+          <>
+            Cada entrenadora, <TapeBlue>su tarde.</TapeBlue>
+          </>
+        }
+        body="Entra con su propia cuenta, ve las sesiones de hoy de sus sedes, con las suyas primero, y pasa lista desde el móvil. Los cobros, el plan y los ajustes se quedan en dirección."
+        piece={<CoachPiece />}
+      />
+    </>
+  );
+}
+
+function TapeBlue({ children }: { children: React.ReactNode }): JSX.Element {
+  return <span className="tape-strip tape-strip-blue">{children}</span>;
+}
+
+function Moment({
+  time,
+  label,
+  title,
+  body,
+  piece,
+  flip = false,
+}: {
+  time: string;
+  label: string;
+  title: React.ReactNode;
+  body: string;
+  piece: React.ReactNode;
+  flip?: boolean;
+}): JSX.Element {
+  return (
+    <section
+      aria-labelledby={`moment-${time}`}
+      data-story-label="HOY"
+      data-story-time={time}
+      data-story-flow
+      className={cn(
+        "relative overflow-hidden border-b border-chalk-line",
+        time === "18:15" || time === "19:05" ? "chalk-field" : "bg-white"
+      )}
+    >
+      <p
+        aria-hidden="true"
+        className={cn(
+          "ghost-time top-1/2 -translate-y-1/2 text-[clamp(9rem,27vw,25rem)]",
+          flip ? "left-[-1.5vw]" : "right-[-1.5vw]"
+        )}
+      >
+        {time}
+      </p>
+      <div className="mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] relative z-[1] grid min-w-0 items-center gap-[clamp(32px,6vw,96px)] py-[clamp(56px,6.2vw,90px)] lg:grid-cols-2">
+        <div className={cn("min-w-0", flip && "lg:order-2")}>
+          <p className="mb-[22px] flex flex-wrap items-baseline gap-[14px]">
+            <b className="font-display text-[clamp(3rem,5.2vw,4.75rem)] font-black leading-[0.9] tabular text-mat [font-stretch:64%]">
+              {time}
+            </b>
+            <span className="text-[1.0625rem] font-semibold leading-tight text-ramp-600">
+              {label}
+            </span>
+          </p>
           <h2
-            id="afternoon-title"
-            className="font-display text-[clamp(2.25rem,5vw,4rem)] font-black uppercase leading-[0.92] text-mat-night"
+            id={`moment-${time}`}
+            className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(2.5rem,5.4vw,5rem)]"
           >
-            Una tarde de club,
-            <br />
-            vista desde dirección
+            {title}
           </h2>
-          <p className="max-w-xl text-lg leading-relaxed text-ramp-600 lg:justify-self-end">
-            A las 17:30 sabes qué grupo está en pista, cuántas gimnastas han venido y qué queda
-            pendiente antes de cerrar. Sin abrir el Excel ni buscar en el chat.
+          <p className="mt-[26px] max-w-[30rem] text-[1.1875rem] leading-relaxed text-ramp-600">
+            {body}
           </p>
         </div>
+        <div className="flex min-w-0 items-center justify-center">{piece}</div>
+      </div>
+    </section>
+  );
+}
 
-        <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-lg border border-chalk-line bg-white shadow-soft">
-            <div className="flex items-center justify-between border-b-[3px] border-mat px-5 py-3">
-              <p className="floor-label text-mat">Hoy en el club</p>
-              <p className="text-xs font-medium text-ramp-500">Datos de ejemplo</p>
-            </div>
-            <table className="w-full text-left text-sm">
-              <caption className="sr-only">Sesiones de una tarde de ejemplo</caption>
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">Hora</th>
-                  <th scope="col">Grupo</th>
-                  <th scope="col">Asistencia</th>
-                  <th scope="col">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SAMPLE_SESSIONS.map((s) => (
-                  <tr
-                    key={s.time}
-                    className={cn("border-b border-chalk-line last:border-b-0", s.state === "live" && "bg-mat-wash")}
-                  >
-                    <td className="w-20 py-4 pl-5 align-top">
-                      <span className="font-display tabular text-2xl font-extrabold leading-none text-mat-night">{s.time}</span>
-                    </td>
-                    <td className="py-4 pr-3 align-top">
-                      <p className="font-semibold text-mat-night">{s.group}</p>
-                      <p className="text-ramp-500">{s.place}</p>
-                    </td>
-                    <td className="hidden py-4 pr-3 align-middle text-mat sm:table-cell">
-                      {s.state === "next" ? (
-                        <span className="text-ramp-500">{s.capacity} plazas</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-3">
-                          <ChalkTally count={s.present} className="h-6" animate={false} label={`${s.present} presentes`} />
-                          <span className="tabular font-semibold text-mat-night">
-                            {s.present}/{s.capacity}
-                          </span>
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 pr-5 text-right align-top">
-                      <span
-                        className={cn(
-                          "inline-flex rounded-sm px-2 py-1 text-xs font-bold uppercase tracking-[0.06em]",
-                          s.state === "live" && "bg-mat text-white",
-                          s.state === "done" && "bg-chalk-dust text-ramp-600",
-                          s.state === "next" && "border border-ramp-300 text-ramp-600"
-                        )}
-                      >
-                        {STATE_LABEL[s.state]}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+export function SpeaksGymnastics(): JSX.Element {
+  return (
+    <section aria-labelledby="speaks-title" className="mat-field">
+      <div className="relative mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] py-[clamp(64px,6.6vw,96px)]">
+        <h2
+          id="speaks-title"
+          className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(3.25rem,9vw,8.5rem)]"
+        >
+          Habla <span className="tape-strip">gimnasia.</span>
+        </h2>
+        <div className="mt-10 grid gap-[26px] lg:grid-cols-3 lg:gap-9">
+          <div className="border-t-[3px] border-white pt-[18px]">
+            <h3 className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[2rem]">
+              Artística y rítmica
+            </h3>
+            <p className="mt-3 text-[1.0625rem] leading-relaxed text-white/90">
+              Gimnastas, grupos, aparatos, niveles y sesiones. Ni socios ni
+              membresías de un programa genérico.
+            </p>
           </div>
+          <div className="border-t-[3px] border-white pt-[18px]">
+            <h3 className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[2rem]">
+              En tu idioma
+            </h3>
+            <p className="mt-3 text-[1.0625rem] leading-relaxed text-white/90">
+              Hecho en español, con las palabras del pabellón. Atención por
+              correo en español.
+            </p>
+          </div>
+          <div className="border-t-[3px] border-white pt-[18px]">
+            <h3 className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[2rem]">
+              Tu sede, tu hora
+            </h3>
+            <p className="mt-3 text-[1.0625rem] leading-relaxed text-white/90">
+              Cada sede con su zona horaria. La academia trabaja en euros o en
+              pesos mexicanos.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-          <div>
-            <p className="floor-label text-ramp-600">Pendiente hoy</p>
-            <ul className="mt-4 divide-y divide-chalk-line border-y border-chalk-line">
-              {SAMPLE_PENDING.map((item) => (
-                <li key={item.title} className="flex gap-4 py-5">
-                  <span
-                    aria-hidden
-                    className={cn("mt-1.5 h-3 w-3 shrink-0 rounded-full", item.tone === "signal" ? "bg-signal" : "bg-mat dark:bg-mat-lane")}
-                  />
-                  <div>
-                    <p className="font-semibold text-mat-night">{item.title}</p>
-                    <p className="text-sm text-ramp-500">{item.detail}</p>
-                  </div>
+export function FirstDay(): JSX.Element {
+  return (
+    <section
+      aria-labelledby="first-day-title"
+      className="relative overflow-hidden border-b border-chalk-line chalk-field"
+    >
+      <p
+        aria-hidden="true"
+        className="ghost-time right-[-1.5vw] top-1/2 -translate-y-1/2 text-[clamp(9rem,27vw,25rem)]"
+      >
+        DÍA 1
+      </p>
+      <div className="mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] relative z-[1] grid min-w-0 items-center gap-[clamp(32px,6vw,96px)] py-[clamp(56px,6.2vw,90px)] lg:grid-cols-2">
+        <div className="min-w-0">
+          <p className="mb-[22px] flex flex-wrap items-baseline gap-[14px]">
+            <b className="font-display text-[clamp(3rem,5.2vw,4.75rem)] font-black leading-[0.9] tabular text-mat [font-stretch:64%]">
+              Día 1
+            </b>
+            <span className="text-[1.0625rem] font-semibold leading-tight text-ramp-600">
+              No empiezas de cero.
+            </span>
+          </p>
+          <h2
+            id="first-day-title"
+            className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(2.5rem,5.4vw,5rem)]"
+          >
+            Trae tu Excel. <TapeBlue>Lo revisas antes de guardar.</TapeBlue>
+          </h2>
+          <p className="mt-[26px] max-w-[30rem] text-[1.1875rem] leading-relaxed text-ramp-600">
+            Subes tus gimnastas con sus tutores y su grupo. Ves cada fila antes
+            de guardarla, y las repetidas no se crean dos veces.
+          </p>
+        </div>
+        <div className="flex min-w-0 items-center justify-center">
+          <ImportPiece />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function TryIt(): JSX.Element {
+  return (
+    <section aria-labelledby="try-title" className="chalk-field">
+      <div className="relative mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] grid min-w-0 items-end gap-12 py-[clamp(64px,6.6vw,96px)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+        <div className="min-w-0">
+          <h2
+            id="try-title"
+            className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(2.75rem,7vw,6.5rem)]"
+          >
+            No te lo creas. <TapeBlue>Tócalo.</TapeBlue>
+          </h2>
+          <p className="mt-6 max-w-[34rem] text-[1.1875rem] leading-relaxed text-ramp-600">
+            Club Demo Cinta Azul es una academia inventada, con sus gimnastas,
+            sus dos sedes y sus cuotas. Recorre el panel como lo haría su
+            dirección, sin registrarte. Nada se guarda.
+          </p>
+          <Link
+            href="/demo?origen=inicio"
+            className="mt-[30px] inline-flex min-h-14 items-center justify-center rounded-md bg-mat px-8 text-[1.0625rem] font-extrabold text-white transition-colors hover:bg-mat-deep"
+          >
+            Entrar en la demo
+          </Link>
+        </div>
+        <div className="min-w-0 border-t-[3px] border-mat-night pt-[18px]">
+          <p className="floor-label text-[0.8125rem] leading-[1.1rem] text-ramp-600">
+            Clubes de Málaga
+          </p>
+          <p className="mt-3 font-display text-[clamp(3.5rem,6vw,5.5rem)] font-black leading-[0.9] tabular text-mat [font-stretch:64%]">
+            24,90 €<small className="text-[0.28em] text-ramp-600"> /mes</small>
+          </p>
+          <p className="mt-3">
+            Precio de fundador en Club durante 12 meses, para los 10 primeros
+            clubes.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ImplementedNow(): JSX.Element {
+  const items = [
+    ...ESSENTIAL_FEATURES.map((f) => ({
+      id: `module-${f.id}`,
+      title: f.label,
+      content: (
+        <>
+          <ul className="list-disc pl-5">
+            {f.features.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <p className="mt-2">{f.impact}</p>
+        </>
+      ),
+    })),
+    ...IMPLEMENTED_HIGHLIGHTS.map((h) => ({
+      id: `highlight-${h.id}`,
+      title: h.title,
+      content: <p>{h.text}</p>,
+    })),
+  ];
+  return (
+    <section
+      aria-labelledby="implemented-title"
+      className="chalk-field border-b border-chalk-line"
+    >
+      <div className="relative mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] py-[clamp(64px,6.6vw,96px)]">
+        <h2
+          id="implemented-title"
+          className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(2.5rem,5.4vw,5rem)]"
+        >
+          Todo lo que ya hace hoy
+        </h2>
+        <DisclosureAccordion
+          items={items}
+          exclusive={false}
+          className="mt-9 rounded-none border-x-0 border-b-0 border-t-[3px] border-t-mat-night bg-transparent lg:columns-2 lg:gap-12"
+          classNames={{
+            item: "break-inside-avoid bg-transparent",
+            trigger:
+              "px-0 py-4 text-base font-bold text-mat-night hover:bg-transparent group-open:text-mat",
+            marker: "text-mat",
+            content: "px-0 pb-5 text-base leading-relaxed text-ramp-600",
+          }}
+        />
+        {IN_PREPARATION.length > 0 && (
+          <div className="mt-10">
+            <h3 className="floor-label text-[0.8125rem] leading-[1.1rem] text-mat-night">
+              En preparación
+            </h3>
+            <p className="mt-2 text-sm text-ramp-600">
+              Todavía no disponible, sin fecha comprometida.
+            </p>
+            <ul className="mt-4 border-t border-chalk-line">
+              {(
+                IN_PREPARATION as readonly {
+                  id: string;
+                  title: string;
+                  text: string;
+                }[]
+              ).map((item) => (
+                <li
+                  key={item.id}
+                  className="border-b border-chalk-line py-3 text-ramp-600"
+                >
+                  <b>{item.title}</b>
+                  <p>{item.text}</p>
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-xs text-ramp-500">Vista ilustrativa con datos ficticios.</p>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Módulos: una lista reglada como la hoja de aparatos, no una rejilla de
-   tarjetas.
-   ───────────────────────────────────────────────────────────────────────── */
+const PLAN_QUESTION: Record<string, string> = {
+  free: "¿Empiezas a ordenar el club?",
+  club: "¿El club ya va en serio?",
+};
 
-// Fuente única con el catálogo público del lanzamiento: lo que aquí se lee es
-// lo mismo que publican los datos estructurados y la página de producto.
-const MODULES = ESSENTIAL_FEATURES.map((f) => ({
-  name: f.label,
-  text: `${f.features.join(". ")}. ${f.impact}.`,
-}));
-
-export function ModuleRegister() {
+export function PlansLine(): JSX.Element {
   return (
-    <section aria-labelledby="modules-title" className="bg-white">
-      <div className="mx-auto grid max-w-7xl gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:px-14 lg:py-28">
-        <div className="lg:sticky lg:top-28 lg:self-start">
-          <h2
-            id="modules-title"
-            className="font-display text-[clamp(2.25rem,5vw,4rem)] font-black uppercase leading-[0.92] text-mat-night"
-          >
-            Habla
-            <br />
-            gimnasia
-          </h2>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-ramp-600">
-            Gimnastas, familias, grupos y sesiones. No socios ni membresías de un CRM genérico.
-          </p>
-          <Link
-            href="/features"
-            className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-md text-base font-bold text-mat underline decoration-2 underline-offset-[6px] hover:decoration-[3px]"
-          >
-            Ver todo el producto
-            <ArrowRight aria-hidden className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <dl className="border-t-[3px] border-mat-night">
-          {MODULES.map((m) => (
-            <div
-              key={m.name}
-              className="grid gap-1 border-b border-chalk-line py-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6"
-            >
-              <dt className="font-display text-xl font-extrabold uppercase leading-tight text-mat">{m.name}</dt>
-              <dd className="leading-relaxed text-ramp-600">{m.text}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Lo que ya hace hoy: funciones activas que la web no contaba, y lo que está
-   en preparación, sin fechas. Todo sale del catálogo público.
-   ───────────────────────────────────────────────────────────────────────── */
-
-export function ImplementedNow() {
-  return (
-    <section aria-labelledby="now-title" className="chalk-field border-y border-chalk-line">
-      <div className="mx-auto grid max-w-7xl gap-12 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:px-14 lg:py-24">
-        <div>
-          <h2 id="now-title" className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-black uppercase leading-[0.95] text-mat-night">
-            Lo que ya hace hoy
-          </h2>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-ramp-600">
-            Además de los módulos, esto también funciona ya.
-          </p>
-        </div>
-        <div>
-          <dl className="border-t-[3px] border-mat-night">
-            {IMPLEMENTED_HIGHLIGHTS.map((item) => (
-              <div
-                key={item.id}
-                className="grid gap-1 border-b border-chalk-line py-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6"
-              >
-                <dt className="font-display text-xl font-extrabold uppercase leading-tight text-mat">{item.title}</dt>
-                <dd className="leading-relaxed text-ramp-600">{item.text}</dd>
-              </div>
-            ))}
-          </dl>
-          <h3 className="floor-label mt-10 text-mat-night">En preparación</h3>
-          <p className="mt-2 text-sm text-ramp-600">Todavía no disponible, sin fecha comprometida.</p>
-          <ul className="mt-4 border-t border-chalk-line">
-            {IN_PREPARATION.map((item) => (
-              <li key={item} className="border-b border-chalk-line py-3 text-ramp-600">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Antes / con Zaltyko: dos columnas regladas, sin iconos de tick.
-   ───────────────────────────────────────────────────────────────────────── */
-
-const BEFORE_AFTER = [
-  ["Una hoja de asistencia por grupo, rellenada al final del día", "Asistencia por sesión desde el móvil, en la pista"],
-  ["Cuotas apuntadas en una libreta y pagos sin rastro", "Cuotas mensuales por familia: lo emitido, lo pendiente y lo recibido"],
-  ["Grupos y horarios en una pestaña distinta del Excel", "Grupos y clases por sede, con horario y capacidad"],
-  ["Datos de familias repartidos entre carpetas y chats", "Cada gimnasta con su familia y sus responsables en una ficha"],
-];
-
-export function BeforeAfter() {
-  return (
-    <section aria-labelledby="ba-title" className="mat-field-deep">
-      <div className="mx-auto max-w-7xl px-6 py-20 sm:px-10 lg:px-14 lg:py-24">
-        <h2 id="ba-title" className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-black uppercase leading-[0.95] text-white">
-          De Excel y WhatsApp a la pista
+    <section
+      aria-labelledby="plans-title"
+      className="border-y border-chalk-line bg-white"
+    >
+      <div className="relative mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] py-[clamp(64px,6.6vw,96px)]">
+        <h2
+          id="plans-title"
+          className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] text-[clamp(2.5rem,5.4vw,5rem)]"
+        >
+          Dos planes. <TapeBlue>Elige por dónde vas.</TapeBlue>
         </h2>
-        <div className="mt-10 grid border-t-[3px] border-white sm:grid-cols-2">
-          <p className="floor-label hidden py-4 text-mat-lane sm:block">Hoy en muchos clubes</p>
-          <p className="floor-label hidden py-4 text-white sm:block sm:pl-8">Con Zaltyko</p>
-          {BEFORE_AFTER.map(([before, after]) => (
-            <div key={before} className="contents">
-              <p className="border-t border-white/15 py-5 text-white/70 sm:pr-8">
-                <span className="sr-only">Antes: </span>
-                {before}
-              </p>
-              <p className="border-t border-white/15 py-5 font-semibold text-white sm:border-l sm:pl-8">
-                <span className="sr-only">Con Zaltyko: </span>
-                {after}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ─────────────────────────────────────────────────────────────────────────
-   Planes: una línea reglada por plan, con las cifras reales del catálogo.
-   ───────────────────────────────────────────────────────────────────────── */
-
-export function PlansLine() {
-  return (
-    <section aria-labelledby="plans-title" className="bg-white">
-      <div className="mx-auto max-w-7xl px-6 py-20 sm:px-10 lg:px-14 lg:py-24">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2 id="plans-title" className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-black uppercase leading-[0.95] text-mat-night">
-            Un plan por etapa de academia
-          </h2>
-          <Link
-            href="/pricing"
-            className="inline-flex min-h-11 items-center gap-2 text-base font-bold text-mat underline decoration-2 underline-offset-[6px]"
-          >
-            Comparar planes
-            <ArrowRight aria-hidden className="h-4 w-4" />
-          </Link>
-        </div>
-        <ul className="mt-10 grid border-t-[3px] border-mat-night sm:grid-cols-3">
-          {PUBLIC_PRODUCT_PLANS.map((plan, i) => (
-            <li
+        <div className="mt-9 grid gap-7 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          {PUBLIC_PRODUCT_PLANS.map((plan) => (
+            <div
               key={plan.code}
               className={cn(
-                "border-b border-chalk-line py-6 sm:border-b-0 sm:px-6 sm:first:pl-0",
-                i > 0 && "sm:border-l",
-                plan.highlight && "lg:bg-mat-wash"
+                "border-t-[3px] border-mat-night pt-[22px]",
+                plan.code === "club" &&
+                  "mat-field rounded-lg border-0 px-[30px] pb-[30px] pt-7 text-white shadow-[inset_0_0_0_3px_rgba(255,255,255,0.85),0_40px_60px_-40px_rgba(11,20,48,0.7)]"
               )}
             >
-              <p className="font-display text-2xl font-extrabold uppercase text-mat-night">{plan.publicName}</p>
-              <p className="font-display tabular mt-2 text-4xl font-black text-mat">
-                {plan.priceEurCents === 0 ? "0 €" : formatPlanAmount(quoteSpanishVat(plan.priceEurCents).totalCents)}
-                <span className="text-base font-bold text-ramp-500">{plan.priceEurCents === 0 ? "" : "/mes"}</span>
+              <p
+                className={cn(
+                  "floor-label text-[0.8125rem] leading-[1.1rem]",
+                  plan.code === "club" ? "text-mat-lane" : "text-ramp-600"
+                )}
+              >
+                {plan.publicName}
               </p>
-              <p className="mt-2 text-sm font-medium text-ramp-600">{plan.shortDescription}</p>
-            </li>
+              <p className="mt-2 font-display text-[1.875rem] font-black uppercase leading-none [font-stretch:64%]">
+                {PLAN_QUESTION[plan.code] ?? "¿Qué necesita tu academia?"}
+              </p>
+              <p
+                className={cn(
+                  "mt-4 font-display text-[clamp(4rem,6.4vw,6rem)] font-black leading-[0.9] tabular [font-stretch:64%]",
+                  plan.code === "club" ? "text-white" : "text-mat-deep"
+                )}
+              >
+                {plan.priceEurCents === 0
+                  ? "0 €"
+                  : formatPlanAmount(
+                      quoteSpanishVat(plan.priceEurCents).totalCents
+                    )}
+                {plan.priceEurCents !== 0 && (
+                  <small
+                    className={cn(
+                      "text-[0.2em] tracking-normal",
+                      plan.code === "club" ? "text-mat-lane" : "text-ramp-600"
+                    )}
+                  >
+                    {" "}
+                    /mes, IVA incluido
+                  </small>
+                )}
+              </p>
+              <ul
+                className={cn(
+                  "mt-5 border-t border-chalk-line",
+                  plan.code === "club" && "border-white/30"
+                )}
+              >
+                {plan.features.map((feature) => (
+                  <li
+                    key={feature}
+                    className={cn(
+                      "border-b border-chalk-line py-3",
+                      plan.code === "club" && "border-white/30"
+                    )}
+                  >
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
-        <p className="mt-6 text-sm text-ramp-600">
-          Precios con IVA incluido. Prueba Club durante 30 días, sin tarjeta.
+        </div>
+        <p className="mt-[22px] text-[0.9375rem] text-ramp-600">
+          Precios con IVA incluido. Prueba Club durante 30 días, sin tarjeta.{" "}
+          <Link
+            href="/pricing"
+            className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-[5px]"
+          >
+            Comparar planes
+          </Link>
         </p>
       </div>
     </section>
   );
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Preguntas frecuentes sobre <details> nativo (contenido indexable).
-   ───────────────────────────────────────────────────────────────────────── */
-
 export function MatFaq() {
-  const items = ESSENTIAL_FAQS.map((faq, i) => ({ id: `faq-${i}`, title: faq.question, content: <p>{faq.answer}</p> }));
+  const items = ESSENTIAL_FAQS.map((faq, i) => ({
+    id: `faq-${i}`,
+    title: faq.question,
+    content: <p>{faq.answer}</p>,
+  }));
   return (
-    <section aria-labelledby="faq-title" className="chalk-field border-y border-chalk-line">
+    <section
+      aria-labelledby="faq-title"
+      className="chalk-field border-y border-chalk-line"
+    >
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-20 sm:px-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:px-14 lg:py-28">
         <div>
-          <h2 id="faq-title" className="font-display text-[clamp(2.25rem,5vw,4rem)] font-black uppercase leading-[0.92] text-mat-night">
+          <h2
+            id="faq-title"
+            className="font-display text-[clamp(2.25rem,5vw,4rem)] font-black uppercase leading-[0.92] text-mat-night"
+          >
             Preguntas
             <br />
             de dirección
           </h2>
           <p className="mt-6 max-w-sm text-ramp-600">
             ¿Otra duda?{" "}
-            <a href="mailto:hola@zaltyko.com" className="font-semibold text-mat underline decoration-2">
+            <a
+              href="mailto:hola@zaltyko.com"
+              className="font-semibold text-mat underline decoration-2"
+            >
               hola@zaltyko.com
             </a>
             . Atención por email en días laborables.
@@ -351,9 +479,11 @@ export function MatFaq() {
           className="rounded-none border-x-0 border-b-0 border-t-[3px] border-t-mat-night bg-transparent"
           classNames={{
             item: "bg-transparent open:bg-white/70",
-            trigger: "px-0 py-5 text-lg font-bold text-mat-night hover:bg-transparent group-open:text-mat sm:px-2",
+            trigger:
+              "px-0 py-5 text-lg font-bold text-mat-night hover:bg-transparent group-open:text-mat sm:px-2",
             marker: "text-mat",
-            content: "px-0 pb-6 text-base leading-relaxed text-ramp-600 sm:px-2",
+            content:
+              "px-0 pb-6 text-base leading-relaxed text-ramp-600 sm:px-2",
           }}
         />
       </div>
@@ -361,29 +491,66 @@ export function MatFaq() {
   );
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Cierre: de vuelta al tapiz.
-   ───────────────────────────────────────────────────────────────────────── */
-
-export function MatClose() {
+export function MatClose(): JSX.Element {
   return (
-    <section aria-labelledby="close-title" className="mat-field relative overflow-hidden">
-      <div aria-hidden className="pointer-events-none absolute inset-3 border-[3px] border-white/80 sm:inset-6" />
-      <div className="relative mx-auto flex max-w-7xl flex-col items-start gap-8 px-8 py-24 sm:px-14 lg:flex-row lg:items-end lg:justify-between lg:py-28">
+    <section
+      aria-labelledby="close-title"
+      data-story-label="ESTA NOCHE"
+      data-story-time="22:14"
+      className="night-field relative overflow-hidden"
+    >
+      <p
+        aria-hidden="true"
+        className="ghost-time ghost-time-night right-[-2vw] top-[4%] text-[clamp(11rem,34vw,31rem)]"
+      >
+        22:14
+      </p>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-[18px_clamp(12px,2vw,24px)] z-[1] border-[3px] border-white/80"
+      />
+      <div className="mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] relative z-[2] py-[clamp(88px,8.6vw,124px)]">
+        <p className="floor-label mb-[18px] text-[0.8125rem] leading-[1.1rem] text-mat-lane">
+          Esta noche, en casa
+        </p>
         <h2
           id="close-title"
-          className="font-display max-w-3xl text-[clamp(2.5rem,6.5vw,5.5rem)] font-black uppercase leading-[0.9] text-white"
+          className="font-display font-black uppercase leading-[0.88] tracking-[-0.012em] [font-stretch:64%] [text-wrap:balance] max-w-[14ch] text-[clamp(2.75rem,7.4vw,7rem)]"
         >
-          Esta tarde, pasa lista en la pista.
+          Son las 22:14 y{" "}
+          <span className="tape-strip">no hay nada que cuadrar.</span>
         </h2>
-        <div className="flex flex-col gap-3">
-          <Link
-            href="/auth/register?role=owner"
-            className="inline-flex min-h-14 items-center justify-center rounded-md bg-white px-8 text-base font-extrabold text-mat-deep focus-visible:ring-white focus-visible:ring-offset-mat"
-          >
+        <ul className="mt-11 flex flex-wrap gap-x-10 gap-y-3">
+          {[
+            "Listas pasadas en la pista",
+            "Cuotas a la vista",
+            "Familias informadas",
+          ].map((item) => (
+            <li
+              key={item}
+              className="flex min-h-11 items-center gap-3 text-[1.1875rem] font-semibold"
+            >
+              <Check aria-hidden="true" className="h-8 w-8 text-mat-lane" />
+              {item}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link href="/auth/register?role=owner" className={tapeButtonClass}>
             Crear academia gratis
           </Link>
-          <p className="text-sm text-white/80">Gratis hasta 30 gimnastas. Sin tarjeta.</p>
+          <span className="font-semibold text-white">
+            <Link
+              href="/demo?origen=inicio"
+              className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-[5px]"
+            >
+              Ver demo
+            </Link>{" "}
+            sin registrarte
+          </span>
+          <small className="basis-full text-[0.9375rem] text-white/85">
+            Gratis hasta 30 gimnastas. Sin tarjeta.
+          </small>
         </div>
       </div>
     </section>

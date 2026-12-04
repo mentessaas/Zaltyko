@@ -7,6 +7,17 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-04 — Portada nueva «la tarde contada por el reloj» (rama `feat/public-home-story`, sin fusionar)
+
+- `/` se rehace: primer pantallazo con pase de lista en un móvil que pinta palotes en el tapiz, banda de aparatos, escena «anoche 22:14», pizarra «Hoy en el club», cuatro momentos de la tarde (cuotas, niveles y diploma, portal de familias, entrenadoras), «Habla gimnasia», importación desde Excel, demo, «Todo lo que ya hace hoy», planes, preguntas y cierre «esta noche 22:14». El reloj de la barra avanza con la página.
+- Las piezas comparten un estado en memoria (`src/app/(site)/mat/story/story-state.ts`, con tests en `tests/home-story-state.test.ts`). No hacen peticiones de red ni guardan nada.
+- Catálogo público: se añaden los destacados `niveles` y `familias` con sus ficheros de respaldo; `tests/audit/*` se actualizan a la decisión del 04-12-2026 (ver [[Decisiones]]).
+- Se eliminan de la portada `AfternoonBoard`, `ModuleRegister` y `BeforeAfter`. `ImplementedNow` pasa a ser un acordeón compacto con los cinco módulos y los once destacados; el bloque «En preparación» solo se pinta si hay entradas (hoy no hay).
+- `Navbar` admite una pieza opcional (`extra`); solo la usa la portada para el reloj, oculto por debajo de 640 px.
+- Construcción delegada a Codex con encargo cerrado y revisada por Claude. Correcciones de la revisión: clases sin estilo que Codex dejó del boceto, cabecera de los dispositivos, diploma, etiquetas de estado, y la maquetación de móvil del primer pantallazo, la pizarra, las cuotas y la tabla de importación.
+- Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 104 pruebas dirigidas pasan (auditoría de textos públicos, estado de la historia, enlaces de demo, contratos de textos y de tema); axe (WCAG 2.0–2.2 A y AA) sin infracciones a 1440 px y a 375 px tras usar todas las piezas; sin desbordamiento horizontal ni peticiones que no sean GET.
+- Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada. La demo sigue diciendo que el portal de familias está «En preparación» (`src/components/demo/DemoFamilyNote.tsx`) y hay que corregirlo. Documentos que siguen diciendo que niveles y familias están apagados: `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y partes de `docs/deployment/candidates/README.md`.
+
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
 - El cron `lead-retention` borra tras seis meses sin actividad los leads sin propiedad, prueba de academia convertida ni resultado `converted` de prueba.
