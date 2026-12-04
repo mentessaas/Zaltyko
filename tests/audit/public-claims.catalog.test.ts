@@ -386,8 +386,10 @@ describe("L2 — claims de módulos alineados con capacidades verificadas", () =
     expect(reports).toContain("compártelos con tu equipo");
   });
 
-  it("usa el token de fondo oscuro real para conservar contraste en las pestañas", () => {
-    expect(features).toContain("bg-zaltyko-primary-dark");
+  // The tabs with their dark band were replaced on 2026-12-04 by one section
+  // per module on chalk and white surfaces. The guard that remains: never use
+  // the undefined `bg-primary-dark` token, which rendered without contrast.
+  it("no usa el token de fondo oscuro inexistente", () => {
     expect(features).not.toContain("bg-primary-dark");
   });
 

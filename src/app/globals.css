@@ -276,7 +276,11 @@ body {
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
+    /* `clip` instead of `hidden`: with `hidden` the body became its own scroll
+       container and every `position: sticky` inside it stopped sticking. The
+       first line is the fallback for browsers without `clip`. */
     overflow-x: hidden;
+    overflow-x: clip;
     caret-color: #1E3FA8;
     scrollbar-color: #B4BCCB transparent;
   }

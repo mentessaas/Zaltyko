@@ -23,7 +23,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Funcionalidades de Zaltyko | Software para gimnasia",
-    description: "Gestión de gimnastas, grupos, cuotas manuales, asistencia y familias para academias de gimnasia artística y rítmica.",
+    description:
+      "Gestión de gimnastas, grupos, cuotas manuales, asistencia y familias para academias de gimnasia artística y rítmica.",
     url: `${baseUrl}/features`,
     siteName: "Zaltyko",
     type: "website",
@@ -31,7 +32,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Funcionalidades de Zaltyko",
-    description: "Todo lo que necesitas para administrar tu academia de gimnasia.",
+    description:
+      "Todo lo que necesitas para administrar tu academia de gimnasia.",
   },
 };
 
@@ -53,7 +55,12 @@ export default function FeaturesPage() {
     <PublicPageShell structuredData={<Schema json={featureSchema} />}>
       <PublicPageHeader
         titleId="features-title"
-        title="Funcionalidades para tu academia de gimnasia"
+        title={
+          <>
+            Todo lo que hace Zaltyko,{" "}
+            <span className="tape-strip">pieza a pieza.</span>
+          </>
+        }
         lede="Gimnastas, clases, asistencia y cuotas en un solo sitio, con tu equipo dentro."
       />
       <FeaturesSection />

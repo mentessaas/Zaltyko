@@ -274,17 +274,19 @@ test.describe("Zaltyko public site smoke", () => {
     );
   });
 
-  test("features tabs switch visible content", async ({ page }) => {
+  test("features module index jumps to each module", async ({ page }) => {
     await gotoPublic(page, "/features");
-    // El catálogo público del lanzamiento renombró la pestaña «Cobros» a
-    // «Cuotas»; su panel abre con el título «Cuotas al día, sin libreta».
-    const billingTab = page.getByRole("tab", { name: "Cuotas" });
-    await expectReactHydrated(billingTab);
-    await billingTab.click();
-    await expect(billingTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tabpanel")).toContainText(
-      "Cuotas al día, sin libreta"
-    );
+    const nav = page.getByRole("navigation", { name: "Módulos" });
+    const fees = nav.getByRole("link", { name: "Cuotas", exact: true });
+    await expectReactHydrated(fees);
+    await fees.click();
+    await expect(page).toHaveURL(/#cuotas$/);
+    await expect(
+      page.getByRole("heading", {
+        level: 2,
+        name: "Cuotas al día, sin libreta",
+      })
+    ).toBeInViewport();
   });
 
   test("retired cluster and blog routes answer 410 or redirect to /features", async ({
