@@ -15,6 +15,7 @@ import { LandingLinks } from "@/app/(site)/landings/LandingLinks";
 import { LandingClose } from "@/app/(site)/landings/LandingClose";
 import { TimezonePiece } from "@/app/(site)/landings/TimezonePiece";
 import { GymWords } from "@/app/(site)/landings/GymWords";
+import { RfegLevels } from "@/app/(site)/landings/RfegLevels";
 import { PlanCalculator } from "@/app/(site)/mat/story/PlanCalculator";
 import { TryIt } from "@/app/(site)/mat/HomeSections";
 
@@ -67,6 +68,19 @@ export default function SpainLandingPage(): JSX.Element {
         body="La biblioteca de artística está escrita como se habla en los gimnasios de España: kippe, molino, flik-flak, rondada o vuelta de plantas."
       >
         <GymWords />
+      </LandingStatement>
+      <LandingStatement
+        id="spain-rfeg"
+        tone="chalk"
+        ghost="2027"
+        title={
+          <>
+            Los niveles RFEG, <TapeBlue>ya cargados.</TapeBlue>
+          </>
+        }
+        body="En artística cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."
+      >
+        <RfegLevels />
       </LandingStatement>
       <TryIt />
       <LandingFacts facts={c.facts} />

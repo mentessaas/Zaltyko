@@ -191,7 +191,7 @@ export const SPAIN: LandingCopy = {
   ghost: "29 €",
   titleLead: "Tu club en España,",
   titleTape: "sin letra pequeña.",
-  lead: "Precios en euros con el IVA incluido, la hora de la Península o de Canarias en cada sede y la biblioteca de artística escrita con el vocabulario de vuestros gimnasios.",
+  lead: "Precios en euros con el IVA incluido, la hora de la Península o de Canarias en cada sede, los niveles del programa técnico RFEG 2027 listos para cargar y la biblioteca de artística escrita con el vocabulario de vuestros gimnasios.",
   ticks: ["Gratis hasta 30 gimnastas", "Club: 29 €/mes con IVA", "Sin tarjeta"],
   facts: [
     {
@@ -202,6 +202,10 @@ export const SPAIN: LandingCopy = {
       kind: "yes",
       text: "Cada sede con la hora de la Península o de Canarias.",
     },
+    {
+      kind: "yes",
+      text: "Niveles del programa técnico RFEG 2027 listos para cargar en artística: Base 1 a Base 10 en femenina y Base 1 a Base 5 en masculina.",
+    },
     { kind: "yes", text: "Atención por correo en español." },
     {
       kind: "not-yet",
@@ -209,7 +213,7 @@ export const SPAIN: LandingCopy = {
     },
     {
       kind: "not-yet",
-      text: "Sin conexión con ninguna federación: las licencias y las competiciones siguen fuera.",
+      text: "Zaltyko no está vinculado a ninguna federación ni gestiona licencias ni competiciones.",
     },
   ],
   faqs: [],
