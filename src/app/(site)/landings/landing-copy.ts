@@ -59,7 +59,7 @@ export const ARTISTIC: LandingCopy = {
   ticks: [
     "Biblioteca incluida también en Gratis",
     "564 elementos femeninos y 737 masculinos",
-    "Descripciones revisadas una a una",
+    "Niveles RFEG 2027 listos para cargar",
   ],
   facts: [
     {
@@ -75,6 +75,10 @@ export const ARTISTIC: LandingCopy = {
       text: "Elementos de la biblioteca en los bloques del guion de cada sesión.",
     },
     {
+      kind: "yes",
+      text: "Niveles del programa técnico RFEG 2027 listos para cargar: Base 1 a Base 10 en femenina y Base 1 a Base 5 en masculina.",
+    },
+    {
       kind: "not-yet",
       text: "Todavía no hay vídeos ni animaciones de cada elemento.",
     },
@@ -84,6 +88,11 @@ export const ARTISTIC: LandingCopy = {
     },
   ],
   faqs: [
+    {
+      question: "¿Vienen cargados los niveles de la RFEG?",
+      answer:
+        "Sí. Puedes cargar los niveles del programa técnico RFEG 2027: Base 1 a Base 10 en artística femenina y Base 1 a Base 5 en masculina, con lo que pide cada aparato. Se cargan como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG.",
+    },
     {
       question: "¿De dónde salen los elementos?",
       answer:
@@ -381,3 +390,15 @@ export const SPANISH_GYM_WORDS = [
   { word: "kippe", entries: 34 },
   { word: "vuelta de plantas", entries: 15 },
 ] as const;
+
+/**
+ * RFEG 2027 level templates: src/modules/skill-levels/data/federation/rfeg-2027
+ * (GAF «Nivel Base 1–10», programa técnico GAF 2027; GAM «Base 1–5», programa
+ * técnico de Base 2027). Importable as an editable copy since 03-12-2026
+ * (PR 417, ZALTYKO_FEDERATION_LEVEL_TEMPLATES_ENABLED on in production), not
+ * gated by plan. Announced on the artistic landing from 05-12-2026.
+ */
+export const RFEG_LEVELS = {
+  GAF: { label: "Artística femenina", levels: 10 },
+  GAM: { label: "Artística masculina", levels: 5 },
+} as const;

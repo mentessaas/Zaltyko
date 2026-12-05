@@ -14,6 +14,7 @@ import { LandingLinks } from "@/app/(site)/landings/LandingLinks";
 import { LandingClose } from "@/app/(site)/landings/LandingClose";
 import { LibraryPiece } from "@/app/(site)/landings/LibraryPiece";
 import { LibraryScoreboard } from "@/app/(site)/landings/LibraryScoreboard";
+import { RfegLevels } from "@/app/(site)/landings/RfegLevels";
 import { SessionScriptCard } from "@/app/(site)/landings/SessionScriptCard";
 import { LevelsPiece } from "@/app/(site)/mat/story/LevelsPiece";
 import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
@@ -66,8 +67,21 @@ export default function ArtisticLandingPage(): JSX.Element {
           piece={<LevelsPiece />}
         />
         <LandingStatement
-          id="artistic-script"
+          id="artistic-rfeg"
           tone="chalk"
+          ghost="2027"
+          title={
+            <>
+              Los niveles RFEG, <TapeBlue>ya cargados.</TapeBlue>
+            </>
+          }
+          body="Cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."
+        >
+          <RfegLevels />
+        </LandingStatement>
+        <LandingStatement
+          id="artistic-script"
+          tone="white"
           title={
             <>
               Y en el guion <TapeBlue>de cada sesión.</TapeBlue>
