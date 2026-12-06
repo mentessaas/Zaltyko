@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ElementLibraryBrowser } from "@/components/element-library/ElementLibraryBrowser";
+import { ELEMENT_LIBRARY_3D_ENV_FLAG } from "@/modules/element-library/animation3d/config";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
@@ -61,6 +62,7 @@ export default async function OwnerElementLibraryPage({
           disciplines={disciplines}
           groupLabels={getEditionGroupLabels()}
           animationsEnabled={process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true"}
+          animations3dEnabled={process.env[ELEMENT_LIBRARY_3D_ENV_FLAG] === "true"}
         />
       </main>
     </OwnerWorkspacePageShell>
