@@ -36,7 +36,7 @@
 | key | `sandbox-database-url` |
 | version 2 fingerprint (sha256 del plaintext) | `5c86e7633fc9dc4d84df035415532630e7bde0bed48a1367f2795318d5ce340f` |
 | byte-length plaintext | 88 |
-| plaintext (decrypted localmente, **NO** pegar en logs/comentarios) | `postgresql://postgres:aKnJrawOtplxtWko@db.aeeootdmuiqkfeernskw.supabase.co:5432/postgres` |
+| plaintext (decrypted localmente, **NO** pegar en logs/comentarios) | `postgresql://postgres:[REDACTED]@db.aeeootdmuiqkfeernskw.supabase.co:5432/postgres` |
 | estado | `current` (la última versión útil fue rotada en algún momento anterior, pero el proyecto subyacente cayó después) |
 
 ### `E2E Sandbox Supabase URL` / Key / Service Role Key
