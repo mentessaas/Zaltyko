@@ -15,6 +15,9 @@ import * as XLSX from "xlsx";
 
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
+import type { ImportIssue } from "../domain/athlete-import-rows";
+import { cleanPastedText, readPastedAthletes } from "../domain/pasted-athletes";
+
 /** 2 MiB: a 1,000-row sheet with every column fits in a fraction of it. */
 export const ATHLETE_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 /** Data rows, without the header. */
@@ -27,11 +30,14 @@ const MAX_ZIP_ENTRIES = 1000;
 export type ImportFileRow = Readonly<{ row: number; cells: string[] }>;
 
 export type ParsedImportFile = Readonly<{
-  format: "csv" | "xlsx";
+  format: "csv" | "xlsx" | "text";
   headers: string[];
+  /** For pasted text without titles, `row` is the line number, from 1. */
   rows: ImportFileRow[];
   /** Spreadsheet numbers of hidden or filtered rows, which are not imported. */
   hiddenRows: number[];
+  /** What reading pasted text had to decide or leave out, by row. */
+  issues?: ReadonlyMap<number, readonly ImportIssue[]>;
 }>;
 
 function invalidFile(message: string, reason: string): OperationalError {
@@ -337,4 +343,47 @@ export function parseAthleteImportFile(bytes: Uint8Array): ParsedImportFile {
     throw invalidFile("El fichero no es un CSV ni un Excel .xlsx.", "BINARY");
   }
   return parseCsv(bytes);
+}
+
+/** 200 KB: a list of 1,000 gymnasts with every column fits several times. */
+export const ATHLETE_IMPORT_MAX_TEXT_BYTES = 200 * 1024;
+const MAX_PASTED_LINE = 1000;
+
+/** Cells copied from a spreadsheet, or a list written by hand, one gymnast per line. */
+export function parsePastedAthletes(bytes: Uint8Array, defaultGroup: string | null): ParsedImportFile {
+  if (bytes.length > ATHLETE_IMPORT_MAX_TEXT_BYTES) {
+    throw invalidFile("El texto es demasiado largo. Pégalo en varias veces.", "TOO_LARGE");
+  }
+  const raw = new TextDecoder("utf-8").decode(bytes);
+  const fromTable = raw.includes("\t");
+  const text = fromTable ? raw : cleanPastedText(raw);
+  let table: string[][];
+  if (fromTable) {
+    try {
+      table = (
+        parse(raw, { bom: true, delimiter: "\t", relax_column_count: true, relax_quotes: true, skip_empty_lines: false }) as string[][]
+      ).map((cells) => cells.map(String));
+    } catch {
+      throw invalidFile("No se pudo leer el texto pegado: vuelve a copiar las celdas desde Excel.", "CSV_MALFORMED");
+    }
+  } else {
+    // A title row can also come separated by «;» or «,».
+    const lines = text.split("\n");
+    const first = lines.find((line) => line.trim()) ?? "";
+    const delimiter = detectDelimiter(first);
+    const titled = first.includes(delimiter) && readPastedAthletes([{ row: 1, cells: first.split(delimiter) }], {
+      fromTable: true,
+      defaultGroup: null,
+    }).rows.length === 0;
+    table = lines.map((line) => (titled ? line.split(delimiter) : [line]));
+  }
+  const records = table.map((cells, index) => ({ row: index + 1, cells })).filter((record) => !isBlank(record.cells));
+  if (records.length === 0) throw invalidFile("Pega al menos una gimnasta.", "EMPTY");
+  // Also keeps the pattern matching of a hand-written list cheap.
+  const long = records.find((record) => record.cells.join("").length > MAX_PASTED_LINE);
+  if (long) throw invalidFile(`La línea ${long.row} es demasiado larga. Pon una gimnasta por línea.`, "LINE_TOO_LONG");
+  const { headers, rows, issues } = readPastedAthletes(records, { fromTable, defaultGroup });
+  // Same limits as a file, with the titles as one more record.
+  const checked = finish("text", [{ row: 0, cells: headers }, ...rows.map((item) => ({ row: item.row, cells: [...item.cells] }))], new Set());
+  return { ...checked, issues };
 }

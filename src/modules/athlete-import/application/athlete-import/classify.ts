@@ -75,6 +75,8 @@ export function classifyImportRows(
   const seenByName = new Map<string, Array<{ row: number; dated: boolean }>>();
   const familyKeyByContact = new Map<string, { key: string; row: number; tutor: string }>();
   const takenByGroup = new Map<string, number>();
+  const takenByClass = new Map<string, number>();
+  const defaultGroup = context.groups.find((group) => group.groupId === context.defaultGroupId) ?? null;
   const remaining =
     context.usage.limit === null ? Number.POSITIVE_INFINITY : Math.max(0, context.usage.limit - context.usage.current);
   let planned = 0;
@@ -85,7 +87,7 @@ export function classifyImportRows(
       givenName: row.givenName,
       familyName: row.familyName,
       dateOfBirth: row.dateOfBirth,
-      group: row.group,
+      group: row.group ?? defaultGroup?.name ?? null,
       guardianName: row.guardian ? `${row.guardian.givenName} ${row.guardian.familyName}`.trim() : null,
       guardianEmail: row.guardian?.email ?? null,
       guardianPhone: row.guardian?.phone ?? null,
@@ -145,8 +147,8 @@ export function classifyImportRows(
       );
     }
 
-    let group: GroupRow | null = null;
-    if (row.group) {
+    let group: GroupRow | null = defaultGroup;
+    if (row.group && !(defaultGroup && nameKey(row.group) === nameKey(defaultGroup.name))) {
       const matches = groupsByName.get(nameKey(row.group)) ?? [];
       if (matches.length === 0) {
         return fail("error", "group", "GROUP_NOT_FOUND", "No hay ningún grupo activo con ese nombre en la academia.");
@@ -250,7 +252,30 @@ export function classifyImportRows(
       );
     }
     planned += 1;
-    if (group) takenByGroup.set(group.groupId, (takenByGroup.get(group.groupId) ?? 0) + 1);
-    return done("create", { row, group, existingFamilyId, newFamilyKey });
+    const classes: PlannedRow["classes"] = [];
+    if (group) {
+      takenByGroup.set(group.groupId, (takenByGroup.get(group.groupId) ?? 0) + 1);
+      for (const item of group.classes ?? []) {
+        const startsOn = group.localDate > item.effectiveFrom ? group.localDate : item.effectiveFrom;
+        if (item.effectiveTo !== null && item.effectiveTo < startsOn) continue;
+        const taken = takenByClass.get(item.classTemplateId) ?? 0;
+        // A full class does not stop the gymnast: she joins the group and the
+        // group's own proposal offers the class again when there is a place.
+        if (item.occupied + taken >= item.capacity) {
+          issues.push(
+            issue(
+              "warning",
+              "group",
+              "CLASS_FULL",
+              `La clase «${item.name}» no tiene plazas libres: entra en el grupo, pero no en la lista de esa clase.`
+            )
+          );
+          continue;
+        }
+        takenByClass.set(item.classTemplateId, taken + 1);
+        classes.push({ classTemplateId: item.classTemplateId, startsOn });
+      }
+    }
+    return done("create", { row, group, classes, existingFamilyId, newFamilyKey });
   });
 }

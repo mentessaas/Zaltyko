@@ -582,3 +582,124 @@ export async function confirmGroupClassEnrollments(
     return { enrollments, replayed: false };
   });
 }
+
+export type LinkedClass = Pick<
+  GroupClass,
+  "classTemplateId" | "name" | "capacity" | "occupied" | "effectiveFrom" | "effectiveTo"
+>;
+
+/**
+ * Classes each active group enrolls into, for the import, which decides many
+ * rows at once. Empty while the feature is off.
+ */
+export async function loadClassesOfGroups(
+  tx: TransactionClient,
+  organizationId: string
+): Promise<Map<string, LinkedClass[]>> {
+  if (!isGroupClassEnrollmentEnabled()) return new Map();
+  const result = await tx.execute(sql`
+    select academy_group.id::text as "groupId",
+           class.id::text as "classTemplateId",
+           class.name,
+           least(class.capacity, coalesce(space.capacity, class.capacity))::int as capacity,
+           (
+             select count(*)::int from zaltyko.enrollments as enrollment
+             where enrollment.organization_id = class.organization_id
+               and enrollment.class_template_id = class.id
+               and enrollment.status in ('pending', 'trial', 'active', 'paused')
+           ) as occupied,
+           class.effective_from::text as "effectiveFrom",
+           class.effective_to::text as "effectiveTo"
+    from zaltyko.class_template_groups as link
+    join zaltyko.groups as academy_group
+      on academy_group.organization_id = link.organization_id
+     and academy_group.id = link.group_id
+     and academy_group.status = 'active'
+    join zaltyko.class_templates as class
+      on class.organization_id = link.organization_id
+     and class.id = link.class_template_id
+     and class.location_id = academy_group.location_id
+     and class.status = 'active'
+    left join zaltyko.spaces as space
+      on space.organization_id = class.organization_id
+     and space.id = class.default_space_id
+     and space.location_id = class.location_id
+    where link.organization_id = ${organizationId}::uuid
+    order by class.name, class.id
+  `);
+  const byGroup = new Map<string, LinkedClass[]>();
+  const schema = groupClassSchema.omit({ linked: true, schedule: true }).extend({ groupId: guid });
+  for (const { groupId, ...linked } of parseRows(schema, result.rows)) {
+    byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), linked]);
+  }
+  return byGroup;
+}
+
+/**
+ * Enrollments of an import, in bulk: up to 1,000 gymnasts would be thousands
+ * of round trips one by one. It leaves exactly the rows
+ * `createEnrollmentInTransaction` leaves for each one (compared in
+ * tests/athlete-import-classes-pg.test.ts).
+ *
+ * The caller holds the organization lock since before counting places, has
+ * authorized the member and created these gymnasts and their membership in
+ * this same transaction, so none of them can be enrolled already.
+ */
+export async function insertImportedGroupClassEnrollments(
+  tx: TransactionClient,
+  input: {
+    organizationId: string;
+    actor: OperationalActor;
+    commandKey: string;
+    enrollments: Array<{ id: string; athleteId: string; locationId: string; classTemplateId: string; startsOn: string }>;
+  }
+): Promise<void> {
+  if (input.enrollments.length === 0) return;
+  assertEnabled();
+  const rows = JSON.stringify(
+    input.enrollments.map((item) => ({
+      id: item.id,
+      athlete_id: item.athleteId,
+      location_id: item.locationId,
+      class_template_id: item.classTemplateId,
+      starts_on: item.startsOn,
+      key: derivedKey("group-class", input.commandKey, item.athleteId, item.classTemplateId),
+    }))
+  );
+  const source = sql`jsonb_to_recordset(${rows}::jsonb) as item(
+    id uuid, athlete_id uuid, location_id uuid, class_template_id uuid, starts_on date, key text
+  )`;
+  const org = sql`${input.organizationId}::uuid`;
+  await tx.execute(sql`
+    insert into zaltyko.enrollments
+      (id, organization_id, location_id, athlete_id, class_template_id, status, starts_on, source)
+    select item.id, ${org}, item.location_id, item.athlete_id, item.class_template_id, 'active', item.starts_on, 'import'
+    from ${source}
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.enrollment_status_history
+      (organization_id, enrollment_id, from_status, to_status, changed_by_member_id, idempotency_key, effective_on)
+    select ${org}, item.id, null, 'active', ${input.actor.memberId}::uuid, item.key, item.starts_on
+    from ${source}
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.outbox_events
+      (organization_id, location_id, event_name, event_version, aggregate_type, aggregate_id, idempotency_key, payload, occurred_at)
+    select ${org}, item.location_id, 'enrollment.activated', 1, 'enrollment', item.id, item.key,
+           jsonb_build_object(
+             'enrollmentId', item.id, 'athleteId', item.athlete_id, 'classTemplateId', item.class_template_id,
+             'status', 'active', 'startsOn', item.starts_on, 'source', 'import', 'pricePlanId', null
+           ), now()
+    from ${source}
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.audit_log
+      (organization_id, location_id, actor_user_id, action, target_type, target_id, idempotency_key, after, metadata)
+    select ${org}, item.location_id, ${input.actor.userId}::uuid, 'enrollment.activated', 'enrollment', item.id, item.key,
+           jsonb_build_object(
+             'status', 'active', 'classTemplateId', item.class_template_id, 'startsOn', item.starts_on,
+             'pricePlanId', null, 'version', 1
+           ), '{}'::jsonb
+    from ${source}
+  `);
+}

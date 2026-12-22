@@ -61,6 +61,12 @@ source:
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
 - Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
 
+## 2026-12-23 — Import enrolls in classes and accepts pasted lists (branch `feat/phase1-import`, not merged)
+
+- `confirmAthleteImport` enrolls each gymnast in her group's classes, behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`. In bulk, because a file may bring 1,000 gymnasts; a test compares the rows it leaves with `createEnrollmentInTransaction`.
+- The import routes also take pasted text (Excel cells or a WhatsApp list) with an optional group. No flag: it is a new input and no screen sends it yet. New reader `src/modules/athlete-import/domain/pasted-athletes.ts`.
+- No SQL and no new dependency. Rules: `docs/producto/importacion-excel.md`.
+
 ## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
 
 - New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.

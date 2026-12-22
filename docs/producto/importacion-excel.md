@@ -54,7 +54,29 @@ Las reglas son las mismas que las del alta manual y el editor de contactos; no h
 - **El alta en el grupo**, si la fila lo trae: activa desde la fecha local de la sede, con su historial. Si el grupo se llena, la fila siguiente no se importa.
 - **Sin grupo**, la gimnasta queda en la bandeja de Gimnastas sin asignar, igual que con el alta manual.
 
-No se crea pagador ni inscripción en clases, igual que en el alta manual. La familia queda «incompleta» hasta elegir un pagador desde el flujo de siempre.
+No se crea pagador. Tampoco inscripción en clases, salvo con grupos y clases unidos (más abajo). La familia queda «incompleta» hasta elegir un pagador desde el flujo de siempre.
+
+## Pasted lists (2026-12-23)
+
+`POST /api/v1/owner/athlete-import/preview` and `/confirm` also take a form field `text` instead of `file`, up to
+200 KB and 1,000 lines, with an optional `groupId` for the whole list. Same preview, permissions, declaration,
+duplicates and limits as a file. No screen uses it yet.
+
+- **Cells copied from Excel**, with or without titles. A single «Nombre y apellidos» column is split.
+- **A hand-written list**, one gymnast per line, as in WhatsApp: message stamps, bullets, numbers and emoji are dropped.
+- **Names** are split the Spanish way (two surnames), always with the warning `NAME_SPLIT`. «Pérez García, Lucía» is
+  read as surname and name only when the group is already chosen; otherwise the second piece is taken as a group and the
+  row says that group does not exist.
+- **Contacts** in a line without titles are not stored (`CONTACT_NOT_IMPORTED`): nobody said whose they are.
+- **Anything else** left out is named in the row (`TEXT_NOT_IMPORTED`). A line ending in «:» is an error (`LINE_IS_TITLE`).
+- `row` is the line number, starting at 1.
+
+## Classes of the group (2026-12-23, flag off)
+
+With `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED=true`, a gymnast imported into a group is also enrolled in that group's
+classes (`docs/producto/grupos-y-clases.md`), in the same transaction. If a class is full she still joins the group, the
+row carries the warning `CLASS_FULL`, and the group's proposal offers her that class later. The preview counts them in
+`summary.classEnrollments`; each created row lists its `enrollmentIds`.
 
 ## Criterio de duplicados
 
