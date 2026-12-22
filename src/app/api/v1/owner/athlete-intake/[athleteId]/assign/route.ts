@@ -15,6 +15,8 @@ import {
   assignOwnerAthleteIntakePayloadSchema,
   assignOwnerAthleteToFirstGroup,
 } from "@/modules/athletes/application/owner-athlete-intake";
+import { assignOwnerAthleteToFirstGroupWithClasses } from "@/modules/groups/application/group-class-enrollment-service";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -101,14 +103,20 @@ export async function POST(
     });
     if (!limit.success) return noStore(rateLimitExceededResponse(limit));
 
-    const result = await assignOwnerAthleteToFirstGroup({
+    const command = {
       ...parsedBody.data,
       organizationId: scope.organization.id,
       athleteId: params.data.athleteId,
       userId: user.id,
       actor: { userId: user.id, memberId: scope.member.id },
       idempotencyKey: idempotencyKey.data,
-    });
+    };
+    if (isGroupClassEnrollmentEnabled()) {
+      const joined = await assignOwnerAthleteToFirstGroupWithClasses(command);
+      const body = { ...joined.result, enrollments: joined.enrollments };
+      return noStore(joined.result.replayed ? apiSuccess(body) : apiCreated(body));
+    }
+    const result = await assignOwnerAthleteToFirstGroup(command);
     return noStore(result.replayed ? apiSuccess(result) : apiCreated(result));
   } catch (error) {
     if (error instanceof OperationalError) {
