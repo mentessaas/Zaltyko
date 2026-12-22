@@ -20,6 +20,7 @@ const PATCHED_DEPENDENCIES = new Map([
   ["proxy-agent", "^8.0.1"],
   ["moment", "^2.31.0"],
   ["sharp", "^0.35.5"],
+  ["es-toolkit", "^1.53.1"],
 ]);
 
 const SAME_MAJOR_FLOORS = [

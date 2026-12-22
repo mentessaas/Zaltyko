@@ -31,6 +31,8 @@ overrides:
   source-map-js: ^1.2.2
   # MCP SDK OAuth credential routing (CVE-2026-104850)
   '@modelcontextprotocol/sdk': ^1.31.0
+  # es-toolkit compat/template code injection (GHSA-mc5p-3gj7-h877); via recharts
+  es-toolkit: ^1.53.1
   # brace-expansion: DoS via unbounded expansion (CVE-2026-14257 + bypasses)
   'brace-expansion@1': ^1.1.21
   'brace-expansion@2': ^2.1.4
