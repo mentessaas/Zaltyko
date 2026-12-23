@@ -7,6 +7,7 @@
  * - Otherwise one site at a time, as in the rest of the panel.
  * - A coach sees active gymnasts with an open group or class at the site,
  *   without birth date, family or money.
+ * - What a member may not see is left out of the answer, not sent as null.
  * - Family contacts need every site, because a tutor is shared by all of them
  *   (same rule as the contact editor). Money is for owner and admin only.
  */
@@ -123,3 +124,14 @@ export const displayName = (alias: SQL) =>
 /** Every name she can be found by. */
 export const searchableName = (alias: SQL) =>
   sql`concat_ws(' ', ${alias}.given_name, ${alias}.preferred_name, ${alias}.family_name)`;
+
+export type AttendanceStatus = "present" | "late" | "absent" | "excused";
+
+/**
+ * How a group is recognised: a colour (hex) and a cut. Read through the row's
+ * JSON because the columns are a candidate that no environment has yet; until
+ * then, and for a group with none chosen, both are null.
+ */
+export type Leotard = { color: string | null; cut: string | null };
+export const leotard = (alias: SQL) =>
+  sql`jsonb_build_object('color', to_jsonb(${alias})->>'color', 'cut', to_jsonb(${alias})->>'leotard_cut')`;

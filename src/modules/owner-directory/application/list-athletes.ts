@@ -3,7 +3,22 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
-import { directoryAccess, displayName, folded, inSites, matchesAll, searchableName, searchTerms, visibleAthlete } from "./access";
+import {
+  type AttendanceStatus,
+  directoryAccess,
+  displayName,
+  folded,
+  inSites,
+  type Leotard,
+  leotard,
+  matchesAll,
+  searchableName,
+  searchTerms,
+  visibleAthlete,
+} from "./access";
+
+/** Marks shown next to each gymnast. */
+const RECENT_MARKS = 8;
 
 export type AthleteListInput = {
   q?: string;
@@ -22,9 +37,17 @@ export type AthleteListItem = {
   /** Absent for a coach. */
   dateOfBirth?: string | null;
   isActive: boolean;
-  groups: Array<{ groupId: string; name: string; locationId: string; status: "pending" | "active" | "paused" }>;
+  groups: Array<{
+    groupId: string;
+    name: string;
+    locationId: string;
+    status: "pending" | "active" | "paused";
+    leotard: Leotard;
+  }>;
   /** Attendance lists she appears in. 0 means nobody can take her attendance. */
   classCount: number;
+  /** Her last eight marks, newest first. Empty when nobody has taken her attendance. */
+  recentAttendance: Array<{ startsAt: string; status: AttendanceStatus }>;
 };
 
 export type AthleteList = {
@@ -33,7 +56,7 @@ export type AthleteList = {
   page: number;
   pageSize: number;
   /** For the group filter. */
-  groups: Array<{ groupId: string; name: string; locationId: string; memberCount: number }>;
+  groups: Array<{ groupId: string; name: string; locationId: string; memberCount: number; leotard: Leotard }>;
 };
 
 const PERSON = sql.raw("person");
@@ -47,6 +70,22 @@ export async function listAthletes(scope: OwnerScope, input: AthleteListInput): 
     where member.organization_id = athlete.organization_id
       and member.athlete_id = athlete.id
       and member.status in ('pending', 'active', 'paused')`;
+  const terms = searchTerms(input.q ?? "");
+  // Also by the name of an adult of her family, for who may see families.
+  const byFamily = access.canSeeFamily && terms.length > 0
+    ? sql`or exists (
+        select 1 from zaltyko.family_members as relative
+        join zaltyko.family_guardians as link
+          on link.organization_id = relative.organization_id and link.family_id = relative.family_id and link.is_active
+        join zaltyko.guardians as guardian
+          on guardian.organization_id = link.organization_id and guardian.id = link.guardian_id and guardian.is_active
+        join zaltyko.people as adult
+          on adult.organization_id = guardian.organization_id and adult.id = guardian.person_id
+        where relative.organization_id = athlete.organization_id and relative.athlete_id = athlete.id
+          and (relative.ends_on is null or relative.ends_on >= current_date)
+          and ${matchesAll(searchableName(sql.raw("adult")), terms)}
+      )`
+    : sql``;
   const groupFilter =
     input.groupId === undefined
       ? sql``
@@ -70,7 +109,7 @@ export async function listAthletes(scope: OwnerScope, input: AthleteListInput): 
         where athlete.organization_id = ${org}
           and athlete.is_active = ${input.status === "active"}
           and ${visibleAthlete(access, true)}
-          and ${matchesAll(searchableName(PERSON), searchTerms(input.q ?? ""))}
+          and (${matchesAll(searchableName(PERSON), terms)} ${byFamily})
           ${groupFilter}
       ), page as (
         select * from matching
@@ -85,7 +124,8 @@ export async function listAthletes(scope: OwnerScope, input: AthleteListInput): 
             'groups', coalesce((
               select jsonb_agg(jsonb_build_object(
                 'groupId', academy_group.id, 'name', academy_group.name,
-                'locationId', academy_group.location_id, 'status', member.status
+                'locationId', academy_group.location_id, 'status', member.status,
+                'leotard', ${leotard(sql.raw("academy_group"))}
               ) order by academy_group.name, academy_group.id)
               from zaltyko.group_memberships as member
               join zaltyko.groups as academy_group
@@ -99,7 +139,20 @@ export async function listAthletes(scope: OwnerScope, input: AthleteListInput): 
               where enrollment.organization_id = page.organization_id and enrollment.athlete_id = page.id
                 and enrollment.status in ('active', 'trial')
                 and ${inSites(access, sql`enrollment.location_id`)}
-            )
+            ),
+            'recentAttendance', coalesce((
+              select jsonb_agg(jsonb_build_object('startsAt', mark.starts_at, 'status', mark.status) order by mark.starts_at desc)
+              from (
+                select session.starts_at, attendance.status
+                from zaltyko.attendance_records as attendance
+                join zaltyko.sessions as session
+                  on session.organization_id = attendance.organization_id and session.id = attendance.session_id
+                where attendance.organization_id = page.organization_id and attendance.athlete_id = page.id
+                  and ${inSites(access, sql`attendance.location_id`)}
+                order by session.starts_at desc
+                limit ${RECENT_MARKS}
+              ) as mark
+            ), '[]'::jsonb)
           ) ${access.isCoach ? sql`` : sql`|| jsonb_build_object('dateOfBirth', page.date_of_birth)`}
           order by page.sort_name, page.id)
           from page
@@ -113,7 +166,8 @@ export async function listAthletes(scope: OwnerScope, input: AthleteListInput): 
             on athlete.organization_id = member.organization_id and athlete.id = member.athlete_id and athlete.is_active
           where member.organization_id = academy_group.organization_id and member.group_id = academy_group.id
             and member.status in ('pending', 'active', 'paused')
-        ) as "memberCount"
+        ) as "memberCount",
+        ${leotard(sql.raw("academy_group"))} as leotard
       from zaltyko.groups as academy_group
       where academy_group.organization_id = ${org}
         and academy_group.status = 'active'

@@ -5,11 +5,19 @@ import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-sco
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { getAthleteSkills } from "@/modules/skill-levels/application/skill-level-service";
 
-import { directoryAccess, type DirectoryAccess, displayName, inSites, visibleAthlete } from "./access";
+import {
+  type AttendanceStatus,
+  directoryAccess,
+  type DirectoryAccess,
+  displayName,
+  inSites,
+  type Leotard,
+  leotard,
+  visibleAthlete,
+} from "./access";
 import { type PendingFees, pendingFeesByFamily } from "./pending-fees";
 
 const ATTENDANCE_DAYS = 90;
-type AttendanceStatus = "present" | "late" | "absent" | "excused";
 
 export type AthleteRecord = {
   athlete: {
@@ -28,6 +36,7 @@ export type AthleteRecord = {
     locationId: string;
     status: "pending" | "active" | "paused";
     startsOn: string;
+    leotard: Leotard;
   }>;
   classes: Array<{
     enrollmentId: string;
@@ -45,8 +54,8 @@ export type AthleteRecord = {
     counts: Record<AttendanceStatus, number>;
     recent: Array<{ sessionId: string; className: string; startsAt: string; status: AttendanceStatus }>;
   };
-  /** Null when the member may not see families. */
-  family: Array<{
+  /** Absent when the member may not see families. */
+  family?: Array<{
     familyId: string;
     guardians: Array<{
       guardianId: string;
@@ -56,9 +65,9 @@ export type AthleteRecord = {
       email: string | null;
       phone: string | null;
     }>;
-  }> | null;
-  /** What her families owe. Null when the member may not see money. */
-  fees: Pick<PendingFees, "items" | "totals"> | null;
+  }>;
+  /** What her families owe. Absent when the member may not see money. */
+  fees?: Pick<PendingFees, "items" | "totals">;
   /** Null while levels are not available. */
   levels: Array<{
     templateId: string;
@@ -165,7 +174,8 @@ export async function getAthleteRecord(
       coalesce((
         select jsonb_agg(jsonb_build_object(
           'membershipId', member.id, 'groupId', academy_group.id, 'name', academy_group.name,
-          'locationId', academy_group.location_id, 'status', member.status, 'startsOn', member.starts_on
+          'locationId', academy_group.location_id, 'status', member.status, 'startsOn', member.starts_on,
+          'leotard', ${leotard(sql.raw("academy_group"))}
         ) order by academy_group.name, academy_group.id)
         from zaltyko.group_memberships as member
         join zaltyko.groups as academy_group
@@ -240,8 +250,8 @@ export async function getAthleteRecord(
     groups,
     classes,
     attendance: { days: ATTENDANCE_DAYS, counts, recent: attendance.slice(0, 20) },
-    family,
-    fees: fees ? { items: fees.items, totals: fees.totals } : null,
+    ...(family ? { family } : {}),
+    ...(fees ? { fees: { items: fees.items, totals: fees.totals } } : {}),
     levels,
   };
 }

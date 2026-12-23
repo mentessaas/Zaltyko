@@ -16,6 +16,8 @@ export type PendingCharge = {
   dueAt: string;
   overdue: boolean;
   totalCents: number;
+  /** Already paid of this charge. */
+  paidCents: number;
   outstandingCents: number;
 };
 export type FamilyPendingFees = {
@@ -26,6 +28,9 @@ export type FamilyPendingFees = {
   currency: string;
   outstandingCents: number;
   overdueCents: number;
+  /** Already paid of the charges still open. */
+  paidCents: number;
+  /** Since when: the oldest due date still open. */
   oldestDueAt: string;
   charges: PendingCharge[];
 };
@@ -75,6 +80,7 @@ export async function pendingFeesByFamily(
       select family_id, currency,
              sum(outstanding_cents) as outstanding_cents,
              coalesce(sum(outstanding_cents) filter (where overdue), 0) as overdue_cents,
+             sum(amount_cents - outstanding_cents) as paid_cents,
              min(due_at) as oldest_due_at
       from open_charge group by family_id, currency
     ), page as (
@@ -95,6 +101,7 @@ export async function pendingFeesByFamily(
         select jsonb_agg(jsonb_build_object(
           'familyId', page.family_id, 'currency', page.currency,
           'outstandingCents', page.outstanding_cents, 'overdueCents', page.overdue_cents,
+          'paidCents', page.paid_cents,
           'oldestDueAt', page.oldest_due_at, 'payerName', detail.payer_name,
           'athleteNames', coalesce(to_jsonb(detail.athlete_names), '[]'::jsonb), 'charges', detail.charges
         ) order by page.overdue_cents > 0 desc, page.oldest_due_at, page.family_id, page.currency)
@@ -107,7 +114,8 @@ export async function pendingFeesByFamily(
               'chargeId', open_charge.id, 'invoiceReference', open_charge.reference, 'athleteName', athlete.name,
               'locationId', open_charge.location_id, 'servicePeriodStart', open_charge.service_period_start,
               'dueAt', open_charge.due_at, 'overdue', open_charge.overdue,
-              'totalCents', open_charge.amount_cents, 'outstandingCents', open_charge.outstanding_cents
+              'totalCents', open_charge.amount_cents, 'outstandingCents', open_charge.outstanding_cents,
+              'paidCents', open_charge.amount_cents - open_charge.outstanding_cents
             ) order by open_charge.due_at, open_charge.reference, open_charge.id) as charges
           from open_charge
           left join lateral (

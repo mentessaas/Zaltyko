@@ -191,8 +191,13 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
       isActive: true,
       dateOfBirth: "2016-03-15",
       classCount: 1,
-      groups: [{ groupId: mine.alevin, name: "Alevín", locationId: mine.north, status: "active" }],
+      groups: [
+        { groupId: mine.alevin, name: "Alevín", locationId: mine.north, status: "active", leotard: { color: null, cut: null } },
+      ],
+      recentAttendance: ["present", "late", "absent", "present"].map((status) => ({ status, startsAt: expect.any(String) })),
     });
+    // Nobody has taken Vera's attendance: an empty history, never a full one.
+    expect(body.items[2]).toMatchObject({ name: "Vera Sin Grupo", groups: [], classCount: 0, recentAttendance: [] });
     expect(body.groups.map((item: { name: string; memberCount: number }) => [item.name, item.memberCount])).toEqual([["Alevín", 2], ["Sur", 1]]);
   });
 
@@ -202,6 +207,9 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     expect(await listed({ q: "NUNEZ luc" })).toEqual(["Lucía Pérez Núñez"]);
     expect(await listed({ q: "alvarez" })).toEqual(["Nora Álvarez"]);
     expect(await listed({ q: "%" })).toEqual([]);
+    // By her family contact: both sisters of Marta.
+    expect(await listed({ q: "marta" })).toEqual(["Nora Álvarez", "Lucía Pérez Núñez"]);
+    expect(await listed({ q: "marta", groupId: mine.sur })).toEqual([]);
     expect(await listed({ groupId: mine.sur })).toEqual(["Olga Sur"]);
     expect(await listed({ groupId: "none" })).toEqual(["Vera Sin Grupo"]);
     expect(await listed({ groupId: other.alevin })).toEqual([]);
@@ -244,9 +252,11 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
       athleteNames: ["Lucía Pérez Núñez", "Nora Álvarez"],
       outstandingCents: 7000,
       overdueCents: 3000,
+      paidCents: 1500,
+      oldestDueAt: expect.stringContaining(addDays(mine.academy.today, -20)),
       charges: [
-        { invoiceReference: "MIA-001", athleteName: "Lucía Pérez Núñez", overdue: true, totalCents: 4500, outstandingCents: 3000 },
-        { invoiceReference: "MIA-002", athleteName: "Nora Álvarez", overdue: false, totalCents: 4000, outstandingCents: 4000 },
+        { invoiceReference: "MIA-001", athleteName: "Lucía Pérez Núñez", overdue: true, totalCents: 4500, paidCents: 1500, outstandingCents: 3000 },
+        { invoiceReference: "MIA-002", athleteName: "Nora Álvarez", overdue: false, totalCents: 4000, paidCents: 0, outstandingCents: 4000 },
       ],
     });
     const south = await data(await pendingFees(get(adminSouth, at())));
@@ -289,9 +299,18 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
       ...(await Promise.all(["perez", "marta", "600112233", "MIA-001", "lunes"].map((q) => search(get(coach, at({ q })))))),
     ];
     const bodies = await Promise.all(responses.map(data));
-    expect(JSON.stringify(bodies)).not.toMatch(/cents|amount|currency|fee"|invoice|payer|guardian|marta|example\.invalid|\+34|dateOfBirth|2016-03-15|MIA-00/iu);
+    const fields = new Set<string>();
+    JSON.stringify(bodies, (key, value) => (fields.add(key), value));
+    expect([...fields].filter((field) => /cents|amount|currency|fee|price|invoice|payer|guardian|family$|birth|email|phone/iu.test(field))).toEqual([]);
+    expect(JSON.stringify(bodies)).not.toMatch(/marta|example\.invalid|\+34|2016-03-15|MIA-00/iu);
+    // The same reading does find them in what the owner receives.
+    const owner = await data(await open(mine.academy.owner, mine.lucia));
+    expect(JSON.stringify(owner)).toMatch(/outstandingCents.*|marta/iu);
     expect(names(bodies[0])).toEqual(["Nora Álvarez", "Lucía Pérez Núñez"]);
-    expect(bodies[1]).toMatchObject({ family: null, fees: null, attendance: { counts: { present: 1 } } });
+    expect(bodies[1].attendance.counts.present).toBe(1);
+    expect(Object.keys(bodies[1]).sort()).toEqual(["athlete", "attendance", "classes", "groups", "levels"]);
+    // Looking for a parent does not reveal whose daughter she is.
+    expect(names(await data(await list(get(coach, at({ q: "marta" })))))).toEqual([]);
     expect((await pendingFees(get(coach, at()))).status).toBe(403);
   });
 
@@ -299,7 +318,8 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     const titles = async (actor: Actor) => (await data(await search(get(actor, at({ q: "olga" }))))).items.map((item: { title: string }) => item.title);
     // Direction keeps the record of who trained at the site, without what she does at the other one.
     expect((await open(coach, mine.olga)).status).toBe(404);
-    expect(await data(await open(manager, mine.olga))).toMatchObject({ groups: [], classes: [], family: null, fees: null });
+    expect(await data(await open(manager, mine.olga))).toMatchObject({ groups: [], classes: [] });
+    expect(names(await data(await list(get(manager, at({ q: "marta" })))))).toEqual([]);
     expect([await titles(coach), await titles(manager)]).toEqual([[], ["Olga Sur"]]);
     expect((await open(manager, mine.vera)).status).toBe(404);
     for (const actor of [coach, manager]) {
@@ -308,7 +328,7 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     }
     expect((await open(coach, mine.ada)).status).toBe(404);
     const seen = await data(await open(manager, mine.lucia));
-    expect([seen.family, seen.fees, "fee" in seen.classes[0]]).toEqual([null, null, false]);
+    expect(["family" in seen, "fees" in seen, "fee" in seen.classes[0]]).toEqual([false, false, false]);
     expect((await pendingFees(get(manager, at()))).status).toBe(403);
   });
 

@@ -5,7 +5,7 @@ Code: `src/modules/owner-directory/`, routes under `/api/v1/owner`.
 
 | Route | Returns | Who |
 |---|---|---|
-| `GET /athletes` | Gymnasts by surname, with their groups and how many attendance lists they are in, plus the groups for the filter. `q`, `groupId` (an id or `none`), `status=active\|archived`, `page`, `pageSize` (up to 100) | Team |
+| `GET /athletes` | Gymnasts by surname, with their groups, how many attendance lists they are in and their last eight marks, plus the groups for the filter. `q`, `groupId` (an id or `none`), `status=active\|archived`, `page`, `pageSize` (up to 100) | Team |
 | `GET /athletes/{id}/record` | Groups, classes, attendance of the last 90 days, family, fees and levels of one gymnast | Team |
 | `GET /billing/pending-fees` | What is owed, one entry per family and currency, overdue first, with each charge and the totals. `page`, `pageSize` | Owner, admin |
 | `GET /search?q=` | Up to six gymnasts, tutors, groups, classes and invoice numbers | Team |
@@ -36,4 +36,9 @@ All take `organizationId` and an optional `locationId`, and go through `resolveO
   registering a payment. Different currencies are never added together. A fee waiting for automatic collection is
   listed too; that collection is off in production.
 - `classCount: 0` marks a gymnast nobody can take attendance of.
-- `levels` is `null` while levels are off, and `family` or `fees` are `null` when the member may not see them.
+- `recentAttendance` is newest first and empty when nobody has taken her attendance. It is never filled in.
+- The list also finds a gymnast by the name of an adult of her family, for members who may see families.
+- Each family's fees carry `paidCents` (already paid of what is still open) and `oldestDueAt` (since when).
+- Each group carries its `leotard` (`color`, `cut`). Both are `null` until the columns exist and the director chooses.
+- What a member may not see is left out of the answer: a coach's record has no `family` and no `fees`. `levels` is `null`
+  while levels are off.
