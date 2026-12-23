@@ -11,7 +11,7 @@ source:
 
 - **Vuelta a casa:** quien vuelve a entrar como familia o entrenadora del modelo nuevo va a `/familia` o a su lista. Antes podía acabar en «Crea tu academia», porque el registro la marca como `owner`. El icono del móvil abre `/auth/redirect`, no la portada.
 - **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
-- **Correos:** uno rechazado con 401, 403, 429 o 5xx libera su clave y se puede reintentar; cada fallo llega al registro de errores.
+- **Correos:** uno rechazado con 401, 403 o 429 libera su clave y se reintenta hasta cinco veces; la limpieza de solicitudes a los seis meses también borra los rechazados; cada fallo llega al registro de errores.
 - **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
 - **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
 - Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.

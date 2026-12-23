@@ -13,6 +13,9 @@ import {
   type ClassReminderTiming,
 } from "@/lib/notifications/preferences";
 
+/** Times one message may be refused by the provider before it is given up. */
+const MAX_REJECTED_ATTEMPTS = 5;
+
 export interface SendEmailOptions {
   purpose?: "transactional" | "marketing";
   to: string;
@@ -183,10 +186,20 @@ export async function sendEmailWithLogging(options: SendEmailOptions): Promise<b
   } catch (error: unknown) {
     const providerError =
       error instanceof Error && error.message.startsWith("BREVO_API_ERROR:") ? error.message : null;
-    // A bad key or a provider outage sent nothing, so the same message may be
-    // tried again: the failed row gives its unique key back. Any other failure
-    // keeps it, because the message could have left or will never be accepted.
-    const retryable = /^BREVO_API_ERROR:(401|403|429|5\d\d)$/.test(providerError ?? "");
+    // A refused key or too many requests: nothing left, so the same message may
+    // be tried again and the failed row gives its unique key back. Any other
+    // failure keeps it: the message could have left (5xx, network) or will
+    // never be accepted (4xx).
+    let retryable = Boolean(dedupeKey) && /^BREVO_API_ERROR:(401|403|429)$/.test(providerError ?? "");
+    if (retryable) {
+      // A cron that runs every few minutes must not try all day.
+      const failures = await db
+        .select({ id: emailLogs.id })
+        .from(emailLogs)
+        .where(and(eq(emailLogs.status, "failed"), sql`${emailLogs.metadata} ->> 'dedupeKey' = ${dedupeKey}`))
+        .limit(MAX_REJECTED_ATTEMPTS - 1);
+      retryable = failures.length < MAX_REJECTED_ATTEMPTS - 1;
+    }
     logger.error("email.delivery_failed", undefined, {
       template: template ?? "transactional",
       code: providerError ?? "EMAIL_DELIVERY_FAILED",

@@ -80,7 +80,8 @@ El resumen se lanza cada hora pero solo sale el lunes de 08:00 a 11:59 en la sed
 
 - **«Dónde está cada club»**, en `/super-admin/uso`: gimnastas, listas, entrenadoras y familias de cada club, y el paso en el que está («Sin gimnastas», «Le falta la primera lista», «Pasa lista cada semana»…). Se lee de las tablas del propio club, sin rastreadores (`academy-journeys.ts`).
 - **Altas de ayer:** en el mismo disparo diario que las academias en riesgo, con la misma bandera y el mismo destinatario. Nombra los clubs nuevos y solo cuenta las cuentas que no crearon club. Sin altas, no hay correo (`signup-alert.ts`).
-- **Un correo que el proveedor rechaza por un problema nuestro o suyo** (401, 403, 429 o 5xx) se puede volver a enviar. Antes quedaba bloqueado para siempre por su clave única. Cada fallo llega a Sentry como `email.delivery_failed`, si Sentry está configurado en el entorno.
+  Si ese día falla el envío, esas altas no se repiten al siguiente: están en la vista.
+- **Un correo que el proveedor rechaza sin enviarlo** (401, 403 o 429) se puede volver a intentar, hasta cinco veces. Antes quedaba bloqueado para siempre por su clave única. Con un 5xx no se repite, porque pudo salir. Cada fallo llega a Sentry como `email.delivery_failed`, si Sentry está configurado en el entorno.
 
 ## Límites conocidos
 

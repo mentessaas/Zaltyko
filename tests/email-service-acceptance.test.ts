@@ -88,16 +88,22 @@ describe("shared email API acceptance", () => {
   it.each([new Error("BREVO_API_ERROR:503"), new Error("synthetic private error"), "synthetic failure"])("preserves real provider errors and sanitized failure storage", async (error) => {
     state.send.mockRejectedValue(error);
     await expect(sendEmailWithLogging(options)).rejects.toBe(error);
-    const rejected = error instanceof Error && error.message.startsWith("BREVO_API_ERROR:");
-    expect(state.updated).toEqual([{ status: "failed", errorMessage: rejected ? error.message : "EMAIL_DELIVERY_FAILED", ...(rejected ? { idempotencyKey: null } : {}) }]);
+    expect(state.updated).toEqual([{ status: "failed", errorMessage: error instanceof Error && error.message.startsWith("BREVO_API_ERROR:") ? error.message : "EMAIL_DELIVERY_FAILED" }]);
     expect(state.updated[0]).not.toHaveProperty("sentAt"); expect(state.send).toHaveBeenCalledTimes(1);
   });
   it.each([
-    [401, true], [403, true], [429, true], [500, true], [400, false], [404, false],
+    [401, true], [403, true], [429, true], [400, false], [500, false], [503, false],
   ])("a %i from the provider lets the same message be tried again: %s", async (code, retryable) => {
     state.send.mockRejectedValue(new Error(`BREVO_API_ERROR:${code}`));
     await expect(sendEmailWithLogging(options)).rejects.toThrow();
     expect("idempotencyKey" in state.updated[0]).toBe(retryable);
+  });
+  it("gives a message up after five refusals", async () => {
+    const queue = [[], [{ id: "1" }, { id: "2" }, { id: "3" }, { id: "4" }]];
+    state.select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => queue.shift() }) }) });
+    state.send.mockRejectedValue(new Error("BREVO_API_ERROR:401"));
+    await expect(sendEmailWithLogging(options)).rejects.toThrow();
+    expect(state.updated[0]).not.toHaveProperty("idempotencyKey");
   });
   it.each(["marketing", "preference", "suppression", "eligibility"])("preserves the %s gate before reservation or transport", async (gate) => {
     if (gate === "marketing") state.consent.mockResolvedValue(false);
