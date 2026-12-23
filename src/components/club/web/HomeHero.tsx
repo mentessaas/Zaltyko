@@ -11,13 +11,16 @@ import { webLook } from "./looks";
 import { webWidth } from "./WebFrame";
 import { StartButton } from "./WebPieces";
 
-/** Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. */
+/**
+ * Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. `stays` is
+ * what the element lasts (3.6, 2.4 and 3.8 s) and a moment standing: enough to read the words, and nobody waits.
+ */
 const TURNS = [
-  { picture: "pirueta-violeta", look: webLook("violeta", "wave") },
-  { picture: "rueda-mandarina", look: webLook("mandarina", "sun") },
-  { picture: "mortal-granate", look: webLook("granate", "gems") },
-  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v") },
-  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag") },
+  { picture: "pirueta-violeta", look: webLook("violeta", "wave"), stays: 4500 },
+  { picture: "rueda-mandarina", look: webLook("mandarina", "sun"), stays: 3900 },
+  { picture: "mortal-granate", look: webLook("granate", "gems"), stays: 4700 },
+  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v"), stays: 4500 },
+  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag"), stays: 4700 },
 ] as const;
 /**
  * What each turn says. The first is the heading of the page and never stops
@@ -36,8 +39,6 @@ const SAYS = [
   ["Sabes quién puede subir de nivel", "Cada nivel con sus elementos. Cuando los tiene todos, pasa y sale su diploma."],
 ] as const;
 const STILL = `/gimnasta/${TURNS[0].picture}-quieta.webp`;
-/** Each turn, standing at the end included: there is time to read what it says. */
-const STAYS = 7000;
 
 /**
  * A gymnast in the air and what this is. The still picture is there from the
@@ -96,7 +97,7 @@ export function HomeHero() {
       // Her clothes and the wall change with her, never before.
       setTurn({ at, src });
     };
-    const left = first ? 0 : shownAt.current + STAYS - performance.now();
+    const left = first ? 0 : shownAt.current + TURNS[turn.at]!.stays - performance.now();
     timer = window.setTimeout(show, Math.max(0, left));
     return () => {
       gone = true;
