@@ -88,6 +88,15 @@ describe("what each group pays", () => {
     ]);
   });
 
+  it("does not say that who left her classes with a fee has none", () => {
+    const members: MonthlyFeePreview["members"] = [
+      { athleteId: "a", athleteName: "Alma Vidal", classesWithoutFee: 0, change: "none", reason: "not_in_classes", currentAmountCents: 5400 },
+    ];
+    expect(feeEffects({ ...PREVIEW, members }).map(({ what, who }) => [what, plain(who)])).toEqual([
+      ["No cambia: no están en sus clases y siguen con la suya", "Alma Vidal (54 €)"],
+    ]);
+  });
+
   it("says when a mistyped fee is put right at once", () => {
     const members: MonthlyFeePreview["members"] = [
       { athleteId: "a", athleteName: "Alma Vidal", classesWithoutFee: 0, change: "corrected", from: "2026-12-01", currentAmountCents: 5400 },

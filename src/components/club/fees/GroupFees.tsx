@@ -185,8 +185,12 @@ export function feeEffects({
       return [alreadySet ? `${since}, porque ${monthName(alreadySet.from)} ya estaba cambiado` : since, name];
     }
     if (member.reason === "same_fee") return [`Sin cambios: ya pagan ${now}`, name];
-    if (member.reason === "not_in_classes") return ["Sin cuota todavía: no están en ninguna clase", name];
     const own = before(member.currentAmountCents);
+    // With a fee already, and out of the classes of the group: it has to be changed in her own record.
+    if (member.reason === "not_in_classes")
+      return own
+        ? ["No cambia: no están en sus clases y siguen con la suya", `${name} (${own})`]
+        : ["Sin cuota todavía: no están en ninguna clase", name];
     return ["No cambia: ya tienen otra cuota", own ? `${name} (${own})` : name];
   };
   const found = new Map<string, string[]>();
