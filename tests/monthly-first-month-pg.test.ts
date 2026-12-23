@@ -643,10 +643,6 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         const enrollment = await family.money.enroll(family.lucia, await family.academy.classTemplate("Gratis"), { from: "2026-10-20" });
         await close({ ...family, enrollment }, "2026-11-10");
       }],
-      ["the class she left closed inside the month", "CLASS_PERIOD_INCOMPLETE", async (family) => {
-        await close(family, "2026-11-10");
-        await db.execute(sql`update zaltyko.class_templates set effective_to = '2026-11-10' where id = ${family.monday}::uuid`);
-      }],
       ["her plan is archived", "PRICE_PLAN_NOT_AVAILABLE", async (family) => {
         await close(family, "2026-11-10");
         await db.execute(sql`update zaltyko.price_plans set is_active = false where id = ${family.plan}::uuid`);
@@ -672,6 +668,19 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         else expect(quoted.blockingReasons).toContain(expected);
       }
     });
+  });
+
+  it("a class the club closes inside the month is a change of class for everybody who joins another", async () => {
+    const { academy, money, payer, monday, tuesday, lucia, nora } = await paying("closed class");
+    await db.execute(sql`update zaltyko.class_templates set effective_to = '2026-11-10' where id = ${monday}::uuid`);
+    await db.execute(sql`
+      update zaltyko.enrollments set status = 'completed', ends_on = '2026-11-10'
+      where organization_id = ${academy.organizationId}::uuid and class_template_id = ${monday}::uuid
+    `);
+    for (const id of [lucia, nora]) await money.enroll(id, tuesday, { from: JOINED });
+    const quoted = await money.quote(payer.familyId, MONTH);
+    expect([quoted.canIssue, quoted.totalAmountCents, quoted.changedClass?.length]).toEqual([true, 9000, 2]);
+    expect((await money.issue(payer, MONTH)).invoice.totalAmountCents).toBe(9000);
   });
 
   it("an invoice sent before she joined does not include her, says so, and its retry still works", async () => {

@@ -47,8 +47,8 @@ or it waits: **«Sí, el nuevo»**.
    - **In doubt the family waits as before, with a reason:** last month's invoice does not have her or has another fee, or she paid
      at another site (`CLASS_CHANGE_FEE_UNCLEAR`, one reason for all, so who manages one site is not told about another); a longer
      gap (`CLASS_CHANGE_AFTER_GAP`); a pause from before the month (`CLASS_CHANGE_AFTER_PAUSE`); a fee that ends or changes inside
-     the month; or anything that would have stopped her usual invoice, such as an archived plan or a class that itself closes
-     inside the month.
+     the month; or anything that would have stopped her usual invoice, such as an archived plan. A class the club closes does not:
+     she changed class all the same.
    - **It is said before issuing:** the quote lists her in `changedClass`, with what she left, when, where she is now and the
      amount. It is part of the hash, the marker and the audit entry, as in decision 2.
    - A place that was only requested or on trial, or a class with no fee, is not paying: she counts as new.
@@ -61,6 +61,7 @@ or it waits: **«Sí, el nuevo»**.
 - A quote without new classes keeps its hash also with the flag on.
 - An invoice issued with the flag on can be retried with the same key and the flag off: the list comes from its marker.
 - A class that opens inside the month is treated as any new class: the enrollment starts with it.
+- A class the club closes is a change of class too: the one she left is quoted as if it had gone on, whatever day it ended.
 - The history says what she paid for: the line's covered enrollment is the class she left.
 - Who leaves and starts nothing else has no line, as before. Only a new class makes the month hers.
 - **The first month an academy invoices with Zaltyko, a change of class waits:** there is no invoice before to read. The same for a

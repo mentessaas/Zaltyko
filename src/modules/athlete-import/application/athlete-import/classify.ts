@@ -264,7 +264,7 @@ export function classifyImportRows(
       takenByGroup.set(group.groupId, (takenByGroup.get(group.groupId) ?? 0) + 1);
       for (const item of group.classes ?? []) {
         const startsOn = group.localDate > item.effectiveFrom ? group.localDate : item.effectiveFrom;
-        if (item.effectiveTo !== null && item.effectiveTo < startsOn) continue;
+        if (item.effectiveTo !== null && item.effectiveTo <= startsOn) continue;
         const taken = takenByClass.get(item.classTemplateId) ?? 0;
         // A full class does not stop the gymnast: she joins the group and the
         // group's own proposal offers the class again when there is a place.

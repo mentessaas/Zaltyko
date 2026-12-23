@@ -818,13 +818,15 @@ async function assertEffectiveDate(
   return localDate;
 }
 
+/** Pass `outerTx` to run the same command inside a caller-owned transaction. */
 export async function transitionGroupMembership(
-  command: TransitionGroupMembershipCommand
+  command: TransitionGroupMembershipCommand,
+  outerTx?: TransactionClient
 ): Promise<GroupMembership> {
   const input = transitionMembershipSchema.parse(command);
   const eventName = `group.membership_${input.toStatus}`;
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, input.organizationId, input.idempotencyKey);
     await tx.execute(sql`
       select id
@@ -970,5 +972,6 @@ export async function transitionGroupMembership(
     });
 
     return updated;
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }

@@ -6,7 +6,7 @@
  * - Joining and enrolling is one transaction. If one class has no free place
  *   nothing is written and the error names the class.
  * - Only an active membership enrolls. A class that has not started yet
- *   enrolls from its first day; an ended class is ignored; a class where she
+ *   enrolls from its first day; one that has ended or ends that day is ignored; a class where she
  *   already has an open enrollment is left alone.
  * - A retry with the same key returns the first result. It never enrolls in
  *   classes linked to the group after that.
@@ -29,6 +29,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { assignOwnerAthleteToFirstGroup } from "@/modules/athletes/application/owner-athlete-intake";
+import { assignPricesInBulk } from "@/modules/enrollments/application/enrollment-price-service";
 import { createEnrollmentInTransaction } from "@/modules/enrollments/application/enrollment-service";
 import {
   isGroupClassEnrollmentEnabled,
@@ -47,7 +48,7 @@ import {
   lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 
-import { assignImportedJoinFees, assignJoinFee, type ResolvedJoinFee, resolveJoinFees } from "./group-fee-service";
+import { assignJoinFee, type ResolvedJoinFee, resolveJoinFees } from "./group-fee-service";
 import { addGroupMembership, assertGroupAccess, createAthleteForGroup } from "./group-membership-service";
 
 const MEMBERSHIP_EVENT = "group.membership_added";
@@ -134,7 +135,7 @@ function assertEnabled(): void {
 }
 
 /** Fixed-length key derived from the command's, so it never exceeds the column checks. */
-function derivedKey(prefix: string, ...parts: string[]): string {
+export function derivedKey(prefix: string, ...parts: string[]): string {
   return `${prefix}:${createHash("sha256").update(JSON.stringify(parts)).digest("hex")}`;
 }
 
@@ -147,7 +148,7 @@ function parseRows<T>(schema: z.ZodType<T>, rows: unknown[]): T[] {
 }
 
 /** Active classes of the group's site, each saying whether it is linked to the group. */
-async function loadGroupClasses(
+export async function loadGroupClasses(
   tx: TransactionClient,
   input: { organizationId: string; groupId: string; locationId: string; linkedOnly: boolean }
 ): Promise<GroupClass[]> {
@@ -245,16 +246,21 @@ async function enroll(
 
 type Joined = { membershipId: string; athleteId: string; startsOn: string; status: string };
 
-async function joinAndEnroll<T>(
+/**
+ * One way of joining a group, and then its classes with their fee, in one
+ * transaction. `join` runs first and again on a replay.
+ */
+export async function joinAndEnroll<T>(
   command: { organizationId: string; groupId: string; idempotencyKey: string; actor: OperationalActor },
   join: (tx: TransactionClient) => Promise<T>,
-  describe: (result: T) => Joined
+  describe: (result: T) => Joined,
+  outerTx?: TransactionClient
 ): Promise<{ result: T; enrollments: GroupClassEnrollment[]; fee: JoinFee | null }> {
   assertEnabled();
   const { organizationId, groupId, idempotencyKey, actor } = command;
   const receiptKey = derivedKey("group-classes", idempotencyKey);
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, organizationId, idempotencyKey);
     // The three join commands leave this event under the caller's key.
     const isReplay = Boolean(
@@ -287,7 +293,7 @@ async function joinAndEnroll<T>(
       }))
       .filter(
         ({ classTemplate, startsOn }) =>
-          (classTemplate.effectiveTo === null || classTemplate.effectiveTo >= startsOn) &&
+          (classTemplate.effectiveTo === null || classTemplate.effectiveTo > startsOn) &&
           !enrolled.has(classTemplate.classTemplateId)
       );
     const resolved = (
@@ -328,7 +334,8 @@ async function joinAndEnroll<T>(
       });
     }
     return { result, enrollments, fee };
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
 
 /** `addGroupMembership`, plus the group's classes, in one transaction. */
@@ -510,7 +517,7 @@ async function loadProposal(
     where membership.organization_id = ${input.organizationId}::uuid
       and membership.group_id = ${input.groupId}::uuid
       and membership.status = 'active'
-      and (class.effective_to is null or class.effective_to >= start.starts_on)
+      and (class.effective_to is null or class.effective_to > start.starts_on)
       ${
         input.athleteIds
           ? sql`and athlete.id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(input.athleteIds)}::jsonb))`
@@ -782,16 +789,25 @@ export async function insertImportedGroupClassEnrollments(
     from ${source}
   `);
   const feeOf = new Map(fees.map((fee) => [fee.athleteId, fee]));
-  await assignImportedJoinFees(tx, {
+  await assignPricesInBulk(tx, {
     organizationId: input.organizationId,
     actor: input.actor,
-    enrollments: input.enrollments.map((item) => ({
-      enrollmentId: item.id,
-      locationId: item.group.locationId,
-      startsOn: item.startsOn,
-      fee: feeOf.get(item.athleteId),
-      idempotencyKey: derivedKey("group-fee", input.commandKey, item.athleteId, item.classTemplateId),
-    })),
+    prices: input.enrollments.flatMap((item) => {
+      const fee = feeOf.get(item.athleteId);
+      // Who the import creates pays nothing yet: her group's fee is the only one she can have.
+      if (fee?.source !== "group") return [];
+      return [
+        {
+          enrollmentId: item.id,
+          locationId: item.group.locationId,
+          startsOn: item.startsOn,
+          pricePlanId: fee.pricePlanId,
+          amountCents: fee.amountCents,
+          currency: fee.currency,
+          idempotencyKey: derivedKey("group-fee", input.commandKey, item.athleteId, item.classTemplateId),
+        },
+      ];
+    }),
   });
   return fees;
 }
