@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
+
+- Séptima entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin cambios de funcionamiento.
+- Entrar, crear cuenta, recuperar la contraseña y todas las invitaciones comparten un marco nuevo (`EntryShell`); los formularios son los mismos. El superadmin estrena marco, siempre de noche, con sus quince apartados en cuatro grupos.
+- Las pantallas aún sin rehacer toman la letra, los colores y las formas nuevas con `club-old` (`club.css`).
+- Con el interruptor apagado solo cambia una cosa, y es una mejora de accesibilidad: en el superadmin, los filtros tienen nombre y cada tabla su título principal.
+- Detalle en `docs/producto/entrada-y-superadmin.md`.
+
 ## 2026-12-23 — Familias del rediseño (rama `feat/phase3-families`, sin fusionar)
 
 - Sexta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin permisos nuevos: quién ve qué lo siguen decidiendo las mismas consultas.

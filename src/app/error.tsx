@@ -1,5 +1,8 @@
 "use client";
 
+import { ClubRoot } from "@/components/club/ClubRoot";
+import { ClubTrouble } from "@/components/club/ClubTrouble";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 import { useReportedError } from "@/lib/use-reported-error";
 import { SystemStatusPage, systemPageUi } from "@/components/system/SystemStatusPage";
 
@@ -11,6 +14,15 @@ export default function Error({
   reset: () => void;
 }) {
   useReportedError(error);
+  if (useNewUi()) {
+    return (
+      <ClubRoot>
+        <ClubTrouble title="No hemos podido abrirla" home={{ href: "/", label: "Ir al inicio" }} onRetry={reset}>
+          Ha fallado algo por nuestra parte. Suele arreglarse al probar otra vez.
+        </ClubTrouble>
+      </ClubRoot>
+    );
+  }
 
   return (
     <SystemStatusPage
