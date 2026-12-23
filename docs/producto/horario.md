@@ -36,10 +36,10 @@ If 2 or 3 fails the class exists, the form says so and "Terminar" goes on from t
 
 "Cerrar la clase para siempre", inside "Todos los lunes" (`GET`/`POST /classes/{id}/close`, `CloseClass.tsx`). It needs
 `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` and, as every change, a club that is not read-only. It cannot be undone, so before the red button it says,
-in this order: whose fee of that month is not prepared yet and would be lost, or would wait because it does not include her other classes, with the
-way to prepare it first (that is the blue button); the lists nobody took and could not be taken later; how many gymnasts leave it and who is left with
-no class, and so with no fee from the next month; and the classes that disappear. A manager reads who loses the fee, but is sent to whoever
-prepares them: that screen is for the owner and administrators.
+in this order: whose fee of this month or of the month of the last day would be lost or stopped, with the way to prepare it first (that is the blue
+button); whose fee of next month would stop; the lists nobody took and could not be taken later; how many gymnasts leave it, who is left with no
+class and who has no fee from next month; and the classes that disappear. It is read from the family's invoices before and after (`invoices`,
+`fees/outlook.ts`), never worked out in the screen. A manager's answer has no money: she is told to speak first to whoever prepares the fees.
 
 - The last day is today or a past one. Another day is another question to the server, and its refusals are shown as they come.
 - Families are not told, and the screen says so.

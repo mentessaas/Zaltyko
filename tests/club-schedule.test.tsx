@@ -10,6 +10,7 @@ import { ClubSchedule, type ClubScheduleProps } from "@/components/club/schedule
 import { endAfter, everyWeekday, hoursOf, lengthOf, placeDay, weekSpan, weekTitle, whoGives } from "@/components/club/schedule/week";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { resolveLeotards } from "@/lib/club-ui/design";
+import type { InvoiceOutlook } from "@/modules/billing/domain/invoice-outlook";
 import type { WeekClass, WeekGroup } from "@/modules/scheduling/application/club-week";
 
 const looks = resolveLeotards([{ id: "base" }, { id: "mini" }]);
@@ -339,19 +340,23 @@ describe("changing a class", () => {
 });
 
 describe("closing a class for good", () => {
+  type State = InvoiceOutlook["state"];
+  /** Her family's invoices of these months, before and after. */
+  const invoices = (...months: Array<[month: string, before: State, after: State]>) =>
+    months.map(([month, before, after]) => ({ month, before: { state: before, amountCents: null }, after: { state: after, amountCents: null } }));
   const CLOSING = {
-    classTemplateId: "t-fri", className: "Base tarde", lastDay: "2027-01-13", month: "2027-01", sessionsRemoved: 9, listsNotTaken: ["2027-01-11T16:00:00Z", "2027-01-12T16:00:00Z"],
+    classTemplateId: "t-fri", className: "Base tarde", lastDay: "2027-01-13", sessionsRemoved: 9, listsNotTaken: ["2027-01-11T16:00:00Z", "2027-01-12T16:00:00Z"],
     gymnasts: [
-      { athleteId: "alma", athleteName: "Alma Vidal", leftWithoutClass: true, invoice: "drops_out" },
-      { athleteId: "noa", athleteName: "Noa Campos", leftWithoutClass: false, invoice: "unaffected" },
-      { athleteId: "vera", athleteName: "Vera Molina", leftWithoutClass: false, invoice: "waits" },
-      { athleteId: "eva", athleteName: "Eva Mas", leftWithoutClass: false, invoice: "issued" },
+      { athleteId: "alma", athleteName: "Alma Vidal", leftWithoutClass: true, invoices: invoices(["2027-01", "goes_out", "not_on_it"], ["2027-02", "goes_out", "not_on_it"]) },
+      { athleteId: "noa", athleteName: "Noa Campos", leftWithoutClass: false, invoices: invoices(["2027-01", "goes_out", "goes_out"], ["2027-02", "goes_out", "goes_out"]) },
+      { athleteId: "vera", athleteName: "Vera Molina", leftWithoutClass: false, invoices: invoices(["2027-01", "goes_out", "waits"], ["2027-02", "goes_out", "waits"]) },
+      { athleteId: "eva", athleteName: "Eva Mas", leftWithoutClass: false, invoices: invoices(["2027-01", "issued", "issued"], ["2027-02", "waits", "waits"]) },
     ],
   };
   const END = { name: "Cerrar la clase para siempre" };
   const YES = { name: "Sí, cerrar la clase" };
   const change = async (extra: Partial<ClubScheduleProps> = {}) => {
-    render(<ClubSchedule {...props({ canEnd: true, seesMoney: true, choices: { groups: GROUPS, coaches: null }, ...extra })} />);
+    render(<ClubSchedule {...props({ canEnd: true, choices: { groups: GROUPS, coaches: null }, ...extra })} />);
     await user.click(screen.getAllByRole("button", { name: /viernes 15 de enero/ })[0]!);
     await user.click(screen.getByRole("button", { name: "Cambiar la clase" }));
   };
@@ -367,9 +372,13 @@ describe("closing a class for good", () => {
     await open();
     expect(document.activeElement?.textContent).toBe("¿Cerrar la clase Base 3 para siempre?");
     expect(await loss("1 gimnasta se queda sin cuota de enero")).toContain("Alma Vidal. Todavía no está preparada.");
-    expect(await loss("La cuota de enero de 1 gimnasta se queda parada")).toContain("Vera Molina. La que paga no incluye sus otras clases");
+    expect(await loss("La cuota de enero de 1 gimnasta se queda parada")).toContain("Vera Molina. No saldrá, ni la de su familia, hasta que revises su cuota.");
     expect(await loss("Quedan 2 listas sin pasar")).toContain("Las del 11 de enero y 12 de enero");
-    expect(await loss("Sin ninguna clase desde entonces:")).toContain("Alma Vidal. Desde febrero no tendrá cuota hasta que entre en otra.");
+    expect(await loss("Sin ninguna clase desde entonces:")).toContain("Alma Vidal.");
+    expect(await loss("Sin cuota desde febrero, hasta que entren en otra clase:")).toMatch(/: Alma Vidal\.$/);
+    // Next month cannot be prepared yet: it is only said. Eva already waited, so closing takes nothing from her.
+    expect(await loss("La cuota de febrero de 1 gimnasta se queda parada")).toContain("Vera Molina.");
+    expect(screen.getAllByRole("link", { name: /^Preparar/ })).toHaveLength(1);
     expect(screen.getByText("Las cuotas de enero que ya están preparadas no cambian.")).toBeTruthy();
     // The month is the one of the last day, not today's.
     expect(screen.getByRole("link", { name: "Preparar las cuotas de enero" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l&servicePeriod=2027-01");
@@ -382,11 +391,20 @@ describe("closing a class for good", () => {
   });
 
   it("sends who does not see the money to who prepares it", async () => {
-    answers = [[/close/, () => CLOSING]];
-    await open({ seesMoney: false });
+    answers = [[/close/, () => ({ ...CLOSING, gymnasts: CLOSING.gymnasts.map((girl) => ({ ...girl, invoices: undefined })) })]];
+    await open();
     expect(await screen.findByText("Antes de cerrarla, avisa a quien prepara las cuotas del club.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Preparar/ })).toBeNull();
-    expect(screen.queryByText(/no tendrá cuota/)).toBeNull();
+    expect(screen.queryByText(/[Ss]in cuota|parada|preparadas/)).toBeNull();
+  });
+
+  it("prepares the month of the last day, even when it is not this one", async () => {
+    const [alma] = CLOSING.gymnasts;
+    const late = { ...alma, invoices: invoices(["2026-12", "goes_out", "not_on_it"], ["2027-01", "issued", "issued"], ["2027-02", "goes_out", "not_on_it"]) };
+    answers = [[/close/, () => ({ ...CLOSING, gymnasts: [late] })]];
+    await open();
+    expect(await loss("1 gimnasta se queda sin cuota de diciembre")).toContain("Alma Vidal");
+    expect(screen.getByRole("link", { name: "Preparar las cuotas de diciembre" }).getAttribute("href")).toContain("servicePeriod=2026-12");
   });
 
   it("cannot be closed on a day the server refuses, and says why", async () => {

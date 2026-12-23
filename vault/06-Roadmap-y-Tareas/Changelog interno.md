@@ -13,7 +13,7 @@ source:
 - **Cobros → «Cuánto paga cada grupo»:** se escribe un importe, se ve a quién le cambia y desde qué mes, y solo entonces se puede guardar. Hoy lo vuelve a ofrecer como siguiente paso.
 - **Ficha → «Cambiar de grupo»:** en un paso, diciendo antes qué listas deja, en cuáles entra y qué pagará.
 - **Horario → «Cerrar la clase»:** avisa antes de quién se queda sin la cuota del mes, qué listas faltan y quién se queda sin clase.
-- Los servicios y las rutas van en `feat/phase1-director-steps`; aquí solo están sus contratos, copiados. **Sin ellos estas tres pantallas no guardan nada.**
+- Los servicios y las rutas van en `mentessaas/Zaltyko#468`; aquí solo están sus contratos, copiados tal cual. **Sin ella estas tres pantallas no guardan nada: tiene que entrar antes.**
 - Detalle en `docs/producto/{cobros,gimnastas,horario}.md`.
 
 ## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)

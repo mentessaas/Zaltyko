@@ -172,8 +172,12 @@ export function feeEffects({
   const say = (member: MonthlyFeeMember): [what: string, name: string] => {
     const name = member.athleteName;
     if (member.change === "starts") return [`${now} desde ${monthName(firstMonth(member.from))}`, name];
-    if (member.change === "changes")
-      return [`De ${before(member.currentAmountCents)} a ${now} desde ${monthName(firstMonth(member.from))}`, name];
+    if (member.change === "changes") {
+      const { alreadySet, from } = member;
+      const since = `De ${before(alreadySet?.amountCents ?? member.currentAmountCents)} a ${now} desde ${monthName(firstMonth(from))}`;
+      // An earlier change that has not started yet comes first.
+      return [alreadySet ? `${since}, porque ${monthName(alreadySet.from)} ya estaba cambiado` : since, name];
+    }
     if (member.reason === "same_fee") return [`Sin cambios: ya pagan ${now}`, name];
     if (member.reason === "not_in_classes") return ["Sin cuota todavía: no están en ninguna clase", name];
     const own = before(member.currentAmountCents);
@@ -181,6 +185,8 @@ export function feeEffects({
   };
   const found = new Map<string, string[]>();
   for (const [what, name] of members.map(say)) found.set(what, [...(found.get(what) ?? []), name]);
+  const held = members.filter(({ classesWithoutFee }) => classesWithoutFee > 0).map(({ athleteName }) => athleteName);
+  if (held.length) found.set("Su cuota no saldrá todavía: tienen otra clase sin cuota", held);
   return [...found].map(([what, names]) => ({ what, count: names.length, who: joinNames(names) }));
 }
 

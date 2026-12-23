@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
@@ -9,6 +10,8 @@ import type { AthleteRecord } from "@/modules/owner-directory/application/athlet
 import type { AthleteList } from "@/modules/owner-directory/application/list-athletes";
 
 import { ClubButton } from "../controls";
+import { monthName } from "../fees/amounts";
+import { invoiceLoss } from "../fees/outlook";
 import { feeText, joinNames, longDay } from "./facts";
 import { GroupPicker } from "./GroupPicker";
 
@@ -75,7 +78,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
     }
   }
 
-  async function move({ toGroupId, fromGroupId }: GroupMovePreview) {
+  async function move({ toGroupId, fromGroupId, currentAmountCents }: GroupMovePreview) {
     if (busy) return;
     setBusy(true);
     onBusy(true);
@@ -91,7 +94,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
         [
           `${givenName} ya está en ${group}.`,
           done.leftWithoutClass ? "Ese grupo todavía no tiene clases." : "",
-          record.fees && done.fee ? feeText(done.fee, group, done.feeFrom) : "",
+          done.fee ? feeText(done.fee, group, done.feeFrom, currentAmountCents) : "",
         ]
           .filter(Boolean)
           .join(" ")
@@ -151,7 +154,8 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
             preview={preview}
             group={nameOf(preview.toGroupId)}
             name={givenName}
-            money={Boolean(record.fees)}
+            organizationId={organizationId}
+            locationId={from?.locationId ?? ""}
           />
           {error ? <Alert>{error}</Alert> : null}
           <p className="flex flex-wrap gap-2">
@@ -212,12 +216,14 @@ function MoveFacts({
   preview,
   group,
   name,
-  money,
+  organizationId,
+  locationId,
 }: {
   preview: GroupMovePreview;
   group: string;
   name: string;
-  money: boolean;
+  organizationId: string;
+  locationId: string;
 }) {
   const { leaves, keeps, joins, movesOn, fee, feeFrom, canMove, groupFull, leftWithoutClass } = preview;
   if (!canMove) {
@@ -250,10 +256,43 @@ function MoveFacts({
       ))}
       {leftWithoutClass ? (
         <li className="font-semibold">
-          {group} todavía no tiene clases: {name} no estará en ninguna lista{money ? " ni tendrá cuota" : ""}.
+          {group} todavía no tiene clases: {name} no estará en ninguna lista
+          {fee !== undefined ? " ni tendrá cuota" : ""}.
         </li>
       ) : null}
-      {money && fee ? <li className="font-semibold">{feeText(fee, group, feeFrom)}</li> : null}
+      {fee ? <li className="font-semibold">{feeText(fee, group, feeFrom, preview.currentAmountCents)}</li> : null}
+      {(preview.invoices ?? []).map((one) => {
+        const name = monthName(`${one.month}-01`);
+        const loss = invoiceLoss(one);
+        const isNow = one.month === movesOn.slice(0, 7);
+        if (loss)
+          return (
+            <li key={one.month}>
+              <b className="block font-semibold text-club-due">
+                {loss === "lost" ? `Se queda sin cuota de ${name}` : `Su cuota de ${name} se queda parada`}
+              </b>
+              {isNow
+                ? "Prepárala antes de cambiarla de grupo y no se pierde."
+                : loss === "stuck"
+                  ? "No saldrá, ni la de su familia, hasta que revises su cuota."
+                  : ""}
+              {isNow ? (
+                <ClubButton asChild tone="soft" className="mt-2 flex w-fit bg-club-bg">
+                  <Link
+                    href={`/owner/monthly-invoices?${new URLSearchParams({ organizationId, locationId, servicePeriod: one.month })}`}
+                  >
+                    Preparar las cuotas de {name}
+                  </Link>
+                </ClubButton>
+              ) : null}
+            </li>
+          );
+        if (!isNow) return null;
+        if (one.after.state === "issued") return <li key={one.month}>La de {name} ya está preparada y no cambia.</li>;
+        return one.after.state === "goes_out" && one.after.amountCents === one.before.amountCents ? (
+          <li key={one.month}>La de {name} sale como siempre.</li>
+        ) : null;
+      })}
     </ul>
   );
 }

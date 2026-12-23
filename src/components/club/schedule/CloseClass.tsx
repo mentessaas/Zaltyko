@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 
 import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club-ui/request";
 import type { ClassClosingPreview, ClassClosingResult } from "@/modules/scheduling/domain/class-closing";
@@ -10,6 +10,7 @@ import { localDateOf, todayIn } from "@/modules/scheduling/domain/calendar";
 
 import { ClubButton } from "../controls";
 import { monthName } from "../fees/amounts";
+import { invoiceLoss } from "../fees/outlook";
 import { fieldClass } from "./fields";
 import { dayAndMonth, listed } from "./week";
 
@@ -17,8 +18,7 @@ interface CloseClassProps {
   item: WeekClass;
   organizationId: string;
   now: Date;
-  /** Prepares the monthly fees. Who does not is told to speak to who does. */
-  seesMoney: boolean;
+
   onBack: () => void;
   /** Filled in while closing the dialog is not just closing. */
   onLeave: MutableRefObject<(() => void) | null>;
@@ -29,16 +29,7 @@ interface CloseClassProps {
 const refused = (cause: unknown) => cause instanceof ClubRequestError && cause.answered;
 
 /** Ends a class for good. What it takes with it is said before, above all who drops out of the invoice. */
-export function CloseClass({
-  item,
-  organizationId,
-  now,
-  seesMoney,
-  onBack,
-  onLeave,
-  onLeaveAndRead,
-  onClosed,
-}: CloseClassProps) {
+export function CloseClass({ item, organizationId, now, onBack, onLeave, onLeaveAndRead, onClosed }: CloseClassProps) {
   const today = todayIn(item.timezone, now);
   const [lastDay, setLastDay] = useState(today);
   const [seen, setSeen] = useState<{
@@ -146,7 +137,7 @@ export function CloseClass({
           ) : null}
         </div>
       ) : preview ? (
-        <Facts preview={preview} item={item} organizationId={organizationId} seesMoney={seesMoney} />
+        <Facts preview={preview} item={item} organizationId={organizationId} thisMonth={today.slice(0, 7)} />
       ) : lastDay ? (
         <p role="status" className="text-club-soft">
           Mirando a quién le cambia…
@@ -177,53 +168,68 @@ function Facts({
   preview,
   item,
   organizationId,
-  seesMoney,
+  thisMonth,
 }: {
   preview: ClassClosingPreview;
   item: WeekClass;
   organizationId: string;
-  seesMoney: boolean;
+  thisMonth: string;
 }) {
-  const { gymnasts, listsNotTaken, sessionsRemoved, month } = preview;
+  const { gymnasts, listsNotTaken, sessionsRemoved } = preview;
   const names = (who: typeof gymnasts) => listed(who.map(({ athleteName }) => athleteName));
   const alone = gymnasts.filter(({ leftWithoutClass }) => leftWithoutClass);
-  const unpaid = gymnasts.filter(({ invoice }) => invoice === "drops_out");
-  /** Still in other classes, but with a fee that does not include them. */
-  const waiting = gymnasts.filter(({ invoice }) => invoice === "waits");
   const days = [...new Set(listsNotTaken.map((startsAt) => localDateOf(startsAt, item.timezone)))].map(dayAndMonth);
-  const monthly = monthName(`${month}-01`);
-  const [year, number] = month.split("-").map(Number) as [number, number];
-  const next = monthName(new Date(Date.UTC(year, number, 1)).toISOString());
-  const query = new URLSearchParams({ organizationId, locationId: item.locationId, servicePeriod: month });
+  // The money is only in the answer of who sees it.
+  const months = (gymnasts.find(({ invoices }) => invoices)?.invoices ?? []).map(({ month }) => {
+    const whose = (what: ReturnType<typeof invoiceLoss>) =>
+      gymnasts.filter(({ invoices }) => invoices?.some((one) => one.month === month && invoiceLoss(one) === what));
+    return {
+      month,
+      name: monthName(`${month}-01`),
+      lost: whose("lost"),
+      stuck: whose("stuck"),
+      issued: gymnasts.some(({ invoices }) =>
+        invoices?.some((one) => one.month === month && one.after.state === "issued")
+      ),
+    };
+  });
+  /** Closing takes something away that can still be prepared before. */
+  const atRisk = months.filter(({ month, lost, stuck }) => month <= thisMonth && (lost.length || stuck.length));
+  const later = months.filter(({ month }) => month > thisMonth);
+  const stuck = ({ name, stuck: who }: (typeof months)[number]) =>
+    who.length ? (
+      <Loss title={`La cuota de ${name} de ${some(who.length)} se queda parada`}>
+        {names(who)}. No saldrá, ni la de su familia, hasta que revises su cuota.
+      </Loss>
+    ) : null;
   return (
     <div className="grid gap-4">
-      {unpaid.length || waiting.length ? (
-        <div className="grid justify-items-start gap-3 rounded-2xl bg-club-fill p-4">
-          {unpaid.length ? (
+      {atRisk.map((one) => (
+        <div key={one.month} className="grid justify-items-start gap-3 rounded-2xl bg-club-fill p-4">
+          {one.lost.length ? (
             <Loss
-              title={`${some(unpaid.length)} ${unpaid.length === 1 ? "se queda" : "se quedan"} sin cuota de ${monthly}`}
+              title={`${some(one.lost.length)} ${one.lost.length === 1 ? "se queda" : "se quedan"} sin cuota de ${one.name}`}
             >
-              {names(unpaid)}. Todavía no está preparada.
+              {names(one.lost)}. Todavía no está preparada.
             </Loss>
           ) : null}
-          {waiting.length ? (
-            <Loss title={`La cuota de ${monthly} de ${some(waiting.length)} se queda parada`}>
-              {names(waiting)}. La que {waiting.length === 1 ? "paga" : "pagan"} no incluye sus otras clases: no saldrá
-              hasta que le pongas otra{waiting.length === 1 ? "" : " a cada una"}.
-            </Loss>
-          ) : null}
-          {seesMoney ? (
-            <>
-              <p>Prepárala antes de cerrar la clase y no se pierde.</p>
-              <ClubButton asChild>
-                <Link href={`/owner/monthly-invoices?${query}`}>Preparar las cuotas de {monthly}</Link>
-              </ClubButton>
-            </>
-          ) : (
-            <p>Antes de cerrarla, avisa a quien prepara las cuotas del club.</p>
-          )}
+          {stuck(one)}
+          <p>Prepárala antes de cerrar la clase y no se pierde.</p>
+          <ClubButton asChild>
+            <Link
+              href={`/owner/monthly-invoices?${new URLSearchParams({ organizationId, locationId: item.locationId, servicePeriod: one.month })}`}
+            >
+              Preparar las cuotas de {one.name}
+            </Link>
+          </ClubButton>
         </div>
+      ))}
+      {gymnasts.length && !months.length ? (
+        <p className="rounded-2xl bg-club-fill p-4">Antes de cerrarla, avisa a quien prepara las cuotas del club.</p>
       ) : null}
+      {later.map((one) => (
+        <Fragment key={one.month}>{stuck(one)}</Fragment>
+      ))}
       {days.length ? (
         <Loss title={days.length === 1 ? "Queda una lista sin pasar" : `Quedan ${days.length} listas sin pasar`}>
           {days.length === 1 ? "La" : "Las"} del {listed(days)}. Después de cerrar la clase ya no se{" "}
@@ -239,14 +245,18 @@ function Facts({
         {alone.length ? (
           <li>
             <b className="font-semibold">Sin ninguna clase desde entonces:</b> {names(alone)}.
-            {seesMoney
-              ? ` Desde ${next} no ${alone.length === 1 ? "tendrá cuota hasta que entre" : "tendrán cuota hasta que entren"} en otra.`
-              : ""}
           </li>
         ) : null}
-        {seesMoney && gymnasts.some(({ invoice }) => invoice === "issued") ? (
-          <li>Las cuotas de {monthly} que ya están preparadas no cambian.</li>
-        ) : null}
+        {later.map(({ month, name, lost }) =>
+          lost.length ? (
+            <li key={month}>
+              <b className="font-semibold">Sin cuota desde {name}, hasta que entren en otra clase:</b> {names(lost)}.
+            </li>
+          ) : null
+        )}
+        {months.map(({ month, name, issued }) =>
+          issued ? <li key={month}>Las cuotas de {name} que ya están preparadas no cambian.</li> : null
+        )}
         {sessionsRemoved ? (
           <li>
             Se {sessionsRemoved === 1 ? "quita 1 clase" : `quitan ${sessionsRemoved} clases`} del horario. A las

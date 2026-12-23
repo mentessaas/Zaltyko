@@ -16,14 +16,20 @@ export const money = (cents: number, currency: string) =>
 
 const monthOnly = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" });
 
-/** The fee she has after joining a group, or what is left to do about it. `from` is the first month (YYYY-MM). */
-export function feeText(fee: JoinFee, group: string, from?: string | null): string {
+/**
+ * The fee she has after joining a group, or what is left to do about it. `from`
+ * is the first month (YYYY-MM) and `now` what she pays today, when it is known.
+ */
+export function feeText(fee: JoinFee, group: string, from?: string | null, now?: number | null): string {
   if (fee.source) {
     const amount = `${money(fee.amountCents, fee.currency)} al mes`;
+    const since = from ? ` desde ${monthOnly.format(new Date(`${from}-01T00:00:00Z`))}` : "";
     const paid =
-      fee.source === "hers"
+      fee.source === "hers" || now === fee.amountCents
         ? `Sigue pagando lo suyo, ${amount}.`
-        : `Pagará ${amount}${from ? ` desde ${monthOnly.format(new Date(`${from}-01T00:00:00Z`))}` : ""}.`;
+        : now
+          ? `Pasa de ${money(now, fee.currency)} a ${amount}${since}.`
+          : `Pagará ${amount}${since}.`;
     // Another class of hers without one holds back the invoice of the whole family.
     const others = fee.classesWithoutFee;
     if (!others) return paid;

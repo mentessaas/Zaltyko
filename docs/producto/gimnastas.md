@@ -27,7 +27,8 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
 - WhatsApp only appears when the phone has its country prefix: guessing one could write to a stranger.
 - **"Cambiar de grupo"** moves her from one group to another of the same site in one step (`GET`/`POST /groups/{id}/moves`): she leaves the
   classes of the old one, joins those of the new one and takes its fee. First it says which lists she leaves and joins and, only to who sees
-  money, what she will pay and from which month; nothing changes until "Pasar a…". Without a free place it says where and offers nothing. It
+  money, what she pays now, what she will and from which month, and whether this month's fee goes out as always, is lost or stops; nothing
+  changes until "Pasar a…". Without a free place it says where and offers nothing. It
   needs `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`: with it off a group does not carry its classes, and the button does not appear.
 - Joining or moving says the fee she gets or that it is missing and, always, if another class of hers has none: that one holds back the invoice of
   the whole family. Only to who sees money.

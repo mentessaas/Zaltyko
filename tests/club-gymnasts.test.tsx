@@ -357,11 +357,14 @@ describe("moving her to another group", () => {
   const MOVE = {
     athleteId: "noa", athleteName: "Noa Campos", fromGroupId: "base", toGroupId: "mini", movesOn: "2026-12-23",
     leaves: [{ classTemplateId: "t1", name: "Base tarde" }], keeps: [], joins: [{ classTemplateId: "t2", name: "Mini tarde", startsOn: "2026-12-23", full: false }],
-    leftWithoutClass: false, fee: { athleteId: "noa", source: "group", pricePlanId: "p", amountCents: 3500, currency: "EUR", classesWithoutFee: 0 }, feeFrom: "2027-01",
+    leftWithoutClass: false, fee: { athleteId: "noa", source: "group", pricePlanId: "p", amountCents: 3500, currency: "EUR", classesWithoutFee: 0 }, feeFrom: "2027-01", currentAmountCents: 4500,
+    invoices: [
+      { month: "2026-12", before: { state: "goes_out", amountCents: 4500 }, after: { state: "goes_out", amountCents: 4500 } },
+      { month: "2027-01", before: { state: "goes_out", amountCents: 4500 }, after: { state: "goes_out", amountCents: 3500 } },
+    ],
     canMove: true, groupFull: false,
   };
-  const paying: Partial<AthleteRecord> = { fees: { items: [], totals: [] } };
-  const open = async (extra: Partial<AthleteRecord> = paying, more: Partial<ClubGymnastsProps> = {}) => {
+  const open = async (extra: Partial<AthleteRecord> = {}, more: Partial<ClubGymnastsProps> = {}) => {
     answers.push([/record/, () => record(NOA, extra)], [/athletes\?/, () => list([NOA, VERA])]);
     render(<ClubGymnasts {...props({ scope: { ...props().scope, canMove: true }, ...more })} />);
     await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
@@ -376,21 +379,34 @@ describe("moving her to another group", () => {
     const summary = await screen.findByRole("region", { name: "De Base 3 a Mini" });
     expect(within(summary).getByText("Desde hoy ya no está en la lista de Base tarde.")).toBeTruthy();
     expect(within(summary).getByText("Desde hoy está en la lista de Mini tarde.")).toBeTruthy();
-    expect(within(summary).getByText(/^Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
+    expect(within(summary).getByText(/^Pasa de 45\s€ a 35\s€ al mes desde enero\.$/)).toBeTruthy();
+    expect(within(summary).getByText("La de diciembre sale como siempre.")).toBeTruthy();
     expect(asked.filter(({ init }) => init?.method === "POST")).toHaveLength(0);
     await user.dblClick(within(summary).getByRole("button", { name: "Pasar a Mini" }));
-    expect(await screen.findByText(/^Noa ya está en Mini\. Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
+    expect(await screen.findByText(/^Noa ya está en Mini\. Pasa de 45\s€ a 35\s€ al mes desde enero\.$/)).toBeTruthy();
     const posts = asked.filter(({ init }) => init?.method === "POST");
     expect(posts.map(({ url }) => url)).toEqual(["/api/v1/owner/groups/mini/moves"]);
     expect(JSON.parse(String(posts[0]!.init!.body))).toEqual({ organizationId: "org", athleteId: "noa", fromGroupId: "base" });
   });
 
   it("says nothing of money to who does not see it", async () => {
-    answers = [[/moves/, () => MOVE]];
-    await open({});
+    answers = [[/moves/, () => ({ ...MOVE, fee: undefined, feeFrom: undefined, currentAmountCents: undefined, invoices: undefined })]];
+    await open();
     await pick("Mini");
     const summary = await screen.findByRole("region", { name: "De Base 3 a Mini" });
     expect(summary.textContent).not.toMatch(/€|cuota/);
+  });
+
+  it("says what the move takes from this month, and how to save it first", async () => {
+    const lost = { month: "2026-12", before: { state: "goes_out", amountCents: 4500 }, after: { state: "not_on_it", amountCents: null } };
+    const stuck = { month: "2027-01", before: { state: "goes_out", amountCents: 4500 }, after: { state: "waits", amountCents: null } };
+    answers = [[/moves/, () => ({ ...MOVE, invoices: [lost, stuck] })]];
+    await open();
+    await pick("Mini");
+    expect((await screen.findByText("Se queda sin cuota de diciembre")).parentElement!.textContent).toContain("Prepárala antes");
+    expect(screen.getByRole("link", { name: "Preparar las cuotas de diciembre" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l&servicePeriod=2026-12");
+    expect(screen.getByText("Su cuota de enero se queda parada").parentElement!.textContent).toContain("hasta que revises su cuota");
+    expect(screen.queryByText(/sale como siempre/)).toBeNull();
   });
 
   it("does not offer to move her where there is no room", async () => {
@@ -460,6 +476,8 @@ describe("what is said of her fee", () => {
     expect(text(given, "Mini", "2027-01")).toBe("Sigue pagando lo suyo, 35 € al mes.");
     expect(text({ ...given, classesWithoutFee: 1 }, "Mini")).toBe("Sigue pagando lo suyo, 35 € al mes. Pero tiene otra clase sin cuota: hasta ponérsela, no saldrá la de su familia.");
     expect(text({ ...given, source: "group" }, "Mini", "2027-01")).toBe("Pagará 35 € al mes desde enero.");
+    expect(text({ ...given, source: "group" }, "Mini", "2027-01", 4500)).toBe("Pasa de 45 € a 35 € al mes desde enero.");
+    expect(text({ ...given, source: "group" }, "Mini", "2027-01", 3500)).toBe("Sigue pagando lo suyo, 35 € al mes.");
     expect(text({ athleteId: "noa", source: null, reason: "group_without_fee" }, "Mini")).toBe("Mini no tiene cuota puesta: falta ponerle la suya.");
     expect(text({ athleteId: "noa", source: null, reason: "different_fees" }, "Mini")).toBe("Su cuota no está clara: falta revisarla.");
   });

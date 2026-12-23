@@ -48,7 +48,7 @@ export async function ClubScheduleScreen({
         choices={choices}
         canCreate={!coach && isGroupClassEnrollmentEnabled()}
         canEnd={!coach && isGroupClassEnrollmentEnabled()}
-        seesMoney={scope.member.role === "owner" || scope.member.role === "admin"}
+
         tellsFamilies={tellsFamilies}
       />
     </ClubShell>

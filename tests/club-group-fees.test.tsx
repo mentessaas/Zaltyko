@@ -24,13 +24,13 @@ const props = (extra: Partial<GroupFeesProps> = {}): GroupFeesProps => ({
 const PREVIEW: MonthlyFeePreview = {
   groupId: "mini", amountCents: 4500, currency: "EUR", currentAmountCents: null,
   members: [
-    { athleteId: "a", athleteName: "Alma Vidal", change: "starts", from: "2026-12-01" },
-    { athleteId: "b", athleteName: "Bea León", change: "starts", from: "2026-12-01" },
-    { athleteId: "c", athleteName: "Carla Ruiz", change: "starts", from: "2026-12-10" },
-    { athleteId: "d", athleteName: "Dana Gil", change: "changes", from: "2027-01-01", currentAmountCents: 4000 },
-    { athleteId: "e", athleteName: "Eva Mas", change: "none", reason: "other_fee", currentAmountCents: 3000 },
-    { athleteId: "f", athleteName: "Fani Sol", change: "none", reason: "other_fee", currentAmountCents: null },
-    { athleteId: "g", athleteName: "Gala Rey", change: "none", reason: "not_in_classes", currentAmountCents: null },
+    { athleteId: "a", athleteName: "Alma Vidal", classesWithoutFee: 0, change: "starts", from: "2026-12-01" },
+    { athleteId: "b", athleteName: "Bea León", classesWithoutFee: 0, change: "starts", from: "2026-12-01" },
+    { athleteId: "c", athleteName: "Carla Ruiz", classesWithoutFee: 0, change: "starts", from: "2026-12-10" },
+    { athleteId: "d", athleteName: "Dana Gil", classesWithoutFee: 0, change: "changes", from: "2027-01-01", currentAmountCents: 4000, alreadySet: null },
+    { athleteId: "e", athleteName: "Eva Mas", classesWithoutFee: 0, change: "none", reason: "other_fee", currentAmountCents: 3000 },
+    { athleteId: "f", athleteName: "Fani Sol", classesWithoutFee: 0, change: "none", reason: "other_fee", currentAmountCents: null },
+    { athleteId: "g", athleteName: "Gala Rey", classesWithoutFee: 0, change: "none", reason: "not_in_classes", currentAmountCents: null },
   ],
 };
 
@@ -73,6 +73,18 @@ describe("what each group pays", () => {
       ["De 40 € a 45 € desde enero", 1, "Dana Gil"],
       ["No cambia: ya tienen otra cuota", 2, "Eva Mas (30 €) y Fani Sol"],
       ["Sin cuota todavía: no están en ninguna clase", 1, "Gala Rey"],
+    ]);
+  });
+
+  it("tells a change that was already set, and whose fee is held back by another class", () => {
+    const members: MonthlyFeePreview["members"] = [
+      { athleteId: "d", athleteName: "Dana Gil", classesWithoutFee: 0, change: "changes", from: "2027-02-01", currentAmountCents: 4000, alreadySet: { from: "2027-01-01", amountCents: 4200 } },
+      { athleteId: "a", athleteName: "Alma Vidal", classesWithoutFee: 1, change: "starts", from: "2026-12-01" },
+    ];
+    expect(feeEffects({ ...PREVIEW, members }).map(({ what, who }) => [plain(what), plain(who)])).toEqual([
+      ["De 42 € a 45 € desde febrero, porque enero ya estaba cambiado", "Dana Gil"],
+      ["45 € desde diciembre", "Alma Vidal"],
+      ["Su cuota no saldrá todavía: tienen otra clase sin cuota", "Alma Vidal"],
     ]);
   });
 

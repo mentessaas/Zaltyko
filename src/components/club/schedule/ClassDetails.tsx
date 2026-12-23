@@ -44,7 +44,6 @@ interface ClassDetailsProps {
   hasCoaches: boolean;
   /** Ending the class for good, with its places and its fees. */
   canEnd?: boolean;
-  seesMoney?: boolean;
   onClose: () => void;
   /** Filled in while closing is not just closing. */
   onLeave: MutableRefObject<(() => void) | null>;
@@ -150,7 +149,6 @@ function ChangeClass({
   tellsFamilies,
   hasCoaches,
   canEnd,
-  seesMoney = false,
   now,
   onLeave,
   onLeaveAndRead,
@@ -350,7 +348,6 @@ function ChangeClass({
         item={item}
         organizationId={organizationId}
         now={now}
-        seesMoney={seesMoney}
         onBack={() => {
           setEnding(false);
           requestAnimationFrame(() => first.current?.querySelector<HTMLElement>("button")?.focus());
