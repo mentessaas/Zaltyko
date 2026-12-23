@@ -151,7 +151,8 @@ describe("PWA security contracts", () => {
   it("never caches private navigation and returns only static offline content on network failure", async () => {
     const worker = workerHarness();
     const request = workerRequest(
-      "/owner?organizationId=synthetic",
+      // Hoy opens the list kept in the phone: service-worker-offline-shell.test.ts.
+      "/owner/payments?organizationId=synthetic",
       "GET",
       "navigate"
     );

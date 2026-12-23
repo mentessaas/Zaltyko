@@ -17,7 +17,8 @@ Code: `src/components/club/setup/`, `src/modules/owner-dashboard/application/clu
 A gymnast without a group can be given one there and then; a list needs at least one group, because the timetable is made by groups. What she wrote and
 will not be stored (a phone without the name of its owner, a year of birth alone) is listed before saving, and so are the lines left out, with why.
 
-Then "Tu club ya está en Zaltyko", with the first list there will be and the groups that still have no timetable. Fees, families and the team can wait.
+Then "Tu club ya está en Zaltyko", with the first list there will be and the groups that still have no timetable. Fees, families and the team can wait: Hoy offers them later, one at a
+time (`hoy-y-pasar-lista.md`).
 
 "Ahora no" goes to Hoy from any step. There is no progress to keep: until somebody has been in a class, Hoy offers the step that is missing, read from
 what the club has. Steps 2 and 3 are for the owner or the administration with every site.
@@ -39,6 +40,11 @@ what the club has. Steps 2 and 3 are for the owner or the administration with ev
 - **The timetable needs `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`** (`grupos-y-clases.md`). Without it the setup ends after step 2.
 - Storing the leotards shown in step 2 needs `mentessaas/Zaltyko#453` and its SQL. Without them the groups are created all the same and get a proposed one,
   which may not be the one she saw.
+
+## An account of the version before
+
+Somebody whose account belongs to an academy of the old version is not offered a new club: it would leave that data behind. She
+gets an email already written to the support and a way to sign out. The older page, with the switch off, has the same two buttons.
 
 ## Not here
 

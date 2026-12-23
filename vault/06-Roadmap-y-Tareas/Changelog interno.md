@@ -7,6 +7,25 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Cuota de cada grupo, cambio de grupo y cierre de una clase: pantallas (rama `feat/phase3-fees-and-moves`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` y `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagados en producción). La cuota de grupo necesita además la columna de `20261223130000_group_monthly_fee_candidate.sql`, sin aplicar en ningún entorno.
+- **Cobros → «Cuánto paga cada grupo»:** se escribe un importe, se ve a quién le cambia y desde qué mes, y solo entonces se puede guardar. Hoy lo vuelve a ofrecer como siguiente paso.
+- **Ficha → «Cambiar de grupo»:** en un paso, diciendo antes qué listas deja, en cuáles entra y qué pagará.
+- **Horario → «Cerrar la clase»:** avisa antes de quién se queda sin la cuota del mes, qué listas faltan y quién se queda sin clase.
+- Los servicios y las rutas van en `mentessaas/Zaltyko#468`; aquí solo están sus contratos, copiados tal cual. **Sin ella estas tres pantallas no guardan nada: tiene que entrar antes.**
+- Detalle en `docs/producto/{cobros,gimnastas,horario}.md`.
+
+## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.
+- **Hoy:** un solo siguiente paso (invitar a la entrenadora y, desde la segunda semana, a las familias), con «Ahora no» durante un mes. La lista se pasa aunque el club supere su plan (el servidor lo permite con `mentessaas/Zaltyko#465`).
+- **Después de la lista:** un toque en la gimnasta para marcar lo que ha conseguido, dar por superado un nivel o dejar una nota al equipo. También desde su ficha.
+- **Sin cobertura:** la pantalla nueva sobre la lista guardada en el móvil, con el maillot de cada grupo.
+- **Las pantallas aún sin rehacer** (grupos, inscripciones, solicitudes, clases, recibos, ajustes, plan, familias y equipo) toman la letra, los colores y las formas nuevas sin cambiar cómo funcionan.
+- **Ayuda** en el menú de la cuenta, para dirección, entrenadoras y familias, e invitación a poner Zaltyko en la pantalla del móvil.
+- **Demo pública** con las pantallas nuevas y un club de ejemplo donde se puede pasar lista. Detalle en `docs/demo-publica.md`.
+- **También con el interruptor apagado:** quien tiene una cuenta de la versión antigua ve un correo ya escrito y «Cerrar sesión» en `/owner/setup`, donde antes no había ningún botón; y sin cobertura, `/owner` y la app instalada abren la lista guardada en los móviles que ya han pasado lista. El aviso «Estamos comprobando los límites de tu plan» ya no ocupa sitio: al quitarse movía la página y se perdía el clic en «Vincular familia».
 ## 2026-12-23 — La importación también pone la cuota del grupo (rama `feat/phase1-import-fee`, sin fusionar)
 
 - Con `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado), quien se importa en un grupo con clases recibe la cuota de ese grupo, igual que al apuntarla a mano (ADR-0033). Sin cuota de grupo, o si no cubre alguna clase, se importa sin cuota y la respuesta dice por qué.

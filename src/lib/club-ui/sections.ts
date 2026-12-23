@@ -41,7 +41,7 @@ const SECTIONS: ReadonlyArray<{
       { path: "/owner/enrollments", label: "Inscripciones", site: true, allowed: management },
       { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },
     ],
-    also: ["/owner/skills", "/owner/familias"],
+    also: ["/owner/skills"],
   },
   {
     id: "horario",
@@ -58,7 +58,7 @@ const SECTIONS: ReadonlyArray<{
       { path: "/owner/payments", label: "Cobros", site: true, allowed: (can) => can.canManageFinancials },
       {
         path: "/owner/monthly-invoices",
-        label: "Recibos del mes",
+        label: "Cuotas del mes",
         site: true,
         allowed: (can) => can.canManageFinancials,
       },
@@ -68,7 +68,14 @@ const SECTIONS: ReadonlyArray<{
     id: "club",
     label: "Club",
     screens: [{ path: "/owner/club", label: "Club", allowed: management }],
-    also: ["/owner/subscription", "/owner/staff", "/owner/settings", "/owner/insights", "/owner/health-score"],
+    also: [
+      "/owner/subscription",
+      "/owner/staff",
+      "/owner/settings",
+      "/owner/familias",
+      "/owner/insights",
+      "/owner/health-score",
+    ],
   },
 ];
 

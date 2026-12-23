@@ -75,8 +75,6 @@ interface RollCallProps {
   saved?: boolean;
   /** Something the coach has to know: no connection, it could not be saved. */
   notice?: ReactNode;
-  /** The list can be read but not changed. */
-  locked?: boolean;
   /** Leaves a correction as it was. */
   onCancel?: () => void;
   /**
@@ -92,7 +90,7 @@ interface RollCallProps {
  * The rack of leotards. Everyone starts in; tap who is missing and save.
  * The marks belong to the parent and nothing is recorded by itself.
  */
-export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice, locked = false, onCancel, startsAt, unchanged = false }: RollCallProps) {
+export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice, onCancel, startsAt, unchanged = false }: RollCallProps) {
   // Only the leotard that comes back after a tap moves.
   const [tapped, setTapped] = useState<string | null>(null);
   const names = shortNames(gymnasts);
@@ -110,7 +108,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
         options={REASONS}
         value={markOf(id)}
         onChange={(mark) => onMark(id, mark)}
-        disabled={saving || locked}
+        disabled={saving}
       />
     </>
   );
@@ -129,7 +127,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
             <li key={id} className="min-w-0">
               <button
                 type="button"
-                disabled={saving || locked}
+                disabled={saving}
                 aria-label={`${name}: ${REASON_LABEL[mark].toLowerCase()}${trial ? ", de prueba" : ""}`}
                 onClick={() => {
                   setTapped(id);
@@ -217,7 +215,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
               if (!saving) onSave();
             }}
             aria-disabled={saving || undefined}
-            disabled={gymnasts.length === 0 || locked || unchanged}
+            disabled={gymnasts.length === 0 || unchanged}
             className="aria-disabled:opacity-55"
           >
             {saving ? "Guardando…" : startsAt ? "Guardar avisos" : saved ? "Guardar cambios" : "Guardar lista"}

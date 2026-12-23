@@ -57,6 +57,8 @@ export interface DemoFetchOptions {
   /** `fetch` original, para lo que la demo deja pasar. */
   baseFetch: typeof fetch;
   responders: readonly DemoApiResponder[];
+  /** Lo que se puede probar de verdad: se contesta como guardado y no sale del navegador. */
+  practice?: ReadonlyMap<string, unknown>;
   /** Se llama una vez por cada escritura rechazada. */
   onWriteBlocked?: () => void;
   /** Observador de cada petición, útil para las pruebas. */
@@ -88,7 +90,7 @@ function describe(input: RequestInfo | URL, init: RequestInit | undefined, origi
 }
 
 export function createDemoFetch(options: DemoFetchOptions): typeof fetch {
-  const { origin, baseFetch, responders, onWriteBlocked, onRequest } = options;
+  const { origin, baseFetch, responders, practice, onWriteBlocked, onRequest } = options;
   const report = (method: string, pathname: string, outcome: DemoRequestOutcome) =>
     onRequest?.({ method, pathname, outcome });
 
@@ -109,6 +111,14 @@ export function createDemoFetch(options: DemoFetchOptions): typeof fetch {
     if (method === "POST" && url.pathname === DEMO_ANALYTICS_PATH) {
       report(method, url.pathname, "analytics");
       return baseFetch(input, init);
+    }
+
+    if (method === "POST" && practice?.has(url.pathname)) {
+      report(method, url.pathname, "served");
+      return new Response(JSON.stringify(practice.get(url.pathname)), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     }
 
     if (!READ_METHODS.has(method)) {

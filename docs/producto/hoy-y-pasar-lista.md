@@ -21,7 +21,9 @@ every page keeps its own guard.
 | Cobros | Payments, invoices of the month | Owner and admin |
 | Club | Team, settings, plan | By permission |
 
-The screens that are not redrawn yet keep their look and hang from the new menu, one tap away inside their section.
+The screens that are not redrawn yet hang from the new menu, one tap away inside their section. They work as they did, and
+`club-panel` (`club.css`) paints them with the type, the colours and the shapes of the new ones, by day and at night: no
+capitals, no thick rules.
 
 ## Hoy
 
@@ -31,6 +33,13 @@ The screens that are not redrawn yet keep their look and hang from the new menu,
   "Esa clase ya no está disponible", the same as one that does not exist.
 - A class is called by its group when it has exactly one. Until a club joins its classes to groups, each class has its own leotard.
 - **Pendiente** has at most three lines: trial requests, the last missing list, families with a fee past its date. A coach has none.
+- **The next step.** A club that already takes its lists is offered one thing it has not set up yet, never a list of them:
+  inviting a coach, saying what each group pays (`cobros.md`) and, from the second week, inviting the families. It is read from what the club has (`club-next-step.ts`), only for
+  who sets it up (owner or administration with every site). The fees are missing on purpose: they are still set family by
+  family, in a screen that is not redrawn. They come here with the fee of each group (`mentessaas/Zaltyko#454`). "Ahora no" is
+  kept in the browser and lasts a month, and nothing else is offered in that visit.
+- **On the phone.** When there is no next step, `AddToPhone` offers to put Zaltyko on the home screen, with the same rules as
+  before (`src/lib/pwa/install-hint.ts`). It is part of the page: it never covers the bar that saves a list.
 - Coming back to a phone left open reads the day again, unless there are taps not saved yet.
 
 ## Taking the list
@@ -49,17 +58,41 @@ Everyone starts in. Tap who is missing, save. Nothing is recorded before saving.
 - Correcting sends only what changed.
 - A mark the server refuses for good is never shown as saved: the screen names the gymnast and keeps what the coach chose.
 - The list of another day stays on screen after saving it: its id goes to the address, so the next read brings it again.
-- With the plan in read-only, the list can be read and not changed.
+- A club over its plan always takes its lists. Everything else waits until it is put right.
 
-Notes, levels, session plan and who coaches are still in the previous screen: `?vista=detalle`, linked under the class, with
-"Volver a Hoy". It does not repeat the day.
+## After the list
+
+The saved list asks "¿Algo que apuntar?". One tap on a gymnast opens `ProgressDialog`: her level, element by element, and a note
+for the team. The same dialog opens from her record, in Gimnastas. There are no new routes: levels, level passes and notes go
+through the ones that existed, with their permissions.
+
+- An element is saved with the tap, one after another in the order they were made. If the server refuses it, it goes back. The
+  dialog does not close over taps without an answer.
+- Taking back an element returns it to what it was ("En ello", or nothing). One she had from another day asks first: its date is
+  what the family sees.
+- "Ya puede pasar de nivel" appears when all that counts for the level is there, and asks once: the family sees it.
+- A note not saved is never lost by closing: it asks. It is always for the team; the families' screens do not show notes.
+- Each part is shown only where its tables and switch are on. Not before the class, and not in a club over its plan.
+
+The plan of the class and marking a whole group at once are still in the previous screens, linked under the class.
+
+## With no signal
+
+`/pasar-lista-sin-conexion` paints this same screen (`OfflineClub`) over the list the phone kept. The service worker opens it
+from Hoy (`/owner`, `/owner/attendance`) and from the start of the installed app (`/auth/redirect`), only on phones that have
+taken a list before; a family sees the general page for no signal. It carries nobody's data and all it needs comes in the page.
+The kept list has the name, the leotard and the hours of each class (`club` in the snapshot), only with the redesign on.
+
+## The help
+
+"Ayuda" in the account menu, with short answers for the direction, a coach or a family (`help/answers.ts`), how to put Zaltyko
+on the home screen, and the email of the support. A test checks that every button it names exists on the screens.
 
 ## Before switching it on
 
-- Move to a new home: the first-steps checklist, the notice for clubs outside Spain and Mexico, the product tips and the charts.
-- The page for no signal (`/pasar-lista-sin-conexion`) keeps the old look, and `public/sw.js` only opens it from
-  `/owner/attendance`, not from `/owner`.
-- The invitation to add Zaltyko to the home screen is hidden with the redesign: it would cover the save bar.
+- In development, screens that travel apart (`*Lazy.tsx`, `next/dynamic`) warn that the ids of the leotards differ between the server and the browser.
+  Each drawing keeps its own pair, so nothing is seen, and it goes away when those files are removed with the switch.
+
+- Move to a new home: the notice for clubs outside Spain and Mexico, the product tips and the charts.
 - Search and the "+" button come with the gymnast list, where a result has a record to open.
-- `/demo` still shows the current panel.
 - A real director or coach has to take a list with it. Elvis chooses who.

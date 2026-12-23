@@ -218,8 +218,8 @@ export function OwnerTrialRequestsWorkspace({
 
       {data && !data.available ? (
         <p role="status" className={`${ownerTone.noticeWarning} mb-6`}>
-          <strong>Pendiente de activar.</strong> Las solicitudes en línea se activarán cuando se instale su
-          almacenamiento. Hasta entonces no se puede crear el enlace para familias.
+          <strong>Todavía no se puede usar.</strong> Estamos preparando el enlace para que las familias pidan una clase de
+          prueba. Mientras tanto, apunta tú a quien te escriba.
         </p>
       ) : null}
 
@@ -357,7 +357,7 @@ export function OwnerTrialRequestsWorkspace({
           </p>
           <p className={`${ownerUi.muted} mt-1 max-w-md`}>
             {view === "open"
-              ? "Cuando una familia use el enlace, su solicitud aparecerá aquí y en «Necesita tu atención»."
+              ? "Cuando una familia use el enlace, su solicitud aparecerá aquí y al entrar en Zaltyko."
               : "Las solicitudes pasadas a inscripción o descartadas se guardan aquí."}
           </p>
         </div>

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useOwnerPlanPolicy } from "./owner-plan-usage-store";
 import { ownerTone } from "./owner-ui";
 
-// Comprobando: polvo (información). Comprobación fallida: error recuperable en
-// señal. Solo lectura confirmada por el plan: aviso en ocre (no es un fallo).
-const CHECKING_CLASS = `mt-5 ${ownerTone.noticeNeutral}`;
+// Comprobando: solo para el lector de pantalla. Dura un momento y, a la vista,
+// al quitarse movía la página: se perdía el clic que se estaba dando debajo.
+// Comprobación fallida: error recuperable en señal. Solo lectura confirmada por
+// el plan: aviso en ocre (no es un fallo).
+const CHECKING_CLASS = "sr-only";
 const ERROR_CLASS = `mt-5 ${ownerTone.noticeError}`;
 const WARNING_CLASS = `mt-5 ${ownerTone.noticeWarning}`;
 
@@ -31,14 +33,7 @@ export function OwnerOperationalReadOnlyNotice({
         role="status"
         className={CHECKING_CLASS}
       >
-        Estamos comprobando los límites de tu plan. Los cambios nuevos esperan hasta confirmarlo. {" "}
-        <Link
-          className="font-bold underline underline-offset-2"
-          href={`/owner/subscription?organizationId=${encodeURIComponent(organizationId)}#regularizar`}
-        >
-          Consultar uso y plan
-        </Link>
-        .
+        Estamos comprobando los límites de tu plan. Los cambios nuevos esperan hasta confirmarlo.
       </p>
     );
   }

@@ -5,28 +5,33 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { clubRequest, commandKey, errorText, GYMNASTS_CHANGED } from "@/lib/club-ui/request";
+import type { JoinFee } from "@/modules/groups/domain/join-fee";
 import type { AthleteList } from "@/modules/owner-directory/application/list-athletes";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
+import { feeText } from "./facts";
 import { GroupPicker } from "./GroupPicker";
 
 export interface Joined {
   athleteId: string;
   /** Lists she is in from now on. Missing while joining a group does not enroll. */
   enrollments?: unknown[];
+  /** The fee of those classes. */
+  fee?: JoinFee | null;
 }
 
-/** What joining a group did, without promising a list she is not in. */
-export function joinedText(name: string, group: string, joined: Joined, isNew: boolean): string {
+/** What joining a group did, without promising a list she is not in. The fee is only for who sees money. */
+export function joinedText(name: string, group: string, joined: Joined, isNew: boolean, money = false): string {
   if (!joined.enrollments)
     return `${name} ya está en ${group}. Para que salga en la lista, falta apuntar su clase en Inscripciones.`;
   if (joined.enrollments.length === 0) {
     // Somebody who already trained may have been in those classes before.
     return `${name} ya está en ${group}. ${isNew ? "Ese grupo todavía no tiene clases." : "No ha hecho falta añadir más clases."}`;
   }
-  return `${name} ya está en ${group} y sale en sus listas.`;
+  const fee = money && joined.fee ? ` ${feeText(joined.fee, group)}` : "";
+  return `${name} ya está en ${group} y sale en sus listas.${fee}`;
 }
 
 interface AddGymnastProps {
@@ -34,12 +39,14 @@ interface AddGymnastProps {
   locationId?: string | null;
   /** Brings a whole list instead. Only for who may import. */
   importHref: string | null;
+  /** The fee she gets, or that it is missing, is said too. */
+  seesMoney?: boolean;
   /** With its words, inside an empty screen. */
   inWords?: boolean;
 }
 
 /** The "+" of the header: a name, a group, and she is in. */
-export function AddGymnast({ organizationId, locationId, importHref, inWords = false }: AddGymnastProps) {
+export function AddGymnast({ organizationId, locationId, importHref, seesMoney, inWords = false }: AddGymnastProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -65,6 +72,7 @@ export function AddGymnast({ organizationId, locationId, importHref, inWords = f
           organizationId={organizationId}
           locationId={locationId}
           importHref={importHref}
+          seesMoney={seesMoney}
           onClose={() => setOpen(false)}
         />
       </ClubDialog>
@@ -72,7 +80,13 @@ export function AddGymnast({ organizationId, locationId, importHref, inWords = f
   );
 }
 
-function AddForm({ organizationId, locationId, importHref, onClose }: AddGymnastProps & { onClose: () => void }) {
+function AddForm({
+  organizationId,
+  locationId,
+  importHref,
+  seesMoney,
+  onClose,
+}: AddGymnastProps & { onClose: () => void }) {
   const id = useId();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -160,7 +174,7 @@ function AddForm({ organizationId, locationId, importHref, onClose }: AddGymnast
         body,
       });
       key.current = null;
-      setDone({ text: joinedText(givenName, group.name, joined, true), athleteId: joined.athleteId });
+      setDone({ text: joinedText(givenName, group.name, joined, true, seesMoney), athleteId: joined.athleteId });
       window.dispatchEvent(new Event(GYMNASTS_CHANGED));
     } catch (cause) {
       setError(errorText(cause));

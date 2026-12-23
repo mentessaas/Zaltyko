@@ -18,6 +18,7 @@ import { ClubIcon } from "../ClubIcon";
 import { ClubButton, Segmented } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { clock } from "../today/day";
+import { CloseClass } from "./CloseClass";
 import { CoachPicker, DayPicker, fieldClass, HourFields, toggled } from "./fields";
 import { clashText } from "./clash";
 import {
@@ -41,6 +42,8 @@ interface ClassDetailsProps {
   /** One day can be changed, and its families are told. */
   tellsFamilies: boolean;
   hasCoaches: boolean;
+  /** Ending the class for good, with its places and its fees. */
+  canEnd?: boolean;
   onClose: () => void;
   /** Filled in while closing is not just closing. */
   onLeave: MutableRefObject<(() => void) | null>;
@@ -109,7 +112,9 @@ export function ClassDetails(props: ClassDetailsProps) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <p className="min-w-[150px] flex-1 text-lg">
               {item.gymnasts === 0
-                ? "Todavía no hay nadie en su lista."
+                ? started
+                  ? "No hay nadie en su lista."
+                  : "Todavía no hay nadie en su lista."
                 : missesList(item, now)
                   ? `${count}. Nadie ha pasado la lista.`
                   : `${count}.`}
@@ -145,6 +150,8 @@ function ChangeClass({
   organizationId,
   tellsFamilies,
   hasCoaches,
+  canEnd,
+  now,
   onLeave,
   onLeaveAndRead,
   onChanged,
@@ -166,6 +173,7 @@ function ChangeClass({
   const [staffError, setStaffError] = useState("");
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [asking, setAsking] = useState(false);
+  const [ending, setEnding] = useState(false);
   const question = useRef<HTMLHeadingElement>(null);
   const ask = (value: boolean) => {
     setError("");
@@ -215,6 +223,7 @@ function ChangeClass({
   const swaps = Boolean(staff) && !sameSet(coaches, known);
   const canMove = reach === "week" || tellsFamilies;
   useEffect(() => {
+    if (ending) return;
     onLeave.current = busy ? () => undefined : moved ? () => onChanged(moved.text) : error ? onLeaveAndRead : null;
     return () => void (onLeave.current = null);
   });
@@ -334,6 +343,23 @@ function ChangeClass({
       await changeSlot(null);
       return `${item.name} ya no entrena ${everyWeekday(before.isoWeekday)}.`;
     });
+
+  if (ending) {
+    return (
+      <CloseClass
+        item={item}
+        organizationId={organizationId}
+        now={now}
+        onBack={() => {
+          setEnding(false);
+          requestAnimationFrame(() => first.current?.querySelector<HTMLElement>("button")?.focus());
+        }}
+        onLeave={onLeave}
+        onLeaveAndRead={onLeaveAndRead}
+        onClosed={onChanged}
+      />
+    );
+  }
 
   if (asking) {
     return (
@@ -479,6 +505,11 @@ function ChangeClass({
       {moved ? null : (reach === "week" ? item.slots > 1 : tellsFamilies) ? (
         <ClubButton tone="soft" className="justify-self-start" onClick={() => ask(true)}>
           {reach === "week" ? `Quitar ${everyWeekday(before.isoWeekday)}` : "Cancelar este día"}
+        </ClubButton>
+      ) : null}
+      {canEnd && reach === "week" && !moved ? (
+        <ClubButton tone="soft" className="justify-self-start" onClick={() => setEnding(true)}>
+          Cerrar la clase para siempre
         </ClubButton>
       ) : null}
       <div className="sticky bottom-0 -mx-4 -mb-4 grid gap-3 bg-club-bg px-4 pb-4 pt-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">

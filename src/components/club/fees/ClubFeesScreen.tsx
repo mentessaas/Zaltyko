@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { logger } from "@/lib/logger";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getMonthFees, listPaidFees } from "@/modules/owner-directory/application/club-fees";
+import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
 import { listPendingFees } from "@/modules/owner-directory/application/pending-fees";
 import { getPaymentReminderOverview } from "@/modules/payment-reminders/application/service";
@@ -60,7 +61,7 @@ export async function ClubFeesScreen({
   const oneSite = !scope.canViewOrganizationAggregate;
   const list = { page: 1, groupId: filters.groupId };
   const pageSize = PAGE * filters.pages;
-  const [pending, paid, month, looks, groups, reminders] = await Promise.all([
+  const [pending, paid, month, looks, groups, reminders, groupFees] = await Promise.all([
     listPendingFees(scope, { ...list, pageSize: filters.paid ? 1 : pageSize }),
     listPaidFees(scope, { ...list, pageSize: filters.paid ? pageSize : 1 }),
     getMonthFees(scope),
@@ -70,6 +71,7 @@ export async function ClubFeesScreen({
       where organization_id = ${scope.organization.id}::uuid and status = 'active' order by lower(name), id limit 300
     `),
     readReminders(scope, userId),
+    canSetGroupFees(),
   ]);
   const sites = new Set(scope.selectedLocationId ? [scope.selectedLocationId] : scope.locations.map(({ id }) => id));
   const site = scope.locations.find(({ id }) => id === scope.selectedLocationId) ?? scope.locations[0];
@@ -95,6 +97,7 @@ export async function ClubFeesScreen({
           return look && sites.has(group.locationId) ? [{ groupId: group.id, name: group.name, look }] : [];
         })}
         reminders={reminders}
+        groupFees={groupFees}
         today={todayIn(timezone)}
         timezone={timezone}
       />

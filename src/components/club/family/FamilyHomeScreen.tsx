@@ -4,6 +4,7 @@ import { getFamilyHome } from "@/modules/family-portal/application/family-home";
 import type { FamilyPortalAccess } from "@/modules/family-portal/domain/family-portal-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
+import { AddToPhone } from "../AddToPhone";
 import { FamilyHome } from "./FamilyHome";
 import { FamilyShell } from "./FamilyShell";
 import { NoFamily } from "./NoFamily";
@@ -43,6 +44,7 @@ export async function FamilyHomeScreen({ user, access, athleteId }: FamilyHomeSc
   return (
     <FamilyShell active="home" title={home.overview.organizationName} email={user.email}>
       <FamilyHome home={home} now={now} />
+      <AddToPhone why="Ves cuándo entrena y qué cuota queda con un toque." />
     </FamilyShell>
   );
 }

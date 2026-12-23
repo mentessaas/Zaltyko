@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { OfflineAttendanceShell } from "@/components/attendance/OfflineAttendanceShell";
+import { OfflineClub } from "@/components/club/today/OfflineClub";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 
 export const metadata: Metadata = {
   title: "Pasar lista",
@@ -12,5 +14,5 @@ export const metadata: Metadata = {
  * El service worker la guarda para abrirla cuando no hay cobertura.
  */
 export default function OfflineAttendancePage() {
-  return <OfflineAttendanceShell />;
+  return isNewUiEnabled() ? <OfflineClub /> : <OfflineAttendanceShell />;
 }

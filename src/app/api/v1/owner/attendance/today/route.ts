@@ -10,7 +10,9 @@ import {
   rateLimit,
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getOwnerTodayAttendance } from "@/modules/attendance/application/owner-today-attendance";
+import { getClubDayLooks } from "@/modules/owner-dashboard/application/club-day";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -67,8 +69,13 @@ export async function GET(request: Request) {
     });
     if (!limit.success) return rateLimitExceededResponse(limit);
 
-    const data = await getOwnerTodayAttendance({ userId: user.id, scope });
-    return withPrivateNoStore(apiSuccess(data));
+    const [data, looks] = await Promise.all([
+      getOwnerTodayAttendance({ userId: user.id, scope }),
+      isNewUiEnabled() ? getClubDayLooks(scope) : null,
+    ]);
+    if (!looks) return withPrivateNoStore(apiSuccess(data));
+    const sessions = data.sessions.map((session) => ({ ...session, club: looks.get(session.id) }));
+    return withPrivateNoStore(apiSuccess({ ...data, sessions }));
   } catch (error) {
     if (error instanceof OperationalError) return operationalProblem(error);
     throw error;

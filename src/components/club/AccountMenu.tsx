@@ -1,25 +1,30 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
 import { useHydrated } from "@/lib/auth/use-hydrated";
 
 import { ClubIcon } from "./ClubIcon";
+import type { HelpFor } from "./help/answers";
+import { HelpDialog } from "./help/HelpDialog";
 
 interface AccountMenuProps {
   /** Whose session it is. */
   email?: string | null;
   /** A frame that has no day. */
   alwaysNight?: boolean;
+  /** Whose questions the help answers. Without it there is no help. */
+  help?: HelpFor;
   /** Signing out ends her sessions on every device. */
   everywhere?: boolean;
 }
 
-/** Day or night, and leaving. The same for the club and for a family. */
-export function AccountMenu({ email, alwaysNight = false, everywhere = false }: AccountMenuProps) {
+/** Help, day or night, and leaving. The same for the club and for a family. */
+export function AccountMenu({ email, alwaysNight = false, help, everywhere = false }: AccountMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
+  const [helping, setHelping] = useState(false);
   const hydrated = useHydrated();
   const { resolvedTheme, setTheme } = useTheme();
   const night = hydrated && resolvedTheme === "dark";
@@ -47,22 +52,52 @@ export function AccountMenu({ email, alwaysNight = false, everywhere = false }: 
   const row =
     "flex min-h-12 w-full items-center rounded-xl px-3.5 text-left font-semibold hover:bg-club-fill disabled:opacity-55";
   return (
-    <details ref={menu} className="relative shrink-0">
-      <summary
-        aria-label="Tu cuenta"
-        className="grid h-12 w-12 cursor-pointer list-none place-items-center rounded-full bg-club-fill hover:bg-club-fill-2 [&::-webkit-details-marker]:hidden"
-      >
-        <ClubIcon name="cuenta" />
-      </summary>
-      <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl bg-club-bg p-1.5 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2030]">
-        {email ? <p className="break-words px-3.5 py-2 text-[15px] text-club-soft">{email}</p> : null}
-        {alwaysNight ? null : (
-          <button type="button" disabled={!hydrated} onClick={() => setTheme(night ? "light" : "dark")} className={row}>
-            {night ? "Modo día" : "Modo noche"}
-          </button>
-        )}
-        <OwnerSignOutButton className={row} everywhere={everywhere} />
-      </div>
-    </details>
+    <>
+      <details ref={menu} className="relative shrink-0">
+        <summary
+          aria-label="Tu cuenta"
+          className="grid h-12 w-12 cursor-pointer list-none place-items-center rounded-full bg-club-fill hover:bg-club-fill-2 [&::-webkit-details-marker]:hidden"
+        >
+          <ClubIcon name="cuenta" />
+        </summary>
+        <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl bg-club-bg p-1.5 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2030]">
+          {email ? <p className="break-words px-3.5 py-2 text-[15px] text-club-soft">{email}</p> : null}
+          {help ? (
+            <button
+              type="button"
+              className={row}
+              onClick={() => {
+                menu.current!.open = false;
+                setHelping(true);
+              }}
+            >
+              Ayuda
+            </button>
+          ) : null}
+          {alwaysNight ? null : (
+            <button
+              type="button"
+              disabled={!hydrated}
+              onClick={() => setTheme(night ? "light" : "dark")}
+              className={row}
+            >
+              {night ? "Modo día" : "Modo noche"}
+            </button>
+          )}
+          <OwnerSignOutButton className={row} everywhere={everywhere} />
+        </div>
+      </details>
+      {help ? (
+        <HelpDialog
+          who={help}
+          open={helping}
+          onClose={() => {
+            setHelping(false);
+            // What opened it is inside the menu, which is closed by now. The dialog closes first.
+            requestAnimationFrame(() => menu.current?.querySelector("summary")?.focus());
+          }}
+        />
+      ) : null}
+    </>
   );
 }

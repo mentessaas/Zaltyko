@@ -93,17 +93,20 @@ export function dayTitle(classes: readonly ClubClass[], now: Date): string {
   return classes.length ? "No quedan clases hoy" : "Hoy no hay clases";
 }
 
-/** The class to open: the one on the floor, or the first with its list to do. */
+/**
+ * The class to open: the one on the floor without its list, or the first with its list to do. When that one is still far
+ * away, the one on the floor even with its list done: a coach comes back to it to write something down.
+ */
 export function firstToOpen(classes: readonly ClubClass[], now: Date): ClubClass | undefined {
   const pending = classes.filter(
     (item) => !item.cancelled && item.gymnasts.length > 0 && classState(item, now) !== "saved"
   );
-  return (
-    pending.find((item) => classState(item, now) === "now") ??
-    pending[0] ??
-    classes.find((item) => !item.cancelled) ??
-    classes[0]
+  const first = pending.find((item) => classState(item, now) === "now") ?? pending[0];
+  if (first && !isFarAhead(first, now)) return first;
+  const live = classes.find(
+    (item) => !item.cancelled && Date.parse(item.startsAt) <= now.getTime() && Date.parse(item.endsAt) > now.getTime()
   );
+  return live ?? first ?? classes.find((item) => !item.cancelled) ?? classes[0];
 }
 
 /** After saving one list: the class on the floor, then a list of today nobody took, then the next class. */

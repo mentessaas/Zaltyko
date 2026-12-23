@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { ClubDemoBanner } from "@/components/demo/club/ClubDemoBanner";
 import { DemoBanner } from "@/components/demo/DemoBanner";
 import { DemoSandbox } from "@/components/demo/DemoSandbox";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 
 /*
  * SEO: toda la demo va con noindex y sin entrar en el sitemap.
@@ -28,6 +30,14 @@ const DEMO_LAYOUT_CSS = `
 `;
 
 export default function DemoLayout({ children }: { children: ReactNode }) {
+  if (isNewUiEnabled()) {
+    return (
+      <DemoSandbox>
+        <ClubDemoBanner />
+        {children}
+      </DemoSandbox>
+    );
+  }
   return (
     <DemoSandbox>
       <style>{DEMO_LAYOUT_CSS}</style>

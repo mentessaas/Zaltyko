@@ -34,7 +34,7 @@ function runtimeImports(source: string): string[] {
 
 const ALLOWED_RUNTIME_IMPORTS: readonly RegExp[] = [
   /^react$/,
-  /^next\/(?:link|navigation)$/,
+  /^next\/(?:link|navigation|dynamic)$/,
   /^lucide-react$/,
   /^\.\.?\//,
   /^@\/components\//,
@@ -42,6 +42,9 @@ const ALLOWED_RUNTIME_IMPORTS: readonly RegExp[] = [
   /^@\/modules\/demo\//,
   /^@\/modules\/family-portal\/domain\/family-portal-presentation$/,
   /^@\/lib\/utils$/,
+  // The redesigned screens: their switch, the leotards and the levels, all pure.
+  /^@\/lib\/club-ui\/(?:flag|new-ui|design)$/,
+  /^@\/modules\/skill-levels\/domain\/(?:skill-levels|starter-templates)$/,
   // Canal de medición público que ya usa /pricing: sin datos personales.
   /^@\/lib\/growth\/client$/,
 ];

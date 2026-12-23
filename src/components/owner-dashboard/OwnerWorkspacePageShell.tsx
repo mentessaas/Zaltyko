@@ -72,7 +72,7 @@ export function OwnerWorkspacePageShell({
   if (!preview && isNewUiEnabled()) {
     return (
       <ClubShell legacy member={member} organizationId={organizationId} locationId={locationId} organizationName={organizationName}>
-        <div id="owner-workspace-content" tabIndex={-1} className="min-h-screen bg-z-canvas pb-28 text-z-ink lg:pb-0">
+        <div id="owner-workspace-content" tabIndex={-1} className="min-h-screen pb-28 outline-none lg:pb-0">
           {children}
         </div>
       </ClubShell>

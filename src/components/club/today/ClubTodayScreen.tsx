@@ -1,7 +1,12 @@
+import { db } from "@/db";
+import { isAthleteProgressAvailableForPage } from "@/modules/athlete-progress/application/athlete-progress-service";
 import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
+import { getClubNextSteps } from "@/modules/owner-dashboard/application/club-next-step";
 import { missingSetupStep } from "@/modules/owner-dashboard/application/club-setup";
 import { getClubPending } from "@/modules/owner-dashboard/application/club-pending";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { isSessionPlanAvailableForPage } from "@/modules/session-plans/application/session-plan-service";
+import { isSkillLevelsAvailableForPage } from "@/modules/skill-levels/application/skill-level-service";
 
 import { ClubShell } from "../ClubShell";
 import { ClubToday } from "./ClubTodayLazy";
@@ -18,7 +23,14 @@ export async function ClubTodayScreen({ scope, sessionId }: { scope: OwnerScope;
     sessionIds: [...new Set([sessionId, pending?.missingListId].flatMap((id) => id ?? []))],
   });
   // Only a club without a class to show can be half set up.
-  const setup = classes.length ? null : await missingSetupStep(scope);
+  const [setup, steps, notes, levels, plan] = await Promise.all([
+    classes.length ? null : missingSetupStep(scope),
+    getClubNextSteps(scope),
+    // What a coach does after the list. Each part has a switch and tables of its own.
+    isAthleteProgressAvailableForPage(db),
+    isSkillLevelsAvailableForPage(db),
+    isSessionPlanAvailableForPage(db),
+  ]);
   const query = new URLSearchParams({ organizationId: scope.organization.id });
   if (scope.selectedLocationId) query.set("locationId", scope.selectedLocationId);
 
@@ -32,6 +44,7 @@ export async function ClubTodayScreen({ scope, sessionId }: { scope: OwnerScope;
       <ClubToday
         organizationId={scope.organization.id}
         classes={classes}
+        tools={{ notes, levels, plan }}
         openId={sessionId}
         readAt={readAt}
         timezone={scope.locations[0]?.timezone ?? "Europe/Madrid"}
@@ -40,6 +53,12 @@ export async function ClubTodayScreen({ scope, sessionId }: { scope: OwnerScope;
           schedule: `/owner/calendar?${query}`,
           requests: `/owner/requests?${query}`,
           fees: `/owner/payments?${query}`,
+        }}
+        steps={setup ? [] : steps}
+        stepLinks={{
+          equipo: `/owner/club?${new URLSearchParams({ organizationId: scope.organization.id, abrir: "equipo" })}`,
+          cuotas: `/owner/payments?${new URLSearchParams({ organizationId: scope.organization.id, vista: "cuotas" })}`,
+          familias: `/owner/familias?${new URLSearchParams({ organizationId: scope.organization.id })}`,
         }}
         setup={
           setup && {

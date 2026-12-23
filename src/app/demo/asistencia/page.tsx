@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { DemoStepper } from "@/components/demo/DemoStepper";
 import { OwnerAttendanceManager } from "@/components/owner-dashboard/OwnerAttendanceManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import {
-  DEMO_ORGANIZATION_ID,
-  DEMO_ORGANIZATION_NAME,
-  demoAttendanceView,
-} from "@/modules/demo/demo-fixtures";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { DEMO_ORGANIZATION_ID, DEMO_ORGANIZATION_NAME, demoAttendanceView } from "@/modules/demo/demo-fixtures";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Asistencia · Demo de Zaltyko" };
 
 export default function DemoAttendancePage() {
+  // The list is taken on Hoy.
+  if (isNewUiEnabled()) redirect("/demo");
   const view = demoAttendanceView(new Date());
   return (
     <OwnerWorkspacePageShell

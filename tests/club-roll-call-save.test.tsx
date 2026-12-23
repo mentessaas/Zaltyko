@@ -30,7 +30,7 @@ function lesson(id: string, from: number, to: number, names: string[], extra: Pa
   return {
     id, today: true, cancelled: false, name: id, look, startsAt: iso(from), endsAt: iso(to), timezone: "Europe/Madrid",
     locationId: "site", place: "Pista 1", coachNames: ["Marta"], ...extra,
-    gymnasts: names.map((name) => ({ id: `${id}/${name}`, name, trial: false, mark: null, recordedAt: null })),
+    gymnasts: names.map((name) => ({ id: `${id}/${name}`, athleteId: name, name, trial: false, mark: null, recordedAt: null })),
   };
 }
 const base = () => lesson("Base", -20, 40, ["Vera Molina", "Noa Campos", "Alma Vidal"]);
@@ -235,11 +235,14 @@ describe("taking the list on Hoy", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Base" })).toBeTruthy();
   });
 
-  it("lets a read-only club look but not write", async () => {
+  it("takes the list also in a club over its plan, and leaves the rest for later", async () => {
     publishOwnerPlanUsage(ORG, { readOnly: true, planCode: "club" });
-    render(<ClubToday {...props([base()])} />);
-    expect(screen.getByRole("button", { name: "Guardar lista" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: /^Vera/ })).toHaveProperty("disabled", true);
+    render(<ClubToday {...props([base()], { tools: { notes: true, levels: true, plan: false } })} />);
+    await tap("Vera");
+    await save();
+    expect(await screen.findByText(/^Han venido 2 de 3\./)).toBeTruthy();
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByText(/Algo que apuntar/)).toBeNull();
   });
 });
 

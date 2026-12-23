@@ -5,12 +5,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { OFFLINE_ATTENDANCE_EVENT } from "@/lib/offline-attendance/events";
 import type { ConfirmedMark, FlushSummary } from "@/lib/offline-attendance/queue";
-import type { ListEntry } from "@/lib/offline-attendance/save-list";
+import { getOfflineStore, resolveUserId, syncPendingAttendance } from "@/lib/offline-attendance/runtime";
+import { type ListEntry, saveAttendanceList } from "@/lib/offline-attendance/save-list";
 import { hasOfflineAttendanceData } from "@/lib/offline-attendance/sign-out";
 import type { QueuedMark } from "@/lib/offline-attendance/types";
 import type { AttendanceMark, ClubClass } from "@/modules/owner-dashboard/application/club-day";
 
 type ByClass<T> = Record<string, Record<string, T>>;
+export type SaveList = typeof saveAttendanceList;
+
 interface Mark {
   mark: AttendanceMark;
   at: string;
@@ -58,8 +61,10 @@ export function useRollCalls(input: {
   classes: readonly ClubClass[];
   /** The screen is seen again and has nothing unsaved: runs before reading the day. */
   onReturn?: () => void;
+  /** Where a list goes instead of to the server: the demo. */
+  practice?: SaveList;
 }): RollCalls {
-  const { organizationId, classes: fromServer, onReturn } = input;
+  const { organizationId, classes: fromServer, onReturn, practice } = input;
   const router = useRouter();
   const [touched, setTouched] = useState<ByClass<Mark>>({});
   const [confirmed, setConfirmed] = useState<ByClass<Mark>>({});
@@ -77,18 +82,17 @@ export function useRollCalls(input: {
 
   const readQueue = useCallback(async () => {
     // Nothing was ever kept on this phone: no storage to open.
-    if (!hasOfflineAttendanceData()) return;
+    if (practice || !hasOfflineAttendanceData()) return;
     try {
-      const runtime = await import("@/lib/offline-attendance/runtime");
-      const userId = await runtime.resolveUserId();
-      const all = await runtime.getOfflineStore().listQueued();
+      const userId = await resolveUserId();
+      const all = await getOfflineStore().listQueued();
       setQueued(
         all.filter((mark) => mark.source === "owner" && mark.userId === userId && mark.academyId === organizationId)
       );
     } catch {
       // Without storage there is no queue: the screen shows what the server said.
     }
-  }, [organizationId]);
+  }, [organizationId, practice]);
 
   const keepConfirmed = useCallback((marks: readonly ConfirmedMark[]) => {
     if (!marks.length) return;
@@ -102,11 +106,6 @@ export function useRollCalls(input: {
       }
       return next;
     });
-  }, []);
-
-  // Loaded while there is signal: without it, saving could not even reach the phone.
-  useEffect(() => {
-    void import("@/lib/offline-attendance/save-list").catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -137,10 +136,7 @@ export function useRollCalls(input: {
   const waiting = queued.some(({ state }) => state === "pending");
   useEffect(() => {
     if (!waiting) return;
-    const send = () =>
-      void import("@/lib/offline-attendance/runtime")
-        .then((runtime) => runtime.syncPendingAttendance())
-        .catch(() => undefined);
+    const send = () => void syncPendingAttendance().catch(() => undefined);
     const timer = window.setInterval(send, RETRY_MS);
     window.addEventListener("online", send);
     return () => {
@@ -226,7 +222,7 @@ export function useRollCalls(input: {
       notify();
       try {
         if (settled.length) {
-          const store = (await import("@/lib/offline-attendance/runtime")).getOfflineStore();
+          const store = getOfflineStore();
           await Promise.all(settled.map((key) => store.deleteQueued(key)));
           await readQueue();
         }
@@ -234,8 +230,7 @@ export function useRollCalls(input: {
           forget(item.id);
           return true;
         }
-        const { saveAttendanceList } = await import("@/lib/offline-attendance/save-list");
-        const result = await saveAttendanceList({ organizationId, sessionId: item.id, entries });
+        const result = await (practice ?? saveAttendanceList)({ organizationId, sessionId: item.id, entries });
         if (result.kind === "error") {
           notify({ kind: "error" });
           return false;
@@ -265,7 +260,7 @@ export function useRollCalls(input: {
         setSaving((all) => all.filter((id) => id !== item.id));
       }
     },
-    [forget, keepConfirmed, organizationId, readQueue, refused, router, touched]
+    [forget, keepConfirmed, organizationId, practice, readQueue, refused, router, touched]
   );
 
   const hasTaps = useCallback((classId: string) => Object.keys(touched[classId] ?? {}).length > 0, [touched]);

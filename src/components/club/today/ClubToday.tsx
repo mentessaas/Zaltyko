@@ -5,26 +5,39 @@ import { useEffect, useRef, useState } from "react";
 
 import { TodaySnapshotSaver } from "@/components/attendance/TodaySnapshotSaver";
 import type { ClubClass } from "@/modules/owner-dashboard/application/club-day";
+import type { NextStep as Step } from "@/modules/owner-dashboard/application/club-next-step";
 import type { ClubPending } from "@/modules/owner-dashboard/application/club-pending";
 
+import { AddToPhone } from "../AddToPhone";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { Leotard } from "../Leotard";
+import type { ProgressTools } from "../progress/ProgressDialog";
 import { ClassPanel } from "./ClassPanel";
 import { classDay, clock, dayTitle, firstToOpen, isFarAhead, longDate, missesList, nextAfter } from "./day";
 import { DayBoard } from "./DayBoard";
-import { useRollCalls } from "./use-roll-calls";
+import { NextStep } from "./NextStep";
+import { type SaveList, useRollCalls } from "./use-roll-calls";
 
 export interface ClubTodayProps {
   organizationId: string;
   /** Today, plus any class of another day opened on its own. */
   classes: ClubClass[];
+  /** What can be written down after the list. */
+  tools?: ProgressTools & { plan: boolean };
   /** Asked for in the address. */
   openId?: string | null;
   readAt: string;
   timezone: string;
   pending: ClubPending | null;
   links: { schedule: string; requests: string; fees: string };
+  /** What the club has not set up yet: one is offered at a time. */
+  steps?: readonly Step[];
+  stepLinks?: Record<Step, string>;
+  /** The demo: the clock stands still and a list goes here instead of to the server. */
+  practice?: SaveList;
+  /** Painted over the list this phone kept: nothing else can be asked. */
+  offline?: boolean;
   /** The club is half set up and she can finish it. */
   setup?: { step: "lista" | "horario"; href: string } | null;
 }
@@ -40,21 +53,28 @@ function keepInAddress(classId: string | null) {
 export function ClubToday({
   organizationId,
   classes: fromServer,
+  tools,
   openId,
   readAt,
   timezone,
   pending,
   links,
+  steps = [],
+  stepLinks,
+  practice,
+  offline = false,
   setup,
 }: ClubTodayProps) {
   const [now, setNow] = useState(() => new Date(readAt));
+  const clockNow = () => (practice ? new Date(readAt) : new Date());
   const [chosen, setChosen] = useState<string | null>(openId ?? null);
   const calls = useRollCalls({
     organizationId,
     classes: fromServer,
+    practice,
     // A phone left open since yesterday starts the day again.
     onReturn: () => {
-      if (longDate(new Date(), timezone) === longDate(new Date(readAt), timezone)) return;
+      if (longDate(clockNow(), timezone) === longDate(new Date(readAt), timezone)) return;
       keepInAddress(null);
       setChosen(null);
     },
@@ -67,11 +87,12 @@ export function ClubToday({
   const lost = Boolean(openId) && !fromServer.some((item) => item.id === openId);
 
   useEffect(() => {
+    if (practice) return;
     const tick = () => setNow(new Date());
     tick();
     const timer = window.setInterval(tick, 30_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [practice]);
 
   // The class that opens by itself stays open while the clock moves on.
   useEffect(() => {
@@ -116,6 +137,7 @@ export function ClubToday({
             key={current.id}
             organizationId={organizationId}
             item={current}
+            tools={tools}
             now={now}
             marks={calls.marksOf(current)}
             editing={editing === current.id}
@@ -127,8 +149,8 @@ export function ClubToday({
             onSave={() => {
               const { id } = current;
               // Once saved it is no longer missing: the address keeps it here.
-              if (!current.today || classDay(current, new Date()) === "Ayer") keepInAddress(id);
-              void calls.save(current, { onlyTapped: isFarAhead(current, new Date()) }).then((done) => {
+              if (!current.today || classDay(current, clockNow()) === "Ayer") keepInAddress(id);
+              void calls.save(current, { onlyTapped: isFarAhead(current, clockNow()) }).then((done) => {
                 if (!done) return;
                 setEditing((open) => (open === id ? null : open));
                 if (onScreen.current === id) goToPanel(false);
@@ -169,22 +191,32 @@ export function ClubToday({
 
       {pending ? <Pending pending={pending} missing={missing} now={now} links={links} onOpen={open} /> : null}
 
-      {/* Keeps today's lists on the phone and sends what was waiting. */}
-      <TodaySnapshotSaver
-        academyId={organizationId}
-        source="owner"
-        className="mt-9 flex items-center gap-2 text-sm text-club-soft lg:hidden"
-        text="Puedes pasar lista aunque te quedes sin cobertura."
-      />
+      {practice || offline ? null : (
+        <>
+          <NextStep organizationId={organizationId} steps={steps} hrefs={stepLinks}>
+            <AddToPhone why="Pasas lista con un toque, y si no hay cobertura se guarda y se envía sola." />
+          </NextStep>
+
+          {/* Keeps today's lists on the phone and sends what was waiting. */}
+          <TodaySnapshotSaver
+            academyId={organizationId}
+            source="owner"
+            className="mt-9 flex items-center gap-2 text-sm text-club-soft lg:hidden"
+            text="Puedes pasar lista aunque te quedes sin cobertura."
+          />
+        </>
+      )}
     </>
   );
 }
 
 /** Whole amounts without cents: "376 €". */
 const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat("es-ES", { style: "currency", currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(
-    cents / 100
-  );
+  new Intl.NumberFormat("es-ES", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+  }).format(cents / 100);
 
 function Pending({
   pending,

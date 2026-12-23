@@ -6,9 +6,8 @@ import { usePathname } from "next/navigation";
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { useOwnerOperationalPolicy } from "@/components/owner-dashboard/OwnerOperationalPolicy";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
-import { useOfflineStatus } from "@/hooks/useOfflineStatus";
 import { clubSections } from "@/lib/club-ui/sections";
-import { cn } from "@/lib/utils";
+import { clubRealPath } from "@/modules/demo/demo-routes";
 
 import { AccountMenu } from "./AccountMenu";
 import { ClubSearch } from "./ClubSearch";
@@ -23,29 +22,32 @@ interface ClubNavProps {
   locationId?: string | null;
   /** The site the search and the "+" work with; none for who sees the whole club. */
   directorySite?: string | null;
+  /** The public demo: nobody is signed in and only the five sections exist. */
+  demo?: boolean;
 }
 
-export function ClubNav({ capabilities, organizationId, organizationName, locationId, directorySite }: ClubNavProps) {
-  const sections = clubSections({ capabilities, organizationId, locationId, pathname: usePathname() });
+export function ClubNav({
+  capabilities,
+  organizationId,
+  organizationName,
+  locationId,
+  directorySite,
+  demo = false,
+}: ClubNavProps) {
+  const pathname = clubRealPath(usePathname());
+  const sections = clubSections({ capabilities, organizationId, locationId, pathname });
   const current = sections.find((section) => section.active);
   const home = sections[0]?.href ?? "/owner";
-  const { isOnline } = useOfflineStatus();
 
   return (
     <>
-      <a
-        href="#owner-workspace-content"
-        className="fixed left-4 top-3 z-50 -translate-y-24 rounded-[14px] bg-club-ink px-4 py-3 font-semibold text-club-bg focus:translate-y-0"
-      >
-        Saltar al contenido
-      </a>
-      <header
-        // The strip that says there is no signal is fixed at the top.
-        className={cn(
-          !isOnline && "mt-9",
-          "flex items-center gap-4 px-4 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3"
-        )}
-      >
+      <header className="club-top flex items-center gap-4 px-4 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3">
+        <a
+          href="#owner-workspace-content"
+          className="fixed left-4 top-3 z-50 -translate-y-24 rounded-[14px] bg-club-ink px-4 py-3 font-semibold text-club-bg focus:translate-y-0"
+        >
+          Saltar al contenido
+        </a>
         <Link
           href={home}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
@@ -71,6 +73,7 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
             <AddGymnast
               organizationId={organizationId}
               locationId={directorySite}
+              seesMoney={capabilities.canManageFinancials}
               importHref={
                 capabilities.canManageOrganizationAthletes
                   ? `/owner/athletes/import?${new URLSearchParams({ organizationId })}`
@@ -78,10 +81,10 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
               }
             />
           ) : null}
-          <AccountMenu />
+          {demo ? null : <AccountMenu help={capabilities?.coachOperationsOnly ? "entrenadora" : "direccion"} />}
         </div>
       </header>
-      {current && current.links.length > 1 ? (
+      {current && current.links.length > 1 && !demo ? (
         <nav aria-label={`Dentro de ${current.label}`} className="overflow-x-auto px-4 pb-3 lg:px-7">
           <ul className="flex w-max gap-1.5 lg:mx-auto">
             {current.links.map((link) => (
@@ -114,7 +117,7 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
   );
 }
 
-/** Only when the academy cannot write: the rest of the time there is nothing to say. */
+/** Only when the academy is over its plan: the rest of the time there is nothing to say. */
 function PlanNotice({
   organizationId,
   locationId,
@@ -128,7 +131,7 @@ function PlanNotice({
   if (policy.status !== "ready" || !policy.readOnly) return null;
   return (
     <p role="status" className="mx-4 mb-3 rounded-2xl bg-club-fill px-4 py-3 lg:mx-7">
-      <b>Tu club está en solo lectura.</b> Puedes ver todo, pero no guardar cambios.{" "}
+      <b>Tu club ha pasado el tope de su plan.</b> Puedes pasar lista y verlo todo, pero no guardar otros cambios.{" "}
       {planHref ? (
         <Link href={planHref} className="font-semibold underline underline-offset-4">
           Revisar el plan

@@ -8,8 +8,10 @@ const OFFLINE_URL = '/offline.html';
 // ya tiene guardada en el dispositivo (IndexedDB). Es lo único de HTML que este
 // worker guarda; el HTML privado de /owner/* sigue sin guardarse nunca.
 const ATTENDANCE_SHELL_PATH = '/pasar-lista-sin-conexion';
-// Asistencia del panel nuevo (/owner): la sesión elegida va en ?sessionId=.
-const OWNER_ATTENDANCE_PATH = /^\/owner\/attendance\/?$/;
+// Por dónde se llega a pasar lista: Hoy (la sesión elegida va en ?sessionId=) y
+// la entrada de la app instalada (start_url del manifest). La pantalla local
+// solo está guardada en los móviles que ya han pasado lista.
+const TODAY_PATHS = /^\/(?:owner(?:\/attendance)?|auth\/redirect)\/?$/;
 
 const STATIC_ASSETS = [
   '/manifest.json',
@@ -63,8 +65,8 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
       fetch(request).catch(async () => {
-        if (OWNER_ATTENDANCE_PATH.test(url.pathname)) {
-          // Sin red en «Pasar lista»: se lleva a la pantalla local, que
+        if (TODAY_PATHS.test(url.pathname)) {
+          // Sin red en Hoy: se lleva a la pantalla local, que
           // trabaja con la lista guardada en el dispositivo.
           const shell = await caches.match(ATTENDANCE_SHELL_PATH, { ignoreSearch: true });
           if (shell) {
