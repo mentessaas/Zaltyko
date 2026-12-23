@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   resolveUserHome: vi.fn(),
   ensureGlobalProfile: vi.fn(),
   findCanonicalOwnerEntry: vi.fn(),
+  findCanonicalCoachOrFamilyEntry: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/resolve-user-home", () => ({
@@ -18,6 +19,7 @@ vi.mock(
   "@/modules/organizations/application/resolve-canonical-owner-entry",
   () => ({
     findCanonicalOwnerEntry: mocks.findCanonicalOwnerEntry,
+    findCanonicalCoachOrFamilyEntry: mocks.findCanonicalCoachOrFamilyEntry,
   })
 );
 
@@ -33,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.ensureGlobalProfile.mockResolvedValue({ id: "profile-1" });
   mocks.findCanonicalOwnerEntry.mockResolvedValue(null);
+  mocks.findCanonicalCoachOrFamilyEntry.mockResolvedValue(null);
 });
 
 describe("continuidad de entrada Owner", () => {
@@ -112,6 +115,25 @@ describe("continuidad de entrada Owner", () => {
       profileRole: "admin",
       reason: "canonical-owner-membership",
     });
+  });
+
+  it.each([
+    ["coach", "/owner/attendance?organizationId=canonical-org"],
+    ["parent", "/familia"],
+  ])("vuelve a llevar a su sitio a quien entró por invitación (%s), aunque se registrara como owner", async (profileRole, redirectUrl) => {
+    mocks.resolveUserHome.mockResolvedValue({
+      destination: "owner_setup",
+      redirectUrl: "/owner/setup",
+      reason: "no-academy",
+    });
+    mocks.findCanonicalCoachOrFamilyEntry.mockResolvedValue({ profileRole, redirectUrl, reason: "x" });
+
+    const result = await resolveUserEntry(
+      { ...(user as object), user_metadata: { initial_role: "owner" } } as never
+    );
+
+    expect(result).toMatchObject({ destination: "academy_workspace", redirectUrl, profileRole });
+    expect(mocks.ensureGlobalProfile).not.toHaveBeenCalled();
   });
 
   it("no deja que metadata parent oculte una membresía Owner canónica existente", async () => {

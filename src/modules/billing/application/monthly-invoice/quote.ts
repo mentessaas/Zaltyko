@@ -5,6 +5,7 @@
  */
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 
 import {
@@ -13,6 +14,7 @@ import {
   indexExistingInvoices,
   indexInvoiceStatesByFamily,
 } from "./blocking-reasons";
+import { readFirstMonth } from "./first-month";
 import {
   financialRoles,
   periodBounds,
@@ -56,16 +58,20 @@ export async function buildMonthlyInvoiceOptions(
 
   const location = await readActiveLocation(tx, input);
   const plans = await readMonthlyPricePlans(tx, input);
-  const enrollmentRows = await readPeriodEnrollments(tx, input, bounds);
+  const periodRows = await readPeriodEnrollments(tx, input, bounds);
 
-  const athleteIds = [...new Set(enrollmentRows.map((row) => row.athleteId))];
-  const enrollmentIds = enrollmentRows.map((row) => row.enrollmentId);
+  const athleteIds = [...new Set(periodRows.map((row) => row.athleteId))];
   const memberRows = await readAthleteFamilyMemberships(
     tx,
     input,
     bounds,
     athleteIds
   );
+  const firstMonth = isGroupClassEnrollmentEnabled()
+    ? await readFirstMonth(tx, input, bounds, periodRows, memberRows)
+    : undefined;
+  const enrollmentRows = [...periodRows, ...(firstMonth?.leftClasses ?? [])];
+  const enrollmentIds = enrollmentRows.map((row) => row.enrollmentId);
   const assignmentRows = await readEnrollmentPriceAssignments(
     tx,
     input,
@@ -85,12 +91,14 @@ export async function buildMonthlyInvoiceOptions(
 
   const { familyResults, unassignedEnrollments } = assembleQuoteFamilies({
     bounds,
+    ownFeeCoversEveryClass: isGroupClassEnrollmentEnabled(),
     plans,
     enrollmentRows,
     memberRows,
     assignmentRows,
     coverageRows,
     payerRows,
+    firstMonth,
   });
 
   const existingRows = await readExistingMonthlyInvoices(

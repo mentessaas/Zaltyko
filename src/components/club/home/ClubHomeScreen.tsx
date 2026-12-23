@@ -1,0 +1,25 @@
+import { getClubHome } from "@/modules/owner-dashboard/application/club-home";
+import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+
+import { ClubShell } from "../ClubShell";
+import { ClubHome } from "./ClubHomeLazy";
+
+/** The club itself. Server-only: `scope` is the one the page already checked for this person. */
+export async function ClubHomeScreen({ scope, userId }: { scope: OwnerScope; userId: string }) {
+  const home = await getClubHome(scope, userId);
+  return (
+    <ClubShell
+      member={scope.member}
+      organizationId={scope.organization.id}
+      organizationName={scope.organization.name}
+      locationId={scope.selectedLocationId}
+    >
+      <ClubHome
+        organizationId={scope.organization.id}
+        name={scope.organization.name}
+        role={scope.member.role}
+        home={home}
+      />
+    </ClubShell>
+  );
+}

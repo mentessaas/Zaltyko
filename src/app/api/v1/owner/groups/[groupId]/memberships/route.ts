@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { operationalProblem, problemResponse } from "@/app/api/v1/problem";
+import type { GroupMembership } from "@/db/zaltyko-schema";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { apiCreated, apiSuccess } from "@/lib/api-response";
 import {
@@ -14,7 +15,12 @@ import {
   addGroupMembership,
   createAthleteForGroup,
 } from "@/modules/groups/application/group-membership-service";
+import {
+  addGroupMembershipWithClasses,
+  createAthleteForGroupWithClasses,
+} from "@/modules/groups/application/group-class-enrollment-service";
 import { searchGroupAthleteOptions } from "@/modules/groups/application/group-management-service";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -150,35 +156,45 @@ export async function POST(
     });
     if (!limit.success) return rateLimitExceededResponse(limit);
 
-    const actor = { userId: user.id, memberId: scope.member.id };
-    const membership =
+    const target = {
+      organizationId: scope.organization.id,
+      groupId: params.data.groupId,
+      idempotencyKey: idempotencyKey.data,
+      actor: { userId: user.id, memberId: scope.member.id },
+    };
+    const toResponse = (membership: GroupMembership) => ({
+      id: membership.id,
+      groupId: membership.groupId,
+      athleteId: membership.athleteId,
+      startsOn: membership.startsOn,
+      status: membership.status,
+    });
+    const newAthlete =
       "newAthlete" in parsedBody.data
-        ? await createAthleteForGroup({
-            organizationId: scope.organization.id,
-            groupId: params.data.groupId,
-            givenName: parsedBody.data.newAthlete.givenName,
-            familyName: parsedBody.data.newAthlete.familyName,
-            idempotencyKey: idempotencyKey.data,
-            actor,
-          })
-        : await addGroupMembership({
-            organizationId: scope.organization.id,
-            groupId: params.data.groupId,
+        ? { ...target, ...parsedBody.data.newAthlete }
+        : null;
+    const existingAthlete =
+      "newAthlete" in parsedBody.data
+        ? null
+        : {
+            ...target,
             athleteId: parsedBody.data.athleteId,
             startsOn: parsedBody.data.startsOn,
             status: parsedBody.data.status,
-            idempotencyKey: idempotencyKey.data,
-            actor,
-          });
-    return withPrivateNoStore(
-      apiCreated({
-        id: membership.id,
-        groupId: membership.groupId,
-        athleteId: membership.athleteId,
-        startsOn: membership.startsOn,
-        status: membership.status,
-      })
-    );
+          };
+
+    if (isGroupClassEnrollmentEnabled()) {
+      const joined = newAthlete
+        ? await createAthleteForGroupWithClasses(newAthlete)
+        : await addGroupMembershipWithClasses(existingAthlete!);
+      return withPrivateNoStore(
+        apiCreated({ ...toResponse(joined.result), enrollments: joined.enrollments, fee: joined.fee })
+      );
+    }
+    const membership = newAthlete
+      ? await createAthleteForGroup(newAthlete)
+      : await addGroupMembership(existingAthlete!);
+    return withPrivateNoStore(apiCreated(toResponse(membership)));
   } catch (error) {
     if (error instanceof OperationalError) return operationalProblem(error);
     throw error;

@@ -88,7 +88,7 @@ describe("session horizon cron route", () => {
       acquired: true,
       value: await job(),
     }));
-    mocks.extend.mockResolvedValue({ checked: 2, extended: 1, skippedReadOnly: 1, failed: 0, truncated: false });
+    mocks.extend.mockResolvedValue({ checked: 2, extended: 2, failed: 0, truncated: false });
   });
 
   afterEach(() => {
@@ -121,7 +121,7 @@ describe("session horizon cron route", () => {
       );
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body.data).toMatchObject({ skipped: false, extended: 1, skippedReadOnly: 1 });
+      expect(body.data).toMatchObject({ skipped: false, extended: 2 });
     }
     expect(mocks.lease).toHaveBeenCalledWith("cron:session-horizon", expect.any(Function));
     expect(mocks.extend).toHaveBeenCalledTimes(2);

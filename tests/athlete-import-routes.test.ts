@@ -223,4 +223,33 @@ describe("entrada de la importación de gimnastas", () => {
     const fileBytes = mocks.confirm.mock.calls[0]![0].fileBytes as Uint8Array;
     expect(new TextDecoder().decode(fileBytes)).toBe("Nombre;Apellidos\nLucía;Prueba\n");
   });
+
+  describe("lista pegada", () => {
+    const groupId = "40000000-0000-4000-8000-000000000001";
+    const pasted = (fields: Record<string, string>) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(fields)) data.set(key, value);
+      return data;
+    };
+
+    it("pasa el texto y el grupo elegido al servicio", async () => {
+      const response = await previewPost(request("preview", { body: pasted({ text: "Lucía Prueba", groupId }) }));
+      expect(response.status).toBe(200);
+      const input = mocks.preview.mock.calls[0]![0];
+      expect(new TextDecoder().decode(input.fileBytes)).toBe("Lucía Prueba");
+      expect(input.pasted).toEqual({ groupId });
+
+      await previewPost(request("preview", { body: pasted({ text: "Lucía Prueba" }) }));
+      expect(mocks.preview.mock.calls[1]![0].pasted).toEqual({ groupId: null });
+      await previewPost(request("preview"));
+      expect(mocks.preview.mock.calls[2]![0].pasted).toBeNull();
+    });
+
+    it("rechaza texto y fichero a la vez, un grupo que no es un id y un texto enorme", async () => {
+      expect((await previewPost(request("preview", { body: form({ text: "Lucía Prueba" }) }))).status).toBe(400);
+      expect((await previewPost(request("preview", { body: pasted({ text: "Lucía Prueba", groupId: "Alevín" }) }))).status).toBe(400);
+      expect((await previewPost(request("preview", { body: pasted({ text: "a".repeat(200 * 1024 + 1) }) }))).status).toBe(413);
+      expect(mocks.preview).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -1,0 +1,112 @@
+import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
+
+/**
+ * The five sections of the club. Each one gathers the screens that used to be
+ * entries of their own; the ones not rebuilt yet stay reachable as its links.
+ * This only decides what is shown: every page checks its own access.
+ */
+export type ClubSectionId = "hoy" | "gimnastas" | "horario" | "cobros" | "club";
+
+interface Screen {
+  path: string;
+  label: string;
+  /** Works for one site: keeps the site chosen. */
+  site?: boolean;
+  allowed: (can: OwnerWorkspaceCapabilities) => boolean;
+}
+
+const management = (can: OwnerWorkspaceCapabilities) => !can.coachOperationsOnly;
+
+const SECTIONS: ReadonlyArray<{
+  id: ClubSectionId;
+  label: string;
+  screens: readonly Screen[];
+  also?: readonly string[];
+}> = [
+  {
+    id: "hoy",
+    label: "Hoy",
+    screens: [
+      { path: "/owner", label: "Hoy", site: true, allowed: management },
+      { path: "/owner/attendance", label: "Hoy", site: true, allowed: (can) => can.coachOperationsOnly },
+    ],
+    also: ["/owner/attendance"],
+  },
+  {
+    id: "gimnastas",
+    label: "Gimnastas",
+    screens: [
+      { path: "/owner/athletes", label: "Gimnastas", site: true, allowed: () => true },
+      { path: "/owner/groups", label: "Grupos", site: true, allowed: management },
+      { path: "/owner/enrollments", label: "Inscripciones", site: true, allowed: management },
+      { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },
+    ],
+    also: ["/owner/skills", "/owner/familias"],
+  },
+  {
+    id: "horario",
+    label: "Horario",
+    screens: [
+      { path: "/owner/calendar", label: "Semana", site: true, allowed: () => true },
+      { path: "/owner/classes", label: "Clases", site: true, allowed: management },
+    ],
+  },
+  {
+    id: "cobros",
+    label: "Cobros",
+    screens: [
+      { path: "/owner/payments", label: "Cobros", site: true, allowed: (can) => can.canManageFinancials },
+      {
+        path: "/owner/monthly-invoices",
+        label: "Recibos del mes",
+        site: true,
+        allowed: (can) => can.canManageFinancials,
+      },
+    ],
+  },
+  {
+    id: "club",
+    label: "Club",
+    screens: [{ path: "/owner/club", label: "Club", allowed: management }],
+    also: ["/owner/subscription", "/owner/staff", "/owner/settings", "/owner/insights", "/owner/health-score"],
+  },
+];
+
+export interface ClubSection {
+  id: ClubSectionId;
+  label: string;
+  href: string;
+  active: boolean;
+  links: Array<{ label: string; href: string; active: boolean }>;
+}
+
+const isAt = (pathname: string, path: string) =>
+  path === "/owner" ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
+
+export function clubSections(input: {
+  capabilities: OwnerWorkspaceCapabilities | undefined;
+  organizationId: string | null | undefined;
+  locationId: string | null | undefined;
+  pathname: string;
+}): ClubSection[] {
+  const { capabilities, organizationId, locationId, pathname } = input;
+  // Without a checked academy and role there is nothing to offer.
+  if (!capabilities || !organizationId) return [];
+  return SECTIONS.flatMap((section) => {
+    const links = section.screens
+      .filter((screen) => screen.allowed(capabilities))
+      .map((screen) => {
+        const query = new URLSearchParams({ organizationId });
+        if (screen.site && locationId) query.set("locationId", locationId);
+        return { label: screen.label, href: `${screen.path}?${query}`, active: isAt(pathname, screen.path) };
+      });
+    if (!links[0]) return [];
+    return {
+      id: section.id,
+      label: section.label,
+      href: links[0].href,
+      active: links.some((link) => link.active) || (section.also ?? []).some((path) => isAt(pathname, path)),
+      links,
+    };
+  });
+}

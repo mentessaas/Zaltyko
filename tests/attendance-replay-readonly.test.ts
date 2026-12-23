@@ -266,16 +266,15 @@ describe("replay de asistencia cuando la academia está en solo lectura", () => 
     expectNoWrites();
   });
 
-  it("mantiene el control de escritura para una asistencia nueva", async () => {
+  // Elvis, 2026-12-23: superar el plan impide añadir, nunca pasar lista. La
+  // escritura completa se comprueba en tests/over-plan-attendance-pg.test.ts.
+  it("no consulta el plan para una asistencia nueva", async () => {
     const { tx } = makeTransaction();
     eventPresent = false;
 
-    await expect(run(tx)).rejects.toMatchObject({ code: "PLAN_OVER_CAPACITY", status: 409 });
+    await expect(run(tx)).rejects.not.toMatchObject({ code: "PLAN_OVER_CAPACITY" });
 
-    expect(mocks.findEvent.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.assertWritable.mock.invocationCallOrder[0]
-    );
-    expectNoWrites();
+    expect(mocks.assertWritable).not.toHaveBeenCalled();
   });
 
   it("no devuelve el replay a una membresía inactiva", async () => {

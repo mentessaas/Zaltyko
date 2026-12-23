@@ -8,6 +8,25 @@ source:
 
 # Decisiones
 
+## 2026-12-23 — Primero que se use: orden del trabajo, límites e IA (decisión de Elvis)
+
+- Tras una auditoría de uso, orden aprobado: tapar fugas, encender la web nueva, que el producto se explique solo, motivos para volver, captar, y después app y América.
+- **La web nueva se enciende antes que la app nativa.** Cambia el «se enciende de una vez al final» del rediseño. SQL, variables, staging, producción y cada fusión se siguen pidiendo uno a uno.
+- **Pasar lista nunca se bloquea por el plan.** Por encima del límite de Gratis no se puede añadir ni cambiar nada más, pero la lista se guarda y el calendario sigue creciendo. Cambia la regla del 24-10-2026.
+- Anuncios: una prueba con tope, solo cuando se pueda cobrar, la web nueva esté encendida y 4 de 5 personas de prueba pasen lista sin ayuda.
+- IA en tres pasos: ayudante incluido, conector para el Claude de cada persona y clave propia de la academia. Cada club ve solo lo suyo. Lleva su ADR.
+- Los avisos se dirigen a personas adultas. Sin rachas ni premios para niñas y sin chat privado entre entrenadora y menor.
+
+## 2026-12-23 — Rediseño completo aprobado: cada grupo se reconoce por su maillot (decisión de Elvis)
+
+- Elvis rechazó «Magnesio sobre tapiz» el 22-12-2026 (demasiados pasos, grita, parece un formulario, es frío y se pierde) y aprobó el prototipo nuevo el 23-12-2026. Pidió algo vivo y deportivo, en panel, alta, familias, web y app móvil (iPhone y Android a la vez, con Xcode).
+- Cinco apartados en lugar de doce: Hoy, Gimnastas, Horario, Cobros y Club. Los mismos en web y móvil.
+- El club elige el maillot de cada grupo: color y corte. El color cabe en `groups.color`; el corte necesita una columna nueva, sin aplicar y pendiente de su permiso.
+- El motivo de la falta (falta, avisó, tarde) se elige debajo de la lista.
+- Todo se construye detrás de `ZALTYKO_NEW_UI_ENABLED`, apagado, y se enciende de una vez. Hasta entonces «Magnesio sobre tapiz» sigue mandando en lo publicado. SQL, variables, staging, producción y cada fusión se piden uno a uno.
+- Antes de encenderlo lo prueba una directora o entrenadora que no conozca la aplicación.
+- Guía: `docs/design/club-ui.md`.
+
 ## 2026-12-04 — Portada nueva y qué se anuncia en ella (decisión de Elvis)
 
 - Elvis pidió una web pública mejor que la de FlipBiz (competidor de EE. UU.). La auditoría está en `docs/research/competencia/flipbiz-2026-12-04.md`. De FlipBiz se toma la estructura (dolor, giro, un módulo por pantalla, un mensaje, un botón); no su aspecto ni sus capturas. Se mantiene «Magnesio sobre tapiz».

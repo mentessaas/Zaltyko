@@ -361,9 +361,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
           <header className="relative mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-signal-light" />
-              <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-signal-light">
+              <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-signal-light">
                 Alertas de Suscripciones
-              </h3>
+              </h2>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/super-admin/billing?status=risky">
@@ -431,9 +431,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
 
           <header className="relative flex items-center justify-between mb-6">
             <div>
-              <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
+              <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
                 Usuarios por rol
-              </h3>
+              </h2>
               <p className="text-xs text-white/50 mt-1">Total: {safeMetrics.totals.users}</p>
             </div>
             <span className="text-xs text-white/60">
@@ -507,9 +507,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
 
           <header className="relative flex items-center justify-between mb-6">
             <div>
-              <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
+              <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
                 Suscripciones por plan
-              </h3>
+              </h2>
               <p className="text-xs text-white/50 mt-1">
                 {safeMetrics.planDistribution.length} {safeMetrics.planDistribution.length === 1 ? "plan con suscripciones" : "planes con suscripciones"}
               </p>
@@ -585,9 +585,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
 
         <header className="relative mb-6 flex items-center justify-between">
           <div>
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
               Estado de suscripciones
-            </h3>
+            </h2>
             <p className="text-xs text-white/50 mt-1">
               Ingresos de suscripciones SaaS acumulados: {CURRENCY_FORMATTER.format(safeMetrics.totals.revenue / 100)} · {safeMetrics.totals.paidInvoices} recibos cobrados
             </p>
@@ -641,9 +641,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
 
         <header className="relative mb-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
               Crecimiento de academias
-            </h3>
+            </h2>
             <p className="text-xs text-white/50 mt-1">
               {chartDataset.length > 0 ? `Últimos ${chartDataset.length} meses con datos` : "Sin serie disponible"}
             </p>
@@ -721,9 +721,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
 
         <header className="relative mb-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
               Ingresos Mensuales
-            </h3>
+            </h2>
             <p className="text-xs text-white/50 mt-1">
               {revenueDataset.length > 0
                 ? `Facturas SaaS pagadas · últimos ${revenueDataset.length} meses`
@@ -803,9 +803,9 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
 
           <header className="relative mb-6 flex items-center justify-between">
             <div>
-              <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
+              <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-zaltyko-accent-light">
                 Actividad reciente
-              </h3>
+              </h2>
               <p className="text-xs text-white/50 mt-1">Últimos {initialEvents.length} eventos del sistema</p>
             </div>
             <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/80">

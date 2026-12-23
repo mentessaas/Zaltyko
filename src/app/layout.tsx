@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import "./globals.css";
 import type React from "react";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { NewUiProvider } from "@/lib/club-ui/new-ui";
 import { cn } from "@/lib/utils";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { BottomNav } from "@/components/navigation/BottomNav";
@@ -173,7 +175,7 @@ export default async function RootLayout({
           <UpdateBanner />
           <AppProviders nonce={nonce}>
             <PostHogProvider>
-              {children}
+              <NewUiProvider on={isNewUiEnabled()}>{children}</NewUiProvider>
               <BottomNav />
             </PostHogProvider>
           </AppProviders>

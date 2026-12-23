@@ -279,3 +279,46 @@ describe("límite del plan", () => {
     expect(result.every((item) => item.preview.status === "create")).toBe(true);
   });
 });
+
+describe("grupo elegido para toda la lista y clases del grupo", () => {
+  const chosen = group({ groupId: "20000000-0000-4000-8000-000000000009", name: "Alevín" });
+
+  it("usa el grupo elegido salvo en las filas que nombran otro, y nunca lo pierde en silencio", () => {
+    const list = rows(["Ana", "Uno", "", ""], ["Bea", "Dos", "", "Iniciación"], ["Eva", "Tres", "", "alevin"]);
+    const result = classifyImportRows(list, { ...emptyContext, groups: [group(), chosen], defaultGroupId: chosen.groupId });
+    expect(result.map((item) => item.plan?.group?.name)).toEqual(["Alevín", "Iniciación", "Alevín"]);
+    expect(result[0]!.preview.values.group).toBe("Alevín");
+
+    const gone = classifyImportRows(list, { ...emptyContext, defaultGroupId: chosen.groupId });
+    expect(gone.map((item) => item.preview.status)).toEqual(["error", "create", "error"]);
+    expect(gone[0]!.plan).toBeNull();
+    expect(gone[0]!.preview.issues.at(-1)?.code).toBe("GROUP_NOT_FOUND");
+  });
+
+  it("con dos grupos del mismo nombre manda el elegido", () => {
+    const twin = group({ groupId: "20000000-0000-4000-8000-000000000010", name: "Alevín", locationId: otherSite });
+    const result = classifyImportRows(rows(["Ana", "Uno", "", "Alevín"]), {
+      ...emptyContext,
+      groups: [twin, chosen],
+      defaultGroupId: chosen.groupId,
+    });
+    expect(result[0]!.plan?.group?.groupId).toBe(chosen.groupId);
+  });
+
+  it("reparte las plazas de una clase compartida por dos grupos", () => {
+    const shared = {
+      classTemplateId: "30000000-0000-4000-8000-000000000001",
+      name: "Lunes",
+      capacity: 3,
+      occupied: 1,
+      effectiveFrom: "2026-09-01",
+      effectiveTo: null,
+    };
+    const result = classifyImportRows(
+      rows(["Ana", "Uno", "", "Iniciación"], ["Bea", "Dos", "", "Alevín"], ["Eva", "Tres", "", "Alevín"]),
+      { ...emptyContext, groups: [group({ classes: [shared] }), group({ ...chosen, classes: [shared] })] }
+    );
+    expect(result.map((item) => item.plan?.classes.length)).toEqual([1, 1, 0]);
+    expect(result[2]!.preview.issues.at(-1)?.code).toBe("CLASS_FULL");
+  });
+});

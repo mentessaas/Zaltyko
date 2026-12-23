@@ -1,0 +1,301 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+import { ClubHome, type ClubHomeProps } from "@/components/club/home/ClubHome";
+import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
+import { LEOTARD_COLORS, resolveLeotards } from "@/lib/club-ui/design";
+import type { ClubTeam, HomeGroup } from "@/modules/owner-dashboard/application/club-home";
+
+const looks = resolveLeotards([{ id: "base" }, { id: "mini" }, { id: "alevin" }]);
+const group = (groupId: string, name: string, chosen = false): HomeGroup => ({ groupId, name, locationId: "l", memberCount: 4, look: looks.get(groupId)!, chosen });
+const GROUPS = [group("alevin", "Alevín", true), group("base", "Base 3"), group("mini", "Mini")];
+const invitation = (extra: object = {}) => ({
+  id: "inv", name: "Eva Sanz", expired: false, expiresAt: "2026-12-30T10:00:00Z", revision: 3, ...extra,
+});
+const TEAM: ClubTeam = {
+  people: [
+    { key: "me", name: "", role: "owner", you: true, staffProfileId: null, account: true, groupIds: [] },
+    { key: "marta", name: "Marta Gil", role: "coach", you: false, staffProfileId: "sp-marta", account: true, groupIds: ["base", "mini"] },
+    { key: "luz", name: "Luz Rey", role: null, you: false, staffProfileId: "sp-luz", account: false, groupIds: [] },
+  ],
+  invitations: [invitation()],
+  invite: { roles: ["coach", "manager"], sites: [{ id: "l", name: "Norte" }] },
+};
+const academy = { organization: { id: "org", name: "Club Marea", legalName: null, countryCode: "ES", countryLabel: "España", defaultCurrency: "EUR", defaultTimezone: "Europe/Madrid", updatedAt: "2026-12-01T10:00:00.000000Z" }, programs: [], locations: [{ id: "l", name: "Norte", timezone: "Europe/Madrid", isActive: true }, { id: "old", name: "Vieja", timezone: "Europe/Madrid", isActive: false }], locationsTruncated: false, timezoneOptions: [], locationCapacity: {} } as unknown as ClubHomeProps["home"]["academy"];
+const props = (home: Partial<ClubHomeProps["home"]> = {}, extra: Partial<ClubHomeProps> = {}): ClubHomeProps => ({
+  organizationId: "org", name: "Club Marea", role: "owner",
+  home: { groups: GROUPS, canDress: true, missing: [], sites: [{ id: "l", name: "Norte" }], programs: [{ id: "p", name: "Rítmica" }], team: TEAM, plan: { name: "Club", gymnasts: 38, limit: 150 }, academy, ...home }, ...extra,
+});
+
+let answer: (method: string, url: string, body: Record<string, never>) => unknown;
+let asked: Array<{ method: string; url: string; body?: Record<string, never>; headers: Record<string, string> }>;
+const user = userEvent.setup();
+beforeEach(() => {
+  asked = [];
+  answer = () => ({});
+  router.refresh.mockReset();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const [method, body] = [init?.method ?? "GET", init?.body ? JSON.parse(String(init.body)) : undefined];
+    asked.push({ method, url, body, headers: (init?.headers ?? {}) as Record<string, string> });
+    const result = answer(method, url, body);
+    if (result instanceof Error) throw result;
+    return result instanceof Response ? result : Response.json({ ok: true, data: result });
+  }));
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const said = () => screen.getAllByRole("status").map((item) => item.textContent).join("");
+
+describe("the leotards of the club", () => {
+  const dress = async (name: string, color: number) => {
+    await user.click(within(screen.getByRole("group", { name: "Grupo" })).getByRole("button", { name }));
+    await user.click(screen.getByRole("button", { name: LEOTARD_COLORS[color]!.name }));
+  };
+  const free = LEOTARD_COLORS.findIndex((color) => ![...looks.values()].some((look) => look.color.id === color.id));
+
+  it("saves the one that changed and keeps the proposals of the others, so that none moves", async () => {
+    render(<ClubHome {...props()} />);
+    expect(screen.queryByRole("button", { name: /^Guardar/ })).toBeNull();
+    await dress("Mini", free);
+    await user.click(screen.getByRole("button", { name: "Guardar el de Mini" }));
+    await waitFor(() => expect(said()).toBe("Mini ya tiene su maillot."));
+    // Alevín was already chosen: it is not sent. Base 3 was only proposed: it is kept as it looks.
+    expect(asked.map(({ method, url, body }) => [method, url, body!.leotard])).toEqual([
+      ["PATCH", "/api/v1/owner/groups/base", { color: looks.get("base")!.color.base, cut: looks.get("base")!.cut.id }],
+      ["PATCH", "/api/v1/owner/groups/mini", { color: LEOTARD_COLORS[free]!.base, cut: looks.get("mini")!.cut.id }],
+    ]);
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("reads them again when one fails, and then sends only what is left", async () => {
+    let down = true;
+    answer = (_method, url) => (down && url.endsWith("/mini") ? Response.json({ detail: "Ahora no" }, { status: 409 }) : {});
+    const view = render(<ClubHome {...props()} />);
+    await dress("Mini", free);
+    await user.click(screen.getByRole("button", { name: /^Guardar el de/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Ahora no");
+    expect(router.refresh).toHaveBeenCalledOnce();
+    view.rerender(<ClubHome {...props({ groups: GROUPS.map((item) => (item.groupId === "base" ? { ...item, chosen: true } : item)) })} />);
+    down = false;
+    await user.click(screen.getByRole("button", { name: /^Guardar el de/ }));
+    await waitFor(() => expect(said()).toContain("Mini"));
+    expect(asked.map(({ url }) => url.split("/").at(-1))).toEqual(["base", "mini", "mini"]);
+  });
+
+  it("shows what the server kept after a lost answer, and can put it back", async () => {
+    answer = () => new TypeError("network");
+    const view = render(<ClubHome {...props({ groups: [group("alevin", "Alevín", true)] })} />);
+    await dress("Alevín", free);
+    await user.click(screen.getByRole("button", { name: /^Guardar el de/ }));
+    await screen.findByRole("alert");
+    // It had been saved. Going back to the old one is now a change.
+    const stored = { ...looks.get("alevin")!, color: LEOTARD_COLORS[free]! };
+    view.rerender(<ClubHome {...props({ groups: [{ ...group("alevin", "Alevín", true), look: stored }] })} />);
+    expect(screen.queryByRole("button", { name: /^Guardar/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: looks.get("alevin")!.color.name }));
+    answer = () => ({});
+    await user.click(screen.getByRole("button", { name: /^Guardar el de/ }));
+    await waitFor(() => expect(said()).toContain("Alevín"));
+    expect(asked.map(({ body }) => (body!.leotard as { color: string }).color)).toEqual([LEOTARD_COLORS[free]!.base, looks.get("alevin")!.color.base]);
+  });
+
+  it("keeps what is not saved yet when a group is created meanwhile", async () => {
+    const view = render(<ClubHome {...props()} />);
+    await dress("Mini", free);
+    view.rerender(<ClubHome {...props({ groups: [...GROUPS, { ...group("base", "Nuevo"), groupId: "nuevo" }] })} />);
+    expect(screen.getByRole("button", { name: "Guardar el de Mini" })).toBeTruthy();
+  });
+
+  it("shows them without offering what the environment, or a read-only club, cannot save", () => {
+    const view = render(<ClubHome {...props({ canDress: false })} />);
+    expect(screen.getByRole("group", { name: "Grupo" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Color" })).toBeNull();
+    view.unmount();
+    publishOwnerPlanUsage("full", { readOnly: true, planCode: "free" });
+    render(<ClubHome {...props({}, { organizationId: "full" })} />);
+    expect(screen.queryByRole("group", { name: "Color" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Crear un grupo|^Invitar/ })).toBeNull();
+  });
+
+  it("warns when two groups would look the same", async () => {
+    render(<ClubHome {...props({ groups: [group("alevin", "Alevín", true), group("base", "Base 3")] })} />);
+    const pick = async (from: string, name: string) => user.click(within(screen.getByRole("group", { name: from })).getByRole("button", { name }));
+    await pick("Grupo", "Base 3");
+    expect(screen.queryByText(/Es igual que/)).toBeNull();
+    await pick("Color", looks.get("alevin")!.color.name);
+    await pick("Corte", looks.get("alevin")!.cut.name);
+    expect(screen.getByText("Es igual que el de Alevín")).toBeTruthy();
+  });
+
+  it("creates a group with its name and only what cannot be guessed", async () => {
+    const view = render(<ClubHome {...props({ groups: [] })} />);
+    await user.click(screen.getByRole("button", { name: "Crear un grupo" }));
+    const form = screen.getByRole("dialog", { name: "Crear un grupo" });
+    expect(within(form).queryByText("Sede")).toBeNull();
+    expect(within(form).queryByText("Actividad")).toBeNull();
+    await user.type(within(form).getByLabelText("Nombre"), "  Base   4 ");
+    answer = () => ({ id: "base4" });
+    await user.click(within(form).getByRole("button", { name: "Crear el grupo" }));
+    await waitFor(() => expect(said()).toBe("Base 4 ya está creado. Ponle su maillot."));
+    expect(asked[0]!.body).toEqual({ organizationId: "org", locationId: "l", programId: "p", name: "Base 4", capacity: null });
+    // And it is the one to dress, not the first of the list.
+    view.rerender(<ClubHome {...props({ groups: [...GROUPS, { ...group("base", "Base 4"), groupId: "base4" }] })} />);
+    expect(screen.getByRole("button", { name: "Base 4" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("the team", () => {
+  it("says who they are by what they do", () => {
+    render(<ClubHome {...props()} />);
+    const lines = within(screen.getByRole("region", { name: "Equipo" })).getAllByRole("listitem").map((item) => item.textContent);
+    expect(lines).toEqual([
+      "TúDirección",
+      "Marta GilEntrena a Base 3 y Mini",
+      "Luz ReyTodavía no usa la appInvitar",
+      "Eva SanzFalta que acepte. Su enlace vale hasta el 30 de diciembreAnularEnlace nuevo",
+    ]);
+  });
+
+  it("invites somebody with a link to pass on, shown once", async () => {
+    const token = "T".repeat(43);
+    answer = () => ({ token, replayed: false, invitation: { email: "eva@example.invalid" } });
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Invitar al equipo" }));
+    const box = screen.getByRole("dialog", { name: "Invitar al equipo" });
+    await user.type(within(box).getByLabelText("Nombre"), "Eva");
+    await user.type(within(box).getByLabelText("Apellidos"), "Sanz");
+    await user.type(within(box).getByLabelText("Correo con el que va a entrar"), "Eva@Example.invalid");
+    await user.click(within(box).getByRole("button", { name: "Coordina" }));
+    expect(within(box).getByText(/No ve las cuotas/)).toBeTruthy();
+    await user.click(within(box).getByRole("button", { name: "Crear su enlace" }));
+    const link = await screen.findByLabelText("Enlace de la invitación");
+    expect((link as HTMLInputElement).value).toBe(`${window.location.origin}/staff/accept#token=${token}`);
+    expect(asked[0]!.body).toEqual({ organizationId: "org", email: "eva@example.invalid", role: "manager", locationIds: ["l"], givenName: "Eva", familyName: "Sanz" });
+    // The link never travels in the address of another site.
+    expect(document.querySelector(`a[href*="${token}"]`)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Copiar el mensaje" }));
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain(`/staff/accept#token=${token} `);
+    expect(copied).toContain("Entra con el correo eva@example.invalid.");
+    expect(await screen.findByText("Copiado. Pégalo en su conversación.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Hecho" }));
+    expect(document.body.innerHTML).not.toContain(token);
+  });
+
+  it("invites who is already in the team by her own record", async () => {
+    answer = () => ({ token: "T".repeat(43), replayed: false, invitation: { email: "luz@example.invalid" } });
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Invitar a Luz Rey" }));
+    expect(screen.queryByLabelText("Nombre")).toBeNull();
+    await user.type(screen.getByLabelText("Correo con el que va a entrar"), "luz@example.invalid");
+    await user.click(screen.getByRole("button", { name: "Crear su enlace" }));
+    await screen.findByRole("heading", { name: "El enlace de Luz Rey" });
+    expect(asked[0]!.body).toMatchObject({ staffProfileId: "sp-luz", role: "coach" });
+    expect(asked[0]!.body).not.toHaveProperty("givenName");
+  });
+
+  it("says what to do when the answer with the link was lost", async () => {
+    let first = true;
+    answer = () => {
+      if (first) return (first = false), new TypeError("network");
+      return { token: null, replayed: true };
+    };
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Invitar a Luz Rey" }));
+    await user.type(screen.getByLabelText("Correo con el que va a entrar"), "luz@example.invalid");
+    await user.click(screen.getByRole("button", { name: "Crear su enlace" }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Crear su enlace" }));
+    await waitFor(() => expect(said()).toContain("La invitación de Luz Rey ya estaba creada. Pulsa «Enlace nuevo» junto a su nombre."));
+    expect(asked[0]!.headers["idempotency-key"]).toBe(asked[1]!.headers["idempotency-key"]);
+  });
+
+  it("renews a link, and asks before cancelling it", async () => {
+    answer = (method) => (method === "POST" ? { token: "R".repeat(43), replayed: false, invitation: { email: "eva@example.invalid" } } : { id: "inv", status: "revoked" });
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Enlace nuevo para Eva Sanz" }));
+    await screen.findByRole("heading", { name: "El enlace de Eva Sanz" });
+    expect(asked[0]).toMatchObject({ method: "POST", url: "/api/v1/owner/staff/invitations/inv/reissue", headers: { "if-match": "3" } });
+    await user.click(screen.getByRole("button", { name: "Hecho" }));
+    await user.click(screen.getByRole("button", { name: "Anular la invitación de Eva Sanz" }));
+    expect(asked).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Sí, anular" }));
+    await waitFor(() => expect(said()).toContain("La invitación de Eva Sanz ya no sirve."));
+    expect(asked[1]).toMatchObject({ method: "DELETE", url: "/api/v1/owner/staff/invitations/inv?organizationId=org", headers: { "if-match": "3" } });
+  });
+});
+
+describe("when something changes meanwhile", () => {
+  it("can give one new link after another", async () => {
+    answer = () => ({ token: "R".repeat(43), replayed: false, invitation: { email: "eva@example.invalid" } });
+    const view = render(<ClubHome {...props()} />);
+    const renew = async () => {
+      await user.click(screen.getByRole("button", { name: "Enlace nuevo para Eva Sanz" }));
+      await user.click(await screen.findByRole("button", { name: "Hecho" }));
+    };
+    await renew();
+    view.rerender(<ClubHome {...props({ team: { ...TEAM, invitations: [invitation({ revision: 4 })] } })} />);
+    await renew();
+    const [first, second] = asked.map(({ headers }) => headers);
+    expect([first!["if-match"], second!["if-match"]]).toEqual(["3", "4"]);
+    expect(first!["idempotency-key"]).not.toBe(second!["idempotency-key"]);
+  });
+
+  it("reads the team again after a refusal and keeps saying why", async () => {
+    answer = () => Response.json({ detail: "La invitación ha cambiado." }, { status: 409 });
+    const view = render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Enlace nuevo para Eva Sanz" }));
+    await screen.findByRole("alert");
+    expect(router.refresh).toHaveBeenCalledOnce();
+    view.rerender(<ClubHome {...props({ team: { ...TEAM, invitations: [invitation({ revision: 4 })] } })} />);
+    expect(screen.getByRole("alert").textContent).toBe("La invitación ha cambiado.");
+  });
+
+  it("lets a read-only club cancel a link, and nothing else", () => {
+    publishOwnerPlanUsage("closed", { readOnly: true, planCode: "free" });
+    render(<ClubHome {...props({}, { organizationId: "closed" })} />);
+    expect(screen.getByRole("button", { name: "Anular la invitación de Eva Sanz" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Enlace nuevo|^Invitar/ })).toBeNull();
+  });
+
+  it("says which part could not be read and shows the rest", () => {
+    render(<ClubHome {...props({ groups: [], team: null, missing: ["groups", "team"] })} />);
+    expect(screen.getByRole("alert").textContent).toContain("los grupos y el equipo");
+    expect(screen.getByRole("button", { name: "Volver a intentarlo" })).toBeTruthy();
+    expect(screen.queryByText(/Todavía no hay grupos/)).toBeNull();
+    expect(screen.getByRole("region", { name: "Tu plan" })).toBeTruthy();
+  });
+});
+
+describe("the rest of the club", () => {
+  it("shows the plan and the data only to who has them", () => {
+    const view = render(<ClubHome {...props()} />);
+    expect(screen.getByText("38 de 150 gimnastas")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Datos del club" })).getByText("Norte")).toBeTruthy();
+    view.unmount();
+    render(<ClubHome {...props({ team: null, plan: null, academy: null }, { role: "manager" })} />);
+    for (const name of ["Equipo", "Tu plan", "Datos del club"]) expect(screen.queryByRole("region", { name })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Sedes|Descargar/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Acceso y avisos de las familias" })).toBeTruthy();
+  });
+
+  it("changes the name with the version it read", async () => {
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Cambiar los datos" }));
+    const name = screen.getByLabelText("Nombre");
+    await user.clear(name);
+    await user.type(name, "Club Marea Alta");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(said()).toContain("Datos del club guardados."));
+    expect(asked[0]!.body).toEqual({ organizationId: "org", expectedUpdatedAt: "2026-12-01T10:00:00.000000Z", name: "Club Marea Alta", legalName: null });
+  });
+});

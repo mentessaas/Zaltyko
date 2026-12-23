@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 
+import { FamilyNoticesScreen } from "@/components/club/family/FamilyNoticesScreen";
 import { FamilyNoAccess } from "@/components/family-portal/FamilyNoAccess";
 import { FamilyNoticesList } from "@/components/family-portal/FamilyNoticesList";
 import { FamilyPortalShell } from "@/components/family-portal/FamilyPortalShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
 import { listFamilyNotices } from "@/modules/family-access/application/family-notice-reads";
 
@@ -17,6 +19,8 @@ export default async function FamilyNoticesPage() {
   if (!(await isFamilyAccessAvailableForPage())) notFound();
   const user = await requireFamilyUser("/familia/avisos");
   const academies = await listFamilyNotices({ userId: user.id });
+
+  if (isNewUiEnabled()) return <FamilyNoticesScreen user={user} academies={academies} />;
 
   return (
     <FamilyPortalShell active="notices">

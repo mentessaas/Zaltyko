@@ -267,6 +267,19 @@ export async function deliverNoticeEmails(
   return result;
 }
 
+/**
+ * El cambio y el aviso ya están guardados: un fallo al enviar no puede
+ * contestar que no se hizo. Lo pendiente lo recoge el cron.
+ */
+async function deliverAfterCommit(scope: { organizationId: string; noticeId: string }): Promise<NoticeDelivery | null> {
+  try {
+    return await deliverNoticeEmails(scope);
+  } catch (error) {
+    logger.error("family_access.notice_delivery_failed", error instanceof Error ? error : undefined, { noticeId: scope.noticeId });
+    return null;
+  }
+}
+
 async function loadSession(tx: Tx, organizationId: string, sessionId: string, lock: boolean): Promise<SessionRow> {
   const found = await rows<SessionRow>(tx, sql`select s.id::text, s.organization_id::text, s.location_id::text, s.class_template_id::text,
       s.status::text as status, s.starts_at, s.ends_at, (s.starts_at <= clock_timestamp()) as started,
@@ -435,7 +448,7 @@ export async function changeSessionAndNotify(input: {
     });
     return stored;
   });
-  const emails = result.replayed ? null : await deliverNoticeEmails({ organizationId: command.organizationId, noticeId: result.noticeId });
+  const emails = result.replayed ? null : await deliverAfterCommit({ organizationId: command.organizationId, noticeId: result.noticeId });
   return { ...result, emails };
 }
 
@@ -566,7 +579,7 @@ export async function sendManualNotice(input: {
     });
     return created;
   });
-  const emails = notice.replayed ? null : await deliverNoticeEmails({ organizationId: command.organizationId, noticeId: notice.noticeId });
+  const emails = notice.replayed ? null : await deliverAfterCommit({ organizationId: command.organizationId, noticeId: notice.noticeId });
   return { ...notice, emails };
 }
 

@@ -173,7 +173,8 @@ async function requireAthleteForUser(input: {
 async function loadSchedule(
   visible: VisibleFamilyAthlete,
   userId: string,
-  now: Date
+  now: Date,
+  endedAfter: Date = now
 ): Promise<Pick<FamilyAthleteSchedule, "classes" | "upcomingSessions">> {
   const organizationId = visible.academy.organizationId;
   const athleteId = visible.athlete.athleteId;
@@ -319,7 +320,7 @@ async function loadSchedule(
       and(
         eq(sessions.organizationId, organizationId),
         inArray(sessions.classTemplateId, attendingClassIds),
-        gte(sessions.endsAt, now),
+        gte(sessions.endsAt, endedAfter),
         lt(sessions.startsAt, until),
         sql`exists (
           select 1
@@ -468,16 +469,20 @@ export async function getFamilyAthleteAttendance(input: {
   };
 }
 
-/** Schedule and attendance of one athlete with a single access resolution. */
+/**
+ * Schedule and attendance of one athlete with a single access resolution.
+ * With `endedAfter`, the sessions that ended since then come too.
+ */
 export async function getFamilyAthleteOverview(input: {
   userId: string;
   athleteId: string;
   now?: Date;
+  endedAfter?: Date;
 }): Promise<FamilyAthleteOverview> {
   const now = input.now ?? new Date();
   const visible = await requireAthleteForUser({ ...input, now });
   const [schedule, attendance] = await Promise.all([
-    loadSchedule(visible, input.userId, now),
+    loadSchedule(visible, input.userId, now, input.endedAfter),
     loadAttendance(visible, input.userId, now),
   ]);
   return { ...header(visible), ...schedule, attendance };
@@ -566,8 +571,10 @@ export async function getFamilyFees(input: {
           })
         )
       )
-      .orderBy(desc(invoices.dueAt), desc(invoices.reference))
+      // What is still to pay is never the part that is cut.
+      .orderBy(sql`${invoices.status} = 'paid'`, desc(invoices.dueAt), desc(invoices.reference))
       .limit(FAMILY_FEES_LIMIT);
+    rows.sort((one, other) => new Date(other.dueAt).getTime() - new Date(one.dueAt).getTime());
 
     const fees: FamilyFee[] = rows.flatMap((row) => {
       const status = row.status;
