@@ -129,6 +129,12 @@ source:
 - Verificación local: `pnpm audit --audit-level high --prod` sin avisos altos, `pnpm audit:env` pasa, `tests/pnpm-security-hook.test.ts` pasa (15/15) y `generateReceiptPDF` genera un PDF válido con la versión nueva.
 - Se ponen al día las notas de estado de `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y `docs/deployment/candidates/README.md`, que seguían diciendo que niveles y familias estaban sin aplicar (se aplicaron en producción el 15-11-2026).
 
+## 2026-12-23 — Leotard of each group (branch `feat/phase1-leotard`, candidate not applied, not merged)
+
+- Candidate `20261223120000_group_leotard_candidate.sql`: nullable `color` and `leotard_cut` on `zaltyko.groups`. The colour the design counted on exists only in the legacy `public.groups`.
+- Groups can be created with a leotard and change it (`PATCH /api/v1/owner/groups/{groupId}`, new). Without the columns, reads say "not chosen" and writes answer 503.
+- The academy export takes both columns once they exist. No screen changes. Rules: `docs/producto/maillot-del-grupo.md`.
+
 ## 2026-12-04 — Portada nueva «la tarde contada por el reloj» (rama `feat/public-home-story`, sin fusionar)
 
 - `/` se rehace: primer pantallazo con pase de lista en un móvil que pinta palotes en el tapiz, banda de aparatos, escena «anoche 22:14», pizarra «Hoy en el club», cuatro momentos de la tarde (cuotas, niveles y diploma, portal de familias, entrenadoras), «Habla gimnasia», importación desde Excel, demo, «Todo lo que ya hace hoy», planes, preguntas y cierre «esta noche 22:14». El reloj de la barra avanza con la página.

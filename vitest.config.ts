@@ -81,6 +81,7 @@ export default defineConfig({
                   "tests/monthly-invoice-service-pg.test.ts",
                   "tests/monthly-first-month-pg.test.ts",
                   "tests/habitual-use-pg.test.ts",
+                  "tests/group-leotard-pg.test.ts",
                   "tests/payment-reminders-pg.test.ts",
                   "tests/family-access-pg.test.ts",
                   "tests/group-fee-pg.test.ts",
