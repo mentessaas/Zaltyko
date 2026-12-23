@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
-import { clubRequest, errorText } from "@/lib/club-ui/request";
+import { ClubRequestError, clubRequest, errorText } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
 import {
   OBSERVATION_BODY_MAX,
@@ -54,12 +54,31 @@ export function ProgressDialog({
 }) {
   const [draft, setDraft] = useState("");
   const [leaving, setLeaving] = useState(false);
-  const close = () => {
-    if (draft.trim() && !leaving) return setLeaving(true);
+  /** Taps the server has not answered yet, and whether she is waiting for them to leave. */
+  const [sending, setSending] = useState(0);
+  const [waiting, setWaiting] = useState(false);
+  const leave = () => {
     setDraft("");
     setLeaving(false);
+    setWaiting(false);
     onClose();
   };
+  const close = () => {
+    if (draft.trim() && !leaving) return setLeaving(true);
+    // Closed now, a tap that fails would be lost without a word.
+    if (sending) return setWaiting(true);
+    leave();
+  };
+  const settled = (failed: boolean) => {
+    setSending((count) => count - 1);
+    // What could not be saved has to be read before leaving.
+    if (failed) setWaiting(false);
+  };
+  useEffect(() => {
+    if (waiting && sending === 0) leave();
+    // Only the last answer closes it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sending, waiting]);
   return (
     <ClubDialog
       open={Boolean(target)}
@@ -93,7 +112,12 @@ export function ProgressDialog({
               </p>
             </div>
           ) : null}
-          {tools.levels ? <Levels target={target} /> : null}
+          <p role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3 font-semibold empty:hidden">
+            {waiting ? "Guardando lo que has marcado…" : ""}
+          </p>
+          {tools.levels ? (
+            <Levels target={target} onSend={() => setSending((count) => count + 1)} onSettled={settled} />
+          ) : null}
           {tools.notes ? (
             <Notes
               target={target}
@@ -126,7 +150,15 @@ const isComplete = (level: LevelStateView, statusOf: (id: string) => ElementStat
   return all.length > 0 && all.every(({ id }) => statusOf(id) === "achieved");
 };
 
-function Levels({ target }: { target: ProgressTarget }) {
+function Levels({
+  target,
+  onSend,
+  onSettled,
+}: {
+  target: ProgressTarget;
+  onSend: () => void;
+  onSettled: (failed: boolean) => void;
+}) {
   const { athleteId, organizationId, locationId, name } = target;
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [view, setView] = useState<AthleteSkillsView | null>(null);
@@ -136,7 +168,9 @@ function Levels({ target }: { target: ProgressTarget }) {
   const [tapped, setTapped] = useState<Record<string, ElementStatus>>({});
   const [refused, setRefused] = useState("");
   const [passing, setPassing] = useState<"ask" | "saving" | null>(null);
-  const [passed, setPassed] = useState("");
+  const [passed, setPassed] = useState<{ levelId: string; text: string } | null>(null);
+  /** Something she had from another day: taking it away loses the date the family sees. */
+  const [undoing, setUndoing] = useState<{ id: string; name: string } | null>(null);
   const passKey = useRef(crypto.randomUUID());
   /** One tap after another, in order: the last one is the one that stays. */
   const turn = useRef<Promise<void>>(Promise.resolve());
@@ -186,11 +220,14 @@ function Levels({ target }: { target: ProgressTarget }) {
   const statusOf = (id: string): ElementStatus =>
     tapped[id] ?? level?.elements.find((item) => item.id === id)?.state.status ?? "not_started";
 
-  function toggle(id: string) {
+  function toggle(id: string, sure = false) {
     if (!track || !level) return;
     const programme = track.template.id;
     const before = statusOf(id);
-    const read = level.elements.find((item) => item.id === id)!.state.status;
+    const element = level.elements.find((item) => item.id === id)!;
+    const read = element.state.status;
+    if (before === "achieved" && read === "achieved" && !sure) return setUndoing({ id, name: element.name });
+    setUndoing(null);
     // Taken back: it is again what it was.
     const status: ElementStatus = before !== "achieved" ? "achieved" : read === "achieved" ? "not_started" : read;
     setTapped((all) => ({ ...all, [id]: status }));
@@ -210,9 +247,11 @@ function Levels({ target }: { target: ProgressTarget }) {
           ...(status === "achieved" && target.session?.date ? { achievedOn: target.session.date } : {}),
         }),
       });
+    onSend();
     turn.current = turn.current.then(send).then(
-      () => undefined,
+      () => onSettled(false),
       (cause: unknown) => {
+        onSettled(true);
         setTapped((all) => (all[id] === status ? { ...all, [id]: before } : all));
         setRefused(errorText(cause));
       }
@@ -238,7 +277,7 @@ function Levels({ target }: { target: ProgressTarget }) {
         }),
       });
       passKey.current = crypto.randomUUID();
-      setPassed(`${first} ha superado ${level.name}.`);
+      setPassed({ levelId: level.id, text: `${first} ha superado ${level.name}.` });
       again();
     } catch (cause) {
       setRefused(errorText(cause));
@@ -258,7 +297,7 @@ function Levels({ target }: { target: ProgressTarget }) {
   return (
     <Part title={track ? track.template.name : "¿Qué programa sigue?"}>
       <p role="status" className="mb-3 rounded-2xl bg-club-ink px-4 py-3 font-semibold text-club-bg empty:hidden">
-        {passed}
+        {passed?.text}
       </p>
       {level ? (
         <>
@@ -326,7 +365,20 @@ function Levels({ target }: { target: ProgressTarget }) {
               </details>
             ))}
           </div>
-          {canWrite && isComplete(level, statusOf) ? (
+          {undoing ? (
+            <div role="alert" className="mt-3 rounded-2xl bg-club-fill p-4">
+              <p className="font-semibold">¿Quitar «{undoing.name}»? Se pierde el día en que lo consiguió.</p>
+              <p className="mt-3 flex flex-wrap gap-1.5">
+                <ClubButton tone="danger" onClick={() => toggle(undoing.id, true)}>
+                  Sí, quitarlo
+                </ClubButton>
+                <ClubButton tone="ghost" onClick={() => setUndoing(null)}>
+                  Dejarlo
+                </ClubButton>
+              </p>
+            </div>
+          ) : null}
+          {canWrite && passed?.levelId !== level.id && isComplete(level, statusOf) ? (
             passing ? (
               <div role="alert" className="mt-3 rounded-2xl bg-club-fill p-4">
                 <p className="font-semibold">¿Ha superado {level.name}? Queda en su ficha y su familia puede verlo.</p>
@@ -363,7 +415,7 @@ function Levels({ target }: { target: ProgressTarget }) {
               tone="soft"
               className="min-h-11 px-4 py-1.5 text-[15px]"
               onClick={() => {
-                setPassed("");
+                setPassed(null);
                 setTemplateId(item.id);
               }}
             >
@@ -385,8 +437,9 @@ function Notes({ target, text, onText }: { target: ProgressTarget; text: string;
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [saved, setSaved] = useState(false);
-  // The same note asked twice, after a lost answer, is one note.
+  // The same note asked twice, after a lost answer, is one note. Changed since then, it is another.
   const key = useRef(crypto.randomUUID());
+  const unanswered = useRef(false);
 
   const read = useCallback(
     async (signal?: AbortSignal) => {
@@ -434,10 +487,12 @@ function Notes({ target, text, onText }: { target: ProgressTarget; text: string;
         }
       );
       key.current = crypto.randomUUID();
+      unanswered.current = false;
       onText("");
       setSaved(true);
       await read();
     } catch (cause) {
+      unanswered.current = !(cause instanceof ClubRequestError && cause.answered);
       setError(errorText(cause));
     } finally {
       setBusy(false);
@@ -456,8 +511,13 @@ function Notes({ target, text, onText }: { target: ProgressTarget; text: string;
             value={text}
             maxLength={OBSERVATION_BODY_MAX}
             rows={3}
+            readOnly={busy}
             onChange={(event) => {
               setSaved(false);
+              if (unanswered.current) {
+                key.current = crypto.randomUUID();
+                unanswered.current = false;
+              }
               onText(event.target.value);
             }}
             className="w-full rounded-2xl bg-club-fill px-4 py-3 text-club-ink placeholder:text-club-soft"

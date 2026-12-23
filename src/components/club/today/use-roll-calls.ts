@@ -82,7 +82,7 @@ export function useRollCalls(input: {
 
   const readQueue = useCallback(async () => {
     // Nothing was ever kept on this phone: no storage to open.
-    if (!hasOfflineAttendanceData()) return;
+    if (practice || !hasOfflineAttendanceData()) return;
     try {
       const userId = await resolveUserId();
       const all = await getOfflineStore().listQueued();
@@ -92,7 +92,7 @@ export function useRollCalls(input: {
     } catch {
       // Without storage there is no queue: the screen shows what the server said.
     }
-  }, [organizationId]);
+  }, [organizationId, practice]);
 
   const keepConfirmed = useCallback((marks: readonly ConfirmedMark[]) => {
     if (!marks.length) return;

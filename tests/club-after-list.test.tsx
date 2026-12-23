@@ -92,7 +92,7 @@ function server(answers: Record<string, () => unknown>) {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = url.split("?")[0]!;
     if (init?.method === "POST") asked.push({ method: "POST", path, body: JSON.parse(String(init.body)) });
-    const answer = answers[`${init?.method ?? "GET"} ${path}`]?.();
+    const answer = await answers[`${init?.method ?? "GET"} ${path}`]?.();
     return answer instanceof Response ? answer : Response.json({ ok: true, data: answer ?? { observations: [], objectives: [], canWrite: true } });
   }));
   return asked;
@@ -121,6 +121,36 @@ describe("what a coach writes down after the list", () => {
     await user.click(handstand);
     expect((await screen.findByRole("alert")).textContent).toBe("La ficha está archivada");
     expect(handstand.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("does not close over taps the server has not answered, and stays if one fails", async () => {
+    let answer!: (response: Response) => void;
+    server({ [SKILLS]: () => skills({}), "POST /api/v1/owner/skill-evaluations": () => new Promise<Response>((resolve) => { answer = resolve; }) });
+    const onClose = show();
+    await user.click(await screen.findByRole("button", { name: /Rueda lateral/ }));
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByText("Guardando lo que has marcado…")).toBeTruthy();
+    answer(no("La ficha está archivada"));
+    expect((await screen.findByRole("alert")).textContent).toBe("La ficha está archivada");
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /Rueda lateral/ }));
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+    answer(Response.json({ ok: true, data: { changed: 1 } }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("asks before taking away what she had from another day", async () => {
+    const asked = server({ [SKILLS]: () => skills({ a: "achieved" }) });
+    show();
+    const wheel = await screen.findByRole("button", { name: "Rueda lateral" });
+    await user.click(wheel);
+    expect(asked).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Dejarlo" }));
+    expect(wheel.getAttribute("aria-pressed")).toBe("true");
+    await user.click(wheel);
+    await user.click(screen.getByRole("button", { name: "Sí, quitarlo" }));
+    await waitFor(() => expect(asked[0]!.body.status).toBe("not_started"));
   });
 
   it("passes the level only when all of it is there and she says yes", async () => {
@@ -158,6 +188,21 @@ describe("what a coach writes down after the list", () => {
     expect(asked[0]!.body).toMatchObject({ enrollmentId: "enr", body: "Le cuesta la barra", visibility: "team" });
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("sends a note changed after a lost answer as another one: the server refuses one key with two texts", async () => {
+    let lost = true;
+    const asked = server({ [SKILLS]: () => skills({}), "POST /api/v1/owner/sessions/ses/observations": () => { if (lost) { lost = false; throw new TypeError("network"); } return { id: "n" }; } });
+    show();
+    const box = await screen.findByRole("textbox");
+    await user.type(box, "Le cuesta");
+    await user.click(screen.getByRole("button", { name: "Guardar nota" }));
+    await screen.findByRole("alert");
+    await user.type(box, " la barra");
+    await user.click(screen.getByRole("button", { name: "Guardar nota" }));
+    expect(await screen.findByText("Nota guardada.")).toBeTruthy();
+    expect(asked[1]!.body.body).toBe("Le cuesta la barra");
+    expect(asked[1]!.body.clientRequestId).not.toBe(asked[0]!.body.clientRequestId);
   });
 
   it("is one tap away from the saved list, and not before the class", () => {

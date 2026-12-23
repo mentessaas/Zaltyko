@@ -243,3 +243,117 @@
   background: transparent;
   padding-inline: 0;
 }
+
+/*
+ * The screens of the club that are not redrawn yet, one tap away from the new
+ * ones: groups, enrollments, settings, the plan... The old names of the colours
+ * are painted with the new ones. Always by day: they were written for it.
+ */
+.club .club-panel,
+.dark .club .club-panel {
+  color-scheme: light;
+  --club-bg: #ffffff;
+  --club-ink: #161a3a;
+  --club-soft: #5a5f80;
+  --club-fill: #f1f1f7;
+  --club-fill-2: #e4e4ef;
+  --club-line: #e2e2ed;
+  --club-go: #2340d9;
+  --club-go-ink: #ffffff;
+  --club-due: #b3260f;
+  background: var(--club-bg);
+  color: var(--club-ink);
+}
+
+.club .club-panel :is(.text-z-ink, .text-mat-night, .text-foreground, .text-ochre-ink, .text-z-brand-700, h1, h2, h3, h4) {
+  color: var(--club-ink);
+}
+
+.club .club-panel :is(.text-z-soft, .text-ramp-500, .text-ramp-600, .text-muted-foreground) {
+  color: var(--club-soft);
+}
+
+.club .club-panel :is(.text-z-brand-600, .text-mat, .text-mat-deep) {
+  color: var(--club-go);
+}
+
+.club .club-panel .text-signal-ink {
+  color: var(--club-due);
+}
+
+.club .club-panel :is(.bg-z-canvas, .bg-z-brand-50, .bg-mat-wash, .bg-ochre-wash, .bg-signal-wash, .bg-chalk-dust) {
+  background-color: var(--club-fill);
+}
+
+/* Boxes inside boxes: the outer one keeps a line, what is inside only its place. */
+.club .club-panel :is(.border-z-line, .border-chalk-line, .border-z-brand-100) {
+  border-color: var(--club-line);
+}
+
+.club .club-panel :is(.border-ochre-line, [class*="border-signal/30"]):not(button, a) {
+  border-color: transparent;
+}
+
+.club .club-panel .rounded-xl {
+  border-radius: 22px;
+}
+
+.club .club-panel :is(.rounded-md, .rounded-card, .rounded-lg) {
+  border-radius: 14px;
+}
+
+.club .club-panel [class*="border-b-[3px]"] {
+  border-bottom-width: 0;
+  padding-bottom: 0;
+}
+
+.club .club-panel h1 {
+  font-size: clamp(31px, 3.2vw, 40px);
+  line-height: 1.08;
+}
+
+.club .club-panel :is(h2, h3) {
+  line-height: 1.15;
+}
+
+.club .club-panel .text-sm {
+  font-size: 15px;
+}
+
+/* The button to press, the other one, and the one that deletes. */
+.club .club-panel :is(button, a)[class~="bg-z-brand-500"] {
+  min-height: 48px;
+  border-radius: 14px;
+  background: var(--club-go);
+  box-shadow: none;
+  color: var(--club-go-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.club .club-panel :is(button, a)[class~="border-z-line"] {
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--club-fill);
+  color: var(--club-ink);
+  font-weight: 600;
+}
+
+.club .club-panel :is(button, a)[class~="border-z-line"]:hover {
+  background: var(--club-fill-2);
+}
+
+.club .club-panel :is(button, a)[class~="text-signal-ink"] {
+  border-color: transparent;
+  background: var(--club-fill);
+  color: var(--club-due);
+}
+
+.club .club-panel button[class~="bg-signal-ink"] {
+  background: var(--club-due);
+}
+
+/* "Back to the summary": there is no summary any more, and the menu is above. */
+.club .club-panel a[href^="/owner?"][class~="text-z-soft"] {
+  display: none;
+}

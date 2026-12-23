@@ -13,7 +13,7 @@ interface ClubShellProps {
   organizationId?: string | null;
   organizationName?: string | null;
   locationId?: string | null;
-  /** A screen that is not redrawn yet: it brings its own look and only takes the menu. */
+  /** A screen that is not redrawn yet: it works as it was and `club-panel` dresses it (club.css). */
   legacy?: boolean;
 }
 
@@ -45,10 +45,10 @@ export async function ClubShell({
 
   if (legacy) {
     return (
-      <>
-        <div className={clubScope}>{nav}</div>
-        {children}
-      </>
+      <div className={clubScope}>
+        {nav}
+        <div className="club-old club-panel">{children}</div>
+      </div>
     );
   }
   return <ClubFrame nav={nav}>{children}</ClubFrame>;

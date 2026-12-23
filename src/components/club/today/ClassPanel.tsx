@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { shortNames } from "@/lib/club-ui/design";
@@ -15,8 +15,9 @@ import type { ProgressTarget, ProgressTools } from "../progress/ProgressDialog";
 import { cameIn, classDay, classState, clock, isFarAhead, missesList } from "./day";
 import type { SaveNotice } from "./use-roll-calls";
 
-/** Its code travels when somebody is tapped: most lists end when they are saved. */
-const ProgressDialog = dynamic(() => import("../progress/ProgressDialog").then((module) => module.ProgressDialog));
+const loadProgress = () => import("../progress/ProgressDialog").then((module) => module.ProgressDialog);
+/** Apart from the list, which has to be there first. */
+const ProgressDialog = dynamic(loadProgress);
 
 const list = new Intl.ListFormat("es", { type: "conjunction" });
 
@@ -94,6 +95,11 @@ export function ClassPanel({
     ...(item.coachNames.length ? [`con ${list.format(item.coachNames)}`] : []),
   ];
   const text = noticeText(notice);
+  const canNote = (tools.notes || tools.levels) && !ahead && !readOnly;
+  // Fetched while there is signal: tapping somebody without it would break the screen.
+  useEffect(() => {
+    if (canNote) void loadProgress().catch(() => undefined);
+  }, [canNote]);
   const live = !item.cancelled && Date.parse(item.startsAt) <= now.getTime() && Date.parse(item.endsAt) > now.getTime();
   const at = { organizationId, locationId: item.locationId, sessionId: item.id };
   const more = [
@@ -121,9 +127,9 @@ export function ClassPanel({
             next={next}
             onEdit={onEdit}
             onOpen={onOpen}
-            // Before the class nobody has done anything yet.
+            // Before the class nobody has done anything yet; and what is written down needs signal.
             onNote={
-              (tools.notes || tools.levels) && !ahead && !readOnly
+              canNote && notice?.kind !== "waiting"
                 ? (gymnast, button) => {
                     opener.current = button;
                     setTarget({

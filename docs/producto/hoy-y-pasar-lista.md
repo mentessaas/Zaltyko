@@ -21,7 +21,9 @@ every page keeps its own guard.
 | Cobros | Payments, invoices of the month | Owner and admin |
 | Club | Team, settings, plan | By permission |
 
-The screens that are not redrawn yet keep their look and hang from the new menu, one tap away inside their section.
+The screens that are not redrawn yet hang from the new menu, one tap away inside their section. They work as they did, and
+`club-panel` (`club.css`) paints them with the type, the colours and the shapes of the new ones: no capitals, no thick rules.
+They are always by day, also at night, because they were written for it.
 
 ## Hoy
 
@@ -64,8 +66,10 @@ The saved list asks "¿Algo que apuntar?". One tap on a gymnast opens `ProgressD
 for the team. The same dialog opens from her record, in Gimnastas. There are no new routes: levels, level passes and notes go
 through the ones that existed, with their permissions.
 
-- An element is saved with the tap, one after another in the order they were made. If the server refuses it, it goes back.
-- Taking back an element returns it to what it was ("En ello", or nothing).
+- An element is saved with the tap, one after another in the order they were made. If the server refuses it, it goes back. The
+  dialog does not close over taps without an answer.
+- Taking back an element returns it to what it was ("En ello", or nothing). One she had from another day asks first: its date is
+  what the family sees.
 - "Ya puede pasar de nivel" appears when all that counts for the level is there, and asks once: the family sees it.
 - A note not saved is never lost by closing: it asks. It is always for the team; the families' screens do not show notes.
 - Each part is shown only where its tables and switch are on. Not before the class, and not in a club over its plan.
