@@ -1,0 +1,44 @@
+import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
+
+/** "45", "45,50", "1.250" or "1,250.00": cents, or null when it is not an amount. */
+export function parseAmount(text: string): number | null {
+  const plain = text.replace(/[\s€$]/g, "");
+  if (!/^\d[\d.,]*$/.test(plain)) return null;
+  const at = Math.max(plain.lastIndexOf(","), plain.lastIndexOf("."));
+  const decimals = at === -1 ? "" : plain.slice(at + 1);
+  // Three figures after the only mark are thousands: "1.250".
+  const isDecimal = at !== -1 && decimals.length <= 2;
+  if (at !== -1 && !isDecimal && decimals.length !== 3) return null;
+  const whole = (isDecimal ? plain.slice(0, at) : plain).replace(/[.,]/g, "");
+  const cents = Number(whole) * 100 + (isDecimal ? Number(decimals.padEnd(2, "0")) : 0);
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+/** As it is written in the box: "45" or "45,50". */
+export const amountText = (cents: number) =>
+  cents % 100 ? `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, "0")}` : String(cents / 100);
+
+/** What the family is asked for: what is past its date or, when nothing is, what is to come. */
+export const askedOf = (family: FamilyPendingFees) =>
+  Number(family.overdueCents) > 0 ? Number(family.overdueCents) : Number(family.outstandingCents);
+
+export interface PaymentPart {
+  charge: PendingCharge;
+  cents: number;
+}
+
+/** One payment over several fees: the oldest first, each up to what it owes. */
+export function splitPayment(cents: number, charges: readonly PendingCharge[]): PaymentPart[] {
+  let left = cents;
+  return [...charges]
+    .sort((one, other) => Date.parse(one.dueAt) - Date.parse(other.dueAt))
+    .flatMap((charge): PaymentPart[] => {
+      const part = Math.min(left, Number(charge.outstandingCents));
+      left -= part;
+      return part > 0 ? [{ charge, cents: part }] : [];
+    });
+}
+
+const month = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" });
+/** "diciembre". */
+export const monthName = (date: string) => month.format(new Date(`${date.slice(0, 10)}T00:00:00Z`));

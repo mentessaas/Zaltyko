@@ -3,14 +3,16 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
+import { ClubScheduleScreen } from "@/components/club/schedule/ClubScheduleScreen";
 import { OwnerCalendarView } from "@/components/owner-dashboard/OwnerCalendarView";
 import { parseCalendarSearch } from "@/components/owner-dashboard/owner-calendar-ui";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getOwnerCalendar } from "@/modules/scheduling/application/calendar-sessions";
-import { calendarRange, todayIn } from "@/modules/scheduling/domain/calendar";
+import { calendarRange, isCalendarView, todayIn } from "@/modules/scheduling/domain/calendar";
 import {
   coachHomeHref,
   coachWithoutLocationsOrganizationId,
@@ -83,6 +85,17 @@ export default async function OwnerCalendarPage({
       }
     }
     throw error;
+  }
+
+  // Redesign. A view in the address keeps the previous screen, which has the month and the filters.
+  if (isNewUiEnabled() && !isCalendarView(raw.vista)) {
+    return (
+      <ClubScheduleScreen
+        scope={scope}
+        date={typeof raw.fecha === "string" ? raw.fecha : undefined}
+        locationId={query.data.locationId}
+      />
+    );
   }
 
   const locations = scope.locations.map((location) => ({

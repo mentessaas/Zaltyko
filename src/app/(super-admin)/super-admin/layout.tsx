@@ -8,6 +8,9 @@ import { SuperAdminSidebar } from "./components/SuperAdminSidebar";
 import { GlobalTopNav } from "@/components/navigation/GlobalTopNav";
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { AutoBreadcrumb } from "@/components/navigation/AutoBreadcrumb";
+import { AdminShell } from "@/components/club/admin/AdminShellLazy";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { flag as directoryFlag } from "@/lib/directory/contracts";
 import { getDevSessionFromCookieStore } from "@/lib/dev-session";
 
 export default async function SuperAdminLayout({ children }: { children: ReactNode }) {
@@ -34,6 +37,14 @@ export default async function SuperAdminLayout({ children }: { children: ReactNo
 
   if (!effectiveProfile || effectiveProfile.role !== "super_admin") {
     redirect("/owner");
+  }
+
+  if (isNewUiEnabled()) {
+    return (
+      <ToastProvider>
+        <AdminShell email={user?.email ?? null} off={directoryFlag("admin") ? [] : ["directory"]}>{children}</AdminShell>
+      </ToastProvider>
+    );
   }
 
   return (

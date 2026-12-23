@@ -1,0 +1,218 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+
+import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
+import type { ClubHome as Home, ClubPart } from "@/modules/owner-dashboard/application/club-home";
+
+import { ClubDialog } from "../ClubDialog";
+import { ClubIcon } from "../ClubIcon";
+import { ClubNotice } from "../ClubNotice";
+import { ClubButton } from "../controls";
+import { joinNames } from "../gymnasts/facts";
+import { AcademyForm } from "./AcademyForm";
+import { NewGroup } from "./NewGroup";
+import { Team } from "./Team";
+import { Wardrobe } from "./Wardrobe";
+
+export interface ClubHomeProps {
+  organizationId: string;
+  name: string;
+  role: string;
+  home: Home;
+}
+
+const PARTS: Record<ClubPart, string> = {
+  groups: "los grupos",
+  team: "el equipo",
+  plan: "el plan",
+  academy: "los datos del club",
+};
+
+export function ClubHome({ organizationId, name, role, home }: ClubHomeProps) {
+  const router = useRouter();
+  const policy = useOwnerPlanPolicy(organizationId);
+  const readOnly = policy.status === "ready" && policy.readOnly;
+  const [open, setOpen] = useState<"group" | "academy" | null>(null);
+  const [group, setGroup] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+  const status = useRef<HTMLParagraphElement>(null);
+  const query = new URLSearchParams({ organizationId });
+  const { groups, team, plan, academy, missing } = home;
+
+  // Also after a request that failed: it may have been saved all the same.
+  const refresh = () => startRefresh(() => router.refresh());
+  const saved = (text: string) => {
+    setOpen(null);
+    setSaid(text);
+    refresh();
+    requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
+  };
+  const ask = (dialog: "group" | "academy") => {
+    setSaid("");
+    setOpen(dialog);
+  };
+  const active = academy?.locations.filter(({ isActive }) => isActive) ?? [];
+  const jumps = [
+    ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Fichas del equipo" }] : []),
+    ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y más ajustes" }] : []),
+    ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso y avisos de las familias" }]),
+    ...(role === "owner"
+      ? [
+          {
+            href: `/owner/subscription?${query}#owner-academy-data-export-title`,
+            label: "Descargar los datos del club",
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <>
+      <h1 className="mb-6 break-words text-[31px] font-bold lg:text-[40px]">{name}</h1>
+      <ClubNotice ref={status} onClose={() => setSaid("")}>
+        {said}
+      </ClubNotice>
+
+      {missing.length ? (
+        <div role="alert" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="font-semibold text-club-due">
+            Ahora mismo no podemos enseñarte {joinNames(missing.map((part) => PARTS[part]))}.
+          </p>
+          <ClubButton tone="soft" disabled={refreshing} onClick={refresh}>
+            {refreshing ? "Un momento…" : "Volver a intentarlo"}
+          </ClubButton>
+        </div>
+      ) : null}
+
+      {missing.includes("groups") ? null : (
+        <Wardrobe
+          organizationId={organizationId}
+          groups={groups}
+          canDress={home.canDress && !readOnly}
+          open={group}
+          onOpen={setGroup}
+          refreshing={refreshing}
+          onAdd={readOnly || !home.programs.length || !home.sites.length ? undefined : () => ask("group")}
+          onSaved={saved}
+          onFailed={refresh}
+        />
+      )}
+
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        {team ? (
+          <Team
+            organizationId={organizationId}
+            team={team}
+            groups={groups}
+            readOnly={readOnly}
+            recordsHref={role === "owner" ? `/owner/staff?${query}` : null}
+            onAsk={() => setSaid("")}
+            onSaved={saved}
+            onFailed={refresh}
+          />
+        ) : null}
+        <div className="grid content-start gap-10">
+          {plan ? (
+            <Part title="Tu plan">
+              <p className="mb-3">
+                <b className="font-semibold">Plan {plan.name}</b>
+                <span className="block text-club-soft">
+                  {plan.limit === null
+                    ? `${plan.gymnasts} ${plan.gymnasts === 1 ? "gimnasta" : "gimnastas"}, sin tope`
+                    : `${plan.gymnasts} de ${plan.limit} gimnastas`}
+                </span>
+              </p>
+              <ClubButton asChild tone="soft">
+                <Link href={`/owner/subscription?${query}`}>Ver el plan y las facturas</Link>
+              </ClubButton>
+            </Part>
+          ) : null}
+          {academy ? (
+            <Part title="Datos del club">
+              <dl className="mb-3 grid gap-2">
+                <Fact name="Nombre">{academy.organization.name}</Fact>
+                <Fact name="Nombre legal">{academy.organization.legalName ?? "Sin poner"}</Fact>
+                <Fact name={active.length === 1 ? "Sede" : "Sedes"}>{active.map((site) => site.name).join(", ")}</Fact>
+              </dl>
+              <ClubButton tone="soft" onClick={() => ask("academy")}>
+                Cambiar los datos
+              </ClubButton>
+            </Part>
+          ) : null}
+          {jumps.length ? (
+            <Part title="Ajustes">
+              <ul>
+                {jumps.map(({ href, label }) => (
+                  <li key={href} className="border-t border-club-line first:border-0">
+                    <Link
+                      href={href}
+                      className="flex min-h-12 items-center justify-between gap-3 font-semibold underline-offset-4 hover:underline"
+                    >
+                      {label}
+                      <ClubIcon name="siguiente" className="-rotate-90 text-club-soft" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Part>
+          ) : null}
+        </div>
+      </div>
+
+      <ClubDialog
+        open={open === "group"}
+        onClose={() => setOpen(null)}
+        label="Crear un grupo"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        <NewGroup
+          organizationId={organizationId}
+          programs={home.programs}
+          sites={home.sites}
+          onClose={() => setOpen(null)}
+          onCreated={(text, groupId) => {
+            setGroup(groupId);
+            saved(home.canDress ? `${text} Ponle su maillot.` : text);
+          }}
+        />
+      </ClubDialog>
+      <ClubDialog
+        open={open === "academy"}
+        onClose={() => setOpen(null)}
+        label="Cambiar los datos del club"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {academy ? (
+          <AcademyForm
+            organizationId={organizationId}
+            academy={academy.organization}
+            onClose={() => setOpen(null)}
+            onSaved={saved}
+          />
+        ) : null}
+      </ClubDialog>
+    </>
+  );
+}
+
+export function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h2 className="mb-3 text-2xl font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[15px] text-club-soft">{name}</dt>
+      <dd className="break-words font-semibold">{children}</dd>
+    </div>
+  );
+}

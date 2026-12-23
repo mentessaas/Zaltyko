@@ -211,6 +211,7 @@ const deniedCases: DeniedCase[] = [
   // sustituye, ni siquiera en su sede.
   { route: "owner/classes/[classTemplateId]/coaches/route.ts", method: "GET", area: "clases", load: () => import("@/app/api/v1/owner/classes/[classTemplateId]/coaches/route"), params: { classTemplateId: e }, path: (t) => `/api/v1/owner/classes/${e}/coaches${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
   { route: "owner/classes/[classTemplateId]/coaches/route.ts", method: "PUT", area: "clases", load: () => import("@/app/api/v1/owner/classes/[classTemplateId]/coaches/route"), params: { classTemplateId: e }, path: () => `/api/v1/owner/classes/${e}/coaches`, body: (t) => ({ organizationId: t.organizationId, locationId: t.locationId, clientRequestId: e, staffProfileIds: [], expectedStaffProfileIds: [] }) },
+  { route: "owner/classes/[classTemplateId]/slot/route.ts", method: "PUT", area: "clases", load: () => import("@/app/api/v1/owner/classes/[classTemplateId]/slot/route"), params: { classTemplateId: e }, path: () => `/api/v1/owner/classes/${e}/slot`, body: (t) => ({ organizationId: t.organizationId, slot: { isoWeekday: 1, startsAtLocal: "17:00" }, next: null }) },
   { route: "owner/sessions/[sessionId]/coaches/route.ts", method: "PUT", area: "clases", load: () => import("@/app/api/v1/owner/sessions/[sessionId]/coaches/route"), params: { sessionId: e }, path: () => `/api/v1/owner/sessions/${e}/coaches`, body: (t) => ({ organizationId: t.organizationId, locationId: t.locationId, clientRequestId: e, staffProfileIds: [], expectedStaffProfileIds: [], reason: null }) },
   { route: "owner/classes/route.ts", method: "GET", area: "clases", load: () => import("@/app/api/v1/owner/classes/route"), path: (t) => `/api/v1/owner/classes${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
   // P2 #17: la plantilla de plan de una clase es solo de la dirección.
@@ -221,6 +222,8 @@ const deniedCases: DeniedCase[] = [
   { route: "owner/groups/[groupId]/memberships/route.ts", method: "POST", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/memberships/route"), params: { groupId: e }, path: () => `/api/v1/owner/groups/${e}/memberships`, body: (t) => ({ organizationId: t.organizationId, athleteId: e, startsOn: day, status: "active" }) },
   { route: "owner/groups/[groupId]/classes/route.ts", method: "GET", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/classes/route"), params: { groupId: e }, path: (t) => `/api/v1/owner/groups/${e}/classes${query({ organizationId: t.organizationId })}` },
   { route: "owner/groups/[groupId]/classes/route.ts", method: "PUT", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/classes/route"), params: { groupId: e }, path: () => `/api/v1/owner/groups/${e}/classes`, body: (t) => ({ organizationId: t.organizationId, classTemplateIds: [e] }) },
+  { route: "owner/groups/[groupId]/fee/route.ts", method: "GET", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/fee/route"), params: { groupId: e }, path: (t) => `/api/v1/owner/groups/${e}/fee${query({ organizationId: t.organizationId })}` },
+  { route: "owner/groups/[groupId]/fee/route.ts", method: "PUT", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/fee/route"), params: { groupId: e }, path: () => `/api/v1/owner/groups/${e}/fee`, body: (t) => ({ organizationId: t.organizationId, pricePlanId: e }) },
   { route: "owner/groups/[groupId]/class-enrollments/route.ts", method: "GET", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/class-enrollments/route"), params: { groupId: e }, path: (t) => `/api/v1/owner/groups/${e}/class-enrollments${query({ organizationId: t.organizationId })}` },
   { route: "owner/groups/[groupId]/class-enrollments/route.ts", method: "POST", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/class-enrollments/route"), params: { groupId: e }, path: () => `/api/v1/owner/groups/${e}/class-enrollments`, body: (t) => ({ organizationId: t.organizationId, enrollments: [{ athleteId: e, classTemplateId: e }] }) },
   { route: "owner/groups/[groupId]/memberships/receipt/route.ts", method: "GET", area: "grupos", load: () => import("@/app/api/v1/owner/groups/[groupId]/memberships/receipt/route"), params: { groupId: e }, path: (t) => `/api/v1/owner/groups/${e}/memberships/receipt${query({ organizationId: t.organizationId, idempotencyKey: "coach-matrix-0001" })}` },
@@ -794,6 +797,10 @@ describe("inventario de /api/v1", () => {
       "src/app/api/v1/owner/operational-policy/route.ts",
       "src/app/owner/page.tsx",
       "src/app/owner/attendance/page.tsx",
+      // Rediseño: la lista nueva, con los mismos límites que sus lecturas. El
+      // formulario anterior de esa página sigue pidiendo la de gestión
+      // (tests/club-gymnasts-page.test.tsx).
+      "src/app/owner/athletes/page.tsx",
       // P2 #17: única entrada de las rutas de objetivos y observaciones.
       "src/app/api/v1/owner/athlete-progress-http.ts",
       // Lista, ficha y buscador de gimnastas; las cuotas piden la de gestión.

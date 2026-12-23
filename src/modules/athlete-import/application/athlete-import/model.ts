@@ -22,6 +22,10 @@ export type AthleteImportPreviewRow = Readonly<{
     dateOfBirth: string | null;
     group: string | null;
     guardianName: string | null;
+    /** Apart too, for who sends the list back: a name cannot be split again. */
+    guardianGivenName: string | null;
+    guardianFamilyName: string | null;
+    guardianRelationship: string | null;
     guardianEmail: string | null;
     guardianPhone: string | null;
   }>;

@@ -44,6 +44,11 @@
   font-family: inherit;
 }
 
+/* The base sheet gives every p 28px. Weak on purpose: a leading utility still wins. */
+:where(.club) p {
+  line-height: 1.5;
+}
+
 /* One focus ring, recoloured by the surface it sits on. Replaces the base ring. */
 .club :focus-visible {
   --tw-ring-color: transparent;
@@ -69,6 +74,29 @@
   fill: color-mix(in srgb, var(--group) 24%, var(--club-bg));
 }
 
+.dark .club .club-leotard-edge {
+  stroke: #ffffff4d;
+}
+
+/* The same edge for a surface painted with the group: the navy one is almost the night itself. */
+.dark .club .club-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #ffffff4d;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* A thin mark of the group: at night, in the light colour of its leotard. */
+.club-mark {
+  --mark: var(--group);
+}
+
+.dark .club .club-mark {
+  --mark: var(--group-light);
+}
+
 /* The place a missing gymnast leaves on the rack. */
 .club-absent {
   background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
@@ -82,4 +110,136 @@
   from {
     transform: translateY(8px) scale(0.9);
   }
+}
+
+/*
+ * What is not redrawn yet but already lives inside the new frame: the forms of
+ * the door and the whole super admin. It takes the type, the colours and the
+ * shapes of here without touching how it works. Goes away piece by piece.
+ */
+.club .club-old :is(h1, h2, h3, h4, .font-display, .floor-label) {
+  font-family: var(--font-club-display), "Trebuchet MS", ui-sans-serif, system-ui;
+  font-stretch: normal;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  text-transform: none;
+}
+
+.club .club-old .floor-label {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.club .club-old :is(.text-xs, .floor-label) {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.club .club-old :is(.font-sans, input, select, textarea, button) {
+  font-family: inherit;
+}
+
+.club .club-old .uppercase {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.club .club-old [class*="border-t-[3px]"] {
+  border-top-width: 1px;
+  border-color: var(--club-line);
+}
+
+.club .club-old :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) {
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--club-fill);
+  color: var(--club-ink);
+  font-size: 17px;
+}
+
+.club .club-old ::placeholder {
+  color: var(--club-soft);
+}
+
+.club .club-old :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--club-go);
+}
+
+/* The two buttons of the old sheet: the one to press and the other one. */
+.club .club-old [class~="bg-mat"] {
+  min-height: 48px;
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--club-go);
+  box-shadow: none;
+  color: var(--club-go-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.club .club-old :is(button, a)[class~="border-ramp-300"] {
+  min-height: 48px;
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--club-fill);
+  color: var(--club-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.club .club-old :is(button, a)[class~="border-ramp-300"]:hover {
+  background: var(--club-fill-2);
+}
+
+/* Only in the door: there the old inks are the ones of a white sheet. */
+.club .club-door :is(h2, h3, p, dt, dd, li, label, legend, section, span:not(button span, a span)) {
+  color: inherit;
+}
+
+.club .club-door :is(p, li, dd, dt, label, .text-sm, .text-xs) {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.club .club-door :is(h2, h3) {
+  font-size: 24px;
+}
+
+.club .club-door label {
+  font-weight: 600;
+}
+
+.club .club-door label:has(input[type="checkbox"]) {
+  border: 0;
+  border-radius: 14px;
+  background: var(--club-fill);
+  font-weight: 400;
+}
+
+.club .club-door input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+}
+
+.club .club-door a:not([class~="bg-mat"], [class~="border-ramp-300"], [class*="bg-club-"]) {
+  color: inherit;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.club .club-door [role="alert"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--club-due);
+  font-weight: 600;
+  padding-inline: 0;
+}
+
+.club .club-door [role="status"] {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
 }

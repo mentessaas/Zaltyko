@@ -118,7 +118,6 @@ zaltyko/
 │   │   │   │   ├── billing/
 │   │   │   │   └── communication/
 │   │   │   ├── cron/         # Cron jobs
-│   │   │   ├── mcp/           # MCP tools
 │   │   │   ├── webhooks/
 │   │   │   │   ├── lemon-squeezy/
 │   │   │   │   └── stripe/
@@ -242,7 +241,6 @@ zaltyko/
 │   │   ├── api-response.ts    # Estandarized responses
 │   │   ├── seo/
 │   │   │   └── clusters.ts   # SEO cluster utilities
-│   │   ├── mcp/              # MCP tools
 │   │   │   ├── types.ts
 │   │   │   └── tools/
 │   │   ├── dashboard/

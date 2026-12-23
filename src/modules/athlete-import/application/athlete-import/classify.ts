@@ -89,6 +89,9 @@ export function classifyImportRows(
       dateOfBirth: row.dateOfBirth,
       group: row.group ?? defaultGroup?.name ?? null,
       guardianName: row.guardian ? `${row.guardian.givenName} ${row.guardian.familyName}`.trim() : null,
+      guardianGivenName: row.guardian?.givenName ?? null,
+      guardianFamilyName: row.guardian?.familyName ?? null,
+      guardianRelationship: row.guardian?.relationship ?? null,
       guardianEmail: row.guardian?.email ?? null,
       guardianPhone: row.guardian?.phone ?? null,
     };

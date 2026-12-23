@@ -113,7 +113,7 @@ export async function POST(
     };
     if (isGroupClassEnrollmentEnabled()) {
       const joined = await assignOwnerAthleteToFirstGroupWithClasses(command);
-      const body = { ...joined.result, enrollments: joined.enrollments };
+      const body = { ...joined.result, enrollments: joined.enrollments, fee: joined.fee };
       return noStore(joined.result.replayed ? apiSuccess(body) : apiCreated(body));
     }
     const result = await assignOwnerAthleteToFirstGroup(command);

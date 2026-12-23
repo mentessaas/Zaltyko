@@ -5,6 +5,8 @@
 - Fecha: 2026-10-14.
 - Contexto: decisión explícita del propietario sobre la regla de primera cuota.
 - Relacionados: ADR-0002, ADR-0003, ADR-0004, ADR-0020, ADR-0025.
+- Decisión 1 modificada por [ADR-0033](0033-fee-of-a-gymnast-who-joins-a-group.md):
+  la cuota que ya paga cubre también sus clases nuevas (interruptor apagado).
 
 ## Contexto
 
@@ -30,6 +32,8 @@ trazabilidad sin confiar en cálculos del navegador.
    una sola moneda puede formar una línea. No se prorratea. Pendientes, periodos
    parciales, relaciones ambiguas, falta/solapamiento de tarifa, precio cero o
    mezcla de monedas bloquean la cotización con motivo explícito.
+   *Modificada por [ADR-0034](0034-the-month-a-gymnast-joins-a-class.md): una
+   clase que empieza a mitad de mes ya no bloquea (interruptor apagado).*
 3. La persona pagadora y la fecha de vencimiento son elecciones explícitas. La
    fecha se interpreta usando la zona horaria de la sede. No se infiere el
    pagador ni se elige automáticamente una tarifa.

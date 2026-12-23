@@ -41,10 +41,12 @@ export async function resolveUserEntry(
   // Resuelve una cuenta existente desde la membresía de base de datos antes de
   // interpretar initial_role, que solo sirve para continuar altas nuevas.
   let canonicalMembership = null;
+  let coachOrFamily = null;
   try {
-    const { findCanonicalOwnerEntry } =
+    const { findCanonicalCoachOrFamilyEntry, findCanonicalOwnerEntry } =
       await import("@/modules/organizations/application/resolve-canonical-owner-entry");
     canonicalMembership = await findCanonicalOwnerEntry(user.id);
+    if (!canonicalMembership) coachOrFamily = await findCanonicalCoachOrFamilyEntry(user.id);
   } catch (error) {
     if (!isMissingCanonicalOwnerSchema(error)) throw error;
   }
@@ -57,6 +59,16 @@ export async function resolveUserEntry(
         canonicalMembership.role === "owner"
           ? ("owner" as const)
           : ("admin" as const),
+      membershipRole: null,
+      activeAcademyId: null,
+    };
+  }
+  // Before the role she registered with: an invited mother or coach signs up
+  // through the same form as an owner and must not end in "create your academy".
+  if (coachOrFamily) {
+    return {
+      ...coachOrFamily,
+      destination: "academy_workspace" as const,
       membershipRole: null,
       activeAcademyId: null,
     };

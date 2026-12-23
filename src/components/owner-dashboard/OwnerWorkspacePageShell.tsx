@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+import { ClubShell } from "@/components/club/ClubShell";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+
 import { OwnerWorkspaceNavigation } from "./OwnerWorkspaceNavigation";
 import { isCanonicalTeamAccessAvailableCached } from "@/modules/staff/application/canonical-team-access";
 
@@ -65,6 +68,16 @@ export function OwnerWorkspacePageShell({
   demo?: boolean;
 }) {
   const preview = previewMode || demo;
+  // Redesign: the screens that are not redrawn yet hang from the new menu.
+  if (!preview && isNewUiEnabled()) {
+    return (
+      <ClubShell legacy member={member} organizationId={organizationId} locationId={locationId} organizationName={organizationName}>
+        <div id="owner-workspace-content" tabIndex={-1} className="min-h-screen bg-z-canvas pb-28 text-z-ink lg:pb-0">
+          {children}
+        </div>
+      </ClubShell>
+    );
+  }
   const checkTeamAccess = !preview && Boolean(member) && process.env.ZALTYKO_TEAM_ACCESS_ENABLED === "true"
     && mayManageTeamAccess(member!);
   const capabilities = preview

@@ -11,6 +11,7 @@
  *   quote hash and the quoted enrollment selection.
  */
 import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
 
 import {
   invoiceLines,
@@ -44,6 +45,12 @@ export type MonthlyIssueResult = {
   replayed: boolean;
   lines: IssuedMonthlyLines;
 } & MonthlyChargeState;
+
+/** What hashedFirstMonth left in the marker; nothing in most of them. */
+const firstMonthSchema = z.object({
+  countingFromNextMonth: z.array(z.object({ enrollmentId: z.string(), startsOn: z.string() })).optional(),
+  changedClass: z.array(z.object({ enrollmentId: z.string(), leftOn: z.string() })).optional(),
+});
 
 /** Quoted family as returned by buildMonthlyInvoiceOptions. */
 type QuotedFamily = {
@@ -119,6 +126,8 @@ export async function replayByIdempotencyKey(
       blockingReasons: [],
       totalAmountCents: invoice.totalAmountCents,
       currency: invoice.currency,
+      // An unreadable marker gives another hash and is refused below.
+      firstMonth: firstMonthSchema.safeParse(priorMarker.payload).data,
     });
     if (
       lines.some(

@@ -20,6 +20,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
+  canonicalTableShapes,
   withLaterCandidateColumns,
 } from "@/modules/data-rights/application/catalog";
 import { validateCanonicalAcademyArchive } from "@/modules/data-rights/application/verify-canonical-academy-archive";
@@ -84,6 +85,16 @@ describe("canonical export failure boundaries (database mocked)", () => {
     expect(installedOrganization.exportColumns).not.toContain("logo_path");
     expect(CANONICAL_EXPORT_OMISSIONS).toContainEqual(expect.objectContaining({ table: "organizations", column: "logo_path" }));
     expect(EXCLUDED_CANONICAL_SOURCES.find(source => source.source === "Supabase Storage objects and metadata")?.reason).toContain("private logo path is classified but excluded");
+  });
+
+  it("accepts the columns of two candidates on one table in any combination, and never a part of one", () => {
+    const table = { ...CANONICAL_EXPORT_TABLES.find(item => item.name === "groups")!, laterCandidateColumns: ["a", "b"] };
+    const base = table.expectedColumns;
+    expect(canonicalTableShapes(table).map(shape => shape.expectedColumns.slice(base.length))).toEqual([
+      [], ["a", "b"], ["monthly_price_plan_id"], ["a", "b", "monthly_price_plan_id"],
+    ]);
+    const { separateCandidateColumns: _separate, laterCandidateColumns: _later, ...plain } = table;
+    expect(canonicalTableShapes(plain)).toEqual([plain]);
   });
 
   it.each(["missing team table", "unknown team column"])("fails closed before tenant reads for %s", async kind => {

@@ -1,11 +1,14 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
 
+import { ClubTodayScreen } from "@/components/club/today/ClubTodayScreen";
 import { OwnerEssentialDashboard } from "@/components/owner-dashboard/OwnerEssentialDashboard";
 import { OwnerMarketCoverageNotice } from "@/components/owner-dashboard/OwnerMarketCoverageNotice";
 import { OwnerProductDiscovery } from "@/components/owner-dashboard/OwnerProductDiscovery";
 import { findLegacyAcademyMemberships } from "@/lib/auth/legacy-academy-access";
 import { resolveUserHome } from "@/lib/auth/resolve-user-home";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
@@ -86,6 +89,10 @@ export default async function OwnerDashboardPage({
   if (isCoachRole(scope.member.role)) redirect(coachHomeHref({ organizationId: scope.organization.id, locationId: scope.selectedLocationId }));
   // Uso habitual: cuenta una visita del equipo (sin persona; apagado por defecto).
   await recordStaffVisit({ organizationId: scope.organization.id, role: scope.member.role });
+  if (isNewUiEnabled()) {
+    const sessionId = z.guid().safeParse(raw.sessionId);
+    return <ClubTodayScreen scope={scope} sessionId={sessionId.data} />;
+  }
 
   let operationalSummary: Awaited<ReturnType<typeof getOwnerOperationalSummary>> | null = null;
   try {

@@ -241,12 +241,12 @@ describe("recordOfflineAttendance (cola sin conexión de /owner)", () => {
     expect(conflictAudits()).toHaveLength(0);
   });
 
-  it("no salta las comprobaciones de siempre: acceso, plan y sesión", async () => {
+  it("comprueba el acceso de siempre y no consulta el plan: la lista nunca se bloquea", async () => {
     await send({});
     expect(mocks.assertAccess).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ organizationId, locationId, allowedRoles: ["owner", "manager", "admin", "coach"] })
     );
-    expect(mocks.assertWritable).toHaveBeenCalledWith(expect.anything(), organizationId);
+    expect(mocks.assertWritable).not.toHaveBeenCalled();
   });
 });

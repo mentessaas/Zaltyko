@@ -24,6 +24,7 @@ vi.mock("@/modules/scheduling/application/calendar-sessions", () => ({
 }));
 
 import OwnerCalendarPage from "@/app/owner/calendar/page";
+import { ClubScheduleScreen } from "@/components/club/schedule/ClubScheduleScreen";
 import { OwnerCalendarView } from "@/components/owner-dashboard/OwnerCalendarView";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -70,6 +71,19 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("página /owner/calendar", () => {
+  it("con el rediseño encendido abre la semana nueva, y una vista en la dirección conserva la anterior", async () => {
+    vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "true");
+    try {
+      const { shell } = await render({ organizationId, fecha: "2026-11-20", locationId: locationB });
+      expect(shell.type).toBe(ClubScheduleScreen);
+      expect(shell.props).toMatchObject({ date: "2026-11-20", locationId: locationB });
+      expect(mocks.calendar).not.toHaveBeenCalled();
+      expect((await render({ organizationId, vista: "month" })).view.type).toBe(OwnerCalendarView);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("abre en la semana de hoy, con la academia y sin sede, leyendo el primer rango en el servidor", async () => {
     const { shell, view } = await render();
 

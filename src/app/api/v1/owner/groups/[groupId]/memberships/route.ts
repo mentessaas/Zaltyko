@@ -188,7 +188,7 @@ export async function POST(
         ? await createAthleteForGroupWithClasses(newAthlete)
         : await addGroupMembershipWithClasses(existingAthlete!);
       return withPrivateNoStore(
-        apiCreated({ ...toResponse(joined.result), enrollments: joined.enrollments })
+        apiCreated({ ...toResponse(joined.result), enrollments: joined.enrollments, fee: joined.fee })
       );
     }
     const membership = newAthlete
