@@ -49,7 +49,7 @@ the same origin and an `Idempotency-Key`.
   covers the whole month. So, when a family already pays:
   - its next invoices wait, sisters included, until the new enrollment has a fee (`PRICE_ASSIGNMENT_REQUIRED`);
   - the month she joins goes out as usual, without the new class, which the quote lists as counting from the next month
-    (ADR-0034). A change of class in the middle of the month still waits (`ENROLLMENT_PERIOD_INCOMPLETE`);
+    (ADR-0034). If she already paid and changed class, it goes out with her usual fee; in doubt it waits and says why;
   - a fee different from the one she has stops it too (`ATHLETE_TARIFF_CONFLICT`): one gymnast pays one plan.
 
   It is the same as enrolling her by hand today, but it will happen more often. It never charges a wrong amount. The proposal

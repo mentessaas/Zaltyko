@@ -78,6 +78,18 @@ export type MonthlyInvoiceOptionsResponse = {
       startsOn: string;
       countsFrom: string;
     }>;
+    changedClass?: Array<{
+      athleteId: string;
+      athleteName: string | null;
+      leftClasses: Array<{
+        enrollmentId: string;
+        className: string;
+        leftOn: string;
+      }>;
+      newClassNames: string[];
+      amountCents: number;
+      currency: string;
+    }>;
   }>;
   unassignedEnrollments: Array<{
     enrollmentId: string;
@@ -155,6 +167,12 @@ function reasonLabel(reason: string): string {
       "No hay inscripciones activas que generen cuota en este periodo.",
     COUNTING_FROM_NEXT_MONTH:
       "Sus clases empiezan a contar el mes que viene: este mes no hay cuota que emitir.",
+    CLASS_CHANGE_OTHER_SITE:
+      "Ya pagaba en otra sede y este mes ha empezado aquí. Revisa qué cuota le toca.",
+    CLASS_CHANGE_AFTER_PAUSE:
+      "Tenía su clase en pausa desde antes de este mes y ha empezado otra. Revisa qué cuota le toca.",
+    CLASS_CHANGE_AFTER_GAP:
+      "Dejó su clase el mes pasado y ha tardado más de una semana en empezar otra. Revisa qué cuota le toca.",
     CURRENCY_MISMATCH: "Las tarifas no usan una misma moneda.",
     PERIOD_ALREADY_INVOICED:
       "La cuota de este periodo ya está emitida para esta familia.",
@@ -177,6 +195,10 @@ function formatDay(date: string, options: Intl.DateTimeFormatOptions): string {
     ...options,
     timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function listInSpanish(items: string[]): string {
+  return new Intl.ListFormat("es-ES", { type: "conjunction" }).format(items);
 }
 
 function conflictLabel(
@@ -482,6 +504,42 @@ export function OwnerMonthlyInvoiceWorkspace({
                     {selectedFamily.blockingReasons.map((reason) => (
                       <li key={reason} className="text-sm">
                         {reasonLabel(reason)}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {selectedFamily?.changedClass?.length ? (
+                <section
+                  aria-labelledby="monthly-invoice-changed-class-heading"
+                  className={cn(ownerUi.noticeInfo, "grid gap-3")}
+                >
+                  <h3
+                    id="monthly-invoice-changed-class-heading"
+                    className="font-bold"
+                  >
+                    Han cambiado de clase este mes
+                  </h3>
+                  <ul className="grid gap-2">
+                    {selectedFamily.changedClass.map((item) => (
+                      <li key={item.athleteId} className="text-sm">
+                        <span className="font-semibold">
+                          {athleteLabel(item.athleteName)}
+                        </span>{" "}
+                        dejó{" "}
+                        {listInSpanish(
+                          item.leftClasses.map(
+                            (left) =>
+                              `${left.className} el ${formatDay(left.leftOn, {
+                                day: "numeric",
+                                month: "long",
+                              })}`
+                          )
+                        )}{" "}
+                        y ahora va a {listInSpanish(item.newClassNames)}. Este
+                        mes paga su cuota de siempre:{" "}
+                        {formatMoney(item.amountCents, item.currency)}.
                       </li>
                     ))}
                   </ul>

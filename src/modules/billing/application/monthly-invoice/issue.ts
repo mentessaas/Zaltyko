@@ -31,7 +31,7 @@ import {
   loadMonthlyChargeState,
 } from "./issued-reads";
 import { buildMonthlyInvoiceOptions } from "./quote";
-import { hashedCountingFromNextMonth } from "./quote-model";
+import { hashedFirstMonth } from "./quote-model";
 import {
   isInvoiceReferenceViolation,
   monthlyInvoiceReference,
@@ -208,11 +208,9 @@ export async function issueMonthlyInvoice(
       throw error;
     });
 
-    // Classes the director saw as not counted this month: part of the quote
+    // New classes and changes of class the director saw: part of the quote
     // hash, so the marker keeps them for the replay.
-    const nextMonth = family.countingFromNextMonth?.length
-      ? { countingFromNextMonth: hashedCountingFromNextMonth(family.countingFromNextMonth) }
-      : {};
+    const firstMonth = hashedFirstMonth(family);
     await appendOutboxEvent(tx, {
       organizationId: input.organizationId,
       locationId: input.locationId,
@@ -233,7 +231,7 @@ export async function issueMonthlyInvoice(
         pricingModel: "athlete_monthly_v1",
         athleteIds: family.lines.map((line) => line.athleteId).sort(),
         enrollmentIds: quotedEnrollmentIds,
-        ...nextMonth,
+        ...firstMonth,
       },
     });
     await appendAuditEntry(tx, {
@@ -251,7 +249,7 @@ export async function issueMonthlyInvoice(
         totalAmountCents: family.totalAmountCents,
         currency: family.currency,
         collectionMode,
-        ...nextMonth,
+        ...firstMonth,
       },
     });
     return {

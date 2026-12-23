@@ -42,6 +42,23 @@ export type CountingFromNextMonth = {
 };
 
 /**
+ * A gymnast who was already paying and changed class: the month has one line
+ * with the fee of what she left, and the new classes count from the next one
+ * (ADR-0034).
+ *
+ * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
+ * monthly-invoice-service.ts.
+ */
+export type ChangedClass = {
+  athleteId: string;
+  athleteName: string | null;
+  leftClasses: Array<{ enrollmentId: string; className: string; leftOn: string }>;
+  newClassNames: string[];
+  amountCents: number;
+  currency: string;
+};
+
+/**
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
  * monthly-invoice-service.ts.
  */
@@ -58,6 +75,8 @@ export type QuoteFamily = {
     athleteId: string;
     athleteName: string | null;
     status: string;
+    /** Day she left it, when the month is invoiced by a class she is no longer in. */
+    leftOn?: string;
     billable: boolean;
     blockingReasons: string[];
     assignedPrice: {
@@ -85,6 +104,8 @@ export type QuoteFamily = {
   existingInvoiceVoided: boolean;
   /** Only when there is one: the director sees it before issuing. */
   countingFromNextMonth?: CountingFromNextMonth[];
+  /** Only when there is one, as above. */
+  changedClass?: ChangedClass[];
 };
 
 /**
@@ -131,8 +152,9 @@ function canonicalMonthlyLines(lines: HashedMonthlyLine[]) {
  * Hash that binds an issuance to the exact quote shown to the owner. The key
  * order and the sorts are part of the contract: replays recompute it from the
  * stored invoice, so any change here breaks idempotent replays of old invoices.
- * `countingFromNextMonth` enters only when there is one, so every other quote
- * keeps its hash; the issuance stores it in its marker for the replay.
+ * What the first month of a class adds enters only when there is something, so
+ * every other quote keeps its hash; the issuance stores it in its marker for
+ * the replay.
  *
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
  * monthly-invoice-service.ts.
@@ -147,7 +169,7 @@ export function monthlyQuoteHash(input: {
   blockingReasons: string[];
   totalAmountCents: number;
   currency: string | null;
-  countingFromNextMonth?: ReadonlyArray<Pick<CountingFromNextMonth, "enrollmentId" | "startsOn">>;
+  firstMonth?: HashedFirstMonth;
 }): string {
   return fingerprint({
     organizationId: input.organizationId,
@@ -165,22 +187,41 @@ export function monthlyQuoteHash(input: {
     blockingReasons: [...input.blockingReasons].sort(),
     totalAmountCents: input.totalAmountCents,
     currency: input.currency,
-    ...(input.countingFromNextMonth?.length
-      ? { countingFromNextMonth: hashedCountingFromNextMonth(input.countingFromNextMonth) }
-      : {}),
+    ...input.firstMonth,
   });
 }
 
 /**
- * What the hash and the issuance marker keep of those enrollments.
+ * What the hash, the issuance marker and the audit entry keep of the first
+ * month of a class: ids and days, no names.
  *
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
  * monthly-invoice-service.ts.
  */
-export function hashedCountingFromNextMonth(
-  items: ReadonlyArray<Pick<CountingFromNextMonth, "enrollmentId" | "startsOn">>
-) {
-  return items
+export type HashedFirstMonth = {
+  countingFromNextMonth?: Array<{ enrollmentId: string; startsOn: string }>;
+  changedClass?: Array<{ enrollmentId: string; leftOn: string }>;
+};
+
+/**
+ * Empty when the family has nothing of the kind.
+ *
+ * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
+ * monthly-invoice-service.ts.
+ */
+export function hashedFirstMonth(
+  family: Pick<QuoteFamily, "countingFromNextMonth" | "changedClass">
+): HashedFirstMonth {
+  const byEnrollment = (left: { enrollmentId: string }, right: { enrollmentId: string }) =>
+    left.enrollmentId.localeCompare(right.enrollmentId);
+  const counting = (family.countingFromNextMonth ?? [])
     .map(({ enrollmentId, startsOn }) => ({ enrollmentId, startsOn }))
-    .sort((left, right) => left.enrollmentId.localeCompare(right.enrollmentId));
+    .sort(byEnrollment);
+  const changed = (family.changedClass ?? [])
+    .flatMap((item) => item.leftClasses.map(({ enrollmentId, leftOn }) => ({ enrollmentId, leftOn })))
+    .sort(byEnrollment);
+  return {
+    ...(counting.length ? { countingFromNextMonth: counting } : {}),
+    ...(changed.length ? { changedClass: changed } : {}),
+  };
 }

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
-import { transferEnrollment } from "@/modules/enrollments/application/enrollment-service";
+import { transferEnrollment, transitionEnrollment } from "@/modules/enrollments/application/enrollment-service";
 import { addGroupMembershipWithClasses } from "@/modules/groups/application/group-class-enrollment-service";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-class-enrollment";
 
@@ -18,7 +18,7 @@ const JOINED = "2026-11-12";
 const NEXT = "2026-12";
 
 /** The month a gymnast joins a class (ADR-0034), on a disposable PostgreSQL. */
-describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, on disposable PostgreSQL", { timeout: 20_000 }, () => {
+describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, on disposable PostgreSQL", { timeout: 30_000 }, () => {
   beforeAll(assertDisposablePostgres);
   beforeEach(() => vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true"));
   afterEach(() => vi.unstubAllEnvs());
@@ -192,8 +192,88 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
     expect(listed(pending)).toEqual([]);
   });
 
-  it("a change of class is not a new start: her fee of the month is never lost in silence", async () => {
-    const { academy, money, tuesday, lucia, nora, enrollment, payer } = await sisters("transfer");
+  type Sisters = Awaited<ReturnType<typeof sisters>>;
+  /** The academy ends her Monday class with the real command. */
+  const leave = ({ academy, enrollment }: Pick<Sisters, "academy" | "enrollment">, day: string) =>
+    transitionEnrollment({
+      organizationId: academy.organizationId,
+      enrollmentId: enrollment,
+      expectedVersion: 1,
+      toStatus: "completed",
+      effectiveOn: day,
+      idempotencyKey: commandKey(),
+      actor: academy.owner,
+    });
+
+  it("she changes class on the 10th: one line with her usual fee, and the new class from the next month", async () => {
+    for (const [kind, cents] of [["the new class costs the same", 4500], ["the new class costs more", 6000]] as const) {
+      const family = await sisters(kind);
+      const { academy, money, monday, lucia, nora, enrollment, payer, plan } = family;
+      const usual = await money.quote(payer.familyId, MONTH);
+      const wednesday = await academy.classTemplate("Miércoles");
+      const nextPlan = await money.plan("Otra", cents, [wednesday]);
+      await leave(family, "2026-11-10");
+      const enrollmentId = await money.enroll(lucia, wednesday, { from: JOINED });
+      await money.pay(enrollmentId, nextPlan, JOINED);
+      // Prices of today do not count: she pays what she paid.
+      await db.execute(sql`update zaltyko.price_plans set amount_cents = 9900 where id = ${plan}::uuid`);
+
+      const quoted = await money.quote(payer.familyId, MONTH);
+      expect(quoted).toMatchObject(clean);
+      // The line is the one she would have had, backed by the class she left.
+      expect(quoted.lines).toEqual(usual.lines);
+      expect(quoted.lines.find((line) => line.athleteId === lucia)!.coveredEnrollments).toEqual([
+        expect.objectContaining({ enrollmentId: enrollment, classTemplateId: monday, className: "Lunes" }),
+      ]);
+      expect(quoted.changedClass).toEqual([
+        {
+          athleteId: lucia,
+          athleteName: "Lucía Prueba",
+          leftClasses: [{ enrollmentId: enrollment, className: "Lunes", leftOn: "2026-11-10" }],
+          newClassNames: ["Miércoles"],
+          amountCents: 4500,
+          currency: "EUR",
+        },
+      ]);
+      expect(listed(quoted)).toEqual([enrollmentId]);
+      expect(quoted.enrollments.find((item) => item.enrollmentId === enrollment)).toMatchObject({ status: "completed", leftOn: "2026-11-10" });
+      expect(quoted.quoteHash).not.toBe(usual.quoteHash);
+      await expect(money.issue(payer, MONTH, { quoteHash: usual.quoteHash! })).rejects.toMatchObject({ code: "QUOTE_STALE" });
+
+      const command = { quoteHash: quoted.quoteHash!, idempotencyKey: commandKey() };
+      const [one, two] = await Promise.all([money.issue(payer, MONTH, command), money.issue(payer, MONTH, command)]);
+      expect([one.replayed, two.replayed].sort()).toEqual([false, true]);
+      expect(one.invoice).toMatchObject({ id: two.invoice.id, totalAmountCents: 9000 });
+      expect(one.lines.map((line) => line.amountCents)).toEqual([4500, 4500]);
+      vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "false");
+      expect(await money.issue(payer, MONTH, command)).toMatchObject({ replayed: true, invoice: { id: one.invoice.id } });
+      vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true");
+      await expect(money.issue(payer, MONTH)).rejects.toMatchObject({ code: "PERIOD_ALREADY_INVOICED" });
+
+      const { rows } = await db.execute(sql`
+        select payload->'changedClass' as changed from zaltyko.outbox_events
+        where organization_id = ${academy.organizationId}::uuid and event_name = 'invoice.monthly_issued'
+        union all
+        select after->'changedClass' from zaltyko.audit_log
+        where organization_id = ${academy.organizationId}::uuid and action = 'invoice.monthly_issued'
+      `);
+      const changed = [{ enrollmentId: enrollment, leftOn: "2026-11-10" }];
+      expect(rows).toEqual([{ changed }, { changed }]);
+
+      // The month after has one line of the new class, and no trace of the old one.
+      const december = await money.quote(payer.familyId, NEXT);
+      expect(december).toMatchObject({ canIssue: true, totalAmountCents: 4500 + cents });
+      expect(december).not.toHaveProperty("changedClass");
+      expect(december.lines.find((line) => line.athleteId === lucia)).toMatchObject({
+        amountCents: cents,
+        coveredEnrollments: [expect.objectContaining({ enrollmentId })],
+      });
+      expect(december.lines.map((line) => line.athleteId).sort()).toEqual([lucia, nora].sort());
+    }
+  });
+
+  it("a transfer is a change of class too, and with another class all the month nothing changes", async () => {
+    const { academy, money, tuesday, lucia, enrollment, payer } = await sisters("transfer");
     const { target } = await transferEnrollment({
       organizationId: academy.organizationId,
       enrollmentId: enrollment,
@@ -205,21 +285,61 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       actor: academy.owner,
     });
     const moved = await money.quote(payer.familyId, MONTH);
-    expect(moved.blockingReasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
-    expect([moved.canIssue, listed(moved)]).toEqual([false, []]);
-    expect(moved.lines.map((line) => line.athleteId)).toEqual([nora]);
+    expect(moved).toMatchObject(clean);
+    expect(listed(moved)).toEqual([target.id]);
+    expect(moved.changedClass).toEqual([expect.objectContaining({ athleteId: lucia, newClassNames: ["Martes"], amountCents: 4500 })]);
 
-    // With another class all the month she has her line, so the new one can wait.
+    // With another class all the month, her line is that one's.
     const wednesday = await academy.classTemplate("Miércoles");
-    const plan = await money.plan("Miércoles", 4500, [wednesday]);
-    await money.pay(await money.enroll(lucia, wednesday), plan);
-    const kept = await money.quote(payer.familyId, MONTH);
-    expect(kept).toMatchObject(clean);
-    expect(listed(kept)).toEqual([target.id]);
+    const plan = await money.plan("Miércoles", 4000, [wednesday]);
+    const kept = await money.enroll(lucia, wednesday);
+    await money.pay(kept, plan);
+    const quoted = await money.quote(payer.familyId, MONTH);
+    expect(quoted).toMatchObject({ ...clean, totalAmountCents: 8500 });
+    expect(quoted).not.toHaveProperty("changedClass");
+    expect(quoted.lines.find((line) => line.athleteId === lucia)!.coveredEnrollments.map((item) => item.enrollmentId)).toEqual([kept]);
   });
 
-  it("who was already paying last month or this one, and is not invoiced yet, is never taken for new", async () => {
-    type Sisters = Awaited<ReturnType<typeof sisters>>;
+  it("leaving with no new class gives no line, as today, and the flag off blocks a change as today", async () => {
+    const family = await sisters("just leaves");
+    const { money, nora, lucia, tuesday, payer } = family;
+    await leave(family, "2026-11-10");
+    const left = await money.quote(payer.familyId, MONTH);
+    expect(left).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+    expect(left.lines.map((line) => line.athleteId)).toEqual([nora]);
+
+    await money.enroll(lucia, tuesday, { from: JOINED });
+    expect(await money.quote(payer.familyId, MONTH)).toMatchObject(clean);
+    vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "false");
+    const off = await money.quote(payer.familyId, MONTH);
+    expect(off.blockingReasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
+    expect([off.canIssue, "changedClass" in off, off.enrollments.some((item) => "leftOn" in item)]).toEqual([false, false, false]);
+    expect(off.lines.map((line) => line.athleteId)).toEqual([nora]);
+  });
+
+  it("two classes left with one same fee give one line; with two fees there is no line", async () => {
+    for (const [cents, total] of [[4500, 9000], [6000, 4500]] as const) {
+      const family = await sisters(`two classes at ${cents}`);
+      const { academy, money, lucia, tuesday, enrollment, plan, payer } = family;
+      const second = await money.enroll(lucia, tuesday);
+      await money.pay(second, cents === 4500 ? plan : await money.plan("Otra", cents, [tuesday]));
+      await leave(family, "2026-11-10");
+      await leave({ academy, enrollment: second }, "2026-11-11");
+      await money.enroll(lucia, await academy.classTemplate("Miércoles"), { from: JOINED });
+      const quoted = await money.quote(payer.familyId, MONTH);
+      expect([quoted.canIssue, quoted.totalAmountCents]).toEqual([cents === 4500, total]);
+      if (cents === 4500) {
+        expect(quoted.changedClass).toHaveLength(1);
+        expect(quoted.changedClass![0]!.leftClasses.map((item) => item.enrollmentId).sort()).toEqual([enrollment, second].sort());
+        expect((await money.issue(payer, MONTH)).invoice.totalAmountCents).toBe(9000);
+      } else {
+        expect(quoted.blockingReasons).toEqual(["ATHLETE_TARIFF_CONFLICT"]);
+        expect(quoted).not.toHaveProperty("changedClass");
+      }
+    }
+  });
+
+  it("charges her usual fee only when it is clear, asks when it is not, and takes nobody else for a payer", async () => {
     const close = ({ enrollment }: Sisters, day: string, status = "completed") =>
       db.execute(sql`update zaltyko.enrollments set status = ${status}, ends_on = ${day} where id = ${enrollment}::uuid`);
     const pause = async ({ academy, enrollment }: Sisters, from: string, to: string | null = null) => {
@@ -247,35 +367,92 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       await there.issue(family.payer, MONTH);
       await close(family, "2026-11-10");
     };
-    const cases: Array<[string, boolean, (family: Sisters) => Promise<unknown>]> = [
-      ["left this month", true, (family) => close(family, "2026-11-10")],
-      ["left on day 1", true, (family) => close(family, "2026-11-01", "cancelled")],
-      ["left on the last day of last month", true, (family) => close(family, "2026-10-31")],
-      ["left two months ago", false, (family) => close(family, "2026-09-30")],
-      ["paused this month", true, (family) => pause(family, "2026-11-10")],
-      ["paused two months ago", false, (family) => pause(family, "2026-09-20")],
-      ["paused two months ago and left now", false, async (family) => {
+    /** Until 20 October she was also in a dearer class. What she pays is the last one she left. */
+    const dearerBefore = async ({ academy, money, lucia }: Sisters) => {
+      const before = await academy.classTemplate("Antes");
+      const enrollment = await money.enroll(lucia, before);
+      await money.pay(enrollment, await money.plan("Antes", 6000, [before]));
+      await db.execute(sql`update zaltyko.enrollments set status = 'completed', ends_on = '2026-10-20' where id = ${enrollment}::uuid`);
+    };
+    const fee = ({ enrollment }: Sisters, change: ReturnType<typeof sql>) =>
+      db.execute(sql`update zaltyko.enrollment_price_assignments set ${change} where enrollment_id = ${enrollment}::uuid`);
+    /** `usual`: her fee. `new`: she was not paying. Anything else: the family waits for that reason. */
+    const cases: Array<[string, string, (family: Sisters) => Promise<unknown>, string?]> = [
+      ["left this month", "usual", (family) => close(family, "2026-11-10")],
+      ["left on Friday 30, new class on Monday 2", "usual", (family) => close(family, "2026-10-30"), "2026-11-02"],
+      ["second change in two months", "usual", async (family) => {
+        await dearerBefore(family);
+        await close(family, "2026-11-10");
+      }],
+      ["second change, across the month edge", "usual", async (family) => {
+        await dearerBefore(family);
+        await close(family, "2026-10-30");
+      }, "2026-11-02"],
+      ["left on Friday 30, new class on the 9th", "CLASS_CHANGE_AFTER_GAP", (family) => close(family, "2026-10-30"), "2026-11-09"],
+      ["left on day 1", "CLASS_CHANGE_AFTER_GAP", (family) => close(family, "2026-11-01", "cancelled")],
+      ["left early last month", "CLASS_CHANGE_AFTER_GAP", (family) => close(family, "2026-10-05")],
+      ["left two months ago", "new", (family) => close(family, "2026-09-30")],
+      ["paused this month", "usual", (family) => pause(family, "2026-11-10")],
+      ["paused last month", "CLASS_CHANGE_AFTER_PAUSE", (family) => pause(family, "2026-10-31"), "2026-11-02"],
+      ["paused last month and left now", "CLASS_CHANGE_AFTER_PAUSE", async (family) => {
+        await pause(family, "2026-10-31", "2026-11-10");
+        await close(family, "2026-11-10");
+      }],
+      ["paused two months ago", "new", (family) => pause(family, "2026-09-20")],
+      ["paused two months ago and left now", "new", async (family) => {
         await pause(family, "2026-09-20", "2026-11-10");
         await close(family, "2026-11-10");
       }],
-      ["transferred while paused, then left", false, async (family) => {
+      ["transferred while paused, then left", "new", async (family) => {
         await close(family, "2026-09-10");
         const enrollment = await family.money.enroll(family.lucia, family.monday, { from: "2026-10-05" });
         await family.money.pay(enrollment, family.plan, "2026-10-05");
         await pause({ ...family, enrollment }, "2026-10-05", "2026-11-10");
         await close({ ...family, enrollment }, "2026-11-10");
       }],
-      ["left this month, invoiced only at another site", true, bothSites],
-      ["left another site, not invoiced there", true, (family) => otherSite(family, false)],
-      ["left another site, already invoiced there", false, (family) => otherSite(family, true)],
+      ["left this month, invoiced only at another site", "usual", bothSites],
+      ["left another site, not invoiced there", "CLASS_CHANGE_OTHER_SITE", (family) => otherSite(family, false)],
+      ["left another site, already invoiced there", "new", (family) => otherSite(family, true)],
+      ["her fee ended inside the month", "PRICE_ASSIGNMENT_PERIOD_INCOMPLETE", async (family) => {
+        await fee(family, sql`ends_on = '2026-11-08'`);
+        await close(family, "2026-11-10");
+      }],
+      ["her fee changed inside the month", "PRICE_ASSIGNMENT_AMBIGUOUS", async (family) => {
+        await family.money.pay(family.enrollment, await family.money.plan("Subida", 5000, [family.monday]), "2026-11-05");
+        await close(family, "2026-11-10");
+      }],
+      ["she left last a class with no fee", "PRICE_ASSIGNMENT_REQUIRED", async (family) => {
+        await close(family, "2026-10-20");
+        const enrollment = await family.money.enroll(family.lucia, await family.academy.classTemplate("Gratis"), { from: "2026-10-20" });
+        await close({ ...family, enrollment }, "2026-11-10");
+      }],
+      ["the class she left closed inside the month", "CLASS_PERIOD_INCOMPLETE", async (family) => {
+        await close(family, "2026-11-10");
+        await db.execute(sql`update zaltyko.class_templates set effective_to = '2026-11-10' where id = ${family.monday}::uuid`);
+      }],
+      ["her plan is archived", "PRICE_PLAN_NOT_AVAILABLE", async (family) => {
+        await close(family, "2026-11-10");
+        await db.execute(sql`update zaltyko.price_plans set is_active = false where id = ${family.plan}::uuid`);
+      }],
+      ["she joined the family inside the month", "FAMILY_MEMBERSHIP_PERIOD_INCOMPLETE", async (family) => {
+        await close(family, "2026-11-10");
+        await db.execute(sql`update zaltyko.family_members set starts_on = '2026-11-08' where athlete_id = ${family.lucia}::uuid`);
+      }],
     ];
-    for (const [kind, blocks, before] of cases) {
+    for (const [kind, expected, before, joined = JOINED] of cases) {
       const family = await sisters(kind);
       await before(family);
-      const enrollmentId = await family.money.enroll(family.lucia, family.tuesday, { from: JOINED });
+      const enrollmentId = await family.money.enroll(family.lucia, family.tuesday, { from: joined });
       const quoted = await family.money.quote(family.payer.familyId, MONTH);
-      expect([kind, quoted.canIssue, listed(quoted)]).toEqual([kind, !blocks, blocks ? [] : [enrollmentId]]);
-      if (blocks) expect(quoted.blockingReasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
+      const herLines = quoted.lines.filter((line) => line.athleteId === family.lucia).map((line) => line.amountCents);
+      if (expected === "usual") {
+        expect([kind, quoted.canIssue, herLines, listed(quoted)]).toEqual([kind, true, [4500], [enrollmentId]]);
+        expect(quoted.changedClass).toHaveLength(1);
+      } else {
+        expect([kind, quoted.canIssue, herLines, "changedClass" in quoted]).toEqual([kind, expected === "new", [], false]);
+        if (expected === "new") expect(listed(quoted)).toEqual([enrollmentId]);
+        else expect([kind, quoted.blockingReasons]).toEqual([kind, expect.arrayContaining([expected])]);
+      }
     }
   });
 

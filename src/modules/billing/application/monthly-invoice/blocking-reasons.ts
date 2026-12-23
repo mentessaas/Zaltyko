@@ -6,6 +6,7 @@
  */
 import type { PeriodBounds } from "./inputs";
 import {
+  hashedFirstMonth,
   monthlyQuoteHash,
   type QuoteFamily,
   type QuoteLine,
@@ -28,6 +29,17 @@ export type EnrollmentEvaluation = {
   assignedPrice: QuoteFamily["enrollments"][number]["assignedPrice"];
   quoteLine: QuoteLine | null;
 };
+
+/**
+ * Whether an enrollment has a say in the month: active, or left by a gymnast
+ * who still pays the month by it (class-change.ts).
+ *
+ * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
+ * monthly-invoice-service.ts.
+ */
+export function isInvoiced(enrollment: QuoteFamily["enrollments"][number]): boolean {
+  return enrollment.status === "active" || enrollment.leftOn !== undefined;
+}
 
 /**
  * Reasons that keep one enrollment out of the invoice, and its quote line when
@@ -268,7 +280,7 @@ export function finalizeFamilyQuotes(
       ...new Set(
         family.enrollments
           .flatMap((item) =>
-            item.status === "active" ? item.blockingReasons : []
+            isInvoiced(item) ? item.blockingReasons : []
           )
           .concat(family.conflicts.map((item) => item.code))
       ),
@@ -278,7 +290,7 @@ export function finalizeFamilyQuotes(
     if (!family.lines.length) {
       // Never an invoice of zero: say whether there is nothing at all or only
       // classes that start to count next month.
-      const active = family.enrollments.filter((item) => item.status === "active").length;
+      const active = family.enrollments.filter(isInvoiced).length;
       family.blockingReasons.push(
         active > 0 && active === family.countingFromNextMonth?.length
           ? "COUNTING_FROM_NEXT_MONTH"
@@ -335,7 +347,7 @@ export function finalizeFamilyQuotes(
       blockingReasons: family.blockingReasons,
       totalAmountCents: family.totalAmountCents,
       currency: family.currency,
-      countingFromNextMonth: family.countingFromNextMonth,
+      firstMonth: hashedFirstMonth(family),
     });
   }
 }

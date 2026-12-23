@@ -14,7 +14,7 @@ import {
   indexExistingInvoices,
   indexInvoiceStatesByFamily,
 } from "./blocking-reasons";
-import { readCountingFromNextMonth } from "./first-month";
+import { readFirstMonth } from "./first-month";
 import {
   financialRoles,
   periodBounds,
@@ -58,16 +58,20 @@ export async function buildMonthlyInvoiceOptions(
 
   const location = await readActiveLocation(tx, input);
   const plans = await readMonthlyPricePlans(tx, input);
-  const enrollmentRows = await readPeriodEnrollments(tx, input, bounds);
+  const periodRows = await readPeriodEnrollments(tx, input, bounds);
 
-  const athleteIds = [...new Set(enrollmentRows.map((row) => row.athleteId))];
-  const enrollmentIds = enrollmentRows.map((row) => row.enrollmentId);
+  const athleteIds = [...new Set(periodRows.map((row) => row.athleteId))];
   const memberRows = await readAthleteFamilyMemberships(
     tx,
     input,
     bounds,
     athleteIds
   );
+  const firstMonth = isGroupClassEnrollmentEnabled()
+    ? await readFirstMonth(tx, input, bounds, periodRows, memberRows)
+    : undefined;
+  const enrollmentRows = [...periodRows, ...(firstMonth?.leftClasses ?? [])];
+  const enrollmentIds = enrollmentRows.map((row) => row.enrollmentId);
   const assignmentRows = await readEnrollmentPriceAssignments(
     tx,
     input,
@@ -84,9 +88,6 @@ export async function buildMonthlyInvoiceOptions(
 
   const familyIds = [...new Set(memberRows.map((row) => row.familyId))];
   const payerRows = await readFamilyPayers(tx, input, bounds, familyIds);
-  const countingFromNextMonth = isGroupClassEnrollmentEnabled()
-    ? await readCountingFromNextMonth(tx, input, bounds, enrollmentRows, memberRows)
-    : undefined;
 
   const { familyResults, unassignedEnrollments } = assembleQuoteFamilies({
     bounds,
@@ -96,7 +97,7 @@ export async function buildMonthlyInvoiceOptions(
     assignmentRows,
     coverageRows,
     payerRows,
-    countingFromNextMonth,
+    firstMonth,
   });
 
   const existingRows = await readExistingMonthlyInvoices(
