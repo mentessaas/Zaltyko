@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Sistema visual del rediseño (rama `feat/phase2-visual-system`, sin fusionar)
+
+- Fase 2 del rediseño aprobado ese día. Solo piezas: ninguna pantalla publicada cambia. Interruptor nuevo `ZALTYKO_NEW_UI_ENABLED`, apagado y todavía sin consumidores.
+- `src/lib/club-ui/design.ts`: colores de día y de noche, ocho colores y ocho cortes de maillot, reparto automático sin repetir y nombres que se distinguen («Lucía Ve.», «Lucía Gi.»). El móvil guarda una copia exacta en `mobile/lib/club-design.ts`; un test avisa si dejan de coincidir.
+- `src/components/club/`: maillot, tela, panel de grupo, pasar lista, últimas clases, bloque de horario, filtros, selector de maillot y botones. Todo vive dentro de `.club`, así que no toca las pantallas actuales. Página de muestra en `/dev/club`, solo en local.
+- Dependencias nuevas: `@fontsource-variable/gabarito` y `@fontsource-variable/figtree` (licencia OFL, sin scripts de instalación), servidas desde nuestro dominio.
+- Sin SQL. Falta la gimnasta 3D, que espera al visor de la PR 425.
+
 ## 2026-12-04 — Páginas de artística, rítmica, España, México y Excel (rama `feat/public-landings`)
 
 - Cinco páginas públicas nuevas con el lenguaje de la portada: `/gimnasia-artistica`, `/gimnasia-ritmica`, `/espana`, `/mexico` y `/pasar-de-excel`. Textos, hechos («Hoy» / «Todavía no») y preguntas en `src/app/(site)/landings/landing-copy.ts`, cada bloque con el código o la bandera que lo respalda.
