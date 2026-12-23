@@ -489,6 +489,7 @@ export const CANONICAL_EXPORT_TABLES: readonly CanonicalExportTableSpec[] = [
     name: "groups",
     expectedColumns:
       "id organization_id location_id program_id name capacity status created_at updated_at",
+    laterCandidateColumns: ["color", "leotard_cut"],
   }),
   includedTable({
     name: "group_memberships",

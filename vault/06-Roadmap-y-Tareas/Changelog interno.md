@@ -142,12 +142,26 @@ source:
 - Construido por Codex con encargo cerrado y revisado por Claude (índice que no se quedaba fijo, pizarra de Resumen demasiado estrecha).
 - Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 110 pruebas dirigidas pasan; axe sin infracciones en `/features`, `/pricing` y `/` a 1440 y 375 px tras usar las piezas; sin desbordamiento ni peticiones que no sean GET.
 
+## 2026-12-23 — Session token of the mobile app on `/api/v1` (branch `feat/phase1-bearer`, flag off, not merged)
+
+- `src/lib/authz/user-resolver.ts` accepts `Authorization: Bearer` with a Supabase session token, on `/api/v1` only and behind `ZALTYKO_BEARER_API_ENABLED` (off by default). When the header is there it alone decides; the cookie is never a fallback.
+- `hasSameOrigin` lets the app write without an Origin; another website is still refused.
+- The header counts only on a list of routes the app uses. Invitations, tutor contacts, payments, plan, export, import and erasure are not on it; a new route starts closed.
+- Fix that also reaches `/api/me/*`, `/api/push-tokens` and `/api/mcp`: each token check left a refresh timer running for as long as the server lived (`src/lib/supabase/bearer-client.ts`).
+- Threat model, written before the code: `docs/security/bearer-api-v1-threat-model.md`. No SQL.
+
 ## 2026-12-04 — DOMPurify a 3.5.0 por GHSA-hrxw-jjj6-2g2j
 
 - La CI de la PR 426 falló en «Dependency Security & SBOM»: aviso nuevo de gravedad alta en `dompurify` < 3.5.0 (SAFE_FOR_TEMPLATES con `<form>` anidado al volver a analizar la salida). Es transitiva: `jspdf`, `jspdf-autotable`, `posthog-js` y `swagger-ui-react`.
 - Se sube el mínimo a `^3.5.0` en `pnpmfile.cjs` y `pnpm-workspace.yaml`; el lockfile resuelve 3.5.1 y no cambia nada más.
 - Verificación local: `pnpm audit --audit-level high --prod` sin avisos altos, `pnpm audit:env` pasa, `tests/pnpm-security-hook.test.ts` pasa (15/15) y `generateReceiptPDF` genera un PDF válido con la versión nueva.
 - Se ponen al día las notas de estado de `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y `docs/deployment/candidates/README.md`, que seguían diciendo que niveles y familias estaban sin aplicar (se aplicaron en producción el 15-11-2026).
+
+## 2026-12-23 — Leotard of each group (branch `feat/phase1-leotard`, candidate not applied, not merged)
+
+- Candidate `20261223120000_group_leotard_candidate.sql`: nullable `color` and `leotard_cut` on `zaltyko.groups`. The colour the design counted on exists only in the legacy `public.groups`.
+- Groups can be created with a leotard and change it (`PATCH /api/v1/owner/groups/{groupId}`, new). Without the columns, reads say "not chosen" and writes answer 503.
+- The academy export takes both columns once they exist. No screen changes. Rules: `docs/producto/maillot-del-grupo.md`.
 
 ## 2026-12-04 — Portada nueva «la tarde contada por el reloj» (rama `feat/public-home-story`, sin fusionar)
 

@@ -1,6 +1,8 @@
-import { timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
+import { readSessionToken, usesBearerIdentity } from "@/lib/authz/bearer-identity";
+import { createBearerSupabaseClient } from "@/lib/supabase/bearer-client";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { getDevSessionFromCookieStore } from "@/lib/dev-session";
 import { logger } from "@/lib/logger";
@@ -45,12 +47,16 @@ export async function resolveUserId(
     return paramUserId;
   }
 
+  // Mobile app: with the header present it alone decides. A bad token is never
+  // a reason to look at the cookie, which may belong to somebody else.
+  if (usesBearerIdentity(request)) return resolveBearerUserId(request);
+
   // Desde cookies (Supabase Auth)
   try {
     const cookieStore = await cookies();
     const authCookieKey = getAuthCookieKey(cookieStore);
     const getVerifiedUserId = authCookieKey
-      ? getCachedVerifiedUserId(authCookieKey, cookieStore)
+      ? getCachedVerifiedUserId(authCookieKey, () => fetchVerifiedUserId(cookieStore))
       : fetchVerifiedUserId(cookieStore);
     const verifiedUserId = await getVerifiedUserId;
 
@@ -71,6 +77,25 @@ export async function resolveUserId(
   return null;
 }
 
+async function resolveBearerUserId(request: Request): Promise<string | null> {
+  const session = readSessionToken(request);
+  if (!session) return null;
+  const cacheKey = `bearer:${createHash("sha256").update(session.token).digest("hex")}`;
+  try {
+    return await getCachedVerifiedUserId(cacheKey, async () => {
+      const { data, error } = await createBearerSupabaseClient(session.token).auth.getUser(session.token);
+      if (error || data.user?.id !== session.subject) {
+        logger.warn("Bearer session rejected", { reason: error?.code ?? "subject_mismatch" });
+        return null;
+      }
+      return data.user.id;
+    });
+  } catch {
+    logger.warn("Bearer session could not be verified");
+    return null;
+  }
+}
+
 function getAuthCookieKey(cookieStore: Awaited<ReturnType<typeof cookies>>): string | null {
   const authCookies = cookieStore
     .getAll()
@@ -83,14 +108,14 @@ function getAuthCookieKey(cookieStore: Awaited<ReturnType<typeof cookies>>): str
 
 function getCachedVerifiedUserId(
   cacheKey: string,
-  cookieStore: Awaited<ReturnType<typeof cookies>>
+  verify: () => Promise<string | null>
 ): Promise<string | null> {
   const now = Date.now();
   const cached = verifiedAuthUserCache.get(cacheKey);
   if (cached && cached.expiresAt > now) return cached.promise;
   if (cached) verifiedAuthUserCache.delete(cacheKey);
 
-  const promise = fetchVerifiedUserId(cookieStore);
+  const promise = verify();
   verifiedAuthUserCache.set(cacheKey, {
     expiresAt: now + AUTH_USER_CACHE_TTL_MS,
     promise,
