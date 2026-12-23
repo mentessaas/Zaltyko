@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Web pública del rediseño (rama `feat/phase5-web`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), el mismo interruptor que el panel. Sin SQL.
+- Portada del prototipo aprobado, con una lista que se puede tocar y una gimnasta animada que no carga código; «Producto» y «Precios» nuevas; y todas las demás páginas públicas (especialidades, España, México, Excel, ayuda, preguntas, contacto, legales, kit, aviso de contenido y solicitud de prueba) con las mismas piezas.
+- Guías de ayuda y respuestas reescritas para las pantallas nuevas, en las mismas direcciones.
+- No encender sin `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` y sus tablas: la portada promete pegar la lista y salir con la primera lista hecha.
+- Detalle en `docs/producto/web-publica.md`.
+
 ## 2026-12-23 — Cuota de cada grupo, cambio de grupo y cierre de una clase: pantallas (rama `feat/phase3-fees-and-moves`, sin fusionar)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` y `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagados en producción). La cuota de grupo necesita además la columna de `20261223130000_group_monthly_fee_candidate.sql`, sin aplicar en ningún entorno.
