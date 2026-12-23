@@ -125,15 +125,17 @@ describe("the five sections", () => {
 
   it("never offers money or the club to a coach", () => {
     const coach = sections("coach", "/owner/attendance");
-    expect(coach.map(({ label }) => label)).toEqual(["Hoy", "Horario"]);
+    expect(coach.map(({ label }) => label)).toEqual(["Hoy", "Gimnastas", "Horario"]);
     expect(coach[0]).toMatchObject({ active: true, href: "/owner/attendance?organizationId=org&locationId=site" });
-    expect(coach.flatMap(({ links }) => links)).toHaveLength(2);
+    // One screen in each: nothing else of the section is hers.
+    expect(coach.flatMap(({ links }) => links.map(({ label }) => label))).toEqual(["Hoy", "Gimnastas", "Semana"]);
   });
 
   it("follows what a manager of one site may open", () => {
     const manager = sections("manager", "/owner/groups", "selected");
     expect(manager.map(({ label }) => label)).toEqual(["Hoy", "Gimnastas", "Horario"]);
-    expect(manager[1]).toMatchObject({ active: true, href: "/owner/groups?organizationId=org&locationId=site" });
+    expect(manager[1]).toMatchObject({ active: true, href: "/owner/athletes?organizationId=org&locationId=site" });
+    expect(manager[1]!.links.map(({ label }) => label)).toEqual(["Gimnastas", "Grupos", "Inscripciones", "Solicitudes"]);
   });
 
   it("marks one section for every screen, old ones included", () => {

@@ -5,6 +5,8 @@ vi.mock("@/db", () => ({ db: { execute: mocks.execute } }));
 vi.mock("@/modules/skill-levels/application/skill-level-service", () => ({ getAthleteSkills: mocks.skills }));
 
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+vi.mock("@/modules/owner-directory/application/looks", () => ({ getAcademyLooks: async () => new Map() }));
+
 import { getAthleteRecord } from "@/modules/owner-directory/application/athlete-record";
 import { directoryAccess, searchTerms } from "@/modules/owner-directory/application/access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";

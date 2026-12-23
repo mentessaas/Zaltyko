@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import type { Leotard as ClubLeotard } from "@/lib/club-ui/design";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { getAthleteSkills } from "@/modules/skill-levels/application/skill-level-service";
@@ -15,6 +16,7 @@ import {
   leotard,
   visibleAthlete,
 } from "./access";
+import { getAcademyLooks } from "./looks";
 import { type PendingFees, pendingFeesByFamily } from "./pending-fees";
 
 const ATTENDANCE_DAYS = 90;
@@ -37,6 +39,7 @@ export type AthleteRecord = {
     status: "pending" | "active" | "paused";
     startsOn: string;
     leotard: Leotard;
+    look: ClubLeotard | null;
   }>;
   classes: Array<{
     enrollmentId: string;
@@ -45,6 +48,8 @@ export type AthleteRecord = {
     locationId: string;
     status: "pending" | "trial" | "active" | "paused";
     startsOn: string;
+    /** Days and hours of the class, Monday first (ISO 1 to 7). Empty while it has none. */
+    schedule: Array<{ weekday: number; startsAt: string; endsAt: string }>;
     /** Only for owner and admin; null when the class has no fee yet. */
     fee?: { name: string; amountCents: number; currency: string } | null;
   }>;
@@ -187,7 +192,15 @@ export async function getAthleteRecord(
       coalesce((
         select jsonb_agg(jsonb_build_object(
           'enrollmentId', enrollment.id, 'classTemplateId', class.id, 'name', class.name,
-          'locationId', enrollment.location_id, 'status', enrollment.status, 'startsOn', enrollment.starts_on
+          'locationId', enrollment.location_id, 'status', enrollment.status, 'startsOn', enrollment.starts_on,
+          'schedule', coalesce((
+            select jsonb_agg(jsonb_build_object(
+              'weekday', slot.iso_weekday,
+              'startsAt', to_char(slot.starts_at_local, 'HH24:MI'), 'endsAt', to_char(slot.ends_at_local, 'HH24:MI')
+            ) order by slot.iso_weekday, slot.starts_at_local)
+            from zaltyko.class_template_weekdays as slot
+            where slot.organization_id = class.organization_id and slot.class_template_id = class.id
+          ), '[]'::jsonb)
         ) ${
           access.canSeeMoney
             ? sql`|| jsonb_build_object('fee', case when plan.id is null then null else jsonb_build_object(
@@ -223,7 +236,8 @@ export async function getAthleteRecord(
     limit 1
   `);
   const row = result.rows[0] as unknown as
-    | (AthleteRecord["athlete"] & Pick<AthleteRecord, "groups" | "classes"> & { attendance: AthleteRecord["attendance"]["recent"] })
+    | (AthleteRecord["athlete"] &
+        Pick<AthleteRecord, "groups" | "classes"> & { attendance: AthleteRecord["attendance"]["recent"] })
     | undefined;
   // Another academy, another site and a missing gymnast all look the same.
   if (!row) throw new OperationalError("NOT_FOUND", "Gimnasta no encontrada", 404);
@@ -232,7 +246,7 @@ export async function getAthleteRecord(
   const counts: Record<AttendanceStatus, number> = { present: 0, late: 0, absent: 0, excused: 0 };
   for (const mark of attendance) counts[mark.status] += 1;
   const trainsAt = [...new Set([...groups, ...classes].map((item) => item.locationId))];
-  const [family, fees, levels] = await Promise.all([
+  const [family, fees, levels, looks] = await Promise.all([
     access.canSeeFamily ? readFamily(access, input.athleteId) : null,
     access.canSeeMoney
       ? familyIdsOf(access, input.athleteId).then((familyIds) =>
@@ -244,10 +258,11 @@ export async function getAthleteRecord(
       locationIds: trainsAt,
       actor: { userId: input.userId, memberId: scope.member.id },
     }),
+    getAcademyLooks(access.organizationId),
   ]);
   return {
     athlete: access.isCoach ? athlete : { ...athlete, dateOfBirth },
-    groups,
+    groups: groups.map((group) => ({ ...group, look: looks.get(group.groupId) ?? null })),
     classes,
     attendance: { days: ATTENDANCE_DAYS, counts, recent: attendance.slice(0, 20) },
     ...(family ? { family } : {}),

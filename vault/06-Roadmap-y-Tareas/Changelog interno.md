@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Gimnastas, ficha, buscador y «+» del rediseño (rama `feat/phase3-gymnasts`, sin fusionar)
+
+- Segunda entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL. Va encima de la PR de Hoy y Pasar lista.
+- `/owner/athletes` pasa a ser la lista de todas las gimnastas con su ficha al lado (`src/components/club/gymnasts/`). La entrenadora entra también, sin nacimiento, familia ni dinero.
+- Buscador general (`ClubSearch.tsx`, ⌘K) y alta rápida con nombre y grupo (`AddGymnast.tsx`) en la cabecera de todas las pantallas.
+- Lecturas (`src/modules/owner-directory`): la lista se ordena por el nombre que se ve y añade quién responde por ella y qué debe ella (nunca lo de su hermana), cada dato solo para quien puede verlo; la ficha añade días y horas; el buscador pone primero los nombres que empiezan por lo escrito. Sin consumidores anteriores.
+- Pendiente: cambiar de grupo en un paso (espera a las PR de cuotas). Detalle en `docs/producto/gimnastas.md`.
+
 ## 2026-12-23 — Menú, Hoy y Pasar lista del rediseño (rama `feat/phase3-today`, sin fusionar)
 
 - Primera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Con él apagado no cambia ninguna pantalla. Sin SQL y sin rutas nuevas.

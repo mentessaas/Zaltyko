@@ -140,6 +140,9 @@ async function club(label: string) {
   // Olga trained at the first site before.
   await academy.existingMembership(alevin, olga, "2026-09-01", "ended");
   await academy.pricedEnrollment(lucia, monday);
+  await db.execute(sql`
+    insert into zaltyko.class_template_weekdays (organization_id, class_template_id, iso_weekday, starts_at_local, ends_at_local)
+    values (${academy.organizationId}::uuid, ${monday}::uuid, 3, '17:00', '18:30'), (${academy.organizationId}::uuid, ${monday}::uuid, 1, '17:00', '18:30')`);
   const enrollmentId = (await academy.enrollments())[0]!.id;
   for (const [index, status] of ["present", "late", "absent", "present"].entries()) {
     const sessionId = randomUUID();
@@ -181,9 +184,10 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
 
   it("lists every gymnast of the academy, also with no group, and none of another", async () => {
     const body = await data(await list(get(mine.academy.owner, at())));
-    expect(names(body)).toEqual(["Nora Álvarez", "Lucía Pérez Núñez", "Vera Sin Grupo", "Olga Sur"]);
-    expect(body.total).toBe(4);
-    expect(body.items[1]).toEqual({
+    // By the name shown, accents apart.
+    expect(names(body)).toEqual(["Lucía Pérez Núñez", "Nora Álvarez", "Olga Sur", "Vera Sin Grupo"]);
+    expect([body.total, body.withoutGroup]).toEqual([4, 1]);
+    expect(body.items[0]).toEqual({
       athleteId: mine.lucia,
       name: "Lucía Pérez Núñez",
       givenName: "Lucía",
@@ -195,9 +199,16 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
         { groupId: mine.alevin, name: "Alevín", locationId: mine.north, status: "active", leotard: { color: null, cut: null } },
       ],
       recentAttendance: ["present", "late", "absent", "present"].map((status) => ({ status, startsAt: expect.any(String) })),
+      adults: "Marta Tutora",
+      // Hers past its date: 45 less the 15 already paid.
+      overdue: [{ currency: "EUR", cents: 3000 }],
     });
     // Nobody has taken Vera's attendance: an empty history, never a full one.
-    expect(body.items[2]).toMatchObject({ name: "Vera Sin Grupo", groups: [], classCount: 0, recentAttendance: [] });
+    expect(body.items[3]).toMatchObject({ name: "Vera Sin Grupo", groups: [], classCount: 0, recentAttendance: [], adults: null, overdue: null });
+    // Two groups, two leotards, and the same ones in the record.
+    const looks = body.groups.map((item: { look: { color: { id: string }; cut: { id: string } } }) => `${item.look.color.id}/${item.look.cut.id}`);
+    expect(new Set(looks).size).toBe(2);
+    expect((await data(await open(mine.academy.owner, mine.lucia))).groups[0].look).toEqual(body.groups[0].look);
     expect(body.groups.map((item: { name: string; memberCount: number }) => [item.name, item.memberCount])).toEqual([["Alevín", 2], ["Sur", 1]]);
   });
 
@@ -208,7 +219,7 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     expect(await listed({ q: "alvarez" })).toEqual(["Nora Álvarez"]);
     expect(await listed({ q: "%" })).toEqual([]);
     // By her family contact: both sisters of Marta.
-    expect(await listed({ q: "marta" })).toEqual(["Nora Álvarez", "Lucía Pérez Núñez"]);
+    expect(await listed({ q: "marta" })).toEqual(["Lucía Pérez Núñez", "Nora Álvarez"]);
     expect(await listed({ q: "marta", groupId: mine.sur })).toEqual([]);
     expect(await listed({ groupId: mine.sur })).toEqual(["Olga Sur"]);
     expect(await listed({ groupId: "none" })).toEqual(["Vera Sin Grupo"]);
@@ -224,7 +235,15 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     expect(body.athlete).toMatchObject({ name: "Lucía Pérez Núñez", dateOfBirth: "2016-03-15" });
     expect(body.groups).toHaveLength(1);
     expect(body.classes).toEqual([
-      expect.objectContaining({ name: "Lunes tarde", status: "active", fee: { name: "Cuota", amountCents: 4500, currency: "EUR" } }),
+      expect.objectContaining({
+        name: "Lunes tarde",
+        status: "active",
+        schedule: [
+          { weekday: 1, startsAt: "17:00", endsAt: "18:30" },
+          { weekday: 3, startsAt: "17:00", endsAt: "18:30" },
+        ],
+        fee: { name: "Cuota", amountCents: 4500, currency: "EUR" },
+      }),
     ]);
     expect(body.attendance.counts).toEqual({ present: 1, late: 1, absent: 1, excused: 0 });
     expect(body.attendance.recent.map((item: { status: string }) => item.status)).toEqual(["present", "late", "absent"]);
@@ -292,6 +311,27 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     expect(await found("otra-00")).toEqual([]);
   });
 
+  it("leads from an adult to her only gymnast, and to the list when there are two", async () => {
+    const academy = await seedAcademy("UNICA");
+    const [ana, bea, eva] = [await academy.athlete("Ana", "Uno"), await academy.athlete("Bea", "Dos"), await academy.athlete("Eva", "Dos")];
+    await family(academy, [ana], { name: "Lola", email: "lola-u@example.invalid", phone: "+34600111000" });
+    await family(academy, [bea, eva], { name: "Luz", email: "luz-u@example.invalid", phone: "+34600111001" });
+    const { items } = await data(await search(get(academy.owner, { organizationId: academy.organizationId, q: "tutora" })));
+    expect(items.map((item: { title: string; athleteId?: string }) => [item.title, item.athleteId])).toEqual([
+      ["Lola Tutora", ana],
+      ["Luz Tutora", undefined],
+    ]);
+  });
+
+  it("puts first who begins with what was typed, before the six that fit", async () => {
+    const academy = await seedAcademy("ORDEN");
+    for (const name of ["Valeria", "Natalia", "Italia", "Rosalia", "Coral", "Vidal", "Opal"]) await academy.athlete(name, "Abad");
+    await academy.athlete("Álma", "Zafra");
+    const { items } = await data(await search(get(academy.owner, { organizationId: academy.organizationId, q: "al" })));
+    expect(items).toHaveLength(6);
+    expect(items[0].title).toBe("Álma Zafra");
+  });
+
   it("never gives a coach money, families or birth dates, in any answer", async () => {
     const responses = [
       await list(get(coach, at())),
@@ -301,12 +341,12 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     const bodies = await Promise.all(responses.map(data));
     const fields = new Set<string>();
     JSON.stringify(bodies, (key, value) => (fields.add(key), value));
-    expect([...fields].filter((field) => /cents|amount|currency|fee|price|invoice|payer|guardian|family$|birth|email|phone/iu.test(field))).toEqual([]);
+    expect([...fields].filter((field) => /cents|amount|currency|fee|price|invoice|payer|guardian|adults|overdue|family$|birth|email|phone/iu.test(field))).toEqual([]);
     expect(JSON.stringify(bodies)).not.toMatch(/marta|example\.invalid|\+34|2016-03-15|MIA-00/iu);
     // The same reading does find them in what the owner receives.
     const owner = await data(await open(mine.academy.owner, mine.lucia));
     expect(JSON.stringify(owner)).toMatch(/outstandingCents.*|marta/iu);
-    expect(names(bodies[0])).toEqual(["Nora Álvarez", "Lucía Pérez Núñez"]);
+    expect(names(bodies[0])).toEqual(["Lucía Pérez Núñez", "Nora Álvarez"]);
     expect(bodies[1].attendance.counts.present).toBe(1);
     expect(Object.keys(bodies[1]).sort()).toEqual(["athlete", "attendance", "classes", "groups", "levels"]);
     // Looking for a parent does not reveal whose daughter she is.
@@ -330,6 +370,42 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     const seen = await data(await open(manager, mine.lucia));
     expect(["family" in seen, "fees" in seen, "fee" in seen.classes[0]]).toEqual([false, false, false]);
     expect((await pendingFees(get(manager, at()))).status).toBe(403);
+  });
+
+  it("tells who works at one site what is owed there, and never who the family is", async () => {
+    const seen = await data(await list(get(adminSouth, at())));
+    expect(names(seen)).toEqual(["Olga Sur"]);
+    expect(seen.items[0].overdue).toEqual([{ currency: "EUR", cents: 3000 }]);
+    expect("adults" in seen.items[0]).toBe(false);
+    // How many have no group is not hers to know: she could not open them.
+    expect(seen.withoutGroup).toBe(0);
+    const [managed] = (await data(await list(get(manager, at())))).items;
+    expect(["adults" in managed, "overdue" in managed]).toEqual([false, false]);
+  });
+
+  it("counts the debt of each girl once, in each currency, and names each adult once", async () => {
+    const academy = await seedAcademy("DEUDA");
+    const [ana, bea] = [await academy.athlete("Ana", "Dos"), await academy.athlete("Bea", "Dos")];
+    const home = await family(academy, [ana, bea], { name: "Lía", email: "lia-d@example.invalid", phone: "+34600999777" });
+    const late = addDays(academy.today, -3);
+    await charge(academy, { family: home, athleteId: ana, reference: "X-1", cents: 1000, dueOn: late });
+    await charge(academy, { family: home, athleteId: ana, reference: "X-2", cents: 50000, currency: "MXN", dueOn: late });
+    await charge(academy, { family: home, athleteId: bea, reference: "X-3", cents: 2000, dueOn: late });
+    const { items } = await data(await list(get(academy.owner, { organizationId: academy.organizationId })));
+    expect(items.map((item: { overdue: unknown }) => item.overdue)).toEqual([
+      expect.arrayContaining([{ currency: "EUR", cents: 1000 }, { currency: "MXN", cents: 50000 }]),
+      [{ currency: "EUR", cents: 2000 }],
+    ]);
+    expect(items.map((item: { adults: string }) => item.adults)).toEqual(["Lía Tutora", "Lía Tutora"]);
+  });
+
+  it("paints what it finds with the leotard of its group", async () => {
+    const items = async (q: string) => (await data(await search(get(mine.academy.owner, at({ q }))))).items;
+    const [group] = await items("alevin");
+    expect(group.look.color.id).toBeTruthy();
+    expect((await items("perez"))[0].look).toEqual(group.look);
+    expect("look" in (await items("vera"))[0]).toBe(false);
+    expect("look" in (await items("marta"))[0]).toBe(false);
   });
 
   it("answers another academy's gymnast, academy and site as missing or forbidden", async () => {

@@ -36,7 +36,7 @@ const SECTIONS: ReadonlyArray<{
     id: "gimnastas",
     label: "Gimnastas",
     screens: [
-      { path: "/owner/athletes", label: "Gimnastas", allowed: (can) => can.canManageOrganizationAthletes },
+      { path: "/owner/athletes", label: "Gimnastas", site: true, allowed: () => true },
       { path: "/owner/groups", label: "Grupos", site: true, allowed: management },
       { path: "/owner/enrollments", label: "Inscripciones", site: true, allowed: management },
       { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },

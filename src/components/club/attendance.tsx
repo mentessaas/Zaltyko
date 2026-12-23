@@ -232,7 +232,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
 export function AttendanceDots({ marks }: { marks: readonly (AttendanceMark | null)[] }) {
   const known = marks.filter((mark) => mark !== null);
   if (!known.length) {
-    return <span className="text-club-soft">{marks.length ? "Sin listas todavía" : "Todavía no ha tenido clases"}</span>;
+    return <span className="text-club-soft">{marks.length ? "Sin listas todavía" : "Sin listas en los últimos 3 meses"}</span>;
   }
   const came = known.filter((mark) => mark === "present" || mark === "late").length;
   return (

@@ -10,6 +10,7 @@ export type PendingCharge = {
   chargeId: string;
   invoiceReference: string;
   /** Null for a line with no gymnast, such as a bank return fee. */
+  athleteId: string | null;
   athleteName: string | null;
   locationId: string | null;
   servicePeriodStart: string;
@@ -37,7 +38,13 @@ export type FamilyPendingFees = {
 export type PendingFees = {
   items: FamilyPendingFees[];
   /** Of everything that is pending, not only this page. */
-  totals: Array<{ currency: string; families: number; overdueFamilies: number; outstandingCents: number; overdueCents: number }>;
+  totals: Array<{
+    currency: string;
+    families: number;
+    overdueFamilies: number;
+    outstandingCents: number;
+    overdueCents: number;
+  }>;
   total: number;
   page: number;
   pageSize: number;
@@ -111,7 +118,7 @@ export async function pendingFeesByFamily(
             (array_agg(payer.name order by open_charge.due_at desc) filter (where payer.name is not null))[1] as payer_name,
             array_agg(distinct athlete.name) filter (where athlete.name is not null) as athlete_names,
             jsonb_agg(jsonb_build_object(
-              'chargeId', open_charge.id, 'invoiceReference', open_charge.reference, 'athleteName', athlete.name,
+              'chargeId', open_charge.id, 'invoiceReference', open_charge.reference, 'athleteId', athlete.id, 'athleteName', athlete.name,
               'locationId', open_charge.location_id, 'servicePeriodStart', open_charge.service_period_start,
               'dueAt', open_charge.due_at, 'overdue', open_charge.overdue,
               'totalCents', open_charge.amount_cents, 'outstandingCents', open_charge.outstanding_cents,
@@ -128,7 +135,7 @@ export async function pendingFeesByFamily(
             where family_payer.organization_id = open_charge.organization_id and family_payer.id = open_charge.payer_id
           ) as payer on true
           left join lateral (
-            select ${displayName(sql.raw("person"))} as name
+            select gymnast.id, ${displayName(sql.raw("person"))} as name
             from zaltyko.invoice_lines as line
             left join zaltyko.enrollments as enrollment
               on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id

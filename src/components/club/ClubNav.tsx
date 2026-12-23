@@ -15,6 +15,8 @@ import { clubSections } from "@/lib/club-ui/sections";
 import { cn } from "@/lib/utils";
 
 import { ClubIcon } from "./ClubIcon";
+import { ClubSearch } from "./ClubSearch";
+import { AddGymnast } from "./gymnasts/AddGymnast";
 
 interface ClubNavProps {
   /** Already checked by the page. Without them only the account is offered. */
@@ -22,9 +24,11 @@ interface ClubNavProps {
   organizationId?: string | null;
   organizationName?: string | null;
   locationId?: string | null;
+  /** The site the search and the "+" work with; none for who sees the whole club. */
+  directorySite?: string | null;
 }
 
-export function ClubNav({ capabilities, organizationId, organizationName, locationId }: ClubNavProps) {
+export function ClubNav({ capabilities, organizationId, organizationName, locationId, directorySite }: ClubNavProps) {
   const sections = clubSections({ capabilities, organizationId, locationId, pathname: usePathname() });
   const current = sections.find((section) => section.active);
   const home = sections[0]?.href ?? "/owner";
@@ -70,7 +74,27 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
             ))}
           </nav>
         ) : null}
-        <AccountMenu />
+        <div className="flex shrink-0 items-center gap-2 lg:justify-self-end">
+          {organizationId && capabilities ? (
+            <ClubSearch
+              organizationId={organizationId}
+              locationId={directorySite}
+              coach={capabilities.coachOperationsOnly}
+            />
+          ) : null}
+          {organizationId && capabilities && !capabilities.coachOperationsOnly ? (
+            <AddGymnast
+              organizationId={organizationId}
+              locationId={directorySite}
+              importHref={
+                capabilities.canManageOrganizationAthletes
+                  ? `/owner/athletes/import?${new URLSearchParams({ organizationId })}`
+                  : null
+              }
+            />
+          ) : null}
+          <AccountMenu />
+        </div>
       </header>
       {current && current.links.length > 1 ? (
         <nav aria-label={`Dentro de ${current.label}`} className="overflow-x-auto px-4 pb-3 lg:px-7">
@@ -134,7 +158,7 @@ function AccountMenu() {
   const row =
     "flex min-h-12 w-full items-center rounded-xl px-3.5 text-left font-semibold hover:bg-club-fill disabled:opacity-55";
   return (
-    <details ref={menu} className="relative shrink-0 lg:justify-self-end">
+    <details ref={menu} className="relative shrink-0">
       <summary
         aria-label="Tu cuenta"
         className="grid h-12 w-12 cursor-pointer list-none place-items-center rounded-full bg-club-fill hover:bg-club-fill-2 [&::-webkit-details-marker]:hidden"

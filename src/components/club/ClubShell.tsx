@@ -33,12 +33,15 @@ export async function ClubShell({
         teamAccessEnabled: member.role !== "coach" && (await isCanonicalTeamAccessAvailableCached()),
       })
     : undefined;
+  // The search and the "+" work with what the person sees in Gimnastas: the whole club, or one site.
+  const wholeClub = member?.role !== "coach" && member?.locationScopeMode === "all";
   const nav = (
     <ClubNav
       capabilities={capabilities}
       organizationId={organizationId}
       organizationName={organizationName}
       locationId={locationId}
+      directorySite={wholeClub ? null : locationId}
     />
   );
 
