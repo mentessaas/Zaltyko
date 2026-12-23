@@ -214,6 +214,8 @@ const recordManualPaymentForChargeSchema = z.object({
   method: z.enum(["cash", "bank_transfer", "card_terminal", "other"]),
   reference: z.string().trim().min(1).max(200).optional(),
   receivedAt: z.string().datetime({ offset: true }),
+  /** What the person saw owed. If it is no longer that, somebody else recorded a payment. */
+  expectedOutstandingCents: z.number().int().positive().safe().optional(),
   idempotencyKey: commandKeySchema,
   actor: operationalActorSchema,
 });
@@ -1056,6 +1058,19 @@ export async function recordManualPaymentForCharge(
         "No se puede registrar un pago en un cargo anulado",
         409
       );
+    }
+    if (input.expectedOutstandingCents !== undefined) {
+      const paid = await tx.execute(sql`
+        select coalesce(sum(amount_cents), 0)::bigint as cents from zaltyko.payment_allocations
+        where organization_id = ${input.organizationId}::uuid and charge_id = ${charge.id}::uuid
+      `);
+      if (charge.amountCents - numberFrom(paid.rows[0]?.cents) !== input.expectedOutstandingCents) {
+        throw new OperationalError(
+          "VERSION_CONFLICT",
+          "Alguien ha apuntado otro pago de esta cuota. Mira lo que queda antes de volver a guardar.",
+          409
+        );
+      }
     }
 
     const [payment] = await tx
