@@ -275,8 +275,16 @@ export function finalizeFamilyQuotes(
     ];
     if (!family.payers.length)
       family.blockingReasons.push("FAMILY_PAYER_REQUIRED");
-    if (!family.lines.length)
-      family.blockingReasons.push("NO_ACTIVE_ENROLLMENTS");
+    if (!family.lines.length) {
+      // Never an invoice of zero: say whether there is nothing at all or only
+      // classes that start to count next month.
+      const active = family.enrollments.filter((item) => item.status === "active").length;
+      family.blockingReasons.push(
+        active > 0 && active === family.countingFromNextMonth?.length
+          ? "COUNTING_FROM_NEXT_MONTH"
+          : "NO_ACTIVE_ENROLLMENTS"
+      );
+    }
     const currencies = new Set(family.lines.map((line) => line.currency));
     if (currencies.size > 1) family.blockingReasons.push("CURRENCY_MISMATCH");
     family.currency = currencies.size === 1 ? [...currencies][0] : null;
@@ -327,6 +335,7 @@ export function finalizeFamilyQuotes(
       blockingReasons: family.blockingReasons,
       totalAmountCents: family.totalAmountCents,
       currency: family.currency,
+      countingFromNextMonth: family.countingFromNextMonth,
     });
   }
 }

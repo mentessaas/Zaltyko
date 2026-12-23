@@ -71,6 +71,13 @@ export type MonthlyInvoiceOptionsResponse = {
     quoteHash: string | null;
     existingInvoiceId: string | null;
     existingInvoiceVoided: boolean;
+    countingFromNextMonth?: Array<{
+      enrollmentId: string;
+      athleteName: string | null;
+      className: string;
+      startsOn: string;
+      countsFrom: string;
+    }>;
   }>;
   unassignedEnrollments: Array<{
     enrollmentId: string;
@@ -146,6 +153,8 @@ function reasonLabel(reason: string): string {
       "Selecciona una persona pagadora adulta para esta familia.",
     NO_ACTIVE_ENROLLMENTS:
       "No hay inscripciones activas que generen cuota en este periodo.",
+    COUNTING_FROM_NEXT_MONTH:
+      "Sus clases empiezan a contar el mes que viene: este mes no hay cuota que emitir.",
     CURRENCY_MISMATCH: "Las tarifas no usan una misma moneda.",
     PERIOD_ALREADY_INVOICED:
       "La cuota de este periodo ya está emitida para esta familia.",
@@ -161,6 +170,13 @@ function reasonLabel(reason: string): string {
   return (
     labels[reason] ?? "Esta cuota requiere revisar un dato de la inscripción."
   );
+}
+
+function formatDay(date: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    ...options,
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
 }
 
 function conflictLabel(
@@ -456,6 +472,44 @@ export function OwnerMonthlyInvoiceWorkspace({
                     {selectedFamily.blockingReasons.map((reason) => (
                       <li key={reason} className="text-sm">
                         {reasonLabel(reason)}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {selectedFamily?.countingFromNextMonth?.length ? (
+                <section
+                  aria-labelledby="monthly-invoice-next-month-heading"
+                  className={cn(ownerUi.noticeInfo, "grid gap-3")}
+                >
+                  <h3
+                    id="monthly-invoice-next-month-heading"
+                    className="font-bold"
+                  >
+                    Clases que todavía no cuentan
+                  </h3>
+                  <p className="text-sm">
+                    Empezaron con el mes ya en marcha, así que este mes no se
+                    cobran.
+                  </p>
+                  <ul className="grid gap-2">
+                    {selectedFamily.countingFromNextMonth.map((item) => (
+                      <li key={item.enrollmentId} className="text-sm">
+                        <span className="font-semibold">
+                          {athleteLabel(item.athleteName)}, {item.className}:{" "}
+                        </span>
+                        empezó el{" "}
+                        {formatDay(item.startsOn, {
+                          day: "numeric",
+                          month: "long",
+                        })}{" "}
+                        y cuenta desde{" "}
+                        {formatDay(item.countsFrom, {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                        .
                       </li>
                     ))}
                   </ul>

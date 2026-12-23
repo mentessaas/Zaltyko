@@ -55,6 +55,12 @@ source:
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
 - Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
 
+## 2026-12-23 — The month a gymnast joins a class (branch `feat/phase1-first-month`, flag off, not merged)
+
+- A class that starts after day 1 no longer stops the family's invoice of that month: it has no line, and the quote, its hash and the screen say that it counts from the next month. ADR-0034 amends ADR-0026.
+- A family with only new classes gets no invoice, with its own reason. A change of class in the middle of the month still waits, so nobody loses her fee in silence.
+- Same flag as groups and classes (`ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`). No SQL. Tests: `tests/monthly-first-month-pg.test.ts`.
+
 ## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
 
 - New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.

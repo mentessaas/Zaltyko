@@ -189,6 +189,50 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
     expect(handlers.onIssue).not.toHaveBeenCalled();
   });
 
+  it("enseña antes de emitir las clases que empiezan a contar el mes siguiente", async () => {
+    const user = userEvent.setup();
+    const family = options().families[0]!;
+    const handlers = renderWorkspace({
+      options: options({
+        families: [
+          {
+            ...family,
+            countingFromNextMonth: [
+              {
+                enrollmentId: "10000000-0000-4000-8000-000000000106",
+                athleteName: "Gimnasta sintética A",
+                className: "Refuerzo",
+                startsOn: "2026-10-12",
+                countsFrom: "2026-11-01",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    const notice = screen.getByRole("region", { name: "Clases que todavía no cuentan" });
+    expect(notice).toHaveTextContent(
+      "Gimnasta sintética A, Refuerzo: empezó el 12 de octubre y cuenta desde noviembre de 2026."
+    );
+    await user.selectOptions(screen.getByLabelText("Quién paga"), payerId);
+    await user.click(screen.getByRole("button", { name: /Emitir cuota pendiente/ }));
+    expect(handlers.onIssue).toHaveBeenCalledTimes(1);
+  });
+
+  it("explica que este mes no hay cuota cuando todas las clases son nuevas", () => {
+    const family = options().families[0]!;
+    renderWorkspace({
+      options: options({
+        families: [{ ...family, lines: [], blockingReasons: ["COUNTING_FROM_NEXT_MONTH"], canIssue: false }],
+      }),
+    });
+    expect(
+      screen.getByText("Sus clases empiezan a contar el mes que viene: este mes no hay cuota que emitir.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Clases que todavía no cuentan" })).toBeNull();
+  });
+
   it.each([
     [
       "PERIOD_INVOICED_WITHOUT_SITE",

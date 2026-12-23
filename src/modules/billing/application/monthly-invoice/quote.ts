@@ -5,6 +5,7 @@
  */
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 
 import {
@@ -13,6 +14,7 @@ import {
   indexExistingInvoices,
   indexInvoiceStatesByFamily,
 } from "./blocking-reasons";
+import { readCountingFromNextMonth } from "./first-month";
 import {
   financialRoles,
   periodBounds,
@@ -82,6 +84,9 @@ export async function buildMonthlyInvoiceOptions(
 
   const familyIds = [...new Set(memberRows.map((row) => row.familyId))];
   const payerRows = await readFamilyPayers(tx, input, bounds, familyIds);
+  const countingFromNextMonth = isGroupClassEnrollmentEnabled()
+    ? await readCountingFromNextMonth(tx, input, bounds, enrollmentRows, memberRows)
+    : undefined;
 
   const { familyResults, unassignedEnrollments } = assembleQuoteFamilies({
     bounds,
@@ -91,6 +96,7 @@ export async function buildMonthlyInvoiceOptions(
     assignmentRows,
     coverageRows,
     payerRows,
+    countingFromNextMonth,
   });
 
   const existingRows = await readExistingMonthlyInvoices(

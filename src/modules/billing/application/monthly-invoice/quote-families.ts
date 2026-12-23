@@ -15,6 +15,7 @@ import type {
   QuoteEnrollmentRow,
   TariffCoverageRow,
 } from "./quote-reads";
+import type { CountingFromNextMonth } from "./quote-model";
 
 /**
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
@@ -55,6 +56,8 @@ export function assembleQuoteFamilies(args: {
   assignmentRows: readonly PriceAssignmentRow[];
   coverageRows: readonly TariffCoverageRow[];
   payerRows: readonly FamilyPayerRow[];
+  /** Enrollments with no line this month (first-month.ts), by id. */
+  countingFromNextMonth?: ReadonlyMap<string, CountingFromNextMonth>;
 }): {
   familyResults: QuoteFamily[];
   unassignedEnrollments: UnassignedEnrollment[];
@@ -132,6 +135,20 @@ export function assembleQuoteFamilies(args: {
       ) {
         family.athleteNames.push(enrollment.athleteName);
       }
+      const nextMonth = args.countingFromNextMonth?.get(enrollment.enrollmentId);
+      if (nextMonth) {
+        family.enrollments.push({
+          enrollmentId: enrollment.enrollmentId,
+          athleteId: enrollment.athleteId,
+          athleteName: enrollment.athleteName,
+          status: enrollment.status,
+          billable: false,
+          blockingReasons: [],
+          assignedPrice,
+        });
+        (family.countingFromNextMonth ??= []).push(nextMonth);
+        continue;
+      }
       family.enrollments.push({
         enrollmentId: enrollment.enrollmentId,
         athleteId: enrollment.athleteId,
@@ -162,8 +179,8 @@ export function assembleQuoteFamilies(args: {
 }
 
 /**
- * One line per athlete when every active enrollment of the athlete is billable
- * with the same plan, amount and currency; otherwise a conflict (incomplete
+ * One line per athlete when every active enrollment of the athlete that counts
+ * this month is billable with the same plan, amount and currency; otherwise a conflict (incomplete
  * coverage or different tariffs) and no line.
  */
 function resolveAthleteLines(family: QuoteFamily, candidates: QuoteLine[]) {
@@ -171,8 +188,9 @@ function resolveAthleteLines(family: QuoteFamily, candidates: QuoteLine[]) {
     string,
     QuoteFamily["enrollments"]
   >();
+  const nextMonth = new Set(family.countingFromNextMonth?.map((item) => item.enrollmentId));
   for (const enrollment of family.enrollments) {
-    if (enrollment.status !== "active") continue;
+    if (enrollment.status !== "active" || nextMonth.has(enrollment.enrollmentId)) continue;
     const current = activeEnrollmentsByAthlete.get(enrollment.athleteId) ?? [];
     current.push(enrollment);
     activeEnrollmentsByAthlete.set(enrollment.athleteId, current);

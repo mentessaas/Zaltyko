@@ -26,6 +26,22 @@ export type QuoteLine = {
 };
 
 /**
+ * An enrollment that started inside the month. It has no line this month and
+ * counts from `countsFrom`, the first day of its first full month (ADR-0034).
+ *
+ * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
+ * monthly-invoice-service.ts.
+ */
+export type CountingFromNextMonth = {
+  enrollmentId: string;
+  athleteId: string;
+  athleteName: string | null;
+  className: string;
+  startsOn: string;
+  countsFrom: string;
+};
+
+/**
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
  * monthly-invoice-service.ts.
  */
@@ -67,6 +83,8 @@ export type QuoteFamily = {
   quoteHash: string | null;
   existingInvoiceId: string | null;
   existingInvoiceVoided: boolean;
+  /** Only when there is one: the director sees it before issuing. */
+  countingFromNextMonth?: CountingFromNextMonth[];
 };
 
 /**
@@ -113,6 +131,8 @@ function canonicalMonthlyLines(lines: HashedMonthlyLine[]) {
  * Hash that binds an issuance to the exact quote shown to the owner. The key
  * order and the sorts are part of the contract: replays recompute it from the
  * stored invoice, so any change here breaks idempotent replays of old invoices.
+ * `countingFromNextMonth` enters only when there is one, so every other quote
+ * keeps its hash; the issuance stores it in its marker for the replay.
  *
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
  * monthly-invoice-service.ts.
@@ -127,6 +147,7 @@ export function monthlyQuoteHash(input: {
   blockingReasons: string[];
   totalAmountCents: number;
   currency: string | null;
+  countingFromNextMonth?: ReadonlyArray<Pick<CountingFromNextMonth, "enrollmentId" | "startsOn">>;
 }): string {
   return fingerprint({
     organizationId: input.organizationId,
@@ -144,5 +165,22 @@ export function monthlyQuoteHash(input: {
     blockingReasons: [...input.blockingReasons].sort(),
     totalAmountCents: input.totalAmountCents,
     currency: input.currency,
+    ...(input.countingFromNextMonth?.length
+      ? { countingFromNextMonth: hashedCountingFromNextMonth(input.countingFromNextMonth) }
+      : {}),
   });
+}
+
+/**
+ * What the hash and the issuance marker keep of those enrollments.
+ *
+ * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
+ * monthly-invoice-service.ts.
+ */
+export function hashedCountingFromNextMonth(
+  items: ReadonlyArray<Pick<CountingFromNextMonth, "enrollmentId" | "startsOn">>
+) {
+  return items
+    .map(({ enrollmentId, startsOn }) => ({ enrollmentId, startsOn }))
+    .sort((left, right) => left.enrollmentId.localeCompare(right.enrollmentId));
 }
