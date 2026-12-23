@@ -11,16 +11,13 @@ import { webLook } from "./looks";
 import { webWidth } from "./WebFrame";
 import { StartButton } from "./WebPieces";
 
-/**
- * Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. `stays` is
- * what the element lasts (3, 2.2 and 3.2 s) and an instant standing: the words are short enough to be read meanwhile.
- */
+/** Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. */
 const TURNS = [
-  { picture: "pirueta-violeta", look: webLook("violeta", "wave"), stays: 3300 },
-  { picture: "rueda-mandarina", look: webLook("mandarina", "sun"), stays: 2800 },
-  { picture: "mortal-granate", look: webLook("granate", "gems"), stays: 3400 },
-  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v"), stays: 3300 },
-  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag"), stays: 3400 },
+  { picture: "pirueta-violeta", look: webLook("violeta", "wave") },
+  { picture: "rueda-mandarina", look: webLook("mandarina", "sun") },
+  { picture: "mortal-granate", look: webLook("granate", "gems") },
+  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v") },
+  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag") },
 ] as const;
 /**
  * What each turn says. The first is the heading of the page and never stops
@@ -35,6 +32,8 @@ const SAYS = [
   ["Tu Excel, convertido en club", "Pegas tu lista y ya tienes grupos y gimnastas."],
   ["Sabes quién puede subir de nivel", "Con todos sus elementos, pasa y sale su diploma."],
 ] as const;
+/** Each turn, chosen by Elvis: every element lasts 3.2 s and she stands for an instant. The words are read meanwhile. */
+const STAYS = 4000;
 const STILL = `/gimnasta/${TURNS[0].picture}-quieta.webp`;
 
 /**
@@ -94,7 +93,7 @@ export function HomeHero() {
       // Her clothes and the wall change with her, never before.
       setTurn({ at, src });
     };
-    const left = first ? 0 : shownAt.current + TURNS[turn.at]!.stays - performance.now();
+    const left = first ? 0 : shownAt.current + STAYS - performance.now();
     timer = window.setTimeout(show, Math.max(0, left));
     return () => {
       gone = true;

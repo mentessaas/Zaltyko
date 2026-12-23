@@ -85,7 +85,7 @@ describe("the public home, redesigned", () => {
     const wall = () => container.querySelector<HTMLElement>('[aria-labelledby="hero-title"]')!.style.getPropertyValue("--group-light");
     const walls: string[] = [];
     for (let turn = 1; turn <= 6; turn += 1) {
-      await act(() => vi.advanceTimersByTimeAsync(turn === 1 ? 50 : 3400));
+      await act(() => vi.advanceTimersByTimeAsync(turn === 1 ? 50 : 4000));
       expect(picture()).toBe(`blob:${turn}`);
       walls.push(wall());
     }
