@@ -147,6 +147,10 @@ export function classifyImportRows(
       );
     }
 
+    // The chosen group was archived, or its site closed, after the preview.
+    if (!row.group && context.defaultGroupId && !defaultGroup) {
+      return fail("error", "group", "GROUP_NOT_FOUND", "El grupo elegido ya no está disponible. Elige otro.");
+    }
     let group: GroupRow | null = defaultGroup;
     if (row.group && !(defaultGroup && nameKey(row.group) === nameKey(defaultGroup.name))) {
       const matches = groupsByName.get(nameKey(row.group)) ?? [];
