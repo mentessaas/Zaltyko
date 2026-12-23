@@ -9,8 +9,10 @@ import {
   publicContainerClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
+import { ContactScreen } from "@/components/club/web/ContactScreen";
 import { ContactForm } from "@/components/contact/ContactForm";
 import Reveal from "@/components/motion/Reveal";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +57,14 @@ interface ContactPageProps {
 export default async function ContactPage({ searchParams }: ContactPageProps) {
   const { type, plan, directoryEntryId } = await searchParams;
   const selectedPlan = plan ?? (type === "network" ? "network" : undefined);
+
+  if (isNewUiEnabled()) {
+    return (
+      <PublicPageShell>
+        <ContactScreen reason={type} plan={selectedPlan} entry={directoryEntryId} />
+      </PublicPageShell>
+    );
+  }
 
   return (
     <PublicPageShell>

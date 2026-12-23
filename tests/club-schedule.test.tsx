@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ import { ClubSchedule, type ClubScheduleProps } from "@/components/club/schedule
 import { endAfter, everyWeekday, hoursOf, lengthOf, placeDay, weekSpan, weekTitle, whoGives } from "@/components/club/schedule/week";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { resolveLeotards } from "@/lib/club-ui/design";
+import type { InvoiceOutlook } from "@/modules/billing/domain/invoice-outlook";
 import type { WeekClass, WeekGroup } from "@/modules/scheduling/application/club-week";
 
 const looks = resolveLeotards([{ id: "base" }, { id: "mini" }]);
@@ -49,7 +50,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     asked.push({ method: init?.method ?? "GET", url, body, key: (init?.headers as Record<string, string> | undefined)?.["idempotency-key"] });
-    const answer = answers.find(([pattern]) => pattern.test(`${init?.method ?? "GET"} ${url}`))?.[1](body, url);
+    const answer = await answers.find(([pattern]) => pattern.test(`${init?.method ?? "GET"} ${url}`))?.[1](body, url);
     return answer instanceof Response ? answer : Response.json({ ok: true, data: answer ?? {} });
   }));
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
@@ -335,5 +336,159 @@ describe("changing a class", () => {
     await screen.findByText(/entrena los viernes de 17:00 a 20:00/);
     const [one, two] = calls("PUT", /slot/);
     expect(one!.key).toBe(two!.key);
+  });
+});
+
+describe("closing a class for good", () => {
+  type State = InvoiceOutlook["state"];
+  /** Her family's invoices of these months, before and after. */
+  const invoices = (...months: Array<[month: string, before: State, after: State]>) =>
+    months.map(([month, before, after]) => ({ month, before: { state: before, amountCents: null }, after: { state: after, amountCents: null } }));
+  const CLOSING = {
+    classTemplateId: "t-fri", className: "Base tarde", lastDay: "2027-01-13", sessionsRemoved: 9, listsNotTaken: ["2027-01-11T16:00:00Z", "2027-01-12T16:00:00Z"],
+    gymnasts: [
+      { athleteId: "alma", athleteName: "Alma Vidal", leftWithoutClass: true, invoices: invoices(["2027-01", "goes_out", "not_on_it"], ["2027-02", "goes_out", "not_on_it"]) },
+      { athleteId: "noa", athleteName: "Noa Campos", leftWithoutClass: false, invoices: invoices(["2027-01", "goes_out", "goes_out"], ["2027-02", "goes_out", "goes_out"]) },
+      { athleteId: "vera", athleteName: "Vera Molina", leftWithoutClass: false, invoices: invoices(["2027-01", "goes_out", "waits"], ["2027-02", "goes_out", "waits"]) },
+      { athleteId: "eva", athleteName: "Eva Mas", leftWithoutClass: false, invoices: invoices(["2027-01", "issued", "issued"], ["2027-02", "waits", "waits"]) },
+    ],
+  };
+  const END = { name: "Cerrar la clase para siempre" };
+  const YES = { name: "Sí, cerrar la clase" };
+  const change = async (extra: Partial<ClubScheduleProps> = {}) => {
+    render(<ClubSchedule {...props({ canEnd: true, choices: { groups: GROUPS, coaches: null }, ...extra })} />);
+    await user.click(screen.getAllByRole("button", { name: /viernes 15 de enero/ })[0]!);
+    await user.click(screen.getByRole("button", { name: "Cambiar la clase" }));
+  };
+  const open = async (extra: Partial<ClubScheduleProps> = {}) => {
+    await change(extra);
+    await user.click(screen.getByRole("button", END));
+  };
+  /** The paragraph that says a loss, with who it happens to. */
+  const loss = async (title: string | RegExp) => (await screen.findByText(title)).parentElement!.textContent;
+
+  it("says who drops out of the invoice, who is left alone and what lists are missing, and closes once", async () => {
+    answers = [[/^POST .*close/, () => ({ ...CLOSING, replayed: false })], [/^GET .*close/, () => CLOSING]];
+    await open();
+    expect(document.activeElement?.textContent).toBe("¿Cerrar la clase Base 3 para siempre?");
+    expect(await loss("1 gimnasta se queda sin cuota de enero")).toContain("Alma Vidal. Todavía no está preparada.");
+    expect(await loss("La cuota de enero de 1 gimnasta se queda parada")).toContain("Vera Molina. No saldrá, ni la de su familia, hasta que revises su cuota.");
+    expect(await loss("Quedan 2 listas sin pasar")).toContain("Las del 11 y 12 de enero.");
+    // Who is left with no class is who is left with no fee: her name once.
+    expect(await loss("Sin ninguna clase, y sin cuota desde febrero, hasta que entren en otra:")).toMatch(/: Alma Vidal\.$/);
+    expect(screen.queryByText("Sin ninguna clase desde entonces:")).toBeNull();
+    // Next month cannot be prepared yet: it is only said. Eva already waited, so closing takes nothing from her.
+    expect(await loss("La cuota de febrero de 1 gimnasta se queda parada")).toContain("Vera Molina.");
+    expect(screen.getAllByRole("link", { name: /^Preparar/ })).toHaveLength(1);
+    expect(screen.getByText("Las cuotas de enero que ya están preparadas no cambian.")).toBeTruthy();
+    // The month is the one of the last day, not today's.
+    expect(screen.getByRole("link", { name: "Preparar las cuotas de enero" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l&servicePeriod=2027-01");
+    await user.dblClick(screen.getByRole("button", YES));
+    expect(await screen.findByText(/^La clase Base 3 está cerrada\. Su último día es hoy\. Sus 4 gimnastas ya no salen en su lista\.$/)).toBeTruthy();
+    const [post, ...more] = calls("POST", /close/);
+    expect(more).toHaveLength(0);
+    expect(post).toMatchObject({ url: "/api/v1/owner/classes/t-fri/close", body: { organizationId: "org", lastDay: "2027-01-13" } });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("sends who does not see the money to who prepares it", async () => {
+    answers = [[/close/, () => ({ ...CLOSING, gymnasts: CLOSING.gymnasts.map((girl) => ({ ...girl, invoices: undefined })) })]];
+    await open();
+    expect(await screen.findByText("Antes de cerrarla, avisa a quien prepara las cuotas del club.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Preparar/ })).toBeNull();
+    expect(screen.queryByText(/[Ss]in cuota|parada|preparadas/)).toBeNull();
+  });
+
+  it("does not promise that a fee that already waited can just be prepared", async () => {
+    const [alma, noa] = CLOSING.gymnasts;
+    const both = [alma, { ...noa, invoices: invoices(["2027-01", "waits", "not_on_it"], ["2027-02", "goes_out", "goes_out"]) }];
+    answers = [[/close/, () => ({ ...CLOSING, gymnasts: both })]];
+    await open();
+    expect(await loss("2 gimnastas se quedan sin cuota de enero")).toContain("Alma Vidal y Noa Campos. Todavía no está preparada. La de Noa Campos ya estaba parada: antes hay que revisarla.");
+  });
+
+  it("prepares the month of the last day, even when it is not this one", async () => {
+    const [alma] = CLOSING.gymnasts;
+    const late = { ...alma, invoices: invoices(["2026-12", "goes_out", "not_on_it"], ["2027-01", "issued", "issued"], ["2027-02", "goes_out", "not_on_it"]) };
+    answers = [[/close/, () => ({ ...CLOSING, gymnasts: [late] })]];
+    await open();
+    expect(await loss("1 gimnasta se queda sin cuota de diciembre")).toContain("Alma Vidal");
+    expect(screen.getByRole("link", { name: "Preparar las cuotas de diciembre" }).getAttribute("href")).toContain("servicePeriod=2026-12");
+  });
+
+  it("cannot be closed on a day the server refuses, and says why", async () => {
+    answers = [[/lastDay=2027-01-13/, () => CLOSING], [/lastDay=2027-01-05/, () => Response.json({ detail: "Hay una lista pasada el 11 de enero." }, { status: 409 })]];
+    await open();
+    await screen.findByRole("button", YES);
+    const day = screen.getByLabelText(/^Último día/);
+    expect(day.getAttribute("max")).toBe("2027-01-13");
+    fireEvent.change(day, { target: { value: "2027-01-05" } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Hay una lista pasada el 11 de enero.");
+    expect(screen.queryByRole("button", YES)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "No, dejarla" }));
+    expect(screen.getByRole("heading", { name: "Cambiar la clase" })).toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("asks once for a date that is being typed", async () => {
+    answers = [[/close/, () => CLOSING]];
+    await open();
+    await screen.findByRole("button", YES);
+    const day = screen.getByLabelText(/^Último día/);
+    for (const value of ["2027-01-01", "2027-01-10", "2027-01-11"]) fireEvent.change(day, { target: { value } });
+    // What was seen was of another day.
+    expect(screen.queryByRole("button", YES)).toBeNull();
+    await screen.findByRole("button", YES);
+    expect(calls("GET", /close/).map(({ url }) => url.slice(-10))).toEqual(["2027-01-13", "2027-01-11"]);
+  });
+
+  it("can look again when there was no signal", async () => {
+    let down = true;
+    answers = [[/close/, () => (down ? Response.json({}, { status: 503 }) : CLOSING)]];
+    await open();
+    const again = await screen.findByRole("button", { name: "Volver a intentarlo" });
+    down = false;
+    await user.click(again);
+    expect(await screen.findByRole("button", YES)).toBeTruthy();
+  });
+
+  it("repeats the same request after a lost answer, and reads the week again if she leaves it there", async () => {
+    answers = [[/^POST .*close/, () => Response.json({}, { status: 503 })], [/^GET .*close/, () => CLOSING]];
+    await open();
+    await user.click(await screen.findByRole("button", YES));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", YES));
+    await waitFor(() => expect(calls("POST", /close/)).toHaveLength(2));
+    expect(new Set(calls("POST", /close/).map(({ key }) => key)).size).toBe(1);
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "No, dejarla" }));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("does not let her confirm what was refused until it is read again", async () => {
+    let hold: (() => void) | undefined;
+    let reads = 0;
+    answers = [
+      [/^POST .*close/, () => Response.json({ detail: "La clase ha cambiado." }, { status: 409 })],
+      [/^GET .*close/, () => (++reads === 1 ? CLOSING : new Promise((done) => (hold = () => done(CLOSING))))],
+    ];
+    await open();
+    await user.click(await screen.findByRole("button", YES));
+    expect(await screen.findByText("La clase ha cambiado.")).toBeTruthy();
+    await waitFor(() => expect(hold).toBeTruthy());
+    expect(screen.queryByRole("button", YES)).toBeNull();
+    hold!();
+    await user.click(await screen.findByRole("button", YES));
+    await waitFor(() => expect(calls("POST", /close/)).toHaveLength(2));
+    expect(new Set(calls("POST", /close/).map(({ key }) => key)).size).toBe(2);
+  });
+
+  it("is for every week and not for one day, and only where a class can be ended", async () => {
+    await change();
+    await user.click(screen.getByRole("button", { name: "Solo el 15" }));
+    expect(screen.queryByRole("button", END)).toBeNull();
+    cleanup();
+    await change({ canEnd: false });
+    expect(screen.queryByRole("button", END)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   PublicPageClose,
+  registerLabel,
   tapeButtonClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
@@ -24,7 +25,7 @@ export function LandingClose({
             href={`/auth/register?role=owner&origen=${copy.slug}`}
             className={tapeButtonClass}
           >
-            Crear academia gratis
+            {registerLabel()}
           </Link>
           {secondary ? (
             <Link href={secondary.href} className={tapeOutlineButtonClass}>

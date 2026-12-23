@@ -7,12 +7,29 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-## 2026-12-23 — Doble clic en «Conectar Stripe» (rama `fix/connect-double-click`, sin fusionar)
+## 2026-12-23 — Preparar las cuotas del mes de una vez (rama `feat/phase3-month-fees`, sin fusionar)
 
-- Dos peticiones a la vez de la misma academia podían acabar en error para una de ellas: el guardado solo preveía el choque por academia y la tabla también tiene única la `acct_`. Ahora gana una y la otra recibe el mismo enlace.
-- Si Stripe devolviera la `acct_` de otra academia, no se guarda ni se enlaza, y queda en el registro de errores (solo ids).
-- `tests/payments-connect-pg.test.ts`: ráfaga de diez altas en 40 rondas, que detecta siempre lo que antes fallaba a ratos, y el caso de la cuenta ajena. Sin SQL ni variables.
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
+- «Cuotas del mes» deja de ser un formulario por familia: salen todas, se toca a quien no paga este mes y un botón las prepara. A quien le falta algo se le dice qué y dónde se arregla, sin frenar a las demás.
+- Cada familia es una petición con clave propia que sale de lo que pide: repetirla nunca hace dos cuotas.
+- El formulario anterior queda en `?vista=detalle`. Detalle en `docs/producto/cobros.md`.
 
+## 2026-12-23 — Web pública del rediseño (rama `feat/phase5-web`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), el mismo interruptor que el panel. Sin SQL.
+- Portada del prototipo aprobado, con una lista que se puede tocar y una gimnasta animada que no carga código; «Producto» y «Precios» nuevas; y todas las demás páginas públicas (especialidades, España, México, Excel, ayuda, preguntas, contacto, legales, kit, aviso de contenido y solicitud de prueba) con las mismas piezas.
+- Guías de ayuda y respuestas reescritas para las pantallas nuevas, en las mismas direcciones.
+- No encender sin `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` y sus tablas: la portada promete pegar la lista y salir con la primera lista hecha.
+- Detalle en `docs/producto/web-publica.md`.
+
+## 2026-12-23 — Cuota de cada grupo, cambio de grupo y cierre de una clase: pantallas (rama `feat/phase3-fees-and-moves`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` y `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagados en producción). La cuota de grupo necesita además la columna de `20261223130000_group_monthly_fee_candidate.sql`, sin aplicar en ningún entorno.
+- **Cobros → «Cuánto paga cada grupo»:** se escribe un importe, se ve a quién le cambia y desde qué mes, y solo entonces se puede guardar. Hoy lo vuelve a ofrecer como siguiente paso.
+- **Ficha → «Cambiar de grupo»:** en un paso, diciendo antes qué listas deja, en cuáles entra y qué pagará.
+- **Horario → «Cerrar la clase»:** avisa antes de quién se queda sin la cuota del mes, qué listas faltan y quién se queda sin clase.
+- Los servicios y las rutas van en `mentessaas/Zaltyko#468`; aquí solo están sus contratos, copiados tal cual. **Sin ella estas tres pantallas no guardan nada: tiene que entrar antes.**
+- Detalle en `docs/producto/{cobros,gimnastas,horario}.md`.
 ## 2026-12-23 — Tres pasos de la dirección en uno (rama `feat/phase1-director-steps`, sin fusionar)
 
 - Detrás de `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado) y sin SQL nuevo: poner la cuota de un grupo escribiendo el importe, cambiar a una gimnasta de grupo y cerrar una clase. Cada uno con una vista previa que no escribe nada y todo o nada al confirmar.
@@ -49,6 +66,12 @@ source:
 - Leer texto pegado necesita la PR `mentessaas/Zaltyko#449`; guardar los maillots elegidos, la `mentessaas/Zaltyko#453` y su SQL.
 - La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
 - Detalle en `docs/producto/alta-nueva.md`.
+
+## 2026-12-23 — Doble clic en «Conectar Stripe» (rama `fix/connect-double-click`, sin fusionar)
+
+- Dos peticiones a la vez de la misma academia podían acabar en error para una de ellas: el guardado solo preveía el choque por academia y la tabla también tiene única la `acct_`. Ahora gana una y la otra recibe el mismo enlace.
+- Si Stripe devolviera la `acct_` de otra academia, no se guarda ni se enlaza, y queda en el registro de errores (solo ids).
+- `tests/payments-connect-pg.test.ts`: ráfaga de diez altas en 40 rondas, que detecta siempre lo que antes fallaba a ratos, y el caso de la cuenta ajena. Sin SQL ni variables.
 
 ## 2026-12-23 — Fugas de uso (rama `fix/usage-leaks`, sin fusionar)
 

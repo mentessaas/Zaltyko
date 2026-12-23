@@ -8,10 +8,11 @@ import {
   PublicPageHeader,
   PublicPageShell,
   publicContainerClass,
+  registerLabel,
   tapeButtonClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
-import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
+import { publicFaqs } from "@/lib/launch/public-faqs";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 
 const categories = [{
   title: "Antes de empezar",
-  questions: ESSENTIAL_FAQS.map(({ question, answer }) => ({ q: question, a: answer })),
+  questions: publicFaqs().map(({ question, answer }) => ({ q: question, a: answer })),
 }];
 
 const faqSchema = {
@@ -69,7 +70,7 @@ export default function FaqPage() {
         lede={
           <>
             Resolvemos las dudas más comunes. ¿No encuentras tu respuesta?{" "}
-            <Link href="/contact" className="font-semibold text-white underline decoration-2 underline-offset-4 hover:decoration-[3px]">
+            <Link href="/contact" className="font-semibold underline decoration-2 underline-offset-4 hover:decoration-[3px]">
               Contacta con nosotros
             </Link>
           </>
@@ -106,7 +107,7 @@ export default function FaqPage() {
         actions={
           <>
             <Link href="/auth/register?role=owner" className={tapeButtonClass}>
-              Crear academia gratis
+              {registerLabel()}
               <ArrowRight aria-hidden />
             </Link>
             <Link href="/contact" className={tapeOutlineButtonClass}>

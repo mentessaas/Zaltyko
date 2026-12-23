@@ -1,0 +1,36 @@
+# The public pages
+
+Everything somebody can reach without signing in, in the redesigned look. Behind `ZALTYKO_NEW_UI_ENABLED` (off), the same switch as the panel: the
+home shows the panel as it is inside, so both change at once. Visual rules: `docs/design/club-ui.md`. Code: `src/components/club/web/`. No SQL.
+
+## How it is made
+
+- **Shared pieces.** `PublicPage.tsx` and `LandingHero.tsx` choose, with the switch, `WebFrame` (menu and footer), `WebHero` (each page wears its own
+  leotard, `looks.ts`), `WebFaqList` and `WebClose`. So every page that uses them changes without being touched.
+- **What each page adds** keeps its markup and is dressed in `web.css`, under `.club-web`: no capitals, no tape, no huge hours, and the drawn tablets
+  become cards. `.web-device*` in `devices.tsx` are only names for that.
+- **Pages of their own:** the home (`HomePage.tsx`), product (`FeaturesPage.tsx`), prices (`WebPricing.tsx`) and contact (`ContactScreen.tsx`: the form first).
+- Always light, also on a phone set to dark: the leotards are drawn for a white ground.
+- The content notice and the trial request of a club use `EntryShell`, the door of the panel.
+
+## The home
+
+The approved prototype: what it is, a list to try, the afternoon in the colours of each group, the pasted Excel, what comes after the class, prices and
+questions. On a phone it is less than half as long as the previous one.
+
+- **The gymnast** is an animated picture (`public/gimnasta/`, about 300 KB each), rendered from the 3D of the prototype. The still one (7 KB) is there from
+  the start; the moving one comes after the page has loaded, and never with "less movement" or "save data". It costs no JavaScript.
+- **The list** (`TryList.tsx`) works as the one inside: everybody starts in, tap who is missing, save. It saves nothing.
+- Every name and amount is invented. No testimonials and no figures of clubs.
+
+## What it may say
+
+- **The price of Club always comes with whether it can be paid for** (`CLUB_SALE_NOTE`, from the commercial profile; it goes away by itself when
+  sales open), and Spain says that Canarias, Ceuta and Melilla only have the free plan. A test reads every page that gives the price.
+- What is not on yet ("cuando se active") is never in the list of what a plan includes: it goes under "Más adelante".
+
+- The questions come from `essential-public-catalog.ts`; `public-faqs.ts` changes the four answers that explain how something is done. What is visible and
+  the structured data come from the same function.
+- `src/lib/help/club-articles.ts` has the guides for the new screens at the same addresses. A test checks that every button they name exists.
+- "Pegas la lista" and "los grupos y la primera lista" also need `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` and its tables: **do not switch the look on
+  without them**, or these sentences are not true.

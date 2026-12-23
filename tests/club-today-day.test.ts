@@ -123,7 +123,7 @@ describe("the five sections", () => {
     const all = sections("owner");
     expect(all.map(({ label }) => label)).toEqual(["Hoy", "Gimnastas", "Horario", "Cobros", "Club"]);
     expect(all.flatMap(({ links }) => links.map(({ label }) => label))).toEqual([
-      "Hoy", "Gimnastas", "Grupos", "Inscripciones", "Solicitudes", "Semana", "Clases", "Cobros", "Recibos del mes", "Club",
+      "Hoy", "Gimnastas", "Grupos", "Inscripciones", "Solicitudes", "Semana", "Clases", "Cobros", "Cuotas del mes", "Club",
     ]);
   });
 

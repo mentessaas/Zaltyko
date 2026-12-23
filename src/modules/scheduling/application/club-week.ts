@@ -64,12 +64,16 @@ export async function getClubWeek(
         and id = any(${sqlUuidArray(calendar.sessions.map(({ id }) => id))})
     `),
     db.execute(sql`
-      select class_template_id::text as id,
-             jsonb_agg(concat_ws(' ', iso_weekday, to_char(starts_at_local, 'HH24:MI'), to_char(ends_at_local, 'HH24:MI'))) as slots
-      from zaltyko.class_template_weekdays
-      where organization_id = ${org}
-        and class_template_id = any(${sqlUuidArray([...new Set(calendar.sessions.map((item) => item.classTemplateId))])})
-      group by class_template_id
+      select slot.class_template_id::text as id,
+             jsonb_agg(concat_ws(' ', slot.iso_weekday, to_char(slot.starts_at_local, 'HH24:MI'), to_char(slot.ends_at_local, 'HH24:MI'))) as slots
+      from zaltyko.class_template_weekdays as slot
+      -- A closed class keeps its days in the past and has no more weeks to change.
+      join zaltyko.class_templates as class
+        on class.organization_id = slot.organization_id and class.id = slot.class_template_id
+       and (class.effective_to is null or class.effective_to > current_date)
+      where slot.organization_id = ${org}
+        and slot.class_template_id = any(${sqlUuidArray([...new Set(calendar.sessions.map((item) => item.classTemplateId))])})
+      group by slot.class_template_id
     `),
   ]);
   // The empty place a class left when its hour changed is not a cancelled class.

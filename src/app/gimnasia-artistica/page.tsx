@@ -17,10 +17,22 @@ import { LibraryScoreboard } from "@/app/(site)/landings/LibraryScoreboard";
 import { RfegLevels } from "@/app/(site)/landings/RfegLevels";
 import { SessionScriptCard } from "@/app/(site)/landings/SessionScriptCard";
 import { LevelsPiece } from "@/app/(site)/mat/story/LevelsPiece";
+import { TryListBand } from "@/components/club/web/WebPieces";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
 
 const c = ARTISTIC;
-const faqs = c.faqs;
+const newUi = isNewUiEnabled();
+const faqs = newUi
+  ? [
+      ...c.faqs,
+      {
+        question: "¿Qué no hace todavía?",
+        answer:
+          "No hay vídeos ni animaciones de cada elemento, y Zaltyko no está vinculado a ninguna federación ni gestiona licencias ni competiciones.",
+      },
+    ]
+  : c.faqs;
 const canonical = `${getPublicSiteUrl()}${c.path}`;
 
 export const metadata: Metadata = {
@@ -41,19 +53,23 @@ export default function ArtisticLandingPage(): JSX.Element {
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <StoryProvider>
         <LandingHero copy={c} piece={<LibraryPiece />} />
-        <LandingStatement
-          id="artistic-scoreboard"
-          tone="chalk"
-          ghost="GAF GAM"
-          title={
-            <>
-              Diez aparatos. <TapeBlue>1.301 elementos.</TapeBlue>
-            </>
-          }
-          body="Cada elemento con su número del Código, su grupo y su valor: una letra en los aparatos y puntos en el salto."
-        >
-          <LibraryScoreboard />
-        </LandingStatement>
+        {newUi ? (
+          <TryListBand />
+        ) : (
+          <LandingStatement
+            id="artistic-scoreboard"
+            tone="chalk"
+            ghost="GAF GAM"
+            title={
+              <>
+                Diez aparatos. <TapeBlue>1.301 elementos.</TapeBlue>
+              </>
+            }
+            body="Cada elemento con su número del Código, su grupo y su valor: una letra en los aparatos y puntos en el salto."
+          >
+            <LibraryScoreboard />
+          </LandingStatement>
+        )}
         <LandingStatement
           id="artistic-levels"
           tone="white"
@@ -72,7 +88,7 @@ export default function ArtisticLandingPage(): JSX.Element {
           ghost="2027"
           title={
             <>
-              Los niveles RFEG, <TapeBlue>ya cargados.</TapeBlue>
+              Los niveles RFEG, <TapeBlue>listos para cargar.</TapeBlue>
             </>
           }
           body="Cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."
@@ -90,7 +106,8 @@ export default function ArtisticLandingPage(): JSX.Element {
           body="Al preparar una sesión añades bloques de trabajo con elementos de la biblioteca, y la entrenadora llega a la pista sabiendo qué toca."
           piece={<SessionScriptCard />}
         />
-        <LandingFacts facts={c.facts} />
+        {/* The questions below already say it. */}
+        {newUi ? null : <LandingFacts facts={c.facts} />}
         <LandingFaq faqs={faqs} />
         <LandingLinks current={c.slug} />
         <LandingClose

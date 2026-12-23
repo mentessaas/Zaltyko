@@ -2,19 +2,23 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
+import { money } from "@/components/club/gymnasts/facts";
 import { PRODUCT_PLAN_BY_CODE } from "@/lib/plans/catalog";
 import { formatEuroCentsExact } from "@/modules/saas-billing/domain/spanish-vat";
 import { quotePlan } from "./plan-quote";
 import { AppHead, TabletFrame } from "./devices";
 
-type PlanCalculatorProps = { interval: "month" | "year" };
+/** `club`: the price written as in the redesigned pages, «29 € al mes». */
+type PlanCalculatorProps = { interval: "month" | "year"; club?: boolean };
 
-export function PlanCalculator({ interval }: PlanCalculatorProps): JSX.Element {
+export function PlanCalculator({ interval, club = false }: PlanCalculatorProps): JSX.Element {
   const [gymnasts, setGymnasts] = useState(45);
   const [team, setTeam] = useState(3);
   const [sites, setSites] = useState(1);
   const quote = quotePlan({ gymnasts, team, sites, interval });
   const free = PRODUCT_PLAN_BY_CODE.free;
+  const price = (cents: number) =>
+    club ? money(cents, "EUR") : formatEuroCentsExact(cents);
 
   return (
     <TabletFrame className="w-full max-w-[560px]">
@@ -67,9 +71,10 @@ export function PlanCalculator({ interval }: PlanCalculatorProps): JSX.Element {
             <>
               <p className="floor-label text-mat">Te toca Club</p>
               <p className="mt-2 font-display text-[clamp(2.5rem,10vw,4rem)] font-black leading-[0.9] tabular text-mat-deep [font-stretch:64%]">
-                {formatEuroCentsExact(quote.totalCents)}
+                {price(quote.totalCents)}
                 <small className="ml-1 text-[0.3em] font-bold text-ramp-600">
-                  /{interval === "month" ? "mes" : "año"}
+                  {club ? "al " : "/"}
+                  {interval === "month" ? "mes" : "año"}
                 </small>
               </p>
               <ul className="mt-4 space-y-2 text-sm text-ramp-600">
@@ -84,10 +89,10 @@ export function PlanCalculator({ interval }: PlanCalculatorProps): JSX.Element {
                 ))}
                 {quote.extraSites > 0 ? (
                   <li className="border-t border-chalk-line pt-2">
-                    Club {formatEuroCentsExact(quote.clubCents)} +{" "}
+                    Club {price(quote.clubCents)} +{" "}
                     {quote.extraSites}{" "}
                     {quote.extraSites === 1 ? "sede" : "sedes"} más{" "}
-                    {formatEuroCentsExact(quote.extraSitesCents)}
+                    {price(quote.extraSitesCents)}
                   </li>
                 ) : null}
               </ul>

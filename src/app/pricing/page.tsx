@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import Navbar from "@/app/(site)/Navbar";
 import Footer from "@/app/(site)/Footer";
 import PricingSection from "@/app/(site)/pricing";
+import { WebFrame } from "@/components/club/web/WebFrame";
+import { StartButton, WebClose } from "@/components/club/web/WebPieces";
+import { WebPricing } from "@/components/club/web/WebPricing";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { isSaasCheckoutEnabled } from "@/lib/launch/commercial-launch-profile";
+import { CLUB_SALE_NOTE } from "@/lib/launch/public-faqs";
 import { Schema } from "@/components/Schema";
 import { PRODUCT_PLAN_BY_CODE } from "@/lib/plans/catalog";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
@@ -70,6 +76,24 @@ const pricingSchema = {
 };
 
 export default function PricingPage() {
+  if (isNewUiEnabled()) {
+    return (
+      <WebFrame structuredData={<Schema json={pricingSchema} />}>
+        <WebPricing saleNote={CLUB_SALE_NOTE} />
+        <WebClose
+          id="pricing-close"
+          title="¿Vienes de otro programa o de un Excel?"
+          text="Pega la lista de tus gimnastas y empieza hoy. Si quieres traer algo más, como cuotas o pagos antiguos, escríbenos y lo vemos."
+          actions={
+            <>
+              <StartButton origin="precios" />
+              <Link href="/contact?type=migracion">Escríbenos</Link>
+            </>
+          }
+        />
+      </WebFrame>
+    );
+  }
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Navbar />

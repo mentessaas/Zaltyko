@@ -193,6 +193,14 @@ describe.skipIf(!disposablePgEnabled)("the week of the club on disposable Postgr
     expect(that.map(({ status, at }) => [status, at.slice(11)])).toEqual([["cancelled", "17:00"], ["scheduled", "18:00"]]);
   });
 
+  it("has no more weeks to change in a class that is closed", async () => {
+    const { id } = (await data(await create({ name: "Cerrada" }))) as unknown as { id: string };
+    const seen = async () => (await getClubWeek(await scopeOf(academy.owner), { from: monday, to: addDays(monday, 6) }, null)).filter((item) => item.classTemplateId === id);
+    expect((await seen()).map(({ weekly, slots }) => [weekly, slots])).toEqual([[true, 2], [true, 2]]);
+    await db.execute(sql`update zaltyko.class_templates set effective_from = current_date - 7, effective_to = current_date where id = ${id}::uuid`);
+    expect((await seen()).map(({ weekly, slots }) => [weekly, slots])).toEqual([[false, 0], [false, 0]]);
+  });
+
   it("is only for the direction of the site, and off with the redesign", async () => {
     const { id } = (await data(await create())) as { id: string };
     const next = { isoWeekday: 1, startsAtLocal: "18:00", endsAtLocal: "19:00" };

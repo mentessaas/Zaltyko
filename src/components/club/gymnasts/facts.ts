@@ -1,3 +1,4 @@
+import type { JoinFee } from "@/modules/groups/domain/join-fee";
 import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
 import type { AthleteListItem } from "@/modules/owner-directory/application/list-athletes";
@@ -12,6 +13,38 @@ export const money = (cents: number, currency: string) =>
     currency,
     minimumFractionDigits: cents % 100 ? 2 : 0,
   }).format(cents / 100);
+
+const monthOnly = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" });
+
+/**
+ * The fee she has after joining a group, or what is left to do about it. `from`
+ * is the first month (YYYY-MM) and `now` what she pays today, when it is known.
+ */
+export function feeText(fee: JoinFee, group: string, from?: string | null, now?: number | null): string {
+  if (fee.source) {
+    const amount = `${money(fee.amountCents, fee.currency)} al mes`;
+    const since = from ? ` desde ${monthOnly.format(new Date(`${from}-01T00:00:00Z`))}` : "";
+    const paid =
+      fee.source === "hers" || now === fee.amountCents
+        ? `Sigue pagando lo suyo, ${amount}.`
+        : now
+          ? `Pasa de ${money(now, fee.currency)} a ${amount}${since}.`
+          : `Pagará ${amount}${since}.`;
+    // Another class of hers without one holds back the invoice of the whole family.
+    const others = fee.classesWithoutFee;
+    if (!others) return paid;
+    return `${paid} Pero tiene ${others === 1 ? "otra clase" : `otras ${others} clases`} sin cuota: hasta ponérsela, no saldrá la de su familia.`;
+  }
+  switch (fee.reason) {
+    case "group_without_fee":
+      return `${group} no tiene cuota puesta: falta ponerle la suya.`;
+    case "group_fee_unavailable":
+    case "group_fee_incomplete":
+      return `La cuota de ${group} hay que volver a guardarla: falta ponerle la suya.`;
+    default:
+      return "Su cuota no está clara: falta revisarla.";
+  }
+}
 
 /** "Alma Vidal y Noa Campos". */
 export const joinNames = (names: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(names);

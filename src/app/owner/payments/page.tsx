@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 
 import { ClubFeesScreen } from "@/components/club/fees/ClubFeesScreen";
+import { GroupFeesScreen } from "@/components/club/fees/GroupFeesScreen";
 import { ManualPaymentForm } from "@/components/owner-dashboard/ManualPaymentForm";
 import { OwnerAutomaticCollectionsPanel } from "@/components/owner-dashboard/OwnerAutomaticCollectionsPanel";
 import { PaymentRemindersPanel } from "@/components/owner-dashboard/PaymentRemindersPanel";
@@ -26,6 +27,7 @@ import {
   isAutomaticPaymentRemindersFlagEnabled,
 } from "@/modules/payment-reminders/application/storage";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { listGroupFees } from "@/modules/owner-directory/application/group-fees";
 import {
   isConnectOnboardingFlagEnabled,
   isProductionDatabase,
@@ -106,7 +108,8 @@ export default async function OwnerPaymentsPage({
   if (!query.success) notFound();
 
   // Redesign: who owes comes first. `vista=detalle` keeps the previous screen,
-  // with the reminder settings and the automatic collection.
+  // with the reminder settings and the automatic collection. `vista=cuotas` is
+  // what each group pays, where a group can have a fee.
   if (isNewUiEnabled() && raw.vista !== "detalle") {
     const filters = feesQuerySchema.parse(raw);
     let feesScope: Awaited<ReturnType<typeof resolveOwnerScope>>;
@@ -120,6 +123,8 @@ export default async function OwnerPaymentsPage({
       throw error;
     }
     if (feesScope.member.role !== "owner" && feesScope.member.role !== "admin") notFound();
+    const groupFees = raw.vista === "cuotas" ? await listGroupFees(feesScope) : null;
+    if (groupFees) return <GroupFeesScreen scope={feesScope} fees={groupFees} />;
     return (
       <ClubFeesScreen
         scope={feesScope}

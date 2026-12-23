@@ -8,22 +8,23 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { logger } from "@/lib/logger";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
+import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
 import { isCanonicalTeamAccessAvailableCached } from "@/modules/staff/application/canonical-team-access";
 
 import { canSetUp } from "./club-setup";
 import type { OwnerScope } from "./owner-scope";
 
-/** The fees are not one yet: they are still set family by family, in a screen that is not redrawn. */
-export type NextStep = "equipo" | "familias";
+export type NextStep = "equipo" | "cuotas" | "familias";
 
 /** For who sets the club up. An extra: if it cannot be read, the day is shown without it. */
 export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
   if (!canSetUp(scope)) return [];
   const organizationId = scope.organization.id;
   try {
-    const [team, families] = await Promise.all([
+    const [team, families, fees] = await Promise.all([
       isCanonicalTeamAccessAvailableCached(),
       isFamilyAccessAvailableForPage(),
+      canSetGroupFees(),
     ]);
     const result = await db.execute(sql`
       select
@@ -37,6 +38,17 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
         exists (select 1 from zaltyko.guardians where organization_id = academy.id and auth_user_id is not null)
           ${families ? sql`or exists (select 1 from zaltyko.guardian_access_invitations where organization_id = academy.id)` : sql``}
           as "hasFamilies",
+        -- A group with a class to charge for, and nobody with a fee yet, not even one by one.
+        ${
+          fees
+            ? sql`exists (select 1 from zaltyko.class_template_groups as link
+                join zaltyko.class_templates as class on class.organization_id = link.organization_id and class.id = link.class_template_id and class.status = 'active'
+                join zaltyko.groups as academy_group on academy_group.organization_id = link.organization_id and academy_group.id = link.group_id and academy_group.status = 'active'
+                where link.organization_id = academy.id)
+              and not exists (select 1 from zaltyko.groups where organization_id = academy.id and monthly_price_plan_id is not null)
+              and not exists (select 1 from zaltyko.enrollment_price_assignments where organization_id = academy.id)`
+            : sql`false`
+        } as "needsFees",
         exists (select 1 from zaltyko.guardian_contacts where organization_id = academy.id and kind = 'email') as "hasEmails"
       from zaltyko.organizations as academy where academy.id = ${organizationId}::uuid
     `);
@@ -46,6 +58,7 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
           secondWeek: boolean;
           hasTeam: boolean;
           hasFamilies: boolean;
+          needsFees: boolean;
           hasEmails: boolean;
         }
       | undefined;
@@ -53,6 +66,7 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
     if (!club?.firstList) return [];
     return [
       ...(team && !club.hasTeam ? (["equipo"] as const) : []),
+      ...(club.needsFees ? (["cuotas"] as const) : []),
       // The invitation goes by email: without any there is nobody to invite.
       ...(families && club.secondWeek && !club.hasFamilies && club.hasEmails ? (["familias"] as const) : []),
     ];

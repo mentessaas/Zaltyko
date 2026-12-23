@@ -25,6 +25,13 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
 - Without a list in 90 days it says so. It does not say she had no classes: perhaps nobody took the list.
 
 - WhatsApp only appears when the phone has its country prefix: guessing one could write to a stranger.
+- **"Cambiar de grupo"** moves her from one group to another of the same site in one step (`GET`/`POST /groups/{id}/moves`): she leaves the
+  classes of the old one, joins those of the new one and takes its fee. First it says which lists she leaves and joins and, only to who sees
+  money, what she pays now, what she will and from which month, and whether this month's fee goes out as always, is lost or stops; nothing
+  changes until "Pasar a…". Without a free place it says where and offers nothing. It
+  needs `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`: with it off a group does not carry its classes, and the button does not appear.
+- Joining or moving says the fee she gets or that it is missing and, always, if another class of hers has none: that one holds back the invoice of
+  the whole family. Only to who sees money.
 - "Añadir a otro grupo" joins one more group of a site where she already trains, which is what the server accepts. The first
   group of somebody with none ("Poner en un grupo") is another request, only for the owner or an admin with every site. It says whether she is in its lists: with `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`
   off, joining a group does not enroll in its classes, and the screen says so.
@@ -37,8 +44,7 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
 
 ## Still in the previous screens
 
-- **Changing her group in one step.** Leaving a group does not take her out of its classes yet, so "change" would leave her in
-  two lists. It waits for the fee work (`mentessaas/Zaltyko#454`, `#455`).
+- Leaving a group without joining another: in Grupos. It does not take her out of its classes.
 - Her name, her family and archiving her: linked to Grupos from the record. Grupos cannot open somebody without a group, so the record asks for a
   group first.
 - A class or an invoice found by the search opens its general screen, not the class or the invoice.

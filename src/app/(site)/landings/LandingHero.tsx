@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { tapeButtonClass } from "@/app/(site)/mat/PublicPage";
+import { ClubButton } from "@/components/club/controls";
+import { pageLook } from "@/components/club/web/looks";
+import { StartButton, WebHero } from "@/components/club/web/WebPieces";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import type { LandingCopy } from "./landing-copy";
 
 export function LandingHero({
@@ -10,6 +14,29 @@ export function LandingHero({
   copy: LandingCopy;
   piece: React.ReactNode;
 }): JSX.Element {
+  if (isNewUiEnabled()) {
+    return (
+      <WebHero
+        id="landing-title"
+        look={pageLook(copy.slug)}
+        title={copy.web?.title ?? `${copy.titleLead} ${copy.titleTape}`}
+        lede={copy.web?.lead ?? copy.lead}
+        piece={piece}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <StartButton origin={copy.slug} onSunny />
+          <ClubButton asChild tone="ghost" className="min-h-14 px-4 text-lg">
+            <Link href={`/demo?origen=${copy.slug}`}>Probar la demo</Link>
+          </ClubButton>
+        </div>
+        <ul className="mt-4 grid gap-1 font-medium">
+          {copy.ticks.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </WebHero>
+    );
+  }
   return (
     <section
       aria-labelledby="landing-title"
