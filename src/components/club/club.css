@@ -223,7 +223,7 @@
   height: 24px;
 }
 
-.club .club-door a:not([class~="bg-mat"], [class~="border-ramp-300"]) {
+.club .club-door a:not([class~="bg-mat"], [class~="border-ramp-300"], [class*="bg-club-"]) {
   color: inherit;
   font-size: 16px;
   text-decoration: underline;

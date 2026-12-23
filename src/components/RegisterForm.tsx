@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast-provider";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
 import { checkPwnedPassword, PWNED_PASSWORD_MESSAGE } from "@/lib/security/pwned-password";
 import { getRegistrationContinuationPath } from "@/lib/auth/registration-paths";
@@ -78,6 +79,7 @@ export function RegisterForm({
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [signupOutcomeUnknown, setSignupOutcomeUnknown] = useState(false);
+  const newUi = useNewUi();
   const router = useRouter();
   const supabase = createClient();
   const toast = useToast();
@@ -428,7 +430,7 @@ export function RegisterForm({
       <form onSubmit={handleRegister} className="space-y-4">
         <div className="space-y-2">
           {!directoryRegistration && !ownerEntry && <Label>Tipo de cuenta</Label>}
-          {ownerEntry && (
+          {ownerEntry && !newUi && (
             <p className="rounded-lg border border-zaltyko-teal/30 bg-zaltyko-teal/5 px-3 py-2 text-sm font-semibold text-foreground">
               Cuenta de dirección de academia
             </p>

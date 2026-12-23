@@ -8,7 +8,8 @@ vi.mock("@/components/owner-dashboard/OwnerSignOutButton", () => ({ OwnerSignOut
 
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { AdminShell } from "@/components/club/admin/AdminShell";
-import { adminGroups } from "@/components/club/admin/sections";
+import { adminGroups, currentItem } from "@/components/club/admin/sections";
+import { familyOffer, Invitation, teamOffer, type InvitationPhase } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
 import { NewUiProvider } from "@/lib/club-ui/new-ui";
 import { getSuperAdminNavigation } from "@/lib/navigation/registry";
@@ -47,6 +48,40 @@ describe("the door", () => {
   });
 });
 
+describe("an invitation", () => {
+  const team = teamOffer({ organization: { name: "Club Marea" }, role: "coach", locations: [{ name: "Norte" }, { name: "Sur" }] });
+  const show = async (phase: InvitationPhase, extra: object = {}) => {
+    const calls = { onRetry: vi.fn(), onAccept: vi.fn() };
+    render(<Invitation phase={phase} offer={team} accepted={{ title: "Ya estás en el equipo", detail: "Aparecerán en Hoy.", href: "/owner", action: "Entrar en el club" }} busy={false} {...calls} {...extra} />);
+    return { title: (await screen.findByRole("heading", { level: 1 })).textContent, ...calls };
+  };
+
+  it("says who invites her, what she will do and where", async () => {
+    const { title, onAccept } = await show("ready");
+    expect(title).toBe("Club Marea te invita a su equipo");
+    expect(screen.getByText(/Vas a entrenar en Norte y Sur/)).toBeTruthy();
+    screen.getByRole("button", { name: "Aceptar" }).click();
+    expect(onAccept).toHaveBeenCalledOnce();
+    expect(familyOffer({ academyName: "Club Marea", grantViewAthletes: false }).detail).toContain("decidirá después");
+  });
+
+  it("never offers to accept before reading it, when it cannot be opened or once it is done", async () => {
+    for (const [phase, title] of [["checking", "Un momento"], ["missing", "Falta el enlace"], ["login", "Entra para ver tu invitación"], ["invalid", "No podemos abrir esta invitación"], ["accepted", "Ya estás en el equipo"]] as const) {
+      expect((await show(phase)).title).toBe(title);
+      expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("explains a lost answer and a club that cannot take anybody", async () => {
+    await show("uncertain");
+    expect(screen.getByRole("alert").textContent).toContain("No sabemos si se ha aceptado");
+    cleanup();
+    await show("ready", { blocked: true });
+    expect((screen.getByRole("button", { name: "Aceptar" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("the super admin", () => {
   it("places every screen of the registry once, and none in the drawer of the forgotten", () => {
     const items = getSuperAdminNavigation();
@@ -55,6 +90,15 @@ describe("the super admin", () => {
     expect(groups.map(({ title }) => title)).not.toContain("Más");
     // A new one is shown all the same.
     expect(adminGroups([...items, { ...items[0]!, key: "new", href: "/super-admin/new" }]).at(-1)).toMatchObject({ title: "Más", items: [{ key: "new" }] });
+  });
+
+  it("marks the screen she is in, not the one above it, and hides what is switched off", () => {
+    const items = getSuperAdminNavigation();
+    expect(currentItem(items, "/super-admin/academies/public")?.key).toBe("public-academies");
+    expect(currentItem(items, "/super-admin/academies/1")?.key).toBe("academies");
+    render(<AdminShell off={["directory"]}>x</AdminShell>);
+    expect(screen.queryByRole("link", { name: "Directorio" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Academias" }).length).toBeGreaterThan(0);
   });
 
   it("says where she is from an inner page and always stays at night", () => {

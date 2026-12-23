@@ -5,23 +5,30 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
-import { isSuperAdminNavigationActive } from "@/lib/navigation/active";
 import { getSuperAdminNavigation } from "@/lib/navigation/registry";
 
 import { AccountMenu } from "../AccountMenu";
+import { ClubIcon } from "../ClubIcon";
 import { ClubRoot } from "../ClubRoot";
-import { adminGroups } from "./sections";
+import { adminGroups, currentItem } from "./sections";
 
-const groups = adminGroups(getSuperAdminNavigation());
+interface AdminShellProps {
+  email?: string | null;
+  /** Entries whose screen is switched off: their page answers 404. */
+  off?: readonly string[];
+  children: ReactNode;
+}
 
 /**
  * The frame of the super admin, always at night: its screens were written in
  * white on dark. They keep working as they were and `club-old` dresses them.
  */
-export function AdminShell({ email, children }: { email?: string | null; children: ReactNode }) {
+export function AdminShell({ email, off = [], children }: AdminShellProps) {
   const pathname = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
-  const current = groups.flatMap(({ items }) => items).find(({ href }) => isSuperAdminNavigationActive(pathname, href));
+  const items = getSuperAdminNavigation().filter(({ key }) => !off.includes(key));
+  const groups = adminGroups(items);
+  const current = currentItem(items, pathname);
   useEffect(() => {
     if (menu.current) menu.current.open = false;
   }, [pathname]);
@@ -68,9 +75,12 @@ export function AdminShell({ email, children }: { email?: string | null; childre
           </Link>
           <AccountMenu email={email} alwaysNight everywhere />
         </header>
-        <details ref={menu} className="mx-4 mb-4 rounded-[18px] bg-club-fill lg:hidden">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">
-            {current?.label ?? "Menú"}
+        <details ref={menu} className="group mx-4 mb-4 rounded-[18px] bg-club-fill lg:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="text-club-soft">Menú</span> {current?.label}
+            </span>
+            <ClubIcon name="siguiente" className="group-open:rotate-180" />
           </summary>
           <div className="px-1 pb-3 [&_a:hover]:bg-club-fill-2">{links}</div>
         </details>

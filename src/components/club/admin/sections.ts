@@ -1,3 +1,4 @@
+import { isSuperAdminNavigationActive } from "@/lib/navigation/active";
 import type { NavigationItem } from "@/lib/navigation/registry";
 
 /** Where each screen of the super admin goes. Fifteen in a row are not a menu. */
@@ -25,3 +26,9 @@ export function adminGroups(items: NavigationItem[]): AdminGroup[] {
     { title: "Más", items: items.filter(({ key }) => !placed.has(key)) },
   ].filter((group) => group.items.length);
 }
+
+/** Where she is. "/academies/public" is inside "/academies" too: the longest one wins. */
+export const currentItem = (items: NavigationItem[], pathname: string | null): NavigationItem | undefined =>
+  items
+    .filter(({ href }) => isSuperAdminNavigationActive(pathname, href))
+    .sort((one, other) => other.href.length - one.href.length)[0];

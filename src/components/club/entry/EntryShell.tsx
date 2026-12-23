@@ -68,8 +68,8 @@ export function EntryShell({
             {backLabel}
           </Link>
         </div>
-        <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center py-8">
-          <h1 className="break-words text-[38px] font-bold leading-[1.05] lg:text-[52px]">{title}</h1>
+        <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col py-8 lg:justify-center">
+          <h1 className="break-words text-[31px] font-bold lg:text-[40px]">{title}</h1>
           {description ? <div className="mt-3 text-lg leading-snug text-club-soft">{description}</div> : null}
           <div className="club-old club-door mt-7">{children}</div>
           {footer ? <div className="club-old club-door mt-7">{footer}</div> : null}
