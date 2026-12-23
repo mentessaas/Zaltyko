@@ -399,6 +399,11 @@ describeDisposablePg("servicio de Conectar Stripe en Postgres desechable", () =>
     expect(gateway.createOnboardingLink).not.toHaveBeenCalled();
     expect(await accountRows(academyB.organizationId)).toEqual([]);
     expect(await auditCount(academyB.organizationId, "payments_connect.account_created")).toBe(0);
+    const events = await db.execute(sql`
+      select 1 from zaltyko.outbox_events
+       where organization_id = ${academyB.organizationId}::uuid and event_name = 'payments_connect.account_created'
+    `);
+    expect(events.rows).toEqual([]);
     expect(await accountRows(academyA.organizationId)).toMatchObject([{ reference, revision: 1 }]);
   });
 
