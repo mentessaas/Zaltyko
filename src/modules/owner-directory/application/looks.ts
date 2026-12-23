@@ -43,3 +43,22 @@ export async function getAcademyLooks(organizationId: string): Promise<Map<strin
     rows.map((row): GroupLook => ({ id: row.id, color: row.leotard.color, cut: row.leotard.cut, variant: row.variant }))
   );
 }
+
+/**
+ * Groups whose colour and cut the director chose. Null where the columns do
+ * not exist yet (mentessaas/Zaltyko#453): there every leotard is a proposal and
+ * none can be chosen.
+ */
+export async function readStoredLeotards(organizationId: string): Promise<Set<string> | null> {
+  const columns = await db.execute(sql`
+    select count(*)::int as found from information_schema.columns
+    where table_schema = 'zaltyko' and table_name = 'groups' and column_name in ('color', 'leotard_cut')
+  `);
+  if ((columns.rows[0] as { found: number }).found !== 2) return null;
+  const chosen = await db.execute(sql`
+    select academy_group.id::text as id from zaltyko.groups as academy_group
+    where academy_group.organization_id = ${organizationId}::uuid
+      and to_jsonb(academy_group)->>'color' is not null and to_jsonb(academy_group)->>'leotard_cut' is not null
+  `);
+  return new Set((chosen.rows as Array<{ id: string }>).map(({ id }) => id));
+}

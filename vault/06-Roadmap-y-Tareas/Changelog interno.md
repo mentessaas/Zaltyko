@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Club del rediseño (rama `feat/phase3-club`, sin fusionar)
+
+- Quinta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- Página nueva `/owner/club` (`src/components/club/home/`): los maillots de los grupos, el equipo con lo que entrena cada persona, el plan y los datos del club. Sustituye en el menú a Equipo y Ajustes, que siguen a un toque.
+- Elegir maillot necesita la PR de los maillots y su SQL, sin aplicar en ningún entorno. Hasta entonces se ven y no se cambian. Al guardar el primero se guardan todos como se ven, para que ninguno se mueva.
+- Invitar al equipo: un enlace que se copia o se comparte desde el móvil, enseñado una sola vez.
+- Pendiente: quitar el acceso a alguien, que hoy no se puede en ninguna pantalla. Detalle en `docs/producto/club.md`.
+
 ## 2026-12-23 — Cobros del rediseño (rama `feat/phase3-fees`, sin fusionar)
 
 - Cuarta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
