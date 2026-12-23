@@ -5,7 +5,15 @@ import { ClubShell } from "../ClubShell";
 import { ClubHome } from "./ClubHomeLazy";
 
 /** The club itself. Server-only: `scope` is the one the page already checked for this person. */
-export async function ClubHomeScreen({ scope, userId }: { scope: OwnerScope; userId: string }) {
+export async function ClubHomeScreen({
+  scope,
+  userId,
+  inviting = false,
+}: {
+  scope: OwnerScope;
+  userId: string;
+  inviting?: boolean;
+}) {
   const home = await getClubHome(scope, userId);
   return (
     <ClubShell
@@ -19,6 +27,7 @@ export async function ClubHomeScreen({ scope, userId }: { scope: OwnerScope; use
         name={scope.organization.name}
         role={scope.member.role}
         home={home}
+        inviting={inviting}
       />
     </ClubShell>
   );

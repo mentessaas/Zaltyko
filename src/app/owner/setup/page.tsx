@@ -5,10 +5,13 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import { organizationMembers } from "@/db/zaltyko-schema";
+import { OldClub, oldClubMail } from "@/components/club/setup/OldClub";
 import { ClubStep } from "@/components/club/setup/SetupLazy";
 import { SetupScreen } from "@/components/club/setup/SetupScreen";
 import { OwnerSetupForm } from "@/components/owner-dashboard/OwnerSetupForm";
+import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
+import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { isMissingCanonicalOwnerSchema } from "@/lib/auth/canonical-owner-schema";
@@ -61,6 +64,7 @@ export default async function OwnerSetupPage({
     // /app se retiró: una cuenta con academia antigua no tiene panel al que
     // volver, así que se queda aquí con el aviso (redirigir a /owner crearía un bucle).
     if (legacyHome.destination === "blocked") redirect(legacyHome.redirectUrl);
+    if (isNewUiEnabled()) return <OldClub email={user.email} />;
 
     return (
       <OwnerWorkspacePageShell
@@ -78,6 +82,12 @@ export default async function OwnerSetupPage({
               conservar sus datos, solicita la vinculación o revisión de esa
               academia antes de continuar.
             </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href={oldClubMail(user.email)} className={ownerUi.primaryButton}>
+                Escribir a hola@zaltyko.com
+              </a>
+              <OwnerSignOutButton className={ownerUi.secondaryButton} />
+            </div>
           </section>
         </main>
       </OwnerWorkspacePageShell>

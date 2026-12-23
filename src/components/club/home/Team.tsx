@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
 import type { ClubTeam, HomeGroup, TeamPending, TeamPerson } from "@/modules/owner-dashboard/application/club-home";
@@ -18,6 +18,8 @@ interface TeamProps {
   team: ClubTeam;
   groups: HomeGroup[];
   readOnly: boolean;
+  /** Opens the invitation on arrival. */
+  startInviting?: boolean;
   /** The records of the team, for who keeps them. */
   recordsHref: string | null;
   /** A dialog opens: what was said before is over. */
@@ -37,8 +39,25 @@ function whatSheDoes({ role, account }: TeamPerson, groups: HomeGroup[]): string
 
 const ROLES = { owner: "Dirección", admin: "Administración", manager: "Coordina", coach: "Entrena" } as const;
 
-export function Team({ organizationId, team, groups, readOnly, recordsHref, onAsk, onSaved, onFailed }: TeamProps) {
-  const [inviting, setInviting] = useState<TeamPerson | "new" | null>(null);
+export function Team({
+  organizationId,
+  team,
+  groups,
+  readOnly,
+  startInviting = false,
+  recordsHref,
+  onAsk,
+  onSaved,
+  onFailed,
+}: TeamProps) {
+  const [inviting, setInviting] = useState<TeamPerson | "new" | null>(startInviting ? "new" : null);
+  // Asked for once: reloading the page must not ask again.
+  useEffect(() => {
+    if (!startInviting) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("abrir");
+    window.history.replaceState(null, "", url);
+  }, [startInviting]);
   const [link, setLink] = useState<{ name: string; token: string; email: string } | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const invite = readOnly ? null : team.invite;

@@ -29,7 +29,7 @@ The code of #453 has to be live before its SQL: the picker opens as soon as the 
 
 The rules are the ones of `invitaciones-equipo.md`. A link is created, no email is sent, and it is shown once, with the email it works for, to copy or to
 hand to WhatsApp through the device's own share sheet: it never goes in the address of another site. If the answer with the link is lost, the invitation exists and "Enlace nuevo"
-gives another. A read-only club can still cancel one. Without team access in the environment this part is only a link to the records.
+gives another. `?abrir=equipo` arrives with the invitation open: the next step of Hoy uses it. A read-only club can still cancel one. Without team access in the environment this part is only a link to the records.
 
 ## Not here yet
 

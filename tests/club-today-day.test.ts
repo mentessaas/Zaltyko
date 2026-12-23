@@ -72,6 +72,10 @@ describe("what the day says", () => {
     expect(firstToOpen([late, base, alevin], now)?.id).toBe("Base");
     expect(firstToOpen([mini, late, alevin], now)?.id).toBe("Chicos");
     expect(firstToOpen([mini], now)?.id).toBe("Mini");
+    // The class on the floor has its list and the next one is far away: a coach comes back to hers to write something down.
+    const done = { ...base, gymnasts: base.gymnasts.map((gymnast) => ({ ...gymnast, mark: "present" as const })) };
+    expect(firstToOpen([done, { ...alevin, startsAt: new Date(now.getTime() + 90 * 60_000).toISOString() }], now)?.id).toBe("Base");
+    expect(firstToOpen([done, { ...alevin, startsAt: new Date(now.getTime() + 5 * 60_000).toISOString() }], now)?.id).toBe(alevin.id);
     expect(firstToOpen([], now)).toBeUndefined();
   });
 

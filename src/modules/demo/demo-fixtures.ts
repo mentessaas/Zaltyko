@@ -78,7 +78,7 @@ function isoWeekdayOf(date: string): number {
 }
 
 /** Instante UTC (sin milisegundos) de una hora local de la academia. */
-function localToIso(date: string, time: string): string {
+export function localToIso(date: string, time: string): string {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
   const guess = Date.UTC(year, month - 1, day, hour, minute);

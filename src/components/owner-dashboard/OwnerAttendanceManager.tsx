@@ -900,7 +900,7 @@ export function OwnerAttendanceManager({
             )}
             {coachAssignmentAvailable && selectedSession ? (
               <OwnerSessionCoaches
-                key={selectedSession.id}
+                key={`coaches-${selectedSession.id}`}
                 organizationId={organizationId}
                 locationId={locationId}
                 sessionId={selectedSession.id}
@@ -911,7 +911,8 @@ export function OwnerAttendanceManager({
             ) : null}
             {sessionPlansAvailable && sessionId && !selectedSession?.retryOnly ? (
               <OwnerSessionPlanPanel
-                key={sessionId}
+                // Its own: two panels with one key pile up copies of each other.
+                key={`plan-${sessionId}`}
                 organizationId={organizationId}
                 locationId={locationId}
                 sessionId={sessionId}

@@ -17,7 +17,8 @@ Second delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off)
 ## The record
 
 Beside the list on a wide screen, the whole screen on a phone. Fees, family with "Llamar" and "WhatsApp", last eight classes,
-days and hours, and levels when they are on.
+days and hours, and levels when they are on. "Cómo va" opens the panel for her level and a note, the same one as after a list
+(`hoy-y-pasar-lista.md`).
 
 - What her family owes for somebody else is said apart and by name ("La familia debe 50 € por Sol Molina"): under "Debe" it would
   be charged twice.

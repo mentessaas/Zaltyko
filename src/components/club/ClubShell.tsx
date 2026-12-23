@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { isCanonicalTeamAccessAvailableCached } from "@/modules/staff/application/canonical-team-access";
 
+import { ClubFrame } from "./ClubFrame";
 import { ClubNav } from "./ClubNav";
-import { ClubRoot, clubScope } from "./ClubRoot";
+import { clubScope } from "./ClubRoot";
 
 interface ClubShellProps {
   children: ReactNode;
@@ -12,14 +13,11 @@ interface ClubShellProps {
   organizationId?: string | null;
   organizationName?: string | null;
   locationId?: string | null;
-  /** A screen that is not redrawn yet: it brings its own look and only takes the menu. */
+  /** A screen that is not redrawn yet: it works as it was and `club-panel` dresses it (club.css). */
   legacy?: boolean;
 }
 
-/**
- * The frame of the redesigned club: one menu with five sections. Server-only.
- * `--club-tabs-height` is what the menu covers at the bottom of a phone.
- */
+/** The frame of the redesigned club: one menu with five sections. Server-only. */
 export async function ClubShell({
   children,
   member,
@@ -47,22 +45,11 @@ export async function ClubShell({
 
   if (legacy) {
     return (
-      <>
-        <div className={clubScope}>{nav}</div>
-        {children}
-      </>
+      <div className={clubScope}>
+        {nav}
+        <div className="club-old club-panel">{children}</div>
+      </div>
     );
   }
-  return (
-    <ClubRoot className="[--club-tabs-height:calc(66px+max(10px,env(safe-area-inset-bottom)))] lg:[--club-tabs-height:0px]">
-      {nav}
-      <main
-        id="owner-workspace-content"
-        tabIndex={-1}
-        className="mx-auto max-w-[1336px] px-4 pb-[calc(var(--club-tabs-height)+28px)] pt-1 outline-none lg:px-7 lg:pb-16 lg:pt-5"
-      >
-        {children}
-      </main>
-    </ClubRoot>
-  );
+  return <ClubFrame nav={nav}>{children}</ClubFrame>;
 }

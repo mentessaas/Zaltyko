@@ -15,6 +15,17 @@ Recorrido sin registro por una academia de gimnasia **ficticia** («Club Demo Ci
 
 Las vistas del portal de familia se extrajeron de las páginas de `/familia` (sin cambiar su comportamiento) para compartirlas. Desde el 04-12-2026 la web pública anuncia el portal como parte del plan Club y solo de consulta: la demo lo dice en un aviso.
 
+## Con el rediseño (`ZALTYKO_NEW_UI_ENABLED`)
+
+Mismas rutas, con las pantallas nuevas (`src/components/demo/club/`) y un club de ejemplo propio (`src/modules/demo/demo-club.ts`): una sede, siete grupos y 61 gimnastas.
+
+- **Siempre son las 17:20 de un día con clases** (en fin de semana, el viernes): quien entre a cualquier hora encuentra un grupo entrenando y su lista por pasar.
+- **Pasar lista funciona de verdad**, sin salir de la pantalla: `ClubToday` recibe `practice`, que guarda la lista en memoria. Marcar un elemento conseguido también se puede probar (`DEMO_PRACTICE`). Todo lo demás que se intente guardar avisa, como antes.
+- Los filtros y lo que está abierto viajan en la dirección (`clubDemoHrefFor`). `/demo/asistencia` lleva a `/demo`: la lista se pasa en Hoy.
+- El recorrido son cinco pasos: Hoy, una gimnasta, el horario, los cobros y lo que ve una familia.
+
+Al encender el rediseño se pueden borrar `demo-fixtures.ts` (salvo el calendario y los nombres del club), `demo-steps.ts` y los componentes antiguos de `src/components/demo/`.
+
 ## Cómo garantiza que no toca nada
 
 - **Datos**: `src/modules/demo/demo-fixtures.ts`, calculados en memoria a partir de la fecha de hoy (para que «Hoy» siempre tenga sesiones). Apellidos que son palabras de prueba (Ejemplo, Muestra, Prueba…) y no apellidos reales; sin siglas, fotos ni contacto. Las páginas son `force-dynamic` por eso.
