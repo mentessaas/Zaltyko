@@ -24,7 +24,7 @@ import {
   rateLimit,
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
-import { ATHLETE_IMPORT_MAX_BYTES } from "@/modules/athlete-import/application/athlete-import-file";
+import { ATHLETE_IMPORT_MAX_BYTES, ATHLETE_IMPORT_MAX_TEXT_BYTES } from "@/modules/athlete-import/application/athlete-import-file";
 import { athleteImportMappingSchema } from "@/modules/athlete-import/application/athlete-import-service";
 import type { AthleteImportMapping } from "@/modules/athlete-import/domain/athlete-import-rows";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -45,6 +45,8 @@ export type ImportRequest = {
   memberId: string;
   /** Backed by a plain ArrayBuffer, as the import service and Response expect. */
   fileBytes: Uint8Array<ArrayBuffer>;
+  /** Set when the bytes are pasted text instead of a file. */
+  pasted: { groupId: string | null } | null;
   mapping: AthleteImportMapping | null;
   previewToken: string | null;
   legalBasisConfirmed: boolean;
@@ -159,10 +161,24 @@ export async function readImportRequest(
     .catch(() => null);
   if (!form) return refuse(400, "Envía el fichero en un formulario.", "invalid-athlete-import-request");
   const file = form.get("file");
-  if (!(file instanceof Blob)) {
-    return refuse(400, "Elige un fichero CSV o Excel (.xlsx).", "invalid-athlete-import-request");
+  const text = form.get("text");
+  let source: Blob;
+  let pasted: ImportRequest["pasted"] = null;
+  if (typeof text === "string" && file === null) {
+    // A chosen group only makes sense for a pasted list; a file has its column.
+    const groupId = z.guid().nullable().safeParse(form.get("groupId") || null);
+    if (!groupId.success) return refuse(400, "El grupo elegido no es válido.", "invalid-athlete-import-request");
+    source = new Blob([text]);
+    pasted = { groupId: groupId.data };
+    if (source.size > ATHLETE_IMPORT_MAX_TEXT_BYTES) {
+      return refuse(413, "El texto es demasiado largo. Pégalo en varias veces.", "athlete-import-too-large");
+    }
+  } else if (file instanceof Blob && text === null) {
+    source = file;
+    if (source.size > ATHLETE_IMPORT_MAX_BYTES) return tooLarge();
+  } else {
+    return refuse(400, "Elige un fichero CSV o Excel (.xlsx), o pega la lista.", "invalid-athlete-import-request");
   }
-  if (file.size > ATHLETE_IMPORT_MAX_BYTES) return tooLarge();
 
   let mapping: AthleteImportMapping | null = null;
   const rawMapping = form.get("mapping");
@@ -184,7 +200,8 @@ export async function readImportRequest(
       userId: user.id,
       organizationId: scope.organization.id,
       memberId: scope.member.id,
-      fileBytes: new Uint8Array(await file.arrayBuffer()),
+      fileBytes: new Uint8Array(await source.arrayBuffer()),
+      pasted,
       mapping,
       previewToken: typeof rawToken === "string" && /^[a-f0-9]{64}$/u.test(rawToken) ? rawToken : null,
       legalBasisConfirmed: form.get("legalBasisConfirmed") === "true",

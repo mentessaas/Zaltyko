@@ -171,6 +171,12 @@ source:
 - La candidata `docs/deployment/scheduler/candidates/lead-retention.sql` y su programación no se aplicaron; no se cambió `vercel.json` ni el formulario o correo de contacto.
 - La política de privacidad ahora declara el plazo. El valor de conversión es texto libre en el esquema; la implementación reconoce `converted` tras normalizar mayúsculas y espacios.
 
+## 2026-12-23 — Import enrolls in classes and accepts pasted lists (branch `feat/phase1-import`, not merged)
+
+- `confirmAthleteImport` enrolls each gymnast in her group's classes, behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`. In bulk, because a file may bring 1,000 gymnasts; a test compares the rows it leaves with `createEnrollmentInTransaction`.
+- The import routes also take pasted text (Excel cells or a WhatsApp list) with an optional group. No flag: it is a new input and no screen sends it yet. New reader `src/modules/athlete-import/domain/pasted-athletes.ts`.
+- No SQL and no new dependency. Rules: `docs/producto/importacion-excel.md`.
+
 ## 2026-11-24 — Oferta Gratis/Club y sedes adicionales
 
 - Se implementa localmente el catálogo Gratis/Club, el tope de dos personas en Gratis, la prueba de 30 días, checkout mensual/anual y el concepto de sedes con prorrateo. Se ocultan los planes heredados sin cambiar suscripciones ni importes existentes.

@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { TransactionClient } from "@/lib/db-transactions";
+import { insertImportedGroupClassEnrollments } from "@/modules/groups/application/group-class-enrollment-service";
 import { appendAuditEntry, appendOutboxEvent } from "@/modules/shared/infrastructure/transactional-records";
 
 import type { Relationship } from "../../domain/athlete-import-rows";
@@ -28,14 +29,16 @@ export const importResultPayloadSchema = z
     created: z.array(
       z
         .object({
-          row: z.number().int().min(2),
+          // 1 is the first line of a pasted list; a file starts at 2.
+          row: z.number().int().min(1),
           athleteId: guidSchema,
           familyId: guidSchema,
           membershipId: guidSchema.nullable(),
+          enrollmentIds: z.array(guidSchema).optional(),
         })
         .strict()
     ),
-    skipped: z.array(z.object({ row: z.number().int().min(2), code: z.string(), message: z.string() }).strict()),
+    skipped: z.array(z.object({ row: z.number().int().min(1), code: z.string(), message: z.string() }).strict()),
   })
   .strict();
 
@@ -89,7 +92,8 @@ export async function writeImport(
   const athletes: Array<{ id: string; person_id: string }> = [];
   const familyMembers: Array<{ family_id: string; athlete_id: string; relationship: Relationship; starts_on: string }> = [];
   const memberships: Array<{ id: string; group_id: string; athlete_id: string; starts_on: string; history_key: string }> = [];
-  const created: Array<{ row: number; athleteId: string; familyId: string; membershipId: string | null }> = [];
+  const enrollments: Parameters<typeof insertImportedGroupClassEnrollments>[1]["enrollments"] = [];
+  const created: Array<AthleteImportResult["created"][number]> = [];
 
   for (const plan of plans) {
     let familyId = plan.existingFamilyId;
@@ -141,7 +145,18 @@ export async function writeImport(
         history_key: `${input.idempotencyKey}:row:${plan.row.row}`,
       });
     }
-    created.push({ row: plan.row.row, athleteId, familyId, membershipId });
+    const enrollmentIds = plan.classes.map(({ classTemplateId, startsOn: classStartsOn }) => {
+      const id = randomUUID();
+      enrollments.push({ id, athleteId, locationId: plan.group!.locationId, classTemplateId, startsOn: classStartsOn });
+      return id;
+    });
+    created.push({
+      row: plan.row.row,
+      athleteId,
+      familyId,
+      membershipId,
+      ...(enrollmentIds.length > 0 ? { enrollmentIds } : {}),
+    });
   }
 
   const org = input.organizationId;
@@ -214,6 +229,13 @@ export async function writeImport(
     `);
   }
 
+  await insertImportedGroupClassEnrollments(tx, {
+    organizationId: org,
+    actor: input.actor,
+    commandKey: input.idempotencyKey,
+    enrollments,
+  });
+
   const skipped = input.classified
     .filter((item) => !item.plan)
     .map((item) => ({ row: item.preview.row, ...firstError(item.preview) }));
@@ -246,6 +268,7 @@ export async function writeImport(
       skippedCount: skipped.length,
       familyCount: newFamilies.length,
       tutorCount: tutors.length,
+      ...(enrollments.length > 0 ? { enrollmentCount: enrollments.length } : {}),
       athleteIds: created.map((item) => item.athleteId),
       // The Owner ticked «Declaro que tengo base legal…» before confirming.
       legalBasisConfirmed: true,
