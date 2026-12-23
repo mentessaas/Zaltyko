@@ -5,17 +5,24 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// Some pages choose their questions when they load.
+vi.hoisted(() => {
+  process.env.ZALTYKO_NEW_UI_ENABLED = "true";
+});
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
 
+import FaqPage from "@/app/(site)/faq/page";
+import SpainPage from "@/app/espana/page";
 import HomePage from "@/app/page";
+import PricingPage from "@/app/pricing/page";
 import { TryList } from "@/components/club/web/TryList";
 import { NEW_UI_FLAG } from "@/lib/club-ui/flag";
 import { helpArticles } from "@/lib/help/articles";
 import { clubHelpCategories, clubHelpFaqs } from "@/lib/help/club-articles";
 import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
 import { homeStructuredData } from "@/lib/launch/home-structured-data";
-import { CLUB_FAQS, publicFaqs } from "@/lib/launch/public-faqs";
+import { CLUB_FAQS, CLUB_SALE_NOTE, publicFaqs } from "@/lib/launch/public-faqs";
 
 const user = userEvent.setup();
 beforeEach(() => {
@@ -45,7 +52,7 @@ describe("the public home, redesigned", () => {
     expect(main.getAllByRole("link", { name: "Crear mi club gratis" })[0]!.getAttribute("href")).toMatch(/^\/auth\/register\?role=owner/);
     expect(main.getByRole("link", { name: "Probar la demo" }).getAttribute("href")).toBe("/demo?origen=inicio");
     expect(main.getByText(/^29\s€/)).toBeTruthy();
-    expect(main.getByText(/290\s€ al año/)).toBeTruthy();
+    expect(main.getByText(/^Sin tope de gimnastas.*290\s€ al año/)).toBeTruthy();
     expect(main.getByText("Hasta 30 gimnastas y dos personas en el equipo.")).toBeTruthy();
   });
 
@@ -59,6 +66,31 @@ describe("the public home, redesigned", () => {
     const said = homeStructuredData({ description: "", url: "" }).faqPage.mainEntity;
     const seen = [...container.querySelectorAll("#main-content details")].map((item) => [item.querySelector("summary")!.textContent, item.querySelector("p")!.textContent]);
     expect(seen).toEqual(said.map(({ name, acceptedAnswer }) => [name, acceptedAnswer.text]));
+  });
+});
+
+describe("the price of Club", () => {
+  it("comes with whether it can be paid for yet, on every page that gives it", async () => {
+    expect(CLUB_SALE_NOTE).toMatch(/todavía no está abierto/);
+    for (const Page of [HomePage, PricingPage, SpainPage, FaqPage]) {
+      const { container, unmount } = render(<Page />);
+      expect(container.textContent).toMatch(/29\s€/);
+      expect(container.textContent).toContain(CLUB_SALE_NOTE);
+      unmount();
+    }
+  });
+
+  it("does not list as included what is not on yet, and says a list comes in for free", () => {
+    render(<PricingPage />);
+    const [free, club] = within(screen.getByRole("region", { name: "Planes" })).getAllByRole("listitem").filter((item) => item.querySelector("h2"));
+    expect(free!.textContent).toContain("tu Excel");
+    expect(club!.textContent).toMatch(/Más adelanteCobro automático de cuotas/);
+  });
+
+  it("is not promised to who cannot have it", () => {
+    render(<SpainPage />);
+    expect(screen.getByText(/Canarias, Ceuta o Melilla, de momento tienes Gratis/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("sin letra pequeña");
   });
 });
 

@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { Cloth, groupVars, Leotard } from "../Leotard";
-import { AfternoonPiece, BASE3, FamilyPiece, LevelPiece, OwedPiece } from "./pieces";
+import { BASE3, FamilyPiece, LevelPiece, OwedPiece } from "./pieces";
 import { TryList } from "./TryList";
 import { webWidth } from "./WebFrame";
+import { WeekPiece } from "./WeekPiece";
 
 /** What each part does, in the words of the screens. Only what is on in production. */
 const MORE = [
@@ -26,18 +27,21 @@ export function FeaturesPage() {
       <section aria-labelledby="feature-list" className={cn(webWidth, "py-12 lg:py-20")}>
         <Words id="feature-list" title="La lista, en tres toques">
           Todas empiezan dentro. Tocas a quien falta y guardas. Sin cobertura también: se queda en el móvil y se envía
-          sola.
+          sola. Pruébalo con este grupo de ejemplo.
         </Words>
         <div className="mt-8">
           <TryList />
         </div>
       </section>
-      <Row
-        id="feature-week"
-        title="La semana, con los colores de cada grupo"
-        text="Creas la clase una vez: grupo, días, hora y quién la da. Si cambia, la cambias para siempre o solo para un día."
-        piece={<AfternoonPiece />}
-      />
+      <section aria-labelledby="feature-week" className={cn(webWidth, "pb-14 lg:pb-24")}>
+        <Words id="feature-week" title="La semana, con los colores de cada grupo">
+          Creas la clase una vez: grupo, días, hora y quién la da. Si cambia, la cambias para siempre o solo para un
+          día.
+        </Words>
+        <div className="mt-8">
+          <WeekPiece />
+        </div>
+      </section>
       <Row
         id="feature-record"
         title="Todo de una gimnasta, en una ficha"
@@ -138,7 +142,7 @@ function RecordPiece() {
           ["Cuotas", "Debe 45 €", "Desde el 5 de diciembre", true],
           ["Familia", "Pilar Vidal", "Llamar o escribir por WhatsApp", false],
           ["Últimas clases", "Ha venido a 7 de 8", null, false],
-          ["Entrena", "Lunes, miércoles y viernes a las 17:00", "Base 3, con Marta", false],
+          ["Entrena", "Lunes, miércoles y viernes a las 17:30", "Base 3, con Marta", false],
         ].map(([name, what, more, due]) => (
           <div key={String(name)} className="border-t border-club-line py-3.5 first:border-0">
             <dt className="text-[15px] font-semibold text-club-soft">{name}</dt>

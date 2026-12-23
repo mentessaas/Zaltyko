@@ -9,6 +9,7 @@ import { StartButton, WebClose } from "@/components/club/web/WebPieces";
 import { WebPricing } from "@/components/club/web/WebPricing";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { isSaasCheckoutEnabled } from "@/lib/launch/commercial-launch-profile";
+import { CLUB_SALE_NOTE } from "@/lib/launch/public-faqs";
 import { Schema } from "@/components/Schema";
 import { PRODUCT_PLAN_BY_CODE } from "@/lib/plans/catalog";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
@@ -78,7 +79,7 @@ export default function PricingPage() {
   if (isNewUiEnabled()) {
     return (
       <WebFrame structuredData={<Schema json={pricingSchema} />}>
-        <WebPricing paidCheckoutOpen={isSaasCheckoutEnabled("live")} />
+        <WebPricing saleNote={CLUB_SALE_NOTE} />
         <WebClose
           id="pricing-close"
           title="¿Vienes de otro programa o de un Excel?"
@@ -86,7 +87,7 @@ export default function PricingPage() {
           actions={
             <>
               <StartButton origin="precios" />
-              <Link href="/contact?type=migration">Escríbenos</Link>
+              <Link href="/contact?type=migracion">Escríbenos</Link>
             </>
           }
         />

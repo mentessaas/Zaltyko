@@ -25,8 +25,15 @@ const LIMITS = [
   { label: "Personas en el equipo", of: (plan: (typeof PUBLIC_PRODUCT_PLANS)[number]) => plan.teamMemberLimit },
 ];
 
+const isLater = (feature: string) => feature.endsWith("cuando se active");
+/** Pasting a list or an Excel is part of opening any club, so it is said in both plans. */
+const included = (plan: (typeof PUBLIC_PRODUCT_PLANS)[number]) => [
+  ...plan.features.filter((feature) => !isLater(feature)),
+  ...(plan.code === "free" ? ["Tu lista pegada o tu Excel, para empezar"] : []),
+];
+
 /** Two plans, the same words as in the previous page and the same prices. */
-export function WebPricing({ paidCheckoutOpen }: { paidCheckoutOpen: boolean }) {
+export function WebPricing({ saleNote }: { saleNote: string | null }) {
   const [interval, setInterval] = useState<Interval>("month");
   return (
     <div id="planes">
@@ -35,11 +42,9 @@ export function WebPricing({ paidCheckoutOpen }: { paidCheckoutOpen: boolean }) 
         id="pricing-title"
         look={pageLook("pricing-title")}
         title="Empieza gratis. Paga cuando el club crezca."
-        lede="Prueba Club 30 días sin tarjeta. Al acabar no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí."
+        lede="Prueba Club 30 días sin tarjeta. Al acabar no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí. Si tienes más de 30 gimnastas, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran."
       >
-        {paidCheckoutOpen ? null : (
-          <p className="font-medium">Contratar Club todavía no está abierto; la prueba, sí.</p>
-        )}
+        {saleNote ? <p className="font-semibold">{saleNote}</p> : null}
       </WebHero>
 
       <section aria-label="Planes" className={cn(webWidth, "py-12 lg:py-20")}>
@@ -100,7 +105,7 @@ export function WebPricing({ paidCheckoutOpen }: { paidCheckoutOpen: boolean }) 
                   ))}
                 </dl>
                 <ul className={cn("grid gap-2 border-t pb-8 pt-5", club ? "border-[#ffffff26]" : "border-club-line")}>
-                  {plan.features.map((feature) => (
+                  {included(plan).map((feature) => (
                     <li key={feature} className="flex gap-2.5">
                       <svg
                         viewBox="0 0 24 24"
@@ -112,6 +117,12 @@ export function WebPricing({ paidCheckoutOpen }: { paidCheckoutOpen: boolean }) 
                       >
                         <path d="M5 12.5l4.5 4.5L19 7.5" />
                       </svg>
+                      {feature}
+                    </li>
+                  ))}
+                  {plan.features.filter(isLater).map((feature) => (
+                    <li key={feature} className={cn("pt-2", club ? "text-[#c9cbe4]" : "text-club-soft")}>
+                      <b className="block font-semibold">Más adelante</b>
                       {feature}
                     </li>
                   ))}
@@ -157,7 +168,7 @@ export function WebPricing({ paidCheckoutOpen }: { paidCheckoutOpen: boolean }) 
             </Link>
           </p>
         </div>
-        <PlanCalculator interval={interval} />
+        <PlanCalculator interval={interval} club />
       </section>
     </div>
   );

@@ -29,6 +29,9 @@ export const tapeButtonClass =
 export const tapeOutlineButtonClass =
   "inline-flex min-h-14 items-center justify-center gap-2 rounded-md border-2 border-white/60 px-7 text-base font-bold text-white transition-colors duration-150 ease-out hover:border-white hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-mat [&_svg]:size-4 [&_svg]:shrink-0";
 
+/** The same button says the same thing on every page of each look. */
+export const registerLabel = () => (isNewUiEnabled() ? "Crear mi club gratis" : "Crear academia gratis");
+
 /** Contenedor público: 80 rem con márgenes de 24 / 40 / 56 px. */
 export const publicContainerClass = "mx-auto max-w-7xl px-6 sm:px-10 lg:px-14";
 

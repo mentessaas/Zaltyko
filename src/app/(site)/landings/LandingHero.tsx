@@ -19,8 +19,8 @@ export function LandingHero({
       <WebHero
         id="landing-title"
         look={pageLook(copy.slug)}
-        title={`${copy.titleLead} ${copy.titleTape}`}
-        lede={copy.lead}
+        title={copy.web?.title ?? `${copy.titleLead} ${copy.titleTape}`}
+        lede={copy.web?.lead ?? copy.lead}
         piece={piece}
       >
         <div className="flex flex-wrap items-center gap-2">

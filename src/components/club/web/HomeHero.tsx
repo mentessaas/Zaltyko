@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { HERO_LEAD } from "@/lib/launch/essential-public-catalog";
 import { cn } from "@/lib/utils";
 
 import { ClubButton } from "../controls";
@@ -85,7 +84,9 @@ export function HomeHero() {
           >
             El software de tu academia de gimnasia
           </h1>
-          <p className="mt-4 max-w-[36ch] text-lg leading-snug sm:text-xl">{HERO_LEAD}</p>
+          <p className="mt-4 max-w-[36ch] text-lg leading-snug sm:text-xl">
+            Grupos, clases, listas y cuotas en un solo sitio. Tu equipo pasa lista desde el móvil.
+          </p>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <StartButton origin="inicio" onSunny />
             <ClubButton asChild tone="ghost" className="min-h-14 px-4 text-lg">

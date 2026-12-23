@@ -67,8 +67,9 @@
   color: var(--club-soft);
 }
 
+/* Blue was for numbers and titles; here it only means «press». */
 .club-web :is(.text-mat, .text-mat-lane) {
-  color: var(--club-go);
+  color: var(--club-ink);
 }
 
 .club-web :is(.border-chalk-line, .border-mat-night, .border-t-mat-night, .border-white, .mat-field [class*="border-white/"]) {
@@ -177,6 +178,26 @@
   color: var(--club-go-ink);
   font-size: 1.0625rem;
   font-weight: 700;
+}
+
+/* Nothing on a drawn screen is smaller than on the real one. */
+.club-web .web-device :is(small, .text-xs, [class*="text-[0.6"], [class*="text-[0.7"], [class*="text-[0.8"]) {
+  font-size: 0.875rem;
+}
+
+.club-web .web-device .font-display small {
+  font-size: 0.35em;
+}
+
+.club-web .web-level-word {
+  display: none;
+}
+
+/* One margin on a phone. */
+@media (max-width: 639px) {
+  .club-web main :is(.max-w-7xl, [class*="max-w-[1280px]"]) {
+    padding-inline: 16px;
+  }
 }
 
 /* The notch of the drawn phone. */

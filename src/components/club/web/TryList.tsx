@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
@@ -76,7 +77,10 @@ export function TryList() {
               </p>
             ) : null}
             <p>
-              <ClubButton tone="onGroup" onClick={() => swap(false)}>
+              <ClubButton asChild tone="onGroup" className="mb-2 mr-2">
+                <Link href="/auth/register?role=owner&origen=lista">Crear mi club gratis</Link>
+              </ClubButton>
+              <ClubButton tone="ghost" className="text-club-paper" onClick={() => swap(false)}>
                 Probar otra vez
               </ClubButton>
             </p>

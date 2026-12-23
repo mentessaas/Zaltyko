@@ -3,7 +3,7 @@ import { PublicPageShell } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { SPAIN, SPAIN_FAQ_QUESTIONS } from "@/app/(site)/landings/landing-copy";
-import { publicFaqs } from "@/lib/launch/public-faqs";
+import { CLUB_SALE_NOTE, publicFaqs } from "@/lib/launch/public-faqs";
 import { LandingHero } from "@/app/(site)/landings/LandingHero";
 import {
   LandingStatement,
@@ -42,10 +42,23 @@ export const metadata: Metadata = {
   },
 };
 
+/** The calculator, and whether Club can be paid for yet. */
+function SpainPrice(): JSX.Element {
+  if (!isNewUiEnabled()) return <PlanCalculator interval="month" />;
+  return (
+    <div className="grid w-full max-w-[560px] gap-3">
+      <PlanCalculator interval="month" club />
+      {CLUB_SALE_NOTE ? (
+        <p className="font-semibold">{CLUB_SALE_NOTE}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export default function SpainLandingPage(): JSX.Element {
   return (
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
-      <LandingHero copy={c} piece={<PlanCalculator interval="month" />} />
+      <LandingHero copy={c} piece={<SpainPrice />} />
       <LandingStatement
         id="spain-hours"
         tone="chalk"
@@ -77,7 +90,7 @@ export default function SpainLandingPage(): JSX.Element {
         ghost="2027"
         title={
           <>
-            Los niveles RFEG, <TapeBlue>ya cargados.</TapeBlue>
+            Los niveles RFEG, <TapeBlue>listos para cargar.</TapeBlue>
           </>
         }
         body="En artística cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."

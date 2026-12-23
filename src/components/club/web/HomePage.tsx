@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CLUB_FAQS } from "@/lib/launch/public-faqs";
+import { CLUB_FAQS, CLUB_SALE_NOTE } from "@/lib/launch/public-faqs";
 import { PUBLIC_PRODUCT_PLANS } from "@/lib/plans/catalog";
 import { cn } from "@/lib/utils";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
@@ -36,8 +36,8 @@ export function HomePage() {
 
       <section aria-labelledby="home-list" className={cn(webWidth, band)}>
         <Words id="home-list" title="Pasa lista tocando a quien falta">
-          Todas empiezan dentro. Tocas el maillot de la que no ha venido, guardas y vuelves al tapiz. Pruébalo aquí
-          mismo.
+          Todas empiezan dentro. Tocas el maillot de la que no ha venido, guardas y vuelves al tapiz. Pruébalo con este
+          grupo de ejemplo.
         </Words>
         <div className="mt-8">
           <TryList />
@@ -200,6 +200,7 @@ function Prices() {
               Sin tope de gimnastas y con acceso para las familias. O {withVat(club!.annualPriceEurCents!)} al año. IVA
               incluido en España peninsular y Baleares.
             </p>
+            {CLUB_SALE_NOTE ? <p className="mt-3 text-[#c9cbe4]">{CLUB_SALE_NOTE}</p> : null}
           </div>
           <ClubButton asChild tone="onGroup" className="min-h-14 w-full text-lg">
             <Link href={club!.ctaHref}>Probar 30 días sin tarjeta</Link>

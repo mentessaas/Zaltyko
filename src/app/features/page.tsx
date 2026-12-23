@@ -6,10 +6,12 @@ import {
   PublicPageClose,
   PublicPageHeader,
   PublicPageShell,
+  registerLabel,
   tapeButtonClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
 import { FeaturesPage as ClubFeaturesPage } from "@/components/club/web/FeaturesPage";
+import { StartButton } from "@/components/club/web/WebPieces";
 import { Schema } from "@/components/Schema";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
@@ -64,7 +66,9 @@ export default function FeaturesPage() {
           </>
         }
         lede="Gimnastas, clases, asistencia y cuotas en un solo sitio, con tu equipo dentro."
-      />
+      >
+        {isNewUiEnabled() ? <StartButton origin="producto" onSunny /> : null}
+      </PublicPageHeader>
       {isNewUiEnabled() ? <ClubFeaturesPage /> : <FeaturesSection />}
 
       <PublicPageClose
@@ -74,7 +78,7 @@ export default function FeaturesPage() {
         actions={
           <>
             <Link href="/auth/register?role=owner" className={tapeButtonClass}>
-              Crear academia gratis
+              {registerLabel()}
             </Link>
             <Link href="/pricing" className={tapeOutlineButtonClass}>
               Ver planes y precios

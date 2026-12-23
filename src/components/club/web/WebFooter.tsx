@@ -77,7 +77,8 @@ export function WebFooter() {
           ))}
         </nav>
         <p className="text-sm text-[#c9cbe4] lg:col-span-2">
-          © {new Date().getFullYear()} Zaltyko. Sin permanencia. Ayuda en español por correo.
+          © {new Date().getFullYear()} Zaltyko. Sin permanencia. Ayuda en español por correo. Los clubes, nombres y
+          cantidades que ves son de ejemplo.
         </p>
       </div>
     </footer>
