@@ -13,15 +13,31 @@ import { StartButton } from "./WebPieces";
 
 /** Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. */
 const TURNS = [
-  { picture: "pirueta-violeta", look: webLook("violeta", "wave"), lasts: 3570 },
-  { picture: "rueda-mandarina", look: webLook("mandarina", "sun"), lasts: 2352 },
-  { picture: "mortal-granate", look: webLook("granate", "gems"), lasts: 3780 },
-  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v"), lasts: 3570 },
-  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag"), lasts: 3780 },
+  { picture: "pirueta-violeta", look: webLook("violeta", "wave") },
+  { picture: "rueda-mandarina", look: webLook("mandarina", "sun") },
+  { picture: "mortal-granate", look: webLook("granate", "gems") },
+  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v") },
+  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag") },
+] as const;
+/**
+ * What each turn says. The first is the heading of the page and never stops
+ * being it: the others are written in the page from the start, one over the
+ * other, so that nothing moves and search engines and screen readers have all.
+ */
+const NAME = "El software de tu academia de gimnasia";
+const SAYS = [
+  [NAME, "Grupos, clases, listas y cuotas en un solo sitio. Tu equipo pasa lista desde el móvil."],
+  ["Pasa lista en tres toques", "Tocas a la gimnasta que falta y guardas. También sin cobertura en el pabellón."],
+  [
+    "Quién debe, cuánto y desde cuándo",
+    "Preparas las cuotas de todas las familias a la vez y apuntas quién ha pagado.",
+  ],
+  ["Tu Excel, convertido en club", "Pegas tu lista y salen las gimnastas, los grupos y la primera lista."],
+  ["Sabes quién puede subir de nivel", "Cada nivel con sus elementos. Cuando los tiene todos, pasa y sale su diploma."],
 ] as const;
 const STILL = `/gimnasta/${TURNS[0].picture}-quieta.webp`;
-/** Standing, once she has finished. */
-const REST = 1600;
+/** Each turn, standing at the end included: there is time to read what it says. */
+const STAYS = 7000;
 
 /**
  * A gymnast in the air and what this is. The still picture is there from the
@@ -80,7 +96,7 @@ export function HomeHero() {
       // Her clothes and the wall change with her, never before.
       setTurn({ at, src });
     };
-    const left = first ? 0 : shownAt.current + TURNS[turn.at]!.lasts + REST - performance.now();
+    const left = first ? 0 : shownAt.current + STAYS - performance.now();
     timer = window.setTimeout(show, Math.max(0, left));
     return () => {
       gone = true;
@@ -114,15 +130,33 @@ export function HomeHero() {
           className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-16 lg:right-0 lg:h-[min(80%,580px,calc((100vw-660px)*0.845))]"
         />
         <div className="relative max-w-[620px]">
-          <h1
-            id="hero-title"
-            className="text-balance text-[clamp(44px,6.6vw,88px)] font-extrabold !leading-[0.96] !tracking-[-0.03em]"
-          >
-            El software de tu academia de gimnasia
-          </h1>
-          <p className="mt-4 max-w-[36ch] text-lg leading-snug sm:text-xl">
-            Grupos, clases, listas y cuotas en un solo sitio. Tu equipo pasa lista desde el móvil.
-          </p>
+          <div className="grid">
+            {SAYS.map(([title, text], index) => {
+              const Title = index ? "p" : "h1";
+              return (
+                <div
+                  key={title}
+                  className={cn(
+                    "self-end transition-opacity duration-300 [grid-area:1/1] motion-reduce:transition-none",
+                    index !== turn.at && "pointer-events-none opacity-0"
+                  )}
+                >
+                  {index ? (
+                    <p aria-hidden="true" className="mb-2 text-lg font-semibold">
+                      {NAME}
+                    </p>
+                  ) : null}
+                  <Title
+                    id={index ? undefined : "hero-title"}
+                    className="text-balance font-club-display text-[clamp(44px,6.6vw,88px)] font-extrabold !leading-[0.96] !tracking-[-0.03em]"
+                  >
+                    {title}
+                  </Title>
+                  <p className="mt-4 max-w-[36ch] text-lg leading-snug sm:text-xl">{text}</p>
+                </div>
+              );
+            })}
+          </div>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <StartButton origin="inicio" onSunny />
             <ClubButton asChild tone="ghost" className="min-h-14 px-4 text-lg">
