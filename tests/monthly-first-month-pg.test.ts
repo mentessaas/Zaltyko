@@ -503,6 +503,24 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         await family.money.pay(family.enrollment, await family.money.plan("Subida", 5000, [family.monday]), "2026-10-20");
         await close(family, "2026-11-10");
       }],
+      ["her fee copied to a class by mistake, and that class made dearer", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        const { academy, money, lucia, plan } = family;
+        const wrong = await academy.classTemplate("Competición");
+        const enrollment = await money.enroll(lucia, wrong, { from: "2026-10-28" });
+        await money.pay(enrollment, plan, "2026-10-28");
+        await money.pay(enrollment, await money.plan("Competición", 9000, [wrong]), "2026-11-01");
+        await close(family, "2026-10-30");
+        await close({ ...family, enrollment }, "2026-11-03");
+      }, "2026-11-04"],
+      ["changed class last month at the same price, and prices go up", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        const { academy, money, lucia, monday, tuesday, plan } = family;
+        await close(family, "2026-10-20");
+        const enrollment = await money.enroll(lucia, tuesday, { from: "2026-10-20" });
+        await money.pay(enrollment, plan, "2026-10-20");
+        await money.pay(enrollment, await money.plan("Mensual 2027", 5000, [monday, tuesday]), "2026-11-01");
+        await close({ ...family, enrollment }, "2026-11-10");
+        return academy.classTemplate("Miércoles");
+      }],
       ["a new price over a fee that was not hers either", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
         await close(family, "2026-10-28");
         const { academy, money, lucia } = family;

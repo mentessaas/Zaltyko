@@ -48,7 +48,11 @@ type LeftClassRow = {
   hasFee: boolean;
   /** Plan, amount and currency, when they are the same all the invoiced month. */
   fee: string | null;
-  /** The fee that ended the day before the invoiced month: `fee` is then a new price. */
+  /**
+   * The fee that ended the day before the invoiced month, when last month's
+   * invoice was for this same class: `fee` is then its new price. In another
+   * class it could be a dearer class and not a rise.
+   */
   feeBefore: string | null;
 };
 
@@ -98,6 +102,20 @@ async function readLeftClasses(
              where before.organization_id = previous.organization_id
                and before.enrollment_id = previous.id
                and before.ends_on = ${bounds.start}::date - 1
+               and exists (
+                 select 1 from zaltyko.invoice_line_enrollments as covered
+                 join zaltyko.invoice_lines as line
+                   on line.organization_id = covered.organization_id and line.id = covered.invoice_line_id
+                 join zaltyko.invoices as invoice
+                   on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
+                 where covered.organization_id = previous.organization_id
+                   and covered.enrollment_id = previous.id
+                   and line.line_type = 'monthly_fee'
+                   and line.service_period_start = ${since}::date
+                   and line.service_period_end = ${bounds.start}::date - 1
+                   and invoice.voided_at is null
+                   and invoice.status <> 'void'
+               )
              limit 1
            ) as "feeBefore"
     from zaltyko.enrollments as previous

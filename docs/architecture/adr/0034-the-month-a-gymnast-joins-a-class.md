@@ -36,9 +36,9 @@ or it waits: **«Sí, el nuevo»**.
    - **"Already pays" and "her usual fee" are read from last month's invoice of this site.** She is in it, and the class she left
      has that same plan, amount and currency for the whole month. Dates of enrollment do not decide it: a day in the wrong class,
      a request or a trial would pass for a usual fee.
-   - **A price that changes on day 1 is her usual fee too:** the class she left had last month's invoiced fee until the last day of
-     that month, has another from day 1, and she was still in it after day 1. She pays what who changes nothing pays. If she left
-     before having the new price, or it changed on another day, it waits.
+   - **A price that changes on day 1 is her usual fee too:** last month's invoice was for that same class, with the fee it had until
+     the last day of that month; it has another from day 1; and she was still in it after day 1. If the class is not the invoiced
+     one it could be a dearer class and not a rise, and if the price changed on another day it is not clear: it waits.
    - **Who else:** she has no other class that counts, and this site has not invoiced her this month. If she left several, the ones
      she was in this month or, if none, the last one.
    - **It is one change** when she was never more than 7 days without a class here, also across the month edge (left on Friday 30,
@@ -65,6 +65,8 @@ or it waits: **«Sí, el nuevo»**.
 - Who leaves and starts nothing else has no line, as before. Only a new class makes the month hers.
 - **The first month an academy invoices with Zaltyko, a change of class waits:** there is no invoice before to read. The same for a
   new gymnast until her first invoice, and when last month's was voided.
+- A rise is recorded enrollment by enrollment. If she left before it, or it was recorded after she left, nothing in her data shows
+  it and she pays last month's price.
 - Once this month's invoice has her, there is nothing to doubt: the quote keeps her line and a retry finds the same invoice.
 - If the family's invoice went out between leaving and joining, she is not in it. The month stays closed, as before, and the
   quote says so (`CLASS_CHANGE_NOT_INVOICED`).

@@ -231,7 +231,7 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
     expect(handlers.onIssue).toHaveBeenCalledTimes(1);
   });
 
-  it("enseña antes de emitir quién cambió de clase y que paga lo mismo que si no hubiera cambiado", () => {
+  it("enseña antes de emitir quién cambió de clase y la cuota que tenía", () => {
     const family = options().families[0]!;
     renderWorkspace({
       options: options({
@@ -256,8 +256,35 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
       }),
     });
     expect(screen.getByRole("region", { name: "Han cambiado de clase" })).toHaveTextContent(
-      /Gimnasta sintética A estaba en Precompetición hasta el 10 de octubre y Sábados hasta el 11 de octubre y ahora va a Refuerzo\. Este mes paga lo mismo que si no hubiera cambiado: 35,00\s€\./
+      /Gimnasta sintética A estaba en Precompetición hasta el 10 de octubre y Sábados hasta el 11 de octubre y ahora va a Refuerzo\. Este mes paga la cuota que tenía en Precompetición y Sábados: 35,00\s€\./
     );
+  });
+
+  it("no repite ese aviso cuando la cuota del mes ya está emitida", () => {
+    const family = options().families[0]!;
+    renderWorkspace({
+      options: options({
+        families: [
+          {
+            ...family,
+            canIssue: false,
+            existingInvoiceId: "10000000-0000-4000-8000-000000000900",
+            blockingReasons: ["PERIOD_ALREADY_INVOICED"],
+            changedClass: [
+              {
+                athleteId: "10000000-0000-4000-8000-000000000201",
+                athleteName: "Gimnasta sintética A",
+                leftClasses: [{ enrollmentId: enrollmentA, className: "Precompetición", leftOn: "2026-10-10" }],
+                newClassNames: ["Refuerzo"],
+                amountCents: 3500,
+                currency: "EUR",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(screen.queryByText("Han cambiado de clase")).toBeNull();
   });
 
   it.each([

@@ -512,7 +512,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                 </section>
               ) : null}
 
-              {selectedFamily?.changedClass?.length ? (
+              {selectedFamily?.changedClass?.length && !hasInvoice ? (
                 <section
                   aria-labelledby="monthly-invoice-changed-class-heading"
                   className={cn(ownerUi.noticeInfo, "grid gap-3")}
@@ -540,7 +540,11 @@ export function OwnerMonthlyInvoiceWorkspace({
                           )
                         )}{" "}
                         y ahora va a {listInSpanish(item.newClassNames)}. Este
-                        mes paga lo mismo que si no hubiera cambiado:{" "}
+                        mes paga la cuota que tenía en{" "}
+                        {listInSpanish(
+                          item.leftClasses.map((left) => left.className)
+                        )}
+                        :{" "}
                         {formatMoney(item.amountCents, item.currency)}.
                       </li>
                     ))}
