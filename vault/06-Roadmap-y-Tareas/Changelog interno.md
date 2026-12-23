@@ -122,6 +122,14 @@ source:
 - Construido por Codex con encargo cerrado y revisado por Claude (índice que no se quedaba fijo, pizarra de Resumen demasiado estrecha).
 - Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 110 pruebas dirigidas pasan; axe sin infracciones en `/features`, `/pricing` y `/` a 1440 y 375 px tras usar las piezas; sin desbordamiento ni peticiones que no sean GET.
 
+## 2026-12-23 — Session token of the mobile app on `/api/v1` (branch `feat/phase1-bearer`, flag off, not merged)
+
+- `src/lib/authz/user-resolver.ts` accepts `Authorization: Bearer` with a Supabase session token, on `/api/v1` only and behind `ZALTYKO_BEARER_API_ENABLED` (off by default). When the header is there it alone decides; the cookie is never a fallback.
+- `hasSameOrigin` lets the app write without an Origin; another website is still refused.
+- The header counts only on a list of routes the app uses. Invitations, tutor contacts, payments, plan, export, import and erasure are not on it; a new route starts closed.
+- Fix that also reaches `/api/me/*`, `/api/push-tokens` and `/api/mcp`: each token check left a refresh timer running for as long as the server lived (`src/lib/supabase/bearer-client.ts`).
+- Threat model, written before the code: `docs/security/bearer-api-v1-threat-model.md`. No SQL.
+
 ## 2026-12-04 — DOMPurify a 3.5.0 por GHSA-hrxw-jjj6-2g2j
 
 - La CI de la PR 426 falló en «Dependency Security & SBOM»: aviso nuevo de gravedad alta en `dompurify` < 3.5.0 (SAFE_FOR_TEMPLATES con `<form>` anidado al volver a analizar la salida). Es transitiva: `jspdf`, `jspdf-autotable`, `posthog-js` y `swagger-ui-react`.
