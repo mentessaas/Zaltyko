@@ -69,6 +69,10 @@
   fill: color-mix(in srgb, var(--group) 24%, var(--club-bg));
 }
 
+.dark .club .club-leotard-edge {
+  stroke: #ffffff4d;
+}
+
 /* The place a missing gymnast leaves on the rack. */
 .club-absent {
   background: color-mix(in srgb, var(--group) 14%, var(--club-bg));

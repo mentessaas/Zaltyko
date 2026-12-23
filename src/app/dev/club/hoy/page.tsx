@@ -45,7 +45,8 @@ export default async function ClubTodayShowcasePage({
             coach
               ? null
               : {
-                  requests: 1,
+                  requests: 2,
+                  request: { name: "Julia", birthYear: 2018, askedBy: "Carmen Ortiz" },
                   missingLists: 2,
                   missingListId: "ayer",
                   owed: [{ currency: "EUR", families: 3, cents: 18_600 }],

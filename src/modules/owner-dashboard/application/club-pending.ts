@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { listOwnerTrialRequests } from "@/modules/admissions/application/admission-requests";
 import { directoryAccess } from "@/modules/owner-directory/application/access";
 import { pendingFeesByFamily } from "@/modules/owner-directory/application/pending-fees";
 
@@ -8,6 +9,8 @@ import type { OwnerScope } from "./owner-scope";
 export interface ClubPending {
   /** People asking to try a class who have no answer yet. */
   requests: number;
+  /** The latest of them, in the words of who asked. */
+  request: { name: string; birthYear: number | null; askedBy: string } | null;
   /** Lists of the last days nobody took; the latest one comes with the classes. */
   missingLists: number;
   missingListId: string | null;
@@ -20,13 +23,22 @@ export async function getClubPending(scope: OwnerScope): Promise<ClubPending | n
   if (scope.member.role === "coach") return null;
   // Every site of the person, as in the classes: `scope.locations` is only what she may see.
   const access = { ...directoryAccess(scope), locationIds: scope.locations.map((location) => location.id) };
+  const everySite: OwnerScope = { ...scope, selectedLocationId: null, canViewOrganizationAggregate: true };
   try {
     const [attention, fees] = await Promise.all([
-      getOwnerAttentionItems({ scope: { ...scope, canViewOrganizationAggregate: true }, includeFinancials: false }),
+      getOwnerAttentionItems({ scope: everySite, includeFinancials: false }),
       access.canSeeMoney ? pendingFeesByFamily(access, { page: 1, pageSize: 1 }) : null,
     ]);
+    const requests = attention.newTrialRequests ?? 0;
+    const latest = requests
+      ? (await listOwnerTrialRequests({ scope: everySite, view: "open", page: 1, pageSize: 1 })).items[0]
+      : null;
     return {
-      requests: attention.newTrialRequests ?? 0,
+      requests,
+      request:
+        latest?.status === "new"
+          ? { name: latest.athleteGivenName, birthYear: latest.athleteBirthYear, askedBy: latest.contactName }
+          : null,
       missingLists: attention.unrecordedSessions.count,
       missingListId: attention.unrecordedSessions.latest?.id ?? null,
       owed:

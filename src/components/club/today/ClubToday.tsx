@@ -11,7 +11,7 @@ import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { Leotard } from "../Leotard";
 import { ClassPanel } from "./ClassPanel";
-import { classDay, clock, dayTitle, firstToOpen, longDate, missesList, nextAfter } from "./day";
+import { classDay, clock, dayTitle, firstToOpen, isFarAhead, longDate, missesList, nextAfter } from "./day";
 import { DayBoard } from "./DayBoard";
 import { useRollCalls } from "./use-roll-calls";
 
@@ -117,6 +117,7 @@ export function ClubToday({
             marks={calls.marksOf(current)}
             editing={editing === current.id}
             saving={calls.isSaving(current.id)}
+            changed={calls.hasTaps(current.id)}
             notice={calls.noticeOf(current)}
             next={nextAfter(today, current, now)}
             onMark={(gymnastId, mark) => calls.mark(current.id, gymnastId, mark)}
@@ -124,7 +125,7 @@ export function ClubToday({
               const { id } = current;
               // Once saved it is no longer missing: the address keeps it here.
               if (!current.today || classDay(current, new Date()) === "Ayer") keepInAddress(id);
-              void calls.save(current).then((done) => {
+              void calls.save(current, { onlyTapped: isFarAhead(current, new Date()) }).then((done) => {
                 if (!done) return;
                 setEditing((open) => (open === id ? null : open));
                 if (onScreen.current === id) goToPanel(false);
@@ -160,6 +161,7 @@ export function ClubToday({
         academyId={organizationId}
         source="owner"
         className="mt-9 flex items-center gap-2 text-sm text-club-soft lg:hidden"
+        text="Puedes pasar lista aunque te quedes sin cobertura."
       />
     </>
   );
@@ -187,6 +189,7 @@ function Pending({
   const owed = (pending.owed ?? []).filter(({ families }) => families > 0);
   const families = owed.reduce((sum, line) => sum + line.families, 0);
   const others = pending.missingLists - 1;
+  const { request } = pending;
   if (!pending.requests && !missing && !families) return null;
 
   const row = "flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-club-line py-3";
@@ -205,10 +208,13 @@ function Pending({
             </span>
             <div className={text}>
               <b className="block text-[17px] font-semibold">
-                {pending.requests === 1 ? "Una gimnasta quiere probar" : `${pending.requests} gimnastas quieren probar`}
+                {request
+                  ? `${request.name}${request.birthYear ? `, de ${request.birthYear},` : ""} quiere probar`
+                  : `${pending.requests} ${pending.requests === 1 ? "solicitud" : "solicitudes"} para probar`}
               </b>
               <span className="text-club-soft">
-                {pending.requests === 1 ? "Su familia espera respuesta" : "Sus familias esperan respuesta"}
+                {request ? `Lo pide ${request.askedBy}` : "Esperan respuesta"}
+                {request && pending.requests > 1 ? `. Y ${pending.requests - 1} más` : ""}
               </span>
             </div>
             <ClubButton asChild tone="soft">
@@ -224,7 +230,7 @@ function Pending({
               <span className="text-club-soft">
                 {classDay(missing, now)}, {clock(missing.startsAt, missing.timezone)}
                 {missing.coachNames[0] ? `, con ${missing.coachNames[0]}` : ""}
-                {others > 0 ? `. Y ${others === 1 ? "otra" : `otras ${others}`} de esta semana` : ""}
+                {others > 0 ? `. Después, ${others === 1 ? "otra" : `otras ${others}`} de esta semana` : ""}
               </span>
             </div>
             <ClubButton tone="soft" onClick={() => onOpen(missing)}>
@@ -246,7 +252,7 @@ function Pending({
               </span>
             </div>
             <ClubButton asChild tone="soft">
-              <Link href={links.fees}>Ver quién</Link>
+              <Link href={links.fees}>Ir a Cobros</Link>
             </ClubButton>
           </li>
         ) : null}

@@ -89,7 +89,9 @@ describe("taking the list on Hoy", () => {
       expect.arrayContaining([["Base/Vera Molina", "absent"], ["Base/Noa Campos", "present"], ["Base/Alma Vidal", "present"]])
     );
     expect(screen.getByText(/Han venido 2 de 3\. Falta Vera\./)).toBeTruthy();
-    expect(screen.getByText(/Ahora toca Alevín/)).toBeTruthy();
+    // An hour away: said, not offered.
+    expect(screen.getByText(/Después, Alevín, a las/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pasar Alevín" })).toBeNull();
     expect(refresh).toHaveBeenCalled();
   });
 
@@ -220,7 +222,7 @@ describe("taking the list on Hoy", () => {
       await slow;
       return ok()(entries);
     }));
-    render(<ClubToday {...props([base(), alevin()])} />);
+    render(<ClubToday {...props([base(), lesson("Alevín", 10, 70, ["Irene Lara"])])} />);
     await save();
     await user.click(screen.getAllByRole("button", { name: /^Alevín/ })[0]!);
     await save();
@@ -241,12 +243,56 @@ describe("taking the list on Hoy", () => {
   });
 });
 
+describe("a class that has not started", () => {
+  it("notes only who gave notice and never records that somebody came", async () => {
+    render(<ClubToday {...props([lesson("Alevín", 120, 180, ["Irene Lara", "Sara León"])])} />);
+    expect(screen.getByText(/^Empieza a las .* Toca a quien haya avisado$/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Guardar avisos" })).toHaveProperty("disabled", true);
+    await tap("Irene");
+    expect(screen.getByRole("button", { name: "Irene Lara: avisó" })).toBeTruthy();
+    await save();
+    expect(await screen.findByText(/^Apuntado\./)).toBeTruthy();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual([expect.objectContaining({ enrollmentId: "Alevín/Irene Lara", status: "excused" })]);
+    expect(screen.queryByRole("heading", { name: /Lista guardada/ })).toBeNull();
+  });
+});
+
+describe("after saving", () => {
+  it("leads a coach to the list she missed today", async () => {
+    render(<ClubToday {...props([lesson("Mini", -120, -60, ["Leire Bravo"]), base()])} />);
+    await save();
+    await screen.findByRole("heading", { name: "Lista guardada" });
+    expect(screen.getByText("Falta la lista de Mini.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pasar Mini" }));
+    await save();
+    expect(await screen.findByText("No queda ninguna lista por pasar.")).toBeTruthy();
+  });
+
+  it("says a refused save in the bar that never leaves the screen, next to the button", async () => {
+    answer = () => Response.json({}, { status: 403 });
+    render(<ClubToday {...props([base()])} />);
+    await tap("Vera");
+    await save();
+    const bar = screen.getByRole("button", { name: "Guardar lista" }).closest(".sticky")!;
+    expect(bar.contains(await screen.findByRole("alert"))).toBe(true);
+    expect(bar.contains(screen.getByRole("group", { name: "Motivo de Vera Molina" }))).toBe(true);
+  });
+});
+
 describe("what waits", () => {
+  it("says who wants to try, in the words of who asked", () => {
+    const pending = { requests: 3, request: { name: "Julia", birthYear: 2018, askedBy: "Carmen Ortiz" }, missingLists: 0, missingListId: null, owed: null };
+    render(<ClubToday {...props([base()], { pending })} />);
+    expect(screen.getByText("Julia, de 2018, quiere probar")).toBeTruthy();
+    expect(screen.getByText("Lo pide Carmen Ortiz. Y 2 más")).toBeTruthy();
+  });
+
   it("opens the missing list of another day without leaving the screen", async () => {
     const yesterday = lesson("Mini", -24 * 60, -23 * 60, ["Leire Bravo"], { today: false });
-    const pending = { requests: 0, missingLists: 3, missingListId: "Mini", owed: [{ currency: "EUR", families: 2, cents: 9_050 }] };
+    const pending = { requests: 0, request: null, missingLists: 3, missingListId: "Mini", owed: [{ currency: "EUR", families: 2, cents: 9_050 }] };
     render(<ClubToday {...props([yesterday, base()], { pending })} />);
-    expect(screen.getByText(/Y otras 2 de esta semana/)).toBeTruthy();
+    expect(screen.getByText(/Después, otras 2 de esta semana/)).toBeTruthy();
     expect(screen.getByText("2 familias deben la cuota")).toBeTruthy();
     expect(screen.getByText(/Suman 90,50\s€/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Pasarla" }));

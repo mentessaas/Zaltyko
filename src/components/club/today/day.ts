@@ -12,6 +12,11 @@ export function classState(item: ClubClass, now: Date): ClassState {
   return Date.parse(item.startsAt) <= now.getTime() ? "now" : "next";
 }
 
+/** Coaches take the list as they arrive; before that nobody can have come. */
+const OPENS_MINUTES_BEFORE = 15;
+export const isFarAhead = (item: ClubClass, now: Date) =>
+  Date.parse(item.startsAt) - now.getTime() > OPENS_MINUTES_BEFORE * 60_000;
+
 /** Over, with gymnasts and without its whole list. */
 export const missesList = (item: ClubClass, now: Date) => classState(item, now) === "late" && item.gymnasts.length > 0;
 
@@ -51,6 +56,7 @@ export function longDate(date: Date, timeZone: string): string {
 export function classDay(item: ClubClass, now: Date): string {
   const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: item.timezone }).format(date);
   const away = Math.round((Date.parse(day(new Date(item.startsAt))) - Date.parse(day(now))) / 86_400_000);
+  if (away === 0) return "Hoy";
   if (away === -1) return "Ayer";
   if (away === 1) return "Mañana";
   return longDate(new Date(item.startsAt), item.timezone);
@@ -62,7 +68,7 @@ export function classStatus(item: ClubClass, now: Date): string {
   const state = classState(item, now);
   if (state === "cancelled") return "Cancelada";
   if (total === 0) return "Sin gimnastas";
-  if (state === "saved") return `${cameIn(item)} de ${total} han venido`;
+  if (state === "saved") return isFarAhead(item, now) ? "Lista adelantada" : `${cameIn(item)} de ${total} han venido`;
   if (state === "late") return item.gymnasts.some(({ mark }) => mark) ? "Lista a medias" : "Lista sin pasar";
   const gymnasts = plural(total, "gimnasta", "gimnastas");
   if (state === "now") return `${gymnasts}, ahora`;
@@ -100,11 +106,13 @@ export function firstToOpen(classes: readonly ClubClass[], now: Date): ClubClass
   );
 }
 
-/** After saving one list, the next one that is still ahead. */
-export const nextAfter = (classes: readonly ClubClass[], current: ClubClass, now: Date) =>
-  classes.find(
-    (item) => item.id !== current.id && item.gymnasts.length > 0 && ["now", "next"].includes(classState(item, now))
-  );
+/** After saving one list: the class on the floor, then a list of today nobody took, then the next class. */
+export function nextAfter(classes: readonly ClubClass[], current: ClubClass, now: Date): ClubClass | undefined {
+  const pending = classes.filter((item) => item.id !== current.id && item.gymnasts.length > 0);
+  return (["now", "late", "next"] as const)
+    .map((state) => pending.find((item) => classState(item, now) === state))
+    .find(Boolean);
+}
 
 export interface Lane {
   place: string;

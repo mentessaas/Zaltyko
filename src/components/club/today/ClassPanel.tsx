@@ -9,7 +9,7 @@ import type { AttendanceMark, ClubClass } from "@/modules/owner-dashboard/applic
 import { GroupPanel, RollCall } from "../attendance";
 import { ClubButton } from "../controls";
 import { Leotard } from "../Leotard";
-import { cameIn, classDay, classState, clock } from "./day";
+import { cameIn, classDay, classState, clock, isFarAhead, missesList } from "./day";
 import type { SaveNotice } from "./use-roll-calls";
 
 const list = new Intl.ListFormat("es", { type: "conjunction" });
@@ -24,6 +24,8 @@ function noticeText(notice: SaveNotice | undefined): string | null {
         : "La lista está guardada en este móvil. Se enviará sola en cuanto haya conexión.";
     case "replaced":
       return "Otra persona cambió esta lista mientras tanto. Hemos dejado lo último que se apuntó.";
+    case "noted":
+      return "Apuntado. El resto de la lista se pasa cuando empiece la clase.";
     case "rejected":
       return `No se ha podido guardar ${notice.names.length > 3 ? "la lista" : `a ${list.format(notice.names)}`}. Vuelve a intentarlo; si sigue igual, recarga la página.`;
     case "error":
@@ -41,6 +43,8 @@ interface ClassPanelProps {
   /** Correcting a list that was already saved. */
   editing: boolean;
   saving: boolean;
+  /** Something was tapped and is not saved. */
+  changed: boolean;
   notice?: SaveNotice;
   next?: ClubClass;
   onMark: (gymnastId: string, mark: AttendanceMark) => void;
@@ -58,6 +62,7 @@ export function ClassPanel({
   marks,
   editing,
   saving,
+  changed,
   notice,
   next,
   onMark,
@@ -71,6 +76,7 @@ export function ClassPanel({
   const locked = policy.status === "ready" && policy.readOnly;
   const state = classState(item, now);
   const saved = state === "saved";
+  const ahead = isFarAhead(item, now);
   const facts = [
     ...(item.today ? [] : [classDay(item, now)]),
     `${clock(item.startsAt, item.timezone)} a ${clock(item.endsAt, item.timezone)}`,
@@ -95,6 +101,7 @@ export function ClassPanel({
           <p className="text-lg">Todavía no hay gimnastas en esta clase.</p>
         ) : saved && !editing ? (
           <Done
+            now={now}
             item={item}
             notice={text}
             waiting={notice?.kind === "waiting"}
@@ -113,6 +120,8 @@ export function ClassPanel({
             saved={saved}
             locked={locked}
             onCancel={editing ? onCancel : undefined}
+            startsAt={ahead && !saved ? clock(item.startsAt, item.timezone) : undefined}
+            unchanged={ahead && !saved && !changed}
             notice={text}
           />
         )}
@@ -132,6 +141,7 @@ export function ClassPanel({
 }
 
 function Done({
+  now,
   item,
   notice,
   waiting,
@@ -139,6 +149,7 @@ function Done({
   onEdit,
   onOpen,
 }: {
+  now: Date;
   item: ClubClass;
   notice: string | null;
   waiting: boolean;
@@ -147,13 +158,19 @@ function Done({
   onOpen: (item: ClubClass) => void;
 }) {
   const names = shortNames(item.gymnasts);
+  // Nothing to press yet for a class that is still far away.
+  const later = next ? isFarAhead(next, now) : false;
   const total = item.gymnasts.length;
   const came = cameIn(item);
   const who = (mark: AttendanceMark) =>
     item.gymnasts.filter((gymnast) => gymnast.mark === mark).map(({ id }) => names.get(id)!);
   const [absent, excused, late] = [who("absent"), who("excused"), who("late")];
   const sentences = [
-    came === total ? `Pleno: ${total} de ${total}.` : `${came === 1 ? "Ha" : "Han"} venido ${came} de ${total}.`,
+    isFarAhead(item, now)
+      ? `${came === 1 ? "Viene" : "Vienen"} ${came} de ${total}.`
+      : came === total
+        ? `Pleno: ${total} de ${total}.`
+        : `${came === 1 ? "Ha" : "Han"} venido ${came} de ${total}.`,
     absent.length ? `${absent.length === 1 ? "Falta" : "Faltan"} ${list.format(absent)}.` : "",
     excused.length ? `${excused.length === 1 ? "Avisó" : "Avisaron"} ${list.format(excused)}.` : "",
     late.length ? `${late.length === 1 ? "Llegó" : "Llegaron"} tarde ${list.format(late)}.` : "",
@@ -176,18 +193,20 @@ function Done({
           {waiting ? "Lista guardada en este móvil" : "Lista guardada"}
         </h3>
         <p className="mt-2 text-lg leading-snug">{sentences.filter(Boolean).join(" ")}</p>
-        {next ? (
-          <p className="mt-1 text-lg leading-snug">
-            Ahora toca {next.name}, a las {clock(next.startsAt, next.timezone)}.
-          </p>
-        ) : null}
+        <p className="mt-1 text-lg leading-snug">
+          {!next
+            ? "No queda ninguna lista por pasar."
+            : missesList(next, now)
+              ? `Falta la lista de ${next.name}.`
+              : `${later ? "Después," : "Ahora toca"} ${next.name}, a las ${clock(next.startsAt, next.timezone)}.`}
+        </p>
         {notice ? (
           <p role="status" className="mt-3 rounded-2xl bg-club-bg px-4 py-3 font-medium text-club-ink">
             {notice}
           </p>
         ) : null}
         <p className="mt-4 flex flex-wrap gap-2">
-          {next ? (
+          {next && !later ? (
             <ClubButton tone="onGroup" onClick={() => onOpen(next)}>
               Pasar {next.name}
             </ClubButton>

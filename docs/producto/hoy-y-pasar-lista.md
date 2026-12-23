@@ -16,7 +16,7 @@ every page keeps its own guard.
 | Section | Gathers | Who |
 |---|---|---|
 | Hoy | Summary, attendance | Everybody |
-| Gimnastas | Gymnasts, groups, enrollments, trial requests, levels | Direction |
+| Gimnastas | Gymnasts, groups, enrollments, trial requests (levels, from Groups) | Direction |
 | Horario | Week, classes | Direction; a coach only the week |
 | Cobros | Payments, invoices of the month | Owner and admin |
 | Club | Team, settings, plan | By permission |
@@ -43,12 +43,16 @@ Everyone starts in. Tap who is missing, save. Nothing is recorded before saving.
   the day before the class (`defaultMarkDate`), and a tapped one when it was tapped. The server keeps the latest, so a mark
   somebody did make always wins over a default, whoever saves first and however old the screen is. When that happens the screen
   says that the list changed. `recorded_at` of a default is therefore not the time of the list: that is in the audit log.
+- **Before the class.** Until 15 minutes before it starts nobody can have come, so the screen only notes who gave notice
+  ("Guardar avisos") and records nothing about the others. The list is taken when it starts, with those notices already in.
+- After saving, the screen leads to the class on the floor, then to a list of today nobody took, then says which one comes next.
 - Correcting sends only what changed.
 - A mark the server refuses for good is never shown as saved: the screen names the gymnast and keeps what the coach chose.
 - The list of another day stays on screen after saving it: its id goes to the address, so the next read brings it again.
 - With the plan in read-only, the list can be read and not changed.
 
-Notes, levels, session plan and who coaches are still in the previous screen: `?vista=detalle`, linked under the class.
+Notes, levels, session plan and who coaches are still in the previous screen: `?vista=detalle`, linked under the class, with
+"Volver a Hoy". It does not repeat the day.
 
 ## Before switching it on
 

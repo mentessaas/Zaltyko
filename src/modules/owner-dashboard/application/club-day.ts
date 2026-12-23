@@ -124,6 +124,9 @@ export async function getClubDay(input: { scope: OwnerScope; sessionIds?: readon
     });
   }
 
+  // By the name on the rack, which starts with the first name.
+  for (const names of gymnasts.values()) names.sort((one, other) => one.name.localeCompare(other.name, "es"));
+
   const severalSites = locationIds.length > 1;
   return rows.flatMap((row) => {
     const group = row.groups?.length === 1 ? row.groups[0]! : null;

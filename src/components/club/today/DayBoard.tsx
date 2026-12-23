@@ -2,7 +2,7 @@ import { ClassBlock } from "@/components/club/ClassBlock";
 import { cn } from "@/lib/utils";
 import type { ClubClass } from "@/modules/owner-dashboard/application/club-day";
 
-import { classState, classStatus, clock, dayLanes, minutesOfDay } from "./day";
+import { classState, classStatus, clock, dayLanes, minutesOfDay, missesList } from "./day";
 
 interface DayBoardProps {
   classes: readonly ClubClass[];
@@ -26,7 +26,14 @@ export function DayBoard({ classes, now, currentId, onOpen }: DayBoardProps) {
   const block = (item: ClubClass) => ({
     look: item.look,
     name: item.name,
-    detail: classStatus(item, now),
+    // A list nobody took must not look like a class that is still to come.
+    detail: missesList(item, now) ? (
+      <span className="inline-block rounded-md bg-club-paper px-1.5 font-bold text-[#b3260f]">
+        {classStatus(item, now)}
+      </span>
+    ) : (
+      classStatus(item, now)
+    ),
     worn: ["saved", "cancelled"].includes(classState(item, now)),
     current: item.id === currentId,
     onClick: () => onOpen(item),

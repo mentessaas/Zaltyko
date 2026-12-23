@@ -8,6 +8,7 @@ import {
   dayLanes,
   dayTitle,
   firstToOpen,
+  isFarAhead,
   longDate,
   nextAfter,
 } from "@/components/club/today/day";
@@ -49,6 +50,10 @@ describe("what the day says", () => {
     expect(classStatus(alevin, now)).toBe("En 36 min");
     expect(classStatus(late, now)).toBe("Lista sin pasar");
     expect(classStatus(lesson("x", "16:00", "17:00", { marks: ["present", null] }), now)).toBe("Lista a medias");
+    // Marked hours before: nobody "has come" yet.
+    expect(classStatus(lesson("x", "20:00", "21:00", { marks: ["present", "present"] }), now)).toBe("Lista adelantada");
+    expect(isFarAhead(lesson("x", "17:39", "19:00"), now)).toBe(false);
+    expect(isFarAhead(lesson("x", "17:40", "19:00"), now)).toBe(true);
     // Nobody in the class: there is no list to miss.
     expect(classStatus(lesson("x", "16:00", "17:00", { marks: [] }), now)).toBe("Sin gimnastas");
   });
@@ -68,12 +73,18 @@ describe("what the day says", () => {
     expect(firstToOpen([mini, late, alevin], now)?.id).toBe("Chicos");
     expect(firstToOpen([mini], now)?.id).toBe("Mini");
     expect(firstToOpen([], now)).toBeUndefined();
-    expect(nextAfter([mini, late, base, alevin], base, now)?.id).toBe("Alevín");
+  });
+
+  it("leads to the class on the floor, then to a list nobody took, then to the next class", () => {
+    expect(nextAfter([late, base, alevin], alevin, now)?.id).toBe("Base");
+    expect(nextAfter([mini, late, base, alevin], base, now)?.id).toBe("Chicos");
+    expect(nextAfter([mini, base, alevin], base, now)?.id).toBe("Alevín");
     expect(nextAfter([base, { ...alevin, cancelled: true }], base, now)).toBeUndefined();
   });
 
   it("names the day of a class of another day", () => {
     const other = (day: string) => classDay({ ...base, startsAt: at("17:00", day) }, now);
+    expect(other("2027-01-12")).toBe("Hoy");
     expect(other("2027-01-11")).toBe("Ayer");
     expect(other("2027-01-08")).toBe("Viernes 8 de enero");
     expect(longDate(now, "Europe/Madrid")).toBe("Martes 12 de enero");

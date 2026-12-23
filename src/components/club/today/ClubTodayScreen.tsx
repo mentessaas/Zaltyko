@@ -3,7 +3,7 @@ import { getClubPending } from "@/modules/owner-dashboard/application/club-pendi
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
 import { ClubShell } from "../ClubShell";
-import { ClubToday } from "./ClubToday";
+import { ClubToday } from "./ClubTodayLazy";
 
 /**
  * Hoy, for the direction and for coaches. Server-only: `scope` is the one the

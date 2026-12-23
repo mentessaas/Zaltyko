@@ -9,8 +9,10 @@ import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { useOwnerOperationalPolicy } from "@/components/owner-dashboard/OwnerOperationalPolicy";
 import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
+import { useOfflineStatus } from "@/hooks/useOfflineStatus";
 import { useHydrated } from "@/lib/auth/use-hydrated";
 import { clubSections } from "@/lib/club-ui/sections";
+import { cn } from "@/lib/utils";
 
 import { ClubIcon } from "./ClubIcon";
 
@@ -26,6 +28,7 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
   const sections = clubSections({ capabilities, organizationId, locationId, pathname: usePathname() });
   const current = sections.find((section) => section.active);
   const home = sections[0]?.href ?? "/owner";
+  const { isOnline } = useOfflineStatus();
 
   return (
     <>
@@ -35,7 +38,13 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
       >
         Saltar al contenido
       </a>
-      <header className="flex items-center gap-4 px-4 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3">
+      <header
+        // The strip that says there is no signal is fixed at the top.
+        className={cn(
+          !isOnline && "mt-9",
+          "flex items-center gap-4 px-4 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3"
+        )}
+      >
         <Link
           href={home}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
@@ -71,7 +80,7 @@ export function ClubNav({ capabilities, organizationId, organizationName, locati
                 <Link
                   href={link.href}
                   aria-current={link.active ? "page" : undefined}
-                  className="inline-flex min-h-11 items-center rounded-[14px] bg-club-fill px-4 text-[15px] font-semibold hover:bg-club-fill-2 aria-[current=page]:bg-club-fill-2"
+                  className="inline-flex min-h-11 items-center rounded-[14px] bg-club-fill px-4 text-[15px] font-semibold hover:bg-club-fill-2 aria-[current=page]:shadow-[inset_0_0_0_2px_var(--club-ink)]"
                 >
                   {link.label}
                 </Link>

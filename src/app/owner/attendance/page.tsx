@@ -96,6 +96,9 @@ export default async function OwnerAttendancePage({
     return <ClubTodayScreen scope={newUiScope} sessionId={query.data.sessionId} />;
   }
 
+  // From here on with the redesign: only one class, opened from Hoy.
+  const fromToday = isNewUiEnabled();
+
   let data: Awaited<ReturnType<typeof getOwnerAttendanceSessionOptions>>;
   try {
     data = await getOwnerAttendanceSessionOptions({
@@ -203,7 +206,7 @@ export default async function OwnerAttendancePage({
       organizationName={scope.organization.name}
       locationId={scope.selectedLocationId}
     >
-      {coachMode ? (
+      {coachMode && !fromToday ? (
         <div className="mx-auto w-full max-w-6xl px-5 pt-7 sm:pt-9 lg:px-10">
           <div className="mx-auto grid max-w-4xl gap-4">
             {scope.locations.length > 1 ? (
@@ -261,8 +264,9 @@ export default async function OwnerAttendancePage({
         coachAssignmentAvailable={coachAssignmentAvailable}
         sessionPlansAvailable={sessionPlansAvailable}
         skillLevelsAvailable={skillLevelsAvailable}
+        backToToday={fromToday}
         insight={
-          attendanceWeeks ? (
+          attendanceWeeks && !fromToday ? (
             <OwnerAttendanceWeeksPanel chart={attendanceWeeks} links={{}} headingLevel="h2" />
           ) : null
         }

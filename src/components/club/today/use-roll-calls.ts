@@ -31,6 +31,8 @@ export const defaultMarkDate = (item: Pick<ClubClass, "startsAt">, now = Date.no
 export type SaveNotice =
   | { kind: "waiting"; signedOut: boolean }
   | { kind: "replaced" }
+  /** Before the class: who gave notice is noted, the list is still to be taken. */
+  | { kind: "noted" }
   | { kind: "rejected"; names: string[] }
   | { kind: "error" };
 
@@ -41,8 +43,12 @@ export interface RollCalls {
   marksOf: (item: ClubClass) => Record<string, AttendanceMark | undefined>;
   mark: (classId: string, gymnastId: string, mark: AttendanceMark) => void;
   forget: (classId: string) => void;
-  /** True when the class has nothing left to do on this screen. */
-  save: (item: ClubClass) => Promise<boolean>;
+  /**
+   * True when the class has nothing left to do on this screen. `onlyTapped`:
+   * the class is still far away, so nobody is recorded by default.
+   */
+  save: (item: ClubClass, options?: { onlyTapped?: boolean }) => Promise<boolean>;
+  hasTaps: (classId: string) => boolean;
   isSaving: (classId: string) => boolean;
   noticeOf: (item: ClubClass) => SaveNotice | undefined;
 }
@@ -185,6 +191,8 @@ export function useRollCalls(input: {
       ...all,
       [classId]: { ...all[classId], [gymnastId]: { mark: value, at: new Date().toISOString() } },
     }));
+    // What was said about the last save is over.
+    setNotices((all) => (all[classId] ? { ...all, [classId]: undefined } : all));
   }, []);
 
   const forget = useCallback((classId: string) => {
@@ -192,12 +200,13 @@ export function useRollCalls(input: {
   }, []);
 
   const save = useCallback(
-    async (item: ClubClass) => {
+    async (item: ClubClass, { onlyTapped = false }: { onlyTapped?: boolean } = {}) => {
       const entries: ListEntry[] = [];
       const settled: string[] = [];
       for (const gymnast of item.gymnasts) {
         const tap = touched[item.id]?.[gymnast.id];
         const before = refused(item.id, gymnast.id);
+        if (onlyTapped && !tap && !before) continue;
         const status = tap?.mark ?? before?.status ?? gymnast.mark ?? "present";
         if (status === gymnast.mark) {
           // The server already says it: the one it turned down is not waiting for anything.
@@ -245,6 +254,7 @@ export function useRollCalls(input: {
         forget(item.id);
         if (result.kind === "saved") {
           if (result.replaced.length) notify({ kind: "replaced" });
+          else if (onlyTapped) notify({ kind: "noted" });
           router.refresh();
         }
         return true;
@@ -257,6 +267,8 @@ export function useRollCalls(input: {
     },
     [forget, keepConfirmed, organizationId, readQueue, refused, router, touched]
   );
+
+  const hasTaps = useCallback((classId: string) => Object.keys(touched[classId] ?? {}).length > 0, [touched]);
 
   const isSaving = useCallback((classId: string) => saving.includes(classId), [saving]);
 
@@ -272,5 +284,5 @@ export function useRollCalls(input: {
     [notices, onPhone, refused, signedOut]
   );
 
-  return { classes, marksOf, mark, forget, save, isSaving, noticeOf };
+  return { classes, marksOf, mark, forget, save, hasTaps, isSaving, noticeOf };
 }

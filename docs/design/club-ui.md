@@ -47,7 +47,7 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | `Leotard` | A gymnast (with `name`), a group (without), a missing gymnast (`empty`) |
 | `Cloth`, `groupVars` | The group's cut as cloth behind a surface painted `bg-group` |
 | `GroupPanel` | The class being worked on |
-| `RollCall` | Attendance. Everyone starts in, tap who is missing. It records nothing until save |
+| `RollCall` | Attendance. Everyone starts in, tap who is missing. It records nothing until save. Notices and the last reasons live in the save bar: above it, a phone hides them |
 | `AttendanceDots` | The last classes of one gymnast |
 | `ClassBlock` | A class on the day or on the week |
 | `GroupChip` | Filtering a list by group |
