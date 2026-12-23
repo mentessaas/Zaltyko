@@ -472,7 +472,13 @@ export async function startConnectOnboarding(
       // Otra petición guardó la fila antes: se usa la suya.
       account = await findConnectAccountForOrganization(db, organizationId, environment);
       if (!account) {
-        throw new Error("Connect account row missing after insert conflict");
+        // La `acct_` es de otra academia: no se guarda ni se enlaza. Solo ids.
+        logger.error(
+          "Conectar Stripe: la cuenta devuelta por Stripe ya está guardada en otra academia",
+          undefined,
+          { organizationId, accountId: snapshot.id }
+        );
+        throw new Error("Connect account is stored for another organization");
       }
       if (account.providerAccountReference !== snapshot.id) {
         logger.warn("Conectar Stripe: Stripe devolvió otra cuenta para una academia que ya tenía una", {

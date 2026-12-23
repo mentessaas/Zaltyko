@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Doble clic en «Conectar Stripe» (rama `fix/connect-double-click`, sin fusionar)
+
+- Dos peticiones a la vez de la misma academia podían acabar en error para una de ellas: el guardado solo preveía el choque por academia y la tabla también tiene única la `acct_`. Ahora gana una y la otra recibe el mismo enlace.
+- Si Stripe devolviera la `acct_` de otra academia, no se guarda ni se enlaza, y queda en el registro de errores (solo ids).
+- `tests/payments-connect-pg.test.ts`: ráfaga de diez altas en 40 rondas, que detecta siempre lo que antes fallaba a ratos, y el caso de la cuenta ajena. Sin SQL ni variables.
+
 ## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.
