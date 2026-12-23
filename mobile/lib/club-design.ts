@@ -51,10 +51,10 @@ const RAYS = Array.from({ length: 9 }, (_, i) => {
   return `M32 66L${point(from)}L${point(from + 0.16)}Z`;
 }).join("");
 
-const GEMS = [
+const GEMS = ([
   [32, 20], [25, 23], [39, 23], [20, 30], [44, 30], [32, 28], [27, 45],
   [37, 45], [32, 51], [8, 30], [56, 30], [22, 40], [42, 40],
-]
+] as const)
   .map(([x, y]) => `M${x} ${y - 2.6}L${x + 2} ${y}L${x} ${y + 2.6}L${x - 2} ${y}Z`)
   .join("");
 
@@ -108,10 +108,10 @@ function hash(text: string): number {
 /** First free item from `start`, wrapping round; the one at `start` when none is free. */
 function pick<T>(items: readonly T[], start: number, free: (item: T) => boolean): T {
   for (let i = 0; i < items.length; i += 1) {
-    const item = items[(start + i) % items.length];
+    const item = items[(start + i) % items.length] as T;
     if (free(item)) return item;
   }
-  return items[start % items.length];
+  return items[start % items.length] as T;
 }
 
 /**
@@ -178,13 +178,14 @@ export function initials(name: string): string {
 export function shortNames(people: readonly { id: string; name: string }[]): Map<string, string> {
   const options = people.map(({ name }) => {
     const parts = nameParts(name);
-    return [1, 2, parts.length].map((count) => parts.slice(0, count).join(" "));
+    const first = (count: number) => parts.slice(0, count).join(" ");
+    return [first(1), first(2), first(parts.length)] as const;
   });
   return new Map(
     people.map(({ id }, index) => {
-      const own = options[index];
+      const own = options[index]!;
       const alone = own.find(
-        (text, step) => !options.some((other, i) => i !== index && other[step].toLowerCase() === text.toLowerCase()),
+        (text, step) => !options.some((other, i) => i !== index && other[step]?.toLowerCase() === text.toLowerCase()),
       );
       return [id, alone ?? own[2]];
     }),
