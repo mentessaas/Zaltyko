@@ -1,6 +1,6 @@
 # Who owes, how much and since when
 
-Fourth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL and no new route.
+Fourth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Visual rules: `docs/design/club-ui.md`. No SQL and no new route.
 Code: `src/components/club/fees/`, `src/modules/owner-directory/application/{club-fees,pending-fees}.ts`. Only owner and admin, within their sites.
 
 ## The screen (`/owner/payments`)

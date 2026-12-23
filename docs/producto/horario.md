@@ -1,6 +1,6 @@
 # The week: classes, creating one and changing it
 
-Third delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL.
+Third delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Visual rules: `docs/design/club-ui.md`. No SQL.
 Code: `src/components/club/schedule/`, `src/modules/scheduling/application/{club-week,class-slot-service}.ts`.
 
 ## The screen (`/owner/calendar`)
