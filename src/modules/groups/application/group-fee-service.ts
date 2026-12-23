@@ -13,6 +13,8 @@
  * and choosing one answers 503. Drizzle does not declare it: it would name it
  * in every read of `groups`.
  */
+import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -226,6 +228,83 @@ export async function assignJoinFee(
     idempotencyKey: input.idempotencyKey,
     actor: input.actor,
   });
+}
+
+/**
+ * `assignJoinFee` for the enrollments an import has just created, in bulk. It
+ * leaves the same rows (compared in tests/group-fee-pg.test.ts).
+ * A gymnast created by the import pays nothing yet, so the only fee she can
+ * have here is her group's.
+ */
+export async function assignImportedJoinFees(
+  tx: TransactionClient,
+  input: {
+    organizationId: string;
+    actor: OperationalActor;
+    enrollments: ReadonlyArray<{
+      enrollmentId: string;
+      locationId: string;
+      startsOn: string;
+      fee: JoinFee | undefined;
+      idempotencyKey: string;
+    }>;
+  }
+): Promise<void> {
+  const rows = input.enrollments.flatMap(({ fee, ...item }) =>
+    fee?.source === "group"
+      ? [
+          {
+            id: randomUUID(),
+            enrollment_id: item.enrollmentId,
+            location_id: item.locationId,
+            starts_on: item.startsOn,
+            price_plan_id: fee.pricePlanId,
+            amount: fee.amountCents,
+            currency: fee.currency,
+            key: item.idempotencyKey,
+          },
+        ]
+      : []
+  );
+  if (rows.length === 0) return;
+  const org = sql`${input.organizationId}::uuid`;
+  const source = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as item(
+    id uuid, enrollment_id uuid, location_id uuid, starts_on date, price_plan_id uuid, amount bigint, currency text, key text
+  )`;
+  const recorded = sql`jsonb_build_object(
+    'assignmentId', item.id, 'pricePlanId', item.price_plan_id, 'startsOn', item.starts_on,
+    'unitAmountCents', item.amount, 'currency', item.currency
+  )`;
+  await tx.execute(sql`
+    insert into zaltyko.enrollment_price_assignments
+      (id, organization_id, location_id, enrollment_id, price_plan_id, unit_amount_cents, currency, starts_on)
+    select item.id, ${org}, item.location_id, item.enrollment_id, item.price_plan_id, item.amount, item.currency, item.starts_on
+    from ${source}
+  `);
+  // The plan in force today at her site; a class that starts later has none yet.
+  await tx.execute(sql`
+    update zaltyko.enrollments as enrollment
+    set price_plan_id = item.price_plan_id, updated_at = now()
+    from ${source}
+    join zaltyko.locations as location on location.organization_id = ${org} and location.id = item.location_id
+    where enrollment.organization_id = ${org}
+      and enrollment.id = item.enrollment_id
+      and item.starts_on <= (current_timestamp at time zone location.timezone)::date
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.outbox_events
+      (organization_id, location_id, event_name, event_version, aggregate_type, aggregate_id, idempotency_key, payload, occurred_at)
+    select ${org}, item.location_id, 'enrollment.price_assigned', 1, 'enrollment', item.enrollment_id, item.key,
+           ${recorded} || jsonb_build_object('enrollmentId', item.enrollment_id), now()
+    from ${source}
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.audit_log
+      (organization_id, location_id, actor_user_id, action, target_type, target_id, idempotency_key, after, metadata)
+    select ${org}, item.location_id, ${input.actor.userId}::uuid, 'enrollment.price_assigned', 'enrollment',
+           item.enrollment_id, item.key, ${recorded}, '{}'::jsonb
+    from ${source}
+  `);
 }
 
 export async function isGroupFeeAvailable(client: DatabaseClient = db): Promise<boolean> {

@@ -26,6 +26,11 @@ source:
 - **Ayuda** en el menú de la cuenta, para dirección, entrenadoras y familias, e invitación a poner Zaltyko en la pantalla del móvil.
 - **Demo pública** con las pantallas nuevas y un club de ejemplo donde se puede pasar lista. Detalle en `docs/demo-publica.md`.
 - **También con el interruptor apagado:** quien tiene una cuenta de la versión antigua ve un correo ya escrito y «Cerrar sesión» en `/owner/setup`, donde antes no había ningún botón; y sin cobertura, `/owner` y la app instalada abren la lista guardada en los móviles que ya han pasado lista. El aviso «Estamos comprobando los límites de tu plan» ya no ocupa sitio: al quitarse movía la página y se perdía el clic en «Vincular familia».
+## 2026-12-23 — La importación también pone la cuota del grupo (rama `feat/phase1-import-fee`, sin fusionar)
+
+- Con `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado), quien se importa en un grupo con clases recibe la cuota de ese grupo, igual que al apuntarla a mano (ADR-0033). Sin cuota de grupo, o si no cubre alguna clase, se importa sin cuota y la respuesta dice por qué.
+- Sin SQL nuevo: usa la columna de `20261223130000_group_monthly_fee_candidate.sql`. Mientras no exista, todo sigue como antes.
+- Pendiente: ninguna pantalla enseña todavía la cuota puesta (`fees` en la respuesta), y la vista previa no la anuncia.
 
 ## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
 
@@ -47,7 +52,7 @@ source:
 - **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
 - **Correos:** uno rechazado con 401, 403 o 429 libera su clave y se reintenta hasta cinco veces; la limpieza de solicitudes a los seis meses también borra los rechazados; cada fallo llega al registro de errores.
 - **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
-- **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
+- **Aplicado en producción el 23-12-2026, con permiso de Elvis:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Alarga cada día los calendarios, que antes terminaban a los 120 días.
 - Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
 - `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
 - `tests/club-week-pg.test.ts` ya no depende de la hora: fallaba los miércoles desde las 17:00, también en `main`, porque contaba como pendiente la clase de hoy ya empezada.

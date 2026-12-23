@@ -86,6 +86,10 @@ classes (`docs/producto/grupos-y-clases.md`), in the same transaction. If a clas
 row carries the warning `CLASS_FULL`, and the group's proposal offers her that class later. The preview counts them in
 `summary.classEnrollments`; each created row lists its `enrollmentIds`.
 
+Her classes take the fee of her group, as when joining by hand (ADR-0033). The result answers `fees`, one per gymnast
+enrolled, with the plan and the amount or the reason why there is none. A group with no fee imports the same. The preview
+does not show the fee, and no screen shows `fees` yet.
+
 ## Criterio de duplicados
 
 Es conservador: ante la duda, la fila no se importa. Siempre se compara dentro de la academia, con el nombre y los apellidos sin mayúsculas, tildes ni signos, en cualquier alfabeto.

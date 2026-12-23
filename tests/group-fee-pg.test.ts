@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
+import { confirmAthleteImport, previewAthleteImport } from "@/modules/athlete-import/application/athlete-import-service";
 import { exportCanonicalAcademyData } from "@/modules/data-rights/application/canonical-academy-return";
 import { validateCanonicalAcademyArchive } from "@/modules/data-rights/application/verify-canonical-academy-archive";
 import { transferEnrollment } from "@/modules/enrollments/application/enrollment-service";
@@ -25,7 +26,7 @@ import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-c
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
 import { fees } from "./helpers/fee-fixture";
-import { commandKey, seedAcademy } from "./helpers/group-class-fixture";
+import { addDays, commandKey, seedAcademy } from "./helpers/group-class-fixture";
 
 type Academy = Awaited<ReturnType<typeof seedAcademy>>;
 
@@ -122,6 +123,127 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
     await expect(run(candidate())).rejects.toThrow(/monthly_price_plan_id absent/);
     const { rows } = await db.execute(sql`select count(*)::int as chosen from zaltyko.groups where monthly_price_plan_id is not null`);
     expect(rows[0]).toEqual({ chosen: 0 });
+  });
+
+  describe("importing a list", () => {
+    async function importList(academy: Academy, lines: string[]) {
+      const input = {
+        organizationId: academy.organizationId,
+        userId: academy.owner.userId,
+        actor: academy.owner,
+        fileBytes: new Uint8Array(new TextEncoder().encode(["Nombre;Apellidos;Grupo", ...lines].join("\n"))),
+      };
+      const { mapping, previewToken } = await previewAthleteImport(input);
+      const command = { ...input, mapping, previewToken, idempotencyKey: commandKey(), legalBasisConfirmed: true as const };
+      return { command, result: await confirmAthleteImport(command) };
+    }
+
+    it("gives the group's fee and leaves the same rows as joining by hand", async () => {
+      const academy = await seedAcademy("import fee");
+      const money = fees(academy);
+      const groupId = await academy.group("Alevín");
+      const [now, later] = [await academy.classTemplate("Lunes"), await academy.classTemplate("Enero", { from: addDays(academy.today, 15) })];
+      for (const id of [now, later]) await academy.link(groupId, id);
+      const planId = await money.plan("Alevín", 4500, [now, later]);
+      await choose(academy, groupId, planId);
+
+      const { command, result } = await importList(academy, ["Ana;Importada;Alevín"]);
+      const imported = result.created[0]!.athleteId;
+      const fee = { source: "group", pricePlanId: planId, amountCents: 4500, currency: "EUR", classesWithoutFee: 0 };
+      expect(result.fees).toEqual([{ athleteId: imported, ...fee }]);
+      await expect(confirmAthleteImport(command)).resolves.toEqual({ ...result, replayed: true });
+
+      const byHand = await createAthleteForGroupWithClasses({
+        organizationId: academy.organizationId,
+        groupId,
+        givenName: "Ana",
+        familyName: "Manual",
+        idempotencyKey: commandKey(),
+        actor: academy.owner,
+      });
+      expect(byHand.fee).toMatchObject(fee);
+      const manual = byHand.enrollments[0]!.athleteId;
+
+      // Every table an assignment writes, without the ids and keys that differ by nature.
+      const trace = async (athleteId: string) =>
+        (
+          await db.execute(sql`
+            select enrollment.class_template_id::text as class, enrollment.price_plan_id::text as current_plan,
+              (select jsonb_agg(to_jsonb(a) - array['id', 'enrollment_id', 'created_at', 'updated_at'])
+                 from zaltyko.enrollment_price_assignments a where a.enrollment_id = enrollment.id) as assignments,
+              (select jsonb_agg((to_jsonb(o) - array['id', 'aggregate_id', 'idempotency_key', 'payload', 'occurred_at', 'available_at', 'created_at', 'updated_at'])
+                        || jsonb_build_object('payload', o.payload - array['enrollmentId', 'assignmentId'],
+                             'own', o.payload->>'enrollmentId' = enrollment.id::text and o.payload->>'assignmentId' = a.id::text))
+                 from zaltyko.outbox_events o join zaltyko.enrollment_price_assignments a on a.enrollment_id = enrollment.id
+                 where o.aggregate_id = enrollment.id and o.event_name = 'enrollment.price_assigned') as events,
+              (select jsonb_agg((to_jsonb(l) - array['id', 'target_id', 'idempotency_key', 'created_at', 'after'])
+                        || jsonb_build_object('after', l.after - 'assignmentId', 'key_length', length(l.idempotency_key),
+                             'own', l.after->>'assignmentId' = a.id::text))
+                 from zaltyko.audit_log l join zaltyko.enrollment_price_assignments a on a.enrollment_id = enrollment.id
+                 where l.target_id = enrollment.id and l.action = 'enrollment.price_assigned') as audit
+            from zaltyko.enrollments enrollment where enrollment.athlete_id = ${athleteId}::uuid
+            order by enrollment.starts_on
+          `)
+        ).rows;
+      const rows = await trace(imported);
+      expect(rows).toEqual(await trace(manual));
+      expect(rows).toMatchObject([
+        { class: now, current_plan: planId, assignments: [{ unit_amount_cents: 4500, starts_on: academy.today }], events: [{ own: true }], audit: [{ own: true }] },
+        // Enrolled from the first day of the class: no plan is in force today.
+        { class: later, current_plan: null, assignments: [{ starts_on: addDays(academy.today, 15) }], events: [{ own: true }], audit: [{ own: true }] },
+      ]);
+    });
+
+    it("takes each group's own fee, only in the classes she got into, and says why there is none", async () => {
+      const academy = await seedAcademy("import several");
+      const money = fees(academy);
+      const [small, monday, tuesday, extra, bare] = [
+        await academy.classTemplate("Pequeña", { capacity: 1 }),
+        await academy.classTemplate("Lunes"),
+        await academy.classTemplate("Martes"),
+        await academy.classTemplate("Extra"),
+        await academy.classTemplate("Suelta"),
+      ];
+      const groups: Record<string, string> = {};
+      for (const name of ["Alevín", "Infantil", "Incompleto", "Gratis"]) groups[name] = await academy.group(name);
+      for (const id of [small, monday]) await academy.link(groups.Alevín!, id);
+      await academy.link(groups.Infantil!, tuesday);
+      await academy.link(groups.Incompleto!, tuesday);
+      await academy.link(groups.Gratis!, bare);
+      const [planA, planB, planC] = [
+        await money.plan("A", 4500, [small, monday]),
+        await money.plan("B", 6000, [tuesday]),
+        await money.plan("C", 7000, [tuesday]),
+      ];
+      await choose(academy, groups.Alevín!, planA);
+      await choose(academy, groups.Infantil!, planB);
+      await choose(academy, groups.Incompleto!, planC);
+      // Linked after the fee was chosen, so the plan no longer covers the whole group.
+      await academy.link(groups.Incompleto!, extra);
+
+      const { result } = await importList(academy, [
+        "Ana;Uno;Alevín",
+        "Bea;Dos;Alevín",
+        "Eva;Tres;Infantil",
+        "Iris;Cuatro;Incompleto",
+        "Olga;Cinco;Gratis",
+        "Vera;Seis;",
+      ]);
+
+      const [ana, bea, eva, iris, olga, vera] = result.created.map((item) => item.athleteId) as [string, string, string, string, string, string];
+      const byAthlete = new Map(result.fees!.map((fee) => [fee.athleteId, fee]));
+      expect(byAthlete.size).toBe(5);
+      expect(byAthlete.get(iris)).toEqual({ athleteId: iris, source: null, reason: "group_fee_incomplete" });
+      expect(byAthlete.get(olga)).toEqual({ athleteId: olga, source: null, reason: "group_without_fee" });
+      expect(byAthlete.has(vera)).toBe(false);
+      const given = async (athleteId: string) =>
+        (await money.assignments(athleteId)).map((item) => [item.classTemplateId, item.pricePlanId, item.amountCents]).sort();
+      expect(await given(ana)).toEqual([[small, planA, 4500], [monday, planA, 4500]].sort());
+      expect(await given(bea)).toEqual([[monday, planA, 4500]]);
+      expect(await given(eva)).toEqual([[tuesday, planB, 6000]]);
+      expect(await given(iris)).toEqual([]);
+      expect(await given(olga)).toEqual([]);
+    });
   });
 
   it("two groups with different plans: one line, with the amount she already pays", async () => {
