@@ -61,18 +61,78 @@ the same origin and an `Idempotency-Key`.
 | `POST /class-enrollments` `{organizationId, enrollments}` | Enrolls the confirmed pairs, all or none, up to 100 |
 | `GET /fee?organizationId=` | The group's plan, and whether it can be used today (`ready`, `uncoveredClassTemplateIds`) |
 | `PUT /fee` `{organizationId, pricePlanId}` | Chooses the plan, or none with `null`. Owner and administrator only |
+| `GET /monthly-fee?organizationId=&amountCents=`, `PUT /monthly-fee` `{organizationId, amountCents}` | The group's fee as an amount, for everybody in it. Owner and administrator only |
+| `GET /moves?organizationId=&athleteId=&fromGroupId=`, `POST /moves` `{organizationId, athleteId, fromGroupId}` | Moves her to this group |
+| `GET /api/v1/owner/classes/{id}/close?organizationId=&lastDay=`, `POST .../close` `{organizationId, lastDay}` | Closes a class |
 
 `POST /memberships` and `POST /owner/athlete-intake/{athleteId}/assign` keep their contract and, with the flag on, add
 `enrollments` and `fee` to the response. The proposal and its confirmation answer `fees`, one per gymnast, so the screen can
 show the amount before saving. Importing a list gives the same fee and answers `fees` too (`importacion-excel.md`). A coach
 reaches none of these routes.
 
-The group's plan needs a column that is **not applied anywhere**
-(`docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql`). Until then `GET /fee` answers
-`available: false`, choosing one answers 503 and joining works without it.
+The group's plan needs a column that is **not applied in production**, only in staging
+(`docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql`). Without it `GET /fee` answers
+`available: false`, choosing one answers 503 and joining works all the same.
+
+## Three things in one step
+
+What the director could already do by hand in several steps, in one and in one transaction. Request and response types:
+`group-monthly-fee.ts` and `group-move.ts` in `src/modules/groups/domain`, `class-closing.ts` in `src/modules/scheduling/domain`.
+
+**The preview.** Each has a `GET` that leaves nothing written. It makes the change, asks the application for the invoices of this
+month and the next, and undoes it (`monthly-invoice/foresee.ts`), so it cannot say something else than what then happens. For each
+gymnast, `invoices` says before and after:
+
+| `state` | Her family's invoice of that month at the site |
+|---|---|
+| `goes_out` | It can be issued, with her on it for `amountCents` |
+| `waits` | It cannot be issued until somebody looks at it, for her or for a sister |
+| `not_on_it` | Nothing is charged for her, also when it went out without her |
+| `issued` | Already out with her on it, for `amountCents`: nothing changes it |
+
+Ask for it when the director is about to confirm, not on every key: while it tries the change nobody else can write in the academy.
+
+Money is for owner and administrator. A manager can move a gymnast and close a class, and her answers come without `fee`, `feeFrom`,
+`currentAmountCents` or `invoices`.
+
+**The fee of a group, by amount.** Owner and administrator. Makes a plan with the group's name over its classes, chooses it for the
+group and gives it to who is active in it today:
+
+| She pays | Her fee |
+|---|---|
+| Nothing | The amount, from day 1 of this month or from her first day in the class, whichever is later |
+| The group's fee, and no invoice has gone out with it | It was typed wrong: the new amount takes its place at once, from this month (`corrected`). Months before do not change |
+| The group's fee, already invoiced | The new amount from day 1 of the first month not invoiced yet, next month at the earliest, in every class where she has it. If an earlier change starts next month (`alreadySet`), from the month after |
+| Another fee | Hers stays (`other_fee`). If it is one clear fee, her classes of this group take it too, as if she joined now (ADR-0033) |
+| Whatever, and she is in none of the classes | Nothing changes (`not_in_classes`) |
+
+A paused class with the fee typed wrong is corrected with the others. Once invoiced, who has one of her classes paused keeps hers (`other_fee`).
+Who left the group or its classes this month, and would be invoiced with a fee typed wrong, is corrected and listed too.
+
+A group without classes answers 422, `group_without_classes`. The same amount again makes no new plan, unless the group has a class
+the plan does not cover: then the new one covers them all, and who paid goes on paying the same. `classesWithoutFee` are her other
+classes with no fee, which hold back the invoice. The plan the group had stays active: archiving it stops the invoices of whoever
+still has it.
+
+**Move to another group.** She leaves the old group and its classes today and joins the new one, so she takes its fee (ADR-0033) and
+this month goes out with her usual one (ADR-0034). If a class or the group is full nobody moves. She stays in a class of the old
+group that the new one, or another group of hers, has too. Only who is active and has started moves, between groups of one site
+(`not_started`, `different_site`).
+
+**Close a class.** It ends on `lastDay`, its enrollments end that day and its later sessions disappear from the timetable, with the
+mark of a change of hour and not as cancelled classes. Who had not started, or had only asked for a place, is cancelled. Groups do
+not change, and nobody can join the class any more, not even that day. A gymnast who joins another class within a week goes out this
+month with her usual fee (ADR-0034).
+
+Refused with a day to come (`last_day_in_future`), before the class started, if it already ended, or if attendance was taken after
+that day (`lists_taken_after`). `listsNotTaken` are the lists of its last week that nobody took: once closed they cannot be.
 
 ## Known limits
 
+- **A fee typed wrong and already invoiced.** The right amount counts from the month after, also if that invoice was voided.
+- **Groups that share a class.** Who moves between them stays in it with the fee it has, so she keeps the old group's.
+- **Closing ahead of time.** Not possible: by hand nobody can be taken out of a class on a day to come either.
+- **Waiting list of a closed class.** Its requests stay as they were.
 - **Fees.** An enrollment may be left without a price, and monthly invoicing asks every active enrollment of a family for one that
   covers the whole month. So, when a family already pays:
   - its next invoices wait, sisters included, until the new enrollment has a fee (`PRICE_ASSIGNMENT_REQUIRED`);

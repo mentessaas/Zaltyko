@@ -39,7 +39,6 @@ type LeftClassRow = {
   classTemplateId: string;
   className: string;
   classEffectiveFrom: string;
-  classEffectiveTo: string | null;
   status: string;
   startsOn: string;
   /** Last day she attended: when she left it or paused it. */
@@ -75,7 +74,6 @@ async function readLeftClasses(
            class.id::text as "classTemplateId",
            class.name as "className",
            class.effective_from::text as "classEffectiveFrom",
-           class.effective_to::text as "classEffectiveTo",
            previous.status::text as status,
            previous.starts_on::text as "startsOn",
            attended.last_day::text as "lastDay",
@@ -126,6 +124,8 @@ async function readLeftClasses(
       where candidate.organization_id = previous.organization_id
         and candidate.enrollment_id = previous.id
         and (candidate.ends_on is null or candidate.ends_on >= previous.ends_on)
+        -- Not one that began after she had left.
+        and (previous.ends_on is null or candidate.starts_on <= previous.ends_on)
     ) as pause on true
     cross join lateral (
       select coalesce(pause.starts_on, previous.ends_on, ${bounds.start}::date) as last_day
@@ -307,7 +307,8 @@ export async function readClassChanges(
         classTemplateId: row.classTemplateId,
         className: row.className,
         classEffectiveFrom: row.classEffectiveFrom,
-        classEffectiveTo: row.classEffectiveTo,
+        // It went on or the club closed it: she changed class all the same.
+        classEffectiveTo: null,
         athleteName: first.athleteName,
         familySortName: first.familySortName,
         givenSortName: first.givenSortName,

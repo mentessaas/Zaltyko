@@ -13,6 +13,13 @@ source:
 - Si Stripe devolviera la `acct_` de otra academia, no se guarda ni se enlaza, y queda en el registro de errores (solo ids).
 - `tests/payments-connect-pg.test.ts`: ráfaga de diez altas en 40 rondas, que detecta siempre lo que antes fallaba a ratos, y el caso de la cuenta ajena. Sin SQL ni variables.
 
+## 2026-12-23 — Tres pasos de la dirección en uno (rama `feat/phase1-director-steps`, sin fusionar)
+
+- Detrás de `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado) y sin SQL nuevo: poner la cuota de un grupo escribiendo el importe, cambiar a una gimnasta de grupo y cerrar una clase. Cada uno con una vista previa que no escribe nada y todo o nada al confirmar.
+- Una cuota de grupo mal escrita se corrige al momento mientras no haya salido ninguna factura con ella; si ya salió, cuenta desde el mes siguiente (decidido por Elvis el 23-12-2026).
+- Las reglas de cuotas son las de ADR-0033 y ADR-0034. Una clase cerrada por el club cuenta como un cambio de clase: ese mes sale su cuota de siempre.
+- Las pantallas van aparte. Detalle y límites en `docs/producto/grupos-y-clases.md`.
+
 ## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.

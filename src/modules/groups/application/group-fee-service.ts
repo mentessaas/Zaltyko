@@ -13,8 +13,6 @@
  * and choosing one answers 503. Drizzle does not declare it: it would name it
  * in every read of `groups`.
  */
-import { randomUUID } from "node:crypto";
-
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -49,14 +47,14 @@ export type GroupFee = Omit<GroupPlan, "usable"> & {
 };
 
 /** First and last day of the first month that is invoiced for a class that starts on `startsOn`. */
-function firstInvoicedMonth(startsOn: string): { startsOn: string; endsOn: string } {
+export function firstInvoicedMonth(startsOn: string): { startsOn: string; endsOn: string } {
   const [year, month, day] = startsOn.split("-").map(Number) as [number, number, number];
   const iso = (value: number) => new Date(value).toISOString().slice(0, 10);
   const first = day === 1 ? month - 1 : month;
   return { startsOn: iso(Date.UTC(year, first, 1)), endsOn: iso(Date.UTC(year, first + 1, 0)) };
 }
 
-async function loadGroupPlan(
+export async function loadGroupPlan(
   tx: TransactionClient,
   input: { organizationId: string; groupId: string }
 ): Promise<GroupPlan | null> {
@@ -77,7 +75,7 @@ type Coverage = Awaited<ReturnType<typeof loadPricePlanCoverage>>;
 /** Classes the plan does not cover in the first month they would be invoiced, for who joins on `from`. */
 function uncoveredClasses(coverage: Coverage, classes: readonly GroupClassDates[], from: string): string[] {
   return classes
-    .filter((item) => item.effectiveTo === null || item.effectiveTo >= from)
+    .filter((item) => item.effectiveTo === null || item.effectiveTo > from)
     .filter((item) => {
       const month = firstInvoicedMonth(item.effectiveFrom > from ? item.effectiveFrom : from);
       return !coverage.some((row) => row.classTemplateId === item.classTemplateId && coversPeriod(row, month));
@@ -116,6 +114,8 @@ export async function resolveJoinFees(
     locationId: string;
     classes: readonly GroupClassDates[];
     joins: ReadonlyArray<{ athleteId: string; startsOn: string }>;
+    /** Enrollments to read as already ended: what a move would leave. */
+    leaving?: readonly string[];
   }
 ): Promise<Map<string, ResolvedJoinFee>> {
   const firstDay = new Map<string, string>();
@@ -142,6 +142,7 @@ export async function resolveJoinFees(
      and enrollment.athlete_id = joining.id
      and enrollment.status in ('pending', 'trial', 'active', 'paused')
      and (enrollment.ends_on is null or enrollment.ends_on >= joining.day)
+     and enrollment.id not in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(input.leaving ?? [])}::jsonb))
     left join zaltyko.enrollment_price_assignments as fee
       on fee.organization_id = enrollment.organization_id
      and fee.enrollment_id = enrollment.id
@@ -230,83 +231,6 @@ export async function assignJoinFee(
   });
 }
 
-/**
- * `assignJoinFee` for the enrollments an import has just created, in bulk. It
- * leaves the same rows (compared in tests/group-fee-pg.test.ts).
- * A gymnast created by the import pays nothing yet, so the only fee she can
- * have here is her group's.
- */
-export async function assignImportedJoinFees(
-  tx: TransactionClient,
-  input: {
-    organizationId: string;
-    actor: OperationalActor;
-    enrollments: ReadonlyArray<{
-      enrollmentId: string;
-      locationId: string;
-      startsOn: string;
-      fee: JoinFee | undefined;
-      idempotencyKey: string;
-    }>;
-  }
-): Promise<void> {
-  const rows = input.enrollments.flatMap(({ fee, ...item }) =>
-    fee?.source === "group"
-      ? [
-          {
-            id: randomUUID(),
-            enrollment_id: item.enrollmentId,
-            location_id: item.locationId,
-            starts_on: item.startsOn,
-            price_plan_id: fee.pricePlanId,
-            amount: fee.amountCents,
-            currency: fee.currency,
-            key: item.idempotencyKey,
-          },
-        ]
-      : []
-  );
-  if (rows.length === 0) return;
-  const org = sql`${input.organizationId}::uuid`;
-  const source = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as item(
-    id uuid, enrollment_id uuid, location_id uuid, starts_on date, price_plan_id uuid, amount bigint, currency text, key text
-  )`;
-  const recorded = sql`jsonb_build_object(
-    'assignmentId', item.id, 'pricePlanId', item.price_plan_id, 'startsOn', item.starts_on,
-    'unitAmountCents', item.amount, 'currency', item.currency
-  )`;
-  await tx.execute(sql`
-    insert into zaltyko.enrollment_price_assignments
-      (id, organization_id, location_id, enrollment_id, price_plan_id, unit_amount_cents, currency, starts_on)
-    select item.id, ${org}, item.location_id, item.enrollment_id, item.price_plan_id, item.amount, item.currency, item.starts_on
-    from ${source}
-  `);
-  // The plan in force today at her site; a class that starts later has none yet.
-  await tx.execute(sql`
-    update zaltyko.enrollments as enrollment
-    set price_plan_id = item.price_plan_id, updated_at = now()
-    from ${source}
-    join zaltyko.locations as location on location.organization_id = ${org} and location.id = item.location_id
-    where enrollment.organization_id = ${org}
-      and enrollment.id = item.enrollment_id
-      and item.starts_on <= (current_timestamp at time zone location.timezone)::date
-  `);
-  await tx.execute(sql`
-    insert into zaltyko.outbox_events
-      (organization_id, location_id, event_name, event_version, aggregate_type, aggregate_id, idempotency_key, payload, occurred_at)
-    select ${org}, item.location_id, 'enrollment.price_assigned', 1, 'enrollment', item.enrollment_id, item.key,
-           ${recorded} || jsonb_build_object('enrollmentId', item.enrollment_id), now()
-    from ${source}
-  `);
-  await tx.execute(sql`
-    insert into zaltyko.audit_log
-      (organization_id, location_id, actor_user_id, action, target_type, target_id, idempotency_key, after, metadata)
-    select ${org}, item.location_id, ${input.actor.userId}::uuid, 'enrollment.price_assigned', 'enrollment',
-           item.enrollment_id, item.key, ${recorded}, '{}'::jsonb
-    from ${source}
-  `);
-}
-
 export async function isGroupFeeAvailable(client: DatabaseClient = db): Promise<boolean> {
   const result = await client.execute(sql`
     select 1 from information_schema.columns
@@ -332,7 +256,7 @@ function assertEnabled(): void {
   }
 }
 
-async function loadGroupFee(
+export async function loadGroupFee(
   tx: TransactionClient,
   input: { organizationId: string; groupId: string; locationId: string }
 ): Promise<GroupFee | null> {
@@ -380,13 +304,17 @@ export async function getGroupFee(
 /**
  * Chooses the plan of a group, or none with `null`. Only the owner or an
  * administrator, as creating a plan. It changes the fee of nobody: only who
- * joins later and pays nothing yet takes it.
+ * joins later and pays nothing yet takes it. Pass `outerTx` to run it inside a
+ * caller-owned transaction.
  */
-export async function setGroupFee(command: z.input<typeof setSchema>): Promise<{ fee: GroupFee | null }> {
+export async function setGroupFee(
+  command: z.input<typeof setSchema>,
+  outerTx?: TransactionClient
+): Promise<{ fee: GroupFee | null }> {
   assertEnabled();
   const input = setSchema.parse(command);
   const { organizationId, groupId, pricePlanId, idempotencyKey, actor } = input;
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, organizationId, idempotencyKey);
     const prior = await findOutboxEvent(tx, { organizationId, eventName: EVENT, idempotencyKey });
     const group = await assertGroupAccess(tx, {
@@ -456,5 +384,6 @@ export async function setGroupFee(command: z.input<typeof setSchema>): Promise<{
       after: { pricePlanId },
     });
     return { fee };
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
