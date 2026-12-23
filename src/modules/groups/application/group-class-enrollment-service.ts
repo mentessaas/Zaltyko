@@ -47,7 +47,7 @@ import {
   lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 
-import { assignJoinFee, type ResolvedJoinFee, resolveJoinFees } from "./group-fee-service";
+import { assignImportedJoinFees, assignJoinFee, type ResolvedJoinFee, resolveJoinFees } from "./group-fee-service";
 import { addGroupMembership, assertGroupAccess, createAthleteForGroup } from "./group-membership-service";
 
 const MEMBERSHIP_EVENT = "group.membership_added";
@@ -698,11 +698,15 @@ export async function loadClassesOfGroups(
   return byGroup;
 }
 
+/** Group of an imported gymnast, with every class it enrolls into. */
+type ImportedGroup = { groupId: string; locationId: string; classes?: readonly LinkedClass[] };
+
 /**
  * Enrollments of an import, in bulk: up to 1,000 gymnasts would be thousands
  * of round trips one by one. It leaves exactly the rows
  * `createEnrollmentInTransaction` leaves for each one (compared in
- * tests/athlete-import-classes-pg.test.ts).
+ * tests/athlete-import-classes-pg.test.ts), and gives the group's fee as
+ * joining by hand does. Answers the fee of each gymnast enrolled.
  *
  * The caller holds the organization lock since before counting places, has
  * authorized the member and created these gymnasts and their membership in
@@ -714,16 +718,28 @@ export async function insertImportedGroupClassEnrollments(
     organizationId: string;
     actor: OperationalActor;
     commandKey: string;
-    enrollments: Array<{ id: string; athleteId: string; locationId: string; classTemplateId: string; startsOn: string }>;
+    enrollments: Array<{ id: string; athleteId: string; group: ImportedGroup; classTemplateId: string; startsOn: string }>;
   }
-): Promise<void> {
-  if (input.enrollments.length === 0) return;
+): Promise<JoinFee[]> {
+  if (input.enrollments.length === 0) return [];
   assertEnabled();
+  // Before enrolling: the classes created here are not classes she already had.
+  const fees: JoinFee[] = [];
+  for (const group of new Set(input.enrollments.map((item) => item.group))) {
+    const resolved = await resolveJoinFees(tx, {
+      organizationId: input.organizationId,
+      groupId: group.groupId,
+      locationId: group.locationId,
+      classes: group.classes ?? [],
+      joins: input.enrollments.filter((item) => item.group === group),
+    });
+    for (const { fee } of resolved.values()) fees.push(fee);
+  }
   const rows = JSON.stringify(
     input.enrollments.map((item) => ({
       id: item.id,
       athlete_id: item.athleteId,
-      location_id: item.locationId,
+      location_id: item.group.locationId,
       class_template_id: item.classTemplateId,
       starts_on: item.startsOn,
       key: derivedKey("group-class", input.commandKey, item.athleteId, item.classTemplateId),
@@ -765,4 +781,17 @@ export async function insertImportedGroupClassEnrollments(
            ), '{}'::jsonb
     from ${source}
   `);
+  const feeOf = new Map(fees.map((fee) => [fee.athleteId, fee]));
+  await assignImportedJoinFees(tx, {
+    organizationId: input.organizationId,
+    actor: input.actor,
+    enrollments: input.enrollments.map((item) => ({
+      enrollmentId: item.id,
+      locationId: item.group.locationId,
+      startsOn: item.startsOn,
+      fee: feeOf.get(item.athleteId),
+      idempotencyKey: derivedKey("group-fee", input.commandKey, item.athleteId, item.classTemplateId),
+    })),
+  });
+  return fees;
 }

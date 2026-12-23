@@ -51,4 +51,5 @@ would carry different amounts and stop it with `ATHLETE_TARIFF_CONFLICT`.
   answer carries the new one.
 - Archiving a plan still stops the invoices of everyone who has it, as before. She keeps the plan in her new classes, so
   joining does not add a second reason. No screen archives or reprices plans today.
-- Importing a list (`mentessaas/Zaltyko#449`) enrolls in bulk by its own path and gives no fee yet.
+- Importing a list enrolls in bulk by its own path, with the same rule: who is imported pays nothing yet, so she takes her
+  group's plan. The rows are the ones joining by hand leaves (compared in `tests/group-fee-pg.test.ts`).

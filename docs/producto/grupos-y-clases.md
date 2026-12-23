@@ -64,7 +64,8 @@ the same origin and an `Idempotency-Key`.
 
 `POST /memberships` and `POST /owner/athlete-intake/{athleteId}/assign` keep their contract and, with the flag on, add
 `enrollments` and `fee` to the response. The proposal and its confirmation answer `fees`, one per gymnast, so the screen can
-show the amount before saving. A coach reaches none of these routes.
+show the amount before saving. Importing a list gives the same fee and answers `fees` too (`importacion-excel.md`). A coach
+reaches none of these routes.
 
 The group's plan needs a column that is **not applied anywhere**
 (`docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql`). Until then `GET /fee` answers

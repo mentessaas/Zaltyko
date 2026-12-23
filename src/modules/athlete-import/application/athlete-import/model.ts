@@ -3,6 +3,7 @@
  * by athlete-import-service.ts.
  */
 import type { LinkedClass } from "@/modules/groups/application/group-class-enrollment-service";
+import type { JoinFee } from "@/modules/groups/domain/join-fee";
 
 import type {
   AthleteImportMapping,
@@ -67,6 +68,8 @@ export type AthleteImportResult = Readonly<{
     enrollmentIds?: string[];
   }>;
   skipped: ReadonlyArray<{ row: number; code: string; message: string }>;
+  /** Fee of each gymnast enrolled in classes, or why she has none (ADR-0033). */
+  fees?: readonly JoinFee[];
   replayed: boolean;
 }>;
 
