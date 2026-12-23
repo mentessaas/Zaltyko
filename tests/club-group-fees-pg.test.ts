@@ -35,7 +35,7 @@ describe.skipIf(!disposablePgEnabled)("what each group pays, on disposable Postg
   const scopeOf = (actor: Actor, locationId?: string, organizationId = academy.organizationId) =>
     resolveOwnerScope({ userId: actor.userId, organizationId, locationId });
   const read = async (actor = academy.owner, locationId?: string) =>
-    (await listGroupFees(await scopeOf(actor, locationId)))!.groups.map(({ look: _look, groupId: _id, locationId: _site, ...group }) => group);
+    (await listGroupFees(await scopeOf(actor, locationId)))!.groups.map(({ name, gymnasts, hasClasses, fee, needsReview }) => ({ name, gymnasts, hasClasses, fee, needsReview }));
 
   beforeAll(async () => {
     assertDisposablePostgres();
