@@ -58,8 +58,7 @@ Everyone starts in. Tap who is missing, save. Nothing is recorded before saving.
 - Correcting sends only what changed.
 - A mark the server refuses for good is never shown as saved: the screen names the gymnast and keeps what the coach chose.
 - The list of another day stays on screen after saving it: its id goes to the address, so the next read brings it again.
-- A club over its plan always takes its lists. Everything else waits until it is put right. The server side is
-  `mentessaas/Zaltyko#465`: without it, the server would refuse the save.
+- A club over its plan always takes its lists. Everything else waits until it is put right.
 
 ## After the list
 
@@ -92,6 +91,5 @@ on the home screen, and the email of the support. A test checks that every butto
 ## Before switching it on
 
 - Move to a new home: the notice for clubs outside Spain and Mexico, the product tips and the charts.
-- `mentessaas/Zaltyko#465` in production: the list of a club over its plan.
 - Search and the "+" button come with the gymnast list, where a result has a record to open.
 - A real director or coach has to take a list with it. Elvis chooses who.

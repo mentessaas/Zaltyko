@@ -14,11 +14,14 @@ export function OwnerOperationalReadOnlyNotice({
   organizationId,
   enabled = true,
   subscriptionLinks = true,
+  attendanceOpen = false,
 }: {
   organizationId: string;
   enabled?: boolean;
   /** False for coaches (P1 #8): they cannot open Plan, so no link to it. */
   subscriptionLinks?: boolean;
+  /** Taking the list never stops for the plan: says so where lists are taken. */
+  attendanceOpen?: boolean;
 }) {
   const policy = useOwnerPlanPolicy(organizationId, enabled);
   if (!subscriptionLinks) return <StaffReadOnlyNotice policy={policy} />;
@@ -77,8 +80,9 @@ export function OwnerOperationalReadOnlyNotice({
       className={WARNING_CLASS}
     >
       La academia está en solo lectura porque supera los límites del plan. Los
-      datos y el historial se conservan. Para volver a operar, archiva el
-      excedente o contrata un plan suficiente en{" "}
+      datos y el historial se conservan
+      {attendanceOpen ? " y puedes seguir pasando lista" : ""}. Para volver a
+      operar, archiva el excedente o contrata un plan suficiente en{" "}
       <Link
         className="font-bold underline underline-offset-2"
         href={`/owner/subscription?organizationId=${encodeURIComponent(organizationId)}#regularizar`}
@@ -102,8 +106,8 @@ function StaffReadOnlyNotice({
         role="status"
         className={CHECKING_CLASS}
       >
-        Comprobando si la academia puede registrar cambios. Podrás pasar lista
-        en cuanto termine la comprobación.
+        Comprobando si la academia puede registrar cambios. Mientras tanto,
+        puedes pasar lista.
       </p>
     );
   }
@@ -139,9 +143,9 @@ function StaffReadOnlyNotice({
       role="status"
       className={WARNING_CLASS}
     >
-      La academia está en solo lectura: puedes consultar las listas, pero no
-      pasar lista. Los datos se conservan. Avisa a la persona
-      responsable del club para que lo regularice.
+      Puedes pasar lista, pero no guardar otros cambios, porque la academia
+      supera los límites de su plan. Los datos se conservan. Avisa a la
+      persona responsable del club.
     </p>
   );
 }

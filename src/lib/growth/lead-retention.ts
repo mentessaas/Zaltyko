@@ -172,8 +172,14 @@ async function eraseBatch(): Promise<BatchResult> {
         delete from public.email_logs email_log
         using public.lead_interactions interaction
         where interaction.lead_id = any(${eligibleArray})
-          and email_log.idempotency_key =
-            'email:public-contact-lead:' || interaction.submission_id::text
+          and (
+            email_log.idempotency_key =
+              'email:public-contact-lead:' || interaction.submission_id::text
+            -- A rejected email gives its key back to be tried again; the
+            -- metadata still ties it to the request.
+            or email_log.metadata ->> 'dedupeKey' =
+              'public-contact-lead:' || interaction.submission_id::text
+          )
         returning email_log.id
       `);
       const trialOutcomes = await tx.execute(sql`

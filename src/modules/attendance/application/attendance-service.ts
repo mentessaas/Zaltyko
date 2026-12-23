@@ -12,7 +12,6 @@ import {
 import { decideMark, type SyncOutcome } from "@/lib/attendance/offline-sync";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
-import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 import {
   appendAuditEntry,
@@ -215,9 +214,8 @@ async function runRecordAttendance(
       return { attendance: prior, outcome: "duplicate" as const };
     }
 
-    // A replay only recovers an already committed record; enforce the plan's
-    // write gate only when this command would create or correct attendance.
-    await assertOrganizationOperationalWritable(tx, input.organizationId);
+    // No plan check on purpose (Elvis, 2026-12-23): a club over its plan's
+    // limits cannot add or change anything else, but it always takes its lists.
 
     if (session.status === "cancelled") {
       throw new OperationalError(
