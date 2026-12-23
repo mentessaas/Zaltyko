@@ -44,6 +44,11 @@
   font-family: inherit;
 }
 
+/* The base sheet gives every p 28px. Weak on purpose: a leading utility still wins. */
+:where(.club) p {
+  line-height: 1.5;
+}
+
 /* One focus ring, recoloured by the surface it sits on. Replaces the base ring. */
 .club :focus-visible {
   --tw-ring-color: transparent;
@@ -71,6 +76,25 @@
 
 .dark .club .club-leotard-edge {
   stroke: #ffffff4d;
+}
+
+/* The same edge for a surface painted with the group: the navy one is almost the night itself. */
+.dark .club .club-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #ffffff4d;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* A thin mark of the group: at night, in the light colour of its leotard. */
+.club-mark {
+  --mark: var(--group);
+}
+
+.dark .club .club-mark {
+  --mark: var(--group-light);
 }
 
 /* The place a missing gymnast leaves on the rack. */
