@@ -7,14 +7,6 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
-
-- New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.
-- New routes `/api/v1/owner/groups/{groupId}/classes` and `/class-enrollments` (proposal and confirmation for gymnasts already in the group). No screen changes.
-- Flag `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, off by default. **No SQL:** `zaltyko.class_template_groups` has been installed since 2026-10-25; the redesign plan assumed it was missing.
-- Product rules and known limits (fees, leaving a group): `docs/producto/grupos-y-clases.md`.
-- Tested on a disposable PostgreSQL 17.6: last place under simultaneous joins, replay, plan limit, sites, roles and isolation between academies (`tests/group-class-enrollment-pg.test.ts`).
-
 ## 2026-12-04 — Páginas de artística, rítmica, España, México y Excel (rama `feat/public-landings`)
 
 - Cinco páginas públicas nuevas con el lenguaje de la portada: `/gimnasia-artistica`, `/gimnasia-ritmica`, `/espana`, `/mexico` y `/pasar-de-excel`. Textos, hechos («Hoy» / «Todavía no») y preguntas en `src/app/(site)/landings/landing-copy.ts`, cada bloque con el código o la bandera que lo respalda.
@@ -54,6 +46,14 @@ source:
 - Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 104 pruebas dirigidas pasan (auditoría de textos públicos, estado de la historia, enlaces de demo, contratos de textos y de tema); axe (WCAG 2.0–2.2 A y AA) sin infracciones a 1440 px y a 375 px tras usar todas las piezas; sin desbordamiento horizontal ni peticiones que no sean GET.
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
 - Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
+
+## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
+
+- New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.
+- New routes `/api/v1/owner/groups/{groupId}/classes` and `/class-enrollments` (proposal and confirmation for gymnasts already in the group). No screen changes.
+- Flag `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, off by default. **No SQL:** `zaltyko.class_template_groups` has been installed since 2026-10-25; the redesign plan assumed it was missing.
+- Product rules and known limits (fees, leaving a group): `docs/producto/grupos-y-clases.md`.
+- Tested on a disposable PostgreSQL 17.6: last place under simultaneous joins, replay, plan limit, sites, roles and isolation between academies (`tests/group-class-enrollment-pg.test.ts`).
 
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
