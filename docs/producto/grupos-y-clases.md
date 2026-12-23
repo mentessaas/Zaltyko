@@ -45,9 +45,15 @@ the same origin and an `Idempotency-Key`.
 
 ## Known limits
 
-- **Fees.** These enrollments have no price. If the gymnast already pays for another class, her next monthly invoice
-  stays blocked (`PRICE_ASSIGNMENT_REQUIRED`) until the new enrollment has a fee. The proposal marks her with
-  `needsFee`. It never charges a wrong amount.
+- **Fees.** These enrollments have no price, and monthly invoicing asks every active enrollment of a family for one that
+  covers the whole month. So, when a family already pays:
+  - its next invoices wait, sisters included, until the new enrollment has a fee (`PRICE_ASSIGNMENT_REQUIRED`);
+  - the month she joins waits anyway, even with a fee, unless it was already issued: there is no part-month invoice
+    (`ENROLLMENT_PERIOD_INCOMPLETE`);
+  - a fee different from the one she has stops it too (`ATHLETE_TARIFF_CONFLICT`): one gymnast pays one plan.
+
+  It is the same as enrolling her by hand today, but it will happen more often. It never charges a wrong amount. The proposal
+  marks her with `needsFee`. Options for the fee: PR `mentessaas/Zaltyko#448`; Elvis decides.
 - **Leaving.** Pausing or ending the membership, or unlinking a class, does not end enrollments. That is still done
   in Enrollments.
 - **Other screens that read the link.** Once classes are linked, the calendar shows the group on each session and its

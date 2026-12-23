@@ -1,7 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
+import { getMonthlyInvoiceOptions } from "@/modules/billing/application/monthly-invoice-service";
+import { assignEnrollmentPrice } from "@/modules/enrollments/application/enrollment-price-service";
 import { loadOwnerSessionAttendanceRoster } from "@/modules/attendance/application/owner-session-attendance";
 import {
   addGroupMembershipWithClasses,
@@ -296,6 +300,87 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
     await expect(
       confirmGroupClassEnrollments({ ...base, enrollments: [pair(ana)], idempotencyKey: commandKey() })
     ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  });
+
+  it("what a new class does to the family's monthly invoice, with and without a fee", async () => {
+    const academy = await seedAcademy("fees");
+    const org = sql`${academy.organizationId}::uuid`;
+    const site = academy.locationIds[0]!;
+    const [first, second] = [await academy.classTemplate("Lunes"), await academy.classTemplate("Martes")];
+    const groupId = await academy.group("Refuerzo");
+    await academy.link(groupId, second);
+    const base = await academy.group("Base");
+    const [lucia, nora] = [await academy.athlete("Lucía"), await academy.athlete("Nora")];
+    await academy.existingMembership(base, lucia);
+
+    // A family with a payer and both sisters paying the same plan since September.
+    const [familyId, personId, guardianId] = [randomUUID(), randomUUID(), randomUUID()];
+    await db.execute(sql`insert into zaltyko.families (id, organization_id) values (${familyId}::uuid, ${org})`);
+    await db.execute(sql`insert into zaltyko.people (id, organization_id, given_name, family_name) values (${personId}::uuid, ${org}, 'Marta', 'Paga')`);
+    await db.execute(sql`insert into zaltyko.guardians (id, organization_id, person_id) values (${guardianId}::uuid, ${org}, ${personId}::uuid)`);
+    await db.execute(sql`insert into zaltyko.family_guardians (organization_id, family_id, guardian_id, relationship) values (${org}, ${familyId}::uuid, ${guardianId}::uuid, 'parent')`);
+    await db.execute(sql`insert into zaltyko.family_payers (organization_id, family_id, guardian_id, is_primary, starts_on) values (${org}, ${familyId}::uuid, ${guardianId}::uuid, true, '2026-09-01')`);
+    const plan = async (name: string, cents: number, classes: string[]) => {
+      const id = randomUUID();
+      await db.execute(sql`insert into zaltyko.price_plans (id, organization_id, name, amount_cents, currency, cadence) values (${id}::uuid, ${org}, ${name}, ${cents}, 'EUR', 'monthly')`);
+      for (const classId of classes) {
+        await db.execute(sql`insert into zaltyko.price_plan_class_template_coverage (organization_id, location_id, price_plan_id, class_template_id, starts_on) values (${org}, ${site}::uuid, ${id}::uuid, ${classId}::uuid, '2026-09-01')`);
+      }
+      return id;
+    };
+    const both = await plan("Mensual", 4500, [first, second]);
+    const dearer = await plan("Refuerzo", 6000, [second]);
+    const pay = (enrollmentId: string, pricePlanId: string, startsOn: string) =>
+      assignEnrollmentPrice({ organizationId: academy.organizationId, locationId: site, enrollmentId, pricePlanId, startsOn, actor: academy.owner, idempotencyKey: commandKey() });
+    for (const athleteId of [lucia, nora]) {
+      await db.execute(sql`insert into zaltyko.family_members (organization_id, family_id, athlete_id, relationship, starts_on) values (${org}, ${familyId}::uuid, ${athleteId}::uuid, 'parent', '2026-09-01')`);
+      const enrollment = await db.execute(sql`
+        insert into zaltyko.enrollments (organization_id, location_id, athlete_id, class_template_id, status, starts_on, source)
+        values (${org}, ${site}::uuid, ${athleteId}::uuid, ${first}::uuid, 'active', '2026-09-01', 'owner') returning id::text as id`);
+      await pay(String(enrollment.rows[0]!.id), both, "2026-09-01");
+    }
+
+    const month = academy.today.slice(0, 7);
+    const next = addDays(`${month}-28`, 7).slice(0, 7);
+    const quote = async (servicePeriod: string) => {
+      const options = await getMonthlyInvoiceOptions({ actor: academy.owner, organizationId: academy.organizationId, locationId: site, servicePeriod });
+      const family = options.families.find((item) => item.familyId === familyId)!;
+      return { canIssue: family.canIssue, total: family.totalAmountCents, reasons: [...family.blockingReasons].sort() };
+    };
+    const clean = { canIssue: true, total: 9000, reasons: [] };
+    expect([await quote(month), await quote(next)]).toEqual([clean, clean]);
+
+    // The proposal warns also when it is a sister who pays.
+    const unpaid = await academy.athlete("Pequeña");
+    await db.execute(sql`insert into zaltyko.family_members (organization_id, family_id, athlete_id, relationship, starts_on) values (${org}, ${familyId}::uuid, ${unpaid}::uuid, 'parent', '2026-09-01')`);
+    await academy.existingMembership(groupId, unpaid);
+    const proposal = await previewGroupClassEnrollments({ organizationId: academy.organizationId, groupId, actor: academy.owner });
+    expect(proposal.enrollments).toEqual([expect.objectContaining({ athleteId: unpaid, needsFee: true })]);
+
+    const { enrollments } = await addGroupMembershipWithClasses({
+      organizationId: academy.organizationId,
+      groupId,
+      athleteId: lucia,
+      startsOn: academy.today,
+      status: "active",
+      idempotencyKey: commandKey(),
+      actor: academy.owner,
+    });
+    const blocked = await quote(next);
+    expect(blocked.canIssue).toBe(false);
+    expect(blocked.reasons).toContain("PRICE_ASSIGNMENT_REQUIRED");
+    // Never a wrong amount: only the sister with no change keeps her line.
+    expect(blocked.total).toBe(4500);
+
+    // With the plan she already has, next month costs the same as before.
+    await pay(enrollments[0]!.enrollmentId, both, academy.today);
+    expect(await quote(next)).toEqual(clean);
+    // The month she joins stays blocked: there is no part-month invoice.
+    if (!academy.today.endsWith("-01")) expect((await quote(month)).reasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
+
+    // With the group's own dearer plan, the two plans collide.
+    await pay(enrollments[0]!.enrollmentId, dearer, `${next}-01`);
+    expect((await quote(next)).reasons).toContain("ATHLETE_TARIFF_CONFLICT");
   });
 
   it("refuses to enroll in a read-only academy over its plan limit", async () => {

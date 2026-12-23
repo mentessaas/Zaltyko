@@ -102,8 +102,9 @@ const proposedSchema = z.object({
   classTemplateId: guid,
   startsOn: civilDate,
   /**
-   * She already has a fee in another class. Her next monthly invoice waits
-   * until this new enrollment has one too.
+   * She or a sister already pays a fee. Monthly invoicing asks every active
+   * enrollment of the family for one, so the family's next invoice waits until
+   * this enrollment has it.
    */
   needsFee: z.boolean(),
 });
@@ -418,9 +419,20 @@ async function loadProposal(
            exists (
              select 1 from zaltyko.enrollments as priced
              where priced.organization_id = athlete.organization_id
-               and priced.athlete_id = athlete.id
                and priced.status in ('pending', 'trial', 'active', 'paused')
                and priced.price_plan_id is not null
+               and (
+                 priced.athlete_id = athlete.id
+                 or exists (
+                   select 1 from zaltyko.family_members as mine
+                   join zaltyko.family_members as sister
+                     on sister.organization_id = mine.organization_id and sister.family_id = mine.family_id
+                    and (sister.ends_on is null or sister.ends_on >= current_date)
+                   where mine.organization_id = athlete.organization_id and mine.athlete_id = athlete.id
+                     and (mine.ends_on is null or mine.ends_on >= current_date)
+                     and sister.athlete_id = priced.athlete_id
+                 )
+               )
            ) as "needsFee"
     from zaltyko.group_memberships as membership
     join zaltyko.athletes as athlete
