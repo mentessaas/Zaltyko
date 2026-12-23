@@ -64,7 +64,10 @@ describe("bootstrap owner canónico", () => {
   });
 
   it("mantiene el setup mínimo y sin datos personales de atletas", () => {
-    const form = read("src/components/owner-dashboard/OwnerSetupForm.tsx");
+    // The form and the hook that creates the club only once, which the redesign shares.
+    const form =
+      read("src/components/owner-dashboard/OwnerSetupForm.tsx") +
+      read("src/components/owner-dashboard/use-owner-bootstrap.ts");
 
     expect(form).toContain("Nombre de la academia");
     expect(form).toContain("Nombre de la primera sede");
