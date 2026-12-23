@@ -58,4 +58,8 @@ right there (two different fees, a cancelled invoice, a change of class).
   another device is the same request. Without an answer it waits and tries again for about a minute; then it stops, and tapping again goes on from there.
 - **Who waits does not hold back the rest.** `sortMonth` says what each one lacks and where it is put right. With several adults and none marked as the one
   who pays, it asks: it never chooses.
+- **Before anything is written:** a due date before today or more than two months away is refused (the server takes any); a month that is over starts
+  with nobody chosen, because it may have been collected outside; and who she leaves out stays out when she goes to put something right and comes back
+  (`localStorage`, only ids).
+- A refusal says the reason of the server. A gymnast at two sites is quoted at each one, as the server does: this screen does not join them.
 - Checked with an invented club: 22 families in 5.5 seconds, 22 invoices and the same total in the database.

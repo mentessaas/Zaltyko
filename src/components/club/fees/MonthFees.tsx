@@ -15,7 +15,7 @@ import { ClubButton } from "../controls";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 import { monthName } from "./amounts";
-import { monthAway, monthKey, usualDueDate, type HeldFamily, type Month, type ReadyFamily } from "./month";
+import { lastDueDate, monthAway, monthKey, usualDueDate, type HeldFamily, type Month, type ReadyFamily } from "./month";
 
 export interface MonthFeesProps {
   organizationId: string;
@@ -37,6 +37,31 @@ const ISSUE = "/api/v1/owner/billing/monthly-invoices/issue";
 const PAUSES = [2, 15, 45];
 const pause = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
+/** Who she leaves out stays out when she goes to put something right and comes back. Only ids, on this device. */
+const outKey = (organizationId: string, locationId: string, period: string) =>
+  `zaltyko:month-fees-out:${organizationId}:${locationId}:${period}`;
+function readOut(key: string): string[] | null {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : null;
+  } catch {
+    return null;
+  }
+}
+function keepOut(key: string, out: ReadonlySet<string>) {
+  try {
+    localStorage.setItem(key, JSON.stringify([...out]));
+  } catch {
+    // Without storage it lasts as long as the screen.
+  }
+}
+
+/** The day it is for her, if the screen has been open since yesterday. */
+const dayNow = (today: string) => {
+  const here = new Intl.DateTimeFormat("en-CA").format(new Date());
+  return here > today ? here : today;
+};
+
 function totalsOf(families: readonly ReadyFamily[]): string {
   const totals = new Map<string, number>();
   for (const { currency, cents } of families) totals.set(currency, (totals.get(currency) ?? 0) + cents);
@@ -50,12 +75,26 @@ export function MonthFees(props: MonthFeesProps) {
   const id = useId();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
-  const [out, setOut] = useState<ReadonlySet<string>>(new Set());
+  // A month that is over may have been collected outside: there she chooses who still owes it.
+  const past = period < today.slice(0, 7);
+  const everybody = month.ready.map(({ familyId }) => familyId);
+  const [out, setOut] = useState<ReadonlySet<string>>(() => new Set(past ? everybody : []));
+  /** Just prepared: they leave the list before the page comes back. */
+  const [made, setMade] = useState<ReadonlySet<string>>(new Set());
   const [dueDate, setDueDate] = useState(() => usualDueDate(period, today));
   const [progress, setProgress] = useState<{ at: number; of: number; waiting: boolean } | null>(null);
   const [error, setError] = useState("");
   const [said, setSaid] = useState("");
   const status = useRef<HTMLParagraphElement>(null);
+  const kept = outKey(organizationId, locationId, period);
+  useEffect(() => {
+    const before = readOut(kept);
+    if (before) setOut(new Set(before));
+  }, [kept]);
+  const leaveOut = (next: ReadonlySet<string>) => {
+    setOut(next);
+    keepOut(kept, next);
+  };
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -65,13 +104,17 @@ export function MonthFees(props: MonthFeesProps) {
   }, []);
 
   const name = monthName(`${period}-01`);
-  const chosen = month.ready.filter(({ familyId }) => !out.has(familyId));
+  const ready = month.ready.filter(({ familyId }) => !made.has(familyId));
+  const chosen = ready.filter(({ familyId }) => !out.has(familyId));
+  const warned = chosen.filter(({ notes }) => notes.length).length;
+  const last = lastDueDate(period, today);
+  const prepared = month.done.length + made.size > 0;
   const at = new URLSearchParams({ organizationId, locationId });
   const to = (change: { period?: string; site?: string }) =>
     `/owner/monthly-invoices?${new URLSearchParams({ organizationId, locationId: change.site ?? locationId, servicePeriod: change.period ?? period })}`;
 
-  /** One family. False when the server says no; it throws when there is no way to know. */
-  async function prepareOne(family: ReadyFamily): Promise<boolean> {
+  /** One family: null when it is done, or why the server says no. It throws when there is no way to know. */
+  async function prepareOne(family: ReadyFamily): Promise<string | null> {
     for (let tries = 0; ; tries += 1) {
       try {
         await clubRequest(ISSUE, {
@@ -87,11 +130,14 @@ export function MonthFees(props: MonthFeesProps) {
             quoteHash: family.hash,
           }),
         });
-        return true;
+        return null;
       } catch (cause) {
-        if (cause instanceof ClubRequestError && cause.answered) return false;
+        const said = cause instanceof ClubRequestError ? cause : null;
+        // Its own word for this, "cotización", says nothing to her.
+        if (said?.answered)
+          return /cotización/i.test(said.message) ? "Algo ha cambiado: repásala y vuelve a preparar." : said.message;
         const seconds = PAUSES[tries];
-        if (seconds === undefined || !alive.current) throw cause;
+        if (seconds === undefined || said?.signedOut || !alive.current) throw cause;
         setProgress((now) => now && { ...now, waiting: true });
         await pause(seconds);
         setProgress((now) => now && { ...now, waiting: false });
@@ -101,34 +147,44 @@ export function MonthFees(props: MonthFeesProps) {
 
   async function prepare() {
     if (progress || !chosen.length) return;
-    if (!dueDate) return setError("Elige hasta qué día se puede pagar.");
+    const from = dayNow(today);
+    if (!dueDate || dueDate < from || dueDate > last)
+      return setError(`Elige hasta qué día se puede pagar, entre hoy y el ${longDay(last)}.`);
     setError("");
     setSaid("");
-    const made: ReadyFamily[] = [];
-    const refused: ReadyFamily[] = [];
+    const done: ReadyFamily[] = [];
+    const refused = new Map<string, ReadyFamily[]>();
+    let count = 0;
     let stopped = "";
     for (const family of chosen) {
       if (!alive.current) return;
-      setProgress({ at: made.length + refused.length, of: chosen.length, waiting: false });
+      setProgress({ at: count++, of: chosen.length, waiting: false });
       try {
-        ((await prepareOne(family)) ? made : refused).push(family);
+        const why = await prepareOne(family);
+        if (why) refused.set(why, [...(refused.get(why) ?? []), family]);
+        else done.push(family);
       } catch (cause) {
-        stopped = `${errorText(cause)} Al volver a pulsar, sigue donde estaba: ninguna sale dos veces.`;
+        stopped = `Se ha parado en la de ${girlsOf(family)}. ${errorText(cause)} Al volver a pulsar, sigue donde estaba: ninguna sale dos veces.`;
         break;
       }
     }
     if (!alive.current) return;
     setProgress(null);
-    const problems = [
-      stopped,
-      refused.length
-        ? `${refused.length === 1 ? "No ha salido la" : "No han salido las"} de ${joinNames(refused.map(girlsOf))}: algo ha cambiado. Repásala${refused.length === 1 ? "" : "s"} y vuelve a preparar.`
-        : "",
-    ].filter(Boolean);
-    setError(problems.join(" "));
-    if (made.length) {
+    setMade((before) => new Set([...before, ...done.map(({ familyId }) => familyId)]));
+    setError(
+      [
+        stopped,
+        ...[...refused].map(
+          ([why, families]) =>
+            `${families.length === 1 ? "No ha salido la" : "No han salido las"} de ${joinNames(families.map(girlsOf))}. ${why}`
+        ),
+      ]
+        .filter(Boolean)
+        .join(" ")
+    );
+    if (done.length) {
       setSaid(
-        `${made.length} ${made.length === 1 ? "cuota preparada" : "cuotas preparadas"}: ${totalsOf(made)}, hasta el ${longDay(dueDate)}.`
+        `${done.length} ${done.length === 1 ? "cuota preparada" : "cuotas preparadas"}: ${totalsOf(done)}, hasta el ${longDay(dueDate)}.`
       );
       requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
     }
@@ -169,7 +225,7 @@ export function MonthFees(props: MonthFeesProps) {
         {said}
       </ClubNotice>
 
-      {month.ready.length ? (
+      {ready.length ? (
         <>
           <section aria-labelledby={`${id}-sum`} className="rounded-[24px] bg-club-fill p-5 lg:p-7">
             <h2 id={`${id}-sum`} className="text-[27px] font-bold lg:text-[34px]">
@@ -178,6 +234,7 @@ export function MonthFees(props: MonthFeesProps) {
             <p className="mt-1 max-w-[60ch] text-club-soft">
               {chosen.length === 1 ? "1 familia" : `${chosen.length} familias`}. Prepararlas no cobra a nadie: deja
               apuntado lo que debe cada una. Una vez preparada, la cuota del mes ya no cambia.
+              {warned ? ` ${warned === 1 ? "Una lleva" : `${warned} llevan`} un aviso: míralo abajo antes.` : ""}
             </p>
             {readOnly ? (
               <p className="mt-4 font-semibold">Con el plan actual puedes verlas, pero no prepararlas.</p>
@@ -189,6 +246,7 @@ export function MonthFees(props: MonthFeesProps) {
                     type="date"
                     value={dueDate}
                     min={today}
+                    max={last}
                     disabled={progress !== null}
                     onChange={(event) => setDueDate(event.target.value)}
                     className="min-h-12 rounded-[14px] border-0 bg-club-bg px-4 text-base font-normal"
@@ -201,27 +259,29 @@ export function MonthFees(props: MonthFeesProps) {
                 >
                   {progress
                     ? `Preparando ${progress.at + 1} de ${progress.of}…`
-                    : chosen.length === 1
-                      ? "Preparar 1 cuota"
-                      : `Preparar ${chosen.length} cuotas`}
+                    : !chosen.length
+                      ? "Preparar"
+                      : chosen.length === 1
+                        ? "Preparar 1 cuota"
+                        : `Preparar ${chosen.length} cuotas`}
                 </ClubButton>
               </div>
             )}
             {progress ? (
-              <>
-                <progress
-                  aria-label="Cuotas preparadas"
-                  value={progress.at}
-                  max={progress.of}
-                  className="mt-4 h-2 w-full accent-[var(--club-go)]"
-                />
-                <p role="status" className="mt-1 text-[15px] text-club-soft">
-                  {progress.waiting
-                    ? "Sin respuesta. Esperamos un momento y seguimos solos."
-                    : "No cierres esta pantalla."}
-                </p>
-              </>
+              <progress
+                aria-label="Cuotas preparadas"
+                value={progress.at}
+                max={progress.of}
+                className="mt-4 h-2 w-full accent-[var(--club-go)]"
+              />
             ) : null}
+            <p role="status" className="text-[15px] text-club-soft">
+              {!progress
+                ? ""
+                : progress.waiting
+                  ? "Esperamos un momento y seguimos solos."
+                  : "No cierres esta pantalla."}
+            </p>
             {error ? (
               <p role="alert" className="mt-4 font-semibold text-club-due">
                 {error}
@@ -229,23 +289,36 @@ export function MonthFees(props: MonthFeesProps) {
             ) : null}
           </section>
           <p className="mt-6 text-club-soft">
-            {readOnly ? "Lo que pagaría cada familia." : "Si alguna no paga este mes, tócala y se queda fuera."}
+            {readOnly
+              ? "Lo que pagaría cada familia."
+              : past
+                ? "Ese mes ya pasó. Toca a quien todavía te deba su cuota."
+                : "Si alguna no paga este mes, tócala y se queda fuera."}
           </p>
+          {past && !readOnly && !progress && ready.some(({ familyId }) => out.has(familyId)) ? (
+            <p>
+              <button
+                type="button"
+                onClick={() => leaveOut(new Set())}
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              >
+                Elegirlas todas
+              </button>
+            </p>
+          ) : null}
           <ul aria-label="Familias" className="mt-1">
-            {month.ready.map((family) => (
+            {ready.map((family) => (
               <FamilyRow
                 key={family.familyId}
                 family={family}
                 looks={looks}
                 out={out.has(family.familyId)}
                 locked={readOnly || progress !== null}
-                onToggle={() =>
-                  setOut((now) => {
-                    const next = new Set(now);
-                    if (!next.delete(family.familyId)) next.add(family.familyId);
-                    return next;
-                  })
-                }
+                onToggle={() => {
+                  const next = new Set(out);
+                  if (!next.delete(family.familyId)) next.add(family.familyId);
+                  leaveOut(next);
+                }}
               />
             ))}
           </ul>
@@ -253,19 +326,21 @@ export function MonthFees(props: MonthFeesProps) {
       ) : (
         <div className="rounded-[24px] bg-club-fill p-5 lg:p-7">
           <h2 className="text-[24px] font-bold">
-            {month.done.length
-              ? `Las cuotas de ${name} están preparadas`
-              : `Todavía no hay cuotas de ${name} que preparar`}
+            {!prepared
+              ? `Todavía no hay cuotas de ${name} que preparar`
+              : month.held.length
+                ? `Las demás cuotas de ${name} ya están preparadas`
+                : `Las cuotas de ${name} están preparadas`}
           </h2>
           <p className="mt-1.5 max-w-[60ch] text-club-soft">
-            {month.done.length
+            {prepared
               ? "En Cobros ves quién debe y apuntas quién ha pagado."
               : "Salen de lo que paga cada grupo y de quién está en sus clases."}
           </p>
           <p className="mt-4">
             <ClubButton asChild>
-              <Link href={`/owner/payments?${at}${!month.done.length && groupFees ? "&vista=cuotas" : ""}`}>
-                {month.done.length || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
+              <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
+                {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
               </Link>
             </ClubButton>
           </p>
@@ -278,8 +353,11 @@ export function MonthFees(props: MonthFeesProps) {
       )}
 
       <Held {...props} at={at} detail={`${to({})}&vista=detalle`} />
-      {month.done.length && month.ready.length ? (
-        <Names title={`Ya preparadas (${month.done.length})`} names={month.done} />
+      {month.done.length && ready.length ? (
+        <Names
+          title={`Ya preparadas: ${month.done.length} ${month.done.length === 1 ? "familia" : "familias"}`}
+          names={month.done}
+        />
       ) : null}
       {month.later.length ? (
         <Names
@@ -346,7 +424,7 @@ function FamilyRow({
             {girlsOf(family)}
           </b>
           <span className="block break-words text-[15px] text-club-soft">
-            {out ? "Este mes no se prepara" : `Paga ${payerName}`}
+            {out ? "No se prepara" : `Paga ${payerName}`}
           </span>
         </span>
         <b className={cn("shrink-0 font-club-display text-[21px] font-bold", out && "text-club-soft line-through")}>
@@ -362,20 +440,13 @@ function FamilyRow({
   );
 }
 
-const FIX: Record<HeldFamily["where"], string> = { fee: "Ponérsela", record: "Abrir su ficha", detail: "Revisarla" };
+const FIX: Record<HeldFamily["where"], string> = { fee: "Ponérsela", detail: "Arreglarlo" };
 
-function Held({
-  organizationId,
-  month,
-  groupFees,
-  at,
-  detail,
-}: MonthFeesProps & { at: URLSearchParams; detail: string }) {
+function Held({ month, groupFees, at, detail }: MonthFeesProps & { at: URLSearchParams; detail: string }) {
   const id = useId();
   if (!month.held.length) return null;
-  const hrefOf = ({ where, athleteId }: HeldFamily) => {
+  const hrefOf = ({ where }: HeldFamily) => {
     if (where === "fee" && groupFees) return `/owner/payments?${at}&vista=cuotas`;
-    if (where === "record" && athleteId) return `/owner/athletes?${new URLSearchParams({ organizationId, athleteId })}`;
     return detail;
   };
   // The fee of a group is put once for all of them: one line, however many they are.

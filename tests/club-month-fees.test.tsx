@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,9 +39,10 @@ const ok = () => Response.json({ ok: true, data: { invoiceId: "i" } }, { status:
 const no = () => Response.json({ detail: "La cotización cambió." }, { status: 409 });
 const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-01T10:00:00Z") });
   asked = [];
   answer = ok;
+  localStorage.clear();
   router.refresh.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body));
@@ -62,7 +63,7 @@ describe("the fees of a month", () => {
     render(<MonthFees {...props([family("Alma"), family("Noa", { totalAmountCents: 9000 })])} />);
     expect(plain(screen.getByRole("heading", { level: 2 }).textContent)).toBe("135 €");
     await user.dblClick(screen.getByRole("button", { name: "Preparar 2 cuotas" }));
-    expect(plain(await screen.findByText(/preparadas/).then((item) => item.textContent))).toBe("2 cuotas preparadas: 135 €, hasta el 5 de diciembre.");
+    expect(plain(await screen.findByText(/cuotas preparadas:/).then((item) => item.textContent))).toBe("2 cuotas preparadas: 135 €, hasta el 5 de diciembre.");
     expect(families()).toEqual(["f-Alma", "f-Noa"]);
     expect(asked[0]!.body).toEqual({ organizationId: "org", locationId: "norte", familyId: "f-Alma", familyPayerId: "p-Alma", servicePeriod: "2026-12", dueDate: "2026-12-05", quoteHash: "a".repeat(64) });
     expect(new Set(asked.map(({ key }) => key)).size).toBe(2);
@@ -74,11 +75,46 @@ describe("the fees of a month", () => {
     const noa = screen.getByRole("button", { name: /Noa/ });
     await user.click(noa);
     expect(noa.getAttribute("aria-pressed")).toBe("false");
-    expect(noa.textContent).toContain("Este mes no se prepara");
+    expect(noa.textContent).toContain("No se prepara");
     await user.click(screen.getByRole("button", { name: "Preparar 1 cuota" }));
     await screen.findByText(/1 cuota preparada/);
     expect(families()).toEqual(["f-Alma"]);
+    // She is off the list at once, before the page comes back.
+    expect(screen.queryByRole("button", { name: /Alma/ })).toBeNull();
     await user.click(noa);
+    expect(screen.getByRole("button", { name: "Preparar 1 cuota" })).toBeTruthy();
+  });
+
+  it("remembers who was left out when she goes to put something right and comes back", async () => {
+    const { unmount } = render(<MonthFees {...props([family("Alma"), family("Noa")])} />);
+    await user.click(screen.getByRole("button", { name: /Noa/ }));
+    unmount();
+    render(<MonthFees {...props([family("Alma"), family("Noa")])} />);
+    expect(screen.getByRole("button", { name: /Noa/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Preparar 1 cuota" })).toBeTruthy();
+    cleanup();
+    render(<MonthFees {...props([family("Alma"), family("Noa")], { period: "2027-01" })} />);
+    expect(screen.getByRole("button", { name: "Preparar 2 cuotas" })).toBeTruthy();
+  });
+
+  it("does not write down a debt that is late from the start, nor one for another year", async () => {
+    render(<MonthFees {...props([family("Alma")])} />);
+    for (const day of ["2026-11-30", "2036-12-05", ""]) {
+      fireEvent.change(screen.getByLabelText("Se puede pagar hasta el"), { target: { value: day } });
+      await user.click(screen.getByRole("button", { name: "Preparar 1 cuota" }));
+      expect(screen.getByRole("alert").textContent).toBe("Elige hasta qué día se puede pagar, entre hoy y el 28 de febrero.");
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it("chooses nobody in a month that is over", async () => {
+    render(<MonthFees {...props([family("Alma"), family("Noa")], { period: "2026-11" })} />);
+    expect(screen.getByText("Ese mes ya pasó. Toca a quien todavía te deba su cuota.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Preparar" }));
+    expect(asked).toEqual([]);
+    await user.click(screen.getByRole("button", { name: /Noa/ }));
+    expect(screen.getByRole("button", { name: "Preparar 1 cuota" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Elegirlas todas" }));
     expect(screen.getByRole("button", { name: "Preparar 2 cuotas" })).toBeTruthy();
   });
 
@@ -99,7 +135,7 @@ describe("the fees of a month", () => {
     render(<MonthFees {...props([family("Alma"), family("Noa"), family("Zoe")])} />);
     await user.click(screen.getByRole("button", { name: "Preparar 3 cuotas" }));
     await act(() => vi.advanceTimersByTimeAsync(70_000));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/No hay conexión.*sigue donde estaba: ninguna sale dos veces/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Se ha parado en la de Noa\. No hay conexión.*sigue donde estaba: ninguna sale dos veces/);
     expect(screen.getByText(/^1 cuota preparada/)).toBeTruthy();
     expect(families()).toEqual(["f-Alma", "f-Noa", "f-Noa", "f-Noa", "f-Noa"]);
   });
@@ -108,8 +144,27 @@ describe("the fees of a month", () => {
     answer = ({ familyId }) => (familyId === "f-Alma" ? no() : ok());
     render(<MonthFees {...props([family("Alma"), family("Noa")])} />);
     await user.click(screen.getByRole("button", { name: "Preparar 2 cuotas" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("No ha salido la de Alma: algo ha cambiado. Repásala y vuelve a preparar.");
+    expect((await screen.findByRole("alert")).textContent).toBe("No ha salido la de Alma. Algo ha cambiado: repásala y vuelve a preparar.");
     expect(families()).toEqual(["f-Alma", "f-Noa"]);
+  });
+
+  it("gives the reason of the server when it has another, and does not wait when her session is over", async () => {
+    answer = () => Response.json({ detail: "Noa ya tiene su cuota de este mes con otra familia." }, { status: 409 });
+    render(<MonthFees {...props([family("Noa")])} />);
+    await user.click(screen.getByRole("button", { name: "Preparar 1 cuota" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("No ha salido la de Noa. Noa ya tiene su cuota de este mes con otra familia.");
+    answer = () => Response.json({}, { status: 401 });
+    await user.click(screen.getByRole("button", { name: "Preparar 1 cuota" }));
+    expect((await screen.findByText(/Tu sesión ha caducado/)).textContent).toContain("Se ha parado en la de Noa.");
+    expect(asked).toHaveLength(2);
+  });
+
+  it("does not say the month is done while somebody waits", () => {
+    const done = family("Alma", { canIssue: false, existingInvoiceId: "i", blockingReasons: ["PERIOD_ALREADY_INVOICED"] });
+    const { rerender } = render(<MonthFees {...props([done, held("Zoe", ["FAMILY_PAYER_REQUIRED"], { payers: [] })])} />);
+    expect(screen.getByRole("heading", { name: "Las demás cuotas de diciembre ya están preparadas" })).toBeTruthy();
+    rerender(<MonthFees {...props([done])} />);
+    expect(screen.getByRole("heading", { name: "Las cuotas de diciembre están preparadas" })).toBeTruthy();
   });
 
   it("says before what a class that does not count yet and a change of class mean", () => {
@@ -126,7 +181,9 @@ describe("the fees of a month", () => {
     const section = within(screen.getByRole("region", { name: "A 3 les falta algo" }));
     expect(section.getByText("Falta la de Alma y Noa.")).toBeTruthy();
     expect(section.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/owner/payments?organizationId=org&locationId=norte&vista=cuotas", "/owner/athletes?organizationId=org&athleteId=a-Zoe",
+      "/owner/payments?organizationId=org&locationId=norte&vista=cuotas",
+      // Not her record: there it would start today, and the month needs it from day 1.
+      "/owner/monthly-invoices?organizationId=org&locationId=norte&servicePeriod=2026-12&vista=detalle",
     ]);
   });
 
@@ -154,7 +211,7 @@ describe("where each family goes", () => {
     expect(month.held.map(({ who, what, where }) => [who, what, where])).toEqual([
       ["Alma", "Hay que elegir quién paga", "detail"],
       ["Fani", "Su cuota de este mes está anulada", "detail"],
-      ["Sol", "Falta su familia", "record"],
+      ["Sol", "Falta su familia", "detail"],
     ]);
   });
 

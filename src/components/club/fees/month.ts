@@ -23,9 +23,12 @@ export interface HeldFamily {
   key: string;
   who: string;
   what: string;
-  /** Where it is put right: the fee of her group, her record, or the previous screen, family by family. */
-  where: "fee" | "record" | "detail";
-  athleteId: string | null;
+  /**
+   * Where it is put right: the fee of her group, or the previous screen, which
+   * starts what is missing on day 1 of the month. Her record starts it today,
+   * and the month would still be waiting.
+   */
+  where: "fee" | "detail";
 }
 
 export interface Month {
@@ -64,7 +67,14 @@ function holdOf(family: QuotedFamily): Hold | null {
   const changed = of((code) => code.startsWith("CLASS_CHANGE_"));
   if (has("INVOICE_VOIDED", "PERIOD_INVOICED_WITHOUT_SITE_VOIDED"))
     return { what: "Su cuota de este mes está anulada", where: "detail" };
-  if (changed.length) return { what: "Ha cambiado de clase: hay que ver qué le toca", where: "detail", of: changed };
+  if (changed.length)
+    return {
+      what: family.existingInvoiceId
+        ? "Su cuota ya salió, y no cuenta su clase nueva"
+        : "Ha cambiado de clase: hay que ver qué le toca",
+      where: "detail",
+      of: changed,
+    };
   if (family.existingInvoiceId) return null;
   if (has("PRICE_ASSIGNMENT_REQUIRED")) {
     const without = of((code) => code === "PRICE_ASSIGNMENT_REQUIRED");
@@ -78,7 +88,8 @@ function holdOf(family: QuotedFamily): Hold | null {
   if (has("ATHLETE_TARIFF_CONFLICT", "PRICE_ASSIGNMENT_AMBIGUOUS"))
     return { what: "Tiene dos cuotas distintas", where: "detail" };
   if (has("TARIFF_COVERAGE_INCOMPLETE")) return { what: "Su cuota no incluye todas sus clases", where: "detail" };
-  if (has("FAMILY_PAYER_REQUIRED")) return { what: "Falta decir quién paga", where: "record" };
+  if (has("FAMILY_PAYER_REQUIRED")) return { what: "Falta decir quién paga", where: "detail" };
+  if (has("PERIOD_INVOICED_WITHOUT_SITE")) return { what: "Ya tiene una cuota de este mes, sin sede", where: "detail" };
   // Several adults and none is the one who pays: it is not for us to choose.
   if (family.canIssue && !payerOf(family)) return { what: "Hay que elegir quién paga", where: "detail" };
   return { what: "Hay algo que revisar", where: "detail" };
@@ -133,13 +144,12 @@ export function sortMonth(quote: MonthQuote): Month {
         who: of.length ? joinNames(unique(of.map(({ athleteName }) => nameOf(athleteName)))) : who,
         what,
         where,
-        athleteId: (of[0] ?? family.enrollments[0])?.athleteId ?? null,
       });
     }
   }
   const alone = new Map(quote.unassignedEnrollments.map((item) => [item.athleteId, nameOf(item.athleteName)]));
   for (const [athleteId, who] of alone)
-    month.held.push({ key: athleteId, who, what: "Falta su familia", where: "record", athleteId });
+    month.held.push({ key: athleteId, who, what: "Falta su familia", where: "detail" });
   month.ready.sort((one, other) => (one.girls[0]?.name ?? "").localeCompare(other.girls[0]?.name ?? "", "es"));
   return month;
 }
@@ -157,6 +167,10 @@ export function usualDueDate(period: string, today: string): string {
   const [year, month, day] = today.split("-").map(Number) as [number, number, number];
   return new Date(Date.UTC(year, month - 1, day + 7)).toISOString().slice(0, 10);
 }
+
+/** The last day that can be chosen: two months after the later of that month and this one. A typed year is caught. */
+export const lastDueDate = (period: string, today: string) =>
+  `${monthAway(period > today.slice(0, 7) ? period : today.slice(0, 7), 2)}-28`;
 
 /** The same family, month, amount and date are always the same request: repeating it never makes two. */
 export const monthKey = (period: string, { familyId, payerId, hash }: ReadyFamily, dueDate: string) =>

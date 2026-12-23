@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { notFound } from "next/navigation";
 
 import { db } from "@/db";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
@@ -38,7 +39,7 @@ async function readLooks(organizationId: string): Promise<Record<string, Leotard
 export async function MonthFeesScreen({
   scope,
   userId,
-  locationId,
+  locationId: asked,
   period,
 }: {
   scope: OwnerScope;
@@ -47,6 +48,14 @@ export async function MonthFeesScreen({
   period: string;
 }) {
   const organizationId = scope.organization.id;
+  // A closed site has no months to prepare.
+  const open = await db.execute(sql`
+    select id::text from zaltyko.locations where organization_id = ${organizationId}::uuid and is_active = true
+  `);
+  const active = new Set((open.rows as Array<{ id: string }>).map(({ id }) => id));
+  const sites = scope.locations.filter(({ id }) => active.has(id));
+  const locationId = active.has(asked) ? asked : sites[0]?.id;
+  if (!locationId) notFound();
   const [quote, looks, groupFees] = await Promise.all([
     getMonthlyInvoiceOptions({
       organizationId,
@@ -57,6 +66,7 @@ export async function MonthFeesScreen({
     readLooks(organizationId),
     canSetGroupFees(),
   ]);
+  const month = sortMonth(quote);
   return (
     <ClubShell
       member={scope.member}
@@ -69,11 +79,15 @@ export async function MonthFeesScreen({
         key={`${locationId}:${period}`}
         organizationId={organizationId}
         locationId={locationId}
-        sites={scope.locations.length > 1 ? scope.locations.map(({ id, name }) => ({ id, name })) : []}
+        sites={sites.length > 1 ? sites.map(({ id, name }) => ({ id, name })) : []}
         period={period}
         today={todayIn(quote.timezone)}
-        month={sortMonth(quote)}
-        looks={looks}
+        month={month}
+        looks={Object.fromEntries(
+          month.ready.flatMap(({ girls }) =>
+            girls.flatMap(({ athleteId }) => (looks[athleteId] ? [[athleteId, looks[athleteId]]] : []))
+          )
+        )}
         groupFees={groupFees}
       />
     </ClubShell>
