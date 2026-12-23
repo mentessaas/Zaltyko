@@ -8,8 +8,17 @@ import { useHydrated } from "@/lib/auth/use-hydrated";
 
 import { ClubIcon } from "./ClubIcon";
 
+interface AccountMenuProps {
+  /** Whose session it is. */
+  email?: string | null;
+  /** A frame that has no day. */
+  alwaysNight?: boolean;
+  /** Signing out ends her sessions on every device. */
+  everywhere?: boolean;
+}
+
 /** Day or night, and leaving. The same for the club and for a family. */
-export function AccountMenu({ email }: { email?: string | null }) {
+export function AccountMenu({ email, alwaysNight = false, everywhere = false }: AccountMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const hydrated = useHydrated();
   const { resolvedTheme, setTheme } = useTheme();
@@ -47,10 +56,12 @@ export function AccountMenu({ email }: { email?: string | null }) {
       </summary>
       <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl bg-club-bg p-1.5 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2030]">
         {email ? <p className="break-words px-3.5 py-2 text-[15px] text-club-soft">{email}</p> : null}
-        <button type="button" disabled={!hydrated} onClick={() => setTheme(night ? "light" : "dark")} className={row}>
-          {night ? "Modo día" : "Modo noche"}
-        </button>
-        <OwnerSignOutButton className={row} />
+        {alwaysNight ? null : (
+          <button type="button" disabled={!hydrated} onClick={() => setTheme(night ? "light" : "dark")} className={row}>
+            {night ? "Modo día" : "Modo noche"}
+          </button>
+        )}
+        <OwnerSignOutButton className={row} everywhere={everywhere} />
       </div>
     </details>
   );

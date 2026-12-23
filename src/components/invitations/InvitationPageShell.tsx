@@ -1,7 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { ZaltykoLockup } from "@/components/brand/ZaltykoMark";
+import { EntryShell } from "@/components/club/entry/EntryShellLazy";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 
 interface InvitationPageShellProps {
   /** Nombra el bloque del tapiz (lo que la invitación abre); no es un antetítulo. */
@@ -31,7 +35,22 @@ export function InvitationPageShell({
   backHref = "/auth/login",
   backLabel = "Volver al acceso",
 }: InvitationPageShellProps) {
+  const newUi = useNewUi();
   const hasHighlights = highlights.length > 0;
+  if (newUi) {
+    return (
+      <EntryShell title={title} description={description} backHref={backHref} backLabel={backLabel}>
+        {form}
+        {hasHighlights ? (
+          <ul className="mt-8 grid gap-2 border-t border-club-line pt-5">
+            {highlights.map((highlight) => (
+              <li key={highlight}>{highlight}</li>
+            ))}
+          </ul>
+        ) : null}
+      </EntryShell>
+    );
+  }
 
   return (
     <div className="chalk-field min-h-screen text-mat-night [overflow-wrap:anywhere] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

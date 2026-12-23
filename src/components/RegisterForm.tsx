@@ -400,6 +400,7 @@ export function RegisterForm({
       description={ownerEntry
         ? "Primero crearás tu cuenta personal; después, configurarás tu academia."
         : "Crea tu acceso personal y elige cómo quieres usar Zaltyko."}
+      brief={ownerEntry ? "Primero, tu cuenta. Después, tu club." : undefined}
       footer={
         <>
           ¿Ya tienes cuenta?{" "}
