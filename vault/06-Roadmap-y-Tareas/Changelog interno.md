@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — La importación también pone la cuota del grupo (rama `feat/phase1-import-fee`, sin fusionar)
+
+- Con `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado), quien se importa en un grupo con clases recibe la cuota de ese grupo, igual que al apuntarla a mano (ADR-0033). Sin cuota de grupo, o si no cubre alguna clase, se importa sin cuota y la respuesta dice por qué.
+- Sin SQL nuevo: usa la columna de `20261223130000_group_monthly_fee_candidate.sql`. Mientras no exista, todo sigue como antes.
+- Pendiente: ninguna pantalla enseña todavía la cuota puesta (`fees` en la respuesta), y la vista previa no la anuncia.
+
 ## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
 
 - Se borran `src/app/api/mcp`, `src/lib/mcp` y `docs/MCP_SETUP.md`. Las herramientas recibían un `academyId` cualquiera y no comprobaban de quién era: con una cuenta cualquiera habrían dado gimnastas (nombre y nacimiento), cobros y correos de otra academia del modelo antiguo.

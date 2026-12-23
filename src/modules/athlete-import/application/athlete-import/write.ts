@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import type { TransactionClient } from "@/lib/db-transactions";
 import { insertImportedGroupClassEnrollments } from "@/modules/groups/application/group-class-enrollment-service";
+import { joinFeeSchema } from "@/modules/groups/domain/join-fee";
 import { appendAuditEntry, appendOutboxEvent } from "@/modules/shared/infrastructure/transactional-records";
 
 import type { Relationship } from "../../domain/athlete-import-rows";
@@ -39,6 +40,7 @@ export const importResultPayloadSchema = z
         .strict()
     ),
     skipped: z.array(z.object({ row: z.number().int().min(1), code: z.string(), message: z.string() }).strict()),
+    fees: z.array(joinFeeSchema).optional(),
   })
   .strict();
 
@@ -51,7 +53,7 @@ function firstError(preview: AthleteImportPreviewRow): { code: string; message: 
  * Inserts families, tutors, contacts, athletes, family links and group
  * memberships for every planned row, then the outbox event and the audit
  * entry. Only identifiers, row numbers and codes leave the tables: no name or
- * contact goes to the event or the audit.
+ * contact goes to the event or the audit. The event also keeps the fee given.
  *
  * @internal Uso exclusivo de athlete-import/*; la API pública está en
  * athlete-import-service.ts.
@@ -147,7 +149,7 @@ export async function writeImport(
     }
     const enrollmentIds = plan.classes.map(({ classTemplateId, startsOn: classStartsOn }) => {
       const id = randomUUID();
-      enrollments.push({ id, athleteId, locationId: plan.group!.locationId, classTemplateId, startsOn: classStartsOn });
+      enrollments.push({ id, athleteId, group: plan.group!, classTemplateId, startsOn: classStartsOn });
       return id;
     });
     created.push({
@@ -229,7 +231,7 @@ export async function writeImport(
     `);
   }
 
-  await insertImportedGroupClassEnrollments(tx, {
+  const fees = await insertImportedGroupClassEnrollments(tx, {
     organizationId: org,
     actor: input.actor,
     commandKey: input.idempotencyKey,
@@ -253,6 +255,7 @@ export async function writeImport(
       actorMemberId: input.actor.memberId,
       created,
       skipped,
+      ...(fees.length > 0 ? { fees } : {}),
     },
   });
   await appendAuditEntry(tx, {
@@ -274,5 +277,5 @@ export async function writeImport(
       legalBasisConfirmed: true,
     },
   });
-  return { batchId, created, skipped, replayed: false };
+  return { batchId, created, skipped, ...(fees.length > 0 ? { fees } : {}), replayed: false };
 }
