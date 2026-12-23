@@ -44,3 +44,18 @@ column `groups.monthly_price_plan_id`. Otherwise there is no link and the addres
 - Undoing a payment.
 - Money returned by the automatic collection still counts as collected, as in the rest of the panel. That collection is off in production.
 - A fee being collected automatically cannot be paid here; `?vista=detalle` pays the others.
+
+## The fees of the month, all at once
+
+`/owner/monthly-invoices` (`MonthFees.tsx`, `month.ts`). It replaces a form per family; `?vista=detalle` keeps that form for what still has to be put
+right there (two different fees, a cancelled invoice, a change of class).
+
+- **One tap prepares them all.** Everybody is in and she taps who does not pay this month, as in the list. The date starts at the 5th of the month or,
+  when it has gone by, a week from today.
+- **Nothing new in the server.** The month is read with `getMonthlyInvoiceOptions` and each family goes in its own request to
+  `monthly-invoices/issue`, one after another: that is the route that locks, checks the amount against what she saw and refuses a second invoice.
+- **The key of each request comes from what it asks** (month, family, payer, date and quote hash), so repeating it after a lost answer, a reload or on
+  another device is the same request. Without an answer it waits and tries again for about a minute; then it stops, and tapping again goes on from there.
+- **Who waits does not hold back the rest.** `sortMonth` says what each one lacks and where it is put right. With several adults and none marked as the one
+  who pays, it asks: it never chooses.
+- Checked with an invented club: 22 families in 5.5 seconds, 22 invoices and the same total in the database.

@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Preparar las cuotas del mes de una vez (rama `feat/phase3-month-fees`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
+- «Cuotas del mes» deja de ser un formulario por familia: salen todas, se toca a quien no paga este mes y un botón las prepara. A quien le falta algo se le dice qué y dónde se arregla, sin frenar a las demás.
+- Cada familia es una petición con clave propia que sale de lo que pide: repetirla nunca hace dos cuotas.
+- El formulario anterior queda en `?vista=detalle`. Detalle en `docs/producto/cobros.md`.
+
 ## 2026-12-23 — Web pública del rediseño (rama `feat/phase5-web`, sin fusionar)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), el mismo interruptor que el panel. Sin SQL.

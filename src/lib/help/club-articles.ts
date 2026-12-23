@@ -96,8 +96,8 @@ const GUIDES: Record<string, Partial<Pick<HelpArticle, "title" | "summary">> & P
     title: "Apuntar un pago",
     summary: "Zaltyko no cobra a las familias: apuntas tú lo que recibes.",
     steps: [
-      "En Cobros, busca a la familia en «Deben».",
-      "Pulsa «Ya ha pagado».",
+      "En Cobros, abre «Cuotas del mes» y prepara las de todas las familias.",
+      "Cuando alguien pague, busca a su familia en «Deben» y pulsa «Ya ha pagado».",
       "Di cuánto y cómo ha pagado, y guarda.",
       "Cuando no debe nada, pasa a «Pagadas».",
     ],

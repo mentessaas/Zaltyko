@@ -3,8 +3,10 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
+import { MonthFeesScreen } from "@/components/club/fees/MonthFeesScreen";
 import { OwnerMonthlyInvoicesManager } from "@/components/owner-dashboard/OwnerMonthlyInvoicesManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { createClient } from "@/lib/supabase/server";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -122,6 +124,18 @@ export default async function OwnerMonthlyInvoicesPage({
           antes de continuar.
         </p>
       </OwnerWorkspacePageShell>
+    );
+  }
+  // Redesign: every family of the month at once. `vista=detalle` keeps the
+  // previous screen, family by family, for what still has to be put right there.
+  if (isNewUiEnabled() && raw.vista !== "detalle") {
+    return (
+      <MonthFeesScreen
+        scope={scope}
+        userId={user.id}
+        locationId={selectedLocationId}
+        period={initialServicePeriod}
+      />
     );
   }
   return (

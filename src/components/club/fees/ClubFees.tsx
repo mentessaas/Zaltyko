@@ -403,6 +403,14 @@ export function ClubFees(props: ClubFeesProps) {
       ) : null}
 
       <p className="mt-6 flex flex-wrap gap-x-6">
+        {billed.length ? (
+          <Link
+            href={`/owner/monthly-invoices?${invoices}`}
+            className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+          >
+            Preparar más cuotas
+          </Link>
+        ) : null}
         {props.groupFees ? (
           <Link
             href={`/owner/payments?${invoices}&vista=cuotas`}
