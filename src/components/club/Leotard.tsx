@@ -36,7 +36,8 @@ export function Leotard({ look, name, empty = false, className }: LeotardProps) 
       <clipPath id={clip}>
         <path d={outline} />
       </clipPath>
-      <path d={outline} fill={look.color.base} />
+      {/* At night a dark leotard would melt into the background. */}
+      <path d={outline} fill={look.color.base} strokeWidth={2} className="club-leotard-edge" />
       <path d={look.cut.path} fill={look.color.light} clipPath={`url(#${clip})`} />
       {name ? (
         <text

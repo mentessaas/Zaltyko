@@ -11,7 +11,7 @@ import { useHydrated } from "@/lib/auth/use-hydrated";
  * así que el error de cierre usa la tinta de señal clara (≈5,2:1 sobre
  * `mat-deep`) en lugar de la tinta oscura, que sobre azul no llega a AA.
  */
-export function OwnerSignOutButton({ surface = "light" }: { surface?: "light" | "mat" } = {}) {
+export function OwnerSignOutButton({ surface = "light", className }: { surface?: "light" | "mat"; className?: string } = {}) {
   const router = useRouter();
   const hydrated = useHydrated();
   const pending = useRef(false);
@@ -50,7 +50,7 @@ export function OwnerSignOutButton({ surface = "light" }: { surface?: "light" | 
         onClick={signOut}
         disabled={!hydrated || busy}
         aria-busy={busy}
-        className="touch-target inline-flex items-center justify-center rounded-md border border-ramp-300 bg-white px-3 text-xs font-semibold text-z-ink transition-colors hover:border-z-brand-500 hover:text-z-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-z-brand-500 disabled:cursor-wait disabled:opacity-60"
+        className={className ?? "touch-target inline-flex items-center justify-center rounded-md border border-ramp-300 bg-white px-3 text-xs font-semibold text-z-ink transition-colors hover:border-z-brand-500 hover:text-z-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-z-brand-500 disabled:cursor-wait disabled:opacity-60"}
       >
         {busy ? "Cerrando sesión…" : "Cerrar sesión"}
       </button>

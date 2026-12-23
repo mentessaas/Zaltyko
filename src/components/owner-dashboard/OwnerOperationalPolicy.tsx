@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { beginOwnerPlanUsageRead, markOwnerPlanUsageUnavailable, publishOwnerPlanUsage, useOwnerPlanPolicy } from "./owner-plan-usage-store";
 
-/** Only the minimal operational policy is shared with site-scoped staff. */
-export function OwnerOperationalPolicy({ organizationId, locationId }: { organizationId: string; locationId?: string | null }) {
+/** Reads the policy, keeps it fresh and returns it with a way to ask again. */
+export function useOwnerOperationalPolicy(organizationId: string, locationId?: string | null) {
   const [refresh, setRefresh] = useState(0);
   const lastForeground = useRef<number | null>(null);
   // A read caused by focusing the window keeps the confirmed policy visible.
@@ -55,7 +55,13 @@ export function OwnerOperationalPolicy({ organizationId, locationId }: { organiz
       document.removeEventListener("visibilitychange", foreground);
     };
   }, []);
-  if (policy.status === "error") return <div className="px-5 py-2 text-sm"><p role="status">No se ha podido comprobar el estado operativo del plan.</p><button type="button" className="min-h-11 px-4 font-semibold underline" onClick={() => setRefresh(value => value + 1)}>Volver a consultar el uso</button></div>;
+  return { policy, retry: () => setRefresh(value => value + 1) };
+}
+
+/** Only the minimal operational policy is shared with site-scoped staff. */
+export function OwnerOperationalPolicy({ organizationId, locationId }: { organizationId: string; locationId?: string | null }) {
+  const { policy, retry } = useOwnerOperationalPolicy(organizationId, locationId);
+  if (policy.status === "error") return <div className="px-5 py-2 text-sm"><p role="status">No se ha podido comprobar el estado operativo del plan.</p><button type="button" className="min-h-11 px-4 font-semibold underline" onClick={retry}>Volver a consultar el uso</button></div>;
   if (policy.status !== "ready" || !policy.readOnly) return null;
   return <aside role="status" className="border-b border-ochre-line bg-ochre-wash px-5 py-4 text-sm text-ochre-ink"><strong>Academia en solo lectura.</strong> Los datos se conservan. La dirección de la academia debe regularizar la capacidad del plan.</aside>;
 }

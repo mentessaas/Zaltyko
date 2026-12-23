@@ -4,9 +4,11 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
+import { ClubTodayScreen } from "@/components/club/today/ClubTodayScreen";
 import { TodaySnapshotSaver } from "@/components/attendance/TodaySnapshotSaver";
 import { OwnerAttendanceManager } from "@/components/owner-dashboard/OwnerAttendanceManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { createClient } from "@/lib/supabase/server";
 import { getOwnerAttendanceSessionOptions } from "@/modules/attendance/application/owner-attendance-sessions";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -70,6 +72,32 @@ export default async function OwnerAttendancePage({
     sessionId: typeof raw.sessionId === "string" ? raw.sessionId : undefined,
   });
   if (!query.success) notFound();
+
+  // Redesign: Hoy is also where the list is taken. `vista=detalle` keeps the
+  // notes, levels and plan of a class until their new screens exist.
+  if (isNewUiEnabled() && raw.vista !== "detalle") {
+    let newUiScope: Awaited<ReturnType<typeof resolveOwnerScope>>;
+    try {
+      newUiScope = await resolveOwnerScope({
+        userId: user.id,
+        organizationId: query.data.organizationId,
+        locationId: query.data.locationId,
+        surface: "coach_operations",
+      });
+    } catch (error) {
+      if (coachWithoutLocationsOrganizationId(error)) return <CoachWithoutLocations />;
+      if (error instanceof OperationalError) {
+        if (error.code === "FORBIDDEN" && !query.data.organizationId) redirect("/owner/setup");
+        if (error.code === "FORBIDDEN" || error.code === "LOCATION_SCOPE_DENIED") notFound();
+      }
+      throw error;
+    }
+    await recordStaffVisit({ organizationId: newUiScope.organization.id, role: newUiScope.member.role });
+    return <ClubTodayScreen scope={newUiScope} sessionId={query.data.sessionId} />;
+  }
+
+  // From here on with the redesign: only one class, opened from Hoy.
+  const fromToday = isNewUiEnabled();
 
   let data: Awaited<ReturnType<typeof getOwnerAttendanceSessionOptions>>;
   try {
@@ -178,7 +206,7 @@ export default async function OwnerAttendancePage({
       organizationName={scope.organization.name}
       locationId={scope.selectedLocationId}
     >
-      {coachMode ? (
+      {coachMode && !fromToday ? (
         <div className="mx-auto w-full max-w-6xl px-5 pt-7 sm:pt-9 lg:px-10">
           <div className="mx-auto grid max-w-4xl gap-4">
             {scope.locations.length > 1 ? (
@@ -236,8 +264,9 @@ export default async function OwnerAttendancePage({
         coachAssignmentAvailable={coachAssignmentAvailable}
         sessionPlansAvailable={sessionPlansAvailable}
         skillLevelsAvailable={skillLevelsAvailable}
+        backToToday={fromToday}
         insight={
-          attendanceWeeks ? (
+          attendanceWeeks && !fromToday ? (
             <OwnerAttendanceWeeksPanel chart={attendanceWeeks} links={{}} headingLevel="h2" />
           ) : null
         }
