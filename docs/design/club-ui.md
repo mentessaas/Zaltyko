@@ -49,7 +49,9 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | `GroupPanel` | The class being worked on |
 | `RollCall` | Attendance. Everyone starts in, tap who is missing. It records nothing until save. Notices and the last reasons live in the save bar: above it, a phone hides them |
 | `AttendanceDots` | The last classes of one gymnast |
-| `ClassBlock` | A class on the day or on the week |
+| `ClassBlock` | A class on the day or on the week (`wrap`: the whole name on narrow blocks) |
+| `ClubNotice` | What was just saved, above the menu. It never moves the page |
+| `club-edge`, `club-mark` | A surface or a thin mark of a group that must be seen at night too |
 | `GroupChip` | Filtering a list by group |
 | `Segmented` | A choice between two to four short words |
 | `LeotardPicker` | Dressing a group, in Club and in setup |

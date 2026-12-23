@@ -4,7 +4,7 @@ import { ClubIcon } from "../ClubIcon";
 import { Leotard } from "../Leotard";
 
 interface GroupPickerProps {
-  groups: AthleteList["groups"];
+  groups: ReadonlyArray<Pick<AthleteList["groups"][number], "groupId" | "name" | "look">>;
   value: string | null;
   onChange: (groupId: string) => void;
   /** Says what the choice is for; read aloud. */

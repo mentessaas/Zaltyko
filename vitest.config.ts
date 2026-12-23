@@ -86,6 +86,7 @@ export default defineConfig({
                   "tests/group-class-enrollment-pg.test.ts",
                   "tests/club-day-pg.test.ts",
                   "tests/club-gymnasts-screen-pg.test.ts",
+                  "tests/club-week-pg.test.ts",
                 ]),
             ...(!runSandboxReadonlyPostgresSuites
               ? [

@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Horario del rediseño (rama `feat/phase3-schedule`, sin fusionar)
+
+- Tercera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL.
+- `/owner/calendar` pasa a ser la semana con el maillot de cada grupo (`src/components/club/schedule/`). Se crea una clase para un grupo, con sus días, su entrenadora y sus gimnastas.
+- `POST /classes` admite `groupId`: la clase nace unida a su grupo en la misma transacción.
+- Ruta nueva `PUT /classes/{id}/slot`: cambia de día u hora, o quita, un día de la semana de una clase desde ahora. Antes no se podía cambiar el horario de una clase. No toca inscripciones ni cuotas.
+- Arreglo anterior al rediseño: cancelar o cambiar un día contestaba error si fallaba el envío del correo, aunque el cambio ya estaba guardado (`family-notices.ts`).
+- Pendiente: cerrar una clase entera, que cambia las cuotas. Detalle en `docs/producto/horario.md`.
+
 ## 2026-12-23 — Gimnastas, ficha, buscador y «+» del rediseño (rama `feat/phase3-gymnasts`, sin fusionar)
 
 - Segunda entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL. Va encima de la PR de Hoy y Pasar lista.

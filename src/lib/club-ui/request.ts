@@ -1,8 +1,19 @@
 /** Calls to our own API from the club screens: the data, or a sentence to show. */
-export class ClubRequestError extends Error {}
+export class ClubRequestError extends Error {
+  constructor(
+    message: string,
+    /** The server said no, and why. Otherwise it may have done it and the answer was lost. */
+    readonly answered = false
+  ) {
+    super(message);
+  }
+}
 
 const NO_SIGNAL = "No hay conexión. Vuelve a intentarlo cuando la recuperes.";
 const FAILED = "No se ha podido completar. Vuelve a intentarlo.";
+
+/** Asking to sign in again, to wait or to repeat says nothing about an earlier attempt. */
+const isRefusal = (status: number) => status >= 400 && status < 500 && ![401, 408, 429].includes(status);
 
 export async function clubRequest<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -13,10 +24,12 @@ export async function clubRequest<T>(url: string, init?: RequestInit): Promise<T
     throw new ClubRequestError(NO_SIGNAL);
   }
   const payload: unknown = await response.json().catch(() => null);
-  const body = (payload && typeof payload === "object" ? payload : {}) as { data?: T; detail?: unknown };
+  const body = (payload && typeof payload === "object" ? payload : {}) as { data?: T; detail?: unknown; message?: unknown };
+  // Problem details, or the older shape of the family routes.
+  const reason = body.detail ?? body.message;
   if (response.ok && body.data !== undefined) return body.data;
   if (response.status === 401) throw new ClubRequestError("Tu sesión ha caducado. Vuelve a entrar.");
-  throw new ClubRequestError(response.status < 500 && typeof body.detail === "string" ? body.detail : FAILED);
+  throw new ClubRequestError(response.status < 500 && typeof reason === "string" ? reason : FAILED, isRefusal(response.status));
 }
 
 export const errorText = (cause: unknown) => (cause instanceof ClubRequestError ? cause.message : FAILED);
