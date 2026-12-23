@@ -40,14 +40,15 @@ function session({ refreshToken = "first", expiresAt = seconds(3600), role = "ow
 
 const encode = (value: object) => `base64-${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
 const decode = (value: string) => JSON.parse(Buffer.from(value.slice("base64-".length), "base64url").toString("utf8"));
-const visit = (path: string, value?: object, headers: Record<string, string> = { "sec-fetch-dest": "document" }) =>
+const openingAScreen = { accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" };
+/** What Next asks for in the background: moving to another screen, or getting one ready. */
+const inBackground = { accept: "*/*" };
+const visit = (path: string, value?: object, headers: Record<string, string> = openingAScreen) =>
   middleware(
     new NextRequest(`https://zaltyko.test${path}`, {
       headers: { ...headers, ...(value ? { cookie: `theme=dark; ${COOKIE}=${encode(value)}` } : {}) },
     })
   );
-/** What Next asks for in the background: moving to another screen, or getting one ready. */
-const inBackground = { "sec-fetch-dest": "empty" };
 const refusal = (status: number, code: string) => async () => Response.json({ code: status, error_code: code, msg: code }, { status });
 /** What the page behind the middleware receives. */
 const forwardedCookies = (response: Response) => response.headers.get("x-middleware-request-cookie") ?? "";
@@ -84,7 +85,7 @@ describe("the server keeps the session of the private pages", () => {
     const pieces = value.match(/.{1,3180}/g)!;
     expect(pieces.length).toBeGreaterThan(1);
     const cookie = pieces.map((piece, index) => `${COOKIE}.${index}=${piece}`).join("; ");
-    const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { cookie } }));
+    const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { ...openingAScreen, cookie } }));
     expect(pieces.map((_, index) => response.cookies.get(`${COOKIE}.${index}`))).toEqual(
       pieces.map((piece) => expect.objectContaining({ value: piece, maxAge: FOUR_HUNDRED_DAYS }))
     );
@@ -101,8 +102,12 @@ describe("the server keeps the session of the private pages", () => {
     expect(forwardedCookies(response)).toContain("theme=dark");
   });
 
-  it("forgets a session Supabase no longer accepts", async () => {
-    tokenEndpoint.mockImplementation(refusal(400, "refresh_token_already_used"));
+  it.each<[number, string]>([
+    [400, "refresh_token_already_used"],
+    [400, "refresh_token_not_found"],
+    [403, "session_not_found"],
+  ])("forgets a session Supabase no longer accepts: %i %s", async (status, code) => {
+    tokenEndpoint.mockImplementation(refusal(status, code));
     const response = await visit("/familia", session({ expiresAt: seconds(-30) }));
     expect(response.cookies.get(COOKIE)).toMatchObject({ value: "", maxAge: 0 });
     expect(forwardedCookies(response)).not.toContain(COOKIE);
@@ -150,22 +155,23 @@ describe("the server keeps the session of the private pages", () => {
     expect((await visit("/familia", current, inBackground)).cookies.get(COOKIE)?.value).toBe(encode(current));
   });
 
-  it("saves it for a browser that does not say what it asks for", async () => {
+  it("saves it on a screen opened through the service worker, which asks for it as a plain fetch", async () => {
     const current = session({ expiresAt: seconds(1800) });
-    expect((await visit("/familia", current, {})).cookies.get(COOKIE)?.value).toBe(encode(current));
+    const response = await visit("/familia", current, { ...openingAScreen, "sec-fetch-dest": "empty", "sec-fetch-mode": "same-origin" });
+    expect(response.cookies.get(COOKIE)?.value).toBe(encode(current));
   });
 
   it("leaves alone the leftover of another Supabase project", async () => {
     const other = "sb-another-auth-token";
     const response = await middleware(
-      new NextRequest("https://zaltyko.test/familia", { headers: { cookie: `${other}=${encode(session())}; ${COOKIE}=${encode(session())}` } })
+      new NextRequest("https://zaltyko.test/familia", { headers: { ...openingAScreen, cookie: `${other}=${encode(session())}; ${COOKIE}=${encode(session())}` } })
     );
     expect(response.cookies.get(COOKIE)).toBeDefined();
     expect(response.cookies.get(other)).toBeUndefined();
   });
 
   it("does not save a cookie it cannot read", async () => {
-    const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { cookie: `${COOKIE}=base64-not-a-session` } }));
+    const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { ...openingAScreen, cookie: `${COOKIE}=base64-not-a-session` } }));
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(response.cookies.get(COOKIE)?.value ?? "").toBe("");
     expect(tokenEndpoint).not.toHaveBeenCalled();

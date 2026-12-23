@@ -16,7 +16,8 @@ const JUST_SIGNED_IN_SECONDS = 60;
 const SESSION_OVER = new Set([
   "refresh_token_not_found",
   "refresh_token_already_used",
-  "session_not_found",
+  // The client turns session_not_found into this error, without a code.
+  "AuthSessionMissingError",
   "session_expired",
   "user_not_found",
   "user_banned",
@@ -54,9 +55,9 @@ export async function renewSession(request: NextRequest): Promise<SessionCookie[
         timer = setTimeout(resolve, RENEWAL_LIMIT_MS, null);
       }),
     ]);
-    const refusal = result?.error?.code;
-    if (!result || (result.error && !SESSION_OVER.has(refusal ?? ""))) {
-      logger.warn("The session could not be renewed for now", { reason: refusal ?? "no_answer" });
+    const refusal = result ? result.error && (result.error.code ?? result.error.name) : "no_answer";
+    if (!result || (refusal && !SESSION_OVER.has(refusal))) {
+      logger.warn("The session could not be renewed for now", { reason: refusal });
       return [];
     }
 
@@ -72,10 +73,11 @@ export async function renewSession(request: NextRequest): Promise<SessionCookie[
     if (!session) return [];
     // Not on what Next loads in the background, which could arrive after a
     // sign-out and undo it, except right after signing in: that is how the first
-    // screen opens. Browsers from before 2023 do not say what they ask for.
-    const asksFor = request.headers.get("sec-fetch-dest") ?? "document";
+    // screen opens. `sec-fetch-dest` does not tell them apart: public/sw.js asks
+    // again for every screen, as a plain fetch.
+    const opensScreen = request.headers.get("accept")?.includes("text/html");
     const age = Date.now() / 1000 - ((session.expires_at ?? 0) - session.expires_in);
-    if (asksFor !== "document" && age > JUST_SIGNED_IN_SECONDS) return [];
+    if (!opensScreen && age > JUST_SIGNED_IN_SECONDS) return [];
     return sent.map(({ name, value }) => ({ name, value, options: DEFAULT_COOKIE_OPTIONS }));
   } catch (error) {
     logger.warn("The session could not be renewed", { error });
