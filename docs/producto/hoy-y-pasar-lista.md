@@ -34,7 +34,7 @@ capitals, no thick rules.
 - A class is called by its group when it has exactly one. Until a club joins its classes to groups, each class has its own leotard.
 - **Pendiente** has at most three lines: trial requests, the last missing list, families with a fee past its date. A coach has none.
 - **The next step.** A club that already takes its lists is offered one thing it has not set up yet, never a list of them:
-  inviting a coach and, from the second week, the families. It is read from what the club has (`club-next-step.ts`), only for
+  inviting a coach, saying what each group pays (`cobros.md`) and, from the second week, inviting the families. It is read from what the club has (`club-next-step.ts`), only for
   who sets it up (owner or administration with every site). The fees are missing on purpose: they are still set family by
   family, in a screen that is not redrawn. They come here with the fee of each group (`mentessaas/Zaltyko#454`). "Ahora no" is
   kept in the browser and lasts a month, and nothing else is offered in that visit.
@@ -89,6 +89,9 @@ The kept list has the name, the leotard and the hours of each class (`club` in t
 on the home screen, and the email of the support. A test checks that every button it names exists on the screens.
 
 ## Before switching it on
+
+- In development, screens that travel apart (`*Lazy.tsx`, `next/dynamic`) warn that the ids of the leotards differ between the server and the browser.
+  Each drawing keeps its own pair, so nothing is seen, and it goes away when those files are removed with the switch.
 
 - Move to a new home: the notice for clubs outside Spain and Mexico, the product tips and the charts.
 - Search and the "+" button come with the gymnast list, where a result has a record to open.

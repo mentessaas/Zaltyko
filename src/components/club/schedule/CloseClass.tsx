@@ -152,19 +152,32 @@ function Facts({
   const names = (some: typeof gymnasts) => listed(some.map(({ athleteName }) => athleteName));
   const alone = gymnasts.filter(({ leftWithoutClass }) => leftWithoutClass);
   const unpaid = gymnasts.filter(({ invoice }) => invoice === "drops_out");
+  /** Still in other classes, but with a fee that does not include them. */
+  const waiting = gymnasts.filter(({ invoice }) => invoice === "waits");
   const days = [...new Set(listsNotTaken.map((startsAt) => localDateOf(startsAt, item.timezone)))].map(dayAndMonth);
   const monthly = monthName(`${month}-01`);
   const query = new URLSearchParams({ organizationId, locationId: item.locationId });
   return (
     <div className="grid gap-3">
-      {unpaid.length ? (
+      {unpaid.length || waiting.length ? (
         <div className="grid justify-items-start gap-2.5 rounded-2xl bg-club-fill p-4">
-          <p>
-            <b className="block font-semibold text-club-due">
-              La cuota de {monthly} todavía no ha salido, y {unpaid.length === 1 ? "se queda" : "se quedan"} fuera
-            </b>
-            {names(unpaid)}. Para cobrarla, prepárala antes de cerrar la clase.
-          </p>
+          {unpaid.length ? (
+            <p>
+              <b className="block font-semibold text-club-due">
+                La cuota de {monthly} todavía no ha salido, y {unpaid.length === 1 ? "se queda" : "se quedan"} fuera
+              </b>
+              {names(unpaid)}.
+            </p>
+          ) : null}
+          {waiting.length ? (
+            <p>
+              <b className="block font-semibold text-club-due">
+                La cuota de {monthly} no podrá salir hasta que tengan otra
+              </b>
+              {names(waiting)}. La que pagan no incluye las otras clases donde siguen.
+            </p>
+          ) : null}
+          <p>Para cobrarla, prepárala antes de cerrar la clase.</p>
           <ClubButton asChild tone="soft" className="bg-club-bg">
             <Link href={`/owner/monthly-invoices?${query}`}>Preparar las cuotas de {monthly}</Link>
           </ClubButton>

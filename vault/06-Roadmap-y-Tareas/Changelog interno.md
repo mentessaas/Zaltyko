@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Cuota de cada grupo, cambio de grupo y cierre de una clase: pantallas (rama `feat/phase3-fees-and-moves`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` y `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagados en producción). La cuota de grupo necesita además la columna de `20261223130000_group_monthly_fee_candidate.sql`, sin aplicar en ningún entorno.
+- **Cobros → «Cuánto paga cada grupo»:** se escribe un importe, se ve a quién le cambia y desde qué mes, y solo entonces se puede guardar. Hoy lo vuelve a ofrecer como siguiente paso.
+- **Ficha → «Cambiar de grupo»:** en un paso, diciendo antes qué listas deja, en cuáles entra y qué pagará.
+- **Horario → «Cerrar la clase»:** avisa antes de quién se queda sin la cuota del mes, qué listas faltan y quién se queda sin clase.
+- Los servicios y las rutas van en `feat/phase1-director-steps`; aquí solo están sus contratos, copiados. **Sin ellos estas tres pantallas no guardan nada.**
+- Detalle en `docs/producto/{cobros,gimnastas,horario}.md`.
+
 ## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.

@@ -344,6 +344,7 @@ describe("closing a class for good", () => {
     gymnasts: [
       { athleteId: "alma", athleteName: "Alma Vidal", leftWithoutClass: true, invoice: "drops_out" },
       { athleteId: "noa", athleteName: "Noa Campos", leftWithoutClass: false, invoice: "unaffected" },
+      { athleteId: "vera", athleteName: "Vera Molina", leftWithoutClass: false, invoice: "waits" },
     ],
   };
   const open = async (extra: Partial<ClubScheduleProps> = {}) => {
@@ -360,11 +361,12 @@ describe("closing a class for good", () => {
     const warning = (await screen.findByText(/La cuota de enero todavía no ha salido, y se queda fuera/)).closest("div")!;
     expect(warning.textContent).toContain("Alma Vidal");
     expect(warning.textContent).not.toContain("Noa");
+    expect(within(warning).getByText(/no podrá salir hasta que tengan otra/).parentElement!.textContent).toContain("Vera Molina. La que pagan no incluye");
     expect(within(warning).getByRole("link").getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l");
     expect(screen.getByText("Quedan 2 listas sin pasar").parentElement!.textContent).toContain("Las del 11 de enero y 12 de enero");
     expect(screen.getByText("Se queda sin ninguna clase:").parentElement!.textContent).toContain("Alma Vidal.");
     await user.dblClick(screen.getByRole("button", { name: "Sí, cerrar la clase" }));
-    expect((await screen.findByText(/^Base 3 está cerrada\. Su último día es hoy\. Sus 2 gimnastas/)).textContent).toBeTruthy();
+    expect((await screen.findByText(/^Base 3 está cerrada\. Su último día es hoy\. Sus 3 gimnastas/)).textContent).toBeTruthy();
     const [post, ...more] = calls("POST", /close/);
     expect(more).toHaveLength(0);
     expect(post).toMatchObject({ url: "/api/v1/owner/classes/t-fri/close", body: { organizationId: "org", lastDay: "2027-01-13" } });

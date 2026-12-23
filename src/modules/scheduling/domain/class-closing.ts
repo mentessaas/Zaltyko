@@ -7,15 +7,18 @@ export type ClassClosingRequest = z.infer<typeof classClosingSchema>;
 export type ClassClosingGymnast = {
   athleteId: string;
   athleteName: string;
-  /** This was her only class: she is in none from then on. */
+  /** This was her only class at this site: she is in none here from then on. */
   leftWithoutClass: boolean;
   /**
    * Her family's invoice of the month of `lastDay`, at this site.
-   * `issued`: already out, nothing changes. `drops_out`: not out yet, and
-   * closing takes her off it unless she joins another class. `unaffected`:
-   * not out yet, but she is still in other classes, or she was not paying.
+   * - `issued`: already out, nothing changes.
+   * - `drops_out`: not out yet, and closing takes her off it unless she joins
+   *   another class.
+   * - `waits`: not out yet. She is in other classes that her fee does not
+   *   include, so it stops until she has another fee.
+   * - `unaffected`: not out yet, and she stays on it or was not paying here.
    */
-  invoice: "issued" | "drops_out" | "unaffected";
+  invoice: "issued" | "drops_out" | "waits" | "unaffected";
 };
 
 export type ClassClosingPreview = {
@@ -25,9 +28,9 @@ export type ClassClosingPreview = {
   /** Month of `lastDay` (YYYY-MM), the one `invoice` is about. */
   month: string;
   gymnasts: ClassClosingGymnast[];
-  /** Sessions still to come that disappear from the timetable. */
+  /** Sessions after `lastDay` that disappear from the timetable. */
   sessionsRemoved: number;
-  /** Start of sessions up to `lastDay` with no attendance yet: after closing, their list can no longer be taken. */
+  /** Start of the sessions of the last week of the class with no attendance yet: once closed, their list cannot be taken. */
   listsNotTaken: string[];
 };
 
@@ -39,11 +42,5 @@ export type ClassClosingResult = ClassClosingPreview & { replayed: boolean };
  * - `last_day_before_start` (422): before the class started.
  * - `already_closed`: it already ended.
  * - `lists_taken_after`: attendance was taken after `lastDay`. `details.lastTakenOn` says which day.
- * - `starts_later`: a gymnast is due to start after `lastDay`. `details.athleteIds`.
  */
-export type ClassClosingRefusal =
-  | "last_day_in_future"
-  | "last_day_before_start"
-  | "already_closed"
-  | "lists_taken_after"
-  | "starts_later";
+export type ClassClosingRefusal = "last_day_in_future" | "last_day_before_start" | "already_closed" | "lists_taken_after";

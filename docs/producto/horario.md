@@ -32,8 +32,16 @@ If 2 or 3 fails the class exists, the form says so and "Terminar" goes on from t
 - The start carries the end with it: moving a class does not change its length.
 - Who gives it, for one day or always (every day of the class, and the form says so), through the routes of `entrenadoras-por-clase.md`. If she is in two classes at once it is saved and the notice says which.
 
+## Closing a class for good
+
+"Cerrar la clase", inside "Todos los lunes" (`GET`/`POST /classes/{id}/close`, `CloseClass.tsx`). It needs
+`ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` and, as every change, a club that is not read-only. It cannot be undone, so before the red button it says,
+in this order: whose fee of the month has not gone out yet and would be left out of it, with the way to prepare it first; the lists nobody took and
+could not be taken later; how many gymnasts leave it and who is left with no class; and the classes that disappear.
+
+- The last day is today or a past one. Another day is another question to the server, and its refusals are shown as they come.
+- Families are not told, and the screen says so.
+
 ## Not here yet
 
-- **Closing a class.** Its only day cannot be taken away: ending a class changes the fees (reported by phase 1: a class closed before issuing the month
-  takes the gymnast out of the invoice in silence). It waits for `mentessaas/Zaltyko#454` and `#455`.
 - The room of a class, and telling the families of a weekly change.
