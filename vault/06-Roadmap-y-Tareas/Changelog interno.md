@@ -16,7 +16,7 @@ source:
 - **Las pantallas aún sin rehacer** (grupos, inscripciones, solicitudes, clases, recibos, ajustes, plan, familias y equipo) toman la letra, los colores y las formas nuevas sin cambiar cómo funcionan.
 - **Ayuda** en el menú de la cuenta, para dirección, entrenadoras y familias, e invitación a poner Zaltyko en la pantalla del móvil.
 - **Demo pública** con las pantallas nuevas y un club de ejemplo donde se puede pasar lista. Detalle en `docs/demo-publica.md`.
-- **También con el interruptor apagado:** quien tiene una cuenta de la versión antigua ve un correo ya escrito y «Cerrar sesión» en `/owner/setup`, donde antes no había ningún botón; y sin cobertura, `/owner` y la app instalada abren la lista guardada en los móviles que ya han pasado lista.
+- **También con el interruptor apagado:** quien tiene una cuenta de la versión antigua ve un correo ya escrito y «Cerrar sesión» en `/owner/setup`, donde antes no había ningún botón; y sin cobertura, `/owner` y la app instalada abren la lista guardada en los móviles que ya han pasado lista. El aviso «Estamos comprobando los límites de tu plan» ya no ocupa sitio: al quitarse movía la página y se perdía el clic en «Vincular familia».
 
 ## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
 
