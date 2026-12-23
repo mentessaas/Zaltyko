@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -11,23 +11,42 @@ import { webLook } from "./looks";
 import { webWidth } from "./WebFrame";
 import { StartButton } from "./WebPieces";
 
-/** The same layout, in the leotard of three groups. The pictures are in public/gimnasta. */
-const DRESSED = [
-  { color: "violeta", look: webLook("violeta", "wave") },
-  { color: "esmeralda", look: webLook("esmeralda", "diag") },
-  { color: "frambuesa", look: webLook("frambuesa", "v") },
+/** Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. */
+const TURNS = [
+  { picture: "pirueta-violeta", look: webLook("violeta", "wave") },
+  { picture: "rueda-mandarina", look: webLook("mandarina", "sun") },
+  { picture: "mortal-granate", look: webLook("granate", "gems") },
+  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v") },
+  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag") },
 ] as const;
-/** Two rounds of a picture that lasts 84 frames of 42 ms and rests 1.1 s. */
-const STAY = 2 * (84 * 42 + 1100);
+/**
+ * What each turn says. The first is the heading of the page and never stops
+ * being it: the others are written in the page from the start, one over the
+ * other, so that nothing moves and search engines and screen readers have all.
+ */
+const NAME = "El software de tu academia de gimnasia";
+const SAYS = [
+  [NAME, "Grupos, clases, listas y cuotas en un solo sitio."],
+  ["Pasa lista en tres toques", "Tocas a quien falta y guardas. También sin cobertura."],
+  ["Quién debe, cuánto y desde cuándo", "Las cuotas de todas las familias, de una vez."],
+  ["Tu Excel, convertido en club", "Pegas tu lista y ya tienes grupos y gimnastas."],
+  ["Sabes quién puede subir de nivel", "Con todos sus elementos, pasa y sale su diploma."],
+] as const;
+/** Each turn, chosen by Elvis: every element lasts 3.2 s and she stands for an instant. The words are read meanwhile. */
+const STAYS = 4000;
+const STILL = `/gimnasta/${TURNS[0].picture}-quieta.webp`;
 
 /**
  * A gymnast in the air and what this is. The still picture is there from the
- * first moment; the moving one comes when the page has finished loading, and
- * never for who asks for less movement or less data.
+ * first moment; the moving ones come when the page has finished loading, one at
+ * a time, and never for who asks for less movement or less data.
  */
 export function HomeHero() {
-  const [at, setAt] = useState(0);
+  const [turn, setTurn] = useState<{ at: number; src: string }>({ at: 0, src: STILL });
   const [moves, setMoves] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pictures = useRef(new Map<number, Promise<Blob>>());
+  const shownAt = useRef(0);
   useEffect(() => {
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || saving) return;
@@ -37,29 +56,58 @@ export function HomeHero() {
     return () => window.removeEventListener("load", start);
   }, []);
   useEffect(() => {
-    if (!moves) return;
+    if (!moves || paused) return;
+    const first = turn.src === STILL;
+    const at = first ? 0 : (turn.at + 1) % TURNS.length;
     let gone = false;
-    const next = (at + 1) % DRESSED.length;
-    const timer = window.setTimeout(() => {
-      // Her clothes and the wall change together: only once the picture is here.
-      const picture = new Image();
-      picture.onload = () => {
-        if (!gone && !document.hidden) setAt(next);
-      };
-      picture.src = `/gimnasta/pirueta-${DRESSED[next]!.color}.webp`;
-    }, STAY);
+    let timer = 0;
+    // Each one is brought once, while the one before is still moving.
+    const picture =
+      pictures.current.get(at) ??
+      fetch(`/gimnasta/${TURNS[at]!.picture}.webp`).then((answer) => {
+        if (!answer.ok) throw new Error("no picture");
+        return answer.blob();
+      });
+    pictures.current.set(at, picture);
+    picture.catch(() => pictures.current.delete(at));
+    const show = async () => {
+      if (gone) return;
+      if (document.hidden) {
+        timer = window.setTimeout(show, 1000);
+        return;
+      }
+      let src = "";
+      try {
+        // An address of its own: she starts from the beginning every time.
+        src = URL.createObjectURL(await picture);
+        const ready = new Image();
+        ready.src = src;
+        await ready.decode();
+      } catch {
+        // The one that is there stays, standing.
+        if (src) URL.revokeObjectURL(src);
+        return;
+      }
+      if (gone) return URL.revokeObjectURL(src);
+      shownAt.current = performance.now();
+      // Her clothes and the wall change with her, never before.
+      setTurn({ at, src });
+    };
+    const left = first ? 0 : shownAt.current + STAYS - performance.now();
+    timer = window.setTimeout(show, Math.max(0, left));
     return () => {
       gone = true;
       window.clearTimeout(timer);
     };
-  }, [at, moves]);
+  }, [turn, moves, paused]);
+  useEffect(() => () => void (turn.src.startsWith("blob:") && URL.revokeObjectURL(turn.src)), [turn.src]);
 
-  const { color, look } = DRESSED[at]!;
+  const { look } = TURNS[turn.at]!;
   return (
     <section
       aria-labelledby="hero-title"
       style={groupVars(look)}
-      className="club-sunny relative isolate overflow-clip transition-colors duration-500"
+      className="club-sunny relative isolate overflow-clip transition-colors duration-300"
     >
       <Cloth look={look} />
       <div
@@ -68,25 +116,44 @@ export function HomeHero() {
           "relative flex flex-col pb-12 pt-[76px] lg:min-h-[min(760px,100svh)] lg:justify-end lg:pb-20 lg:pt-32"
         )}
       >
+        {/* As tall as fits beside the words (620px and the margins): in the air her arms reach both sides of the picture. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- an animated picture: the optimizer would freeze it. */}
         <img
-          src={`/gimnasta/pirueta-${color}${moves ? "" : "-quieta"}.webp`}
+          src={turn.src}
           alt=""
-          width={778}
-          height={694}
+          width={776}
+          height={656}
           fetchPriority="high"
-          className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-6 lg:right-[-40px] lg:h-[min(660px,88%)] xl:right-0"
+          className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-16 lg:right-0 lg:h-[min(76%,545px,calc((100vw-690px)*0.845))]"
         />
         <div className="relative max-w-[620px]">
-          <h1
-            id="hero-title"
-            className="text-balance text-[clamp(44px,6.6vw,88px)] font-extrabold !leading-[0.96] !tracking-[-0.03em]"
-          >
-            El software de tu academia de gimnasia
-          </h1>
-          <p className="mt-4 max-w-[36ch] text-lg leading-snug sm:text-xl">
-            Grupos, clases, listas y cuotas en un solo sitio. Tu equipo pasa lista desde el móvil.
-          </p>
+          <div className="grid">
+            {SAYS.map(([title, text], index) => {
+              const Title = index ? "p" : "h1";
+              return (
+                <div
+                  key={title}
+                  className={cn(
+                    "self-end transition-opacity duration-200 [grid-area:1/1] motion-reduce:transition-none",
+                    index !== turn.at && "pointer-events-none opacity-0"
+                  )}
+                >
+                  {index ? (
+                    <p aria-hidden="true" className="mb-2 text-lg font-semibold">
+                      {NAME}
+                    </p>
+                  ) : null}
+                  <Title
+                    id={index ? undefined : "hero-title"}
+                    className="text-balance font-club-display text-[clamp(44px,6.6vw,88px)] font-extrabold !leading-[0.96] !tracking-[-0.03em]"
+                  >
+                    {title}
+                  </Title>
+                  <p className="mt-4 max-w-[36ch] text-lg leading-snug sm:text-xl">{text}</p>
+                </div>
+              );
+            })}
+          </div>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <StartButton origin="inicio" onSunny />
             <ClubButton asChild tone="ghost" className="min-h-14 px-4 text-lg">
@@ -95,6 +162,18 @@ export function HomeHero() {
           </div>
           <p className="mt-3 text-[15px] font-medium">Gratis hasta 30 gimnastas. Sin tarjeta.</p>
         </div>
+        {moves ? (
+          <button
+            type="button"
+            onClick={() => setPaused(!paused)}
+            className="absolute right-4 top-[76px] grid h-11 w-11 place-items-center rounded-full bg-[#ffffff80] sm:right-7 lg:bottom-4 lg:top-auto"
+          >
+            <span className="sr-only">{paused ? "Seguir con los movimientos" : "Parar los movimientos"}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current">
+              <path d={paused ? "M8 5v14l11-7z" : "M7 5h4v14H7zM13 5h4v14h-4z"} />
+            </svg>
+          </button>
+        ) : null}
       </div>
     </section>
   );

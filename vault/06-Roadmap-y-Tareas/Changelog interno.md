@@ -7,6 +7,17 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — El titular de la portada cambia con cada elemento
+
+- Pedido por Elvis, «sin dejar de lado el SEO». Cinco mensajes: qué es, la lista, las cuotas, el Excel y los niveles.
+- El `h1`, el título y la descripción de la página no cambian. Los demás mensajes van escritos desde el servidor y, mientras se ven, la frase de qué es Zaltyko queda encima en pequeño.
+
+## 2026-12-23 — La gimnasta de la portada hace tres elementos
+
+- Lo vio Elvis: en la web publicada solo cambiaban los colores y en el prototipo hacía elementos distintos. Ahora se turnan pirueta, rueda y mortal, con cinco gimnastas y el fondo de cada maillot.
+- Un botón los para. Con «menos movimiento» o «ahorro de datos» solo sale la imagen quieta.
+- En ordenador ya no tapa el titular, en ningún momento del movimiento.
+
 ## 2026-12-23 — Rediseño encendido en producción
 
 - Elvis lo autorizó en el chat («Sí, enciéndelo»). `ZALTYKO_NEW_UI_ENABLED` y `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` en `true` en Vercel producción, y candidatas `20261223120000` (maillot) y `20261223130000` (cuota de grupo) aplicadas, sin tocar filas.

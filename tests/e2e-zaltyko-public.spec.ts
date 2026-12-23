@@ -64,7 +64,7 @@ test.afterEach(() => {
 
 test("discipline, country and Excel landings render", async ({ page }) => {
   const landings = [
-    ["/gimnasia-artistica", "Artística,"],
+    ["/gimnasia-artistica", "El software de tu club de artística"],
     ["/gimnasia-ritmica", "Rítmica,"],
     ["/espana", "Tu club en España,"],
     ["/mexico", "En México,"],
@@ -289,19 +289,15 @@ test.describe("Zaltyko public site smoke", () => {
     );
   });
 
-  test("features module index jumps to each module", async ({ page }) => {
+  test("the product page shows its parts and lets anybody try the list", async ({ page }) => {
     await gotoPublic(page, "/features");
-    const nav = page.getByRole("navigation", { name: "Módulos" });
-    const fees = nav.getByRole("link", { name: "Cuotas", exact: true });
-    await expectReactHydrated(fees);
-    await fees.click();
-    await expect(page).toHaveURL(/#cuotas$/);
     await expect(
-      page.getByRole("heading", {
-        level: 2,
-        name: "Cuotas al día, sin libreta",
-      })
-    ).toBeInViewport();
+      page.getByRole("heading", { level: 2, name: "Quién debe, cuánto y desde cuándo" })
+    ).toBeVisible();
+    const save = page.getByRole("button", { name: "Guardar lista" });
+    await expectReactHydrated(save);
+    await save.click();
+    await expect(page.getByText("Lista guardada. Han venido todas.")).toBeVisible();
   });
 
   test("retired cluster and blog routes answer 410 or redirect to /features", async ({
@@ -369,14 +365,13 @@ test.describe("Zaltyko public site smoke", () => {
     page,
   }) => {
     await gotoPublic(page, "/pricing");
-    // La tabla de planes pinta cada plan como <li> con su <h2>. Desde la
-    // oferta Gratis/Club (PR #390) el plan de pago es Club; su CTA lleva al
-    // alta gratuita con prueba de 30 días, no a un pago.
+    // Each plan is a <li> with its <h2>. The one that is paid leads to the free
+    // sign-up with its 30-day trial, never to a payment.
     const club = page.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "Club", exact: true }),
     });
     await expect(
-      club.getByRole("link", { name: "Crear academia gratis" })
+      club.getByRole("link", { name: "Probar 30 días sin tarjeta" })
     ).toHaveAttribute("href", "/auth/register?role=owner");
   });
 
@@ -384,14 +379,15 @@ test.describe("Zaltyko public site smoke", () => {
     page,
   }) => {
     await gotoPublic(page, "/");
-    // El hero actual («Magnesio sobre tapiz») usa «Crear academia gratis»
-    // como CTA principal (antes «Crear cuenta y configurar academia»);
-    // sigue llevando al alta de owner.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "El software de tu academia de gimnasia"
+    );
     await expect(
       page
-        .getByRole("link", { name: "Crear academia gratis" })
+        .getByRole("main")
+        .getByRole("link", { name: "Crear mi club gratis" })
         .first()
-    ).toHaveAttribute("href", "/auth/register?role=owner");
+    ).toHaveAttribute("href", /^\/auth\/register\?role=owner(&|$)/);
 
     await gotoPublic(page, "/features");
     await expect(
