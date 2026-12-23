@@ -6,6 +6,7 @@
  */
 import type { PeriodBounds } from "./inputs";
 import { evaluateEnrollment } from "./blocking-reasons";
+import { enrollmentsCoveredByOwnFee } from "./own-fee-coverage";
 import type { QuoteFamily, QuoteLine } from "./quote-model";
 import type {
   FamilyMemberRow,
@@ -49,6 +50,8 @@ function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string) {
  */
 export function assembleQuoteFamilies(args: {
   bounds: PeriodBounds;
+  /** One gymnast, one fee (own-fee-coverage.ts). Without it, as ADR-0026. */
+  ownFeeCoversEveryClass?: boolean;
   plans: readonly MonthlyPricePlanRow[];
   enrollmentRows: readonly QuoteEnrollmentRow[];
   memberRows: readonly FamilyMemberRow[];
@@ -69,6 +72,9 @@ export function assembleQuoteFamilies(args: {
     args.coverageRows,
     (row) => `${row.pricePlanId}:${row.classTemplateId}`
   );
+  const coveredByOwnFee = args.ownFeeCoversEveryClass
+    ? enrollmentsCoveredByOwnFee({ ...args, assignmentsByEnrollment, coverageByPlanTemplate })
+    : undefined;
   const payersByFamily = groupBy(args.payerRows, (row) => row.familyId);
 
   const familyMap = new Map<string, QuoteFamily>();
@@ -86,6 +92,7 @@ export function assembleQuoteFamilies(args: {
           assignmentsByEnrollment.get(enrollment.enrollmentId) ?? [],
         planById,
         coverageByPlanTemplate,
+        coveredByOwnFee,
       }
     );
 

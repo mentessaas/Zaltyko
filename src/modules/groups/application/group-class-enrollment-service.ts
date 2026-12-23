@@ -13,8 +13,10 @@
  * - Linking a class to a group enrolls nobody. For gymnasts already in the
  *   group there is a proposal, and only the pairs the director confirms are
  *   enrolled, from today on: past attendance lists never change.
- * - Enrollments are created without a price. Leaving the group, or unlinking a
- *   class, does not end enrollments.
+ * - Who already pays keeps her fee in the new classes, and who pays nothing yet
+ *   takes the group's (group-fee-service.ts, ADR-0033). In doubt the enrollment
+ *   has no fee and the answer says why.
+ * - Leaving the group, or unlinking a class, does not end enrollments.
  *
  * Organization row lock first (lockCommand), as every operational command, so
  * capacity, plan limits and links cannot change while this runs.
@@ -34,6 +36,7 @@ import {
   MAX_GROUP_CLASS_CONFIRMATION,
   MAX_GROUP_CLASS_PROPOSAL,
 } from "@/modules/groups/domain/group-class-enrollment";
+import { type JoinFee, joinFeeSchema } from "@/modules/groups/domain/join-fee";
 import { type OperationalActor, operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import {
@@ -44,6 +47,7 @@ import {
   lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 
+import { assignJoinFee, type ResolvedJoinFee, resolveJoinFees } from "./group-fee-service";
 import { addGroupMembership, assertGroupAccess, createAthleteForGroup } from "./group-membership-service";
 
 const MEMBERSHIP_EVENT = "group.membership_added";
@@ -79,7 +83,9 @@ const enrolledSchema = z.object({
   startsOn: civilDate,
 });
 export type GroupClassEnrollment = z.infer<typeof enrolledSchema>;
-const receiptSchema = z.object({ enrollments: z.array(enrolledSchema) });
+/** One fee per gymnast enrolled. Receipts from before fees existed have none. */
+const receiptSchema = z.object({ enrollments: z.array(enrolledSchema), fees: z.array(joinFeeSchema).default([]) });
+type Receipt = z.infer<typeof receiptSchema>;
 
 const groupClassSchema = z.object({
   classTemplateId: guid,
@@ -102,9 +108,9 @@ const proposedSchema = z.object({
   classTemplateId: guid,
   startsOn: civilDate,
   /**
-   * She or a sister already pays a fee. Monthly invoicing asks every active
-   * enrollment of the family for one, so the family's next invoice waits until
-   * this enrollment has it.
+   * She or a sister already pays, and joining would leave this class without a
+   * fee. Monthly invoicing asks every active enrollment of the family for one,
+   * so the family's next invoice waits until the director sets it.
    */
   needsFee: z.boolean(),
 });
@@ -114,6 +120,8 @@ export type GroupClassProposal = {
   groupId: string;
   classes: Array<Pick<GroupClass, "classTemplateId" | "name" | "capacity" | "occupied"> & { proposed: number; fits: boolean }>;
   enrollments: ProposedGroupClassEnrollment[];
+  /** The fee each proposed gymnast would get. */
+  fees: JoinFee[];
   truncated: boolean;
 };
 
@@ -185,7 +193,7 @@ async function loadGroupClasses(
   return parseRows(groupClassSchema, result.rows);
 }
 
-/** Creates one enrollment; a full class is reported by its name. */
+/** Creates one enrollment with its fee, if any; a full class is reported by its name. */
 async function enroll(
   tx: TransactionClient,
   input: {
@@ -194,6 +202,7 @@ async function enroll(
     athleteId: string;
     classTemplate: { classTemplateId: string; name: string };
     startsOn: string;
+    fee: ResolvedJoinFee | undefined;
     commandKey: string;
     actor: OperationalActor;
   }
@@ -211,7 +220,16 @@ async function enroll(
       idempotencyKey: derivedKey("group-class", input.commandKey, input.athleteId, classTemplateId),
       actor: input.actor,
     });
-    return { enrollmentId: enrollment.id, athleteId: input.athleteId, classTemplateId, startsOn: enrollment.startsOn };
+    const enrolled = { enrollmentId: enrollment.id, athleteId: input.athleteId, classTemplateId, startsOn: enrollment.startsOn };
+    await assignJoinFee(tx, {
+      organizationId: input.organizationId,
+      locationId: input.locationId,
+      enrollment: enrolled,
+      resolved: input.fee,
+      idempotencyKey: derivedKey("group-fee", input.commandKey, input.athleteId, classTemplateId),
+      actor: input.actor,
+    });
+    return enrolled;
   } catch (error) {
     if (error instanceof OperationalError && error.code === "CAPACITY_FULL") {
       throw new OperationalError(
@@ -231,7 +249,7 @@ async function joinAndEnroll<T>(
   command: { organizationId: string; groupId: string; idempotencyKey: string; actor: OperationalActor },
   join: (tx: TransactionClient) => Promise<T>,
   describe: (result: T) => Joined
-): Promise<{ result: T; enrollments: GroupClassEnrollment[] }> {
+): Promise<{ result: T; enrollments: GroupClassEnrollment[]; fee: JoinFee | null }> {
   assertEnabled();
   const { organizationId, groupId, idempotencyKey, actor } = command;
   const receiptKey = derivedKey("group-classes", idempotencyKey);
@@ -246,10 +264,11 @@ async function joinAndEnroll<T>(
     const joined = describe(result);
 
     if (isReplay) {
-      const receipt = await findOutboxEvent(tx, { organizationId, eventName: ENROLLED_EVENT, idempotencyKey: receiptKey });
-      return { result, enrollments: receipt ? receiptSchema.parse(receipt.payload).enrollments : [] };
+      const event = await findOutboxEvent(tx, { organizationId, eventName: ENROLLED_EVENT, idempotencyKey: receiptKey });
+      const receipt: Receipt = event ? receiptSchema.parse(event.payload) : { enrollments: [], fees: [] };
+      return { result, enrollments: receipt.enrollments, fee: receipt.fees[0] ?? null };
     }
-    if (joined.status !== "active") return { result, enrollments: [] };
+    if (joined.status !== "active") return { result, enrollments: [], fee: null };
 
     const group = await assertGroupAccess(tx, { organizationId, groupId, actor });
     const classes = await loadGroupClasses(tx, { organizationId, groupId, locationId: group.locationId, linkedOnly: true });
@@ -261,12 +280,28 @@ async function joinAndEnroll<T>(
       limit 500
     `);
     const enrolled = new Set(open.rows.map((row) => String(row.id)));
+    const pending = classes
+      .map((classTemplate) => ({
+        classTemplate,
+        startsOn: joined.startsOn > classTemplate.effectiveFrom ? joined.startsOn : classTemplate.effectiveFrom,
+      }))
+      .filter(
+        ({ classTemplate, startsOn }) =>
+          (classTemplate.effectiveTo === null || classTemplate.effectiveTo >= startsOn) &&
+          !enrolled.has(classTemplate.classTemplateId)
+      );
+    const resolved = (
+      await resolveJoinFees(tx, {
+        organizationId,
+        groupId,
+        locationId: group.locationId,
+        classes,
+        joins: pending.map(({ startsOn }) => ({ athleteId: joined.athleteId, startsOn })),
+      })
+    ).get(joined.athleteId);
 
     const enrollments: GroupClassEnrollment[] = [];
-    for (const classTemplate of classes) {
-      const startsOn = joined.startsOn > classTemplate.effectiveFrom ? joined.startsOn : classTemplate.effectiveFrom;
-      const ended = classTemplate.effectiveTo !== null && classTemplate.effectiveTo < startsOn;
-      if (ended || enrolled.has(classTemplate.classTemplateId)) continue;
+    for (const { classTemplate, startsOn } of pending) {
       enrollments.push(
         await enroll(tx, {
           organizationId,
@@ -274,11 +309,13 @@ async function joinAndEnroll<T>(
           athleteId: joined.athleteId,
           classTemplate,
           startsOn,
+          fee: resolved,
           commandKey: idempotencyKey,
           actor,
         })
       );
     }
+    const fee = resolved?.fee ?? null;
     if (enrollments.length > 0) {
       await appendOutboxEvent(tx, {
         organizationId,
@@ -287,10 +324,10 @@ async function joinAndEnroll<T>(
         aggregateType: "group_membership",
         aggregateId: joined.membershipId,
         idempotencyKey: receiptKey,
-        payload: { groupId, membershipId: joined.membershipId, enrollments },
+        payload: { groupId, membershipId: joined.membershipId, enrollments, fees: fee ? [fee] : [] },
       });
     }
-    return { result, enrollments };
+    return { result, enrollments, fee };
   });
 }
 
@@ -420,7 +457,16 @@ async function loadProposal(
              select 1 from zaltyko.enrollments as priced
              where priced.organization_id = athlete.organization_id
                and priced.status in ('pending', 'trial', 'active', 'paused')
-               and priced.price_plan_id is not null
+               and (
+                 priced.price_plan_id is not null
+                 -- The pointer stays empty when the fee was dated for later.
+                 or exists (
+                   select 1 from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = priced.organization_id
+                     and fee.enrollment_id = priced.id
+                     and (fee.ends_on is null or fee.ends_on >= current_date)
+                 )
+               )
                and (
                  priced.athlete_id = athlete.id
                  or exists (
@@ -494,14 +540,20 @@ export async function previewGroupClassEnrollments(
     const scope = { ...input, locationId: group.locationId };
     const classes = await loadGroupClasses(tx, { ...scope, linkedOnly: true });
     const rows = await loadProposal(tx, { ...scope, limit: MAX_GROUP_CLASS_PROPOSAL + 1 });
-    const enrollments = rows.slice(0, MAX_GROUP_CLASS_PROPOSAL);
+    const proposed = rows.slice(0, MAX_GROUP_CLASS_PROPOSAL);
+    const fees = await resolveJoinFees(tx, { ...scope, classes, joins: proposed });
+    const enrollments = proposed.map((item) => ({
+      ...item,
+      needsFee: item.needsFee && fees.get(item.athleteId)?.fee.source === null,
+    }));
     return {
       groupId: input.groupId,
       classes: classes.map(({ classTemplateId, name, capacity, occupied }) => {
-        const proposed = enrollments.filter((item) => item.classTemplateId === classTemplateId).length;
-        return { classTemplateId, name, capacity, occupied, proposed, fits: occupied + proposed <= capacity };
+        const wanted = enrollments.filter((item) => item.classTemplateId === classTemplateId).length;
+        return { classTemplateId, name, capacity, occupied, proposed: wanted, fits: occupied + wanted <= capacity };
       }),
       enrollments,
+      fees: [...fees.values()].map(({ fee }) => fee),
       truncated: rows.length > MAX_GROUP_CLASS_PROPOSAL,
     };
   });
@@ -514,7 +566,7 @@ export async function previewGroupClassEnrollments(
  */
 export async function confirmGroupClassEnrollments(
   command: z.input<typeof confirmSchema>
-): Promise<{ enrollments: GroupClassEnrollment[]; replayed: boolean }> {
+): Promise<Receipt & { replayed: boolean }> {
   assertEnabled();
   const input = confirmSchema.parse(command);
   const { organizationId, groupId, actor, idempotencyKey } = input;
@@ -533,7 +585,7 @@ export async function confirmGroupClassEnrollments(
     });
     if (prior) {
       assertIdempotencyPayload(prior.payload, { groupId, selectionHash });
-      return { enrollments: receiptSchema.parse(prior.payload).enrollments, replayed: true };
+      return { ...receiptSchema.parse(prior.payload), replayed: true };
     }
 
     const scope = { organizationId, groupId, locationId: group.locationId };
@@ -547,8 +599,7 @@ export async function confirmGroupClassEnrollments(
       )
     );
 
-    const enrollments: GroupClassEnrollment[] = [];
-    for (const key of wanted) {
+    const confirmed = wanted.map((key) => {
       const pair = proposal.get(key);
       const classTemplate = pair && classes.get(pair.classTemplateId);
       if (!pair || !classTemplate) {
@@ -558,6 +609,16 @@ export async function confirmGroupClassEnrollments(
           409
         );
       }
+      return { pair, classTemplate };
+    });
+    const resolved = await resolveJoinFees(tx, {
+      ...scope,
+      classes: [...classes.values()],
+      joins: confirmed.map(({ pair }) => pair),
+    });
+
+    const enrollments: GroupClassEnrollment[] = [];
+    for (const { pair, classTemplate } of confirmed) {
       enrollments.push(
         await enroll(tx, {
           organizationId,
@@ -565,11 +626,13 @@ export async function confirmGroupClassEnrollments(
           athleteId: pair.athleteId,
           classTemplate,
           startsOn: pair.startsOn,
+          fee: resolved.get(pair.athleteId),
           commandKey: idempotencyKey,
           actor,
         })
       );
     }
+    const fees = [...resolved.values()].map(({ fee }) => fee);
     await appendOutboxEvent(tx, {
       organizationId,
       locationId: group.locationId,
@@ -577,8 +640,8 @@ export async function confirmGroupClassEnrollments(
       aggregateType: "group",
       aggregateId: groupId,
       idempotencyKey,
-      payload: { groupId, selectionHash, enrollments },
+      payload: { groupId, selectionHash, enrollments, fees },
     });
-    return { enrollments, replayed: false };
+    return { enrollments, fees, replayed: false };
   });
 }

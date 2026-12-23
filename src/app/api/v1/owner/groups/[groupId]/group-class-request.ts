@@ -1,5 +1,5 @@
 /**
- * Shared request handling of the two routes that unite groups and classes:
+ * Shared request handling of the routes that unite groups and classes:
  * session, same origin for writes, Owner scope and rate limit, in that order.
  */
 import { NextResponse } from "next/server";
@@ -110,7 +110,7 @@ export async function handleGroupClassWrite<T extends { organizationId: string }
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   const key = idempotencyKeySchema.safeParse(request.headers.get("idempotency-key") ?? "");
   if (!params.success || !body.success || !key.success) {
-    return invalid("Revisa el grupo, las clases elegidas y la clave de envío.");
+    return invalid("Revisa el grupo, lo que has elegido y la clave de envío.");
   }
   return withScope(
     request,

@@ -1,5 +1,25 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-23 — Monthly fee of each group (not applied)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | No aplicada en ningún entorno |
+
+Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
+of the same academy, and its partial index (ADR-0033). No row changes and no new
+grant; RLS stays forced. It holds no amount. It does not need the leotard
+candidate, nor the other way round.
+
+Runtime compatibility: Drizzle does not declare the column. Without it every
+group reads as "no fee", joining works and choosing a fee answers 503. The
+export takes it, with or without the other candidate's columns, once it exists.
+`tests/group-fee-pg.test.ts` checks both states on a disposable database and
+removes the column afterwards.
+
+To undo it: `alter table zaltyko.groups drop column monthly_price_plan_id;`
+(the fee chosen for each group is lost; the fees gymnasts already have stay).
+
 ## 2026-11-24 — Private academy logo (not applied)
 
 | Candidata | SHA-256 | Estado |

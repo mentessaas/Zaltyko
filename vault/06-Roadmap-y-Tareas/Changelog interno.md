@@ -149,6 +149,14 @@ source:
 - Product rules and known limits (fees, leaving a group): `docs/producto/grupos-y-clases.md`.
 - Tested on a disposable PostgreSQL 17.6: last place under simultaneous joins, replay, plan limit, sites, roles and isolation between academies (`tests/group-class-enrollment-pg.test.ts`).
 
+## 2026-12-23 — Fee of a gymnast who joins a group (branch `feat/phase1-fee-on-join`, flag off, candidate not applied, not merged)
+
+- Elvis decided it («Sí, la conserva»): who already pays keeps her fee in the new classes, who pays nothing yet takes the group's. ADR-0033 amends ADR-0026.
+- `src/modules/groups/application/group-fee-service.ts` resolves the fee inside the join transaction; `assignEnrollmentPriceInTransaction` can now copy the gymnast's own amount instead of today's price of the plan. In doubt nothing is assigned and the answer says why.
+- Invoice: with one same fee in all her classes, a class the plan does not list counts as covered (`monthly-invoice/own-fee-coverage.ts`). Same flag; off, quotes and hashes do not change.
+- New route `/api/v1/owner/groups/{groupId}/fee`. Candidate `20261223130000_group_monthly_fee_candidate.sql`: one nullable column, not applied anywhere.
+- The data export now accepts columns of two independent candidates on the same table, in any combination.
+
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
 - El cron `lead-retention` borra tras seis meses sin actividad los leads sin propiedad, prueba de academia convertida ni resultado `converted` de prueba.

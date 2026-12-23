@@ -81,6 +81,7 @@ export default defineConfig({
                   "tests/habitual-use-pg.test.ts",
                   "tests/payment-reminders-pg.test.ts",
                   "tests/family-access-pg.test.ts",
+                  "tests/group-fee-pg.test.ts",
                   "tests/owner-academy-settings-pg.test.ts",
                   "tests/owner-summary-charts-pg.test.ts",
                   "tests/group-class-enrollment-pg.test.ts",
