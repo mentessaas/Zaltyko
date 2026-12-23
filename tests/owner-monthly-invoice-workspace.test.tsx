@@ -262,7 +262,7 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
 
   it.each([
     ["CLASS_CHANGE_FEE_UNCLEAR", /no se puede tomar del recibo del mes pasado/],
-    ["CLASS_CHANGE_NOT_INVOICED", /se emitió antes de que empezara su clase nueva/],
+    ["CLASS_CHANGE_NOT_INVOICED", /ya se emitió y no la incluye/],
     ["CLASS_CHANGE_AFTER_PAUSE", /Tenía su clase en pausa/],
     ["CLASS_CHANGE_AFTER_GAP", /más de una semana sin clase/],
   ])("explica la duda %s", (reason, text) => {

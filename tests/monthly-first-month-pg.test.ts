@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
+import { issueInvoice } from "@/modules/billing/application/ledger-service";
 import { transferEnrollment, transitionEnrollment } from "@/modules/enrollments/application/enrollment-service";
 import { addGroupMembershipWithClasses } from "@/modules/groups/application/group-class-enrollment-service";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-class-enrollment";
@@ -400,9 +401,46 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       await there.pay(enrollment, await there.plan("Fuera", cents, [away]));
       return { there, enrollment };
     };
+    /** No screen does this today; the ledger allows it. */
+    const partOfMonth = async ({ academy, payer, plan }: Sisters, athleteId: string, from: string, to: string) => {
+      const [enrollment] = (await academy.enrollments()).filter((item) => item.athleteId === athleteId);
+      await issueInvoice({
+        ...payer,
+        organizationId: academy.organizationId,
+        locationId: academy.locationIds[0]!,
+        reference: `PARTE-${athleteId}`,
+        currency: "EUR",
+        dueAt: "2026-11-28T00:00:00.000Z",
+        idempotencyKey: commandKey(),
+        actor: academy.owner,
+        lines: [
+          {
+            enrollmentId: enrollment!.id,
+            pricePlanId: plan,
+            lineType: "monthly_fee",
+            quantity: 1,
+            unitAmountCents: 4500,
+            servicePeriodStart: from,
+            servicePeriodEnd: to,
+          },
+        ],
+      });
+    };
     /** The last field says that October was not invoiced: nobody was paying yet. */
     const cases: Array<[string, string, (family: Sisters) => Promise<unknown>, string?, "not invoiced before"?]> = [
       ["left this month, never invoiced before", "CLASS_CHANGE_FEE_UNCLEAR", (family) => close(family, "2026-11-10"), JOINED, "not invoiced before"],
+      ["a few days of last month were invoiced apart", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        await partOfMonth(family, family.lucia, "2026-10-01", "2026-10-02");
+        await close(family, "2026-11-10");
+      }, JOINED, "not invoiced before"],
+      ["a few days of this month were invoiced apart to her", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        await partOfMonth(family, family.lucia, "2026-11-01", "2026-11-03");
+        await close(family, "2026-11-10");
+      }, JOINED, "not invoiced before"],
+      ["a few days of this month were invoiced apart to her sister", "usual", async (family) => {
+        await partOfMonth(family, family.nora, "2026-11-01", "2026-11-05");
+        await close(family, "2026-11-10");
+      }],
       ["last month's invoice was voided", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
         await db.execute(sql`
           update zaltyko.invoices set status = 'void', voided_at = now() where organization_id = ${family.academy.organizationId}::uuid

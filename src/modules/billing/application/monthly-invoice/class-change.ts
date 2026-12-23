@@ -122,7 +122,7 @@ async function readLeftClasses(
 
 type InvoicedLine = { athleteId: string; familyId: string; locationId: string | null; month: string; fee: string };
 
-/** Monthly lines of last month and this one, not voided, of these athletes and of their families. */
+/** Lines of the whole of last month and of this one, not voided, of these athletes and of their families. */
 async function readInvoicedLines(
   tx: TransactionClient,
   input: Scope,
@@ -144,6 +144,8 @@ async function readInvoicedLines(
     where line.organization_id = ${input.organizationId}::uuid
       and line.line_type = 'monthly_fee'
       and line.service_period_start in (select value::date from jsonb_array_elements_text(${JSON.stringify(months)}::jsonb))
+      -- Part of a month says nothing about her monthly fee.
+      and line.service_period_end = (line.service_period_start + interval '1 month - 1 day')::date
       and invoice.voided_at is null
       and invoice.status <> 'void'
       and (

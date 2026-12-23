@@ -170,7 +170,7 @@ function reasonLabel(reason: string): string {
     CLASS_CHANGE_FEE_UNCLEAR:
       "Ha cambiado de clase y su cuota no se puede tomar del recibo del mes pasado de esta sede: no estaba, o era otra. Revisa qué le toca este mes.",
     CLASS_CHANGE_NOT_INVOICED:
-      "La cuota de este mes se emitió antes de que empezara su clase nueva y no la incluye. Revisa qué le toca.",
+      "La cuota de este mes ya se emitió y no la incluye. Revisa qué le toca.",
     CLASS_CHANGE_AFTER_PAUSE:
       "Tenía su clase en pausa desde antes de este mes y ha empezado otra. Revisa qué cuota le toca.",
     CLASS_CHANGE_AFTER_GAP:

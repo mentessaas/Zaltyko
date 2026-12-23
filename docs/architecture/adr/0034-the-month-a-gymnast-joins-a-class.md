@@ -64,4 +64,7 @@ cuota de siempre»**.
 - Once this month's invoice has her, there is nothing to doubt: the quote keeps her line and a retry finds the same invoice.
 - If the family's invoice went out between leaving and joining, she is not in it. The month stays closed, as before, and the
   quote says so (`CLASS_CHANGE_NOT_INVOICED`).
-- An academy that wants to charge the first days does it with a manual invoice, as today.
+- **A price rise makes every change of class wait that month.** Last month's invoice says 45 and the class she left says 50 from
+  day 1. Who changes nothing is invoiced 50. Elvis has not been asked whether the new price should count as her usual fee.
+- No screen creates an invoice by hand. When a family waits, or an academy wants to charge the first days, that month is charged
+  outside Zaltyko, as today.
