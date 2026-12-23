@@ -8,6 +8,8 @@
  * - reference.ts         `MENSUAL-YYYYMM-<familyId>-<siteHash16>` and the 23505 check
  * - quote-model.ts       quote types and the quote hash
  * - quote-reads.ts       reads behind the quote (SQL pinned by the snapshot)
+ * - first-month.ts       classes that count from the first full month (flag of groups and classes)
+ * - class-change.ts      usual fee of a paying gymnast who changed class (same flag)
  * - blocking-reasons.ts  per-enrollment and per-family blocking reasons
  * - quote-families.ts    families, athlete lines and tariff conflicts
  * - own-fee-coverage.ts  classes her fee includes (flag of groups and classes)

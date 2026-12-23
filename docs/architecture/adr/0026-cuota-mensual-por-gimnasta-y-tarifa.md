@@ -32,6 +32,8 @@ trazabilidad sin confiar en cálculos del navegador.
    una sola moneda puede formar una línea. No se prorratea. Pendientes, periodos
    parciales, relaciones ambiguas, falta/solapamiento de tarifa, precio cero o
    mezcla de monedas bloquean la cotización con motivo explícito.
+   *Modificada por [ADR-0034](0034-the-month-a-gymnast-joins-a-class.md): una
+   clase que empieza a mitad de mes ya no bloquea (interruptor apagado).*
 3. La persona pagadora y la fecha de vencimiento son elecciones explícitas. La
    fecha se interpreta usando la zona horaria de la sede. No se infiere el
    pagador ni se elige automáticamente una tarifa.

@@ -377,8 +377,8 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
     // With the plan she already has, next month costs the same as before.
     await pay(enrollments[0]!.enrollmentId, both, academy.today);
     expect(await quote(next)).toEqual(clean);
-    // The month she joins stays blocked: there is no part-month invoice.
-    if (!academy.today.endsWith("-01")) expect((await quote(month)).reasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
+    // The month she joins goes out as usual: the new class counts from the next one (ADR-0034).
+    if (!academy.today.endsWith("-01")) expect(await quote(month)).toEqual(clean);
 
     // With the group's own dearer plan, the two plans collide.
     await pay(enrollments[0]!.enrollmentId, dearer, `${next}-01`);
