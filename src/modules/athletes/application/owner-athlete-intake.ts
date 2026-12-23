@@ -1052,12 +1052,14 @@ async function loadAssignmentReplay(
   };
 }
 
+/** Pass `outerTx` to run the same command inside a caller-owned transaction. */
 export async function assignOwnerAthleteToFirstGroup(
-  command: z.input<typeof assignCommandSchema>
+  command: z.input<typeof assignCommandSchema>,
+  outerTx?: TransactionClient
 ): Promise<OwnerAthleteIntakeAssigned> {
   const input = assignCommandSchema.parse(command);
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, input.organizationId, input.idempotencyKey);
     await assertOwnerAdminAllSites(tx, input);
     const athlete = await lockAthlete(tx, input.organizationId, input.athleteId);
@@ -1217,5 +1219,6 @@ export async function assignOwnerAthleteToFirstGroup(
       startsOn: input.startsOn,
       replayed: false,
     };
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }

@@ -82,6 +82,7 @@ export default defineConfig({
                   "tests/family-access-pg.test.ts",
                   "tests/owner-academy-settings-pg.test.ts",
                   "tests/owner-summary-charts-pg.test.ts",
+                  "tests/group-class-enrollment-pg.test.ts",
                 ]),
             ...(!runSandboxReadonlyPostgresSuites
               ? [

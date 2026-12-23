@@ -1,0 +1,584 @@
+/**
+ * Group and class united (ADR-0002): a group is linked to its classes through
+ * `class_template_groups`, and joining the group enrolls the gymnast in them,
+ * so she shows up in the attendance list.
+ *
+ * - Joining and enrolling is one transaction. If one class has no free place
+ *   nothing is written and the error names the class.
+ * - Only an active membership enrolls. A class that has not started yet
+ *   enrolls from its first day; an ended class is ignored; a class where she
+ *   already has an open enrollment is left alone.
+ * - A retry with the same key returns the first result. It never enrolls in
+ *   classes linked to the group after that.
+ * - Linking a class to a group enrolls nobody. For gymnasts already in the
+ *   group there is a proposal, and only the pairs the director confirms are
+ *   enrolled, from today on: past attendance lists never change.
+ * - Enrollments are created without a price. Leaving the group, or unlinking a
+ *   class, does not end enrollments.
+ *
+ * Organization row lock first (lockCommand), as every operational command, so
+ * capacity, plan limits and links cannot change while this runs.
+ */
+import { createHash } from "node:crypto";
+
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { db } from "@/db";
+import type { TransactionClient } from "@/lib/db-transactions";
+import { assignOwnerAthleteToFirstGroup } from "@/modules/athletes/application/owner-athlete-intake";
+import { createEnrollmentInTransaction } from "@/modules/enrollments/application/enrollment-service";
+import {
+  isGroupClassEnrollmentEnabled,
+  MAX_CLASSES_PER_GROUP,
+  MAX_GROUP_CLASS_CONFIRMATION,
+  MAX_GROUP_CLASS_PROPOSAL,
+} from "@/modules/groups/domain/group-class-enrollment";
+import { type OperationalActor, operationalActorSchema } from "@/modules/shared/application/actor";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
+import {
+  appendAuditEntry,
+  appendOutboxEvent,
+  assertIdempotencyPayload,
+  findOutboxEvent,
+  lockCommand,
+} from "@/modules/shared/infrastructure/transactional-records";
+
+import { addGroupMembership, assertGroupAccess, createAthleteForGroup } from "./group-membership-service";
+
+const MEMBERSHIP_EVENT = "group.membership_added";
+const ENROLLED_EVENT = "group.classes_enrolled";
+const LINKED_EVENT = "group.classes_linked";
+const CONFIRMED_EVENT = "group.class_enrollments_confirmed";
+
+const guid = z.guid().transform((value) => value.toLowerCase());
+const commandKey = z.string().trim().min(8).max(180);
+const civilDate = z.string().date();
+
+const groupScopeSchema = z.object({
+  organizationId: guid,
+  groupId: guid,
+  actor: operationalActorSchema,
+});
+const setClassesSchema = groupScopeSchema.extend({
+  classTemplateIds: z.array(guid).max(MAX_CLASSES_PER_GROUP),
+  idempotencyKey: commandKey,
+});
+const confirmSchema = groupScopeSchema.extend({
+  enrollments: z
+    .array(z.object({ athleteId: guid, classTemplateId: guid }).strict())
+    .min(1)
+    .max(MAX_GROUP_CLASS_CONFIRMATION),
+  idempotencyKey: commandKey,
+});
+
+const enrolledSchema = z.object({
+  enrollmentId: guid,
+  athleteId: guid,
+  classTemplateId: guid,
+  startsOn: civilDate,
+});
+export type GroupClassEnrollment = z.infer<typeof enrolledSchema>;
+const receiptSchema = z.object({ enrollments: z.array(enrolledSchema) });
+
+const groupClassSchema = z.object({
+  classTemplateId: guid,
+  name: z.string(),
+  linked: z.boolean(),
+  /** The smaller of the class and its room. */
+  capacity: z.number().int().positive(),
+  occupied: z.number().int().nonnegative(),
+  effectiveFrom: civilDate,
+  effectiveTo: civilDate.nullable(),
+  schedule: z.array(
+    z.object({ isoWeekday: z.number().int(), startsAtLocal: z.string(), endsAtLocal: z.string() })
+  ),
+});
+export type GroupClass = z.infer<typeof groupClassSchema>;
+
+const proposedSchema = z.object({
+  athleteId: guid,
+  athleteName: z.string(),
+  classTemplateId: guid,
+  startsOn: civilDate,
+  /**
+   * She or a sister already pays a fee. Monthly invoicing asks every active
+   * enrollment of the family for one, so the family's next invoice waits until
+   * this enrollment has it.
+   */
+  needsFee: z.boolean(),
+});
+export type ProposedGroupClassEnrollment = z.infer<typeof proposedSchema>;
+
+export type GroupClassProposal = {
+  groupId: string;
+  classes: Array<Pick<GroupClass, "classTemplateId" | "name" | "capacity" | "occupied"> & { proposed: number; fits: boolean }>;
+  enrollments: ProposedGroupClassEnrollment[];
+  truncated: boolean;
+};
+
+function assertEnabled(): void {
+  if (!isGroupClassEnrollmentEnabled()) {
+    throw new OperationalError("FEATURE_NOT_AVAILABLE", "Unir grupos y clases todavía no está disponible", 503, {
+      reason: "group_class_enrollment_unavailable",
+    });
+  }
+}
+
+/** Fixed-length key derived from the command's, so it never exceeds the column checks. */
+function derivedKey(prefix: string, ...parts: string[]): string {
+  return `${prefix}:${createHash("sha256").update(JSON.stringify(parts)).digest("hex")}`;
+}
+
+function parseRows<T>(schema: z.ZodType<T>, rows: unknown[]): T[] {
+  const parsed = z.array(schema).safeParse(rows);
+  if (!parsed.success) {
+    throw new OperationalError("FEATURE_NOT_AVAILABLE", "No se pudieron leer las clases del grupo", 503);
+  }
+  return parsed.data;
+}
+
+/** Active classes of the group's site, each saying whether it is linked to the group. */
+async function loadGroupClasses(
+  tx: TransactionClient,
+  input: { organizationId: string; groupId: string; locationId: string; linkedOnly: boolean }
+): Promise<GroupClass[]> {
+  const result = await tx.execute(sql`
+    select class.id::text as "classTemplateId",
+           class.name,
+           link.id is not null as linked,
+           least(class.capacity, coalesce(space.capacity, class.capacity))::int as capacity,
+           (
+             select count(*)::int from zaltyko.enrollments as enrollment
+             where enrollment.organization_id = class.organization_id
+               and enrollment.class_template_id = class.id
+               and enrollment.status in ('pending', 'trial', 'active', 'paused')
+           ) as occupied,
+           class.effective_from::text as "effectiveFrom",
+           class.effective_to::text as "effectiveTo",
+           coalesce((
+             select jsonb_agg(jsonb_build_object(
+               'isoWeekday', slot.iso_weekday,
+               'startsAtLocal', to_char(slot.starts_at_local, 'HH24:MI'),
+               'endsAtLocal', to_char(slot.ends_at_local, 'HH24:MI')
+             ) order by slot.iso_weekday, slot.starts_at_local)
+             from zaltyko.class_template_weekdays as slot
+             where slot.organization_id = class.organization_id
+               and slot.class_template_id = class.id
+           ), '[]'::jsonb) as schedule
+    from zaltyko.class_templates as class
+    left join zaltyko.class_template_groups as link
+      on link.organization_id = class.organization_id
+     and link.class_template_id = class.id
+     and link.group_id = ${input.groupId}::uuid
+    left join zaltyko.spaces as space
+      on space.organization_id = class.organization_id
+     and space.id = class.default_space_id
+     and space.location_id = class.location_id
+    where class.organization_id = ${input.organizationId}::uuid
+      and class.location_id = ${input.locationId}::uuid
+      and class.status = 'active'
+      ${input.linkedOnly ? sql`and link.id is not null` : sql``}
+    order by class.name, class.id
+    limit 500
+  `);
+  return parseRows(groupClassSchema, result.rows);
+}
+
+/** Creates one enrollment; a full class is reported by its name. */
+async function enroll(
+  tx: TransactionClient,
+  input: {
+    organizationId: string;
+    locationId: string;
+    athleteId: string;
+    classTemplate: { classTemplateId: string; name: string };
+    startsOn: string;
+    commandKey: string;
+    actor: OperationalActor;
+  }
+): Promise<GroupClassEnrollment> {
+  const { classTemplateId, name } = input.classTemplate;
+  try {
+    const enrollment = await createEnrollmentInTransaction(tx, {
+      organizationId: input.organizationId,
+      locationId: input.locationId,
+      athleteId: input.athleteId,
+      classTemplateId,
+      status: "active",
+      startsOn: input.startsOn,
+      source: "owner",
+      idempotencyKey: derivedKey("group-class", input.commandKey, input.athleteId, classTemplateId),
+      actor: input.actor,
+    });
+    return { enrollmentId: enrollment.id, athleteId: input.athleteId, classTemplateId, startsOn: enrollment.startsOn };
+  } catch (error) {
+    if (error instanceof OperationalError && error.code === "CAPACITY_FULL") {
+      throw new OperationalError(
+        "CAPACITY_FULL",
+        `La clase «${name}» no tiene plazas libres. No se ha hecho ningún cambio.`,
+        409,
+        { resource: "class", classTemplateId }
+      );
+    }
+    throw error;
+  }
+}
+
+type Joined = { membershipId: string; athleteId: string; startsOn: string; status: string };
+
+async function joinAndEnroll<T>(
+  command: { organizationId: string; groupId: string; idempotencyKey: string; actor: OperationalActor },
+  join: (tx: TransactionClient) => Promise<T>,
+  describe: (result: T) => Joined
+): Promise<{ result: T; enrollments: GroupClassEnrollment[] }> {
+  assertEnabled();
+  const { organizationId, groupId, idempotencyKey, actor } = command;
+  const receiptKey = derivedKey("group-classes", idempotencyKey);
+
+  return db.transaction(async (tx) => {
+    await lockCommand(tx, organizationId, idempotencyKey);
+    // The three join commands leave this event under the caller's key.
+    const isReplay = Boolean(
+      await findOutboxEvent(tx, { organizationId, eventName: MEMBERSHIP_EVENT, idempotencyKey })
+    );
+    const result = await join(tx);
+    const joined = describe(result);
+
+    if (isReplay) {
+      const receipt = await findOutboxEvent(tx, { organizationId, eventName: ENROLLED_EVENT, idempotencyKey: receiptKey });
+      return { result, enrollments: receipt ? receiptSchema.parse(receipt.payload).enrollments : [] };
+    }
+    if (joined.status !== "active") return { result, enrollments: [] };
+
+    const group = await assertGroupAccess(tx, { organizationId, groupId, actor });
+    const classes = await loadGroupClasses(tx, { organizationId, groupId, locationId: group.locationId, linkedOnly: true });
+    const open = await tx.execute(sql`
+      select class_template_id::text as id from zaltyko.enrollments
+      where organization_id = ${organizationId}::uuid
+        and athlete_id = ${joined.athleteId}::uuid
+        and status in ('pending', 'trial', 'active', 'paused')
+      limit 500
+    `);
+    const enrolled = new Set(open.rows.map((row) => String(row.id)));
+
+    const enrollments: GroupClassEnrollment[] = [];
+    for (const classTemplate of classes) {
+      const startsOn = joined.startsOn > classTemplate.effectiveFrom ? joined.startsOn : classTemplate.effectiveFrom;
+      const ended = classTemplate.effectiveTo !== null && classTemplate.effectiveTo < startsOn;
+      if (ended || enrolled.has(classTemplate.classTemplateId)) continue;
+      enrollments.push(
+        await enroll(tx, {
+          organizationId,
+          locationId: group.locationId,
+          athleteId: joined.athleteId,
+          classTemplate,
+          startsOn,
+          commandKey: idempotencyKey,
+          actor,
+        })
+      );
+    }
+    if (enrollments.length > 0) {
+      await appendOutboxEvent(tx, {
+        organizationId,
+        locationId: group.locationId,
+        eventName: ENROLLED_EVENT,
+        aggregateType: "group_membership",
+        aggregateId: joined.membershipId,
+        idempotencyKey: receiptKey,
+        payload: { groupId, membershipId: joined.membershipId, enrollments },
+      });
+    }
+    return { result, enrollments };
+  });
+}
+
+/** `addGroupMembership`, plus the group's classes, in one transaction. */
+export function addGroupMembershipWithClasses(command: Parameters<typeof addGroupMembership>[0]) {
+  return joinAndEnroll(
+    command,
+    (tx) => addGroupMembership(command, tx),
+    (membership) => ({ ...membership, membershipId: membership.id })
+  );
+}
+
+/** `createAthleteForGroup`, plus the group's classes, in one transaction. */
+export function createAthleteForGroupWithClasses(command: Parameters<typeof createAthleteForGroup>[0]) {
+  return joinAndEnroll(
+    command,
+    (tx) => createAthleteForGroup(command, tx),
+    (membership) => ({ ...membership, membershipId: membership.id })
+  );
+}
+
+/** `assignOwnerAthleteToFirstGroup`, plus the group's classes, in one transaction. */
+export function assignOwnerAthleteToFirstGroupWithClasses(
+  command: Parameters<typeof assignOwnerAthleteToFirstGroup>[0]
+) {
+  return joinAndEnroll(
+    command,
+    (tx) => assignOwnerAthleteToFirstGroup(command, tx),
+    (assigned) => ({ ...assigned, status: "active" })
+  );
+}
+
+/** Classes of the group's site and which ones belong to the group. */
+export async function getGroupClasses(command: z.input<typeof groupScopeSchema>): Promise<GroupClass[]> {
+  assertEnabled();
+  const input = groupScopeSchema.parse(command);
+  return db.transaction(async (tx) => {
+    const group = await assertGroupAccess(tx, { ...input, intent: "read" });
+    return loadGroupClasses(tx, { ...input, locationId: group.locationId, linkedOnly: false });
+  });
+}
+
+/**
+ * Replaces the group's classes. Enrolls and unenrolls nobody. Links to classes
+ * that are no longer active stay: they name the group in past sessions.
+ */
+export async function setGroupClasses(command: z.input<typeof setClassesSchema>): Promise<GroupClass[]> {
+  assertEnabled();
+  const input = setClassesSchema.parse(command);
+  const { organizationId, groupId, actor, idempotencyKey } = input;
+  const wanted = [...new Set(input.classTemplateIds)].sort();
+  const selectionHash = derivedKey("selection", ...wanted);
+
+  return db.transaction(async (tx) => {
+    await lockCommand(tx, organizationId, idempotencyKey);
+    const prior = await findOutboxEvent(tx, { organizationId, eventName: LINKED_EVENT, idempotencyKey });
+    const group = await assertGroupAccess(tx, {
+      organizationId,
+      groupId,
+      actor,
+      ...(prior ? { requireActive: false, intent: "read" as const } : {}),
+    });
+    const scope = { organizationId, groupId, locationId: group.locationId };
+    if (prior) {
+      assertIdempotencyPayload(prior.payload, { groupId, selectionHash });
+      return loadGroupClasses(tx, { ...scope, linkedOnly: false });
+    }
+
+    const available = await loadGroupClasses(tx, { ...scope, linkedOnly: false });
+    const availableIds = new Set(available.map((item) => item.classTemplateId));
+    if (wanted.some((id) => !availableIds.has(id))) {
+      throw new OperationalError("INVALID_RELATION", "Elige clases activas de la misma sede que el grupo", 422);
+    }
+    const before = available.filter((item) => item.linked).map((item) => item.classTemplateId).sort();
+    const removed = before.filter((id) => !wanted.includes(id));
+    const added = wanted.filter((id) => !before.includes(id));
+    if (removed.length > 0) {
+      await tx.execute(sql`
+        delete from zaltyko.class_template_groups
+        where organization_id = ${organizationId}::uuid
+          and group_id = ${groupId}::uuid
+          and class_template_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(removed)}::jsonb))
+      `);
+    }
+    if (added.length > 0) {
+      await tx.execute(sql`
+        insert into zaltyko.class_template_groups (organization_id, group_id, class_template_id)
+        select ${organizationId}::uuid, ${groupId}::uuid, value::uuid
+        from jsonb_array_elements_text(${JSON.stringify(added)}::jsonb)
+      `);
+    }
+    await appendOutboxEvent(tx, {
+      organizationId,
+      locationId: group.locationId,
+      eventName: LINKED_EVENT,
+      aggregateType: "group",
+      aggregateId: groupId,
+      idempotencyKey,
+      payload: { groupId, selectionHash, classTemplateIds: wanted },
+    });
+    await appendAuditEntry(tx, {
+      organizationId,
+      locationId: group.locationId,
+      actorUserId: actor.userId,
+      action: LINKED_EVENT,
+      targetType: "group",
+      targetId: groupId,
+      idempotencyKey,
+      before: { classTemplateIds: before },
+      after: { classTemplateIds: wanted },
+    });
+    return loadGroupClasses(tx, { ...scope, linkedOnly: false });
+  });
+}
+
+/** Active members of the group with no open enrollment in one of its classes. */
+async function loadProposal(
+  tx: TransactionClient,
+  input: { organizationId: string; groupId: string; locationId: string; athleteIds?: string[]; limit: number }
+): Promise<ProposedGroupClassEnrollment[]> {
+  const result = await tx.execute(sql`
+    select athlete.id::text as "athleteId",
+           concat_ws(' ', coalesce(nullif(btrim(person.preferred_name), ''), person.given_name), person.family_name) as "athleteName",
+           class.id::text as "classTemplateId",
+           start.starts_on::text as "startsOn",
+           exists (
+             select 1 from zaltyko.enrollments as priced
+             where priced.organization_id = athlete.organization_id
+               and priced.status in ('pending', 'trial', 'active', 'paused')
+               and priced.price_plan_id is not null
+               and (
+                 priced.athlete_id = athlete.id
+                 or exists (
+                   select 1 from zaltyko.family_members as mine
+                   join zaltyko.family_members as sister
+                     on sister.organization_id = mine.organization_id and sister.family_id = mine.family_id
+                    and (sister.ends_on is null or sister.ends_on >= current_date)
+                   where mine.organization_id = athlete.organization_id and mine.athlete_id = athlete.id
+                     and (mine.ends_on is null or mine.ends_on >= current_date)
+                     and sister.athlete_id = priced.athlete_id
+                 )
+               )
+           ) as "needsFee"
+    from zaltyko.group_memberships as membership
+    join zaltyko.athletes as athlete
+      on athlete.organization_id = membership.organization_id
+     and athlete.id = membership.athlete_id
+     and athlete.is_active
+    join zaltyko.people as person
+      on person.organization_id = athlete.organization_id
+     and person.id = athlete.person_id
+    join zaltyko.class_template_groups as link
+      on link.organization_id = membership.organization_id
+     and link.group_id = membership.group_id
+    join zaltyko.class_templates as class
+      on class.organization_id = link.organization_id
+     and class.id = link.class_template_id
+     and class.location_id = ${input.locationId}::uuid
+     and class.status = 'active'
+    join zaltyko.locations as location
+      on location.organization_id = class.organization_id
+     and location.id = class.location_id
+     and location.is_active
+    cross join lateral (
+      select greatest(
+        (current_timestamp at time zone location.timezone)::date,
+        membership.starts_on,
+        class.effective_from
+      ) as starts_on
+    ) as start
+    where membership.organization_id = ${input.organizationId}::uuid
+      and membership.group_id = ${input.groupId}::uuid
+      and membership.status = 'active'
+      and (class.effective_to is null or class.effective_to >= start.starts_on)
+      ${
+        input.athleteIds
+          ? sql`and athlete.id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(input.athleteIds)}::jsonb))`
+          : sql``
+      }
+      and not exists (
+        select 1 from zaltyko.enrollments as enrollment
+        where enrollment.organization_id = athlete.organization_id
+          and enrollment.athlete_id = athlete.id
+          and enrollment.class_template_id = class.id
+          and enrollment.status in ('pending', 'trial', 'active', 'paused')
+      )
+    order by class.name, class.id, person.family_name, person.given_name, athlete.id
+    limit ${input.limit}
+  `);
+  return parseRows(proposedSchema, result.rows);
+}
+
+/** What the director reviews before enrolling gymnasts already in the group. Writes nothing. */
+export async function previewGroupClassEnrollments(
+  command: z.input<typeof groupScopeSchema>
+): Promise<GroupClassProposal> {
+  assertEnabled();
+  const input = groupScopeSchema.parse(command);
+  return db.transaction(async (tx) => {
+    const group = await assertGroupAccess(tx, { ...input, intent: "read" });
+    const scope = { ...input, locationId: group.locationId };
+    const classes = await loadGroupClasses(tx, { ...scope, linkedOnly: true });
+    const rows = await loadProposal(tx, { ...scope, limit: MAX_GROUP_CLASS_PROPOSAL + 1 });
+    const enrollments = rows.slice(0, MAX_GROUP_CLASS_PROPOSAL);
+    return {
+      groupId: input.groupId,
+      classes: classes.map(({ classTemplateId, name, capacity, occupied }) => {
+        const proposed = enrollments.filter((item) => item.classTemplateId === classTemplateId).length;
+        return { classTemplateId, name, capacity, occupied, proposed, fits: occupied + proposed <= capacity };
+      }),
+      enrollments,
+      truncated: rows.length > MAX_GROUP_CLASS_PROPOSAL,
+    };
+  });
+}
+
+/**
+ * Enrolls exactly the pairs the director confirmed, all or none. A pair that
+ * is no longer proposed (she left the group, the class was unlinked, she is
+ * already enrolled) stops the whole confirmation.
+ */
+export async function confirmGroupClassEnrollments(
+  command: z.input<typeof confirmSchema>
+): Promise<{ enrollments: GroupClassEnrollment[]; replayed: boolean }> {
+  assertEnabled();
+  const input = confirmSchema.parse(command);
+  const { organizationId, groupId, actor, idempotencyKey } = input;
+  const pairKey = (pair: { athleteId: string; classTemplateId: string }) => `${pair.classTemplateId}:${pair.athleteId}`;
+  const wanted = [...new Set(input.enrollments.map(pairKey))].sort();
+  const selectionHash = derivedKey("selection", ...wanted);
+
+  return db.transaction(async (tx) => {
+    await lockCommand(tx, organizationId, idempotencyKey);
+    const prior = await findOutboxEvent(tx, { organizationId, eventName: CONFIRMED_EVENT, idempotencyKey });
+    const group = await assertGroupAccess(tx, {
+      organizationId,
+      groupId,
+      actor,
+      ...(prior ? { requireActive: false, intent: "read" as const } : {}),
+    });
+    if (prior) {
+      assertIdempotencyPayload(prior.payload, { groupId, selectionHash });
+      return { enrollments: receiptSchema.parse(prior.payload).enrollments, replayed: true };
+    }
+
+    const scope = { organizationId, groupId, locationId: group.locationId };
+    const classes = new Map(
+      (await loadGroupClasses(tx, { ...scope, linkedOnly: true })).map((item) => [item.classTemplateId, item])
+    );
+    const athleteIds = [...new Set(input.enrollments.map((item) => item.athleteId))];
+    const proposal = new Map(
+      (await loadProposal(tx, { ...scope, athleteIds, limit: athleteIds.length * MAX_CLASSES_PER_GROUP })).map(
+        (item) => [pairKey(item), item]
+      )
+    );
+
+    const enrollments: GroupClassEnrollment[] = [];
+    for (const key of wanted) {
+      const pair = proposal.get(key);
+      const classTemplate = pair && classes.get(pair.classTemplateId);
+      if (!pair || !classTemplate) {
+        throw new OperationalError(
+          "VERSION_CONFLICT",
+          "La propuesta ha cambiado. Vuelve a revisarla antes de confirmar.",
+          409
+        );
+      }
+      enrollments.push(
+        await enroll(tx, {
+          organizationId,
+          locationId: group.locationId,
+          athleteId: pair.athleteId,
+          classTemplate,
+          startsOn: pair.startsOn,
+          commandKey: idempotencyKey,
+          actor,
+        })
+      );
+    }
+    await appendOutboxEvent(tx, {
+      organizationId,
+      locationId: group.locationId,
+      eventName: CONFIRMED_EVENT,
+      aggregateType: "group",
+      aggregateId: groupId,
+      idempotencyKey,
+      payload: { groupId, selectionHash, enrollments },
+    });
+    return { enrollments, replayed: false };
+  });
+}
