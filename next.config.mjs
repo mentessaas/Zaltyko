@@ -48,6 +48,9 @@ const nextConfig = {
     "/api/v1/owner/element-library/*/animation": [
       "./src/modules/element-library/data/**/animaciones/*.json",
     ],
+    "/api/v1/owner/element-library/*/animation3d": [
+      "./src/modules/element-library/data/**/animaciones3d/*.json",
+    ],
   },
   // swagger-jsdoc analiza archivos de rutas dinámicamente. Externalizarlo evita
   // que Webpack intente resolver esos requires durante el build de Next.

@@ -63,6 +63,7 @@ export function ElementLibraryBrowser({
   disciplines,
   groupLabels,
   animationsEnabled = false,
+  animations3dEnabled = false,
 }: {
   organizationId: string;
   locationId: string;
@@ -70,6 +71,7 @@ export function ElementLibraryBrowser({
   disciplines: CatalogDiscipline[];
   groupLabels: ElementLibraryGroupLabels;
   animationsEnabled: boolean;
+  animations3dEnabled?: boolean;
 }) {
   const scope: LibraryScope = { organizationId, locationId };
   const ids = {
@@ -457,6 +459,7 @@ export function ElementLibraryBrowser({
               scope={scope}
               card={openCardData}
               animationsEnabled={animationsEnabled}
+              animations3dEnabled={animations3dEnabled}
               groupLabel={
                 groupLabels[openCardData.edition.code]?.[openCardData.apparatus]?.find(
                   (entry) => entry.key === openCardData.group
