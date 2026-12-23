@@ -255,15 +255,39 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
         ],
       }),
     });
-    expect(screen.getByRole("region", { name: "Han cambiado de clase este mes" })).toHaveTextContent(
-      /Gimnasta sintética A dejó Precompetición el 10 de octubre y Sábados el 11 de octubre y ahora va a Refuerzo\. Este mes paga su cuota de siempre: 35,00\s€\./
+    expect(screen.getByRole("region", { name: "Han cambiado de clase" })).toHaveTextContent(
+      /Gimnasta sintética A estaba en Precompetición hasta el 10 de octubre y Sábados hasta el 11 de octubre y ahora va a Refuerzo\. Este mes paga su cuota de siempre: 35,00\s€\./
     );
   });
 
+  it("no repite esos avisos cuando la cuota del mes ya está emitida", () => {
+    const family = options().families[0]!;
+    renderWorkspace({
+      options: options({
+        families: [
+          {
+            ...family,
+            canIssue: false,
+            existingInvoiceId: "10000000-0000-4000-8000-000000000900",
+            blockingReasons: ["PERIOD_ALREADY_INVOICED"],
+            changedClass: [
+              { athleteId: "a", athleteName: "Ana", leftClasses: [], newClassNames: ["Refuerzo"], amountCents: 3500, currency: "EUR" },
+            ],
+            countingFromNextMonth: [
+              { enrollmentId: enrollmentA, athleteName: "Ana", className: "Refuerzo", startsOn: "2026-10-12", countsFrom: "2026-11-01" },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(screen.queryByText("Han cambiado de clase")).toBeNull();
+    expect(screen.queryByText("Clases que todavía no cuentan")).toBeNull();
+  });
+
   it.each([
-    ["CLASS_CHANGE_OTHER_SITE", /Ya pagaba en otra sede/],
+    ["CLASS_CHANGE_FEE_UNCLEAR", /no está claro cuál es su cuota de siempre/],
     ["CLASS_CHANGE_AFTER_PAUSE", /Tenía su clase en pausa/],
-    ["CLASS_CHANGE_AFTER_GAP", /ha tardado más de una semana/],
+    ["CLASS_CHANGE_AFTER_GAP", /más de una semana sin clase/],
   ])("explica la duda %s", (reason, text) => {
     const family = options().families[0]!;
     renderWorkspace({ options: options({ families: [{ ...family, blockingReasons: [reason], canIssue: false }] }) });

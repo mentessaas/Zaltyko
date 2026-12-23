@@ -32,15 +32,18 @@ cuota de siempre»**.
    plan and the amount of the class she left: never today's price, never the new class's fee, never two lines. The class she
    left is quoted as if she had stayed, so it passes every check of any other class, and its enrollment and price assignment
    back the line. The new class counts from the next month.
-   - **Who:** she had a class with a fee, attended last month or this one, and left it, paused it or was moved from it; she has
-     no other class that counts; and that site has not invoiced her this month. If she left several, the ones she was in this
-     month or, if none, the last one.
-   - **Across the month edge** (left on Friday 30, starts on Monday 2) it is the same change when she was at most 7 days without a
-     class: classes are weekly, so she missed none.
+   - **Who:** she had a class with a fee and left it, paused it or was moved from it; she has no other class that counts; and that
+     site has not invoiced her this month. If she left several, the ones she was in this month or, if none, the last one.
+   - **It is one change** when she was never more than 7 days without a class, also across the month edge (left on Friday 30, starts
+     on Monday 2): classes are weekly, so she missed none. The 7 days are not Elvis's words. He was asked about changing class,
+     not about a long gap, so a longer one waits.
+   - **It is her usual fee** when she had it all last month, in that class or in the one before with the same plan and amount. A day
+     in the wrong class says nothing about what she pays.
    - **In doubt the family waits as before, with a reason:** a longer gap (`CLASS_CHANGE_AFTER_GAP`), a pause from before the month
-     (`CLASS_CHANGE_AFTER_PAUSE`), a class at another site (`CLASS_CHANGE_OTHER_SITE`), two different fees
-     (`ATHLETE_TARIFF_CONFLICT`), a fee that ends or changes inside the month, or anything that would have stopped her usual
-     invoice, such as an archived plan or a class that itself closes inside the month.
+     (`CLASS_CHANGE_AFTER_PAUSE`), a fee she hardly had or one from another site (`CLASS_CHANGE_FEE_UNCLEAR`, one reason for both, so
+     who manages one site is not told about another), two different fees (`ATHLETE_TARIFF_CONFLICT`), a fee that ends or changes
+     inside the month, or anything that would have stopped her usual invoice, such as an archived plan or a class that itself
+     closes inside the month.
    - **It is said before issuing:** the quote lists her in `changedClass`, with what she left, when, where she is now and the
      amount. It is part of the hash, the marker and the audit entry, as in decision 2.
    - A place that was only requested or on trial, or a class with no fee, is not paying: she counts as new.
@@ -55,4 +58,6 @@ cuota de siempre»**.
 - A class that opens inside the month is treated as any new class: the enrollment starts with it.
 - The history says what she paid for: the line's covered enrollment is the class she left.
 - Who leaves and starts nothing else has no line, as before. Only a new class makes the month hers.
+- A new gymnast who changes class in her first weeks waits: she has no usual fee yet.
+- If the family's invoice went out between leaving and joining, she is not in it and the month stays closed, as before.
 - An academy that wants to charge the first days does it with a manual invoice, as today.

@@ -80,7 +80,9 @@ export async function readFirstMonth(
     input,
     bounds,
     monthFrom(bounds, -1).start,
-    starting.filter((row) => !withAnotherClass.has(row.athleteId))
+    starting
+      .filter((row) => !withAnotherClass.has(row.athleteId))
+      .map((row) => ({ row, familyId: familiesByAthlete.get(row.athleteId)![0]!.familyId }))
   );
 
   return {

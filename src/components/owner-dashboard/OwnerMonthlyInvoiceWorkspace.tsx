@@ -167,12 +167,12 @@ function reasonLabel(reason: string): string {
       "No hay inscripciones activas que generen cuota en este periodo.",
     COUNTING_FROM_NEXT_MONTH:
       "Sus clases empiezan a contar el mes que viene: este mes no hay cuota que emitir.",
-    CLASS_CHANGE_OTHER_SITE:
-      "Ya pagaba en otra sede y este mes ha empezado aquí. Revisa qué cuota le toca.",
+    CLASS_CHANGE_FEE_UNCLEAR:
+      "Ha cambiado de clase y no está claro cuál es su cuota de siempre en esta sede. Revisa qué le toca este mes.",
     CLASS_CHANGE_AFTER_PAUSE:
       "Tenía su clase en pausa desde antes de este mes y ha empezado otra. Revisa qué cuota le toca.",
     CLASS_CHANGE_AFTER_GAP:
-      "Dejó su clase el mes pasado y ha tardado más de una semana en empezar otra. Revisa qué cuota le toca.",
+      "Estuvo más de una semana sin clase antes de empezar la nueva. Revisa qué cuota le toca.",
     CURRENCY_MISMATCH: "Las tarifas no usan una misma moneda.",
     PERIOD_ALREADY_INVOICED:
       "La cuota de este periodo ya está emitida para esta familia.",
@@ -510,7 +510,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                 </section>
               ) : null}
 
-              {selectedFamily?.changedClass?.length ? (
+              {selectedFamily?.changedClass?.length && !hasInvoice ? (
                 <section
                   aria-labelledby="monthly-invoice-changed-class-heading"
                   className={cn(ownerUi.noticeInfo, "grid gap-3")}
@@ -519,7 +519,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                     id="monthly-invoice-changed-class-heading"
                     className="font-bold"
                   >
-                    Han cambiado de clase este mes
+                    Han cambiado de clase
                   </h3>
                   <ul className="grid gap-2">
                     {selectedFamily.changedClass.map((item) => (
@@ -527,11 +527,11 @@ export function OwnerMonthlyInvoiceWorkspace({
                         <span className="font-semibold">
                           {athleteLabel(item.athleteName)}
                         </span>{" "}
-                        dejó{" "}
+                        estaba en{" "}
                         {listInSpanish(
                           item.leftClasses.map(
                             (left) =>
-                              `${left.className} el ${formatDay(left.leftOn, {
+                              `${left.className} hasta el ${formatDay(left.leftOn, {
                                 day: "numeric",
                                 month: "long",
                               })}`
@@ -546,7 +546,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                 </section>
               ) : null}
 
-              {selectedFamily?.countingFromNextMonth?.length ? (
+              {selectedFamily?.countingFromNextMonth?.length && !hasInvoice ? (
                 <section
                   aria-labelledby="monthly-invoice-next-month-heading"
                   className={cn(ownerUi.noticeInfo, "grid gap-3")}
