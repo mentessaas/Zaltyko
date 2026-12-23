@@ -124,7 +124,7 @@ export function HomeHero() {
           width={776}
           height={656}
           fetchPriority="high"
-          className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-16 lg:right-0 lg:h-[min(80%,580px,calc((100vw-660px)*0.845))]"
+          className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-16 lg:right-0 lg:h-[min(76%,545px,calc((100vw-690px)*0.845))]"
         />
         <div className="relative max-w-[620px]">
           <div className="grid">
