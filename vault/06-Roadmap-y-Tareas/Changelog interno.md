@@ -74,6 +74,12 @@ source:
 - La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
 - Detalle en `docs/producto/alta-nueva.md`.
 
+## 2026-12-23 — Doble clic en «Conectar Stripe» (rama `fix/connect-double-click`, sin fusionar)
+
+- Dos peticiones a la vez de la misma academia podían acabar en error para una de ellas: el guardado solo preveía el choque por academia y la tabla también tiene única la `acct_`. Ahora gana una y la otra recibe el mismo enlace.
+- Si Stripe devolviera la `acct_` de otra academia, no se guarda ni se enlaza, y queda en el registro de errores (solo ids).
+- `tests/payments-connect-pg.test.ts`: ráfaga de diez altas en 40 rondas, que detecta siempre lo que antes fallaba a ratos, y el caso de la cuenta ajena. Sin SQL ni variables.
+
 ## 2026-12-23 — Fugas de uso (rama `fix/usage-leaks`, sin fusionar)
 
 - **Vuelta a casa:** quien vuelve a entrar como familia o entrenadora del modelo nuevo va a `/familia` o a su lista. Antes podía acabar en «Crea tu academia», porque el registro la marca como `owner`. El icono del móvil abre `/auth/redirect`, no la portada.

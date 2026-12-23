@@ -160,6 +160,12 @@ export async function lockConnectAccount(
  * Inserta la fila de la academia si aún no existe para ese entorno. Devuelve
  * `null` si otra petición la creó antes (no lanza ni sobrescribe).
  *
+ * `on conflict` va sin columnas a propósito: la tabla tiene dos claves únicas,
+ * por academia y por `acct_`. Con dos peticiones a la vez, la segunda puede
+ * chocar con cualquiera de las dos, y nombrar solo la primera hacía fallar la
+ * otra. `null` también puede ser una `acct_` guardada en otra academia: quien
+ * llama tiene que releer la fila de la suya.
+ *
  * `last_synced_at` nace en `null`: la proyección de la creación es la de una
  * cuenta vacía, así que el primer refresco al volver de Stripe (aunque sea en
  * menos de 60 s) siempre vuelve a leer la cuenta.
@@ -195,7 +201,7 @@ export async function insertConnectAccountIfAbsent(
       ${input.projection.requirementsState},
       null
     )
-    on conflict (organization_id, processor, environment) do nothing
+    on conflict do nothing
     returning ${accountColumns}
   `);
   return toStoredAccount(result.rows[0] as Record<string, unknown> | undefined);

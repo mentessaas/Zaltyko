@@ -506,6 +506,22 @@ describe("servicio de Conectar Stripe", () => {
       });
     });
 
+    it("no enlaza una cuenta que ya está guardada en otra academia", async () => {
+      const gateway = fakeGateway();
+      vi.mocked(insertConnectAccountIfAbsent).mockResolvedValue(null);
+      vi.mocked(findConnectAccountForOrganization).mockResolvedValue(null);
+
+      await expect(startConnectOnboarding({ userId, organizationId }, { gateway, now })).rejects.toThrow(
+        "Connect account is stored for another organization"
+      );
+      expect(gateway.createOnboardingLink).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        "Conectar Stripe: la cuenta devuelta por Stripe ya está guardada en otra academia",
+        undefined,
+        { organizationId, accountId: "acct_SyntheticA1" }
+      );
+    });
+
     it.each<[string, Record<string, unknown>]>([
       ["la clave de idempotencia está en uso", { type: "StripeInvalidRequestError", code: "idempotency_key_in_use" }],
       ["Stripe rechaza la clave reutilizada", { type: "StripeIdempotencyError", rawType: "idempotency_error" }],
