@@ -58,7 +58,7 @@ const SECTIONS: ReadonlyArray<{
       { path: "/owner/payments", label: "Cobros", site: true, allowed: (can) => can.canManageFinancials },
       {
         path: "/owner/monthly-invoices",
-        label: "Recibos del mes",
+        label: "Cuotas del mes",
         site: true,
         allowed: (can) => can.canManageFinancials,
       },

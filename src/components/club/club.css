@@ -57,6 +57,11 @@
   outline-offset: var(--club-focus-offset, 2px);
 }
 
+/* A heading or a message takes the focus so that it is read. A ring would make it look like a field. */
+.club :is(h1, h2, h3, h4, p)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Mixed in sRGB so that the contrast test can compute what is painted. */
 
 /* The cut of the leotard, used as cloth behind a class or a gymnast's record. */
@@ -221,8 +226,16 @@ body:has([data-offline-strip]) .club-top {
   font-weight: 600;
 }
 
+.club .club-door legend.floor-label {
+  margin-bottom: 10px;
+  font-family: var(--font-club-display), "Trebuchet MS", ui-sans-serif, system-ui;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 .club .club-door label:has(input[type="checkbox"]) {
   border: 0;
+  padding: 14px 16px;
   border-radius: 14px;
   background: var(--club-fill);
   font-weight: 400;

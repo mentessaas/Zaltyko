@@ -15,6 +15,12 @@ const STEPS: Record<Step, { icon: IconName; title: string; why: string; action: 
     why: "Pasará lista desde su móvil y tú verás quién ha venido.",
     action: "Invitarla",
   },
+  cuotas: {
+    icon: "cobros",
+    title: "Pon lo que paga cada grupo",
+    why: "Así cada mes las cuotas salen solas con su importe. No se cobra nada hasta que tú lo digas.",
+    action: "Poner las cuotas",
+  },
   familias: {
     icon: "gimnastas",
     title: "Invita a las familias",

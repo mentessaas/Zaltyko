@@ -25,7 +25,7 @@ import { buildTemplateProgress, type AthleteSkillsView, type ElementStatus } fro
 
 const user = userEvent.setup();
 const look = resolveLeotards([{ id: "g" }]).get("g")!;
-const HREFS = { equipo: "/equipo", familias: "/familias" };
+const HREFS = { equipo: "/equipo", cuotas: "/cuotas", familias: "/familias" };
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("the next step of the club", () => {
-  const next = (steps: Array<"equipo" | "familias">) =>
+  const next = (steps: Array<keyof typeof HREFS>) =>
     render(<NextStep organizationId="org" steps={steps} hrefs={HREFS}><p>otra cosa</p></NextStep>);
 
   it("offers one at a time, and a no is a complete answer for a month", async () => {
@@ -56,6 +56,12 @@ describe("the next step of the club", () => {
     vi.useFakeTimers({ now: Date.now() + 31 * 86_400_000 });
     next(["equipo", "familias"]);
     expect(screen.getByRole("link", { name: "Invitarla" })).toBeTruthy();
+  });
+
+  it("offers the fee of each group between the team and the families", () => {
+    next(["cuotas", "familias"]);
+    expect(screen.getByRole("heading", { name: "Pon lo que paga cada grupo" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Poner las cuotas" }).getAttribute("href")).toBe("/cuotas");
   });
 
   it("leaves its place when there is nothing to offer, and survives a broken memory", () => {

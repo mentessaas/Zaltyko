@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PublicTrialRequestForm } from "@/components/admissions/PublicTrialRequestForm";
+import { EntryShell } from "@/components/club/entry/EntryShellLazy";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { ZaltykoLockup } from "@/components/brand/ZaltykoMark";
 import { getPublicAdmissionTarget } from "@/modules/admissions/application/admission-requests";
 
@@ -31,6 +33,27 @@ export default async function TrialRequestPage({
 
   // Banda de tapiz con el lockup, como la barra pública, y debajo el
   // formulario en un panel reglado sobre magnesio. Legible en móvil.
+  if (isNewUiEnabled()) {
+    return (
+      <EntryShell
+        title={`Una clase de prueba en ${target.organizationName}`}
+        description="Deja tus datos y el club te propondrá un día. No hace falta crear una cuenta."
+        backHref="/"
+        backLabel="Qué es Zaltyko"
+        footer={
+          <p>
+            El club recibe tu solicitud a través de Zaltyko. <Link href="/politica-privacidad">Política de privacidad</Link>
+          </p>
+        }
+      >
+        <PublicTrialRequestForm
+          linkToken={token.toLowerCase()}
+          organizationName={target.organizationName}
+          locations={target.locations}
+        />
+      </EntryShell>
+    );
+  }
   return (
     <div className="min-h-screen bg-z-canvas text-z-ink">
       <header className="mat-field-deep border-b border-white/10 text-white">

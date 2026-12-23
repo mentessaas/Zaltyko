@@ -73,6 +73,7 @@ export function ClubNav({
             <AddGymnast
               organizationId={organizationId}
               locationId={directorySite}
+              seesMoney={capabilities.canManageFinancials}
               importHref={
                 capabilities.canManageOrganizationAthletes
                   ? `/owner/athletes/import?${new URLSearchParams({ organizationId })}`

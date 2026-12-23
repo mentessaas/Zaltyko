@@ -537,6 +537,7 @@ function Empty({
           organizationId={scope.organizationId}
           locationId={scope.locationId}
           importHref={scope.canPlace ? importHref(scope.organizationId) : null}
+          seesMoney={scope.seesMoney}
         />
         {scope.canPlace ? (
           <ClubButton asChild tone="soft">

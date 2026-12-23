@@ -30,6 +30,8 @@ export type LandingCopy = {
   titleLead: string;
   titleTape: string;
   lead: string;
+  /** The heading of the redesigned page, when it says it another way. */
+  web?: { title: string; lead: string };
   ticks: readonly [string, string, string];
   facts: readonly LandingFact[];
   faqs: readonly LandingFaq[];
@@ -56,6 +58,10 @@ export const ARTISTIC: LandingCopy = {
   titleLead: "Artística,",
   titleTape: "elemento a elemento.",
   lead: "Los 1.301 elementos del Código de Puntuación 2025-2028, femenino y masculino, con su grupo, su valor y una descripción en español. Los añades a tus niveles y al guion de cada sesión.",
+  web: {
+    title: "El software de tu club de artística",
+    lead: "Listas, cuotas y niveles, con los 1.301 elementos del Código 2025-2028 ya dentro.",
+  },
   ticks: [
     "Biblioteca incluida también en Gratis",
     "564 elementos femeninos y 737 masculinos",
@@ -190,9 +196,9 @@ export const SPAIN: LandingCopy = {
     "Precios en euros con IVA incluido, la hora de la Península o de Canarias en cada sede y el vocabulario de los gimnasios de España. Empieza gratis.",
   ghost: "29 €",
   titleLead: "Tu club en España,",
-  titleTape: "sin letra pequeña.",
+  titleTape: "con el precio claro.",
   lead: "Precios en euros con el IVA incluido, la hora de la Península o de Canarias en cada sede, los niveles del programa técnico RFEG 2027 listos para cargar y la biblioteca de artística escrita con el vocabulario de vuestros gimnasios.",
-  ticks: ["Gratis hasta 30 gimnastas", "Club: 29 €/mes con IVA", "Sin tarjeta"],
+  ticks: ["Gratis hasta 30 gimnastas", "Club: 29\u00a0€ al mes con IVA", "Sin tarjeta"],
   facts: [
     {
       kind: "yes",
@@ -207,6 +213,10 @@ export const SPAIN: LandingCopy = {
       text: "Niveles del programa técnico RFEG 2027 listos para cargar en artística: Base 1 a Base 10 en femenina y Base 1 a Base 5 en masculina.",
     },
     { kind: "yes", text: "Atención por correo en español." },
+    {
+      kind: "not-yet",
+      text: "El plan Club será para academias de la Península y Baleares. Si la tuya tributa en Canarias, Ceuta o Melilla, de momento tienes Gratis.",
+    },
     {
       kind: "not-yet",
       text: "Zaltyko no cobra a las familias ni les emite facturas: registras tú los pagos que recibes.",

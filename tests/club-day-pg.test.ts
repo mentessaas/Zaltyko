@@ -70,7 +70,8 @@ async function club(label: string) {
     today: await session(academy, tuesday),
     alone: await session(academy, alone, { hour: 18 }),
     both: await session(academy, both, { hour: 19, status: "cancelled" }),
-    southToday: await session(academy, southern, { site: south, hour: 20 }),
+    // It ends after midnight, so at no hour of the day is its list already missing.
+    southToday: await session(academy, southern, { site: south, hour: 23 }),
     yesterday: await session(academy, tuesday, { day: -1 }),
   };
 }

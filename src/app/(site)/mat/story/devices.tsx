@@ -13,7 +13,7 @@ export function PhoneFrame({
   return (
     <div
       className={cn(
-        "w-[304px] max-w-full flex-none overflow-hidden rounded-[46px] border-[10px] border-mat-night bg-chalk text-mat-night shadow-[0_50px_70px_-36px_rgba(11,20,48,0.75),0_0_0_2px_rgba(255,255,255,0.14)]",
+        "web-device w-[304px] max-w-full flex-none overflow-hidden rounded-[46px] border-[10px] border-mat-night bg-chalk text-mat-night shadow-[0_50px_70px_-36px_rgba(11,20,48,0.75),0_0_0_2px_rgba(255,255,255,0.14)]",
         tone === "white" &&
           "border-white shadow-[0_50px_70px_-36px_rgba(11,20,48,0.55),0_0_0_1px_rgba(213,218,227,1)]",
         className
@@ -34,7 +34,7 @@ export function TabletFrame({
   return (
     <div
       className={cn(
-        "min-w-0 overflow-hidden rounded-[28px] border-[12px] border-mat-night bg-chalk text-mat-night shadow-[0_60px_80px_-44px_rgba(11,20,48,0.8),0_0_0_2px_rgba(255,255,255,0.12)]",
+        "web-device min-w-0 overflow-hidden rounded-[28px] border-[12px] border-mat-night bg-chalk text-mat-night shadow-[0_60px_80px_-44px_rgba(11,20,48,0.8),0_0_0_2px_rgba(255,255,255,0.12)]",
         className
       )}
     >
@@ -57,7 +57,7 @@ export function AppHead({
   return (
     <div
       className={cn(
-        "mat-field-deep px-4 pb-[14px] pt-2 text-white",
+        "web-device-head mat-field-deep px-4 pb-[14px] pt-2 text-white",
         compact && "px-[22px] py-[14px]"
       )}
     >
@@ -84,7 +84,7 @@ export function PhoneTabbar({
   return (
     <div
       aria-hidden="true"
-      className="grid grid-cols-4 border-t border-chalk-line bg-white px-1.5 pb-3 pt-2"
+      className="web-device-tabs grid grid-cols-4 border-t border-chalk-line bg-white px-1.5 pb-3 pt-2"
     >
       {items.map((item) => (
         <span

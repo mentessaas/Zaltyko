@@ -3,7 +3,7 @@ import { PublicPageShell } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { SPAIN, SPAIN_FAQ_QUESTIONS } from "@/app/(site)/landings/landing-copy";
-import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
+import { CLUB_SALE_NOTE, publicFaqs } from "@/lib/launch/public-faqs";
 import { LandingHero } from "@/app/(site)/landings/LandingHero";
 import {
   LandingStatement,
@@ -18,9 +18,11 @@ import { GymWords } from "@/app/(site)/landings/GymWords";
 import { RfegLevels } from "@/app/(site)/landings/RfegLevels";
 import { PlanCalculator } from "@/app/(site)/mat/story/PlanCalculator";
 import { TryIt } from "@/app/(site)/mat/HomeSections";
+import { TryListBand } from "@/components/club/web/WebPieces";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 
 const c = SPAIN;
-const faqs = ESSENTIAL_FAQS.filter((faq) =>
+const faqs = publicFaqs().filter((faq) =>
   SPAIN_FAQ_QUESTIONS.includes(
     faq.question as (typeof SPAIN_FAQ_QUESTIONS)[number]
   )
@@ -40,10 +42,23 @@ export const metadata: Metadata = {
   },
 };
 
+/** The calculator, and whether Club can be paid for yet. */
+function SpainPrice(): JSX.Element {
+  if (!isNewUiEnabled()) return <PlanCalculator interval="month" />;
+  return (
+    <div className="grid w-full max-w-[560px] gap-3">
+      <PlanCalculator interval="month" club />
+      {CLUB_SALE_NOTE ? (
+        <p className="font-semibold">{CLUB_SALE_NOTE}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export default function SpainLandingPage(): JSX.Element {
   return (
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
-      <LandingHero copy={c} piece={<PlanCalculator interval="month" />} />
+      <LandingHero copy={c} piece={<SpainPrice />} />
       <LandingStatement
         id="spain-hours"
         tone="chalk"
@@ -75,14 +90,14 @@ export default function SpainLandingPage(): JSX.Element {
         ghost="2027"
         title={
           <>
-            Los niveles RFEG, <TapeBlue>ya cargados.</TapeBlue>
+            Los niveles RFEG, <TapeBlue>listos para cargar.</TapeBlue>
           </>
         }
         body="En artística cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."
       >
         <RfegLevels />
       </LandingStatement>
-      <TryIt />
+      {isNewUiEnabled() ? <TryListBand /> : <TryIt />}
       <LandingFacts facts={c.facts} />
       <LandingFaq faqs={faqs} />
       <LandingLinks current={c.slug} />

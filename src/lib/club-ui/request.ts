@@ -3,7 +3,9 @@ export class ClubRequestError extends Error {
   constructor(
     message: string,
     /** The server said no, and why. Otherwise it may have done it and the answer was lost. */
-    readonly answered = false
+    readonly answered = false,
+    /** Her session is over: trying again changes nothing. */
+    readonly signedOut = false
   ) {
     super(message);
   }
@@ -28,7 +30,7 @@ export async function clubRequest<T>(url: string, init?: RequestInit): Promise<T
   // Problem details, or the older shape of the family routes.
   const reason = body.detail ?? body.message;
   if (response.ok && body.data !== undefined) return body.data;
-  if (response.status === 401) throw new ClubRequestError("Tu sesión ha caducado. Vuelve a entrar.");
+  if (response.status === 401) throw new ClubRequestError("Tu sesión ha caducado. Vuelve a entrar.", false, true);
   throw new ClubRequestError(response.status < 500 && typeof reason === "string" ? reason : FAILED, isRefusal(response.status));
 }
 

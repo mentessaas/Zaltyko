@@ -45,6 +45,8 @@ export interface ClubScheduleProps {
   sites: Array<{ id: string; name: string; timezone: string }>;
   choices: Awaited<ReturnType<typeof getClassChoices>> | null;
   canCreate: boolean;
+  /** Ending a class for good. */
+  canEnd?: boolean;
   /** Changing one day tells the families: only where that is on. */
   tellsFamilies: boolean;
   /** The demo: the clock stands still at `readAt`. */
@@ -402,6 +404,8 @@ export function ClubSchedule(props: ClubScheduleProps) {
             canChange={!coach && !readOnly}
             tellsFamilies={tellsFamilies}
             hasCoaches={Boolean(choices?.coaches)}
+            canEnd={canCreate && Boolean(props.canEnd)}
+
             onClose={leave}
             onLeave={onLeave}
             onLeaveAndRead={leaveAndRead}

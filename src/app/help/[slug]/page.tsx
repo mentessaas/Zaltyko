@@ -9,8 +9,16 @@ import {
 } from "@/app/(site)/mat/PublicPage";
 import { buttonVariants } from "@/components/ui/button";
 import { getHelpArticle, helpArticles } from "@/lib/help/articles";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { clubHelpCategories } from "@/lib/help/club-articles";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
+
+/** The steps of the screens there are: the redesigned ones when they are on. */
+const guideFor = (slug: string) =>
+  isNewUiEnabled()
+    ? (clubHelpCategories.flatMap(({ articles }) => articles).find((article) => article.slug === slug) ?? null)
+    : getHelpArticle(slug);
 
 interface HelpArticlePageProps {
   params: Promise<{ slug: string }>;
@@ -22,7 +30,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: HelpArticlePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const article = getHelpArticle(slug);
+  const article = guideFor(slug);
   if (!article) return { title: "Guía no encontrada" };
 
   return {
@@ -36,7 +44,7 @@ export async function generateMetadata({ params }: HelpArticlePageProps): Promis
 
 export default async function HelpArticlePage({ params }: HelpArticlePageProps) {
   const { slug } = await params;
-  const article = getHelpArticle(slug);
+  const article = guideFor(slug);
 
   if (!article) {
     notFound();
