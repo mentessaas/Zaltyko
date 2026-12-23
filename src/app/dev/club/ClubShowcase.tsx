@@ -16,12 +16,20 @@ const GROUPS = [
   { id: "g3", name: "Rítmica mini", color: "#6a3bd6", cut: "wave", from: "17:45", coach: "Nerea", worn: false },
   { id: "g4", name: "Rítmica conjunto", color: "#c94600", cut: "sun", from: "19:00", coach: "Nerea", worn: false },
   { id: "g5", name: "Nivel 5", color: "#8c1a3c", cut: "gems", from: "19:15", coach: "Iván", worn: false },
-  { id: "g6", name: "Masculina base", color: "#0868b8", cut: "band", discipline: "artistic_male", from: "16:30", coach: "Iván", worn: true },
+  { id: "g6", name: "Masculina base", color: "#0868b8", cut: "band", variant: "artistic_male", from: "16:30", coach: "Iván", worn: true },
 ];
 const GYMNASTS = [
   "Abril Cano", "Blanca Rey", "Candela Vidal", "Claudia Sanz", "Elena Mora", "Irene Prat",
   "Julia Cruz", "Lucía Vega", "Lucía Gil", "Martina Soto", "Noa Campos", "Valeria Díaz",
 ].map((name, i) => ({ id: `a${i}`, name, trial: i === 11 }));
+// The hard case: a full hall, compound and repeated names.
+const FULL_HALL = Array.from({ length: 40 }, (_, i) => ({
+  id: `b${i}`,
+  name: [
+    "Lucía de la Fuente", "Lucía del Río", "María José Ruiz", "María del Mar Soto", "Maximiliana Etxeberria",
+    "Noa", "Ángela Fernández-Villaverde", "Inés Prat",
+  ][i % 8] + (i < 8 ? "" : ` ${"ABCDE"[Math.floor(i / 8)]}.`),
+}));
 const HISTORY: (AttendanceMark | null)[] = ["present", "present", "absent", "present", "late", null, "excused", "present"];
 const initialLooks = resolveLeotards(GROUPS);
 
@@ -32,6 +40,7 @@ export function ClubShowcase() {
   const [filter, setFilter] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, AttendanceMark>>({});
   const [saved, setSaved] = useState(false);
+  const [full, setFull] = useState(false);
   const [view, setView] = useState<"owe" | "paid">("owe");
   const group = GROUPS.find(({ id }) => id === open)!;
   const look = looks.get(open)!;
@@ -40,15 +49,20 @@ export function ClubShowcase() {
     <main className="mx-auto grid max-w-[1280px] gap-12 px-4 py-8 lg:px-7">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-[31px] font-bold lg:text-[40px]">Piezas de la interfaz nueva</h1>
-        <ClubButton tone="soft" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-          Día o noche
-        </ClubButton>
+        <div className="flex gap-2">
+          <ClubButton tone="soft" aria-pressed={full} onClick={() => setFull(!full)}>
+            Clase de 40
+          </ClubButton>
+          <ClubButton tone="soft" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+            Día o noche
+          </ClubButton>
+        </div>
       </div>
 
       <GroupPanel look={look} name={group.name} facts={[`Desde las ${group.from}`, "Tapiz grande", `con ${group.coach}`]} live={!group.worn}>
         <RollCall
           look={look}
-          gymnasts={GYMNASTS}
+          gymnasts={full ? FULL_HALL : GYMNASTS}
           marks={marks}
           onMark={(id, mark) => setMarks((all) => ({ ...all, [id]: mark }))}
           onSave={() => setSaved(true)}

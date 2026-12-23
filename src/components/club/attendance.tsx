@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { shortNames, type Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
@@ -79,9 +79,11 @@ interface RollCallProps {
 
 /**
  * The rack of leotards. Everyone starts in; tap who is missing and save.
- * It holds no state and records nothing by itself.
+ * The marks belong to the parent and nothing is recorded by itself.
  */
 export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice }: RollCallProps) {
+  // Only the leotard that comes back after a tap moves.
+  const [tapped, setTapped] = useState<string | null>(null);
   const names = shortNames(gymnasts);
   const markOf = (id: string): AttendanceMark => marks[id] ?? "present";
   const isOut = (mark: AttendanceMark) => mark === "absent" || mark === "excused";
@@ -92,7 +94,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
 
   return (
     <div className="grid gap-3.5" style={{ "--rack": columns } as CSSProperties}>
-      <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-[repeat(var(--rack),minmax(0,1fr))] lg:gap-2">
+      <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(max(76px,calc((100%-(var(--rack)-1)*8px)/var(--rack)-1px)),1fr))] lg:gap-2">
         {gymnasts.map(({ id, name, trial }) => {
           const mark = markOf(id);
           return (
@@ -101,7 +103,10 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
                 type="button"
                 disabled={saving}
                 aria-label={`${name}: ${REASON_LABEL[mark].toLowerCase()}${trial ? ", de prueba" : ""}`}
-                onClick={() => onMark(id, mark === "present" ? "absent" : "present")}
+                onClick={() => {
+                  setTapped(id);
+                  onMark(id, mark === "present" ? "absent" : "present");
+                }}
                 className={cn(
                   "grid h-full min-h-24 w-full content-start justify-items-center gap-1.5 rounded-[18px] px-1 pb-2 pt-3 text-center text-club-ink transition-transform duration-100 [--club-focus-offset:-5px] [--club-focus:var(--club-ink)] active:scale-[0.96] lg:min-h-28",
                   isOut(mark) ? "club-absent" : "bg-club-bg",
@@ -111,9 +116,10 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
                   look={look}
                   name={name}
                   empty={isOut(mark)}
-                  className={cn("w-[42px] lg:w-[52px]", !isOut(mark) && "club-hop")}
+                  className={cn("w-[42px] lg:w-[52px]", tapped === id && !isOut(mark) && "club-hop")}
                 />
-                <span className="line-clamp-2 max-w-full break-words text-sm font-semibold leading-tight lg:text-[15px]">
+                {/* Never cut short: the end is what tells two of them apart. */}
+                <span className="max-w-full hyphens-auto break-words text-sm font-semibold leading-tight lg:text-[15px]">
                   {names.get(id)}
                 </span>
                 {mark !== "present" || trial ? (
@@ -132,7 +138,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
           {marked.map(({ id, name }) => (
             <li
               key={id}
-              className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-[#ffffff26] py-1 pl-4 pr-1 font-semibold"
+              className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-[#0a062033] py-1 pl-4 pr-1 font-semibold"
             >
               {name}
               <Segmented
@@ -149,14 +155,14 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
       ) : null}
 
       {notice ? (
-        <div role="alert" className="rounded-2xl bg-club-bg px-4 py-3 font-medium text-club-ink">
+        <div role="alert" className="rounded-2xl bg-club-bg px-4 py-3 font-medium text-club-ink [--club-focus:var(--club-go)]">
           {notice}
         </div>
       ) : null}
 
       {/* Always reachable with the thumb; the shell says how much its tab bar covers. */}
       <div className="sticky bottom-[var(--club-tabs-height,0px)] -mx-3.5 -mb-3.5 flex items-center justify-between gap-3.5 bg-group p-3.5 lg:static lg:m-0 lg:bg-transparent lg:p-0">
-        <p aria-live="polite" className="leading-snug lg:text-lg">
+        <p aria-live="polite" aria-atomic="true" className="leading-snug lg:text-lg">
           <b>{here}</b> {here === 1 ? "viene" : "vienen"}
           {out ? (
             <>
@@ -166,7 +172,19 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
             ". Toca a quien falte"
           )}
         </p>
-        <ClubButton tone="onGroup" onClick={onSave} disabled={saving || gymnasts.length === 0}>
+        <span role="status" className="sr-only">
+          {saving ? "Guardando la lista" : saved ? "Lista guardada" : ""}
+        </span>
+        {/* Not `disabled` while it saves: that would drop the keyboard focus. */}
+        <ClubButton
+          tone="onGroup"
+          onClick={() => {
+            if (!saving) onSave();
+          }}
+          aria-disabled={saving || undefined}
+          disabled={gymnasts.length === 0}
+          className="aria-disabled:opacity-55"
+        >
           {saving ? "Guardando…" : saved ? "Guardar cambios" : "Guardar lista"}
         </ClubButton>
       </div>
@@ -174,10 +192,12 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
   );
 }
 
-/** The last classes at a glance. `null` is a class without a list. */
+/** The last classes at a glance. `null` is a class that nobody took the list of. */
 export function AttendanceDots({ marks }: { marks: readonly (AttendanceMark | null)[] }) {
   const known = marks.filter((mark) => mark !== null);
-  if (!known.length) return <span className="text-club-soft">Todavía no ha tenido clases</span>;
+  if (!known.length) {
+    return <span className="text-club-soft">{marks.length ? "Sin listas todavía" : "Todavía no ha tenido clases"}</span>;
+  }
   const came = known.filter((mark) => mark === "present" || mark === "late").length;
   return (
     <span className="inline-flex items-center gap-1">

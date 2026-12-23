@@ -66,9 +66,27 @@ describe("RollCall", () => {
     expect(screen.queryByRole("group", { name: "Motivo de Abril Cano" })).toBeNull();
   });
 
-  it("cannot be changed or saved twice while it is saving", () => {
-    render(<Rack onSave={vi.fn()} saving />);
-    for (const button of screen.getAllByRole("button")) expect((button as HTMLButtonElement).disabled).toBe(true);
+  it("cannot be changed or saved twice while it is saving, and keeps the focus", async () => {
+    const onSave = vi.fn();
+    const { rerender } = render(<Rack onSave={onSave} />);
+    await userEvent.click(screen.getByRole("button", { name: "Guardar lista" }));
+    rerender(<Rack onSave={onSave} saving />);
+    const save = screen.getByRole("button", { name: "Guardando…" });
+    await userEvent.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(save);
+    expect((screen.getByRole("button", { name: "Abril Cano: viene" }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<Rack onSave={onSave} saved />);
+    expect(screen.getByRole("status").textContent).toBe("Lista guardada");
+  });
+
+  it("announces the whole count and moves nothing until a tap", async () => {
+    const { container } = render(<Rack onSave={vi.fn()} />);
+    expect(container.querySelector("[aria-live]")!.getAttribute("aria-atomic")).toBe("true");
+    expect(container.querySelectorAll(".club-hop")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Abril Cano: viene" }));
+    await userEvent.click(screen.getByRole("button", { name: "Abril Cano: falta" }));
+    expect(container.querySelectorAll(".club-hop")).toHaveLength(1);
   });
 
   it("does not offer to save an empty class", () => {
@@ -88,9 +106,11 @@ describe("AttendanceDots", () => {
     expect(screen.getByText("Ha venido a 2 de 4")).toBeTruthy();
   });
 
-  it.each([[[]], [[null, null]]])("never invents attendance: %j", (marks) => {
-    render(<AttendanceDots marks={marks} />);
+  it("tells a gymnast without classes from classes without a list", () => {
+    const { rerender } = render(<AttendanceDots marks={[]} />);
     expect(screen.getByText("Todavía no ha tenido clases")).toBeTruthy();
+    rerender(<AttendanceDots marks={[null, null]} />);
+    expect(screen.getByText("Sin listas todavía")).toBeTruthy();
   });
 });
 

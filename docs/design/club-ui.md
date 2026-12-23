@@ -14,10 +14,13 @@ group in the fees and the family's screen. After a week nobody reads the name of
 
 - The leotard never travels alone. The name of the group or of the gymnast is always written next to it,
   so colour is never the only signal.
-- The club chooses it. Until it does, `resolveLeotards` gives each group a colour and a cut that no other
-  group in that academy has. Pass the groups in creation order, so a new one never changes the others.
+- The club chooses it. For a group without one, `resolveLeotards` proposes a colour and cut combination
+  that is free in that academy. Up to eight groups, colour and cut are both different.
+- **A proposal is not stable, so store it.** Deleting a group can move the ones that were only proposed.
+  Save the leotard when the group is created, and give one to every existing group before switching on.
 - Colour is stored in `groups.color` as the base hex. The cut has no column yet.
-- Men's groups wear the singlet.
+- Men's groups wear the singlet. That comes from the variant in the group's sport configuration
+  (`artistic_male`); `groups.discipline` says `artistica` for women and men alike.
 
 ## Rules
 
@@ -26,7 +29,8 @@ group in the fees and the family's screen. After a week nobody reads the name of
 3. **White ground, colour only from the groups.** Zaltyko blue is for the logo and the main action.
    `due` (red) is for money owed and absences. No decorative colour.
 4. **What is over steps back.** A finished class or a saved list uses `worn`.
-5. **Never invent a fact.** No history is "Todavía no ha tenido clases", never "8 de 8" or "al día".
+5. **Never invent a fact.** No history is "Todavía no ha tenido clases", never "8 de 8" or "al día". Classes that nobody took the list of are
+   "Sin listas todavía".
 6. **Sentence case and the words of the gym.** No capitals, no labels above titles, no office words.
 7. **Movement answers a tap.** Nothing moves by itself. The base sheet already honours reduced motion.
 8. **Thumb first.** Controls are at least 44 px, main ones 48 px. The save bar stays within reach.
@@ -59,8 +63,8 @@ A late gymnast is here; an excused one is not.
 - `src/components/club/club.css`, which paints them on the web (`bg-club-*`, `text-club-*`, `bg-group`).
 - `mobile/lib/club-design.ts`, an exact copy for the app: `cp src/lib/club-ui/design.ts mobile/lib/club-design.ts`.
 
-White text on every base colour, ink on every light one and every text on every ground pass WCAG AA in
-light and dark; the same tests check it.
+White text on every base colour and marked row, ink on every light colour and worn class, and `due` on an
+empty place pass WCAG AA in light and dark; the same tests check it with every leotard.
 
 On a group's cloth use `bg-club-paper` and `text-club-paper`, never `bg-white`: the old sheet repaints that
 class at night. A test rejects any class it repaints.

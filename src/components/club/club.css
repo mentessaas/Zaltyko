@@ -52,24 +52,26 @@
   outline-offset: var(--club-focus-offset, 2px);
 }
 
+/* Mixed in sRGB so that the contrast test can compute what is painted. */
+
 /* The cut of the leotard, used as cloth behind a class or a gymnast's record. */
 .club-cloth path {
-  fill: color-mix(in oklab, var(--group), #0a0620 17%);
+  fill: color-mix(in srgb, var(--group), #0a0620 20%);
 }
 
 /* A class that is over or already has its list: same cloth, light on the eye. */
 .club-worn {
-  background: color-mix(in oklab, var(--group) 16%, var(--club-bg));
+  background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
   color: var(--club-ink);
 }
 
 .club-worn .club-cloth path {
-  fill: color-mix(in oklab, var(--group) 26%, var(--club-bg));
+  fill: color-mix(in srgb, var(--group) 24%, var(--club-bg));
 }
 
 /* The place a missing gymnast leaves on the rack. */
 .club-absent {
-  background: color-mix(in oklab, var(--club-bg) 78%, var(--group));
+  background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
 }
 
 .club-hop {

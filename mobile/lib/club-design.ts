@@ -92,7 +92,11 @@ export interface GroupLook {
   /** `groups.color`: the base hex of a leotard colour, or anything an older screen stored. */
   color?: string | null;
   cut?: string | null;
-  discipline?: string | null;
+  /**
+   * The branch in the group's sport configuration (`artistic_male`...). Not
+   * `groups.discipline`, which only says `artistica` for women and men alike.
+   */
+  variant?: string | null;
 }
 
 function hash(text: string): number {
@@ -111,11 +115,12 @@ function pick<T>(items: readonly T[], start: number, free: (item: T) => boolean)
 }
 
 /**
- * The leotard of every group of one academy. What the club chose always wins;
- * a group without a choice gets a colour and a cut nobody else is using.
+ * The leotard of every group of one academy. What is stored always wins; a
+ * group without one is proposed a colour and a cut that are still free.
  *
- * Pass the groups in creation order: then a new group never changes the leotard
- * of the ones that were already there.
+ * It is a proposal: store it when the group is created. Adding an automatic
+ * group at the end (creation order) leaves the others alone, but deleting one,
+ * or choosing a colour that was only proposed to another, can move the rest.
  */
 export function resolveLeotards(groups: readonly GroupLook[]): Map<string, Leotard> {
   const chosen = groups.map((group) => ({
@@ -139,40 +144,49 @@ export function resolveLeotards(groups: readonly GroupLook[]): Map<string, Leota
       colors.add(color.id);
       cuts.add(cut.id);
       pairs.add(`${color.id}/${cut.id}`);
-      const shape: LeotardShape = /(^|_)male$|masc/i.test(group.discipline ?? "") ? "singlet" : "leotard";
-      return [group.id, { color, cut, shape }];
+      return [group.id, { color, cut, shape: group.variant === "artistic_male" ? "singlet" : "leotard" }];
     }),
   );
 }
 
-const words = (name: string) => name.trim().split(/\s+/).filter(Boolean);
+const PARTICLE = /^(de|del|la|las|lo|los|el|y|i|da|do|dos)$/i;
+
+/** The words of a name, with each particle joined to the word it goes with: "del Mar". */
+function nameParts(name: string): string[] {
+  const parts: string[] = [];
+  let open = false;
+  for (const word of name.trim().split(/\s+/).filter(Boolean)) {
+    if (open) parts[parts.length - 1] += ` ${word}`;
+    else parts.push(word);
+    open = PARTICLE.test(word);
+  }
+  return parts;
+}
 
 export function initials(name: string): string {
-  return words(name)
+  return nameParts(name)
     .slice(0, 2)
-    .map((word) => [...word][0])
+    .map((part) => [...part.split(" ").pop()!][0])
     .join("")
     .toUpperCase();
 }
 
 /**
  * What to write under each leotard: the first name and, only when two people
- * share it, as much of the surname as it takes to tell them apart.
+ * share it, the next part of the name, or all of it if that is not enough.
  */
 export function shortNames(people: readonly { id: string; name: string }[]): Map<string, string> {
   const options = people.map(({ name }) => {
-    const [first = "", ...rest] = words(name);
-    if (!rest.length) return [first];
-    return [first, `${first} ${[...rest[0]].slice(0, 2).join("")}.`, `${first} ${rest[0]}`, `${first} ${rest.join(" ")}`];
+    const parts = nameParts(name);
+    return [1, 2, parts.length].map((count) => parts.slice(0, count).join(" "));
   });
-  const at = (list: string[], level: number) => list[Math.min(level, list.length - 1)];
   return new Map(
     people.map(({ id }, index) => {
       const own = options[index];
-      const level = own.findIndex(
-        (_, step) => !options.some((other, i) => i !== index && at(other, step).toLowerCase() === own[step].toLowerCase()),
+      const alone = own.find(
+        (text, step) => !options.some((other, i) => i !== index && other[step].toLowerCase() === text.toLowerCase()),
       );
-      return [id, level === -1 ? own[own.length - 1] : own[level]];
+      return [id, alone ?? own[2]];
     }),
   );
 }

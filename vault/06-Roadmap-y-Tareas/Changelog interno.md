@@ -10,7 +10,7 @@ source:
 ## 2026-12-23 — Sistema visual del rediseño (rama `feat/phase2-visual-system`, sin fusionar)
 
 - Fase 2 del rediseño aprobado ese día. Solo piezas: ninguna pantalla publicada cambia. Interruptor nuevo `ZALTYKO_NEW_UI_ENABLED`, apagado y todavía sin consumidores.
-- `src/lib/club-ui/design.ts`: colores de día y de noche, ocho colores y ocho cortes de maillot, reparto automático sin repetir y nombres que se distinguen («Lucía Ve.», «Lucía Gi.»). El móvil guarda una copia exacta en `mobile/lib/club-design.ts`; un test avisa si dejan de coincidir.
+- `src/lib/club-ui/design.ts`: colores de día y de noche, ocho colores y ocho cortes de maillot, propuesta automática sin repetir (hay que guardarla: borrar un grupo puede mover las no guardadas) y nombres que se distinguen («Lucía Vega», «Lucía Gil»). El móvil guarda una copia exacta en `mobile/lib/club-design.ts`; un test avisa si dejan de coincidir.
 - `src/components/club/`: maillot, tela, panel de grupo, pasar lista, últimas clases, bloque de horario, filtros, selector de maillot y botones. Todo vive dentro de `.club`, así que no toca las pantallas actuales. Página de muestra en `/dev/club`, solo en local.
 - Dependencias nuevas: `@fontsource-variable/gabarito` y `@fontsource-variable/figtree` (licencia OFL, sin scripts de instalación), servidas desde nuestro dominio.
 - Sin SQL. Falta la gimnasta 3D, que espera al visor de la PR 425.

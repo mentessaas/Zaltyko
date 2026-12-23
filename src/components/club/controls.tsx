@@ -116,7 +116,8 @@ interface LeotardPickerProps {
 
 /** The club dresses each group: a colour and a cut. */
 export function LeotardPicker({ look, onChange }: LeotardPickerProps) {
-  const option = "rounded-[14px] p-2 hover:bg-club-fill aria-pressed:bg-club-fill aria-pressed:ring-[3px] aria-pressed:ring-club-ink";
+  // A shadow, not a ring: the focus rule in club.css clears rings.
+  const chosen = "aria-pressed:shadow-[0_0_0_3px_var(--club-ink)] [--club-focus-offset:5px]";
   return (
     <div className="grid gap-5">
       <div role="group" aria-label="Color" className="grid gap-2">
@@ -132,7 +133,7 @@ export function LeotardPicker({ look, onChange }: LeotardPickerProps) {
               title={color.name}
               aria-pressed={color.id === look.color.id}
               onClick={() => onChange({ ...look, color })}
-              className="h-12 w-12 rounded-full border-4 border-club-bg aria-pressed:ring-[3px] aria-pressed:ring-club-ink"
+              className={cn("h-12 w-12 rounded-full border-4 border-club-bg", chosen)}
               style={{ background: `linear-gradient(135deg, ${color.base} 50%, ${color.light} 50%)` }}
             />
           ))}
@@ -149,7 +150,10 @@ export function LeotardPicker({ look, onChange }: LeotardPickerProps) {
               type="button"
               aria-pressed={cut.id === look.cut.id}
               onClick={() => onChange({ ...look, cut })}
-              className={cn(option, "grid justify-items-center gap-1 text-sm font-medium")}
+              className={cn(
+                "grid justify-items-center gap-1 rounded-[14px] p-2 text-sm font-medium hover:bg-club-fill aria-pressed:bg-club-fill",
+                chosen,
+              )}
             >
               <Leotard look={{ ...look, cut }} className="w-9" />
               {cut.name}
