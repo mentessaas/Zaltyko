@@ -23,11 +23,11 @@ export type GroupMovePreview = {
   keeps: MoveClass[];
   /** Classes of the new group she joins. `startsOn` is later when the class has not started yet. */
   joins: Array<MoveClass & { startsOn: string; full: boolean }>;
-  /** True when she ends in no class at all, so no invoice is made for her. */
+  /** True when she ends in no class of the new group's site, so no invoice is made for her there. */
   leftWithoutClass: boolean;
   /** Her fee in the classes she joins, or why there is none; null when she joins none. */
   fee: JoinFee | null;
-  /** First month invoiced with it (YYYY-MM). The month of the move goes out as ADR-0034 says. */
+  /** First month invoiced with it (YYYY-MM); null when there is none or she already pays it. This month: ADR-0034. */
   feeFrom: string | null;
   /** False when the group or one of the classes in `joins` is full: moving would answer 409. */
   canMove: boolean;

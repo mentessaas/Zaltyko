@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -384,4 +386,84 @@ export async function assignEnrollmentPrice(input: {
   idempotencyKey: string;
 }): Promise<EnrollmentPriceAssignment> {
   return db.transaction((tx) => assignEnrollmentPriceInTransaction(tx, input));
+}
+
+export type BulkPrice = {
+  enrollmentId: string;
+  locationId: string;
+  startsOn: string;
+  pricePlanId: string;
+  amountCents: number;
+  currency: string;
+  idempotencyKey: string;
+};
+
+/**
+ * `assignEnrollmentPriceInTransaction` for many enrollments at once. It leaves
+ * the same rows (compared in tests/group-fee-pg.test.ts).
+ *
+ * The caller holds the organization lock, has authorized the member and checked
+ * that each plan is active and monthly, that no price starts before its
+ * enrollment, and that no enrollment has another one starting that day or later.
+ */
+export async function assignPricesInBulk(
+  tx: TransactionClient,
+  input: { organizationId: string; actor: OperationalActor; prices: readonly BulkPrice[] }
+): Promise<void> {
+  if (input.prices.length === 0) return;
+  const org = sql`${input.organizationId}::uuid`;
+  const rows = input.prices.map((item) => ({
+    id: randomUUID(),
+    enrollment_id: item.enrollmentId,
+    location_id: item.locationId,
+    starts_on: item.startsOn,
+    price_plan_id: item.pricePlanId,
+    amount: item.amountCents,
+    currency: item.currency,
+    key: item.idempotencyKey,
+  }));
+  const source = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as item(
+    id uuid, enrollment_id uuid, location_id uuid, starts_on date, price_plan_id uuid, amount bigint, currency text, key text
+  )`;
+  const recorded = sql`jsonb_build_object(
+    'assignmentId', item.id, 'pricePlanId', item.price_plan_id, 'startsOn', item.starts_on,
+    'unitAmountCents', item.amount, 'currency', item.currency
+  )`;
+  await tx.execute(sql`
+    update zaltyko.enrollment_price_assignments as open
+    set ends_on = item.starts_on - 1, updated_at = now()
+    from ${source}
+    where open.organization_id = ${org} and open.enrollment_id = item.enrollment_id
+      and open.ends_on is null and open.starts_on < item.starts_on
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.enrollment_price_assignments
+      (id, organization_id, location_id, enrollment_id, price_plan_id, unit_amount_cents, currency, starts_on)
+    select item.id, ${org}, item.location_id, item.enrollment_id, item.price_plan_id, item.amount, item.currency, item.starts_on
+    from ${source}
+  `);
+  // The plan in force today at her site: one that starts later is not yet.
+  await tx.execute(sql`
+    update zaltyko.enrollments as enrollment
+    set price_plan_id = item.price_plan_id, updated_at = now()
+    from ${source}
+    join zaltyko.locations as location on location.organization_id = ${org} and location.id = item.location_id
+    where enrollment.organization_id = ${org}
+      and enrollment.id = item.enrollment_id
+      and item.starts_on <= (current_timestamp at time zone location.timezone)::date
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.outbox_events
+      (organization_id, location_id, event_name, event_version, aggregate_type, aggregate_id, idempotency_key, payload, occurred_at)
+    select ${org}, item.location_id, 'enrollment.price_assigned', 1, 'enrollment', item.enrollment_id, item.key,
+           ${recorded} || jsonb_build_object('enrollmentId', item.enrollment_id), now()
+    from ${source}
+  `);
+  await tx.execute(sql`
+    insert into zaltyko.audit_log
+      (organization_id, location_id, actor_user_id, action, target_type, target_id, idempotency_key, after, metadata)
+    select ${org}, item.location_id, ${input.actor.userId}::uuid, 'enrollment.price_assigned', 'enrollment',
+           item.enrollment_id, item.key, ${recorded}, '{}'::jsonb
+    from ${source}
+  `);
 }

@@ -495,9 +495,14 @@ export async function createEnrollment(
   return db.transaction((tx) => createEnrollmentInTransaction(tx, command));
 }
 
+/**
+ * `beforeItStarts` lets the caller cancel, on its own first day, an enrollment
+ * that has not started yet: nobody attended or paid anything with it.
+ */
 export async function transitionEnrollmentInTransaction(
   tx: TransactionClient,
-  command: TransitionEnrollmentCommand
+  command: TransitionEnrollmentCommand,
+  options: { beforeItStarts?: boolean } = {}
 ): Promise<Enrollment> {
   const input = transitionEnrollmentSchema.parse(command);
   const eventName = transitionEventName(input.toStatus);
@@ -540,7 +545,11 @@ export async function transitionEnrollmentInTransaction(
       input.toStatus === "trial" ||
       input.toStatus === "cancelled") &&
     input.effectiveOn === current.startsOn;
-  if (!changesReservedEnrollmentAtStart) {
+  const cancelsBeforeStart =
+    options.beforeItStarts === true &&
+    input.toStatus === "cancelled" &&
+    input.effectiveOn === current.startsOn;
+  if (!changesReservedEnrollmentAtStart && !cancelsBeforeStart) {
     await assertEffectiveDateNotFuture(tx, {
       organizationId: input.organizationId,
       locationId: current.locationId,

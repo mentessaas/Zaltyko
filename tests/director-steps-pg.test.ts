@@ -1,0 +1,607 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { sql } from "drizzle-orm";
+import { Client } from "pg";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { db } from "@/db";
+import { addGroupMembershipWithClasses } from "@/modules/groups/application/group-class-enrollment-service";
+import { previewGroupMonthlyFee, setGroupMonthlyFee } from "@/modules/groups/application/group-monthly-fee-service";
+import { moveToGroup, previewGroupMove } from "@/modules/groups/application/group-move-service";
+import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-class-enrollment";
+import { closeClass, previewClassClosing } from "@/modules/scheduling/application/class-closing-service";
+import { SLOT_CHANGED } from "@/modules/scheduling/application/class-slot-service";
+
+import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
+import { fees } from "./helpers/fee-fixture";
+import { type Actor, addDays, commandKey, seedAcademy } from "./helpers/group-class-fixture";
+
+type Academy = Awaited<ReturnType<typeof seedAcademy>>;
+
+async function run(statement: string) {
+  const client = new Client({ connectionString: process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(statement);
+  } finally {
+    await client.end();
+  }
+}
+const monthStart = (day: string, offset = 0) => {
+  const [year, month] = day.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+};
+const invoices = async (academy: Academy) =>
+  (await db.execute(sql`select count(*)::int as n from zaltyko.invoices where organization_id = ${academy.organizationId}::uuid`)).rows[0]!.n;
+/** Every row of the academy that these commands may write, to prove that nothing was. */
+const everything = async (academy: Academy) => {
+  const org = sql`${academy.organizationId}::uuid`;
+  const { rows } = await db.execute(sql`
+    select
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.enrollments t where t.organization_id = ${org}) as enrollments,
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.group_memberships t where t.organization_id = ${org}) as memberships,
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.enrollment_price_assignments t where t.organization_id = ${org}) as prices,
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.price_plans t where t.organization_id = ${org}) as plans,
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.groups t where t.organization_id = ${org}) as groups,
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.class_templates t where t.organization_id = ${org}) as classes,
+      (select jsonb_agg(to_jsonb(t) order by t.id) from zaltyko.sessions t where t.organization_id = ${org}) as sessions,
+      (select count(*)::int from zaltyko.outbox_events t where t.organization_id = ${org}) as events,
+      (select count(*)::int from zaltyko.audit_log t where t.organization_id = ${org}) as audit
+  `);
+  return rows[0];
+};
+
+describe.skipIf(!disposablePgEnabled)("the director's one-step commands on disposable PostgreSQL", { timeout: 30_000 }, () => {
+  beforeAll(async () => {
+    assertDisposablePostgres();
+    await run(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql"), "utf8"));
+  });
+  beforeEach(() => vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true"));
+  afterEach(() => vi.unstubAllEnvs());
+  afterAll(() => run("alter table zaltyko.groups drop column if exists monthly_price_plan_id"));
+
+  const join = (academy: Academy, groupId: string, athleteId: string, startsOn: string) =>
+    addGroupMembershipWithClasses({
+      organizationId: academy.organizationId,
+      groupId,
+      athleteId,
+      startsOn,
+      status: "active",
+      idempotencyKey: commandKey(),
+      actor: academy.owner,
+    });
+  /** Somebody of the academy with no class and no fee. */
+  async function newcomer(academy: Academy, name: string, locationId?: string) {
+    const athleteId = await academy.athlete(name);
+    await academy.existingMembership(await academy.group(`Espera ${athleteId}`, { locationId }), athleteId);
+    return athleteId;
+  }
+  async function outsiders(academy: Academy, otherSite?: string): Promise<Record<string, Actor>> {
+    const other = await seedAcademy("stranger");
+    return {
+      "another academy": other.owner,
+      coach: await academy.member("coach"),
+      ...(otherSite ? { "manager of another site": await academy.member("manager", otherSite) } : {}),
+    };
+  }
+
+  describe("the fee of a group, by amount", () => {
+    const fee = (academy: Academy, groupId: string, amountCents: number, overrides: Record<string, unknown> = {}) => ({
+      organizationId: academy.organizationId,
+      groupId,
+      amountCents,
+      actor: academy.owner,
+      idempotencyKey: commandKey(),
+      ...overrides,
+    });
+    const preview = ({ idempotencyKey: _key, ...command }: ReturnType<typeof fee>) => previewGroupMonthlyFee(command);
+
+    /** A group with two classes: Ana since September, Bea since today, and Eva who pays another plan. */
+    async function groupOfThree(label: string) {
+      const academy = await seedAcademy(label);
+      const money = fees(academy);
+      const groupId = await academy.group("Alevín");
+      const [monday, friday] = [await academy.classTemplate("Lunes"), await academy.classTemplate("Viernes")];
+      for (const id of [monday, friday]) await academy.link(groupId, id);
+      const [ana, bea, eva] = [await academy.athlete("Ana"), await academy.athlete("Bea"), await academy.athlete("Eva")];
+      for (const id of [ana, eva]) await academy.existingMembership(groupId, id);
+      await academy.existingMembership(groupId, bea, academy.today);
+      for (const classId of [monday, friday]) {
+        await money.enroll(ana, classId);
+        await money.enroll(bea, classId, { from: academy.today });
+      }
+      const other = await money.plan("Especial", 2000, [monday]);
+      await money.pay(await money.enroll(eva, monday), other);
+      return { academy, money, groupId, monday, friday, ana, bea, eva, other };
+    }
+
+    it("gives it to who pays nothing, leaves who pays another and makes this month's invoice possible", async () => {
+      const { academy, money, groupId, ana, bea, eva, other } = await groupOfThree("amount");
+      const thisMonth = monthStart(academy.today);
+      const payer = await money.family([ana]);
+      const command = fee(academy, groupId, 4500);
+
+      const before = await everything(academy);
+      const seen = await preview(command);
+      expect(await everything(academy)).toEqual(before);
+      expect(seen).toEqual({
+        groupId,
+        amountCents: 4500,
+        currency: "EUR",
+        currentAmountCents: null,
+        members: [
+          { athleteId: ana, athleteName: "Ana Prueba", change: "starts", from: thisMonth },
+          { athleteId: bea, athleteName: "Bea Prueba", change: "starts", from: academy.today },
+          { athleteId: eva, athleteName: "Eva Prueba", change: "none", reason: "other_fee", currentAmountCents: 2000 },
+        ],
+      });
+
+      const done = await setGroupMonthlyFee(command);
+      expect(done).toEqual({ ...seen, pricePlanId: expect.any(String), replayed: false });
+      expect((await money.assignments(ana)).map((item) => [item.pricePlanId, item.amountCents, item.startsOn])).toEqual(
+        Array(2).fill([done.pricePlanId, 4500, thisMonth])
+      );
+      expect((await money.assignments(bea)).map((item) => item.startsOn)).toEqual([academy.today, academy.today]);
+      expect((await money.assignments(eva)).map((item) => item.pricePlanId)).toEqual([other]);
+      expect(await money.quote(payer.familyId, thisMonth.slice(0, 7))).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+
+      // Who joins later takes it too.
+      const joined = await join(academy, groupId, await newcomer(academy, "Nora"), academy.today);
+      expect(joined.fee).toMatchObject({ source: "group", pricePlanId: done.pricePlanId, amountCents: 4500 });
+    });
+
+    it("a new amount counts from next month, in every class where she pays the group's fee", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("rise");
+      const [thisMonth, nextMonth] = [monthStart(academy.today), monthStart(academy.today, 1)];
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      // A second group took her fee with it (ADR-0033).
+      const second = await academy.group("Refuerzo");
+      await academy.link(second, await academy.classTemplate("Sábado"));
+      expect((await join(academy, second, ana, academy.today)).fee).toMatchObject({ source: "hers", amountCents: 4500 });
+      const payer = await money.family([ana]);
+
+      const seen = await preview(fee(academy, groupId, 5000));
+      expect(seen.currentAmountCents).toBe(4500);
+      expect(seen.members[0]).toMatchObject({ change: "changes", from: nextMonth, currentAmountCents: 4500 });
+      const done = await setGroupMonthlyFee(fee(academy, groupId, 5000));
+
+      const hers = (await money.assignments(ana)).filter((item) => item.pricePlanId === done.pricePlanId);
+      expect(hers.map((item) => [item.amountCents, item.startsOn])).toEqual(Array(3).fill([5000, nextMonth]));
+      const monthly = async (month: string) => (await money.quote(payer.familyId, month.slice(0, 7))) as { canIssue: boolean; totalAmountCents: number };
+      expect(await monthly(thisMonth)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+      expect(await monthly(nextMonth)).toMatchObject({ canIssue: true, totalAmountCents: 5000 });
+    });
+
+    it("the same amount again makes no new plan and changes nobody", async () => {
+      const { academy, groupId, ana } = await groupOfThree("same");
+      const first = await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const plansBefore = ((await everything(academy))!.plans as unknown[]).length;
+      const again = await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      expect(again.pricePlanId).toBe(first.pricePlanId);
+      expect(again.members.find((item) => item.athleteId === ana)).toMatchObject({ change: "none", reason: "same_fee", currentAmountCents: 4500 });
+      expect(((await everything(academy))!.plans as unknown[]).length).toBe(plansBefore);
+    });
+
+    it("a class added later takes the same amount, with a plan that covers it", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("new class");
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const extra = await academy.classTemplate("Miércoles");
+      await academy.link(groupId, extra);
+      await money.enroll(ana, extra, { from: academy.today });
+      const done = await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      expect(done.members[0]).toMatchObject({ change: "none", reason: "same_fee" });
+      const joined = await join(academy, groupId, await newcomer(academy, "Nora"), academy.today);
+      expect(joined.fee).toMatchObject({ source: "group", pricePlanId: done.pricePlanId });
+      const payer = await money.family([ana]);
+      expect(await money.quote(payer.familyId, monthStart(academy.today, 1).slice(0, 7))).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+    });
+
+    it("repeats with the same key, and only one of two at once decides", async () => {
+      const { academy, groupId } = await groupOfThree("repeat");
+      const command = fee(academy, groupId, 4500);
+      const first = await setGroupMonthlyFee(command);
+      const after = await everything(academy);
+      await expect(setGroupMonthlyFee(command)).resolves.toEqual({ ...first, replayed: true });
+      expect(await everything(academy)).toEqual(after);
+      await expect(setGroupMonthlyFee({ ...command, amountCents: 4600 })).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
+
+      const twins = await groupOfThree("at once");
+      const both = await Promise.all([4500, 5000].map((cents) => setGroupMonthlyFee(fee(twins.academy, twins.groupId, cents))));
+      // The second one saw the first: nobody ends with two fees at the same time.
+      const { rows } = await db.execute(sql`
+        select count(*)::int as n from zaltyko.enrollment_price_assignments a join zaltyko.enrollment_price_assignments b
+          on b.organization_id = a.organization_id and b.enrollment_id = a.enrollment_id and b.id <> a.id
+         and daterange(a.starts_on, a.ends_on, '[]') && daterange(b.starts_on, b.ends_on, '[]')
+        where a.organization_id = ${twins.academy.organizationId}::uuid
+      `);
+      expect(rows[0]).toEqual({ n: 0 });
+      expect(new Set(both.map((item) => item.pricePlanId)).size).toBe(2);
+    });
+
+    it("says why a group cannot have one, and refuses everybody else", async () => {
+      const academy = await seedAcademy("who", 2);
+      const empty = await academy.group("Sin clases");
+      await expect(preview(fee(academy, empty, 4500))).rejects.toMatchObject({ status: 422, details: { reason: "group_without_classes" } });
+
+      const groupId = await academy.group("Alevín");
+      await academy.link(groupId, await academy.classTemplate("Lunes"));
+      const manager = await academy.member("manager");
+      const before = await everything(academy);
+      for (const [who, actor] of Object.entries({ ...(await outsiders(academy, academy.locationIds[1])), manager })) {
+        await expect(preview(fee(academy, groupId, 4500, { actor })), who).rejects.toMatchObject({ status: 403 });
+        await expect(setGroupMonthlyFee(fee(academy, groupId, 4500, { actor })), who).rejects.toMatchObject({ status: 403 });
+      }
+      vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "false");
+      await expect(setGroupMonthlyFee(fee(academy, groupId, 4500))).rejects.toMatchObject({ status: 503 });
+      expect(await everything(academy)).toEqual(before);
+    });
+  });
+
+  describe("moving to another group", () => {
+    const move = (academy: Academy, athleteId: string, fromGroupId: string, groupId: string, overrides: Record<string, unknown> = {}) => ({
+      organizationId: academy.organizationId,
+      athleteId,
+      fromGroupId,
+      groupId,
+      actor: academy.owner,
+      idempotencyKey: commandKey(),
+      ...overrides,
+    });
+    const preview = ({ idempotencyKey: _key, ...command }: ReturnType<typeof move>) => previewGroupMove(command);
+
+    /** Lucía pays A (45) in Monday. B (60) has Tuesday. Both groups may share a class. */
+    async function twoGroups(label: string, options: { shared?: boolean; tuesdayPlaces?: number } = {}) {
+      const academy = await seedAcademy(label);
+      const money = fees(academy);
+      const [monday, tuesday] = [await academy.classTemplate("Lunes"), await academy.classTemplate("Martes", { capacity: options.tuesdayPlaces })];
+      const [groupA, groupB] = [await academy.group("Base"), await academy.group("Avanzado")];
+      await academy.link(groupA, monday);
+      await academy.link(groupB, tuesday);
+      const [planA, planB] = [await money.plan("A", 4500, [monday]), await money.plan("B", 6000, [tuesday])];
+      const lucia = await academy.athlete("Lucía");
+      await academy.existingMembership(groupA, lucia);
+      const mondayId = await money.enroll(lucia, monday);
+      await money.pay(mondayId, planA);
+      let shared: string | null = null;
+      if (options.shared) {
+        shared = await academy.classTemplate("Viernes");
+        for (const id of [groupA, groupB]) await academy.link(id, shared);
+        await money.pay(await money.enroll(lucia, shared), planA);
+      }
+      await db.execute(sql`update zaltyko.groups set monthly_price_plan_id = ${planB}::uuid where id = ${groupB}::uuid`);
+      const payer = await money.family([lucia]);
+      return { academy, money, monday, tuesday, shared, groupA, groupB, planA, planB, lucia, payer, mondayId };
+    }
+
+    it("leaves one, joins the other with its fee, and this month goes out with her usual one", async () => {
+      const { academy, money, monday, tuesday, groupA, groupB, planB, lucia, payer } = await twoGroups("move");
+      const [lastMonth, thisMonth, nextMonth] = [-1, 0, 1].map((offset) => monthStart(academy.today, offset).slice(0, 7)) as [string, string, string];
+      await money.issue(payer, lastMonth);
+      const command = move(academy, lucia, groupA, groupB);
+
+      const before = await everything(academy);
+      const seen = await preview(command);
+      expect(await everything(academy)).toEqual(before);
+      const fee = { athleteId: lucia, source: "group", pricePlanId: planB, amountCents: 6000, currency: "EUR", classesWithoutFee: 0 };
+      // On day 1 the new fee already counts this month.
+      const firstMonth = academy.today.endsWith("-01") ? thisMonth : nextMonth;
+      expect(seen).toEqual({
+        athleteId: lucia,
+        athleteName: "Lucía Prueba",
+        fromGroupId: groupA,
+        toGroupId: groupB,
+        movesOn: academy.today,
+        leaves: [{ classTemplateId: monday, name: "Lunes" }],
+        keeps: [],
+        joins: [{ classTemplateId: tuesday, name: "Martes", startsOn: academy.today, full: false }],
+        leftWithoutClass: false,
+        fee,
+        feeFrom: firstMonth,
+        canMove: true,
+        groupFull: false,
+      });
+
+      const { canMove: _can, groupFull: _full, ...planned } = seen;
+      const done = await moveToGroup(command);
+      expect(done).toEqual({ ...planned, membershipId: expect.any(String), replayed: false });
+      expect((await academy.enrollments()).map((item) => [item.classTemplateId, item.status])).toEqual([[monday, "completed"], [tuesday, "active"]]);
+      const { rows } = await db.execute(sql`
+        select group_id::text as id, status::text, ends_on::text as "endsOn" from zaltyko.group_memberships
+        where organization_id = ${academy.organizationId}::uuid order by starts_on
+      `);
+      expect(rows).toEqual([{ id: groupA, status: "ended", endsOn: academy.today }, { id: groupB, status: "active", endsOn: null }]);
+
+      if (firstMonth === nextMonth) {
+        expect(await money.quote(payer.familyId, thisMonth)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+      }
+      expect(await money.quote(payer.familyId, nextMonth)).toMatchObject({ canIssue: true, totalAmountCents: 6000 });
+    });
+
+    it("stays in the class both groups share, and keeps the fee it has", async () => {
+      const { academy, monday, tuesday, shared, groupA, groupB, planA, lucia } = await twoGroups("shared", { shared: true });
+      const done = await moveToGroup(move(academy, lucia, groupA, groupB));
+      expect(done).toMatchObject({
+        leaves: [{ classTemplateId: monday }],
+        keeps: [{ classTemplateId: shared }],
+        joins: [{ classTemplateId: tuesday }],
+        fee: { source: "hers", pricePlanId: planA, amountCents: 4500 },
+        feeFrom: null,
+      });
+      expect((await academy.enrollments()).filter((item) => item.status === "active").map((item) => item.classTemplateId).sort()).toEqual(
+        [tuesday, shared!].sort()
+      );
+    });
+
+    it("stays in a class that another group of hers has, and says when she ends with none", async () => {
+      const { academy, monday, groupA, lucia } = await twoGroups("third");
+      const [third, empty] = [await academy.group("Conjunto"), await academy.group("Vacío")];
+      await academy.link(third, monday);
+      await academy.existingMembership(third, lucia);
+      expect(await preview(move(academy, lucia, groupA, empty))).toMatchObject({ leaves: [], keeps: [{ classTemplateId: monday }], leftWithoutClass: false, fee: null });
+
+      const alone = await twoGroups("none");
+      const nowhere = await alone.academy.group("Vacío");
+      const done = await moveToGroup(move(alone.academy, alone.lucia, alone.groupA, nowhere));
+      expect(done).toMatchObject({ leaves: [{ classTemplateId: alone.monday }], joins: [], leftWithoutClass: true, fee: null, feeFrom: null });
+    });
+
+    it("cancels a class of the old group she had not started yet", async () => {
+      const { academy, money, groupA, groupB, lucia } = await twoGroups("not started");
+      const from = addDays(academy.today, 20);
+      const january = await academy.classTemplate("Enero", { from });
+      await academy.link(groupA, january);
+      const enrollmentId = await money.enroll(lucia, january, { from });
+      await moveToGroup(move(academy, lucia, groupA, groupB));
+      const { rows } = await db.execute(sql`select status::text, ends_on::text as "endsOn" from zaltyko.enrollments where id = ${enrollmentId}::uuid`);
+      expect(rows[0]).toEqual({ status: "cancelled", endsOn: from });
+    });
+
+    it("moves nobody when a class or the group is full", async () => {
+      const { academy, money, tuesday, groupA, groupB, lucia } = await twoGroups("full", { tuesdayPlaces: 1 });
+      await money.enroll(await newcomer(academy, "Otra"), tuesday);
+      const before = await everything(academy);
+      expect(await preview(move(academy, lucia, groupA, groupB))).toMatchObject({ canMove: false, joins: [{ full: true }] });
+      await expect(moveToGroup(move(academy, lucia, groupA, groupB))).rejects.toMatchObject({ code: "CAPACITY_FULL" });
+      const tiny = await academy.group("Pequeño", { capacity: 1 });
+      await academy.existingMembership(tiny, await academy.athlete("Ocupa"));
+      expect(await preview(move(academy, lucia, groupA, tiny))).toMatchObject({ canMove: false, groupFull: true });
+      await expect(moveToGroup(move(academy, lucia, groupA, tiny))).rejects.toMatchObject({ code: "GROUP_CAPACITY_FULL" });
+      const after = (await everything(academy))!;
+      expect([after.enrollments, after.events, after.audit]).toEqual([before!.enrollments, before!.events, before!.audit]);
+    });
+
+    it("repeats with the same key, and two at once move her only once", async () => {
+      const { academy, groupA, groupB, lucia } = await twoGroups("repeat");
+      const command = move(academy, lucia, groupA, groupB);
+      const first = await moveToGroup(command);
+      const after = await everything(academy);
+      await expect(moveToGroup(command)).resolves.toEqual({ ...first, replayed: true });
+      expect(await everything(academy)).toEqual(after);
+      const third = await academy.group("Otro");
+      await expect(moveToGroup({ ...command, groupId: third })).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
+
+      const twins = await twoGroups("at once");
+      const target = await twins.academy.group("Tercero");
+      const results = await Promise.allSettled([
+        moveToGroup(move(twins.academy, twins.lucia, twins.groupA, twins.groupB)),
+        moveToGroup(move(twins.academy, twins.lucia, twins.groupA, target)),
+      ]);
+      expect(results.map((item) => item.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect(results.find((item) => item.status === "rejected")).toMatchObject({ reason: { code: "NOT_FOUND" } });
+    });
+
+    it("does not take the key of an ordinary join for a move", async () => {
+      const { academy, groupA, groupB, lucia } = await twoGroups("key");
+      const idempotencyKey = commandKey();
+      await addGroupMembershipWithClasses({
+        organizationId: academy.organizationId, groupId: groupB, athleteId: lucia, startsOn: academy.today, status: "active", idempotencyKey, actor: academy.owner,
+      });
+      await expect(moveToGroup(move(academy, lucia, groupA, groupB, { idempotencyKey }))).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
+    });
+
+    it("refuses another site, another academy, a coach and who does not manage both groups", async () => {
+      const academy = await seedAcademy("sites", 2);
+      const [here, there] = [await academy.group("Aquí"), await academy.group("Allí", { locationId: academy.locationIds[1] })];
+      const near = await academy.group("Cerca");
+      const lucia = await academy.athlete("Lucía");
+      await academy.existingMembership(here, lucia);
+      const before = await everything(academy);
+      await expect(moveToGroup(move(academy, lucia, here, there))).rejects.toMatchObject({ status: 409, details: { reason: "different_site" } });
+      await expect(moveToGroup(move(academy, lucia, here, here))).rejects.toMatchObject({ status: 422 });
+      await expect(moveToGroup(move(academy, await academy.athlete("Nadie"), here, near))).rejects.toMatchObject({ status: 404 });
+      for (const [who, actor] of Object.entries(await outsiders(academy, academy.locationIds[1]))) {
+        for (const attempt of [preview(move(academy, lucia, here, near, { actor })), moveToGroup(move(academy, lucia, here, near, { actor }))]) {
+          await expect(attempt, who).rejects.toMatchObject({ status: expect.toSatisfy((status: number) => status === 403 || status === 404) });
+        }
+      }
+      const after = (await everything(academy))!;
+      expect([after.memberships, after.events]).toEqual([before!.memberships, before!.events]);
+      const manager = await academy.member("manager", academy.locationIds[0]);
+      await expect(moveToGroup(move(academy, lucia, here, near, { actor: manager }))).resolves.toMatchObject({ toGroupId: near });
+    });
+  });
+
+  describe("closing a class", () => {
+    const close = (academy: Academy, classTemplateId: string, lastDay: string, overrides: Record<string, unknown> = {}) => ({
+      organizationId: academy.organizationId,
+      classTemplateId,
+      lastDay,
+      actor: academy.owner,
+      idempotencyKey: commandKey(),
+      ...overrides,
+    });
+    const preview = ({ idempotencyKey: _key, ...command }: ReturnType<typeof close>) => previewClassClosing(command);
+
+    async function session(academy: Academy, classTemplateId: string, day: string, status = "scheduled", locationId = academy.locationIds[0]) {
+      const id = randomUUID();
+      await db.execute(sql`
+        insert into zaltyko.sessions (id, organization_id, location_id, class_template_id, status, starts_at, ends_at)
+        values (${id}::uuid, ${academy.organizationId}::uuid, ${locationId}::uuid, ${classTemplateId}::uuid, ${status},
+          (${day}::date + time '17:00') at time zone 'Europe/Madrid', (${day}::date + time '18:00') at time zone 'Europe/Madrid')
+      `);
+      return id;
+    }
+    async function attended(academy: Academy, sessionId: string, enrollmentId: string, athleteId: string) {
+      await db.execute(sql`
+        insert into zaltyko.attendance_records (organization_id, location_id, session_id, enrollment_id, athlete_id, status, recorded_by_member_id)
+        values (${academy.organizationId}::uuid, ${academy.locationIds[0]}::uuid, ${sessionId}::uuid, ${enrollmentId}::uuid,
+          ${athleteId}::uuid, 'present', ${academy.owner.memberId}::uuid)
+      `);
+    }
+
+    /** Ana only in this class; Bea in another with the same plan; Eva in another her plan leaves out. */
+    async function classOfThree(label: string) {
+      const academy = await seedAcademy(label);
+      const money = fees(academy);
+      const [closing, included, apart] = [await academy.classTemplate("Lunes"), await academy.classTemplate("Martes"), await academy.classTemplate("Jueves")];
+      const plan = await money.plan("Cuota", 4500, [closing, included]);
+      const [ana, bea, eva] = [await academy.athlete("Ana"), await academy.athlete("Bea"), await academy.athlete("Eva")];
+      const pay = async (athleteId: string, classId: string) => {
+        const id = await money.enroll(athleteId, classId);
+        await money.pay(id, plan);
+        return id;
+      };
+      const anaIn = await pay(ana, closing);
+      for (const [who, where] of [[bea, closing], [bea, included], [eva, closing], [eva, apart]] as const) await pay(who, where);
+      const payers = { ana: await money.family([ana]), bea: await money.family([bea]), eva: await money.family([eva]) };
+      return { academy, money, closing, included, ana, bea, eva, anaIn, payers };
+    }
+
+    it("ends it, removes what was left of its timetable, and says what happens to each invoice", async () => {
+      const { academy, money, closing, included, ana, bea, eva, payers } = await classOfThree("close");
+      const lastDay = academy.today;
+      const month = lastDay.slice(0, 7);
+      const kept = await session(academy, closing, lastDay);
+      const removed = [await session(academy, closing, addDays(lastDay, 7)), await session(academy, closing, addDays(lastDay, 14))];
+      const cancelled = await session(academy, closing, addDays(lastDay, 21), "cancelled");
+      const elsewhere = await session(academy, included, addDays(lastDay, 7));
+      const command = close(academy, closing, lastDay);
+
+      const before = await everything(academy);
+      const seen = await preview(command);
+      expect(await everything(academy)).toEqual(before);
+      expect(seen).toMatchObject({ className: "Lunes", lastDay, month, sessionsRemoved: 2 });
+      expect(seen.listsNotTaken).toHaveLength(1);
+      expect(seen.gymnasts).toEqual([
+        { athleteId: ana, athleteName: "Ana Prueba", leftWithoutClass: true, invoice: "drops_out" },
+        { athleteId: bea, athleteName: "Bea Prueba", leftWithoutClass: false, invoice: "unaffected" },
+        { athleteId: eva, athleteName: "Eva Prueba", leftWithoutClass: false, invoice: "waits" },
+      ]);
+
+      await expect(closeClass(command)).resolves.toEqual({ ...seen, replayed: false });
+      const state = await db.execute(sql`
+        select id::text, status::text, cancellation_reason as reason from zaltyko.sessions where organization_id = ${academy.organizationId}::uuid
+      `);
+      const byId = new Map(state.rows.map((row) => [row.id, [row.status, row.reason]]));
+      expect(byId.get(kept)).toEqual(["scheduled", null]);
+      expect(removed.map((id) => byId.get(id))).toEqual(Array(2).fill(["cancelled", SLOT_CHANGED]));
+      expect(byId.get(cancelled)).toEqual(["cancelled", null]);
+      expect(byId.get(elsewhere)).toEqual(["scheduled", null]);
+      expect((await academy.enrollments()).filter((item) => item.classTemplateId === closing).map((item) => item.status)).toEqual(Array(3).fill("completed"));
+
+      // The preview told the truth about this month's invoices.
+      expect(await money.quote(payers.ana.familyId, month)).toBeUndefined();
+      expect(await money.quote(payers.bea.familyId, month)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+      expect(await money.quote(payers.eva.familyId, month)).toMatchObject({ canIssue: false });
+    });
+
+    it("an invoice already out does not change, and who changes class goes on with her usual fee", async () => {
+      const { academy, money, closing, included, ana, payers } = await classOfThree("invoiced");
+      const month = academy.today.slice(0, 7);
+      await money.issue(payers.ana, monthStart(academy.today, -1).slice(0, 7));
+      await money.issue(payers.bea, month);
+      expect((await preview(close(academy, closing, academy.today))).gymnasts.map((item) => item.invoice)).toEqual(["drops_out", "issued", "waits"]);
+      await closeClass(close(academy, closing, academy.today));
+      expect(await invoices(academy)).toBe(2);
+
+      const group = await academy.group("Martes");
+      await academy.link(group, included);
+      await join(academy, group, await (async () => {
+        await academy.existingMembership(await academy.group("Suya"), ana);
+        return ana;
+      })(), academy.today);
+      if (!academy.today.endsWith("-01")) {
+        expect(await money.quote(payers.ana.familyId, month)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+      }
+    });
+
+    it("on a past day also removes the classes since then, unless a list was taken", async () => {
+      const { academy, closing, ana, anaIn } = await classOfThree("past");
+      const lastDay = addDays(academy.today, -5);
+      const since = await session(academy, closing, addDays(academy.today, -2));
+      const before = await everything(academy);
+      const records = async (day: string) => {
+        const id = await session(academy, closing, day);
+        await attended(academy, id, anaIn, ana);
+        return id;
+      };
+      const onTheDay = await records(lastDay);
+      expect(await preview(close(academy, closing, lastDay))).toMatchObject({ sessionsRemoved: 1, listsNotTaken: [] });
+      const later = await records(addDays(academy.today, -3));
+      for (const attempt of [preview(close(academy, closing, lastDay)), closeClass(close(academy, closing, lastDay))]) {
+        await expect(attempt).rejects.toMatchObject({ status: 409, details: { reason: "lists_taken_after", lastTakenOn: addDays(academy.today, -3) } });
+      }
+      expect((await everything(academy))!.enrollments).toEqual(before!.enrollments);
+
+      const done = await closeClass(close(academy, closing, addDays(academy.today, -3)));
+      expect(done.sessionsRemoved).toBe(1);
+      const { rows } = await db.execute(sql`select id::text, status::text from zaltyko.sessions where organization_id = ${academy.organizationId}::uuid`);
+      const byId = new Map(rows.map((row) => [row.id, row.status]));
+      expect([since, onTheDay, later].map((id) => byId.get(id))).toEqual(["cancelled", "scheduled", "scheduled"]);
+    });
+
+    it("cancels who was going to start later or only asked for a place", async () => {
+      const { academy, money, closing } = await classOfThree("later");
+      const [soon, asked] = [await academy.athlete("Pronto"), await academy.athlete("Pide")];
+      const from = addDays(academy.today, 10);
+      await money.enroll(soon, closing, { from });
+      await money.enroll(asked, closing, { status: "pending" });
+      await closeClass(close(academy, closing, academy.today));
+      const states = new Map((await academy.enrollments()).map((item) => [item.athleteId, item.status]));
+      expect([states.get(soon), states.get(asked)]).toEqual(["cancelled", "cancelled"]);
+    });
+
+    it("refuses a day it cannot be closed on", async () => {
+      const { academy, closing } = await classOfThree("days");
+      const reason = (lastDay: string) => preview(close(academy, closing, lastDay)).then(() => null, (error) => [error.status, error.details?.reason]);
+      expect(await reason(addDays(academy.today, 1))).toEqual([422, "last_day_in_future"]);
+      expect(await reason("2026-08-31")).toEqual([422, "last_day_before_start"]);
+      await closeClass(close(academy, closing, academy.today));
+      expect(await reason(academy.today)).toEqual([409, "already_closed"]);
+    });
+
+    it("repeats with the same key, and two at once close it only once", async () => {
+      const { academy, closing } = await classOfThree("repeat");
+      const command = close(academy, closing, academy.today);
+      const first = await closeClass(command);
+      const after = await everything(academy);
+      await expect(closeClass(command)).resolves.toEqual({ ...first, replayed: true });
+      expect(await everything(academy)).toEqual(after);
+      await expect(closeClass({ ...command, lastDay: addDays(academy.today, -1) })).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
+
+      const twins = await classOfThree("at once");
+      const results = await Promise.allSettled([1, 2].map(() => closeClass(close(twins.academy, twins.closing, twins.academy.today))));
+      expect(results.map((item) => item.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect(results.find((item) => item.status === "rejected")).toMatchObject({ reason: { details: { reason: "already_closed" } } });
+    });
+
+    it("refuses another academy, another site and a coach; a manager of the site can", async () => {
+      const academy = await seedAcademy("close who", 2);
+      const classId = await academy.classTemplate("Lunes");
+      const before = await everything(academy);
+      for (const [who, actor] of Object.entries(await outsiders(academy, academy.locationIds[1]))) {
+        const status = who === "manager of another site" ? 404 : 403;
+        await expect(preview(close(academy, classId, academy.today, { actor })), who).rejects.toMatchObject({ status });
+        await expect(closeClass(close(academy, classId, academy.today, { actor })), who).rejects.toMatchObject({ status });
+      }
+      vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "false");
+      await expect(closeClass(close(academy, classId, academy.today))).rejects.toMatchObject({ status: 503 });
+      vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true");
+      expect(await everything(academy)).toEqual(before);
+      const manager = await academy.member("manager", academy.locationIds[0]);
+      await expect(closeClass(close(academy, classId, academy.today, { actor: manager }))).resolves.toMatchObject({ gymnasts: [], replayed: false });
+    });
+  });
+});

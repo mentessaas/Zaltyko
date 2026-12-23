@@ -1,0 +1,351 @@
+/**
+ * The monthly fee of a group, typed as an amount. One step for what takes
+ * several by hand: a plan with the group's name over its classes, chosen as the
+ * group's (group-fee-service.ts), and given to who is in the group today.
+ *
+ * - Who pays nothing gets it from day 1 of this month, or from her first day
+ *   in the class if it is later.
+ * - Who pays the group's fee keeps it this month and pays the new one from day
+ *   1 of the next. If hers is already set to start later, from the month after.
+ * - Who pays anything else, or it cannot be told what, keeps hers.
+ *
+ * The plan the group had stays active: archiving it would stop the invoices of
+ * whoever still has it.
+ */
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { db } from "@/db";
+import type { TransactionClient } from "@/lib/db-transactions";
+import { createMonthlyPricePlan } from "@/modules/billing/application/monthly-price-plan-service";
+import { assignPricesInBulk } from "@/modules/enrollments/application/enrollment-price-service";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
+import { operationalActorSchema } from "@/modules/shared/application/actor";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
+import {
+  appendAuditEntry,
+  appendOutboxEvent,
+  assertIdempotencyPayload,
+  findOutboxEvent,
+  lockCommand,
+} from "@/modules/shared/infrastructure/transactional-records";
+
+import type { MonthlyFeeMember, MonthlyFeePreview, MonthlyFeeRefusal, MonthlyFeeResult } from "../domain/group-monthly-fee";
+import { monthlyFeeRequestSchema } from "../domain/group-monthly-fee";
+import { derivedKey, loadGroupClasses } from "./group-class-enrollment-service";
+import { isGroupFeeAvailable, loadGroupFee, setGroupFee } from "./group-fee-service";
+import { assertGroupAccess } from "./group-membership-service";
+
+const EVENT = "group.monthly_fee_set";
+
+const guid = z.guid().transform((value) => value.toLowerCase());
+const previewSchema = monthlyFeeRequestSchema.extend({
+  organizationId: guid,
+  groupId: guid,
+  actor: operationalActorSchema,
+});
+const commandSchema = previewSchema.extend({ idempotencyKey: z.string().trim().min(8).max(150) });
+type Scope = z.infer<typeof previewSchema>;
+
+const refuse = (reason: MonthlyFeeRefusal, message: string, status: number) =>
+  new OperationalError(status === 503 ? "FEATURE_NOT_AVAILABLE" : "INVALID_RELATION", message, status, { reason });
+
+function assertEnabled(): void {
+  if (!isGroupClassEnrollmentEnabled()) {
+    throw refuse("group_fee_unavailable", "Poner la cuota de un grupo todavía no está disponible.", 503);
+  }
+}
+
+/** Day 1 of the month `offset` months after the one of `day`. */
+function monthStart(day: string, offset = 0): string {
+  const [year, month] = day.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+}
+const latest = (...days: Array<string | null>) => days.filter((day): day is string => day !== null).sort().at(-1)!;
+
+type MemberRow = {
+  athleteId: string;
+  athleteName: string;
+  /** Her open enrollments, at any site. */
+  enrollments: Array<{
+    enrollmentId: string;
+    startsOn: string;
+    /** Active, with no end, in one of the group's classes. */
+    inGroup: boolean;
+    /** Active and at the group's site. */
+    counts: boolean;
+    /** It points to a plan or comes from a transfer, which carries no dated amount. */
+    hasPlan: boolean;
+    /** Day before which every fee of this enrollment has ended. */
+    freeFrom: string | null;
+    /** The fee with no end, and what she pays today. */
+    open: { pricePlanId: string; amountCents: number; startsOn: string } | null;
+    todayAmountCents: number | null;
+    /** A fee in force or to come that has an end and nothing after it. */
+    ending: boolean;
+  }>;
+};
+
+type Planned = {
+  preview: MonthlyFeePreview;
+  locationId: string;
+  classTemplateIds: string[];
+  coverageFrom: string;
+  /** The group's plan when it already has this amount and covers every class. */
+  samePlanId: string | null;
+  prices: Array<{ enrollmentId: string; startsOn: string }>;
+};
+
+async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "write"): Promise<Planned> {
+  const { organizationId, groupId, amountCents, actor } = input;
+  const group = await assertGroupAccess(tx, { organizationId, groupId, actor, intent });
+  await assertOperationalAccess(tx, {
+    organizationId,
+    locationId: group.locationId,
+    actor,
+    allowedRoles: ["owner", "admin"],
+  });
+  if (!(await isGroupFeeAvailable(tx))) {
+    throw refuse("group_fee_unavailable", "Poner la cuota de un grupo todavía no está disponible.", 503);
+  }
+  const org = sql`${organizationId}::uuid`;
+  const site = (
+    await tx.execute(sql`
+      select (current_timestamp at time zone location.timezone)::date::text as today, organization.default_currency as currency
+      from zaltyko.locations as location
+      join zaltyko.organizations as organization on organization.id = location.organization_id
+      where location.organization_id = ${org} and location.id = ${group.locationId}::uuid
+    `)
+  ).rows[0] as { today: string; currency: string };
+  const thisMonth = monthStart(site.today);
+
+  const classes = (
+    await loadGroupClasses(tx, { organizationId, groupId, locationId: group.locationId, linkedOnly: true })
+  ).filter((item) => item.effectiveTo === null || item.effectiveTo >= site.today);
+  if (classes.length === 0) {
+    throw refuse("group_without_classes", "Este grupo todavía no tiene clases. Pon primero sus días y horas.", 422);
+  }
+  const classTemplateIds = classes.map((item) => item.classTemplateId);
+  const current = await loadGroupFee(tx, { organizationId, groupId, locationId: group.locationId });
+
+  const members = (
+    await tx.execute(sql`
+      select member.athlete_id::text as "athleteId",
+             btrim(concat_ws(' ', person.given_name, person.family_name)) as "athleteName",
+             coalesce((
+               select jsonb_agg(jsonb_build_object(
+                 'enrollmentId', enrollment.id, 'startsOn', enrollment.starts_on,
+                 'inGroup', enrollment.status = 'active' and enrollment.ends_on is null and enrollment.class_template_id in (
+                   select value::uuid from jsonb_array_elements_text(${JSON.stringify(classTemplateIds)}::jsonb)
+                 ),
+                 'counts', enrollment.status = 'active' and enrollment.location_id = ${group.locationId}::uuid,
+                 'hasPlan', enrollment.price_plan_id is not null or enrollment.source = 'transfer',
+                 'freeFrom', (
+                   select max(fee.ends_on) + 1 from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is not null
+                 ),
+                 'open', (
+                   select jsonb_build_object('pricePlanId', fee.price_plan_id, 'amountCents', fee.unit_amount_cents,
+                            'startsOn', fee.starts_on)
+                   from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is null
+                   limit 1
+                 ),
+                 'todayAmountCents', (
+                   select fee.unit_amount_cents from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id
+                     and fee.starts_on <= ${site.today}::date and (fee.ends_on is null or fee.ends_on >= ${site.today}::date)
+                   limit 1
+                 ),
+                 'ending', exists (
+                   select 1 from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id
+                     and fee.ends_on >= ${site.today}::date
+                 ) and not exists (
+                   select 1 from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is null
+                 )
+               ))
+               from zaltyko.enrollments as enrollment
+               where enrollment.organization_id = ${org} and enrollment.athlete_id = member.athlete_id
+                 and enrollment.status in ('pending', 'trial', 'active', 'paused')
+                 and (enrollment.ends_on is null or enrollment.ends_on >= ${site.today}::date)
+             ), '[]'::jsonb) as enrollments
+      from zaltyko.group_memberships as member
+      join zaltyko.athletes as athlete
+        on athlete.organization_id = member.organization_id and athlete.id = member.athlete_id and athlete.is_active
+      join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
+      where member.organization_id = ${org} and member.group_id = ${groupId}::uuid and member.status = 'active'
+      order by person.family_name, person.given_name, member.athlete_id
+    `)
+  ).rows as unknown as MemberRow[];
+
+  const prices: Planned["prices"] = [];
+  const planMember = ({ athleteId, athleteName, enrollments }: MemberRow): MonthlyFeeMember => {
+    const her = { athleteId, athleteName };
+    const inGroup = enrollments.filter((item) => item.inGroup);
+    const paid = enrollments.filter((item) => item.open !== null || item.ending || item.hasPlan);
+    if (paid.length === 0) {
+      if (inGroup.length === 0) return { ...her, change: "none", reason: "not_in_classes", currentAmountCents: null };
+      const starts = inGroup.map((item) => ({
+        enrollmentId: item.enrollmentId,
+        startsOn: latest(thisMonth, item.startsOn, item.freeFrom),
+      }));
+      prices.push(...starts);
+      return { ...her, change: "starts", from: starts.map((item) => item.startsOn).sort()[0]! };
+    }
+    const amounts = new Set(paid.map((item) => item.todayAmountCents ?? item.open?.amountCents ?? null));
+    const currentAmountCents = amounts.size === 1 ? [...amounts][0]! : null;
+    const paysTheGroups =
+      current !== null &&
+      paid.every(
+        ({ counts, open }) =>
+          counts && open?.pricePlanId === current.pricePlanId && open.amountCents === current.amountCents
+      );
+    if (!paysTheGroups) return { ...her, change: "none", reason: "other_fee", currentAmountCents };
+    const unpaid = inGroup.filter((item) => !paid.includes(item));
+    if (current.amountCents === amountCents && current.ready) {
+      // The same fee: the classes of the group that still had none take it too.
+      for (const item of unpaid) {
+        prices.push({ enrollmentId: item.enrollmentId, startsOn: latest(thisMonth, item.startsOn, item.freeFrom) });
+      }
+      return { ...her, change: "none", reason: "same_fee", currentAmountCents };
+    }
+    const from = latest(monthStart(site.today, 1), ...paid.map((item) => monthStart(item.open!.startsOn, 1)));
+    for (const item of [...paid, ...unpaid]) {
+      prices.push({ enrollmentId: item.enrollmentId, startsOn: latest(from, item.startsOn) });
+    }
+    return current.amountCents === amountCents
+      ? { ...her, change: "none", reason: "same_fee", currentAmountCents }
+      : { ...her, change: "changes", from, currentAmountCents: currentAmountCents ?? current.amountCents };
+  };
+
+  return {
+    preview: {
+      groupId,
+      amountCents,
+      currency: site.currency,
+      currentAmountCents: current?.amountCents ?? null,
+      members: members.map(planMember),
+    },
+    locationId: group.locationId,
+    classTemplateIds,
+    coverageFrom: thisMonth,
+    samePlanId:
+      current?.ready && current.amountCents === amountCents && current.currency === site.currency ? current.pricePlanId : null,
+    prices,
+  };
+}
+
+/** What setting this amount would do to each gymnast of the group. Writes nothing. */
+export async function previewGroupMonthlyFee(command: z.input<typeof previewSchema>): Promise<MonthlyFeePreview> {
+  assertEnabled();
+  const input = previewSchema.parse(command);
+  return db.transaction(async (tx) => (await planFee(tx, input, "read")).preview);
+}
+
+export async function setGroupMonthlyFee(command: z.input<typeof commandSchema>): Promise<MonthlyFeeResult> {
+  assertEnabled();
+  const input = commandSchema.parse(command);
+  const { organizationId, groupId, amountCents, idempotencyKey, actor } = input;
+
+  return db.transaction(async (tx) => {
+    await lockCommand(tx, organizationId, idempotencyKey);
+    const prior = await findOutboxEvent(tx, { organizationId, eventName: EVENT, idempotencyKey });
+    if (prior) {
+      const group = await assertGroupAccess(tx, { organizationId, groupId, actor, requireActive: false, intent: "read" });
+      await assertOperationalAccess(tx, {
+        organizationId,
+        locationId: group.locationId,
+        actor,
+        allowedRoles: ["owner", "admin"],
+      });
+      assertIdempotencyPayload(prior.payload, { groupId, amountCents });
+      const receipt = prior.payload as unknown as Omit<MonthlyFeeResult, "members" | "replayed"> & {
+        members: Array<{ athleteId: string }>;
+      };
+      return { ...receipt, members: await restoreNames(tx, organizationId, receipt.members), replayed: true };
+    }
+
+    const planned = await planFee(tx, input, "write");
+    const { preview, locationId } = planned;
+    let pricePlanId = planned.samePlanId;
+    if (!pricePlanId) {
+      const { rows } = await tx.execute(sql`
+        select name from zaltyko.groups where organization_id = ${organizationId}::uuid and id = ${groupId}::uuid
+      `);
+      const { pricePlan } = await createMonthlyPricePlan(
+        {
+          organizationId,
+          locationId,
+          name: String(rows[0]!.name).slice(0, 100),
+          amountCents,
+          currency: preview.currency,
+          coverage: { classTemplateIds: planned.classTemplateIds, startsOn: planned.coverageFrom, endsOn: null },
+          idempotencyKey: derivedKey("group-monthly-plan", idempotencyKey),
+          actor,
+        },
+        tx
+      );
+      pricePlanId = pricePlan.id;
+      await setGroupFee(
+        { organizationId, groupId, pricePlanId, idempotencyKey: derivedKey("group-monthly-choice", idempotencyKey), actor },
+        tx
+      );
+    }
+    await assignPricesInBulk(tx, {
+      organizationId,
+      actor,
+      prices: planned.prices.map((item) => ({
+        ...item,
+        locationId,
+        pricePlanId: pricePlanId!,
+        amountCents,
+        currency: preview.currency,
+        idempotencyKey: derivedKey("group-monthly-fee", idempotencyKey, item.enrollmentId),
+      })),
+    });
+
+    const members = preview.members.map(({ athleteName: _athleteName, ...item }) => item);
+    await appendOutboxEvent(tx, {
+      organizationId,
+      locationId,
+      eventName: EVENT,
+      aggregateType: "group",
+      aggregateId: groupId,
+      idempotencyKey,
+      payload: { ...preview, members, pricePlanId },
+    });
+    await appendAuditEntry(tx, {
+      organizationId,
+      locationId,
+      actorUserId: actor.userId,
+      action: EVENT,
+      targetType: "group",
+      targetId: groupId,
+      // Audit keys are unique per academy whatever the action.
+      idempotencyKey: `${idempotencyKey}:group-monthly-fee`,
+      before: { amountCents: preview.currentAmountCents },
+      after: { amountCents, currency: preview.currency, pricePlanId, prices: planned.prices.length },
+    });
+    return { ...preview, pricePlanId, replayed: false };
+  });
+}
+
+/** Names stay in the operational tables: the receipt keeps ids. */
+async function restoreNames(
+  tx: TransactionClient,
+  organizationId: string,
+  members: ReadonlyArray<{ athleteId: string }>
+): Promise<MonthlyFeeMember[]> {
+  const { rows } = await tx.execute(sql`
+    select athlete.id::text as id, btrim(concat_ws(' ', person.given_name, person.family_name)) as name
+    from zaltyko.athletes as athlete
+    join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
+    where athlete.organization_id = ${organizationId}::uuid
+      and athlete.id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(members.map((item) => item.athleteId))}::jsonb))
+  `);
+  const names = new Map(rows.map((row) => [String(row.id), String(row.name)]));
+  return members.map((item) => ({ ...item, athleteName: names.get(item.athleteId) ?? "" }) as MonthlyFeeMember);
+}

@@ -143,13 +143,15 @@ function assertCoverageMatches(
   }
 }
 
+/** Pass `outerTx` to run the same command inside a caller-owned transaction. */
 export async function createMonthlyPricePlan(
-  command: CreateMonthlyPricePlanInput
+  command: CreateMonthlyPricePlanInput,
+  outerTx?: TransactionClient
 ) {
   const input = inputSchema.parse(command);
   const coverage = canonicalCoverage(input.coverage);
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await assertOperationalAccess(tx, {
       organizationId: input.organizationId,
       locationId: input.locationId,
@@ -394,5 +396,6 @@ export async function createMonthlyPricePlan(
     });
 
     return { pricePlan, coverage: canonicalInsertedCoverage, replayed: false };
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
