@@ -59,7 +59,7 @@ source:
 
 - A class that starts after day 1 no longer stops the family's invoice of that month: it has no line, and the quote, its hash and the screen say that it counts from the next month. ADR-0034 amends ADR-0026.
 - A family with only new classes gets no invoice, with its own reason.
-- Elvis decided it («Sale con su cuota de siempre»): who already pays and changes class inside the month has one line with the fee of the class she left (`monthly-invoice/class-change.ts`). In doubt the invoice waits, with a reason.
+- Elvis decided it («Sale con su cuota de siempre»): who already pays and changes class inside the month has one line with the fee of the class she left (`monthly-invoice/class-change.ts`), also when prices went up on day 1 («Sí, el nuevo»). In doubt the invoice waits, with a reason.
 - Same flag as groups and classes (`ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`). No SQL. Tests: `tests/monthly-first-month-pg.test.ts`.
 
 ## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)

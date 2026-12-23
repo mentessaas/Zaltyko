@@ -231,7 +231,7 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
     expect(handlers.onIssue).toHaveBeenCalledTimes(1);
   });
 
-  it("enseña antes de emitir quién cambió de clase y que paga su cuota de siempre", () => {
+  it("enseña antes de emitir quién cambió de clase y que paga lo mismo que si no hubiera cambiado", () => {
     const family = options().families[0]!;
     renderWorkspace({
       options: options({
@@ -256,7 +256,7 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
       }),
     });
     expect(screen.getByRole("region", { name: "Han cambiado de clase" })).toHaveTextContent(
-      /Gimnasta sintética A estaba en Precompetición hasta el 10 de octubre y Sábados hasta el 11 de octubre y ahora va a Refuerzo\. Este mes paga su cuota de siempre: 35,00\s€\./
+      /Gimnasta sintética A estaba en Precompetición hasta el 10 de octubre y Sábados hasta el 11 de octubre y ahora va a Refuerzo\. Este mes paga lo mismo que si no hubiera cambiado: 35,00\s€\./
     );
   });
 

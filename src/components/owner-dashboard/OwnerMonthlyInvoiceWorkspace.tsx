@@ -540,7 +540,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                           )
                         )}{" "}
                         y ahora va a {listInSpanish(item.newClassNames)}. Este
-                        mes paga su cuota de siempre:{" "}
+                        mes paga lo mismo que si no hubiera cambiado:{" "}
                         {formatMoney(item.amountCents, item.currency)}.
                       </li>
                     ))}

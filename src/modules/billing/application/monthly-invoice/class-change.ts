@@ -1,6 +1,7 @@
 /**
  * A gymnast who was already paying and changed class (ADR-0034): the month
- * goes out with her usual fee, the one of last month's invoice. The class she
+ * goes out with her usual fee, the one of last month's invoice or, if it went
+ * up on day 1 and she was still in the class, the new one. The class she
  * left is quoted as if she had stayed, so it meets every check of any other
  * class and its enrollment and price assignment back the line. In doubt there
  * is no line and the family waits, with a reason.
@@ -47,6 +48,8 @@ type LeftClassRow = {
   hasFee: boolean;
   /** Plan, amount and currency, when they are the same all the invoiced month. */
   fee: string | null;
+  /** The fee that ended the day before the invoiced month: `fee` is then a new price. */
+  feeBefore: string | null;
 };
 
 /**
@@ -88,7 +91,15 @@ async function readLeftClasses(
                and fee.starts_on <= ${bounds.start}::date
                and (fee.ends_on is null or fee.ends_on >= ${bounds.end}::date)
              limit 1
-           ) as fee
+           ) as fee,
+           (
+             select concat_ws(':', before.price_plan_id, before.unit_amount_cents, before.currency)
+             from zaltyko.enrollment_price_assignments as before
+             where before.organization_id = previous.organization_id
+               and before.enrollment_id = previous.id
+               and before.ends_on = ${bounds.start}::date - 1
+             limit 1
+           ) as "feeBefore"
     from zaltyko.enrollments as previous
     join zaltyko.class_templates as class
       on class.organization_id = previous.organization_id and class.id = previous.class_template_id
@@ -213,9 +224,15 @@ function usualClasses(args: {
     if (last.some((row) => row.pausedFirst && row.lastDay < bounds.start)) return "CLASS_CHANGE_AFTER_PAUSE";
     const between = here.filter((row) => row.startsOn > bounds.start);
     if (hasLongGap(lastDay, args.joinedOn, between)) return "CLASS_CHANGE_AFTER_GAP";
-    // Her usual fee is the one of last month's invoice. A class with no fee for
-    // the whole month goes on: the quote stops it with its own reason.
-    if (last.some((row) => row.fee !== null && !usualFees.has(row.fee))) return "CLASS_CHANGE_FEE_UNCLEAR";
+    // Her usual fee is the one of last month's invoice, or the new price of that
+    // same class if it changed on day 1 and she was in it with that price. A
+    // class with no fee for the whole month goes on: the quote stops it with its
+    // own reason.
+    const isUsual = (row: LeftClassRow) =>
+      row.fee === null ||
+      usualFees.has(row.fee) ||
+      (row.feeBefore !== null && usualFees.has(row.feeBefore) && row.lastDay > bounds.start);
+    if (!last.every(isUsual)) return "CLASS_CHANGE_FEE_UNCLEAR";
   }
   // Closed and enrolled again in the same class: one class.
   return last.filter(

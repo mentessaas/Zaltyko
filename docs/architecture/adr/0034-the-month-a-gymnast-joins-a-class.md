@@ -16,7 +16,8 @@ her fee); the third was in the same proposal and he did not object to it.
 
 A gymnast who already pays and changes class inside the month is another case: with the rule alone she would drop out of that
 month's invoice. Asked apart the same day, against "it waits, and the director does it by hand", Elvis answered **«Sale con su
-cuota de siempre»**.
+cuota de siempre»**. And if prices go up on day 1 of the month she changes class, asked whether her usual fee is the new price
+or it waits: **«Sí, el nuevo»**.
 
 ## Decision
 
@@ -35,6 +36,9 @@ cuota de siempre»**.
    - **"Already pays" and "her usual fee" are read from last month's invoice of this site.** She is in it, and the class she left
      has that same plan, amount and currency for the whole month. Dates of enrollment do not decide it: a day in the wrong class,
      a request or a trial would pass for a usual fee.
+   - **A price that changes on day 1 is her usual fee too:** the class she left had last month's invoiced fee until the last day of
+     that month, has another from day 1, and she was still in it after day 1. She pays what who changes nothing pays. If she left
+     before having the new price, or it changed on another day, it waits.
    - **Who else:** she has no other class that counts, and this site has not invoiced her this month. If she left several, the ones
      she was in this month or, if none, the last one.
    - **It is one change** when she was never more than 7 days without a class here, also across the month edge (left on Friday 30,
@@ -64,7 +68,5 @@ cuota de siempre»**.
 - Once this month's invoice has her, there is nothing to doubt: the quote keeps her line and a retry finds the same invoice.
 - If the family's invoice went out between leaving and joining, she is not in it. The month stays closed, as before, and the
   quote says so (`CLASS_CHANGE_NOT_INVOICED`).
-- **A price rise makes every change of class wait that month.** Last month's invoice says 45 and the class she left says 50 from
-  day 1. Who changes nothing is invoiced 50. Elvis has not been asked whether the new price should count as her usual fee.
 - No screen creates an invoice by hand. When a family waits, or an academy wants to charge the first days, that month is charged
   outside Zaltyko, as today.
