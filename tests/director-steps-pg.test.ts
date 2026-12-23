@@ -579,7 +579,8 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       const command = move(academy, lucia, groupA, groupB, { actor });
       for (const answer of [await preview(command), await moveToGroup(command), await moveToGroup(command)]) {
         for (const field of ["fee", "feeFrom", "invoices", "currentAmountCents"]) expect(answer).not.toHaveProperty(field);
-        expect(JSON.stringify(answer)).not.toMatch(/amountCents|4500|6000/);
+        // A number, not those digits inside an id.
+        expect(JSON.stringify(answer)).not.toMatch(/amountCents|:(4500|6000)\b/);
       }
       expect((await academy.enrollments()).at(-1)).toMatchObject({ status: "active", pricePlanId: planB });
     });
