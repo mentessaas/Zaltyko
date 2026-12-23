@@ -20,8 +20,14 @@ const monthOnly = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "U
 export function feeText(fee: JoinFee, group: string, from?: string | null): string {
   if (fee.source) {
     const amount = `${money(fee.amountCents, fee.currency)} al mes`;
-    if (fee.source === "hers") return `Sigue pagando lo suyo, ${amount}.`;
-    return `Pagará ${amount}${from ? ` desde ${monthOnly.format(new Date(`${from}-01T00:00:00Z`))}` : ""}.`;
+    const paid =
+      fee.source === "hers"
+        ? `Sigue pagando lo suyo, ${amount}.`
+        : `Pagará ${amount}${from ? ` desde ${monthOnly.format(new Date(`${from}-01T00:00:00Z`))}` : ""}.`;
+    // Another class of hers without one holds back the invoice of the whole family.
+    const others = fee.classesWithoutFee;
+    if (!others) return paid;
+    return `${paid} Pero tiene ${others === 1 ? "otra clase" : `otras ${others} clases`} sin cuota: hasta ponérsela, no saldrá la de su familia.`;
   }
   switch (fee.reason) {
     case "group_without_fee":

@@ -57,6 +57,11 @@
   outline-offset: var(--club-focus-offset, 2px);
 }
 
+/* A heading or a message takes the focus so that it is read. A ring would make it look like a field. */
+.club :is(h1, h2, h3, h4, p)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Mixed in sRGB so that the contrast test can compute what is painted. */
 
 /* The cut of the leotard, used as cloth behind a class or a gymnast's record. */

@@ -67,12 +67,12 @@ describe("what each group pays", () => {
   });
 
   it("says the same thing once, with everybody it happens to", () => {
-    expect(feeEffects(PREVIEW).map(({ what, who }) => [plain(what), plain(who)])).toEqual([
-      ["Pagan 45 € desde diciembre", "Alma Vidal y Bea León"],
-      ["Pagan 45 € desde enero", "Carla Ruiz"],
-      ["Pasan de 40 € a 45 € desde enero", "Dana Gil"],
-      ["Siguen con la cuota que ya tienen", "Eva Mas (30 €) y Fani Sol"],
-      ["No pagan todavía, porque no están en ninguna clase", "Gala Rey"],
+    expect(feeEffects(PREVIEW).map(({ what, count, who }) => [plain(what), count, plain(who)])).toEqual([
+      ["45 € desde diciembre", 2, "Alma Vidal y Bea León"],
+      ["45 € desde enero", 1, "Carla Ruiz"],
+      ["De 40 € a 45 € desde enero", 1, "Dana Gil"],
+      ["No cambia: ya tienen otra cuota", 2, "Eva Mas (30 €) y Fani Sol"],
+      ["Sin cuota todavía: no están en ninguna clase", 1, "Gala Rey"],
     ]);
   });
 
@@ -109,6 +109,7 @@ describe("what each group pays", () => {
       await typeFee("Poner cuota: Mini", wrong);
       expect(screen.getByRole("alert").textContent).toBe("Escribe cuánto paga al mes cada gimnasta.");
       await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Poner cuota: Mini");
     }
     expect(asked).toHaveLength(0);
   });
@@ -132,11 +133,21 @@ describe("what each group pays", () => {
     expect(new Set(saves().map(({ key }) => key)).size).toBe(2);
   });
 
+  it("reads the amounts again when she leaves after a lost answer: it may be saved", async () => {
+    answer = (method) => (method === "PUT" ? Response.json({}, { status: 503 }) : PREVIEW);
+    render(<GroupFees {...props()} />);
+    await typeFee("Poner cuota: Mini", "45");
+    await user.click(await screen.findByRole("button", { name: /^Guardar 45/ }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
   it("says when a class was added since, and writes nothing in a read-only club", () => {
     publishOwnerPlanUsage("full", { readOnly: true, planCode: "free" });
     const fees = { currency: "EUR", groups: [group("base", "Base 3", { fee: { amountCents: 4000, currency: "EUR" }, needsReview: true })] };
     render(<GroupFees {...props({ organizationId: "full", fees })} />);
-    expect(screen.getByText(/Vuelve a guardarla/)).toBeTruthy();
+    expect(screen.getByText("Quien entre ahora no tendrá cuota. Vuelve a guardarla.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /cuota/ })).toBeNull();
   });
 });

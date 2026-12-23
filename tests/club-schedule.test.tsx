@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     asked.push({ method: init?.method ?? "GET", url, body, key: (init?.headers as Record<string, string> | undefined)?.["idempotency-key"] });
-    const answer = answers.find(([pattern]) => pattern.test(`${init?.method ?? "GET"} ${url}`))?.[1](body, url);
+    const answer = await answers.find(([pattern]) => pattern.test(`${init?.method ?? "GET"} ${url}`))?.[1](body, url);
     return answer instanceof Response ? answer : Response.json({ ok: true, data: answer ?? {} });
   }));
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
@@ -345,54 +345,111 @@ describe("closing a class for good", () => {
       { athleteId: "alma", athleteName: "Alma Vidal", leftWithoutClass: true, invoice: "drops_out" },
       { athleteId: "noa", athleteName: "Noa Campos", leftWithoutClass: false, invoice: "unaffected" },
       { athleteId: "vera", athleteName: "Vera Molina", leftWithoutClass: false, invoice: "waits" },
+      { athleteId: "eva", athleteName: "Eva Mas", leftWithoutClass: false, invoice: "issued" },
     ],
   };
-  const open = async (extra: Partial<ClubScheduleProps> = {}) => {
-    render(<ClubSchedule {...props({ canEnd: true, choices: { groups: GROUPS, coaches: null }, ...extra })} />);
+  const END = { name: "Cerrar la clase para siempre" };
+  const YES = { name: "Sí, cerrar la clase" };
+  const change = async (extra: Partial<ClubScheduleProps> = {}) => {
+    render(<ClubSchedule {...props({ canEnd: true, seesMoney: true, choices: { groups: GROUPS, coaches: null }, ...extra })} />);
     await user.click(screen.getAllByRole("button", { name: /viernes 15 de enero/ })[0]!);
     await user.click(screen.getByRole("button", { name: "Cambiar la clase" }));
   };
+  const open = async (extra: Partial<ClubScheduleProps> = {}) => {
+    await change(extra);
+    await user.click(screen.getByRole("button", END));
+  };
+  /** The paragraph that says a loss, with who it happens to. */
+  const loss = async (title: string | RegExp) => (await screen.findByText(title)).parentElement!.textContent;
 
   it("says who drops out of the invoice, who is left alone and what lists are missing, and closes once", async () => {
     answers = [[/^POST .*close/, () => ({ ...CLOSING, replayed: false })], [/^GET .*close/, () => CLOSING]];
     await open();
-    await user.click(screen.getByRole("button", { name: "Cerrar la clase" }));
-    expect(document.activeElement?.textContent).toBe("¿Cerrar Base 3 del todo?");
-    const warning = (await screen.findByText(/La cuota de enero todavía no ha salido, y se queda fuera/)).closest("div")!;
-    expect(warning.textContent).toContain("Alma Vidal");
-    expect(warning.textContent).not.toContain("Noa");
-    expect(within(warning).getByText(/no podrá salir hasta que tengan otra/).parentElement!.textContent).toContain("Vera Molina. La que pagan no incluye");
-    expect(within(warning).getByRole("link").getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l");
-    expect(screen.getByText("Quedan 2 listas sin pasar").parentElement!.textContent).toContain("Las del 11 de enero y 12 de enero");
-    expect(screen.getByText("Se queda sin ninguna clase:").parentElement!.textContent).toContain("Alma Vidal.");
-    await user.dblClick(screen.getByRole("button", { name: "Sí, cerrar la clase" }));
-    expect((await screen.findByText(/^Base 3 está cerrada\. Su último día es hoy\. Sus 3 gimnastas/)).textContent).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("¿Cerrar la clase Base 3 para siempre?");
+    expect(await loss("1 gimnasta se queda sin cuota de enero")).toContain("Alma Vidal. Todavía no está preparada.");
+    expect(await loss("La cuota de enero de 1 gimnasta se queda parada")).toContain("Vera Molina. La que paga no incluye sus otras clases");
+    expect(await loss("Quedan 2 listas sin pasar")).toContain("Las del 11 de enero y 12 de enero");
+    expect(await loss("Sin ninguna clase desde entonces:")).toContain("Alma Vidal. Desde febrero no tendrá cuota hasta que entre en otra.");
+    expect(screen.getByText("Las cuotas de enero que ya están preparadas no cambian.")).toBeTruthy();
+    // The month is the one of the last day, not today's.
+    expect(screen.getByRole("link", { name: "Preparar las cuotas de enero" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l&servicePeriod=2027-01");
+    await user.dblClick(screen.getByRole("button", YES));
+    expect(await screen.findByText(/^La clase Base 3 está cerrada\. Su último día es hoy\. Sus 4 gimnastas ya no salen en su lista\.$/)).toBeTruthy();
     const [post, ...more] = calls("POST", /close/);
     expect(more).toHaveLength(0);
     expect(post).toMatchObject({ url: "/api/v1/owner/classes/t-fri/close", body: { organizationId: "org", lastDay: "2027-01-13" } });
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("sends who does not see the money to who prepares it", async () => {
+    answers = [[/close/, () => CLOSING]];
+    await open({ seesMoney: false });
+    expect(await screen.findByText("Antes de cerrarla, avisa a quien prepara las cuotas del club.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Preparar/ })).toBeNull();
+    expect(screen.queryByText(/no tendrá cuota/)).toBeNull();
+  });
+
   it("cannot be closed on a day the server refuses, and says why", async () => {
     answers = [[/lastDay=2027-01-13/, () => CLOSING], [/lastDay=2027-01-05/, () => Response.json({ detail: "Hay una lista pasada el 11 de enero." }, { status: 409 })]];
     await open();
-    await user.click(screen.getByRole("button", { name: "Cerrar la clase" }));
-    await screen.findByRole("button", { name: "Sí, cerrar la clase" });
-    const day = screen.getByLabelText("Último día");
+    await screen.findByRole("button", YES);
+    const day = screen.getByLabelText(/^Último día/);
     expect(day.getAttribute("max")).toBe("2027-01-13");
     fireEvent.change(day, { target: { value: "2027-01-05" } });
     expect((await screen.findByRole("alert")).textContent).toBe("Hay una lista pasada el 11 de enero.");
-    expect(screen.queryByRole("button", { name: "Sí, cerrar la clase" })).toBeNull();
+    expect(screen.queryByRole("button", YES)).toBeNull();
     await user.click(screen.getByRole("button", { name: "No, dejarla" }));
     expect(screen.getByRole("heading", { name: "Cambiar la clase" })).toBeTruthy();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("can look again when there was no signal", async () => {
+    let down = true;
+    answers = [[/close/, () => (down ? Response.json({}, { status: 503 }) : CLOSING)]];
+    await open();
+    const again = await screen.findByRole("button", { name: "Volver a intentarlo" });
+    down = false;
+    await user.click(again);
+    expect(await screen.findByRole("button", YES)).toBeTruthy();
+  });
+
+  it("repeats the same request after a lost answer, and reads the week again if she leaves it there", async () => {
+    answers = [[/^POST .*close/, () => Response.json({}, { status: 503 })], [/^GET .*close/, () => CLOSING]];
+    await open();
+    await user.click(await screen.findByRole("button", YES));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", YES));
+    await waitFor(() => expect(calls("POST", /close/)).toHaveLength(2));
+    expect(new Set(calls("POST", /close/).map(({ key }) => key)).size).toBe(1);
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "No, dejarla" }));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("does not let her confirm what was refused until it is read again", async () => {
+    let hold: (() => void) | undefined;
+    let reads = 0;
+    answers = [
+      [/^POST .*close/, () => Response.json({ detail: "La clase ha cambiado." }, { status: 409 })],
+      [/^GET .*close/, () => (++reads === 1 ? CLOSING : new Promise((done) => (hold = () => done(CLOSING))))],
+    ];
+    await open();
+    await user.click(await screen.findByRole("button", YES));
+    expect(await screen.findByText("La clase ha cambiado.")).toBeTruthy();
+    await waitFor(() => expect(hold).toBeTruthy());
+    expect(screen.queryByRole("button", YES)).toBeNull();
+    hold!();
+    await user.click(await screen.findByRole("button", YES));
+    await waitFor(() => expect(calls("POST", /close/)).toHaveLength(2));
+    expect(new Set(calls("POST", /close/).map(({ key }) => key)).size).toBe(2);
   });
 
   it("is for every week and not for one day, and only where a class can be ended", async () => {
-    await open();
+    await change();
     await user.click(screen.getByRole("button", { name: "Solo el 15" }));
-    expect(screen.queryByRole("button", { name: "Cerrar la clase" })).toBeNull();
+    expect(screen.queryByRole("button", END)).toBeNull();
     cleanup();
-    await open({ canEnd: false });
-    expect(screen.queryByRole("button", { name: "Cerrar la clase" })).toBeNull();
+    await change({ canEnd: false });
+    expect(screen.queryByRole("button", END)).toBeNull();
   });
 });

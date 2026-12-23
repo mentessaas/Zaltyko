@@ -24,6 +24,8 @@ export interface GroupFeesProps {
   siteNames: Record<string, string>;
 }
 
+const action = ({ fee, needsReview }: GroupFeeLine) => (!fee ? "Poner cuota" : needsReview ? "Revisar" : "Cambiar");
+
 /** The amount of each group, one by one. Nothing here charges anybody. */
 export function GroupFees({ organizationId, locationId, fees, siteNames }: GroupFeesProps) {
   const router = useRouter();
@@ -74,8 +76,8 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                       .join(", ")}
                   </span>
                   {group.needsReview ? (
-                    <span className="block text-[15px] font-semibold text-club-due">
-                      Vuelve a guardarla: ha cambiado alguna clase del grupo.
+                    <span className="block text-[15px] font-semibold">
+                      Quien entre ahora no tendrá cuota. Vuelve a guardarla.
                     </span>
                   ) : null}
                 </p>
@@ -91,17 +93,18 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                 ) : null}
                 {readOnly ? null : group.hasClasses ? (
                   <ClubButton
+                    id={`cuota-${group.groupId}`}
                     tone="soft"
                     className="px-4 sm:min-w-[136px]"
                     disabled={saving}
                     aria-expanded={open === group.groupId}
-                    aria-label={`${group.fee ? "Cambiar" : "Poner cuota"}: ${group.name}`}
+                    aria-label={`${action(group)}: ${group.name}`}
                     onClick={() => {
                       setSaid("");
                       setOpen(open === group.groupId ? null : group.groupId);
                     }}
                   >
-                    {group.fee ? "Cambiar" : "Poner cuota"}
+                    {action(group)}
                   </ClubButton>
                 ) : null}
               </div>
@@ -123,7 +126,12 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                   group={group}
                   currency={group.fee?.currency ?? fees.currency}
                   onBusy={setSaving}
-                  onCancel={() => setOpen(null)}
+                  onCancel={(unsure) => {
+                    setOpen(null);
+                    // The answer was lost: it may be saved.
+                    if (unsure) router.refresh();
+                    document.getElementById(`cuota-${group.groupId}`)?.focus();
+                  }}
                   onSaved={(text) => {
                     setOpen(null);
                     setSaid(text);
@@ -158,25 +166,22 @@ export function feeEffects({
   members,
   amountCents,
   currency,
-}: MonthlyFeePreview): Array<{ what: string; who: string }> {
+}: MonthlyFeePreview): Array<{ what: string; count: number; who: string }> {
   const now = money(amountCents, currency);
   const before = (cents: number | null) => (cents === null ? "" : money(cents, currency));
   const say = (member: MonthlyFeeMember): [what: string, name: string] => {
     const name = member.athleteName;
-    if (member.change === "starts") return [`Pagan ${now} desde ${monthName(firstMonth(member.from))}`, name];
+    if (member.change === "starts") return [`${now} desde ${monthName(firstMonth(member.from))}`, name];
     if (member.change === "changes")
-      return [
-        `Pasan de ${before(member.currentAmountCents)} a ${now} desde ${monthName(firstMonth(member.from))}`,
-        name,
-      ];
-    if (member.reason === "same_fee") return [`Ya pagan ${now}`, name];
-    if (member.reason === "not_in_classes") return ["No pagan todavía, porque no están en ninguna clase", name];
+      return [`De ${before(member.currentAmountCents)} a ${now} desde ${monthName(firstMonth(member.from))}`, name];
+    if (member.reason === "same_fee") return [`Sin cambios: ya pagan ${now}`, name];
+    if (member.reason === "not_in_classes") return ["Sin cuota todavía: no están en ninguna clase", name];
     const own = before(member.currentAmountCents);
-    return ["Siguen con la cuota que ya tienen", own ? `${name} (${own})` : name];
+    return ["No cambia: ya tienen otra cuota", own ? `${name} (${own})` : name];
   };
   const found = new Map<string, string[]>();
   for (const [what, name] of members.map(say)) found.set(what, [...(found.get(what) ?? []), name]);
-  return [...found].map(([what, names]) => ({ what, who: joinNames(names) }));
+  return [...found].map(([what, names]) => ({ what, count: names.length, who: joinNames(names) }));
 }
 
 function FeeForm({
@@ -191,7 +196,7 @@ function FeeForm({
   group: GroupFeeLine;
   currency: string;
   onBusy: (busy: boolean) => void;
-  onCancel: () => void;
+  onCancel: (unsure: boolean) => void;
   onSaved: (text: string) => void;
 }) {
   const id = useId();
@@ -200,6 +205,7 @@ function FeeForm({
   const [preview, setPreview] = useState<MonthlyFeePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [unsure, setUnsure] = useState(false);
   const key = useRef("");
   const amount = useRef<HTMLInputElement>(null);
   const effects = useRef<HTMLHeadingElement>(null);
@@ -246,7 +252,9 @@ function FeeForm({
     } catch (cause) {
       setError(errorText(cause));
       // Refused: what she saw is no longer true, so she looks at it again.
-      if (preview && cause instanceof ClubRequestError && cause.answered) setPreview(null);
+      const answered = cause instanceof ClubRequestError && cause.answered;
+      if (preview) setUnsure(!answered);
+      if (preview && answered) setPreview(null);
     } finally {
       setBusy(false);
     }
@@ -289,9 +297,12 @@ function FeeForm({
           </h2>
           {lines.length ? (
             <ul className="grid gap-2.5">
-              {lines.map(({ what, who }) => (
+              {lines.map(({ what, count, who }) => (
                 <li key={what}>
-                  <b className="block font-semibold">{what}</b>
+                  <b className="font-semibold">{what}</b>{" "}
+                  <span className="whitespace-nowrap">
+                    ({count} {count === 1 ? "gimnasta" : "gimnastas"})
+                  </span>
                   <span className="block break-words text-club-soft">{who}</span>
                 </li>
               ))}
@@ -299,6 +310,7 @@ function FeeForm({
           ) : (
             <p>Quien entre pagará {money(preview.amountCents, preview.currency)} al mes.</p>
           )}
+          <p>No se cobra nada todavía.</p>
         </div>
       ) : null}
       {error ? (
@@ -316,7 +328,7 @@ function FeeForm({
               ? `Guardar ${money(preview.amountCents, preview.currency)} al mes`
               : "Ver a quién le cambia"}
         </ClubButton>
-        <ClubButton tone="ghost" disabled={busy} onClick={onCancel}>
+        <ClubButton tone="ghost" disabled={busy} onClick={() => onCancel(unsure)}>
           Cancelar
         </ClubButton>
       </p>

@@ -44,6 +44,7 @@ interface ClassDetailsProps {
   hasCoaches: boolean;
   /** Ending the class for good, with its places and its fees. */
   canEnd?: boolean;
+  seesMoney?: boolean;
   onClose: () => void;
   /** Filled in while closing is not just closing. */
   onLeave: MutableRefObject<(() => void) | null>;
@@ -149,6 +150,7 @@ function ChangeClass({
   tellsFamilies,
   hasCoaches,
   canEnd,
+  seesMoney = false,
   now,
   onLeave,
   onLeaveAndRead,
@@ -348,6 +350,7 @@ function ChangeClass({
         item={item}
         organizationId={organizationId}
         now={now}
+        seesMoney={seesMoney}
         onBack={() => {
           setEnding(false);
           requestAnimationFrame(() => first.current?.querySelector<HTMLElement>("button")?.focus());
@@ -507,7 +510,7 @@ function ChangeClass({
       ) : null}
       {canEnd && reach === "week" && !moved ? (
         <ClubButton tone="soft" className="justify-self-start" onClick={() => setEnding(true)}>
-          Cerrar la clase
+          Cerrar la clase para siempre
         </ClubButton>
       ) : null}
       <div className="sticky bottom-0 -mx-4 -mb-4 grid gap-3 bg-club-bg px-4 pb-4 pt-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">

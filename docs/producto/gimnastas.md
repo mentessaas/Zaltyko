@@ -29,6 +29,8 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
   classes of the old one, joins those of the new one and takes its fee. First it says which lists she leaves and joins and, only to who sees
   money, what she will pay and from which month; nothing changes until "Pasar a…". Without a free place it says where and offers nothing. It
   needs `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`: with it off a group does not carry its classes, and the button does not appear.
+- Joining or moving says the fee she gets or that it is missing and, always, if another class of hers has none: that one holds back the invoice of
+  the whole family. Only to who sees money.
 - "Añadir a otro grupo" joins one more group of a site where she already trains, which is what the server accepts. The first
   group of somebody with none ("Poner en un grupo") is another request, only for the owner or an admin with every site. It says whether she is in its lists: with `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`
   off, joining a group does not enroll in its classes, and the screen says so.

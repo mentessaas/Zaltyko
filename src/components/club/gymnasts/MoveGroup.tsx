@@ -17,10 +17,12 @@ interface MoveGroupProps {
   organizationId: string;
   groups: AthleteList["groups"];
   onChanged: () => void;
+  /** While it is saved, she must not lose sight of how it ends. */
+  onBusy: (busy: boolean) => void;
 }
 
 /** From one group to another, all at once: she sees what happens and then says yes. */
-export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGroupProps) {
+export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }: MoveGroupProps) {
   const policy = useOwnerPlanPolicy(organizationId);
   const id = useId();
   const mine = record.groups.filter(({ status }) => status === "active");
@@ -33,6 +35,8 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
   const key = useRef("");
   const summary = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
+  const choice = useRef<HTMLParagraphElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const from = mine.length === 1 ? mine[0] : mine.find(({ groupId }) => groupId === leaving);
   const placesFor = (locationId: string) =>
     groups.filter(
@@ -41,10 +45,17 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
   const others = from ? placesFor(from.locationId) : [];
   const offered =
     mine.some(({ locationId }) => placesFor(locationId).length > 0) && !(policy.status === "ready" && policy.readOnly);
+  // What opens is below the button, and a record is long: it is brought into view.
   useEffect(() => {
     if (preview) summary.current?.focus({ preventScroll: true });
-  }, [preview]);
+    if (open) panel.current?.scrollIntoView({ block: "nearest" });
+  }, [open, preview, leaving]);
   if (!offered && !said) return null;
+  /** Back to choosing, with the focus where the choice is. */
+  const chooseAgain = () => {
+    setPreview(null);
+    requestAnimationFrame(() => choice.current?.focus({ preventScroll: true }));
+  };
 
   const nameOf = (groupId: string) => groups.find((group) => group.groupId === groupId)?.name ?? "su grupo nuevo";
   const { givenName, athleteId } = record.athlete;
@@ -67,6 +78,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
   async function move({ toGroupId, fromGroupId }: GroupMovePreview) {
     if (busy) return;
     setBusy(true);
+    onBusy(true);
     setError("");
     try {
       const done = await clubRequest<GroupMoveResult>(`/api/v1/owner/groups/${toGroupId}/moves`, {
@@ -93,9 +105,10 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
     } catch (cause) {
       setError(errorText(cause));
       // Refused: something changed since she looked at it.
-      if (cause instanceof ClubRequestError && cause.answered) setPreview(null);
+      if (cause instanceof ClubRequestError && cause.answered) chooseAgain();
     } finally {
       setBusy(false);
+      onBusy(false);
     }
   }
 
@@ -126,7 +139,11 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
         </ClubButton>
       ) : null}
       {open && offered && preview ? (
-        <section aria-labelledby={id} className="grid w-full gap-3 rounded-[20px] bg-club-fill p-4">
+        <section
+          ref={panel}
+          aria-labelledby={id}
+          className="grid w-full scroll-mb-4 scroll-mt-20 gap-3 rounded-[20px] bg-club-fill p-4"
+        >
           <h4 id={id} ref={summary} tabIndex={-1} className="text-xl font-bold outline-none">
             De {from?.name} a {nameOf(preview.toGroupId)}
           </h4>
@@ -148,8 +165,8 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
               className={preview.canMove ? undefined : "bg-club-bg"}
               disabled={busy}
               onClick={() => {
-                setPreview(null);
                 setError("");
+                chooseAgain();
               }}
             >
               Elegir otro grupo
@@ -157,10 +174,10 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
           </p>
         </section>
       ) : open && offered ? (
-        <div className="grid w-full gap-2" aria-busy={busy}>
+        <div ref={panel} className="grid w-full scroll-mb-4 scroll-mt-20 gap-2" aria-busy={busy}>
           {mine.length > 1 && !from ? (
             <>
-              <p id={id} className="font-semibold">
+              <p id={id} ref={choice} tabIndex={-1} className="font-semibold outline-none">
                 ¿Qué grupo deja?
               </p>
               <GroupPicker
@@ -172,7 +189,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
             </>
           ) : (
             <>
-              <p id={id} className="font-semibold">
+              <p id={id} ref={choice} tabIndex={-1} className="font-semibold outline-none">
                 {busy ? "Mirando…" : `Deja ${from?.name}. ¿A cuál pasa?`}
               </p>
               <GroupPicker groups={others} value={null} onChange={(groupId) => void look(groupId)} labelledBy={id} />
@@ -216,21 +233,24 @@ function MoveFacts({
   const later = joins.filter(({ startsOn }) => startsOn > movesOn);
   return (
     <ul className="grid gap-1.5">
-      {leaves.length ? <li>Desde hoy no sale en {joinNames(leaves.map((item) => item.name))}.</li> : null}
-      {keeps.length ? <li>Sigue en {joinNames(keeps.map((item) => item.name))}.</li> : null}
+      {leaves.length ? (
+        <li>Desde hoy ya no está en la lista de {joinNames(leaves.map((item) => item.name))}.</li>
+      ) : null}
+      {keeps.length ? <li>Sigue en la lista de {joinNames(keeps.map((item) => item.name))}.</li> : null}
       {joins.length > later.length ? (
         <li>
-          Desde hoy sale en {joinNames(joins.filter(({ startsOn }) => startsOn <= movesOn).map((item) => item.name))}.
+          Desde hoy está en la lista de{" "}
+          {joinNames(joins.filter(({ startsOn }) => startsOn <= movesOn).map((item) => item.name))}.
         </li>
       ) : null}
       {later.map((item) => (
         <li key={item.classTemplateId}>
-          Saldrá en {item.name} desde el {longDay(item.startsOn)}.
+          Estará en la lista de {item.name} desde el {longDay(item.startsOn)}.
         </li>
       ))}
       {leftWithoutClass ? (
         <li className="font-semibold">
-          {group} todavía no tiene clases: {name} no saldrá en ninguna lista{money ? " ni tendrá cuota" : ""}.
+          {group} todavía no tiene clases: {name} no estará en ninguna lista{money ? " ni tendrá cuota" : ""}.
         </li>
       ) : null}
       {money && fee ? <li className="font-semibold">{feeText(fee, group, feeFrom)}</li> : null}

@@ -45,6 +45,7 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
           locationId: oneSite ? (scope.selectedLocationId ?? scope.locations[0]?.id ?? null) : null,
           coach: scope.member.role === "coach",
           canPlace: ["owner", "admin"].includes(scope.member.role) && scope.member.locationScopeMode === "all",
+          seesMoney: scope.member.role === "owner" || scope.member.role === "admin",
           canMove: scope.member.role !== "coach" && isGroupClassEnrollmentEnabled(),
           timezones: Object.fromEntries(scope.locations.map(({ id, timezone }) => [id, timezone ?? "Europe/Madrid"])),
           tools: { notes, levels },

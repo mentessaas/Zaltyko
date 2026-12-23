@@ -31,6 +31,7 @@ export interface RecordScope {
   canPlace: boolean;
   /** Groups and classes go together: changing group also changes her lists. */
   canMove?: boolean;
+  seesMoney?: boolean;
   /** Time zone of each site: a group starts on the day it is there. */
   timezones: Record<string, string>;
   /** What can be written down about her. */
@@ -55,6 +56,8 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
   const search = query.toString();
   const [read, setRead] = useState<{ id: string; record?: AthleteRecord; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  /** She is being moved: leaving now would hide how it ended. */
+  const [moving, setMoving] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -101,7 +104,7 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
             "sticky top-0 z-10 flex h-[68px] items-center gap-2 px-4 [[data-scrolled]_&]:bg-group"
           )}
         >
-          <button type="button" onClick={onClose} aria-label="Cerrar la ficha" className={round}>
+          <button type="button" disabled={moving} onClick={onClose} aria-label="Cerrar la ficha" className={round}>
             <ClubIcon name="cerrar" />
           </button>
           <span className="flex-1 text-center">{place ? `${place.at} de ${place.of}` : ""}</span>
@@ -109,7 +112,7 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
             <>
               <button
                 type="button"
-                disabled={!place.previous}
+                disabled={moving || !place.previous}
                 onClick={() => onOpen(place.previous!)}
                 aria-label="Gimnasta anterior"
                 className={round}
@@ -118,7 +121,7 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
               </button>
               <button
                 type="button"
-                disabled={!place.next}
+                disabled={moving || !place.next}
                 onClick={() => onOpen(place.next!)}
                 aria-label="Gimnasta siguiente"
                 className={round}
@@ -160,7 +163,7 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
           Cargando el resto…
         </p>
       ) : (
-        <Facts record={record} scope={scope} search={search} groups={groups} onChanged={again} />
+        <Facts record={record} scope={scope} search={search} groups={groups} onChanged={again} onMoving={setMoving} />
       )}
     </>
   );
@@ -181,12 +184,14 @@ function Facts({
   search,
   groups,
   onChanged,
+  onMoving,
 }: {
   record: AthleteRecord;
   scope: RecordScope;
   search: string;
   groups: AthleteList["groups"];
   onChanged: () => void;
+  onMoving: (moving: boolean) => void;
 }) {
   const marks = lastMarks(record.attendance.recent);
   const came = marks.filter((mark) => mark === "present" || mark === "late").length;
@@ -336,7 +341,13 @@ function Facts({
         {scope.coach || !record.athlete.isActive ? null : (
           <>
             {scope.canMove ? (
-              <MoveGroup record={record} organizationId={scope.organizationId} groups={groups} onChanged={onChanged} />
+              <MoveGroup
+                record={record}
+                organizationId={scope.organizationId}
+                groups={groups}
+                onChanged={onChanged}
+                onBusy={onMoving}
+              />
             ) : null}
             <JoinGroup record={record} scope={scope} groups={groups} onChanged={onChanged} />
           </>

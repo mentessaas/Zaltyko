@@ -24,7 +24,7 @@ export interface GroupFeeLine {
   fee: { amountCents: number; currency: string } | null;
   /**
    * It has a fee, but who joins would not get it: its plan was archived or a
-   * class was added later. The join itself decides again, month by month.
+   * class was added later. As `uncoveredClasses`, for who joins today; the join decides again.
    */
   needsReview: boolean;
 }
@@ -47,7 +47,9 @@ export async function listGroupFees(scope: OwnerScope): Promise<GroupFees | null
   const [found, academy, looks] = await Promise.all([
     db.execute(sql`
       with lesson as (
-        select link.group_id, link.class_template_id
+        select link.group_id, link.class_template_id,
+               -- First whole month of who joins today: the one its coverage has to reach.
+               (date_trunc('month', greatest(current_date, class.effective_from) - 1) + interval '1 month')::date as first_day
         from zaltyko.class_template_groups as link
         join zaltyko.class_templates as class
           on class.organization_id = link.organization_id and class.id = link.class_template_id
@@ -70,7 +72,8 @@ export async function listGroupFees(scope: OwnerScope): Promise<GroupFees | null
                    select 1 from zaltyko.price_plan_class_template_coverage as covered
                    where covered.organization_id = academy_group.organization_id and covered.price_plan_id = plan.id
                      and covered.class_template_id = lesson.class_template_id
-                     and (covered.ends_on is null or covered.ends_on >= current_date)
+                     and covered.starts_on <= lesson.first_day
+                     and (covered.ends_on is null or covered.ends_on >= (lesson.first_day + interval '1 month' - interval '1 day')::date)
                  )
                )
              )) as "needsReview"

@@ -94,6 +94,14 @@ describe.skipIf(!disposablePgEnabled)("what each group pays, on disposable Postg
     expect((await read())[0]).toMatchObject({ fee: { amountCents: 4500, currency: "EUR" }, needsReview: false });
     expect(await getClubNextSteps(await scopeOf(academy.owner))).not.toContain("cuotas");
 
+    // Covered today, but not the whole of the first month of who joins: as the join itself decides.
+    const coverage = (change: ReturnType<typeof sql>) =>
+      db.execute(sql`update zaltyko.price_plan_class_template_coverage set ${change} where price_plan_id = ${plan}::uuid`);
+    await coverage(sql`ends_on = current_date`);
+    expect((await read())[0]).toMatchObject({ needsReview: true });
+    await coverage(sql`ends_on = null`);
+    expect((await read())[0]).toMatchObject({ needsReview: false });
+
     await academy.link(base, await academy.classTemplate("Martes"));
     expect((await read())[0]).toMatchObject({ fee: { amountCents: 4500 }, needsReview: true });
     expect(await read(academy.owner, academy.locationIds[1])).toMatchObject([{ name: "Sur" }]);

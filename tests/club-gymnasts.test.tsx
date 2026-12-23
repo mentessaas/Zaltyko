@@ -27,7 +27,7 @@ vi.mock("next/navigation", () => ({
 import { ClubSearch } from "@/components/club/ClubSearch";
 import { AddGymnast } from "@/components/club/gymnasts/AddGymnast";
 import { ClubGymnasts, type ClubGymnastsProps } from "@/components/club/gymnasts/ClubGymnasts";
-import { ageOf, money, scheduleText, whatsappHref } from "@/components/club/gymnasts/facts";
+import { ageOf, feeText, money, scheduleText, whatsappHref } from "@/components/club/gymnasts/facts";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { resolveLeotards } from "@/lib/club-ui/design";
 import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
@@ -59,6 +59,7 @@ let asked: Array<{ url: string; init?: RequestInit }>;
 const calls = (pattern: RegExp) => asked.filter(({ url }) => pattern.test(url));
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   asked = [];
   answers = [];
   window.history.replaceState(null, "", "/owner/athletes?organizationId=org");
@@ -72,7 +73,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     asked.push({ url, init });
     const found = answers.find(([pattern]) => pattern.test(url));
-    const body = found?.[1](new URL(url, "https://zaltyko.test"), init);
+    const body = await found?.[1](new URL(url, "https://zaltyko.test"), init);
     return body instanceof Response ? body : Response.json({ ok: true, data: body });
   }));
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -373,8 +374,8 @@ describe("moving her to another group", () => {
     await open();
     await pick("Mini");
     const summary = await screen.findByRole("region", { name: "De Base 3 a Mini" });
-    expect(within(summary).getByText("Desde hoy no sale en Base tarde.")).toBeTruthy();
-    expect(within(summary).getByText("Desde hoy sale en Mini tarde.")).toBeTruthy();
+    expect(within(summary).getByText("Desde hoy ya no está en la lista de Base tarde.")).toBeTruthy();
+    expect(within(summary).getByText("Desde hoy está en la lista de Mini tarde.")).toBeTruthy();
     expect(within(summary).getByText(/^Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
     expect(asked.filter(({ init }) => init?.method === "POST")).toHaveLength(0);
     await user.dblClick(within(summary).getByRole("button", { name: "Pasar a Mini" }));
@@ -400,6 +401,7 @@ describe("moving her to another group", () => {
     expect(screen.queryByRole("button", { name: /Pasar/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Elegir otro grupo" }));
     expect(screen.getByRole("group", { name: /¿A cuál pasa\?/ })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/¿A cuál pasa\?$/));
   });
 
   it("looks again after a refusal, and repeats the same request after a lost answer", async () => {
@@ -416,6 +418,19 @@ describe("moving her to another group", () => {
     const keys = asked.filter(({ init }) => init?.method === "POST").map(({ init }) => (init!.headers as Record<string, string>)["idempotency-key"]);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("keeps the record open while she is being moved", async () => {
+    let finish: (() => void) | undefined;
+    answers = [[/moves/, (_url, init) => (init?.method === "POST" ? new Promise((done) => (finish = () => done({ ...MOVE, membershipId: "m", replayed: false }))) : MOVE)]];
+    await open();
+    await pick("Mini");
+    await user.click(await screen.findByRole("button", { name: "Pasar a Mini" }));
+    const close = screen.getByRole("button", { name: "Cerrar la ficha" });
+    await waitFor(() => expect(close).toHaveProperty("disabled", true));
+    finish!();
+    await screen.findByText(/^Noa ya está en Mini/);
+    expect(close).toHaveProperty("disabled", false);
   });
 
   it("asks which one she leaves when she is in two", async () => {
@@ -435,6 +450,18 @@ describe("moving her to another group", () => {
     await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
     await screen.findByRole("button", { name: "Añadir a otro grupo" });
     expect(screen.queryByRole("button", { name: "Cambiar de grupo" })).toBeNull();
+  });
+});
+
+describe("what is said of her fee", () => {
+  const given = { athleteId: "noa", source: "hers" as const, pricePlanId: "p", amountCents: 3500, currency: "EUR", classesWithoutFee: 0 };
+  const text = (...args: Parameters<typeof feeText>) => feeText(...args).replace(/\s/g, " ");
+  it("never leaves out what holds back the invoice", () => {
+    expect(text(given, "Mini", "2027-01")).toBe("Sigue pagando lo suyo, 35 € al mes.");
+    expect(text({ ...given, classesWithoutFee: 1 }, "Mini")).toBe("Sigue pagando lo suyo, 35 € al mes. Pero tiene otra clase sin cuota: hasta ponérsela, no saldrá la de su familia.");
+    expect(text({ ...given, source: "group" }, "Mini", "2027-01")).toBe("Pagará 35 € al mes desde enero.");
+    expect(text({ athleteId: "noa", source: null, reason: "group_without_fee" }, "Mini")).toBe("Mini no tiene cuota puesta: falta ponerle la suya.");
+    expect(text({ athleteId: "noa", source: null, reason: "different_fees" }, "Mini")).toBe("Su cuota no está clara: falta revisarla.");
   });
 });
 

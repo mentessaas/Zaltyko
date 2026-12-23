@@ -39,12 +39,14 @@ interface AddGymnastProps {
   locationId?: string | null;
   /** Brings a whole list instead. Only for who may import. */
   importHref: string | null;
+  /** The fee she gets, or that it is missing, is said too. */
+  seesMoney?: boolean;
   /** With its words, inside an empty screen. */
   inWords?: boolean;
 }
 
 /** The "+" of the header: a name, a group, and she is in. */
-export function AddGymnast({ organizationId, locationId, importHref, inWords = false }: AddGymnastProps) {
+export function AddGymnast({ organizationId, locationId, importHref, seesMoney, inWords = false }: AddGymnastProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -70,6 +72,7 @@ export function AddGymnast({ organizationId, locationId, importHref, inWords = f
           organizationId={organizationId}
           locationId={locationId}
           importHref={importHref}
+          seesMoney={seesMoney}
           onClose={() => setOpen(false)}
         />
       </ClubDialog>
@@ -77,7 +80,13 @@ export function AddGymnast({ organizationId, locationId, importHref, inWords = f
   );
 }
 
-function AddForm({ organizationId, locationId, importHref, onClose }: AddGymnastProps & { onClose: () => void }) {
+function AddForm({
+  organizationId,
+  locationId,
+  importHref,
+  seesMoney,
+  onClose,
+}: AddGymnastProps & { onClose: () => void }) {
   const id = useId();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -165,7 +174,7 @@ function AddForm({ organizationId, locationId, importHref, onClose }: AddGymnast
         body,
       });
       key.current = null;
-      setDone({ text: joinedText(givenName, group.name, joined, true), athleteId: joined.athleteId });
+      setDone({ text: joinedText(givenName, group.name, joined, true, seesMoney), athleteId: joined.athleteId });
       window.dispatchEvent(new Event(GYMNASTS_CHANGED));
     } catch (cause) {
       setError(errorText(cause));
