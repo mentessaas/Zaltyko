@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,6 +59,36 @@ describe("the public home, redesigned", () => {
   it("shows a still picture to who asks for less movement", () => {
     const { container } = render(<HomePage />);
     expect(container.querySelector("img")!.getAttribute("src")).toMatch(/-quieta\.webp$/);
+    expect(screen.queryByRole("button", { name: "Parar los movimientos" })).toBeNull();
+  });
+
+  it("shows another element each time, with her own leotard, until somebody stops it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (asked.push(url), { ok: true, blob: async () => new Blob([url]) })));
+    let made = 0;
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => `blob:${++made}`, revokeObjectURL: () => {} }));
+    HTMLImageElement.prototype.decode = async () => {};
+    const { container } = render(<HomePage />);
+    const picture = () => container.querySelector("#main-content img")!.getAttribute("src");
+    const wall = () => container.querySelector<HTMLElement>('[aria-labelledby="hero-title"]')!.style.getPropertyValue("--group-light");
+    const walls: string[] = [];
+    for (let turn = 1; turn <= 6; turn += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(turn === 1 ? 50 : 5400));
+      expect(picture()).toBe(`blob:${turn}`);
+      walls.push(wall());
+    }
+    expect(asked.map((url) => url.replace(/.*\/(\w+)-.*/, "$1"))).toEqual(["pirueta", "rueda", "mortal", "pirueta", "mortal"]);
+    expect(new Set(walls.slice(0, 5)).size).toBe(5);
+    expect(walls[5]).toBe(walls[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Parar los movimientos" }));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(picture()).toBe("blob:6");
+    fireEvent.click(screen.getByRole("button", { name: "Seguir con los movimientos" }));
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    expect(picture()).toBe("blob:7");
+    vi.useRealTimers();
   });
 
   it("shows the same questions and answers as its structured data", () => {
