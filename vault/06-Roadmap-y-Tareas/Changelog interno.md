@@ -7,15 +7,21 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
 
-
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.
+- **Hoy:** un solo siguiente paso (invitar a la entrenadora y, desde la segunda semana, a las familias), con «Ahora no» durante un mes. La lista se pasa aunque el club supere su plan (el servidor lo permite con `mentessaas/Zaltyko#465`).
+- **Después de la lista:** un toque en la gimnasta para marcar lo que ha conseguido, dar por superado un nivel o dejar una nota al equipo. También desde su ficha.
+- **Sin cobertura:** la pantalla nueva sobre la lista guardada en el móvil, con el maillot de cada grupo.
+- **Las pantallas aún sin rehacer** (grupos, inscripciones, solicitudes, clases, recibos, ajustes, plan, familias y equipo) toman la letra, los colores y las formas nuevas sin cambiar cómo funcionan.
+- **Ayuda** en el menú de la cuenta, para dirección, entrenadoras y familias, e invitación a poner Zaltyko en la pantalla del móvil.
+- **Demo pública** con las pantallas nuevas y un club de ejemplo donde se puede pasar lista. Detalle en `docs/demo-publica.md`.
+- **También con el interruptor apagado:** quien tiene una cuenta de la versión antigua ve un correo ya escrito y «Cerrar sesión» en `/owner/setup`, donde antes no había ningún botón; y sin cobertura, `/owner` y la app instalada abren la lista guardada en los móviles que ya han pasado lista. El aviso «Estamos comprobando los límites de tu plan» ya no ocupa sitio: al quitarse movía la página y se perdía el clic en «Vincular familia».
 ## 2026-12-23 — La importación también pone la cuota del grupo (rama `feat/phase1-import-fee`, sin fusionar)
 
 - Con `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado), quien se importa en un grupo con clases recibe la cuota de ese grupo, igual que al apuntarla a mano (ADR-0033). Sin cuota de grupo, o si no cubre alguna clase, se importa sin cuota y la respuesta dice por qué.
 - Sin SQL nuevo: usa la columna de `20261223130000_group_monthly_fee_candidate.sql`. Mientras no exista, todo sigue como antes.
 - Pendiente: ninguna pantalla enseña todavía la cuota puesta (`fees` en la respuesta), y la vista previa no la anuncia.
-<<<<<<< HEAD
-=======
 
 ## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
 
@@ -13722,4 +13728,3 @@ Se añadieron comprobaciones de despeje, contactos contra superficies, anillas/m
 La revisión visual detectó anillas cercanas tapadas por la silueta, posiciones de brazos laterales indistinguibles en vista lateral y una carrera de salto sin margen suficiente. El SVG ahora dibuja la anilla/cinta lejana detrás del cuerpo y la cercana delante; el validador rechaza muñecas superpuestas al tronco y agarres alejados de sus anillas. Cada fase de contacto puede declarar `view`; `cameraTransitionS` interpola la proyección y el agarre entre los puntos centrales de lado y `ring_near`/`ring_far` de frente. `scenes.py` publica la regla de anillas: brazos laterales de frente, balanceo longitudinal de lado. El lienzo de salto se desplaza 40 px sin cambiar distancias de carrera/aparatos. Specs declarados `handstand`/`vertical` en paralelas pueden marcar `verticalSupport` y fallan con inclinación del tronco >45°. No se editaron specs.
 
 Pruebas geométricas: 14/14 PASS; `py_compile` y `git diff --check` PASS. Recorrido sin render de las 83 specs de salto: cero errores de ejecución y cero primeros cuadros fuera del lienzo; el mínimo x inicial es 51,6 px. El validador todavía informa 581 problemas geométricos en specs de salto existentes, que quedan pendientes de sus tandas. No se generaron imágenes ni se consultaron fuentes prohibidas. Commit local `67e5ed1a`, sin push.
->>>>>>> origin/main
