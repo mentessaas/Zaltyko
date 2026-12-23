@@ -8,6 +8,7 @@ import { extractAcademySlugFromHost } from "@/lib/subdomains/rewrite";
 import { getExperimentalReleaseFlags, isExperimentalRouteDisabled } from "@/lib/release/experimental-routes";
 import { isOutsideEssentialLaunch, isRetiredLaunchApi, retiredMarketingOutcome } from "@/lib/launch/essential-routes";
 import { pointsAtProductionSupabase } from "@/lib/launch/production-supabase";
+import { renewSession } from "@/lib/supabase/middleware";
 
 // Constants
 const SUPER_ADMIN_PATH = "/super-admin";
@@ -284,6 +285,16 @@ function isFamilyPortalPath(pathname: string) {
   return pathname === "/familia" || pathname.startsWith("/familia/");
 }
 
+/**
+ * Pages for people who have signed in, plus the stop right after signing in.
+ * Not /auth/callback: it writes a new session of its own.
+ */
+const SESSION_PATHS = ["/owner", "/familia", "/super-admin", "/billing", "/auth/redirect"];
+
+function keepsSession(pathname: string) {
+  return SESSION_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
 async function checkRateLimit(
   req: NextRequest,
   body: Record<string, unknown>
@@ -499,7 +510,16 @@ export async function middleware(req: NextRequest) {
     rateLimitHeaders = rateLimitResult.headers;
   }
 
-  // 3. Super-admin gate: validate JWT signature AND claims
+  // 3. Renew and save the session before anything reads it.
+  const sessionCookies = keepsSession(pathname) ? await renewSession(req) : [];
+  if (sessionCookies.length) requestHeaders.set("cookie", req.headers.get("cookie") ?? "");
+  const finish = (response: NextResponse) => {
+    for (const { name, value, options } of sessionCookies) response.cookies.set(name, value, options);
+    if (sessionCookies.length) response.headers.set("Cache-Control", "private, no-store");
+    return applySecurityHeaders(response, nonce);
+  };
+
+  // 4. Super-admin gate: validate JWT signature AND claims
   if (isSuperAdminPath(pathname)) {
     const hasDevSession =
       isDevFeaturesEnabled &&
@@ -507,22 +527,22 @@ export async function middleware(req: NextRequest) {
 
     if (!hasDevSession) {
       const token = extractAccessToken(req);
-      if (!token) return applySecurityHeaders(redirectToLogin(req), nonce);
+      if (!token) return finish(redirectToLogin(req));
 
       const secret = process.env.SUPABASE_JWT_SECRET;
       if (secret) {
         const { valid, payload } = verifyJwtHs256(token, secret);
         if (!valid || !payload || !validateClaims(payload)) {
-          return applySecurityHeaders(redirectToLogin(req), nonce);
+          return finish(redirectToLogin(req));
         }
 
         if (extractRole(payload) !== SUPER_ADMIN_ROLE) {
-          return applySecurityHeaders(redirectToLogin(req), nonce);
+          return finish(redirectToLogin(req));
         }
       } else if (!(await verifySuperAdminWithSupabase(token))) {
         // Verify remotely when the project JWT secret is not available in the
         // deployment environment. Never trust an unverified client claim.
-        return applySecurityHeaders(redirectToLogin(req), nonce);
+        return finish(redirectToLogin(req));
       }
     }
   }
@@ -544,7 +564,7 @@ export async function middleware(req: NextRequest) {
   // middleware never fetches to decide indexing. Academy detail pages set
   // their own robots metadata if they are ever reopened.
 
-  const securedResponse = applySecurityHeaders(response, nonce);
+  const securedResponse = finish(response);
   if (pathname === "/staff/accept" || isFamilyPortalPath(pathname)) {
     securedResponse.headers.set("Referrer-Policy", "no-referrer");
     securedResponse.headers.set("Cache-Control", "private, no-store");

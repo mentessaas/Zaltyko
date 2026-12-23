@@ -1,86 +1,86 @@
-import { createServerClient } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
-import { isDevFeaturesEnabled } from "@/lib/dev";
-import { DEV_SESSION_COOKIE, parseDevSessionCookie } from "@/lib/dev-session";
+import { createServerClient, DEFAULT_COOKIE_OPTIONS, type CookieOptions } from "@supabase/ssr";
+import type { NextRequest } from "next/server";
 
-export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  });
+import { logger } from "@/lib/logger";
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
-          supabaseResponse = NextResponse.next({
-            request,
-          });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
-        },
-      },
+export interface SessionCookie {
+  name: string;
+  value: string;
+  options: CookieOptions;
+}
+
+/** With Supabase down its client retries for half a minute: do not add that to the wait of the page. */
+const RENEWAL_LIMIT_MS = 5_000;
+const JUST_SIGNED_IN_SECONDS = 60;
+/** The session is over. Any other refusal, such as too many requests, may pass. */
+const SESSION_OVER = new Set([
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "session_not_found",
+  "session_expired",
+  "user_not_found",
+  "user_banned",
+]);
+
+/**
+ * Renews the session of a request when it has run out, and returns the cookies
+ * the response has to save. A session still in force is returned as it came:
+ * password sign-in writes it from the page, and Safari drops what a page writes
+ * after seven days, but not what the server saves.
+ *
+ * Pages cannot save cookies while they render, so without this a renewed
+ * session never reached the browser. `request` is updated for the page behind.
+ *
+ * This decides nothing about access: every page and API still verifies the user.
+ */
+export async function renewSession(request: NextRequest): Promise<SessionCookie[]> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return [];
+  // The session of this project, whole or in numbered pieces.
+  const cookieName = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+  const sent = request.cookies.getAll().filter(({ name }) => name.replace(/\.\d+$/, "") === cookieName);
+  if (!sent.length) return [];
+
+  const changed: SessionCookie[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const supabase = createServerClient(url, key, {
+      cookies: { getAll: () => request.cookies.getAll(), setAll: (cookies) => void changed.push(...cookies) },
+    });
+    const result = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(resolve, RENEWAL_LIMIT_MS, null);
+      }),
+    ]);
+    const refusal = result?.error?.code;
+    if (!result || (result.error && !SESSION_OVER.has(refusal ?? ""))) {
+      logger.warn("The session could not be renewed for now", { reason: refusal ?? "no_answer" });
+      return [];
     }
-  );
 
-  // Do not run code between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
+    if (changed.length) {
+      for (const { name, value } of changed) {
+        if (value) request.cookies.set(name, value);
+        else request.cookies.delete(name);
+      }
+      return changed;
+    }
 
-  // IMPORTANT: DO NOT REMOVE auth.getUser()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  // Rutas públicas que no requieren autenticación
-  const publicPaths = [
-    "/auth",
-    "/login",
-    "/academias",
-    "/api/public",
-    "/invite", // Páginas de invitación (para usuarios sin cuenta)
-  ];
-
-  const isPublicPath = publicPaths.some((path) =>
-    request.nextUrl.pathname.startsWith(path)
-  );
-
-  const hasDevSession =
-    isDevFeaturesEnabled &&
-    Boolean(parseDevSessionCookie(request.cookies.get(DEV_SESSION_COOKIE)?.value));
-
-  if (
-    !user &&
-    !isPublicPath &&
-    !hasDevSession
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    return NextResponse.redirect(url);
+    const { session } = result.data;
+    if (!session) return [];
+    // Not on what Next loads in the background, which could arrive after a
+    // sign-out and undo it, except right after signing in: that is how the first
+    // screen opens. Browsers from before 2023 do not say what they ask for.
+    const asksFor = request.headers.get("sec-fetch-dest") ?? "document";
+    const age = Date.now() / 1000 - ((session.expires_at ?? 0) - session.expires_in);
+    if (asksFor !== "document" && age > JUST_SIGNED_IN_SECONDS) return [];
+    return sent.map(({ name, value }) => ({ name, value, options: DEFAULT_COOKIE_OPTIONS }));
+  } catch (error) {
+    logger.warn("The session could not be renewed", { error });
+    return [];
+  } finally {
+    clearTimeout(timer);
   }
-
-  // IMPORTANT: You *must* return the supabaseResponse object as it is.
-  // If you're creating a new response object with NextResponse.next() make sure to:
-  // 1. Pass the request in it, like so:
-  //    const myNewResponse = NextResponse.next({ request })
-  // 2. Copy over the cookies, like so:
-  //    myNewResponse.cookies.setAll(supabaseResponse.cookies.getAll())
-  // 3. Change the myNewResponse object to fit your needs, but avoid changing
-  //    the cookies!
-  // 4. Finally:
-  //    return myNewResponse
-  // If this is not done, you may be causing the browser and server to go out
-  // of sync and terminate the user's session prematurely!
-
-  return supabaseResponse;
 }
