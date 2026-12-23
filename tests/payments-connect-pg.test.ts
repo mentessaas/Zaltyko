@@ -13,7 +13,8 @@ import {
   syncConnectAccountFromEvent,
 } from "@/modules/payments-connect/application/connect-onboarding-service";
 import { isConnectOnboardingStorageAvailable } from "@/modules/payments-connect/application/storage";
-import type { ConnectAccountSnapshot } from "@/modules/payments-connect/domain/account-projection";
+import { projectConnectAccount, type ConnectAccountSnapshot } from "@/modules/payments-connect/domain/account-projection";
+import { insertConnectAccountIfAbsent } from "@/modules/payments-connect/infrastructure/connect-account-store";
 import type { ConnectAccountsGateway } from "@/modules/payments-connect/infrastructure/stripe-connect-gateway";
 
 /**
@@ -358,6 +359,52 @@ describeDisposablePg("servicio de Conectar Stripe en Postgres desechable", () =>
        where organization_id = ${academy.organizationId}::uuid
     `);
     expect(synced.rows).toEqual([{ neverSynced: true }]);
+  });
+
+  it("diez altas a la vez con la misma acct_: gana una y ninguna falla, ronda tras ronda", async () => {
+    // Con el conflicto limitado a la academia, el índice único de la acct_
+    // fallaba en cerca de la mitad de las rondas: 40 lo detectan siempre.
+    const { organizationId } = await createPaidAcademy("Ráfaga");
+    const projection = projectConnectAccount(freshSnapshot(accountReference()));
+    for (let round = 0; round < 40; round += 1) {
+      await db.execute(sql`delete from zaltyko.organization_payment_provider_accounts where organization_id = ${organizationId}::uuid`);
+      const providerAccountReference = accountReference();
+      const inserted = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          db.transaction((tx) =>
+            insertConnectAccountIfAbsent(tx, {
+              organizationId,
+              environment: "test",
+              providerAccountReference,
+              projection,
+            })
+          )
+        )
+      );
+      expect(inserted.filter(Boolean)).toHaveLength(1);
+    }
+    expect(await accountRows(organizationId)).toHaveLength(1);
+  });
+
+  it("si Stripe devuelve la acct_ de otra academia, no la enlaza ni la guarda", async () => {
+    const academyA = await createPaidAcademy("Dueña de la cuenta");
+    const academyB = await createPaidAcademy("Cuenta ajena");
+    const reference = accountReference();
+    await startConnectOnboarding({ userId: academyA.ownerId, organizationId: academyA.organizationId }, { gateway: singleGateway(reference) });
+
+    const gateway = singleGateway(reference);
+    await expect(
+      startConnectOnboarding({ userId: academyB.ownerId, organizationId: academyB.organizationId }, { gateway })
+    ).rejects.toThrow("Connect account is stored for another organization");
+    expect(gateway.createOnboardingLink).not.toHaveBeenCalled();
+    expect(await accountRows(academyB.organizationId)).toEqual([]);
+    expect(await auditCount(academyB.organizationId, "payments_connect.account_created")).toBe(0);
+    const events = await db.execute(sql`
+      select 1 from zaltyko.outbox_events
+       where organization_id = ${academyB.organizationId}::uuid and event_name = 'payments_connect.account_created'
+    `);
+    expect(events.rows).toEqual([]);
+    expect(await accountRows(academyA.organizationId)).toMatchObject([{ reference, revision: 1 }]);
   });
 
   it("si Stripe devuelve acct_ distintas queda una fila y un aviso con las dos", async () => {
