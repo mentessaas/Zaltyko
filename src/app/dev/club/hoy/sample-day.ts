@@ -41,6 +41,7 @@ export function sampleDay(now: Date, twoAtOnce: boolean): ClubClass[] {
     coachNames: [coach],
     gymnasts: NAMES.slice(group, group + size).map((name, i) => ({
       id: `${id}-${i}`,
+      athleteId: `gymnast-${group + i}`,
       name,
       trial: i === 4 && group === 1,
       mark: null,

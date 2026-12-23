@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/owner/payments" }));
 
 import { amountText, parseAmount, splitPayment } from "@/components/club/fees/amounts";
 import { ClubFees, type ClubFeesProps } from "@/components/club/fees/ClubFees";

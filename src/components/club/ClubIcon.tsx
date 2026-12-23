@@ -2,7 +2,8 @@ import type { ClubSectionId } from "@/lib/club-ui/sections";
 import { cn } from "@/lib/utils";
 
 /** One hand, one stroke: the icons of the approved prototype. */
-export type IconName = ClubSectionId | "avisos" | "cuenta" | "buscar" | "mas" | "cerrar" | "anterior" | "siguiente";
+export type IconName =
+  ClubSectionId | "avisos" | "cuenta" | "buscar" | "mas" | "cerrar" | "anterior" | "siguiente" | "movil";
 
 const ICONS: Record<IconName, string> = {
   hoy: "M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0ZM12 7.5V12l3 2",
@@ -17,6 +18,8 @@ const ICONS: Record<IconName, string> = {
   cerrar: "M6 6l12 12M18 6 6 18",
   anterior: "M6 14.5l6-6 6 6",
   siguiente: "M6 9.5l6 6 6-6",
+  movil:
+    "M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5ZM11 17.5h2",
   cuenta: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5",
 };
 

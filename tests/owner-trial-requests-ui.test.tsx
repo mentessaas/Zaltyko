@@ -95,7 +95,7 @@ describe("bandeja de solicitudes", () => {
   it("avisa de que falta activar el almacenamiento", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ available: false, items: [], total: 0, counts: { new: 0, contacted: 0, closed: 0 } }) }));
     renderWorkspace();
-    expect(await screen.findByText("Pendiente de activar.")).toBeInTheDocument();
+    expect(await screen.findByText("Todavía no se puede usar.")).toBeInTheDocument();
   });
 
   it("no ofrece convertir ni gestionar el enlace a quien no tiene todas las sedes", async () => {

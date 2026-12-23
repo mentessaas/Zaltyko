@@ -22,6 +22,8 @@ export interface ClubHomeProps {
   name: string;
   role: string;
   home: Home;
+  /** She came to invite somebody. */
+  inviting?: boolean;
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -31,7 +33,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -109,6 +111,7 @@ export function ClubHome({ organizationId, name, role, home }: ClubHomeProps) {
             team={team}
             groups={groups}
             readOnly={readOnly}
+            startInviting={inviting}
             recordsHref={role === "owner" ? `/owner/staff?${query}` : null}
             onAsk={() => setSaid("")}
             onSaved={saved}

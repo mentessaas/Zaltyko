@@ -55,6 +55,7 @@ function localDate(now: Date, timeZone: string | null | undefined): string {
 export interface SessionRosterRow {
   session_id: string;
   enrollment_id: string;
+  athlete_id: string;
   given_name: string;
   family_name: string;
   is_trial: boolean;
@@ -76,6 +77,7 @@ export async function readSessionRosters(
     select
       s.id as session_id,
       e.id as enrollment_id,
+      a.id as athlete_id,
       p.given_name,
       p.family_name,
       e.status = 'trial' as is_trial,

@@ -1,6 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { shortNames } from "@/lib/club-ui/design";
@@ -9,8 +11,13 @@ import type { AttendanceMark, ClubClass } from "@/modules/owner-dashboard/applic
 import { GroupPanel, RollCall } from "../attendance";
 import { ClubButton } from "../controls";
 import { Leotard } from "../Leotard";
+import type { ProgressTarget, ProgressTools } from "../progress/ProgressDialog";
 import { cameIn, classDay, classState, clock, isFarAhead, missesList } from "./day";
 import type { SaveNotice } from "./use-roll-calls";
+
+const loadProgress = () => import("../progress/ProgressDialog").then((module) => module.ProgressDialog);
+/** Apart from the list, which has to be there first. */
+const ProgressDialog = dynamic(loadProgress);
 
 const list = new Intl.ListFormat("es", { type: "conjunction" });
 
@@ -38,6 +45,7 @@ function noticeText(notice: SaveNotice | undefined): string | null {
 interface ClassPanelProps {
   organizationId: string;
   item: ClubClass;
+  tools?: ProgressTools & { plan: boolean };
   now: Date;
   marks: Record<string, AttendanceMark | undefined>;
   /** Correcting a list that was already saved. */
@@ -58,6 +66,7 @@ interface ClassPanelProps {
 export function ClassPanel({
   organizationId,
   item,
+  tools = { notes: false, levels: false, plan: false },
   now,
   marks,
   editing,
@@ -71,9 +80,11 @@ export function ClassPanel({
   onCancel,
   onOpen,
 }: ClassPanelProps) {
+  const [target, setTarget] = useState<ProgressTarget | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const policy = useOwnerPlanPolicy(organizationId);
-  // Only when it is known for sure; otherwise the server decides when saving.
-  const locked = policy.status === "ready" && policy.readOnly;
+  // A club over its plan always takes its lists; what goes around them waits (docs/producto/hoy-y-pasar-lista.md).
+  const readOnly = policy.status === "ready" && policy.readOnly;
   const state = classState(item, now);
   const saved = state === "saved";
   const ahead = isFarAhead(item, now);
@@ -84,13 +95,21 @@ export function ClassPanel({
     ...(item.coachNames.length ? [`con ${list.format(item.coachNames)}`] : []),
   ];
   const text = noticeText(notice);
+  const canNote = (tools.notes || tools.levels) && !ahead && !readOnly;
+  // Fetched while there is signal: tapping somebody without it would break the screen.
+  useEffect(() => {
+    if (canNote) void loadProgress().catch(() => undefined);
+  }, [canNote]);
   const live = !item.cancelled && Date.parse(item.startsAt) <= now.getTime() && Date.parse(item.endsAt) > now.getTime();
-  const details = new URLSearchParams({
-    organizationId,
-    locationId: item.locationId,
-    sessionId: item.id,
-    vista: "detalle",
-  });
+  const at = { organizationId, locationId: item.locationId, sessionId: item.id };
+  const more = [
+    ...(tools.plan
+      ? [{ label: "Plan de la clase", href: `/owner/attendance?${new URLSearchParams({ ...at, vista: "detalle" })}` }]
+      : []),
+    ...(tools.levels
+      ? [{ label: "Niveles de todo el grupo", href: `/owner/skills/evaluate?${new URLSearchParams(at)}` }]
+      : []),
+  ];
 
   return (
     <>
@@ -106,8 +125,34 @@ export function ClassPanel({
             notice={text}
             waiting={notice?.kind === "waiting"}
             next={next}
-            onEdit={locked ? undefined : onEdit}
+            onEdit={onEdit}
             onOpen={onOpen}
+            // Before the class nobody has done anything yet; and what is written down needs signal.
+            onNote={
+              canNote && notice?.kind !== "waiting"
+                ? (gymnast, button) => {
+                    opener.current = button;
+                    setTarget({
+                      athleteId: gymnast.athleteId,
+                      name: gymnast.name,
+                      look: item.look,
+                      organizationId,
+                      locationId: item.locationId,
+                      session: {
+                        id: item.id,
+                        enrollmentId: gymnast.id,
+                        ...(item.today
+                          ? {}
+                          : {
+                              date: new Intl.DateTimeFormat("en-CA", { timeZone: item.timezone }).format(
+                                new Date(item.startsAt)
+                              ),
+                            }),
+                      },
+                    });
+                  }
+                : undefined
+            }
           />
         ) : (
           <RollCall
@@ -118,7 +163,6 @@ export function ClassPanel({
             onSave={onSave}
             saving={saving}
             saved={saved}
-            locked={locked}
             onCancel={editing ? onCancel : undefined}
             startsAt={ahead && !saved ? clock(item.startsAt, item.timezone) : undefined}
             unchanged={ahead && !saved && !changed}
@@ -126,16 +170,29 @@ export function ClassPanel({
           />
         )}
       </GroupPanel>
-      {item.cancelled || item.gymnasts.length === 0 ? null : (
-        <p className="mt-1.5 px-1 lg:text-right">
-          <Link
-            href={`/owner/attendance?${details}`}
-            className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
-          >
-            Notas, niveles y plan de {item.name}
-          </Link>
+      {item.cancelled || item.gymnasts.length === 0 || !more.length ? null : (
+        <p className="mt-1.5 flex flex-wrap gap-x-5 px-1 lg:justify-end">
+          {more.map(({ label, href }) => (
+            <Link
+              key={href}
+              href={href}
+              className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
+            >
+              {label}
+            </Link>
+          ))}
         </p>
       )}
+      {target ? (
+        <ProgressDialog
+          target={target}
+          tools={tools}
+          onClose={() => {
+            setTarget(null);
+            requestAnimationFrame(() => opener.current?.focus());
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -148,6 +205,7 @@ function Done({
   next,
   onEdit,
   onOpen,
+  onNote,
 }: {
   now: Date;
   item: ClubClass;
@@ -156,6 +214,8 @@ function Done({
   next?: ClubClass;
   onEdit?: () => void;
   onOpen: (item: ClubClass) => void;
+  /** Something to write down about one of them. */
+  onNote?: (gymnast: ClubClass["gymnasts"][number], button: HTMLElement) => void;
 }) {
   const names = shortNames(item.gymnasts);
   // Nothing to press yet for a class that is still far away.
@@ -177,17 +237,19 @@ function Done({
   ];
   return (
     <div className="grid gap-4">
-      <div aria-hidden="true" className="flex flex-wrap gap-1.5 rounded-[18px] bg-club-bg p-3 lg:gap-2 lg:p-4">
-        {item.gymnasts.map((gymnast) => (
-          <Leotard
-            key={gymnast.id}
-            look={item.look}
-            name={gymnast.name}
-            empty={gymnast.mark === "absent" || gymnast.mark === "excused"}
-            className="w-9 lg:w-11"
-          />
-        ))}
-      </div>
+      {onNote ? null : (
+        <div aria-hidden="true" className="flex flex-wrap gap-1.5 rounded-[18px] bg-club-bg p-3 lg:gap-2 lg:p-4">
+          {item.gymnasts.map((gymnast) => (
+            <Leotard
+              key={gymnast.id}
+              look={item.look}
+              name={gymnast.name}
+              empty={gymnast.mark === "absent" || gymnast.mark === "excused"}
+              className="w-9 lg:w-11"
+            />
+          ))}
+        </div>
+      )}
       <div className="px-1">
         <h3 className="text-[28px] font-bold lg:text-4xl">
           {waiting ? "Lista guardada en este móvil" : "Lista guardada"}
@@ -218,6 +280,33 @@ function Done({
           ) : null}
         </p>
       </div>
+      {onNote ? (
+        <section aria-label="Apuntar algo" className="rounded-[18px] bg-club-bg p-3 text-club-ink lg:p-4">
+          <p className="px-1 pb-2.5 font-semibold">¿Algo que apuntar? Toca a la gimnasta.</p>
+          <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
+            {item.gymnasts.map((gymnast) => (
+              <li key={gymnast.id} className="min-w-0">
+                <button
+                  type="button"
+                  aria-label={`Apuntar algo de ${gymnast.name}`}
+                  onClick={(event) => onNote(gymnast, event.currentTarget)}
+                  className="grid h-full min-h-[76px] w-full content-start justify-items-center gap-1 rounded-[14px] px-1 pb-1.5 pt-2 text-center transition-transform duration-100 [--club-focus:var(--club-ink)] hover:bg-club-fill active:scale-[0.96]"
+                >
+                  <Leotard
+                    look={item.look}
+                    name={gymnast.name}
+                    empty={gymnast.mark === "absent" || gymnast.mark === "excused"}
+                    className="w-9 lg:w-10"
+                  />
+                  <span className="max-w-full hyphens-auto break-words text-sm font-medium leading-tight">
+                    {names.get(gymnast.id)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

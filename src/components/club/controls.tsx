@@ -1,6 +1,6 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
@@ -22,17 +22,20 @@ const button = cva(
       },
     },
     defaultVariants: { tone: "go" },
-  },
+  }
 );
 
 interface ClubButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof button> {
   asChild?: boolean;
 }
 
-export function ClubButton({ tone, asChild = false, className, type = "button", ...props }: ClubButtonProps) {
+export const ClubButton = forwardRef<HTMLButtonElement, ClubButtonProps>(function ClubButton(
+  { tone, asChild = false, className, type = "button", ...props },
+  ref
+) {
   const Comp = asChild ? Slot : "button";
-  return <Comp {...(asChild ? {} : { type })} className={cn(button({ tone }), className)} {...props} />;
-}
+  return <Comp ref={ref} {...(asChild ? {} : { type })} className={cn(button({ tone }), className)} {...props} />;
+});
 
 interface SegmentedProps<T extends string> {
   /** Says what is being chosen; read aloud, not shown. */
@@ -70,7 +73,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(option.value)}
           className={cn(
             "min-h-11 rounded-[10px] px-3.5 py-1.5 text-[15px] font-semibold",
-            option.value === value && (onGroup ? "bg-club-paper text-club-paper-ink" : "bg-club-ink text-club-bg"),
+            option.value === value && (onGroup ? "bg-club-paper text-club-paper-ink" : "bg-club-ink text-club-bg")
           )}
         >
           {option.label}
@@ -104,7 +107,7 @@ export function GroupChip({ name, look, detail, pressed, onClick }: GroupChipPro
           ? "bg-club-fill text-club-ink hover:bg-club-fill-2"
           : look
             ? "bg-group text-club-paper"
-            : "bg-club-ink text-club-bg",
+            : "bg-club-ink text-club-bg"
       )}
     >
       {look ? <Leotard look={look} className={cn("w-7", pressed && "rounded-lg bg-club-paper p-0.5")} /> : null}
@@ -157,7 +160,7 @@ export function LeotardPicker({ look, onChange }: LeotardPickerProps) {
               onClick={() => onChange({ ...look, cut })}
               className={cn(
                 "grid justify-items-center gap-1 rounded-[14px] p-2 text-sm font-medium hover:bg-club-fill aria-pressed:bg-club-fill",
-                chosen,
+                chosen
               )}
             >
               <Leotard look={{ ...look, cut }} className="w-9" />
