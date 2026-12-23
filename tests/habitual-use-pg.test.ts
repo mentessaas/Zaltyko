@@ -19,6 +19,7 @@ import { localDate, localParts } from "@/modules/habitual-use/domain/local-time"
 import { loadOwnerDigestMetrics } from "@/modules/habitual-use/application/owner-weekly-digest";
 import { isUsageStorageAvailable, resetUsageStorageCache } from "@/modules/habitual-use/application/storage";
 import { recordFamilyPortalView, recordStaffVisit } from "@/modules/habitual-use/application/usage-events";
+import { countAccountsWithoutClub, loadAcademyJourneys } from "@/modules/habitual-use/application/academy-journeys";
 import { loadAcademyActivity, loadUsageWeeks } from "@/modules/habitual-use/application/usage-metrics";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -208,6 +209,18 @@ describeDisposablePg("uso habitual sobre PostgreSQL desechable", () => {
     expect(await isUsageStorageAvailable(db)).toBe(false);
     await db.execute(sql`alter table public.usage_events drop column extra`);
     expect(await isUsageStorageAvailable(db)).toBe(true);
+  });
+
+  it("dice hasta dónde ha llegado cada club, sin contar a nadie de otro", async () => {
+    const since = new Date(Date.now() - 86_400_000);
+    const journey = (await loadAcademyJourneys(db, since)).find((item) => item.organizationId === fixture.organizationId);
+    expect(journey).toMatchObject({ athletes: 2, lists: 1, listsLast7Days: 1, weeksWithLists: 1, coaches: 2, families: 0 });
+    expect((await loadAcademyJourneys(db, new Date(Date.now() + 86_400_000))).length).toBe(0);
+
+    const before = await countAccountsWithoutClub(db, since);
+    const userId = randomUUID();
+    await db.execute(sql`insert into auth.users (id, email, created_at) values (${userId}::uuid, ${`ci-alone-${userId}@example.invalid`}, now())`);
+    expect(await countAccountsWithoutClub(db, since)).toBe(before + 1);
   });
 
   it("elige sesiones con equipo asignado y sede en su alcance, con la zona de la sede", async () => {

@@ -181,15 +181,22 @@ export async function sendEmailWithLogging(options: SendEmailOptions): Promise<b
       .where(eq(emailLogs.id, logEntry.id));
     return true;
   } catch (error: unknown) {
-    // Actualizar log con error
+    const providerError =
+      error instanceof Error && error.message.startsWith("BREVO_API_ERROR:") ? error.message : null;
+    // A bad key or a provider outage sent nothing, so the same message may be
+    // tried again: the failed row gives its unique key back. Any other failure
+    // keeps it, because the message could have left or will never be accepted.
+    const retryable = /^BREVO_API_ERROR:(401|403|429|5\d\d)$/.test(providerError ?? "");
+    logger.error("email.delivery_failed", undefined, {
+      template: template ?? "transactional",
+      code: providerError ?? "EMAIL_DELIVERY_FAILED",
+    });
     await db
       .update(emailLogs)
       .set({
         status: "failed",
-        errorMessage:
-          error instanceof Error && error.message.startsWith("BREVO_API_ERROR:")
-            ? error.message
-            : "EMAIL_DELIVERY_FAILED",
+        errorMessage: providerError ?? "EMAIL_DELIVERY_FAILED",
+        ...(retryable ? { idempotencyKey: null } : {}),
       })
       .where(eq(emailLogs.id, logEntry.id));
 

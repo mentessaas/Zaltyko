@@ -9,6 +9,7 @@ import {
   type AcademyActivitySnapshot,
   type AtRiskAcademy,
 } from "../domain/usage";
+import { loadAcademyJourneys, type AcademyJourney } from "./academy-journeys";
 import { USAGE_TIMEZONE } from "./usage-events";
 import { isUsageStorageAvailable } from "./storage";
 
@@ -39,6 +40,8 @@ export interface UsageOverview {
   generatedAt: string;
   weeks: UsageWeek[];
   atRisk: AtRiskAcademy[];
+  /** Hasta dónde ha llegado cada academia, la más nueva primero. */
+  journeys: AcademyJourney[];
   /** Academias en prueba o activas que entran en el cálculo de riesgo. */
   trackedAcademies: number;
 }
@@ -216,15 +219,17 @@ export async function getUsageOverview(
   if (!isUsageMetricsEnabled()) return { available: false, reason: "flag_off" };
   if (!(await isUsageStorageAvailable(db))) return { available: false, reason: "storage_missing" };
   const now = options.now ?? new Date();
-  const [weeks, risk] = await Promise.all([
+  const [weeks, risk, journeys] = await Promise.all([
     loadUsageWeeks(db, options.weeks ?? USAGE_OVERVIEW_WEEKS),
     loadAtRiskAcademies(db, now),
+    loadAcademyJourneys(db),
   ]);
   return {
     available: true,
     generatedAt: now.toISOString(),
     weeks,
     atRisk: risk.atRisk,
+    journeys,
     trackedAcademies: risk.tracked,
   };
 }

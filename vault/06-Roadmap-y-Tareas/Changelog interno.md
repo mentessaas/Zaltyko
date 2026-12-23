@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Fugas de uso (rama `fix/usage-leaks`, sin fusionar)
+
+- **Vuelta a casa:** quien vuelve a entrar como familia o entrenadora del modelo nuevo va a `/familia` o a su lista. Antes podía acabar en «Crea tu academia», porque el registro la marca como `owner`. El icono del móvil abre `/auth/redirect`, no la portada.
+- **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
+- **Correos:** uno rechazado con 401, 403, 429 o 5xx libera su clave y se puede reintentar; cada fallo llega al registro de errores.
+- **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
+- **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
+- Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
+- `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
+
 ## 2026-12-23 — Horario del rediseño (rama `feat/phase3-schedule`, sin fusionar)
 
 - Tercera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL.
