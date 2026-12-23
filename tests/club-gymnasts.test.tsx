@@ -377,7 +377,7 @@ describe("moving her to another group", () => {
     expect(within(summary).getByText("Desde hoy sale en Mini tarde.")).toBeTruthy();
     expect(within(summary).getByText(/^Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
     expect(asked.filter(({ init }) => init?.method === "POST")).toHaveLength(0);
-    await user.dblClick(within(summary).getByRole("button", { name: "Pasarla a Mini" }));
+    await user.dblClick(within(summary).getByRole("button", { name: "Pasar a Mini" }));
     expect(await screen.findByText(/^Noa ya está en Mini\. Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
     const posts = asked.filter(({ init }) => init?.method === "POST");
     expect(posts.map(({ url }) => url)).toEqual(["/api/v1/owner/groups/mini/moves"]);
@@ -397,7 +397,7 @@ describe("moving her to another group", () => {
     await open();
     await pick("Mini");
     expect(await screen.findByText("No queda sitio en la clase Mini tarde.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Pasarla/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Pasar/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Elegir otro grupo" }));
     expect(screen.getByRole("group", { name: /¿A cuál pasa\?/ })).toBeTruthy();
   });
@@ -407,12 +407,12 @@ describe("moving her to another group", () => {
     answers = [[/moves/, (_url, init) => (init?.method === "POST" ? reply() : MOVE)]];
     await open();
     await pick("Mini");
-    await user.click(await screen.findByRole("button", { name: "Pasarla a Mini" }));
+    await user.click(await screen.findByRole("button", { name: "Pasar a Mini" }));
     await screen.findByRole("alert");
     reply = () => Response.json({ detail: "Mini ya está completo." }, { status: 409 });
-    await user.click(screen.getByRole("button", { name: "Pasarla a Mini" }));
+    await user.click(screen.getByRole("button", { name: "Pasar a Mini" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Mini ya está completo.");
-    expect(screen.queryByRole("button", { name: "Pasarla a Mini" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pasar a Mini" })).toBeNull();
     const keys = asked.filter(({ init }) => init?.method === "POST").map(({ init }) => (init!.headers as Record<string, string>)["idempotency-key"]);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);

@@ -80,15 +80,15 @@ describe("what each group pays", () => {
     render(<GroupFees {...props()} />);
     const rows = screen.getAllByRole("listitem");
     expect(plain(rows[0]!.textContent)).toContain("40 €al mes");
-    expect(rows[1]!.textContent).toContain("Sin cuota");
+    expect(within(rows[1]!).getByRole("button", { name: "Poner cuota: Mini" })).toBeTruthy();
     expect(within(rows[2]!).queryByRole("button")).toBeNull();
-    expect(within(rows[2]!).getByRole("link", { name: "Poner día y hora a Nuevo" }).getAttribute("href")).toBe("/owner/calendar?organizationId=org");
+    expect(within(rows[2]!).getByRole("link", { name: "crea antes su clase: Nuevo" }).getAttribute("href")).toBe("/owner/calendar?organizationId=org");
   });
 
   it("does not save until she has seen who it changes for", async () => {
     answer = (method) => (method === "PUT" ? { ...PREVIEW, pricePlanId: "p", replayed: false } : PREVIEW);
     render(<GroupFees {...props()} />);
-    await typeFee("Poner la cuota de Mini", "45");
+    await typeFee("Poner cuota: Mini", "45");
     expect(await screen.findByText("Dana Gil")).toBeTruthy();
     expect(asked).toEqual([{ method: "GET", url: "/api/v1/owner/groups/mini/monthly-fee?organizationId=org&amountCents=4500", body: undefined, key: undefined }]);
 
@@ -106,7 +106,7 @@ describe("what each group pays", () => {
   it("asks for an amount, and never sends one that is not", async () => {
     render(<GroupFees {...props()} />);
     for (const wrong of ["abc", "0"]) {
-      await typeFee("Poner la cuota de Mini", wrong);
+      await typeFee("Poner cuota: Mini", wrong);
       expect(screen.getByRole("alert").textContent).toBe("Escribe cuánto paga al mes cada gimnasta.");
       await user.click(screen.getByRole("button", { name: "Cancelar" }));
     }
@@ -117,7 +117,7 @@ describe("what each group pays", () => {
     let reply = () => Response.json({}, { status: 503 });
     answer = (method) => (method === "PUT" ? reply() : PREVIEW);
     render(<GroupFees {...props()} />);
-    await typeFee("Poner la cuota de Mini", "45");
+    await typeFee("Poner cuota: Mini", "45");
     const save = { name: /^Guardar 45/ };
     await user.click(await screen.findByRole("button", save));
     await screen.findByRole("alert");

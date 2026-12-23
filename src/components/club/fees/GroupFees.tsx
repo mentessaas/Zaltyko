@@ -50,7 +50,7 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
       <div className="mb-3.5 lg:mb-[22px]">
         <h1 className="text-[31px] font-bold lg:text-[40px]">Cuánto paga cada grupo</h1>
         <p className="mt-1.5 max-w-[60ch] text-club-soft">
-          Lo que paga al mes cada gimnasta. Quien entre en el grupo la tendrá puesta. No se cobra nada hasta que
+          La cuota de cada gimnasta al mes. Quien entre en el grupo ya la tendrá puesta. No se cobra nada hasta que
           prepares las cuotas del mes.
         </p>
       </div>
@@ -61,7 +61,7 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
         <ul>
           {fees.groups.map((group) => (
             <li key={group.groupId} className="border-t border-club-line py-3.5 first:border-0">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+              <div className="flex items-center gap-x-3 sm:gap-x-4">
                 <Leotard look={group.look} className="w-11 shrink-0" />
                 <p className="min-w-0 flex-1">
                   <b className="block break-words text-[17px] font-semibold leading-snug">{group.name}</b>
@@ -79,25 +79,23 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                     </span>
                   ) : null}
                 </p>
-                <p className="shrink-0 text-right">
-                  {group.fee ? (
-                    <>
-                      <b className="block font-club-display text-[21px] font-bold leading-tight">
-                        {money(group.fee.amountCents, group.fee.currency)}
-                      </b>
-                      <span className="block text-[15px] text-club-soft">al mes</span>
-                    </>
-                  ) : (
-                    <span className="text-club-soft">Sin cuota</span>
-                  )}
-                </p>
+                {group.fee ? (
+                  <p className="shrink-0 text-right">
+                    <b className="block font-club-display text-[21px] font-bold leading-tight">
+                      {money(group.fee.amountCents, group.fee.currency)}
+                    </b>
+                    <span className="block text-[15px] text-club-soft">al mes</span>
+                  </p>
+                ) : readOnly || !group.hasClasses ? (
+                  <p className="shrink-0 text-club-soft">Sin cuota</p>
+                ) : null}
                 {readOnly ? null : group.hasClasses ? (
                   <ClubButton
-                    tone={group.fee || open === group.groupId ? "soft" : "go"}
-                    className="max-sm:w-full sm:min-w-[136px]"
+                    tone="soft"
+                    className="px-4 sm:min-w-[136px]"
                     disabled={saving}
                     aria-expanded={open === group.groupId}
-                    aria-label={`${group.fee ? "Cambiar la cuota de" : "Poner la cuota de"} ${group.name}`}
+                    aria-label={`${group.fee ? "Cambiar" : "Poner cuota"}: ${group.name}`}
                     onClick={() => {
                       setSaid("");
                       setOpen(open === group.groupId ? null : group.groupId);
@@ -105,14 +103,20 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                   >
                     {group.fee ? "Cambiar" : "Poner cuota"}
                   </ClubButton>
-                ) : (
-                  <ClubButton asChild tone="soft" className="max-sm:w-full sm:min-w-[136px]">
-                    <Link href={`/owner/calendar?${query}`} aria-label={`Poner día y hora a ${group.name}`}>
-                      Falta su horario
-                    </Link>
-                  </ClubButton>
-                )}
+                ) : null}
               </div>
+              {group.hasClasses || readOnly ? null : (
+                <p className="text-[15px] text-club-soft">
+                  Para ponerle cuota,{" "}
+                  <Link
+                    href={`/owner/calendar?${query}`}
+                    aria-label={`crea antes su clase: ${group.name}`}
+                    className="inline-flex min-h-11 items-center font-semibold text-club-ink underline underline-offset-4"
+                  >
+                    crea antes su clase
+                  </Link>
+                </p>
+              )}
               {open === group.groupId && !readOnly ? (
                 <FeeForm
                   organizationId={organizationId}
@@ -198,7 +202,7 @@ function FeeForm({
   const [error, setError] = useState("");
   const key = useRef("");
   const amount = useRef<HTMLInputElement>(null);
-  const effects = useRef<HTMLDivElement>(null);
+  const effects = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     amount.current?.focus({ preventScroll: true });
     amount.current?.select();
@@ -224,7 +228,7 @@ function FeeForm({
         key.current = commandKey("club-group-fee");
         requestAnimationFrame(() => {
           effects.current?.focus({ preventScroll: true });
-          effects.current?.scrollIntoView({ block: "nearest" });
+          amount.current?.form?.scrollIntoView({ block: "nearest" });
         });
         return;
       }
@@ -279,8 +283,8 @@ function FeeForm({
         </span>
       </label>
       {preview ? (
-        <div ref={effects} tabIndex={-1} className="grid gap-3 outline-none">
-          <h2 className="text-xl font-bold">
+        <div className="grid gap-3">
+          <h2 ref={effects} tabIndex={-1} className="text-xl font-bold outline-none">
             {lines.length ? "Esto es lo que pasa" : "Todavía no hay nadie en el grupo"}
           </h2>
           {lines.length ? (

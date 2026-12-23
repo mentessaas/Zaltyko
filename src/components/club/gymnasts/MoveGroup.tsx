@@ -140,7 +140,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGro
           <p className="flex flex-wrap gap-2">
             {preview.canMove ? (
               <ClubButton disabled={busy} onClick={() => void move(preview)}>
-                {busy ? "Guardando…" : `Pasarla a ${nameOf(preview.toGroupId)}`}
+                {busy ? "Guardando…" : `Pasar a ${nameOf(preview.toGroupId)}`}
               </ClubButton>
             ) : null}
             <ClubButton
