@@ -1,0 +1,262 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
+import { TodaySnapshotSaver } from "@/components/attendance/TodaySnapshotSaver";
+import type { ClubClass } from "@/modules/owner-dashboard/application/club-day";
+import type { ClubPending } from "@/modules/owner-dashboard/application/club-pending";
+
+import { ClubIcon } from "../ClubIcon";
+import { ClubButton } from "../controls";
+import { Leotard } from "../Leotard";
+import { ClassPanel } from "./ClassPanel";
+import { classDay, clock, dayTitle, firstToOpen, isFarAhead, longDate, missesList, nextAfter } from "./day";
+import { DayBoard } from "./DayBoard";
+import { useRollCalls } from "./use-roll-calls";
+
+export interface ClubTodayProps {
+  organizationId: string;
+  /** Today, plus any class of another day opened on its own. */
+  classes: ClubClass[];
+  /** Asked for in the address. */
+  openId?: string | null;
+  readAt: string;
+  timezone: string;
+  pending: ClubPending | null;
+  links: { schedule: string; requests: string; fees: string };
+}
+
+/** Which class of another day is open: the server sends it again on every read. */
+function keepInAddress(classId: string | null) {
+  const url = new URL(window.location.href);
+  if (classId) url.searchParams.set("sessionId", classId);
+  else url.searchParams.delete("sessionId");
+  if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+}
+
+export function ClubToday({
+  organizationId,
+  classes: fromServer,
+  openId,
+  readAt,
+  timezone,
+  pending,
+  links,
+}: ClubTodayProps) {
+  const [now, setNow] = useState(() => new Date(readAt));
+  const [chosen, setChosen] = useState<string | null>(openId ?? null);
+  const calls = useRollCalls({
+    organizationId,
+    classes: fromServer,
+    // A phone left open since yesterday starts the day again.
+    onReturn: () => {
+      if (longDate(new Date(), timezone) === longDate(new Date(readAt), timezone)) return;
+      keepInAddress(null);
+      setChosen(null);
+    },
+  });
+  const today = calls.classes.filter((item) => item.today);
+  const [editing, setEditing] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const onScreen = useRef<string | null>(null);
+  const current = calls.classes.find((item) => item.id === chosen) ?? firstToOpen(today, now);
+  const lost = Boolean(openId) && !fromServer.some((item) => item.id === openId);
+
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const timer = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // The class that opens by itself stays open while the clock moves on.
+  useEffect(() => {
+    onScreen.current = current?.id ?? null;
+    if (current && current.id !== chosen) setChosen(current.id);
+  }, [chosen, current]);
+
+  const goToPanel = (scroll: boolean) => {
+    // After the new panel is painted: what had the focus may be gone.
+    requestAnimationFrame(() => {
+      if (scroll) panel.current?.scrollIntoView({ block: "start" });
+      panel.current?.focus({ preventScroll: true });
+    });
+  };
+  const open = (item: ClubClass) => {
+    keepInAddress(item.today ? null : item.id);
+    setChosen(item.id);
+    setEditing(null);
+    goToPanel(true);
+  };
+
+  const missing = calls.classes.find((item) => item.id === pending?.missingListId && missesList(item, now));
+
+  return (
+    <>
+      <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-0.5 lg:mb-[22px]">
+        <h1 className="text-balance text-[31px] font-bold lg:text-[40px]">{dayTitle(today, now)}</h1>
+        <p className="text-club-soft">
+          {longDate(now, timezone)}, {clock(now.toISOString(), timezone)}
+        </p>
+      </div>
+
+      {lost ? (
+        <p role="status" className="mb-3.5 rounded-2xl bg-club-fill px-4 py-3">
+          Esa clase ya no está disponible.
+        </p>
+      ) : null}
+
+      {current ? (
+        <div ref={panel} tabIndex={-1} className="scroll-mt-3 outline-none">
+          <ClassPanel
+            key={current.id}
+            organizationId={organizationId}
+            item={current}
+            now={now}
+            marks={calls.marksOf(current)}
+            editing={editing === current.id}
+            saving={calls.isSaving(current.id)}
+            changed={calls.hasTaps(current.id)}
+            notice={calls.noticeOf(current)}
+            next={nextAfter(today, current, now)}
+            onMark={(gymnastId, mark) => calls.mark(current.id, gymnastId, mark)}
+            onSave={() => {
+              const { id } = current;
+              // Once saved it is no longer missing: the address keeps it here.
+              if (!current.today || classDay(current, new Date()) === "Ayer") keepInAddress(id);
+              void calls.save(current, { onlyTapped: isFarAhead(current, new Date()) }).then((done) => {
+                if (!done) return;
+                setEditing((open) => (open === id ? null : open));
+                if (onScreen.current === id) goToPanel(false);
+              });
+            }}
+            onEdit={() => {
+              setEditing(current.id);
+              goToPanel(false);
+            }}
+            onCancel={() => {
+              calls.forget(current.id);
+              setEditing(null);
+              goToPanel(false);
+            }}
+            onOpen={open}
+          />
+        </div>
+      ) : (
+        <div className="grid justify-items-start gap-4 rounded-[26px] bg-club-fill p-6 lg:rounded-[30px] lg:p-10">
+          <p className="text-lg">El día que haya clase, aquí podrás pasar lista.</p>
+          <ClubButton asChild>
+            <Link href={links.schedule}>Ver el horario</Link>
+          </ClubButton>
+        </div>
+      )}
+
+      {today.length ? <DayBoard classes={today} now={now} currentId={current?.id} onOpen={open} /> : null}
+
+      {pending ? <Pending pending={pending} missing={missing} now={now} links={links} onOpen={open} /> : null}
+
+      {/* Keeps today's lists on the phone and sends what was waiting. */}
+      <TodaySnapshotSaver
+        academyId={organizationId}
+        source="owner"
+        className="mt-9 flex items-center gap-2 text-sm text-club-soft lg:hidden"
+        text="Puedes pasar lista aunque te quedes sin cobertura."
+      />
+    </>
+  );
+}
+
+/** Whole amounts without cents: "376 €". */
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat("es-ES", { style: "currency", currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(
+    cents / 100
+  );
+
+function Pending({
+  pending,
+  missing,
+  now,
+  links,
+  onOpen,
+}: {
+  pending: ClubPending;
+  missing?: ClubClass;
+  now: Date;
+  links: ClubTodayProps["links"];
+  onOpen: (item: ClubClass) => void;
+}) {
+  const owed = (pending.owed ?? []).filter(({ families }) => families > 0);
+  const families = owed.reduce((sum, line) => sum + line.families, 0);
+  const others = pending.missingLists - 1;
+  const { request } = pending;
+  if (!pending.requests && !missing && !families) return null;
+
+  const row = "flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-club-line py-3";
+  const text = "min-w-[150px] flex-1";
+  const badge = "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-club-fill text-club-soft";
+  return (
+    <section aria-labelledby="club-pending" className="mt-9">
+      <h2 id="club-pending" className="mb-3.5 text-2xl font-bold">
+        Pendiente
+      </h2>
+      <ul>
+        {pending.requests ? (
+          <li className={row}>
+            <span className={badge}>
+              <ClubIcon name="gimnastas" />
+            </span>
+            <div className={text}>
+              <b className="block text-[17px] font-semibold">
+                {request
+                  ? `${request.name}${request.birthYear ? `, de ${request.birthYear},` : ""} quiere probar`
+                  : `${pending.requests} ${pending.requests === 1 ? "solicitud" : "solicitudes"} para probar`}
+              </b>
+              <span className="text-club-soft">
+                {request ? `Lo pide ${request.askedBy}` : "Esperan respuesta"}
+                {request && pending.requests > 1 ? `. Y ${pending.requests - 1} más` : ""}
+              </span>
+            </div>
+            <ClubButton asChild tone="soft">
+              <Link href={links.requests}>{pending.requests === 1 ? "Ver solicitud" : "Ver solicitudes"}</Link>
+            </ClubButton>
+          </li>
+        ) : null}
+        {missing ? (
+          <li className={row}>
+            <Leotard look={missing.look} />
+            <div className={text}>
+              <b className="block text-[17px] font-semibold">Falta la lista de {missing.name}</b>
+              <span className="text-club-soft">
+                {classDay(missing, now)}, {clock(missing.startsAt, missing.timezone)}
+                {missing.coachNames[0] ? `, con ${missing.coachNames[0]}` : ""}
+                {others > 0 ? `. Después, ${others === 1 ? "otra" : `otras ${others}`} de esta semana` : ""}
+              </span>
+            </div>
+            <ClubButton tone="soft" onClick={() => onOpen(missing)}>
+              Pasarla
+            </ClubButton>
+          </li>
+        ) : null}
+        {families ? (
+          <li className={row}>
+            <span className={badge}>
+              <ClubIcon name="cobros" />
+            </span>
+            <div className={text}>
+              <b className="block text-[17px] font-semibold">
+                {families === 1 ? "Una familia debe la cuota" : `${families} familias deben la cuota`}
+              </b>
+              <span className="text-club-soft">
+                Suman {owed.map((line) => money(line.cents, line.currency)).join(" y ")}
+              </span>
+            </div>
+            <ClubButton asChild tone="soft">
+              <Link href={links.fees}>Ir a Cobros</Link>
+            </ClubButton>
+          </li>
+        ) : null}
+      </ul>
+    </section>
+  );
+}

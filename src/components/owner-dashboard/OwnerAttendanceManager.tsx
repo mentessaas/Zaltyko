@@ -225,7 +225,10 @@ export function OwnerAttendanceManager({
   sessionPlansAvailable = false,
   skillLevelsAvailable = false,
   insight = null,
+  backToToday = false,
 }: {
+  /** Opened from the new Hoy: everybody goes back to it, coaches too. */
+  backToToday?: boolean;
   organizationId: string;
   locationId: string;
   sessions: SessionOption[];
@@ -729,13 +732,13 @@ export function OwnerAttendanceManager({
     <main className={ownerUi.page}>
       <div className="mx-auto grid max-w-4xl gap-6">
         <header className="grid gap-4">
-          {coachMode ? null : (
+          {coachMode && !backToToday ? null : (
             <Link
-              href={`/owner?organizationId=${encodeURIComponent(organizationId)}&locationId=${encodeURIComponent(locationId)}`}
+              href={`${coachMode ? "/owner/attendance" : "/owner"}?organizationId=${encodeURIComponent(organizationId)}&locationId=${encodeURIComponent(locationId)}`}
               className={ownerUi.backLink}
             >
               <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Volver al resumen
+              {backToToday ? "Volver a Hoy" : "Volver al resumen"}
             </Link>
           )}
           <PageHeader

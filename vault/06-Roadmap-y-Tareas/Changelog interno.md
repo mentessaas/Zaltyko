@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Menú, Hoy y Pasar lista del rediseño (rama `feat/phase3-today`, sin fusionar)
+
+- Primera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Con él apagado no cambia ninguna pantalla. Sin SQL y sin rutas nuevas.
+- Menú de cinco apartados (`src/lib/club-ui/sections.ts`, `src/components/club/ClubShell.tsx`). Las pantallas sin rediseñar cuelgan de él con su aspecto actual.
+- Hoy (`src/components/club/today/`): la clase del momento con su lista, el día por pistas y lo pendiente. La misma pantalla sirve a dirección (`/owner`) y a entrenadoras (`/owner/attendance`).
+- La lista se guarda entera por la cola sin conexión que ya existía. Regla nueva: a la gimnasta que nadie tocó se le pone la hora del día anterior a la clase, para que «todas vienen» nunca borre una falta que otra persona sí apuntó, guarde quien guarde primero. Lo prueba `tests/club-day-pg.test.ts` contra la ruta real.
+- `owner-today-attendance.ts` expone `readSessionRosters`: una sola regla para saber quién está en una clase.
+- Pendiente antes de encender: `docs/producto/hoy-y-pasar-lista.md`.
+
 ## 2026-12-23 — Sistema visual del rediseño (rama `feat/phase2-visual-system`, sin fusionar)
 
 - Fase 2 del rediseño aprobado ese día. Solo piezas: ninguna pantalla publicada cambia. Interruptor nuevo `ZALTYKO_NEW_UI_ENABLED`, apagado y todavía sin consumidores.
@@ -25,6 +34,12 @@ source:
 - Enlaces desde el pie (columna «Para tu club») y desde la portada («Habla gimnasia» y «Día 1»).
 - Construido por Codex con encargo cerrado y revisado por Claude (textos del cierre que repetían el CTA ambiguo, lista de definiciones y cabecera de tabla para axe).
 - Verificación local: `tsc` y ESLint pasan; 280 pruebas dirigidas pasan; axe sin infracciones en las cinco páginas y en `/` a 1440 y 375 px; sin desplazamiento horizontal; todas las piezas probadas con clics.
+
+## 2026-12-23 — Owner reads for the redesign (branch `feat/phase1-owner-reads`, not merged)
+
+- New reads under `/api/v1/owner`: every gymnast (`/athletes`), one gymnast's record (`/athletes/{id}/record`), what each family owes (`/billing/pending-fees`) and one search box (`/search`). No SQL, no flag, no screen changes.
+- A coach never receives money, families or birth dates; a test reads her answers looking for them.
+- Rules by role: `docs/producto/lecturas-del-panel.md`.
 
 ## 2026-12-04 — Producto y Precios con piezas vivas (rama `feat/public-product-pricing`, sin fusionar)
 

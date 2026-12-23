@@ -75,13 +75,24 @@ interface RollCallProps {
   saved?: boolean;
   /** Something the coach has to know: no connection, it could not be saved. */
   notice?: ReactNode;
+  /** The list can be read but not changed. */
+  locked?: boolean;
+  /** Leaves a correction as it was. */
+  onCancel?: () => void;
+  /**
+   * The class is still far away and starts at this time. Nobody has come yet,
+   * so only who gave notice is noted and the rest is left for later.
+   */
+  startsAt?: string;
+  /** There is nothing new to save. */
+  unchanged?: boolean;
 }
 
 /**
  * The rack of leotards. Everyone starts in; tap who is missing and save.
  * The marks belong to the parent and nothing is recorded by itself.
  */
-export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice }: RollCallProps) {
+export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice, locked = false, onCancel, startsAt, unchanged = false }: RollCallProps) {
   // Only the leotard that comes back after a tap moves.
   const [tapped, setTapped] = useState<string | null>(null);
   const names = shortNames(gymnasts);
@@ -90,6 +101,23 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
   const marked = gymnasts.filter(({ id }) => markOf(id) !== "present");
   const out = marked.filter(({ id }) => isOut(markOf(id))).length;
   const here = gymnasts.length - out;
+  const reasonsOf = ({ id, name }: RollCallGymnast) => (
+    <>
+      {names.get(id)}
+      <Segmented
+        onGroup
+        label={`Motivo de ${name}`}
+        options={REASONS}
+        value={markOf(id)}
+        onChange={(mark) => onMark(id, mark)}
+        disabled={saving || locked}
+      />
+    </>
+  );
+  const reasonRow = "flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-[#0a062033] py-1 pl-4 pr-1 font-semibold";
+  // The last one tapped has her reasons next to the save button: further up they would be under the bar on a phone.
+  const last = marked.find(({ id }) => id === tapped);
+  const others = marked.filter((gymnast) => gymnast !== last);
   const columns = Math.max(4, Math.ceil(gymnasts.length / (gymnasts.length > 14 ? 3 : 2)));
 
   return (
@@ -101,11 +129,11 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
             <li key={id} className="min-w-0">
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || locked}
                 aria-label={`${name}: ${REASON_LABEL[mark].toLowerCase()}${trial ? ", de prueba" : ""}`}
                 onClick={() => {
                   setTapped(id);
-                  onMark(id, mark === "present" ? "absent" : "present");
+                  onMark(id, mark !== "present" ? "present" : startsAt ? "excused" : "absent");
                 }}
                 className={cn(
                   "grid h-full min-h-24 w-full content-start justify-items-center gap-1.5 rounded-[18px] px-1 pb-2 pt-3 text-center text-club-ink transition-transform duration-100 [--club-focus-offset:-5px] [--club-focus:var(--club-ink)] active:scale-[0.96] lg:min-h-28",
@@ -122,71 +150,79 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
                 <span className="max-w-full hyphens-auto break-words text-sm font-semibold leading-tight lg:text-[15px]">
                   {names.get(id)}
                 </span>
-                {mark !== "present" || trial ? (
-                  <span className={cn("text-sm font-bold leading-none", mark === "absent" && "text-club-due")}>
-                    {mark === "present" ? "Prueba" : REASON_LABEL[mark]}
-                  </span>
-                ) : null}
+                {/* Its line is always there: nothing jumps under the thumb after a tap. */}
+                <span className={cn("min-h-3.5 text-sm font-bold leading-none", mark === "absent" && "text-club-due")}>
+                  {mark !== "present" ? REASON_LABEL[mark] : trial ? "Prueba" : null}
+                </span>
               </button>
             </li>
           );
         })}
       </ul>
 
-      {marked.length ? (
+      {others.length ? (
         <ul className="grid gap-1.5">
-          {marked.map(({ id, name }) => (
-            <li
-              key={id}
-              className="flex flex-wrap items-center justify-between gap-x-3 rounded-2xl bg-[#0a062033] py-1 pl-4 pr-1 font-semibold"
-            >
-              {name}
-              <Segmented
-                onGroup
-                label={`Motivo de ${name}`}
-                options={REASONS}
-                value={markOf(id)}
-                onChange={(mark) => onMark(id, mark)}
-                disabled={saving}
-              />
+          {others.map((gymnast) => (
+            <li key={gymnast.id} className={reasonRow}>
+              {reasonsOf(gymnast)}
             </li>
           ))}
         </ul>
       ) : null}
 
-      {notice ? (
-        <div role="alert" className="rounded-2xl bg-club-bg px-4 py-3 font-medium text-club-ink [--club-focus:var(--club-go)]">
-          {notice}
-        </div>
-      ) : null}
-
       {/* Always reachable with the thumb; the shell says how much its tab bar covers. */}
-      <div className="sticky bottom-[var(--club-tabs-height,0px)] -mx-3.5 -mb-3.5 flex items-center justify-between gap-3.5 bg-group p-3.5 lg:static lg:m-0 lg:bg-transparent lg:p-0">
-        <p aria-live="polite" aria-atomic="true" className="leading-snug lg:text-lg">
-          <b>{here}</b> {here === 1 ? "viene" : "vienen"}
-          {out ? (
-            <>
-              , <b>{out}</b> {out === 1 ? "falta" : "faltan"}
-            </>
+      <div className="sticky bottom-[var(--club-tabs-height,0px)] -mx-3.5 -mb-3.5 flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 bg-group p-3.5 lg:static lg:m-0 lg:bg-transparent lg:p-0">
+        {/* In the bar on purpose: anywhere above, a phone hides it behind the bar. */}
+        {notice ? (
+          <div role="alert" className="basis-full rounded-2xl bg-club-bg px-4 py-3 font-medium text-club-ink [--club-focus:var(--club-go)]">
+            {notice}
+          </div>
+        ) : null}
+        {last ? <div className={cn(reasonRow, "basis-full")}>{reasonsOf(last)}</div> : null}
+        <p aria-live="polite" aria-atomic="true" className={cn("flex-1 leading-snug lg:text-lg", onCancel && "max-lg:basis-full")}>
+          {startsAt ? (
+            marked.length ? (
+              <>
+                <b>{marked.length}</b> {marked.length === 1 ? "ha avisado" : "han avisado"}
+              </>
+            ) : (
+              `Empieza a las ${startsAt}. Toca a quien haya avisado`
+            )
           ) : (
-            ". Toca a quien falte"
+            <>
+              <b>{here}</b> {here === 1 ? "viene" : "vienen"}
+              {out ? (
+                <>
+                  , <b>{out}</b> {out === 1 ? "falta" : "faltan"}
+                </>
+              ) : (
+                ". Toca a quien falte"
+              )}
+            </>
           )}
         </p>
         <span role="status" className="sr-only">
           {saving ? "Guardando la lista" : saved ? "Lista guardada" : ""}
         </span>
-        {/* Not `disabled` while it saves: that would drop the keyboard focus. */}
-        <ClubButton
-          tone="onGroup"
-          onClick={() => {
-            if (!saving) onSave();
-          }}
-          aria-disabled={saving || undefined}
-          disabled={gymnasts.length === 0}
-          className="aria-disabled:opacity-55"
-        >
-          {saving ? "Guardando…" : saved ? "Guardar cambios" : "Guardar lista"}
-        </ClubButton>
+        <span className="ml-auto flex shrink-0 gap-1">
+          {onCancel ? (
+            <ClubButton tone="ghost" onClick={onCancel} disabled={saving}>
+              Cancelar
+            </ClubButton>
+          ) : null}
+          {/* Not `disabled` while it saves: that would drop the keyboard focus. */}
+          <ClubButton
+            tone="onGroup"
+            onClick={() => {
+              if (!saving) onSave();
+            }}
+            aria-disabled={saving || undefined}
+            disabled={gymnasts.length === 0 || locked || unchanged}
+            className="aria-disabled:opacity-55"
+          >
+            {saving ? "Guardando…" : startsAt ? "Guardar avisos" : saved ? "Guardar cambios" : "Guardar lista"}
+          </ClubButton>
+        </span>
       </div>
     </div>
   );

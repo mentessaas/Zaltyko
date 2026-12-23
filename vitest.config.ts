@@ -63,6 +63,7 @@ export default defineConfig({
                   "tests/canonical-academy-data-export-pg.test.ts",
                   "tests/canonical-athlete-recovery-pg.test.ts",
                   "tests/product-discovery-pg.test.ts",
+                  "tests/owner-directory-pg.test.ts",
                   "tests/international-bootstrap-pg.test.ts",
                   "tests/general-market-bootstrap-pg.test.ts",
                   "tests/canonical-team-access-pg.test.ts",
@@ -77,13 +78,14 @@ export default defineConfig({
                   "tests/schedule-conflicts-pg.test.ts",
                   "tests/saas-reconciliation-service-pg.test.ts",
                   "tests/monthly-invoice-service-pg.test.ts",
+                  "tests/group-fee-pg.test.ts",
                   "tests/habitual-use-pg.test.ts",
                   "tests/payment-reminders-pg.test.ts",
                   "tests/family-access-pg.test.ts",
                   "tests/owner-academy-settings-pg.test.ts",
                   "tests/owner-summary-charts-pg.test.ts",
                   "tests/group-class-enrollment-pg.test.ts",
-                  "tests/group-fee-pg.test.ts",
+                  "tests/club-day-pg.test.ts",
                 ]),
             ...(!runSandboxReadonlyPostgresSuites
               ? [
