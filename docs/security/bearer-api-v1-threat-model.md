@@ -22,10 +22,10 @@ someone sending junk to exhaust the login provider.
 | 3 | A request mixes a bad token with somebody's cookie, and runs as the cookie's owner | If the header is there, it alone decides. A bad token is 401, never "try the cookie" | yes |
 | 4 | Another website skips the same-origin check by adding the header | The check is skipped only when identity comes from the token, which a browser never adds by itself. A request that carries an `Origin` from elsewhere is still refused, and the API sends no CORS headers | yes |
 | 5 | A token issued for something else is used here: an OAuth client, an anonymous user, the public or service key | Refused before calling Supabase: the role must be `authenticated`, with a user, no `client_id` and not anonymous | yes |
-| 6 | A stolen token does great damage | It lasts as long as a session token. It does not work on Zaltyko's own admin, on creating an academy, on buying or changing the plan, on connecting Stripe or on the full academy export: those stay in the browser | yes |
-| 7 | The list of excluded routes is avoided by writing the address differently | Only plain addresses count: with `%`, `//` or any unusual character the header is ignored | yes |
-| 8 | Old routes outside `/api/v1` start accepting tokens without anyone reviewing them | Only `/api/v1` is covered. `withTenant` and the rest stay as they are | yes |
-| 9 | Junk tokens exhaust the login provider | Malformed, too long and expired ones are refused without a network call. Well-formed fakes cost the same as fake cookies do today | yes |
+| 6 | The app opens more than it needs, and a route added later is open without anyone deciding it | The header counts only on a list of routes the app uses: attendance, calendar, gymnasts, groups, levels, reading pending fees and family notices. Invitations, tutor contacts, payments, plan, export, import and erasure are not on it | yes |
+| 7 | The list is avoided by writing the address differently | The whole address must match. With `%`, `//` or a trailing slash the header is ignored | yes |
+| 8 | Routes outside `/api/v1` start accepting this token without review | They stay as they are: `withTenant` and the rest still ignore the header. `/api/me/*`, `/api/push-tokens` and `/api/mcp` already accepted tokens before, without a flag and without control 5 | yes |
+| 9 | Junk tokens exhaust the login provider or the server | Malformed, too long and expired ones are refused without a network call. Each check uses a client with no background timer. Well-formed fakes cost one call each, as fake cookies do today | yes |
 | 10 | The token ends up in logs or in memory | Only the reason is logged. The cache is keyed by a hash of the token | yes |
 | 11 | A coach gets more through the app than through the web | Same routes and same `resolveOwnerScope`: identity is the only thing that changes | existing role matrix |
 
@@ -36,8 +36,18 @@ environment needs Elvis's yes; turning it off closes the door without a new depl
 
 ## Accepted risks
 
+- **A stolen token is a stolen session.** The list limits what the app opens, not what a thief can do: the same token
+  can be wrapped in a hand-made session cookie and used on every web route its owner can reach. That is already true
+  today, with the flag off. Stopping it needs asking for the password again before export, plan, payments and
+  invitations, which is separate work.
 - Up to 2 seconds of use after signing out.
 - Well-formed fake tokens cause one call each to Supabase. Reads have a per-academy limit only after identity is known.
   Same as cookies today.
 - The phone keeps the session in its secure storage. Losing an unlocked phone is losing the session until the person
   signs out everywhere. Face ID belongs to phase 4.
+
+## Review
+
+An independent security review of the code found no way to mix identities, to skip the same-origin check or to dodge the
+paths. It found three faults, all corrected here: a timer left behind by every token check, a claim in row 6 that was
+not true, and a list of exclusions that forgot the invitations, now turned into a list of what is allowed.

@@ -11,21 +11,57 @@
 export const BEARER_API_ENV_FLAG = "ZALTYKO_BEARER_API_ENABLED";
 
 /**
- * `/api/v1` routes that stay in the browser: a stolen token must not reach
- * them, and the app does not need them.
+ * What the app may use; `*` is one id. Everything else stays in the browser,
+ * so a new route starts closed. Left out on purpose: whatever gives lasting
+ * access (team and family invitations, tutor contacts), moves money, changes
+ * the plan, exports, imports or erases. Add a route here together with the
+ * screen that needs it.
  */
-const BROWSER_ONLY = [
-  "/api/v1/admin",
-  "/api/v1/organizations/bootstrap",
-  "/api/v1/owner/data-export",
-  "/api/v1/owner/payments/connect",
-  "/api/v1/owner/saas/checkout",
-  "/api/v1/owner/saas/portal",
-  "/api/v1/owner/saas/trial",
+const APP_ROUTES = [
+  // Today and taking attendance
+  "owner/attendance/sessions",
+  "owner/attendance/sync",
+  "owner/attendance/today",
+  "owner/calendar",
+  "owner/operational-policy",
+  "owner/sessions/*/attendance",
+  "owner/sessions/*/coaches",
+  "owner/sessions/*/observations",
+  "owner/sessions/*/plan",
+  "owner/sessions/*/plan/blocks/*",
+  "owner/sessions/*/skills",
+  // Gymnasts and groups
+  "owner/athletes",
+  "owner/athletes/*",
+  "owner/athletes/*/objectives",
+  "owner/athletes/*/objectives/*/status",
+  "owner/athletes/*/observations",
+  "owner/athletes/*/observations/*",
+  "owner/athletes/*/progress",
+  "owner/athletes/*/record",
+  "owner/athletes/*/skills",
+  "owner/athletes/*/skills/level-passes",
+  "owner/groups",
+  "owner/groups/*/class-enrollments",
+  "owner/groups/*/classes",
+  "owner/groups/*/memberships",
+  "owner/groups/*/memberships/*",
+  "owner/groups/*/skills",
+  "owner/search",
+  "owner/skill-evaluations",
+  "owner/skill-templates",
+  // Fees, only to read
+  "owner/billing/pending-fees",
+  // Families
+  "family/notices/read",
+  "family/notification-preferences",
 ];
 
-/** No `%`, `//` or other spelling that could dodge the list above. */
-const PLAIN_API_V1_PATH = /^\/api\/v1(?:\/[A-Za-z0-9_.-]+)+$/u;
+// Whole address, so `%`, `//` or a trailing slash never match.
+const APP_PATH = new RegExp(
+  `^/api/v1/(?:${APP_ROUTES.map((route) => route.replaceAll("*", "[A-Za-z0-9_-]+")).join("|")})$`,
+  "u"
+);
 const BEARER_SCHEME = /^bearer(?:\s|$)/iu;
 const BEARER_JWT = /^bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/iu;
 const MAX_TOKEN_LENGTH = 8_192;
@@ -34,11 +70,7 @@ const MAX_TOKEN_LENGTH = 8_192;
 export function usesBearerIdentity(request: Request): boolean {
   if (process.env[BEARER_API_ENV_FLAG] !== "true") return false;
   if (!BEARER_SCHEME.test(request.headers.get("authorization") ?? "")) return false;
-  const { pathname } = new URL(request.url);
-  return (
-    PLAIN_API_V1_PATH.test(pathname) &&
-    !BROWSER_ONLY.some((route) => pathname === route || pathname.startsWith(`${route}/`))
-  );
+  return APP_PATH.test(new URL(request.url).pathname);
 }
 
 /**

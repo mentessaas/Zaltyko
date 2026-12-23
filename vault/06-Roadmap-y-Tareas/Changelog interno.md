@@ -32,7 +32,8 @@ source:
 
 - `src/lib/authz/user-resolver.ts` accepts `Authorization: Bearer` with a Supabase session token, on `/api/v1` only and behind `ZALTYKO_BEARER_API_ENABLED` (off by default). When the header is there it alone decides; the cookie is never a fallback.
 - `hasSameOrigin` lets the app write without an Origin; another website is still refused.
-- Admin, academy creation, plan purchase, Stripe Connect and the full export stay in the browser.
+- The header counts only on a list of routes the app uses. Invitations, tutor contacts, payments, plan, export, import and erasure are not on it; a new route starts closed.
+- Fix that also reaches `/api/me/*`, `/api/push-tokens` and `/api/mcp`: each token check left a refresh timer running for as long as the server lived (`src/lib/supabase/bearer-client.ts`).
 - Threat model, written before the code: `docs/security/bearer-api-v1-threat-model.md`. No SQL.
 
 ## 2026-12-04 — DOMPurify a 3.5.0 por GHSA-hrxw-jjj6-2g2j

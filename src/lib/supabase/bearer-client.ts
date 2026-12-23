@@ -9,6 +9,9 @@ export function createBearerSupabaseClient(token: string) {
   }
 
   return createClient(supabaseUrl, anonKey, {
+    // One client per request. Without this each one keeps a refresh timer
+    // alive for as long as the server runs.
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     global: {
       headers: {
         Authorization: `Bearer ${token}`,

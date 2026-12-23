@@ -100,17 +100,34 @@ describe("where the token counts", () => {
     "/api/super-admin/users",
     "/api/v1",
     "/api/v10/owner/athletes",
+    "/api/v1/a-route-nobody-reviewed",
     "/api/v1/admin/saas/webhooks/e1/reconciliation/confirm",
     "/api/v1/organizations/bootstrap",
-    "/api/v1/owner/data-export",
-    "/api/v1/owner/payments/connect",
+    // Lasting access
+    "/api/v1/owner/staff/invitations",
+    "/api/v1/owner/staff/access",
+    "/api/v1/owner/family-access",
+    "/api/v1/owner/guardians/g1/contacts",
+    "/api/v1/family/invitations/accept",
+    "/api/v1/staff/invitations/accept",
+    // Money and plan
+    "/api/v1/owner/billing/manual-payments",
+    "/api/v1/owner/billing/monthly-invoices/issue",
     "/api/v1/owner/payments/connect/link",
+    "/api/v1/owner/payments/automatic-collection",
+    "/api/v1/family/payment-methods",
     "/api/v1/owner/saas/checkout",
-    "/api/v1/owner/saas/portal",
-    "/api/v1/owner/saas/trial/start",
-    "/api/v1/owner/saas/%63heckout",
-    "/api/v1/owner//saas/checkout",
-    "/api/v1/owner/saas/checkout/",
+    "/api/v1/owner/saas/usage",
+    // Everything at once, or gone
+    "/api/v1/owner/data-export",
+    "/api/v1/owner/athlete-import/confirm",
+    "/api/v1/owner/athletes/a1/archive",
+    "/api/v1/owner/trial-requests/r1/anonymize",
+    // Other spellings of an open route
+    "/api/v1/owner/%61thletes",
+    "/api/v1/owner//athletes",
+    "/api/v1/owner/athletes/",
+    "/api/v1/owner/athletes/a1/../../data-export",
   ])("ignores it on %s: the cookie decides and writes need the same origin", async (path) => {
     const incoming = request(`Bearer ${jwt()}`, path);
     expect(usesBearerIdentity(incoming)).toBe(false);
@@ -128,6 +145,48 @@ describe("where the token counts", () => {
       await expect(resolveUserId(incoming)).resolves.toBe(COOKIE_USER);
     }
     expect(mocks.bearerGetUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("the list of app routes", () => {
+  it.each(["owner/attendance/sync", "owner/sessions/s1/attendance", "owner/athletes/a1", "owner/groups/g1/memberships/m1", "family/notices/read"])(
+    "opens %s",
+    (route) => expect(usesBearerIdentity(request(`Bearer ${jwt()}`, `/api/v1/${route}`))).toBe(true)
+  );
+
+  it("names only routes that exist", () => {
+    const source = readFileSync(join(process.cwd(), "src/lib/authz/bearer-identity.ts"), "utf8");
+    const routes = [...source.matchAll(/^ {2}"((?:owner|family)\/[^"]+)",$/gmu)].map((match) => match[1]!);
+    expect(routes.length).toBeGreaterThan(25);
+    const exists = (directory: string, [segment, ...rest]: string[]): boolean => {
+      if (segment === undefined) return readdirSync(directory).includes("route.ts");
+      const next = readdirSync(directory).find((entry) => (segment === "*" ? entry.startsWith("[") : entry === segment));
+      return next !== undefined && exists(join(directory, next), rest);
+    };
+    const missing = routes.filter((route) => !exists(join(process.cwd(), "src/app/api/v1"), route.split("/")));
+    // They arrive with the other phase 1 pull requests (448 and 450).
+    const arriving = [
+      "owner/athletes",
+      "owner/athletes/*/record",
+      "owner/billing/pending-fees",
+      "owner/groups/*/class-enrollments",
+      "owner/groups/*/classes",
+      "owner/search",
+    ];
+    expect(missing.filter((route) => !arriving.includes(route))).toEqual([]);
+  });
+
+  it("checks each token with a client that leaves no timer behind", async () => {
+    const { createBearerSupabaseClient } = await vi.importActual<typeof import("@/lib/supabase/bearer-client")>(
+      "@/lib/supabase/bearer-client"
+    );
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:9");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "key");
+    const interval = vi.spyOn(globalThis, "setInterval");
+    for (let index = 0; index < 5; index += 1) createBearerSupabaseClient("token");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(interval).not.toHaveBeenCalled();
+    interval.mockRestore();
   });
 });
 
@@ -152,7 +211,7 @@ describe("same origin with a token", () => {
     const own = files(root)
       .filter((file) => /next\/headers|supabase\/server|auth\.getUser/u.test(readFileSync(file, "utf8")))
       .map((file) => file.slice(root.length + 1));
-    // It is in the browser-only list. Any other would mix two identities.
+    // The app cannot use it. Any other would mix two identities.
     expect(own).toEqual(["organizations/bootstrap/route.ts"]);
   });
 });
