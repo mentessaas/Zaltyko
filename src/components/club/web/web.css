@@ -178,3 +178,8 @@
   font-size: 1.0625rem;
   font-weight: 700;
 }
+
+/* The notch of the drawn phone. */
+.club-web .web-device > [aria-hidden="true"].bg-mat-deep {
+  display: none;
+}
