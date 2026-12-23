@@ -7,6 +7,77 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
+
+- Se borran `src/app/api/mcp`, `src/lib/mcp` y `docs/MCP_SETUP.md`. Las herramientas recibían un `academyId` cualquiera y no comprobaban de quién era: con una cuenta cualquiera habrían dado gimnastas (nombre y nacimiento), cobros y correos de otra academia del modelo antiguo.
+- No era alcanzable: `basePath: "/api/mcp"` hacía que `mcp-handler` solo contestara en `/api/mcp/mcp`, que no existe. Leído en el código y en la respuesta 404 de producción; no se probó con una cuenta.
+- `mcp-handler` y `@modelcontextprotocol/sdk` siguen en `package.json` sin uso: los usará el conector nuevo, que se diseña aparte con su ADR.
+
+## 2026-12-23 — Alta del rediseño (rama `feat/phase3-setup`, sin fusionar)
+
+- Octava y última entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- `/owner/setup` en tres pasos: el club (nombre y qué se entrena), pegar la lista de gimnastas y corregirla en la percha, y los días y horas de cada grupo. Al terminar ya hay primera lista. Mientras el club no tenga clases, Hoy ofrece el paso que falta.
+- Leer texto pegado necesita la PR `mentessaas/Zaltyko#449`; guardar los maillots elegidos, la `mentessaas/Zaltyko#453` y su SQL.
+- La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
+- Detalle en `docs/producto/alta-nueva.md`.
+
+## 2026-12-23 — Fugas de uso (rama `fix/usage-leaks`, sin fusionar)
+
+- **Vuelta a casa:** quien vuelve a entrar como familia o entrenadora del modelo nuevo va a `/familia` o a su lista. Antes podía acabar en «Crea tu academia», porque el registro la marca como `owner`. El icono del móvil abre `/auth/redirect`, no la portada.
+- **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
+- **Correos:** uno rechazado con 401, 403 o 429 libera su clave y se reintenta hasta cinco veces; la limpieza de solicitudes a los seis meses también borra los rechazados; cada fallo llega al registro de errores.
+- **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
+- **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
+- Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
+- `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
+- `tests/club-week-pg.test.ts` ya no depende de la hora: fallaba los miércoles desde las 17:00, también en `main`, porque contaba como pendiente la clase de hoy ya empezada.
+
+## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
+
+- Séptima entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin cambios de funcionamiento.
+- Entrar, crear cuenta, recuperar la contraseña y todas las invitaciones comparten un marco nuevo (`EntryShell`); los formularios son los mismos. El superadmin estrena marco, siempre de noche, con sus quince apartados en cuatro grupos.
+- Las pantallas aún sin rehacer toman la letra, los colores y las formas nuevas con `club-old` (`club.css`).
+- Con el interruptor apagado solo cambia una cosa, y es una mejora de accesibilidad: en el superadmin, los filtros tienen nombre y cada tabla su título principal.
+- Detalle en `docs/producto/entrada-y-superadmin.md`.
+
+## 2026-12-23 — Familias del rediseño (rama `feat/phase3-families`, sin fusionar)
+
+- Sexta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin permisos nuevos: quién ve qué lo siguen decidiendo las mismas consultas.
+- `/familia` y la ficha de la gimnasta pasan a ser una sola pantalla que empieza por la respuesta («Alma entrena hoy a las 17:00»), con los próximos días, la asistencia, los niveles, las cuotas de quien paga y los avisos. Cuotas y Avisos, con el mismo aspecto.
+- La tarjeta de pago automático conserva su aspecto anterior (no está abierta en producción). La demo pública sigue con el portal antiguo. Detalle en `docs/producto/familias-nuevo.md`.
+
+## 2026-12-23 — Club del rediseño (rama `feat/phase3-club`, sin fusionar)
+
+- Quinta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- Página nueva `/owner/club` (`src/components/club/home/`): los maillots de los grupos, el equipo con lo que entrena cada persona, el plan y los datos del club. Sustituye en el menú a Equipo y Ajustes, que siguen a un toque.
+- Elegir maillot necesita la PR de los maillots y su SQL, sin aplicar en ningún entorno. Hasta entonces se ven y no se cambian. Al guardar el primero se guardan todos como se ven, para que ninguno se mueva.
+- Invitar al equipo: un enlace que se copia o se comparte desde el móvil, enseñado una sola vez.
+- Pendiente: quitar el acceso a alguien, que hoy no se puede en ninguna pantalla. Detalle en `docs/producto/club.md`.
+
+## 2026-12-23 — Cobros del rediseño (rama `feat/phase3-fees`, sin fusionar)
+
+- Cuarta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
+- `/owner/payments` abre con quién debe, cuánto y desde cuándo (`src/components/club/fees/`). «Ya ha pagado» viene relleno y reparte el pago entre las cuotas, la más antigua primero, con una clave por cuota: repetir no duplica. «Recordar» enseña el correo antes de enviarlo.
+- `pending-fees` admite `groupId` y dice los grupos de cada gimnasta; `club-fees.ts` lee quién ha pagado y cómo va cada grupo.
+- Pendiente: deshacer un pago (hoy no se puede en ninguna pantalla). Detalle en `docs/producto/cobros.md`.
+
+## 2026-12-23 — Horario del rediseño (rama `feat/phase3-schedule`, sin fusionar)
+
+- Tercera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL.
+- `/owner/calendar` pasa a ser la semana con el maillot de cada grupo (`src/components/club/schedule/`). Se crea una clase para un grupo, con sus días, su entrenadora y sus gimnastas.
+- `POST /classes` admite `groupId`: la clase nace unida a su grupo en la misma transacción.
+- Ruta nueva `PUT /classes/{id}/slot`: cambia de día u hora, o quita, un día de la semana de una clase desde ahora. Antes no se podía cambiar el horario de una clase. No toca inscripciones ni cuotas.
+- Arreglo anterior al rediseño: cancelar o cambiar un día contestaba error si fallaba el envío del correo, aunque el cambio ya estaba guardado (`family-notices.ts`).
+- Pendiente: cerrar una clase entera, que cambia las cuotas. Detalle en `docs/producto/horario.md`.
+
+## 2026-12-23 — Gimnastas, ficha, buscador y «+» del rediseño (rama `feat/phase3-gymnasts`, sin fusionar)
+
+- Segunda entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL. Va encima de la PR de Hoy y Pasar lista.
+- `/owner/athletes` pasa a ser la lista de todas las gimnastas con su ficha al lado (`src/components/club/gymnasts/`). La entrenadora entra también, sin nacimiento, familia ni dinero.
+- Buscador general (`ClubSearch.tsx`, ⌘K) y alta rápida con nombre y grupo (`AddGymnast.tsx`) en la cabecera de todas las pantallas.
+- Lecturas (`src/modules/owner-directory`): la lista se ordena por el nombre que se ve y añade quién responde por ella y qué debe ella (nunca lo de su hermana), cada dato solo para quien puede verlo; la ficha añade días y horas; el buscador pone primero los nombres que empiezan por lo escrito. Sin consumidores anteriores.
+- Pendiente: cambiar de grupo en un paso (espera a las PR de cuotas). Detalle en `docs/producto/gimnastas.md`.
+
 ## 2026-12-23 — Menú, Hoy y Pasar lista del rediseño (rama `feat/phase3-today`, sin fusionar)
 
 - Primera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Con él apagado no cambia ninguna pantalla. Sin SQL y sin rutas nuevas.

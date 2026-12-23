@@ -8,10 +8,10 @@ describe("owner onboarding clarity", () => {
       "utf8"
     );
     const setupPage = readFileSync("src/app/owner/setup/page.tsx", "utf8");
-    const form = readFileSync(
-      "src/components/owner-dashboard/OwnerSetupForm.tsx",
-      "utf8"
-    );
+    // The form and the hook that creates the club only once, which the redesign shares.
+    const form = ["OwnerSetupForm.tsx", "use-owner-bootstrap.ts"]
+      .map((file) => readFileSync(`src/components/owner-dashboard/${file}`, "utf8"))
+      .join("\n");
     const marketRegistry = readFileSync(
       "src/modules/organizations/domain/administrative-market-capabilities.ts",
       "utf8"

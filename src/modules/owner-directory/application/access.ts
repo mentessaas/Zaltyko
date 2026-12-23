@@ -118,6 +118,15 @@ export function matchesAll(column: SQL, terms: readonly string[]): SQL {
   )})`;
 }
 
+/** The words of the search begin words of the text: "al" is Alma before it is Valeria. */
+export function beginsWords(column: SQL, terms: readonly string[]): SQL {
+  if (terms.length === 0) return sql`true`;
+  return sql`(${sql.join(
+    terms.map((term) => sql`' ' || ${folded(column)} like ${`% ${term.replace(/[\\%_]/gu, "\\$&")}%`}`),
+    sql` and `
+  )})`;
+}
+
 /** Name as the academy calls her. */
 export const displayName = (alias: SQL) =>
   sql`concat_ws(' ', coalesce(nullif(btrim(${alias}.preferred_name), ''), ${alias}.given_name), ${alias}.family_name)`;

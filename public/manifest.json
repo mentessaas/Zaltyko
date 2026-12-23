@@ -3,7 +3,7 @@
   "name": "Zaltyko - Gestión de Academias",
   "short_name": "Zaltyko",
   "description": "Gestión de gimnastas, clases, asistencia, cobros y comunicación para academias",
-  "start_url": "/",
+  "start_url": "/auth/redirect",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

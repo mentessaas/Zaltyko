@@ -70,7 +70,10 @@ para conciliación; la entrada de auditoría solo conserva su digest.
 `GET /api/v1/owner/billing/manual-payments` lista cargos abiertos dentro del
 scope permitido para owner/admin. `POST` registra el pago ya recibido; la vista
 `/owner/payments` ofrece un formulario corto con importe pendiente precargado y
-permite pagos parciales. El formulario advierte que no inicia un cobro. Junto
+permite pagos parciales. El formulario advierte que no inicia un cobro. `POST`
+admite `expectedOutstandingCents`, lo que la persona veía pendiente: si ya no
+coincide responde 409 y no registra nada, para que dos personas no apunten el
+mismo pago parcial. Junto
 al cargo se guarda la modalidad preferida de esa familia: `manual` por defecto
 o `automatic` solo con entitlement de pago vigente. La preferencia usa CAS por
 versión e idempotencia, y registra actor, auditoría y outbox en una transacción.

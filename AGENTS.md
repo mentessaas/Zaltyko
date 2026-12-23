@@ -31,7 +31,6 @@ src/
 │   ├── authz.ts           # withTenant auth wrapper (REQUIRED for all APIs)
 │   ├── api-response.ts    # apiSuccess(), apiCreated(), apiError()
 │   ├── seo/clusters.ts   # Cluster page utilities
-│   ├── mcp/              # MCP tools (modularized)
 │   ├── dashboard/        # Dashboard types (extracted)
 │   └── geo-loader.ts     # Lazy city loading
 └── types/                # Centralized types (athletes.ts)

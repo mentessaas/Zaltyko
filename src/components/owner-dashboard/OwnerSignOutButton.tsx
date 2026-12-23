@@ -11,7 +11,16 @@ import { useHydrated } from "@/lib/auth/use-hydrated";
  * así que el error de cierre usa la tinta de señal clara (≈5,2:1 sobre
  * `mat-deep`) en lugar de la tinta oscura, que sobre azul no llega a AA.
  */
-export function OwnerSignOutButton({ surface = "light", className }: { surface?: "light" | "mat"; className?: string } = {}) {
+export function OwnerSignOutButton({
+  surface = "light",
+  className,
+  everywhere = false,
+}: {
+  surface?: "light" | "mat";
+  className?: string;
+  /** Also ends the sessions of her other devices, as the super admin always did. */
+  everywhere?: boolean;
+} = {}) {
   const router = useRouter();
   const hydrated = useHydrated();
   const pending = useRef(false);
@@ -31,8 +40,8 @@ export function OwnerSignOutButton({ surface = "light", className }: { surface?:
         setBusy(false);
         return;
       }
-      // End this browser session without revoking the user's other sessions.
-      const { error } = await createClient().auth.signOut({ scope: "local" });
+      // By default, this browser only: the other sessions stay.
+      const { error } = await createClient().auth.signOut({ scope: everywhere ? "global" : "local" });
       if (error) throw error;
       router.replace("/auth/login");
       router.refresh();

@@ -36,7 +36,7 @@ const SECTIONS: ReadonlyArray<{
     id: "gimnastas",
     label: "Gimnastas",
     screens: [
-      { path: "/owner/athletes", label: "Gimnastas", allowed: (can) => can.canManageOrganizationAthletes },
+      { path: "/owner/athletes", label: "Gimnastas", site: true, allowed: () => true },
       { path: "/owner/groups", label: "Grupos", site: true, allowed: management },
       { path: "/owner/enrollments", label: "Inscripciones", site: true, allowed: management },
       { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },
@@ -67,16 +67,8 @@ const SECTIONS: ReadonlyArray<{
   {
     id: "club",
     label: "Club",
-    screens: [
-      {
-        path: "/owner/staff",
-        label: "Equipo",
-        allowed: (can) => can.canManageStaffProfiles || can.canManageTeamAccess,
-      },
-      { path: "/owner/settings", label: "Ajustes", allowed: (can) => can.canManageStaffProfiles },
-      { path: "/owner/subscription", label: "Plan", allowed: (can) => can.canManageSubscription },
-    ],
-    also: ["/owner/insights", "/owner/health-score"],
+    screens: [{ path: "/owner/club", label: "Club", allowed: management }],
+    also: ["/owner/subscription", "/owner/staff", "/owner/settings", "/owner/insights", "/owner/health-score"],
   },
 ];
 

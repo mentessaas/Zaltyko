@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
 
-import { Leotard } from "./Leotard";
+import { groupVars, Leotard } from "./Leotard";
 
 const button = cva(
   "inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-[14px] px-5 py-2.5 text-center text-base font-bold transition-transform duration-100 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-55",
@@ -96,13 +96,18 @@ export function GroupChip({ name, look, detail, pressed, onClick }: GroupChipPro
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
+      style={look && groupVars(look)}
       className={cn(
         "inline-flex min-h-12 shrink-0 items-center gap-2 rounded-[14px] px-4 text-left font-semibold",
         look && "pl-2.5",
-        pressed ? "bg-club-ink text-club-bg" : "bg-club-fill text-club-ink hover:bg-club-fill-2",
+        !pressed
+          ? "bg-club-fill text-club-ink hover:bg-club-fill-2"
+          : look
+            ? "bg-group text-club-paper"
+            : "bg-club-ink text-club-bg",
       )}
     >
-      {look ? <Leotard look={look} className="w-7" /> : null}
+      {look ? <Leotard look={look} className={cn("w-7", pressed && "rounded-lg bg-club-paper p-0.5")} /> : null}
       {name}
       {detail != null ? <small className="text-sm font-medium">{detail}</small> : null}
     </button>

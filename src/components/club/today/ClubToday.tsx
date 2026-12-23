@@ -25,6 +25,8 @@ export interface ClubTodayProps {
   timezone: string;
   pending: ClubPending | null;
   links: { schedule: string; requests: string; fees: string };
+  /** The club is half set up and she can finish it. */
+  setup?: { step: "lista" | "horario"; href: string } | null;
 }
 
 /** Which class of another day is open: the server sends it again on every read. */
@@ -43,6 +45,7 @@ export function ClubToday({
   timezone,
   pending,
   links,
+  setup,
 }: ClubTodayProps) {
   const [now, setNow] = useState(() => new Date(readAt));
   const [chosen, setChosen] = useState<string | null>(openId ?? null);
@@ -145,9 +148,19 @@ export function ClubToday({
         </div>
       ) : (
         <div className="grid justify-items-start gap-4 rounded-[26px] bg-club-fill p-6 lg:rounded-[30px] lg:p-10">
-          <p className="text-lg">El día que haya clase, aquí podrás pasar lista.</p>
+          <p className="text-lg">
+            {setup
+              ? setup.step === "lista"
+                ? "Pega tu lista de gimnastas y aquí tendrás la primera lista para pasar."
+                : "Pon los días y las horas de tus grupos y aquí tendrás la primera lista para pasar."
+              : "El día que haya clase, aquí podrás pasar lista."}
+          </p>
           <ClubButton asChild>
-            <Link href={links.schedule}>Ver el horario</Link>
+            {setup ? (
+              <Link href={setup.href}>{setup.step === "lista" ? "Pegar mi lista" : "Poner el horario"}</Link>
+            ) : (
+              <Link href={links.schedule}>Ver el horario</Link>
+            )}
           </ClubButton>
         </div>
       )}

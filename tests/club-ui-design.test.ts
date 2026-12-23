@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -188,5 +189,29 @@ describe("names on the leotards", () => {
 
   it("takes the initials from the first two words", () => {
     expect(["Noa Campos Ruiz", "Ángela", "élia ñáñez", ""].map(initials)).toEqual(["NC", "Á", "ÉÑ", ""]);
+  });
+});
+
+describe("what the server takes from the browser", () => {
+  it("is only components: any other export of a client file arrives as a function that throws", () => {
+    const root = join(process.cwd(), "src/components/club");
+    const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file));
+    const isClient = (path: string) => /^\s*"use client"/.test(readFileSync(path, "utf8"));
+    const resolve = (from: string, target: string) =>
+      [".ts", ".tsx"].map((end) => join(dirname(join(root, from)), target) + end).find((path) => existsSync(path));
+    const wrong = files
+      .filter((file) => !isClient(join(root, file)))
+      .flatMap((file) =>
+        [...readFileSync(join(root, file), "utf8").matchAll(/import \{([^}]+)\} from "(\.[^"]+)"/g)].flatMap(([, names, target]) => {
+          const path = resolve(file, target!);
+          if (!path || !isClient(path)) return [];
+          return names!
+            .split(",")
+            .map((name) => name.trim())
+            .filter((name) => name && !name.startsWith("type ") && !/^[A-Z][a-z]/.test(name))
+            .map((name) => `${file}: ${name}`);
+        })
+      );
+    expect(wrong).toEqual([]);
   });
 });

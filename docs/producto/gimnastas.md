@@ -1,0 +1,44 @@
+# Gymnasts, their record, the general search and the "+"
+
+Second delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Data and roles:
+`docs/producto/lecturas-del-panel.md`. Visual rules: `docs/design/club-ui.md`. No SQL.
+
+## The list (`/owner/athletes`)
+
+- Every gymnast the person may see, not only the ones without a group. One box finds her by her name or by an adult of her
+  family; one tap filters by group. With more than eight groups the chips become one button that opens the choice. The title
+  answers what was asked: "6 gimnastas en Conjunto", "Nadie con «zzz»". The list says "Debe 45 €" only when something of hers
+  is past its date. Nothing is said of the rest, because no pending fee is not the same as a paid one.
+- "sin clase" marks a gymnast who is in a group and in no class: nobody can take her attendance.
+- What is filtered and open lives in the address, so it can be shared and reloaded. On a phone the back button closes the record.
+- Coaches have the same screen for their site, without birth dates, families or money. Who works at several sites chooses one.
+- `?vista=alta` keeps the previous form, which also creates the family.
+
+## The record
+
+Beside the list on a wide screen, the whole screen on a phone. Fees, family with "Llamar" and "WhatsApp", last eight classes,
+days and hours, and levels when they are on.
+
+- What her family owes for somebody else is said apart and by name ("La familia debe 50 € por Sol Molina"): under "Debe" it would
+  be charged twice.
+- Without a list in 90 days it says so. It does not say she had no classes: perhaps nobody took the list.
+
+- WhatsApp only appears when the phone has its country prefix: guessing one could write to a stranger.
+- "Añadir a otro grupo" joins one more group of a site where she already trains, which is what the server accepts. The first
+  group of somebody with none ("Poner en un grupo") is another request, only for the owner or an admin with every site. It says whether she is in its lists: with `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`
+  off, joining a group does not enroll in its classes, and the screen says so.
+
+## The "+" and the search
+
+- "+": name, surname and group. Somebody with the same name, archived ones included, is asked about once before creating another person, with a link to the record that is already there.
+- Search (`⌘K`, `Ctrl K`): gymnasts, families, groups, classes and invoice numbers, each for who may see it. First the names that begin with
+  what was typed; Enter opens the first. An adult with one gymnast leads to her record.
+
+## Still in the previous screens
+
+- **Changing her group in one step.** Leaving a group does not take her out of its classes yet, so "change" would leave her in
+  two lists. It waits for the fee work (`mentessaas/Zaltyko#454`, `#455`).
+- Her name, her family and archiving her: linked to Grupos from the record. Grupos cannot open somebody without a group, so the record asks for a
+  group first.
+- A class or an invoice found by the search opens its general screen, not the class or the invoice.
+- Goals and notes about a gymnast: in Grupos.

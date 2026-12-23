@@ -4,10 +4,14 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { ZaltykoLockup } from "@/components/brand/ZaltykoMark";
+import { EntryShell } from "@/components/club/entry/EntryShellLazy";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 
 interface AuthPageShellProps {
   title: string;
   description: string;
+  /** The same in fewer words, for the redesigned door. */
+  brief?: string;
   backHref?: string;
   backLabel?: string;
   footer: React.ReactNode;
@@ -25,6 +29,7 @@ interface AuthPageShellProps {
 export function AuthPageShell({
   title,
   description,
+  brief,
   backHref = "/",
   backLabel = "Volver",
   footer,
@@ -33,6 +38,19 @@ export function AuthPageShell({
   sideDescription,
   highlights,
 }: AuthPageShellProps) {
+  if (useNewUi()) {
+    return (
+      <EntryShell
+        title={title}
+        description={brief ?? description}
+        footer={footer}
+        backHref={backHref}
+        backLabel={backLabel}
+      >
+        {children}
+      </EntryShell>
+    );
+  }
   return (
     <div className="chalk-field min-h-screen text-mat-night lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="mat-field-deep flex h-16 items-center justify-between px-5 lg:hidden">
