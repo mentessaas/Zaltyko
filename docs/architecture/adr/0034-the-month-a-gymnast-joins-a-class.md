@@ -65,8 +65,8 @@ or it waits: **«Sí, el nuevo»**.
 - Who leaves and starts nothing else has no line, as before. Only a new class makes the month hers.
 - **The first month an academy invoices with Zaltyko, a change of class waits:** there is no invoice before to read. The same for a
   new gymnast until her first invoice, and when last month's was voided.
-- A rise is recorded enrollment by enrollment. If she left before it, or it was recorded after she left, nothing in her data shows
-  it and she pays last month's price.
+- A rise is recorded enrollment by enrollment. If it was not recorded in the class she left, nothing in her data shows it and she
+  pays last month's price. If it was recorded in advance and she left on day 1 or before, she waits.
 - Once this month's invoice has her, there is nothing to doubt: the quote keeps her line and a retry finds the same invoice.
 - If the family's invoice went out between leaving and joining, she is not in it. The month stays closed, as before, and the
   quote says so (`CLASS_CHANGE_NOT_INVOICED`).
