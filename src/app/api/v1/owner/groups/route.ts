@@ -14,6 +14,7 @@ import {
   createOperationalGroup,
   getOwnerGroupsPageData,
 } from "@/modules/groups/application/group-management-service";
+import { groupLeotardSchema } from "@/modules/groups/domain/group-leotard";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -30,6 +31,7 @@ const bodySchema = z
     programId: z.guid(),
     name: z.string().trim().min(2).max(120),
     capacity: z.number().int().positive().max(5000).nullable(),
+    leotard: groupLeotardSchema.optional(),
   })
   .strict();
 
@@ -148,6 +150,7 @@ export async function POST(request: Request) {
         locationId: group.locationId,
         programId: group.programId,
         capacity: group.capacity,
+        ...(parsedBody.data.leotard ? { leotard: parsedBody.data.leotard } : {}),
       })
     );
   } catch (error) {

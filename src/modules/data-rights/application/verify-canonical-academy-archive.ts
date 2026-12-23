@@ -104,7 +104,8 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   staff_profiles: ["member_id"],
   organization_sports: ["ends_on"],
   programs: ["organization_sport_id", "activity_key"],
-  groups: ["program_id", "capacity"],
+  // color y leotard_cut: solo en archivos que los traen.
+  groups: ["program_id", "capacity", "color", "leotard_cut"],
   group_memberships: ["ends_on"],
   group_membership_history: ["from_status", "reason_code"],
   class_templates: ["program_id", "default_space_id", "effective_to"],
