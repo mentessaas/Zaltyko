@@ -12,6 +12,8 @@ import {
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
 import { helpCategories } from "@/lib/help/articles";
+import { clubHelpCategories, clubHelpFaqs } from "@/lib/help/club-articles";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +35,7 @@ export const metadata: Metadata = {
   },
 };
 
-const faqs = [
+const previousFaqs = [
   {
     question: "¿Cómo doy de alta a una gimnasta?",
     answer: "Desde Gimnastas, completa «Alta de gimnasta» con sus datos. Después puedes vincular a su familia y a las personas responsables desde su ficha.",
@@ -51,6 +53,9 @@ const faqs = [
     answer: "Desde Plan puedes consultar los planes disponibles para tu academia y abrir el Portal de Stripe. Las cuotas familiares se gestionan aparte.",
   },
 ];
+
+const newUi = isNewUiEnabled();
+const faqs = newUi ? clubHelpFaqs : previousFaqs;
 
 const faqSchema = {
   "@context": "https://schema.org",
@@ -77,8 +82,12 @@ export default function HelpPage() {
     >
       <PublicPageHeader
         titleId="help-title"
-        title="Centro de ayuda de Zaltyko para tu academia"
-        lede="Guías rápidas sobre gimnastas, cuotas manuales, clases y asistencia. Si no encuentras tu respuesta, puedes contactar por email."
+        title={newUi ? "¿En qué te ayudamos?" : "Centro de ayuda de Zaltyko para tu academia"}
+        lede={
+          newUi
+            ? "Guías de cuatro pasos. Y si no está lo tuyo, nos escribes."
+            : "Guías rápidas sobre gimnastas, cuotas manuales, clases y asistencia. Si no encuentras tu respuesta, puedes contactar por email."
+        }
       />
 
       {/* Categorías: una lista reglada, como los módulos de la portada; cada
@@ -92,7 +101,7 @@ export default function HelpPage() {
             Explorar por categoría
           </h2>
           <ul className="border-t-[3px] border-mat-night">
-            {helpCategories.map((category) => (
+            {(newUi ? clubHelpCategories : helpCategories).map((category) => (
               <li
                 key={category.title}
                 className="grid gap-3 border-b border-chalk-line py-6 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-8"

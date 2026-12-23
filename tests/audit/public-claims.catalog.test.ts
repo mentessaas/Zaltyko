@@ -229,8 +229,8 @@ describe("L2 — copy pública presente en componentes", () => {
     // The home FAQPage JSON-LD is built from the catalog in home-structured-data.ts.
     const homeStructuredData = readSiteFile("src/lib/launch/home-structured-data.ts");
     const faqPage = readSiteFile("src/app/(site)/faq/page.tsx");
-    expect(faqPage).toContain("ESSENTIAL_FAQS");
-    expect(homeStructuredData).toContain("mainEntity: ESSENTIAL_FAQS.map");
+    expect(faqPage).toContain("publicFaqs()");
+    expect(homeStructuredData).toContain("mainEntity: publicFaqs().map");
     expect(readSiteFile("src/app/page.tsx")).toContain("<Schema json={structuredData.faqPage} />");
     for (const copy of [ESSENTIAL_FAQS.map(item => item.answer).join(" ")]) {
       expect(copy).not.toContain("Network");
@@ -241,7 +241,7 @@ describe("L2 — copy pública presente en componentes", () => {
 
   it("la FAQ de cancelación distingue Free de los planes de pago", () => {
     const faqPage = readSiteFile("src/app/(site)/faq/page.tsx");
-    expect(faqPage).toContain("ESSENTIAL_FAQS");
+    expect(faqPage).toContain("publicFaqs()");
     expect(ESSENTIAL_FAQS.map(item => item.answer).join(" ")).toContain("Al terminar, la academia vuelve a Gratis");
   });
 
@@ -355,7 +355,7 @@ describe("L2 — claims de módulos alineados con capacidades verificadas", () =
 
   it("la FAQ esencial solo habla de importación en la pregunta de la importación activa (PR 278)", () => {
     const faqPage = readSiteFile("src/app/(site)/faq/page.tsx");
-    expect(faqPage).toContain("ESSENTIAL_FAQS");
+    expect(faqPage).toContain("publicFaqs()");
     const importFaq = ESSENTIAL_FAQS.find(item => item.question === "¿Puedo traer mis gimnastas desde un Excel?");
     expect(importFaq?.answer).toContain("vista previa");
     expect(importFaq?.answer).toContain("mismo nombre y fecha de nacimiento");

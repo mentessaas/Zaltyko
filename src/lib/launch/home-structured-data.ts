@@ -1,4 +1,5 @@
-import { ESSENTIAL_FAQS, ESSENTIAL_FEATURES, IMPLEMENTED_HIGHLIGHTS } from "./essential-public-catalog";
+import { ESSENTIAL_FEATURES, IMPLEMENTED_HIGHLIGHTS } from "./essential-public-catalog";
+import { publicFaqs } from "./public-faqs";
 
 /**
  * Feature names for structured data: the essential catalog plus the active
@@ -30,7 +31,7 @@ export function homeStructuredData(input: { description: string; url: string }) 
     faqPage: {
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      mainEntity: ESSENTIAL_FAQS.map(({ question, answer }) => ({
+      mainEntity: publicFaqs().map(({ question, answer }) => ({
         "@type": "Question",
         name: question,
         acceptedAnswer: { "@type": "Answer", text: answer },

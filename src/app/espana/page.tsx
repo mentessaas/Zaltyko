@@ -3,7 +3,7 @@ import { PublicPageShell } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { SPAIN, SPAIN_FAQ_QUESTIONS } from "@/app/(site)/landings/landing-copy";
-import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
+import { publicFaqs } from "@/lib/launch/public-faqs";
 import { LandingHero } from "@/app/(site)/landings/LandingHero";
 import {
   LandingStatement,
@@ -22,7 +22,7 @@ import { TryListBand } from "@/components/club/web/WebPieces";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 
 const c = SPAIN;
-const faqs = ESSENTIAL_FAQS.filter((faq) =>
+const faqs = publicFaqs().filter((faq) =>
   SPAIN_FAQ_QUESTIONS.includes(
     faq.question as (typeof SPAIN_FAQ_QUESTIONS)[number]
   )

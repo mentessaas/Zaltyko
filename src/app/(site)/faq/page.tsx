@@ -11,7 +11,7 @@ import {
   tapeButtonClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
-import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
+import { publicFaqs } from "@/lib/launch/public-faqs";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 
 const categories = [{
   title: "Antes de empezar",
-  questions: ESSENTIAL_FAQS.map(({ question, answer }) => ({ q: question, a: answer })),
+  questions: publicFaqs().map(({ question, answer }) => ({ q: question, a: answer })),
 }];
 
 const faqSchema = {

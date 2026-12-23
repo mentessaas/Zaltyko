@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
+import { CLUB_FAQS } from "@/lib/launch/public-faqs";
 import { PUBLIC_PRODUCT_PLANS } from "@/lib/plans/catalog";
 import { cn } from "@/lib/utils";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
@@ -134,7 +134,7 @@ export function HomePage() {
         <h2 id="home-faq" className={heading}>
           Lo que suelen preguntar
         </h2>
-        <WebFaqList idPrefix="home-faq" items={ESSENTIAL_FAQS} firstOnly />
+        <WebFaqList idPrefix="home-faq" items={CLUB_FAQS} firstOnly />
       </section>
 
       <WebClose
