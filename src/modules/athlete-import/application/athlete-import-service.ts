@@ -47,7 +47,7 @@ import {
 } from "../domain/athlete-import-rows";
 import { type ParsedImportFile, parseAthleteImportFile, parsePastedAthletes } from "./athlete-import-file";
 import { classifyImportRows } from "./athlete-import/classify";
-import { authorizeImport, loadAcademyToday, loadChosenGroupName, loadImportContext } from "./athlete-import/context";
+import { authorizeImport, loadAcademyToday, loadImportContext, loadPastedGroupNames } from "./athlete-import/context";
 import type { AthleteImportPreview, AthleteImportResult } from "./athlete-import/model";
 import { buildPreview, mappingOnlyPreview } from "./athlete-import/preview";
 import { ATHLETE_IMPORT_EVENT, importResultPayloadSchema, writeImport } from "./athlete-import/write";
@@ -91,21 +91,30 @@ const confirmInputSchema = baseInputSchema
   .strict();
 
 /**
- * Fingerprint of what the Owner previewed: the file or pasted text (and the
- * group chosen for it), the column mapping, the academy and the user. A token never confirms another academy's or another
+ * Fingerprint of what the Owner previewed: the file or pasted text (with the
+ * group chosen for it and how it was read), the column mapping, the academy
+ * and the user. A token never confirms another academy's or another
  * user's import.
  */
 export function athleteImportPreviewToken(
   bytes: Uint8Array,
   mapping: AthleteImportMapping,
-  scope: { organizationId: string; userId: string; pasted?: { groupId: string | null } | null }
+  scope: {
+    organizationId: string;
+    userId: string;
+    /**
+     * Pasted text is read with the academy's groups in sight. If they change
+     * and the same text now reads differently, the preview is stale.
+     */
+    pasted?: { groupId: string | null; reading: ParsedImportFile } | null;
+  }
 ): string {
   const fileHash = createHash("sha256").update(bytes).digest("hex");
   const orderedMapping = ATHLETE_IMPORT_FIELDS.map((field) => mapping[field]);
   return createHash("sha256")
     .update(
       `athlete-import:v2:${scope.organizationId.toLowerCase()}:${scope.userId.toLowerCase()}:${fileHash}:${JSON.stringify(orderedMapping)}${
-        scope.pasted ? `:pasted:${scope.pasted.groupId?.toLowerCase() ?? ""}` : ""
+        scope.pasted ? `:pasted:${scope.pasted.groupId?.toLowerCase() ?? ""}:${JSON.stringify([scope.pasted.reading.headers, scope.pasted.reading.rows])}` : ""
       }`
     )
     .digest("hex");
@@ -160,11 +169,21 @@ async function readPasted(
   tx: TransactionClient,
   input: { organizationId: string; fileBytes: Uint8Array; pasted: { groupId: string | null } }
 ): Promise<ParsedImportFile> {
-  const group = input.pasted.groupId
-    ? await loadChosenGroupName(tx, input.organizationId, input.pasted.groupId)
-    : null;
-  return parsePastedAthletes(input.fileBytes, group);
+  return parsePastedAthletes(
+    input.fileBytes,
+    await loadPastedGroupNames(tx, input.organizationId, input.pasted.groupId)
+  );
 }
+
+const pastedReading = (pasted: { groupId: string | null } | null | undefined, reading: ParsedImportFile) =>
+  pasted ? { groupId: pasted.groupId, reading } : null;
+
+const stalePreview = () =>
+  new OperationalError(
+    "IMPORT_PREVIEW_STALE",
+    "El fichero o las columnas no coinciden con la vista previa. Vuelve a generarla antes de importar.",
+    409
+  );
 
 const staleGroups = () =>
   new OperationalError(
@@ -183,7 +202,10 @@ export async function previewAthleteImport(
       await authorizeImport(tx, input, false);
       const file = upload ?? (await readPasted(tx, { ...input, pasted: input.pasted! }));
       const mapping = input.mapping ?? deriveImportMapping(file.headers);
-      const token = athleteImportPreviewToken(input.fileBytes, mapping, input);
+      const token = athleteImportPreviewToken(input.fileBytes, mapping, {
+        ...input,
+        pasted: pastedReading(input.pasted, file),
+      });
       const problems = mappingProblems(mapping, file.headers.length);
       if (problems.length > 0) return mappingOnlyPreview(file, mapping, problems, token);
       const today = await loadAcademyToday(tx, input.organizationId);
@@ -199,18 +221,18 @@ export async function confirmAthleteImport(
 ): Promise<AthleteImportResult> {
   const input = confirmInputSchema.parse(command);
   return withoutPersonalData(async () => {
-    if (athleteImportPreviewToken(input.fileBytes, input.mapping, input) !== input.previewToken) {
-      throw new OperationalError(
-        "IMPORT_PREVIEW_STALE",
-        "El fichero o las columnas no coinciden con la vista previa. Vuelve a generarla antes de importar.",
-        409
-      );
-    }
+    const tokenFor = (reading: ParsedImportFile | null) =>
+      athleteImportPreviewToken(input.fileBytes, input.mapping, {
+        ...input,
+        pasted: reading && pastedReading(input.pasted, reading),
+      });
+    if (!input.pasted && tokenFor(null) !== input.previewToken) throw stalePreview();
     // The file is parsed and classified once, outside the organization lock.
     const upload = input.pasted ? null : parseAthleteImportFile(input.fileBytes);
     const prepared = await db.transaction(async (tx) => {
       await authorizeImport(tx, input, false);
       const file = upload ?? (await readPasted(tx, { ...input, pasted: input.pasted! }));
+      if (input.pasted && tokenFor(file) !== input.previewToken) throw stalePreview();
       const problems = mappingProblems(input.mapping, file.headers.length);
       if (problems.length > 0) {
         throw new OperationalError("IMPORT_FILE_INVALID", problems.join(" "), 422, { reason: "MAPPING" });

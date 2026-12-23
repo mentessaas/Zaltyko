@@ -62,13 +62,21 @@ No se crea pagador. Tampoco inscripción en clases, salvo con grupos y clases un
 200 KB and 1,000 lines, with an optional `groupId` for the whole list. Same preview, permissions, declaration,
 duplicates and limits as a file. No screen uses it yet.
 
-- **Cells copied from Excel**, with or without titles. A single «Nombre y apellidos» column is split.
+- **Cells copied from Excel.** With titles, «Nivel», «Clase» or «Categoría» also name the group, and a «Nombre» column with
+  no «Apellidos» is split. Without titles, each cell is recognised by its shape.
 - **A hand-written list**, one gymnast per line, as in WhatsApp: message stamps, bullets, numbers and emoji are dropped.
-- **Names** are split the Spanish way (two surnames), always with the warning `NAME_SPLIT`. «Pérez García, Lucía» is
-  read as surname and name only when the group is already chosen; otherwise the second piece is taken as a group and the
-  row says that group does not exist.
-- **Contacts** in a line without titles are not stored (`CONTACT_NOT_IMPORTED`): nobody said whose they are.
-- **Anything else** left out is named in the row (`TEXT_NOT_IMPORTED`). A line ending in «:» is an error (`LINE_IS_TITLE`).
+  «Ana García - Base 1», «Luz Mar (Mayores)» and «Ana García, Base 1» carry their group. «Peques:», «Nivel 1» or the name of
+  a group alone on a line is the group of the lines under it.
+- **Is the second piece a group or part of the name?** Decided once for the whole list. It is a group if it matches a group
+  of the academy, sounds like one («Base 2», «Rítmica», «Alevín») or repeats down the list. If it hardly repeats it is part
+  of the name: «García López, Ana» is read as surname and name.
+- **Order and split of names** follow the Spanish use (one or two first names, two surnames) and always carry the warning
+  `NAME_SPLIT`, so the director sees how each one was read.
+- **Contacts** with no adult's name are not stored (`CONTACT_NOT_IMPORTED`), nor a year of birth alone (`BIRTH_YEAR_ONLY`).
+  Anything else left out is named in the row (`TEXT_NOT_IMPORTED`).
+- **Groups must exist.** A row with an unknown group is an error (`GROUP_NOT_FOUND`), as in a file: the screen has to create
+  the groups first and ask for the preview again. The preview token includes how the text was read, so a confirmation never
+  writes something different from what was shown.
 - `row` is the line number, starting at 1.
 
 ## Classes of the group (2026-12-23, flag off)

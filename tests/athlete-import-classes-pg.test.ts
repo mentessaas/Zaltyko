@@ -132,6 +132,26 @@ describe.skipIf(!disposablePgEnabled)("import with classes and pasted lists on d
     ).rejects.toMatchObject({ code: "IMPORT_PREVIEW_STALE" });
   });
 
+  it("asks for a new preview when a new group changes how the same text reads", async () => {
+    const academy = await seedAcademy("reread");
+    await academy.group("Cometas");
+    const text = "Ana Uno, Lunas\nBea Dos, Soles\nEva Tres, Mareas";
+    const input = source(academy, text, { groupId: null });
+    const preview = await previewAthleteImport(input);
+    // With no known group, three different words read as names.
+    expect(preview.rows[0]!.values).toMatchObject({ givenName: "Lunas", familyName: "Ana Uno", group: null });
+    for (const name of ["Lunas", "Soles", "Mareas"]) await academy.group(name);
+    const command = { mapping: preview.mapping, idempotencyKey: commandKey(), legalBasisConfirmed: true as const };
+    await expect(confirmAthleteImport({ ...input, ...command, previewToken: preview.previewToken })).rejects.toMatchObject({
+      code: "IMPORT_PREVIEW_STALE",
+    });
+    expect((await academy.counts()).athletes).toBe(0);
+    const again = await previewAthleteImport(input);
+    expect(again.rows.map((row) => row.values.group)).toEqual(["Lunas", "Soles", "Mareas"]);
+    const result = await confirmAthleteImport({ ...input, ...command, previewToken: again.previewToken });
+    expect(result.created).toHaveLength(3);
+  });
+
   it("refuses another academy's group for a pasted list", async () => {
     const [mine, theirs] = [await seedAcademy("mine"), await seedAcademy("theirs")];
     const foreign = await theirs.group("Ajeno");

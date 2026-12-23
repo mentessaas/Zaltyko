@@ -81,23 +81,26 @@ export async function loadAcademyToday(tx: TransactionClient, organizationId: st
 }
 
 /**
- * Name of the active group chosen for a pasted list.
+ * Names of the academy's active groups, and of the one chosen for a pasted
+ * list. They tell a group from a surname in a list without titles.
  *
  * @internal Uso exclusivo de athlete-import/*; la API pública está en
  * athlete-import-service.ts.
  */
-export async function loadChosenGroupName(
+export async function loadPastedGroupNames(
   tx: TransactionClient,
   organizationId: string,
-  groupId: string
-): Promise<string> {
+  chosenGroupId: string | null
+): Promise<{ chosenGroup: string | null; groupNames: string[] }> {
   const result = await tx.execute(sql`
-    select name from zaltyko.groups
-    where organization_id = ${organizationId}::uuid and id = ${groupId}::uuid and status = 'active'
+    select id::text as id, name from zaltyko.groups
+    where organization_id = ${organizationId}::uuid and status = 'active'
+    order by id
   `);
-  const name = (result.rows[0] as { name?: unknown } | undefined)?.name;
-  if (typeof name !== "string") throw new OperationalError("NOT_FOUND", "Elige un grupo activo de tu academia", 404);
-  return name;
+  const groups = result.rows.map((row) => ({ id: String(row.id), name: String(row.name) }));
+  const chosen = groups.find((group) => group.id === chosenGroupId);
+  if (chosenGroupId && !chosen) throw new OperationalError("NOT_FOUND", "Elige un grupo activo de tu academia", 404);
+  return { chosenGroup: chosen?.name ?? null, groupNames: groups.map((group) => group.name) };
 }
 
 function count(value: unknown, what: string): number {

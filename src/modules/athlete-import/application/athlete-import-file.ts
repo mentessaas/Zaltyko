@@ -16,7 +16,7 @@ import * as XLSX from "xlsx";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import type { ImportIssue } from "../domain/athlete-import-rows";
-import { cleanPastedText, readPastedAthletes } from "../domain/pasted-athletes";
+import { cleanPastedText, hasTitles, readPastedAthletes, withoutChatNoise } from "../domain/pasted-athletes";
 
 /** 2 MiB: a 1,000-row sheet with every column fits in a fraction of it. */
 export const ATHLETE_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
@@ -350,13 +350,15 @@ export const ATHLETE_IMPORT_MAX_TEXT_BYTES = 200 * 1024;
 const MAX_PASTED_LINE = 1000;
 
 /** Cells copied from a spreadsheet, or a list written by hand, one gymnast per line. */
-export function parsePastedAthletes(bytes: Uint8Array, defaultGroup: string | null): ParsedImportFile {
+export function parsePastedAthletes(
+  bytes: Uint8Array,
+  options: { chosenGroup: string | null; groupNames: readonly string[] }
+): ParsedImportFile {
   if (bytes.length > ATHLETE_IMPORT_MAX_TEXT_BYTES) {
     throw invalidFile("El texto es demasiado largo. Pégalo en varias veces.", "TOO_LARGE");
   }
-  const raw = new TextDecoder("utf-8").decode(bytes);
+  const raw = withoutChatNoise(new TextDecoder("utf-8").decode(bytes));
   const fromTable = raw.includes("\t");
-  const text = fromTable ? raw : cleanPastedText(raw);
   let table: string[][];
   if (fromTable) {
     try {
@@ -368,13 +370,10 @@ export function parsePastedAthletes(bytes: Uint8Array, defaultGroup: string | nu
     }
   } else {
     // A title row can also come separated by «;» or «,».
-    const lines = text.split("\n");
+    const lines = cleanPastedText(raw).split("\n");
     const first = lines.find((line) => line.trim()) ?? "";
     const delimiter = detectDelimiter(first);
-    const titled = first.includes(delimiter) && readPastedAthletes([{ row: 1, cells: first.split(delimiter) }], {
-      fromTable: true,
-      defaultGroup: null,
-    }).rows.length === 0;
+    const titled = first.includes(delimiter) && hasTitles(first.split(delimiter));
     table = lines.map((line) => (titled ? line.split(delimiter) : [line]));
   }
   const records = table.map((cells, index) => ({ row: index + 1, cells })).filter((record) => !isBlank(record.cells));
@@ -382,7 +381,8 @@ export function parsePastedAthletes(bytes: Uint8Array, defaultGroup: string | nu
   // Also keeps the pattern matching of a hand-written list cheap.
   const long = records.find((record) => record.cells.join("").length > MAX_PASTED_LINE);
   if (long) throw invalidFile(`La línea ${long.row} es demasiado larga. Pon una gimnasta por línea.`, "LINE_TOO_LONG");
-  const { headers, rows, issues } = readPastedAthletes(records, { fromTable, defaultGroup });
+  const { headers, rows, issues } = readPastedAthletes(records, { fromTable, ...options });
+  if (rows.length === 0) throw invalidFile("Pega al menos una gimnasta.", "EMPTY");
   // Same limits as a file, with the titles as one more record.
   const checked = finish("text", [{ row: 0, cells: headers }, ...rows.map((item) => ({ row: item.row, cells: [...item.cells] }))], new Set());
   return { ...checked, issues };
