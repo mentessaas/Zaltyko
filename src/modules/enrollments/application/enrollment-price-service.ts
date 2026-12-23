@@ -73,6 +73,53 @@ async function syncCurrentPricePointer(
     );
 }
 
+type AssignedPrice = { id: string; amountCents: number; currency: string };
+
+/**
+ * The fee the same gymnast already has at this site, with the amount she pays
+ * and not today's price of the plan. The plan may have been archived since.
+ */
+async function loadOwnFee(
+  tx: TransactionClient,
+  input: {
+    organizationId: string;
+    locationId: string;
+    athleteId: string;
+    pricePlanId: string;
+    assignmentId: string;
+  }
+): Promise<AssignedPrice | undefined> {
+  const [own] = await tx
+    .select({
+      id: enrollmentPriceAssignments.pricePlanId,
+      amountCents: enrollmentPriceAssignments.unitAmountCents,
+      currency: enrollmentPriceAssignments.currency,
+    })
+    .from(enrollmentPriceAssignments)
+    .innerJoin(
+      enrollments,
+      and(
+        eq(enrollments.organizationId, enrollmentPriceAssignments.organizationId),
+        eq(enrollments.id, enrollmentPriceAssignments.enrollmentId)
+      )
+    )
+    .where(
+      and(
+        eq(enrollmentPriceAssignments.organizationId, input.organizationId),
+        eq(enrollmentPriceAssignments.locationId, input.locationId),
+        eq(enrollmentPriceAssignments.id, input.assignmentId),
+        eq(enrollmentPriceAssignments.pricePlanId, input.pricePlanId),
+        eq(enrollments.athleteId, input.athleteId)
+      )
+    )
+    .limit(1);
+  return own;
+}
+
+/**
+ * Gives an enrollment a monthly plan at today's price or, with
+ * `copyFromAssignmentId`, the fee the gymnast already has in another class.
+ */
 export async function assignEnrollmentPriceInTransaction(
   tx: TransactionClient,
   input: {
@@ -81,6 +128,7 @@ export async function assignEnrollmentPriceInTransaction(
     enrollmentId: string;
     pricePlanId: string;
     startsOn: string;
+    copyFromAssignmentId?: string;
     actor: OperationalActor;
     idempotencyKey: string;
   }
@@ -174,18 +222,28 @@ export async function assignEnrollmentPriceInTransaction(
     allowedRoles: priceAssignmentRoles,
   });
 
-  const [plan] = await tx
-    .select()
-    .from(pricePlans)
-    .where(
-      and(
-        eq(pricePlans.organizationId, input.organizationId),
-        eq(pricePlans.id, input.pricePlanId),
-        eq(pricePlans.isActive, true),
-        eq(pricePlans.cadence, "monthly")
-      )
-    )
-    .limit(1);
+  const plan: AssignedPrice | undefined = input.copyFromAssignmentId
+    ? await loadOwnFee(tx, {
+        organizationId: input.organizationId,
+        locationId: input.locationId,
+        athleteId: enrollment.athleteId,
+        pricePlanId: input.pricePlanId,
+        assignmentId: input.copyFromAssignmentId,
+      })
+    : (
+        await tx
+          .select()
+          .from(pricePlans)
+          .where(
+            and(
+              eq(pricePlans.organizationId, input.organizationId),
+              eq(pricePlans.id, input.pricePlanId),
+              eq(pricePlans.isActive, true),
+              eq(pricePlans.cadence, "monthly")
+            )
+          )
+          .limit(1)
+      )[0];
   if (!plan) {
     throw new OperationalError(
       "PRICE_PLAN_NOT_AVAILABLE",
@@ -293,6 +351,7 @@ export async function assignEnrollmentPriceInTransaction(
       startsOn: input.startsOn,
       unitAmountCents: plan.amountCents,
       currency: plan.currency,
+      ...(input.copyFromAssignmentId ? { copiedFromAssignmentId: input.copyFromAssignmentId } : {}),
     },
   });
   await appendAuditEntry(tx, {
@@ -309,6 +368,7 @@ export async function assignEnrollmentPriceInTransaction(
       startsOn: input.startsOn,
       unitAmountCents: plan.amountCents,
       currency: plan.currency,
+      ...(input.copyFromAssignmentId ? { copiedFromAssignmentId: input.copyFromAssignmentId } : {}),
     },
   });
   return assignment;

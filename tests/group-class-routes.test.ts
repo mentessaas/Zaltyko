@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   assignOwnerAthleteToFirstGroupWithClasses: vi.fn(),
   addGroupMembership: vi.fn(),
   createAthleteForGroup: vi.fn(),
+  getGroupFee: vi.fn(),
+  setGroupFee: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: mocks.currentUser }));
@@ -32,6 +34,7 @@ vi.mock("@/modules/groups/application/group-class-enrollment-service", () => ({
   createAthleteForGroupWithClasses: mocks.createAthleteForGroupWithClasses,
   assignOwnerAthleteToFirstGroupWithClasses: mocks.assignOwnerAthleteToFirstGroupWithClasses,
 }));
+vi.mock("@/modules/groups/application/group-fee-service", () => ({ getGroupFee: mocks.getGroupFee, setGroupFee: mocks.setGroupFee }));
 vi.mock("@/modules/groups/application/group-membership-service", () => ({
   addGroupMembership: mocks.addGroupMembership,
   createAthleteForGroup: mocks.createAthleteForGroup,
@@ -40,6 +43,7 @@ vi.mock("@/modules/groups/application/group-management-service", () => ({ search
 
 import { GET as preview, POST as confirm } from "@/app/api/v1/owner/groups/[groupId]/class-enrollments/route";
 import { GET as readClasses, PUT as writeClasses } from "@/app/api/v1/owner/groups/[groupId]/classes/route";
+import { GET as readFee, PUT as writeFee } from "@/app/api/v1/owner/groups/[groupId]/fee/route";
 import { POST as join } from "@/app/api/v1/owner/groups/[groupId]/memberships/route";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG, isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -136,6 +140,36 @@ describe("group classes HTTP boundary", () => {
   });
 });
 
+describe("group fee HTTP boundary", () => {
+  const body = { organizationId, pricePlanId: classTemplateId };
+
+  it("reads and writes with the session's actor, without cache", async () => {
+    mocks.getGroupFee.mockResolvedValue({ available: true, fee: null });
+    mocks.setGroupFee.mockResolvedValue({ fee: null });
+    const read = await readFee(request(`fee?organizationId=${organizationId}`), context);
+    expect([read.status, read.headers.get("cache-control")]).toEqual([200, "private, no-store"]);
+    expect(mocks.getGroupFee).toHaveBeenCalledWith({ organizationId, groupId, actor });
+    for (const pricePlanId of [classTemplateId, null]) {
+      expect((await writeFee(request("fee", { method: "PUT", body: { organizationId, pricePlanId } }), context)).status).toBe(200);
+      expect(mocks.setGroupFee).toHaveBeenLastCalledWith({ organizationId, groupId, actor, pricePlanId, idempotencyKey: "group-class-key-01" });
+    }
+  });
+
+  it("refuses no session, another origin, a missing plan and an amount from the browser", async () => {
+    const attempts: Array<[number, Request]> = [
+      [403, request("fee", { method: "PUT", body, headers: { origin: "https://evil.invalid" } })],
+      [400, request("fee", { method: "PUT", body, headers: { "idempotency-key": "short" } })],
+      [400, request("fee", { method: "PUT", body: { organizationId } })],
+      [400, request("fee", { method: "PUT", body: { ...body, amountCents: 1 } })],
+    ];
+    for (const [status, attempt] of attempts) expect((await writeFee(attempt, context)).status).toBe(status);
+    mocks.currentUser.mockResolvedValue(null);
+    expect((await writeFee(request("fee", { method: "PUT", body }), context)).status).toBe(401);
+    expect((await readFee(request(`fee?organizationId=${organizationId}`), context)).status).toBe(401);
+    expect(mocks.setGroupFee).not.toHaveBeenCalled();
+  });
+});
+
 describe("joining a group with the flag on and off", () => {
   const membership = { id: athleteId, groupId, athleteId, startsOn: "2026-12-23", status: "active" };
   const body = { organizationId, athleteId, startsOn: "2026-12-23", status: "active" };
@@ -151,10 +185,11 @@ describe("joining a group with the flag on and off", () => {
   it("uses the joined transaction and returns the enrollments when it is on", async () => {
     vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true");
     const enrollments = [{ enrollmentId: memberId, athleteId, classTemplateId, startsOn: "2026-12-23" }];
-    mocks.addGroupMembershipWithClasses.mockResolvedValue({ result: membership, enrollments });
-    mocks.createAthleteForGroupWithClasses.mockResolvedValue({ result: membership, enrollments });
+    const fee = { athleteId, source: "hers", pricePlanId: memberId, amountCents: 4500, currency: "EUR" };
+    mocks.addGroupMembershipWithClasses.mockResolvedValue({ result: membership, enrollments, fee });
+    mocks.createAthleteForGroupWithClasses.mockResolvedValue({ result: membership, enrollments, fee });
     const existing = await join(request("memberships", { method: "POST", body }), context);
-    expect((await existing.json()).data).toEqual({ ...membership, enrollments });
+    expect((await existing.json()).data).toEqual({ ...membership, enrollments, fee });
     const created = await join(
       request("memberships", { method: "POST", body: { organizationId, newAthlete: { givenName: "Ana", familyName: "QA" } } }),
       context

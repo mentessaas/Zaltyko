@@ -5,6 +5,7 @@
  */
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 
 import {
@@ -85,6 +86,7 @@ export async function buildMonthlyInvoiceOptions(
 
   const { familyResults, unassignedEnrollments } = assembleQuoteFamilies({
     bounds,
+    ownFeeCoversEveryClass: isGroupClassEnrollmentEnabled(),
     plans,
     enrollmentRows,
     memberRows,

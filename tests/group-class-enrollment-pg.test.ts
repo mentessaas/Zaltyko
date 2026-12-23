@@ -302,7 +302,7 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
     ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   });
 
-  it("what a new class does to the family's monthly invoice, with and without a fee", async () => {
+  it("a new class without a fee holds back the family's monthly invoice until it has one", async () => {
     const academy = await seedAcademy("fees");
     const org = sql`${academy.organizationId}::uuid`;
     const site = academy.locationIds[0]!;
@@ -329,7 +329,6 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
       return id;
     };
     const both = await plan("Mensual", 4500, [first, second]);
-    const dearer = await plan("Refuerzo", 6000, [second]);
     const pay = (enrollmentId: string, pricePlanId: string, startsOn: string) =>
       assignEnrollmentPrice({ organizationId: academy.organizationId, locationId: site, enrollmentId, pricePlanId, startsOn, actor: academy.owner, idempotencyKey: commandKey() });
     for (const athleteId of [lucia, nora]) {
@@ -357,30 +356,23 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
     const proposal = await previewGroupClassEnrollments({ organizationId: academy.organizationId, groupId, actor: academy.owner });
     expect(proposal.enrollments).toEqual([expect.objectContaining({ athleteId: unpaid, needsFee: true })]);
 
-    const { enrollments } = await addGroupMembershipWithClasses({
+    const { enrollments } = await confirmGroupClassEnrollments({
       organizationId: academy.organizationId,
       groupId,
-      athleteId: lucia,
-      startsOn: academy.today,
-      status: "active",
+      enrollments: [{ athleteId: unpaid, classTemplateId: second }],
       idempotencyKey: commandKey(),
       actor: academy.owner,
     });
     const blocked = await quote(next);
     expect(blocked.canIssue).toBe(false);
     expect(blocked.reasons).toContain("PRICE_ASSIGNMENT_REQUIRED");
-    // Never a wrong amount: only the sister with no change keeps her line.
-    expect(blocked.total).toBe(4500);
+    // Never a wrong amount: her sisters keep their lines.
+    expect(blocked.total).toBe(9000);
 
-    // With the plan she already has, next month costs the same as before.
     await pay(enrollments[0]!.enrollmentId, both, academy.today);
-    expect(await quote(next)).toEqual(clean);
+    expect(await quote(next)).toEqual({ ...clean, total: 13500 });
     // The month she joins stays blocked: there is no part-month invoice.
     if (!academy.today.endsWith("-01")) expect((await quote(month)).reasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
-
-    // With the group's own dearer plan, the two plans collide.
-    await pay(enrollments[0]!.enrollmentId, dearer, `${next}-01`);
-    expect((await quote(next)).reasons).toContain("ATHLETE_TARIFF_CONFLICT");
   });
 
   it("refuses to enroll in a read-only academy over its plan limit", async () => {
