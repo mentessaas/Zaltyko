@@ -193,7 +193,6 @@ src/lib/limits/
 | `metrics.ts` | Metrics service |
 | `offline/db.ts` | IndexedDB wrapper |
 | `offline/operations-queue.ts` | Offline queue |
-| `mcp/` | MCP tools |
 | `receipts/receipt-generator.ts` | Receipt PDF |
 | `scheduling/coach-availability.ts` | Coach availability |
 | `search/search-service.ts` | Search |

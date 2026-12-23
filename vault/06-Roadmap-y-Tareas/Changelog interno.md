@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
+
+- Se borran `src/app/api/mcp`, `src/lib/mcp` y `docs/MCP_SETUP.md`. Las herramientas recibían un `academyId` cualquiera y no comprobaban de quién era: con una cuenta cualquiera habrían dado gimnastas (nombre y nacimiento), cobros y correos de otra academia del modelo antiguo.
+- No era alcanzable: `basePath: "/api/mcp"` hacía que `mcp-handler` solo contestara en `/api/mcp/mcp`, que no existe. Leído en el código y en la respuesta 404 de producción; no se probó con una cuenta.
+- `mcp-handler` y `@modelcontextprotocol/sdk` siguen en `package.json` sin uso: los usará el conector nuevo, que se diseña aparte con su ADR.
+
 ## 2026-12-23 — Alta del rediseño (rama `feat/phase3-setup`, sin fusionar)
 
 - Octava y última entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
