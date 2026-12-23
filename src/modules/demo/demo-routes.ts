@@ -58,6 +58,39 @@ export function demoHrefFor(href: string): string | null {
 }
 
 /**
+ * With the redesigned screens: the day and the list are one screen, the week
+ * another, and what is filtered or open travels in the address.
+ */
+const CLUB_TO_DEMO: ReadonlyMap<string, string> = new Map([
+  ["/owner", "/demo"],
+  ["/owner/attendance", "/demo"],
+  ["/owner/calendar", "/demo/clases"],
+  ["/owner/athletes", "/demo/gimnastas"],
+  ["/owner/payments", "/demo/cuotas"],
+  ["/familia", "/demo/familia"],
+  ["/familia/cuotas", "/demo/familia/cuotas"],
+]);
+
+export function clubDemoHrefFor(href: string): string | null {
+  if (!demoHrefFor(href)) return null;
+  const url = new URL(href, PLACEHOLDER_ORIGIN);
+  const path = normalizePath(url.pathname);
+  const athlete = /^\/familia\/gimnastas\/([^/]+)$/.exec(path);
+  const to = athlete ? `/demo/familia/gimnastas/${athlete[1]}` : CLUB_TO_DEMO.get(path);
+  return to ? `${to}${url.search}${url.hash}` : DEMO_UNAVAILABLE_PATH;
+}
+
+/** The other way round: which section of the menu a page of the demo is. */
+export function clubRealPath(pathname: string): string {
+  const path = normalizePath(pathname);
+  return [...CLUB_TO_DEMO].find(([, to]) => to === path)?.[0] ?? pathname;
+}
+
+/** For who changes the address by itself instead of following a link. */
+export const clubHrefAt = (pathname: string, href: string): string =>
+  (isDemoPath(pathname) && clubDemoHrefFor(href)) || href;
+
+/**
  * Ruta real que corresponde a una ruta de la demo. La navegación del panel
  * decide qué apartado está activo comparando contra las rutas reales.
  */

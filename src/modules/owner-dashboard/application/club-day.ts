@@ -16,6 +16,7 @@ export type AttendanceMark = "present" | "absent" | "excused" | "late";
 export interface ClubGymnast {
   /** The enrollment: what a mark is recorded on. */
   id: string;
+  athleteId: string;
   name: string;
   trial: boolean;
   mark: AttendanceMark | null;
@@ -38,6 +39,17 @@ export interface ClubClass {
   place: string;
   coachNames: string[];
   gymnasts: ClubGymnast[];
+}
+
+/** How the screens of the redesign call and paint each class of the day, for the list a phone keeps. */
+export async function getClubDayLooks(scope: OwnerScope) {
+  const classes = await getClubDay({ scope });
+  return new Map(
+    classes.map(({ id, name, look, startsAt, endsAt, timezone, place }) => [
+      id,
+      { name, look, startsAt, endsAt, timezone, place },
+    ])
+  );
 }
 
 /**
@@ -117,6 +129,7 @@ export async function getClubDay(input: { scope: OwnerScope; sessionIds?: readon
   for (const row of roster) {
     gymnasts.get(row.session_id)?.push({
       id: row.enrollment_id,
+      athleteId: row.athlete_id,
       name: `${row.given_name} ${row.family_name}`.trim(),
       trial: row.is_trial,
       mark: row.status as AttendanceMark | null,

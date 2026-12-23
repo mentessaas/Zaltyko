@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
+import { ClubDemoFees, type DemoQuery } from "@/components/demo/club/screens";
 import { DemoStepper } from "@/components/demo/DemoStepper";
 import { ManualPaymentForm } from "@/components/owner-dashboard/ManualPaymentForm";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import {
   DEMO_ACTOR_ID,
   DEMO_ORGANIZATION_ID,
@@ -19,7 +21,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Cobros · Demo de Zaltyko" };
 
-export default function DemoPaymentsPage() {
+export default async function DemoPaymentsPage({ searchParams }: { searchParams: Promise<DemoQuery> }) {
+  if (isNewUiEnabled()) return <ClubDemoFees query={await searchParams} />;
   return (
     <OwnerWorkspacePageShell
       demo

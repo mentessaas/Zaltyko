@@ -13,11 +13,13 @@ interface FamilyShellProps {
   title?: string | null;
   /** Whose session it is: a family often has more than one address. */
   email?: string | null;
+  /** The public demo: nobody is signed in. */
+  demo?: boolean;
   children: ReactNode;
 }
 
 /** The frame of the family's screens. Server-only: the switch for the notices is read here. */
-export function FamilyShell({ active, title, email, children }: FamilyShellProps) {
+export function FamilyShell({ active, title, email, demo = false, children }: FamilyShellProps) {
   return (
     <ClubRoot className="[--club-tabs-height:calc(66px+max(10px,env(safe-area-inset-bottom)))] lg:[--club-tabs-height:0px]">
       <a
@@ -36,13 +38,13 @@ export function FamilyShell({ active, title, email, children }: FamilyShellProps
           items={[
             { href: "/familia", label: "Hoy", icon: "hoy", active: active === "home" },
             { href: "/familia/cuotas", label: "Cuotas", icon: "cobros", active: active === "fees" },
-            ...(isFamilyAccessFlagOn()
+            ...(isFamilyAccessFlagOn() && !demo
               ? [{ href: "/familia/avisos", label: "Avisos", icon: "avisos" as const, active: active === "notices" }]
               : []),
           ]}
         />
         <div className="flex shrink-0 lg:justify-self-end">
-          <AccountMenu email={email} />
+          {demo ? null : <AccountMenu email={email} help="familia" />}
         </div>
       </header>
       <main

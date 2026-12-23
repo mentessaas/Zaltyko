@@ -17,7 +17,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const querySchema = z.object({ organizationId: z.guid().optional() });
+const querySchema = z.object({
+  organizationId: z.guid().optional(),
+  /** What to open on arrival: the next step of Hoy brings her to the invitation. */
+  abrir: z.enum(["equipo"]).optional().catch(undefined),
+});
 
 /** New with the redesign: it does not exist while the switch is off. Management only. */
 export default async function OwnerClubPage({
@@ -44,5 +48,5 @@ export default async function OwnerClubPage({
     }
     throw error;
   }
-  return <ClubHomeScreen scope={scope} userId={user.id} />;
+  return <ClubHomeScreen scope={scope} userId={user.id} inviting={query.data.abrir === "equipo"} />;
 }

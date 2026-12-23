@@ -12,15 +12,19 @@ import {
   type ReactNode,
 } from "react";
 
+import { clubScope } from "@/components/club/ClubRoot";
+import { ClubButton } from "@/components/club/controls";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { capturePublicGrowthEvent } from "@/lib/growth/client";
+import { useNewUi } from "@/lib/club-ui/new-ui";
+import { DEMO_PRACTICE, demoClubResponders } from "@/modules/demo/demo-club";
 import { DEMO_NOTICE, installDemoFetch } from "@/modules/demo/demo-guard";
 import {
   DEMO_ORGANIZATION_ID,
   DEMO_PLAN_POLICY,
   demoApiResponders,
 } from "@/modules/demo/demo-fixtures";
-import { demoHrefFor } from "@/modules/demo/demo-routes";
+import { clubDemoHrefFor, demoHrefFor } from "@/modules/demo/demo-routes";
 import { demoSectionOf } from "@/modules/demo/demo-steps";
 
 const SIGNUP_HREF = "/auth/register?role=owner";
@@ -39,7 +43,8 @@ let onWriteBlocked: () => void = () => undefined;
 function ensureGuard(): void {
   if (typeof window === "undefined" || uninstallGuard) return;
   uninstallGuard = installDemoFetch(window, {
-    responders: demoApiResponders,
+    responders: [...demoClubResponders, ...demoApiResponders],
+    practice: DEMO_PRACTICE,
     onWriteBlocked: () => onWriteBlocked(),
   });
   // La política del plan se siembra de forma síncrona: nada queda «cargando» ni
@@ -69,10 +74,10 @@ function clearDemoStorage(): void {
   }
 }
 
-function rewriteLinks(root: ParentNode): void {
+function rewriteLinks(root: ParentNode, demoOf: typeof demoHrefFor): void {
   root.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((anchor) => {
     const href = anchor.getAttribute("href") ?? "";
-    const mapped = demoHrefFor(href);
+    const mapped = demoOf(href);
     if (!mapped) return;
     anchor.setAttribute(REAL_HREF_ATTRIBUTE, href);
     anchor.setAttribute("href", mapped);
@@ -97,6 +102,8 @@ export function DemoSandbox({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const section = demoSectionOf(pathname);
+  const newUi = useNewUi();
+  const demoOf = newUi ? clubDemoHrefFor : demoHrefFor;
 
   ensureGuard();
 
@@ -141,11 +148,11 @@ export function DemoSandbox({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    rewriteLinks(root);
-    const observer = new MutationObserver(() => rewriteLinks(root));
+    rewriteLinks(root, demoOf);
+    const observer = new MutationObserver(() => rewriteLinks(root, demoOf));
     observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
     return () => observer.disconnect();
-  }, []);
+  }, [demoOf]);
 
   useEffect(() => {
     if (!noticeOpen) return;
@@ -174,7 +181,7 @@ export function DemoSandbox({ children }: { children: ReactNode }) {
     }
 
     const real = anchor.getAttribute(REAL_HREF_ATTRIBUTE) ?? href;
-    const mapped = demoHrefFor(real);
+    const mapped = demoOf(real);
     if (!mapped) return;
     const opensElsewhere =
       event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || anchor.getAttribute("target") === "_blank";
@@ -192,7 +199,7 @@ export function DemoSandbox({ children }: { children: ReactNode }) {
     const method = (form.getAttribute("method") ?? "get").toLowerCase();
     if (form.hasAttribute("action") && method === "get") {
       // Un formulario de consulta (por ejemplo, el selector de sede): se queda en la demo.
-      const mapped = demoHrefFor(form.getAttribute("action") ?? "");
+      const mapped = demoOf(form.getAttribute("action") ?? "");
       if (mapped) router.push(mapped);
       return;
     }
@@ -202,7 +209,28 @@ export function DemoSandbox({ children }: { children: ReactNode }) {
   return (
     <div ref={rootRef} data-demo-root="" onClickCapture={onClickCapture} onSubmitCapture={onSubmitCapture}>
       {children}
-      {noticeOpen ? (
+      {noticeOpen && newUi ? (
+        <div
+          role="status"
+          data-demo-notice=""
+          className={`${clubScope} fixed inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-[70] mx-auto max-w-[480px] overflow-clip rounded-[22px] lg:bottom-6`}
+        >
+          <div className="bg-club-ink p-5 text-club-bg [--club-focus:currentColor]">
+          <p className="text-xl font-bold">{DEMO_NOTICE}</p>
+          <p className="mt-1">En tu club, esto quedaría guardado.</p>
+          <p className="mt-4 flex flex-wrap gap-2">
+            <ClubButton asChild className="bg-club-bg text-club-ink">
+              <Link href={SIGNUP_HREF} data-demo-cta="aviso">
+                Crear mi club gratis
+              </Link>
+            </ClubButton>
+            <ClubButton tone="ghost" onClick={() => setNoticeOpen(false)}>
+              Seguir mirando
+            </ClubButton>
+          </p>
+          </div>
+        </div>
+      ) : noticeOpen ? (
         <div
           role="status"
           aria-live="polite"

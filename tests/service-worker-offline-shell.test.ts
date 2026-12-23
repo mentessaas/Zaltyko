@@ -58,6 +58,14 @@ describe("service worker: pasar lista sin conexión", () => {
     expect(res.headers.get("location")).toBe(`${ORIGIN}/pasar-lista-sin-conexion`);
   });
 
+  it.each(["/owner?organizationId=org-1", "/owner/", "/auth/redirect"])("Hoy y la app instalada (%s) también", async (path) => {
+    const worker = load(["/pasar-lista-sin-conexion"]);
+    expect((await run(worker, path)).headers.get("location")).toBe(`${ORIGIN}/pasar-lista-sin-conexion`);
+    // Quien nunca ha pasado lista en este móvil (una familia) ve la página de siempre.
+    const other = load([]);
+    expect(await run(other, path)).toBe(other.offline);
+  });
+
   it("de /owner conserva la sesión pedida (?sessionId=) como ?sesion=", async () => {
     const worker = load(["/pasar-lista-sin-conexion"]);
     const res = await run(

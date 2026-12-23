@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
+
+- Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.
+- **Hoy:** un solo siguiente paso (invitar a la entrenadora, poner las cuotas, invitar a las familias), con «Ahora no» durante un mes. La lista se pasa aunque el club supere su plan (el servidor lo permite con `mentessaas/Zaltyko#465`).
+- **Después de la lista:** un toque en la gimnasta para marcar lo que ha conseguido, dar por superado un nivel o dejar una nota al equipo. También desde su ficha.
+- **Sin cobertura:** la pantalla nueva sobre la lista guardada en el móvil, con el maillot de cada grupo.
+- **Ayuda** en el menú de la cuenta, para dirección, entrenadoras y familias, e invitación a poner Zaltyko en la pantalla del móvil.
+- **Demo pública** con las pantallas nuevas y un club de ejemplo donde se puede pasar lista. Detalle en `docs/demo-publica.md`.
+- **También con el interruptor apagado:** quien tiene una cuenta de la versión antigua ve un correo ya escrito y «Cerrar sesión» en `/owner/setup`, donde antes no había ningún botón; y sin cobertura, `/owner` y la app instalada abren la lista guardada en los móviles que ya han pasado lista.
+
 ## 2026-12-23 — Alta del rediseño (rama `feat/phase3-setup`, sin fusionar)
 
 - Octava y última entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.

@@ -37,7 +37,7 @@ export function SetupFrame({ step, title, children, wide = false, look = GREEN, 
             <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
             Zaltyko
           </p>
-          <AccountMenu />
+          <AccountMenu help="direccion" />
         </header>
         {wide ? null : (
           <div

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -13,9 +14,12 @@ import { AttendanceDots } from "../attendance";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars, Leotard } from "../Leotard";
+import type { ProgressTools } from "../progress/ProgressDialog";
 import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
+
+const ProgressDialog = dynamic(() => import("../progress/ProgressDialog").then((module) => module.ProgressDialog));
 
 export interface RecordScope {
   organizationId: string;
@@ -26,6 +30,8 @@ export interface RecordScope {
   canPlace: boolean;
   /** Time zone of each site: a group starts on the day it is there. */
   timezones: Record<string, string>;
+  /** What can be written down about her. */
+  tools?: ProgressTools;
 }
 
 interface GymnastRecordProps {
@@ -188,6 +194,9 @@ function Facts({
   const edit = new URLSearchParams(at);
   if (group) edit.set("groupId", group.groupId);
   const line = "flex flex-wrap items-center gap-x-3.5 gap-y-2";
+  const { tools } = scope;
+  const [writing, setWriting] = useState(false);
+  const writer = useRef<HTMLButtonElement>(null);
 
   return (
     <div>
@@ -325,6 +334,37 @@ function Facts({
           <JoinGroup record={record} scope={scope} groups={groups} onChanged={onChanged} />
         )}
       </Section>
+
+      {site && record.athlete.isActive && (tools?.notes || tools?.levels) ? (
+        <Section title="Cómo va">
+          <ClubButton ref={writer} tone="soft" onClick={() => setWriting(true)}>
+            {tools.notes && tools.levels
+              ? "Apuntar nota o elementos"
+              : tools.notes
+                ? "Apuntar una nota"
+                : "Marcar lo que ha conseguido"}
+          </ClubButton>
+          <ProgressDialog
+            target={
+              writing
+                ? {
+                    athleteId: record.athlete.athleteId,
+                    name: record.athlete.name,
+                    look: group?.look ?? null,
+                    organizationId: scope.organizationId,
+                    locationId: site,
+                  }
+                : null
+            }
+            tools={tools}
+            onClose={() => {
+              setWriting(false);
+              requestAnimationFrame(() => writer.current?.focus());
+              onChanged();
+            }}
+          />
+        </Section>
+      ) : null}
 
       {record.levels?.length ? (
         <Section title="Niveles">

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
+import { clubHrefAt } from "@/modules/demo/demo-routes";
 import type { FeeAthlete, MonthFees, PaidFamily, PaidFees } from "@/modules/owner-directory/application/club-fees";
 import type { FamilyPendingFees, PendingFees } from "@/modules/owner-directory/application/pending-fees";
 import type { ReminderSkipReason } from "@/modules/payment-reminders/domain/reminder-policy";
@@ -92,6 +93,7 @@ export function ClubFees(props: ClubFeesProps) {
   const { organizationId, locationId, sites, allSites, filters, pending, paid, month, groups, reminders, today } =
     props;
   const router = useRouter();
+  const pathname = usePathname();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
   const [going, start] = useTransition();
@@ -121,7 +123,7 @@ export function ClubFees(props: ClubFeesProps) {
   const go = (change: Partial<FeeFilters>) => {
     if (saving) return;
     setOpen(null);
-    start(() => router.push(`/owner/payments?${address(change)}`, { scroll: false }));
+    start(() => router.push(clubHrefAt(pathname, `/owner/payments?${address(change)}`), { scroll: false }));
   };
   const finish = (text: string) => {
     setOpen(null);

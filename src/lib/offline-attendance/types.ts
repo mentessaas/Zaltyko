@@ -6,6 +6,8 @@
  * fecha de nacimiento, datos de salud, contactos de familia ni notas.
  */
 
+import type { Leotard } from "@/lib/club-ui/design";
+
 export type AttendanceStatus = "present" | "absent" | "late" | "excused";
 
 export const ATTENDANCE_STATUSES: readonly AttendanceStatus[] = [
@@ -45,6 +47,8 @@ export interface SnapshotSession {
   startTime: string | null;
   endTime: string | null;
   athletes: SnapshotAthlete[];
+  /** How the redesigned screens call and paint the class. Only with them on. */
+  club?: { name: string; look: Leotard; startsAt: string; endsAt: string; timezone: string; place: string };
   /** Marcas que ya había en el servidor al descargar la lista. */
   marks: Record<string, SnapshotMark>;
 }
