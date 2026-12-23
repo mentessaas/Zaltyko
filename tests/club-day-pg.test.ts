@@ -176,7 +176,12 @@ describe.skipIf(!disposablePgEnabled)("Hoy on disposable PostgreSQL", () => {
     expect(owner.owed).toEqual([]);
     // The class of yesterday at the south counts for who has both sites, and only for them.
     expect((await pending(manager))!).toMatchObject({ missingLists: owner.missingLists, owed: null });
-    expect((await pending(northOnly))!.missingLists).toBe(owner.missingLists - 1);
+    // Today's at the south ends at 21:30: after that it waits too.
+    const { rows } = await db.execute(sql`
+      select count(*)::int as n from zaltyko.sessions
+      where location_id = ${mine.south}::uuid and status = 'scheduled' and ends_at <= now()`);
+    expect(rows[0]!.n).toBeGreaterThanOrEqual(1);
+    expect((await pending(northOnly))!.missingLists).toBe(owner.missingLists - Number(rows[0]!.n));
     expect((await day(northOnly, [southern])).some(({ id }) => id === southern)).toBe(false);
   });
 });
