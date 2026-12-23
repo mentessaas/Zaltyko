@@ -185,7 +185,7 @@ describe("joining a group with the flag on and off", () => {
   it("uses the joined transaction and returns the enrollments when it is on", async () => {
     vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true");
     const enrollments = [{ enrollmentId: memberId, athleteId, classTemplateId, startsOn: "2026-12-23" }];
-    const fee = { athleteId, source: "hers", pricePlanId: memberId, amountCents: 4500, currency: "EUR" };
+    const fee = { athleteId, source: "hers", pricePlanId: memberId, amountCents: 4500, currency: "EUR", classesWithoutFee: 0 };
     mocks.addGroupMembershipWithClasses.mockResolvedValue({ result: membership, enrollments, fee });
     mocks.createAthleteForGroupWithClasses.mockResolvedValue({ result: membership, enrollments, fee });
     const existing = await join(request("memberships", { method: "POST", body }), context);

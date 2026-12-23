@@ -32,15 +32,15 @@ without a second and third step. Decision base: `docs/architecture/adr/0002-insc
 | Her active classes at this site have one same fee | The same plan and **her** amount, also if the plan went up or was archived | `source: "hers"` |
 | None of her classes has a fee | The group's plan, at today's price | `source: "group"` |
 | Her classes have different fees | None | `different_fees` |
-| Her fee ends, or another is set for later | None | `fee_changes` |
-| Only a pending, trial or paused class has a fee | None | `fee_on_inactive_class` |
-| She pays only at another site | None | `other_site` |
+| Her fee ends, another is set for later, or a transferred class has a plan without an amount | None | `fee_unclear` |
+| Her only fee is in a pending, trial or paused class, or at another site | None | `fee_not_active_here` |
 | The group has no fee | None | `group_without_fee` |
 | The group's plan is archived, or no longer monthly | None | `group_fee_unavailable` |
 | The group's plan does not cover one of its classes | None | `group_fee_incomplete` |
 
 She joins in every case. "None" means the director is asked: until she sets a fee, the family's invoice waits as before. A
-class that already had no fee stays without one. A fee that starts later than the class is copied from its own first day.
+class that already had no fee stays without one and still holds back the invoice: `classesWithoutFee` says how many. A fee
+that starts later than the class is copied from its own first day.
 
 On the invoice, a class her plan does not list counts as covered when all her classes of that month have the same plan and
 amount and the plan covers at least one. One gymnast, one line, one amount.

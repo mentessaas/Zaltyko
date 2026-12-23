@@ -4,12 +4,14 @@ import { z } from "zod";
 export const JOIN_FEE_DOUBTS = [
   /** Her classes at this site have different fees. */
   "different_fees",
-  /** Her fee ends, or another one is already set for later. */
-  "fee_changes",
-  /** The only class with a fee is pending, on trial or paused. */
-  "fee_on_inactive_class",
-  /** She pays at another site of the academy. */
-  "other_site",
+  /** Her fee ends, another one is set for later, or a class has a plan but no dated amount (a transfer). */
+  "fee_unclear",
+  /**
+   * Her only fee is in a class that is pending, on trial or paused, or at
+   * another site. One reason for all: who manages one site is not told what
+   * happens at another.
+   */
+  "fee_not_active_here",
   "group_without_fee",
   /** The group's plan was archived, or is no longer a monthly fee with an amount. */
   "group_fee_unavailable",
@@ -24,6 +26,8 @@ const givenFee = z.object({
   pricePlanId: z.guid(),
   amountCents: z.number().int().nonnegative(),
   currency: z.string(),
+  /** Her other active classes at the site that have no fee: they still hold back the invoice. */
+  classesWithoutFee: z.number().int().nonnegative(),
 });
 const noFee = z.object({ athleteId: z.guid(), source: z.null(), reason: z.enum(JOIN_FEE_DOUBTS) });
 

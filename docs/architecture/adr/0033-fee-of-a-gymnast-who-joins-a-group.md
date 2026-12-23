@@ -28,6 +28,7 @@ would carry different amounts and stop it with `ATHLETE_TARIFF_CONFLICT`.
      amount**, copied from what she pays;
    - no open class of hers has a fee, at any site: each new class gets the group's plan at today's price;
    - anything else is a doubt: no fee is given, she joins anyway, and the answer says why. A fee she has is never replaced.
+     A fee at another site and one in a paused class share a reason, so who manages one site is not told about another.
 2. **What the invoice accepts.** When every class she takes the whole month has the same plan, amount and currency, and the
    plan really covers at least one of them that month, the others count as covered. No coverage rows are written: that would
    change the plan for everyone.
@@ -40,10 +41,14 @@ would carry different amounts and stop it with `ATHLETE_TARIFF_CONFLICT`.
 ## Consequences
 
 - With the flag off, quotes, hashes and invoices are the same as before. No SQL is needed for decisions 1 and 2.
-- An invoice issued with the flag on can be retried with it off: the retry reads the stored lines.
+- An invoice issued with the flag on can be retried with the same key and the flag off: the retry reads the stored lines.
 - The rule also reaches classes given by hand: with one same fee, a class the plan does not list no longer stops the invoice.
 - If the only class her plan covers ends, nothing is covered and the invoice waits for the director. It is a real question:
   she left the group her fee belongs to.
+- The order matters when she changes groups. Leave A and then join B: she has no fee and takes B's. Join B and then leave A:
+  she keeps A's, and the invoice waits as above. Elvis was asked about being in two groups, not about this.
+- The confirmation of the proposal gives the fee of that moment. If the group's plan changed after the director saw it, the
+  answer carries the new one.
 - Archiving a plan still stops the invoices of everyone who has it, as before. She keeps the plan in her new classes, so
   joining does not add a second reason. No screen archives or reprices plans today.
 - Importing a list (`mentessaas/Zaltyko#449`) enrolls in bulk by its own path and gives no fee yet.

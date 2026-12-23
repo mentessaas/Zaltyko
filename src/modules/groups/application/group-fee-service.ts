@@ -83,17 +83,18 @@ function uncoveredClasses(coverage: Coverage, classes: readonly GroupClassDates[
     .map((item) => item.classTemplateId);
 }
 
-type OwnFeeRow = {
+/** One open class of hers and one of its fees from her first day on, if it has any. */
+type OwnClassRow = {
   athleteId: string;
-  here: boolean;
-  active: boolean;
-  assignmentId: string;
-  pricePlanId: string;
-  amountCents: number;
-  currency: string;
-  startsOn: string;
-  endsOn: string | null;
-};
+  /** Active and at the group's site. */
+  counts: boolean;
+  /** The plan the enrollment points to: a transfer copies it without a dated amount. */
+  hasPlan: boolean;
+} & (
+  | { assignmentId: string; pricePlanId: string; amountCents: number; currency: string; startsOn: string; endsOn: string | null }
+  | { assignmentId: null }
+);
+type OwnFeeRow = Extract<OwnClassRow, { assignmentId: string }>;
 
 export type ResolvedJoinFee = {
   fee: JoinFee;
@@ -125,8 +126,8 @@ export async function resolveJoinFees(
 
   const result = await tx.execute(sql`
     select enrollment.athlete_id::text as "athleteId",
-           enrollment.location_id = ${input.locationId}::uuid as here,
-           enrollment.status = 'active' as active,
+           (enrollment.location_id = ${input.locationId}::uuid and enrollment.status = 'active') as counts,
+           enrollment.price_plan_id is not null as "hasPlan",
            fee.id::text as "assignmentId",
            fee.price_plan_id::text as "pricePlanId",
            fee.unit_amount_cents::float8 as "amountCents",
@@ -139,18 +140,21 @@ export async function resolveJoinFees(
      and enrollment.athlete_id = joining.id
      and enrollment.status in ('pending', 'trial', 'active', 'paused')
      and (enrollment.ends_on is null or enrollment.ends_on >= joining.day)
-    join zaltyko.enrollment_price_assignments as fee
+    left join zaltyko.enrollment_price_assignments as fee
       on fee.organization_id = enrollment.organization_id
      and fee.enrollment_id = enrollment.id
      and (fee.ends_on is null or fee.ends_on >= joining.day)
     order by fee.starts_on, fee.id
   `);
-  const feesByAthlete = new Map<string, OwnFeeRow[]>();
-  for (const row of result.rows as unknown as OwnFeeRow[]) {
-    feesByAthlete.set(row.athleteId, [...(feesByAthlete.get(row.athleteId) ?? []), row]);
+  const classesByAthlete = new Map<string, OwnClassRow[]>();
+  for (const row of result.rows as unknown as OwnClassRow[]) {
+    classesByAthlete.set(row.athleteId, [...(classesByAthlete.get(row.athleteId) ?? []), row]);
   }
+  const hasFee = (row: OwnClassRow) => row.assignmentId !== null || row.hasPlan;
 
-  const plan = [...firstDay.keys()].some((id) => !feesByAthlete.has(id)) ? await loadGroupPlan(tx, input) : null;
+  const plan = [...firstDay.keys()].some((id) => !classesByAthlete.get(id)?.some(hasFee))
+    ? await loadGroupPlan(tx, input)
+    : null;
   const coverage = plan?.usable
     ? await loadPricePlanCoverage(tx, input.organizationId, input.locationId, plan.pricePlanId)
     : [];
@@ -158,23 +162,27 @@ export async function resolveJoinFees(
   for (const [athleteId, startsOn] of firstDay) {
     const doubt = (reason: Extract<JoinFee, { source: null }>["reason"]) =>
       resolved.set(athleteId, { fee: { athleteId, source: null, reason } });
-    const fees = feesByAthlete.get(athleteId);
-    if (!fees) {
+    const hers = classesByAthlete.get(athleteId) ?? [];
+    const classesWithoutFee = hers.filter((row) => row.counts && !hasFee(row)).length;
+    if (!hers.some(hasFee)) {
       if (!plan) doubt("group_without_fee");
       else if (!plan.usable) doubt("group_fee_unavailable");
       else if (uncoveredClasses(coverage, input.classes, startsOn).length > 0) doubt("group_fee_incomplete");
       else {
         const { pricePlanId, amountCents, currency } = plan;
-        resolved.set(athleteId, { fee: { athleteId, source: "group", pricePlanId, amountCents, currency } });
+        resolved.set(athleteId, {
+          fee: { athleteId, source: "group", pricePlanId, amountCents, currency, classesWithoutFee },
+        });
       }
       continue;
     }
-    const paying = fees.filter((row) => row.here && row.active);
+    const withFee = hers.filter((row) => row.counts && hasFee(row));
+    const paying = withFee.filter((row): row is OwnFeeRow => row.assignmentId !== null);
     const [own] = paying;
-    if (!own) {
-      doubt(fees.some((row) => row.here) ? "fee_on_inactive_class" : "other_site");
-    } else if (paying.some((row) => row.endsOn !== null)) {
-      doubt("fee_changes");
+    if (withFee.length === 0) {
+      doubt("fee_not_active_here");
+    } else if (!own || paying.length < withFee.length || paying.some((row) => row.endsOn !== null)) {
+      doubt("fee_unclear");
     } else if (
       paying.some(
         (row) =>
@@ -185,7 +193,7 @@ export async function resolveJoinFees(
     } else {
       const { pricePlanId, amountCents, currency } = own;
       resolved.set(athleteId, {
-        fee: { athleteId, source: "hers", pricePlanId, amountCents, currency },
+        fee: { athleteId, source: "hers", pricePlanId, amountCents, currency, classesWithoutFee },
         own: { assignmentId: own.assignmentId, startsOn: own.startsOn },
       });
     }
@@ -363,7 +371,8 @@ export async function setGroupFee(command: z.input<typeof setSchema>): Promise<{
       action: EVENT,
       targetType: "group",
       targetId: groupId,
-      idempotencyKey,
+      // Audit keys are unique per academy whatever the action.
+      idempotencyKey: `${idempotencyKey}:group-fee`,
       before: { pricePlanId: before?.pricePlanId ?? null },
       after: { pricePlanId },
     });

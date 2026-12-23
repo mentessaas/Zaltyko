@@ -11,12 +11,14 @@ vi.mock("server-only", () => ({}));
 import { db } from "@/db";
 import { exportCanonicalAcademyData } from "@/modules/data-rights/application/canonical-academy-return";
 import { validateCanonicalAcademyArchive } from "@/modules/data-rights/application/verify-canonical-academy-archive";
+import { transferEnrollment } from "@/modules/enrollments/application/enrollment-service";
 import {
   addGroupMembershipWithClasses,
   assignOwnerAthleteToFirstGroupWithClasses,
   confirmGroupClassEnrollments,
   createAthleteForGroupWithClasses,
   previewGroupClassEnrollments,
+  setGroupClasses,
 } from "@/modules/groups/application/group-class-enrollment-service";
 import { getGroupFee, setGroupFee } from "@/modules/groups/application/group-fee-service";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-class-enrollment";
@@ -44,7 +46,7 @@ const candidate = () =>
 const JOINED = "2026-11-12";
 const NEXT = "2026-12";
 
-describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on disposable PostgreSQL", () => {
+describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on disposable PostgreSQL", { timeout: 20_000 }, () => {
   let applied = false;
   beforeAll(assertDisposablePostgres);
   beforeEach(() => vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true"));
@@ -129,7 +131,7 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
     expect([before.canIssue, before.totalAmountCents]).toEqual([true, 9000]);
 
     const joined = await join(academy, groupB, lucia);
-    expect(joined.fee).toEqual({ athleteId: lucia, source: "hers", pricePlanId: planA, amountCents: 4500, currency: "EUR" });
+    expect(joined.fee).toEqual({ athleteId: lucia, source: "hers", pricePlanId: planA, amountCents: 4500, currency: "EUR", classesWithoutFee: 0 });
 
     const after = await money.quote(payer.familyId, NEXT);
     expect(after).toMatchObject({ canIssue: true, totalAmountCents: 9000, blockingReasons: [], conflicts: [] });
@@ -187,7 +189,7 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
     const { academy, money, groupB, classB, planB, payer } = await twoGroups("new girl");
     const chosen = await choose(academy, groupB, planB);
     expect(chosen.fee).toEqual({ pricePlanId: planB, name: "B", amountCents: 6000, currency: "EUR", ready: true, uncoveredClassTemplateIds: [] });
-    const group = { source: "group", pricePlanId: planB, amountCents: 6000, currency: "EUR" };
+    const group = { source: "group", pricePlanId: planB, amountCents: 6000, currency: "EUR", classesWithoutFee: 0 };
 
     const small = await newcomer(academy, "Pequeña");
     await money.addToFamily(payer.familyId, small);
@@ -252,9 +254,9 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
 
     for (const [athleteId, reason] of [
       [different, "different_fees"],
-      [changing, "fee_changes"],
-      [paused, "fee_on_inactive_class"],
-      [visitor, "other_site"],
+      [changing, "fee_unclear"],
+      [paused, "fee_not_active_here"],
+      [visitor, "fee_not_active_here"],
       [nothing, "group_without_fee"],
     ] as const) {
       const before = await here.assignments(athleteId);
@@ -278,6 +280,35 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
     await db.execute(sql`delete from zaltyko.class_template_groups where class_template_id = ${uncovered}::uuid`);
     await db.execute(sql`update zaltyko.price_plans set is_active = false where id = ${dear}::uuid`);
     expect((await join(academy, groupId, await newcomer(academy, "Archivada"))).fee).toMatchObject({ source: null, reason: "group_fee_unavailable" });
+  });
+
+  it("a transferred class has a plan and no amount: it is a doubt, never the group's fee", async () => {
+    const { academy, money, groupB, lucia, planB } = await twoGroups("transferred");
+    await choose(academy, groupB, planB);
+    const [{ id: enrollmentId }] = (await academy.enrollments()).filter((item) => item.athleteId === lucia) as [{ id: string }];
+    await transferEnrollment({
+      organizationId: academy.organizationId,
+      enrollmentId,
+      expectedVersion: 1,
+      targetLocationId: academy.locationIds[0]!,
+      targetClassTemplateId: await academy.classTemplate("Miércoles"),
+      startsOn: "2026-11-05",
+      idempotencyKey: commandKey(),
+      actor: academy.owner,
+    });
+    const before = await money.assignments(lucia);
+    expect((await join(academy, groupB, lucia)).fee).toEqual({ athleteId: lucia, source: null, reason: "fee_unclear" });
+    expect(await money.assignments(lucia)).toEqual(before);
+  });
+
+  it("says how many of her classes still have no fee, because they hold back the invoice", async () => {
+    const { academy, money, classA, groupB, planB } = await twoGroups("still without fee");
+    await choose(academy, groupB, planB);
+    const athleteId = await newcomer(academy, "A medias");
+    await money.enroll(athleteId, classA);
+    const payer = await money.family([athleteId]);
+    expect((await join(academy, groupB, athleteId)).fee).toMatchObject({ source: "group", classesWithoutFee: 1 });
+    expect((await money.quote(payer.familyId, NEXT)).blockingReasons).toContain("PRICE_ASSIGNMENT_REQUIRED");
   });
 
   it("a fee that starts later than the class starts on its own day", async () => {
@@ -395,7 +426,7 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
   });
 
   it("accepts for a group only an active monthly plan of the academy that covers its classes", async () => {
-    const { academy, money, classA, groupB, planA, planB } = await twoGroups("choose");
+    const { academy, money, classA, classB, groupB, planA, planB } = await twoGroups("choose");
     const weekly = randomUUID();
     await db.execute(sql`
       insert into zaltyko.price_plans (id, organization_id, name, amount_cents, currency, cadence)
@@ -417,6 +448,10 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
     await choose(academy, groupB, planB, { idempotencyKey });
     await expect(choose(academy, groupB, null, { idempotencyKey })).rejects.toMatchObject({ code: "IDEMPOTENCY_CONFLICT" });
     expect(await academy.counts()).toEqual({ ...before, events: before.events! + 1, audit: before.audit! + 1 });
+    // The same key in another command of the academy is not a clash.
+    const shared = commandKey();
+    await setGroupClasses({ organizationId: academy.organizationId, groupId: groupB, actor: academy.owner, classTemplateIds: [classB], idempotencyKey: shared });
+    await choose(academy, groupB, planB, { idempotencyKey: shared });
     await academy.link(groupB, classA);
     expect((await read()).fee).toMatchObject({ pricePlanId: planB, ready: false, uncoveredClassTemplateIds: [classA] });
   });
