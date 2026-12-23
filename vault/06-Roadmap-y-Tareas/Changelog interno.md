@@ -10,6 +10,7 @@ source:
 ## 2026-12-23 — Tres pasos de la dirección en uno (rama `feat/phase1-director-steps`, sin fusionar)
 
 - Detrás de `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado) y sin SQL nuevo: poner la cuota de un grupo escribiendo el importe, cambiar a una gimnasta de grupo y cerrar una clase. Cada uno con una vista previa que no escribe nada y todo o nada al confirmar.
+- Una cuota de grupo mal escrita se corrige al momento mientras no haya salido ninguna factura con ella; si ya salió, cuenta desde el mes siguiente (decidido por Elvis el 23-12-2026).
 - Las reglas de cuotas son las de ADR-0033 y ADR-0034. Una clase cerrada por el club cuenta como un cambio de clase: ese mes sale su cuota de siempre.
 - Las pantallas van aparte. Detalle y límites en `docs/producto/grupos-y-clases.md`.
 

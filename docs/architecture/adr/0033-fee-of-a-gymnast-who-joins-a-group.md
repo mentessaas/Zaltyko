@@ -38,6 +38,14 @@ would carry different amounts and stop it with `ATHLETE_TARIFF_CONFLICT`.
 4. **What does not change** from ADR-0026: one line per gymnast, amounts are never added up, no part months, one plan per
    gymnast and site, and nothing is charged until the director issues the invoice.
 
+Added the same day. Asked whether a group's fee typed wrong can be corrected while no invoice has gone out with it, Elvis answered
+**«Ok lo que recomiendas»**, which was yes:
+
+- Typing another amount for the group replaces the fee of who has it and was never invoiced with it, from this month on or from the
+  day it was going to start. Months before keep what they had.
+- Once an invoice of hers has used it, voided or not, the new amount counts from the month after.
+- It cannot be told a mistake from a rise. So a rise made before this month's invoice goes out counts this month.
+
 ## Consequences
 
 - With the flag off, quotes, hashes and invoices are the same as before. No SQL is needed for decisions 1 and 2.

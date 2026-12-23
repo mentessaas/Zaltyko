@@ -395,6 +395,8 @@ export type BulkPrice = {
   pricePlanId: string;
   amountCents: number;
   currency: string;
+  /** Her assignment of that same first day, which no invoice has used: this one takes its place. */
+  replaces?: string;
   idempotencyKey: string;
 };
 
@@ -404,7 +406,9 @@ export type BulkPrice = {
  *
  * The caller holds the organization lock, has authorized the member and checked
  * that each plan is active and monthly, that no price starts before its
- * enrollment, and that no enrollment has another one starting that day or later.
+ * enrollment, and that no enrollment has another one starting that day or
+ * later, save the one it `replaces`. Replacing one an invoice points to fails:
+ * its line keeps it (invoice_line_enrollments_price_assignment_fk).
  */
 export async function assignPricesInBulk(
   tx: TransactionClient,
@@ -420,15 +424,24 @@ export async function assignPricesInBulk(
     price_plan_id: item.pricePlanId,
     amount: item.amountCents,
     currency: item.currency,
+    replaces: item.replaces ?? null,
     key: item.idempotencyKey,
   }));
   const source = sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as item(
-    id uuid, enrollment_id uuid, location_id uuid, starts_on date, price_plan_id uuid, amount bigint, currency text, key text
+    id uuid, enrollment_id uuid, location_id uuid, starts_on date, price_plan_id uuid, amount bigint, currency text, replaces uuid, key text
   )`;
   const recorded = sql`jsonb_build_object(
     'assignmentId', item.id, 'pricePlanId', item.price_plan_id, 'startsOn', item.starts_on,
     'unitAmountCents', item.amount, 'currency', item.currency
-  )`;
+  ) || case when item.replaces is null then '{}'::jsonb else jsonb_build_object('replacedAssignmentId', item.replaces) end`;
+  if (rows.some((row) => row.replaces)) {
+    await tx.execute(sql`
+      delete from zaltyko.enrollment_price_assignments as wrong
+      using ${source}
+      where wrong.organization_id = ${org} and wrong.enrollment_id = item.enrollment_id and wrong.id = item.replaces
+        and wrong.starts_on = item.starts_on and wrong.ends_on is null
+    `);
+  }
   await tx.execute(sql`
     update zaltyko.enrollment_price_assignments as open
     set ends_on = item.starts_on - 1, updated_at = now()

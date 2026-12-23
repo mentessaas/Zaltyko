@@ -5,8 +5,10 @@
  *
  * - Who pays nothing gets it from day 1 of this month, or from her first day
  *   in the class if it is later.
- * - Who pays the group's fee keeps it this month and pays the new one from day
- *   1 of the next. If hers is already set to start later, from the month after.
+ * - Who has the group's fee with no invoice out yet: it was typed wrong and the
+ *   new one takes its place, from this month on (Elvis, 2026-12-23). Once an
+ *   invoice has used it, she keeps it this month and pays the new one from day
+ *   1 of the next; if hers is already set to start later, from the month after.
  * - Who pays anything else, or it cannot be told what, keeps hers. If it is
  *   one clear fee, her classes of this group take it too, as if she joined now
  *   (ADR-0033): without it her family's invoice could never go out.
@@ -74,6 +76,8 @@ const latest = (...days: Array<string | null>) => days.filter((day): day is stri
 type MemberRow = {
   athleteId: string;
   athleteName: string;
+  /** An invoice of hers, voided or not, has a line with the group's plan. */
+  invoiced: boolean;
   /** Her open enrollments, at any site. */
   enrollments: Array<{
     enrollmentId: string;
@@ -87,7 +91,7 @@ type MemberRow = {
     /** Day before which every fee of this enrollment has ended. */
     freeFrom: string | null;
     /** The fee with no end, and what she pays today. */
-    open: { pricePlanId: string; amountCents: number; currency: string; startsOn: string } | null;
+    open: { assignmentId: string; pricePlanId: string; amountCents: number; currency: string; startsOn: string } | null;
     todayAmountCents: number | null;
     /** A fee in force or to come that has an end and nothing after it. */
     ending: boolean;
@@ -102,7 +106,7 @@ type Planned = {
   /** The group's plan when it already has this amount and covers every class. */
   samePlanId: string | null;
   /** `own`: the fee she already pays, instead of the group's new one. */
-  prices: Array<{ enrollmentId: string; startsOn: string; own?: { pricePlanId: string; amountCents: number; currency: string } }>;
+  prices: Array<{ enrollmentId: string; startsOn: string; replaces?: string; own?: { pricePlanId: string; amountCents: number; currency: string } }>;
   today: string;
 };
 
@@ -143,6 +147,13 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
     await tx.execute(sql`
       select member.athlete_id::text as "athleteId",
              btrim(concat_ws(' ', person.given_name, person.family_name)) as "athleteName",
+             exists (
+               select 1 from zaltyko.invoice_lines as line
+               left join zaltyko.enrollments as billed
+                 on billed.organization_id = line.organization_id and billed.id = line.enrollment_id
+               where line.organization_id = ${org} and line.price_plan_id = ${current?.pricePlanId ?? null}::uuid
+                 and coalesce(line.athlete_id, billed.athlete_id) = member.athlete_id
+             ) as invoiced,
              coalesce((
                select jsonb_agg(jsonb_build_object(
                  'enrollmentId', enrollment.id, 'startsOn', enrollment.starts_on,
@@ -156,7 +167,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
                    where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is not null
                  ),
                  'open', (
-                   select jsonb_build_object('pricePlanId', fee.price_plan_id, 'amountCents', fee.unit_amount_cents,
+                   select jsonb_build_object('assignmentId', fee.id, 'pricePlanId', fee.price_plan_id, 'amountCents', fee.unit_amount_cents,
                             'currency', fee.currency, 'startsOn', fee.starts_on)
                    from zaltyko.enrollment_price_assignments as fee
                    where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is null
@@ -192,7 +203,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
   ).rows as unknown as MemberRow[];
 
   const prices: Planned["prices"] = [];
-  const planMember = ({ athleteId, athleteName, enrollments }: MemberRow): MonthlyFeeMember => {
+  const planMember = ({ athleteId, athleteName, invoiced, enrollments }: MemberRow): MonthlyFeeMember => {
     const inGroup = enrollments.filter((item) => item.inGroup);
     const paid = enrollments.filter((item) => item.open !== null || item.ending || item.hasPlan);
     const unpaid = inGroup.filter((item) => !paid.includes(item));
@@ -244,6 +255,23 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
         currentAmountCents,
       };
     }
+    if (!invoiced) {
+      const corrected = [...paid, ...unpaid].map((item) => {
+        const startsOn = item.open
+          ? latest(thisMonth, item.open.startsOn)
+          : latest(thisMonth, item.startsOn, item.freeFrom, own.startsOn);
+        const replaces = item.open?.startsOn === startsOn ? { replaces: item.open.assignmentId } : {};
+        prices.push({ enrollmentId: item.enrollmentId, startsOn, ...replaces });
+        return startsOn;
+      });
+      if (current.amountCents === amountCents) return { ...her, change: "none", reason: "same_fee", currentAmountCents };
+      const from = corrected.sort()[0]!;
+      const before = currentAmountCents ?? own.amountCents;
+      // Only what was going to start later is corrected: until then she pays what an earlier invoice may have used.
+      return before === own.amountCents
+        ? { ...her, change: "corrected", from, currentAmountCents: before }
+        : { ...her, change: "changes", from, currentAmountCents: before, alreadySet: null };
+    }
     const from = latest(monthStart(today, 1), ...paid.map((item) => monthStart(item.open!.startsOn, 1)));
     for (const item of [...paid, ...unpaid]) {
       prices.push({ enrollmentId: item.enrollmentId, startsOn: latest(from, item.startsOn) });
@@ -285,7 +313,7 @@ export async function previewGroupMonthlyFee(command: z.input<typeof previewSche
     const attempt = { ...input, idempotencyKey: randomUUID() };
     const planned = await planFee(tx, input, "read");
     const { preview } = planned;
-    const latestChange = preview.members.flatMap((item) => (item.change === "changes" ? [item.from] : [])).sort().at(-1);
+    const latestChange = preview.members.flatMap((item) => ("from" in item ? [item.from] : [])).sort().at(-1);
     const invoices = await foreseeInvoices(
       tx,
       {
@@ -336,9 +364,10 @@ async function applyFee(tx: TransactionClient, input: z.infer<typeof commandSche
   await assignPricesInBulk(tx, {
     organizationId,
     actor,
-    prices: planned.prices.map(({ enrollmentId, startsOn, own }) => ({
+    prices: planned.prices.map(({ enrollmentId, startsOn, own, replaces }) => ({
       enrollmentId,
       startsOn,
+      replaces,
       locationId,
       ...(own ?? { pricePlanId: pricePlanId!, amountCents, currency: preview.currency }),
       idempotencyKey: derivedKey("group-monthly-fee", idempotencyKey, enrollmentId),

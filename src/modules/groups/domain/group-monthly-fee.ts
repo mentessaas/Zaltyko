@@ -27,6 +27,11 @@ export type MonthlyFeeMember = {
   /** She pays nothing yet: the amount, from day 1 of this month or her first day in the class. */
   | { change: "starts"; from: string }
   /**
+   * She has the group's fee and no invoice has gone out with it: the new amount takes its place at once, from day 1 of
+   * this month or the day it was going to start. Months before keep `currentAmountCents`.
+   */
+  | { change: "corrected"; from: string; currentAmountCents: number }
+  /**
    * She pays the group's fee: the new amount from day 1 of a later month. Until then, `currentAmountCents`; or
    * `alreadySet`, when an earlier change that has not started yet comes first.
    */

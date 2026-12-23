@@ -156,7 +156,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       expect(joined.fee).toMatchObject({ source: "group", pricePlanId: done.pricePlanId, amountCents: 4500 });
     });
 
-    it("a new amount counts from next month, in every class where she pays the group's fee", async () => {
+    it("once invoiced, a new amount counts from next month, in every class where she pays the group's fee", async () => {
       const { academy, money, groupId, ana } = await groupOfThree("rise");
       const [thisMonth, nextMonth] = [monthStart(academy.today), monthStart(academy.today, 1)];
       await setGroupMonthlyFee(fee(academy, groupId, 4500));
@@ -165,12 +165,13 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await academy.link(second, await academy.classTemplate("Sábado"));
       expect((await join(academy, second, ana, academy.today)).fee).toMatchObject({ source: "hers", amountCents: 4500 });
       const payer = await money.family([ana]);
+      await money.issue(payer, monthStart(academy.today).slice(0, 7));
 
       const seen = await preview(fee(academy, groupId, 5000));
       expect(seen.currentAmountCents).toBe(4500);
       expect(seen.members[0]).toMatchObject({ change: "changes", from: nextMonth, currentAmountCents: 4500, alreadySet: null });
       expect(seen.members[0]!.invoices!.map((item) => item.after)).toEqual([
-        { state: "goes_out", amountCents: 4500 },
+        { state: "issued", amountCents: 4500 },
         { state: "goes_out", amountCents: 5000 },
       ]);
       const done = await setGroupMonthlyFee(fee(academy, groupId, 5000));
@@ -178,7 +179,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       const hers = (await money.assignments(ana)).filter((item) => item.pricePlanId === done.pricePlanId);
       expect(hers.map((item) => [item.amountCents, item.startsOn])).toEqual(Array(3).fill([5000, nextMonth]));
       const monthly = async (month: string) => (await money.quote(payer.familyId, month.slice(0, 7))) as { canIssue: boolean; totalAmountCents: number };
-      expect(await monthly(thisMonth)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+      expect(await monthly(thisMonth)).toMatchObject({ canIssue: false, totalAmountCents: 4500 });
       expect(await monthly(nextMonth)).toMatchObject({ canIssue: true, totalAmountCents: 5000 });
     });
 
@@ -206,28 +207,105 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       expect(await money.quote(payer.familyId, monthStart(academy.today, 1).slice(0, 7))).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
     });
 
-    it("changed twice in a month, the second amount waits for the month after the first", async () => {
-      const { academy, money, groupId, ana } = await groupOfThree("twice");
-      await setGroupMonthlyFee(fee(academy, groupId, 4500));
-      await setGroupMonthlyFee(fee(academy, groupId, 5000));
-      await money.family([ana]);
-      const seen = await preview(fee(academy, groupId, 5500));
-      expect(seen.members[0]!.invoices!.map((item) => [item.month, item.after.amountCents])).toEqual(
-        [4500, 5000, 5500].map((cents, offset) => [monthStart(academy.today, offset).slice(0, 7), cents])
-      );
-      const done = await setGroupMonthlyFee(fee(academy, groupId, 5500));
-      expect(done.members[0]).toMatchObject({
-        change: "changes",
-        from: monthStart(academy.today, 2),
-        currentAmountCents: 4500,
-        alreadySet: { from: monthStart(academy.today, 1), amountCents: 5000 },
-      });
-      const hers = (await money.assignments(ana)).map((item) => `${item.startsOn} ${item.amountCents}`);
-      expect([...new Set(hers)].sort()).toEqual([
-        `${monthStart(academy.today)} 4500`,
-        `${monthStart(academy.today, 1)} 5000`,
-        `${monthStart(academy.today, 2)} 5500`,
+    it("typed wrong and with no invoice out: the right amount takes its place this month", async () => {
+      const { academy, money, groupId, ana, bea, eva, other } = await groupOfThree("typo");
+      const [thisMonth, nextMonth] = [monthStart(academy.today), monthStart(academy.today, 1)];
+      const payer = await money.family([ana]);
+      const wrong = await setGroupMonthlyFee(fee(academy, groupId, 5400));
+      const command = fee(academy, groupId, 4500);
+
+      const before = await everything(academy);
+      const seen = await preview(command);
+      expect(await everything(academy)).toEqual(before);
+      expect(seen.members.map((item) => [item.athleteId, item.change, "from" in item ? item.from : null, item.change === "none" ? null : "currentAmountCents" in item && item.currentAmountCents])).toEqual([
+        [ana, "corrected", thisMonth, 5400],
+        [bea, "corrected", academy.today, 5400],
+        [eva, "none", null, null],
       ]);
+      expect(seen.members[0]!.invoices).toEqual(
+        [thisMonth, nextMonth].map((month) => ({
+          month: month.slice(0, 7),
+          before: { state: "goes_out", amountCents: 5400 },
+          after: { state: "goes_out", amountCents: 4500 },
+        }))
+      );
+
+      const done = await setGroupMonthlyFee(command);
+      for (const [id, from] of [[ana, thisMonth], [bea, academy.today]] as const) {
+        expect((await money.assignments(id)).map((item) => [item.pricePlanId, item.amountCents, item.startsOn])).toEqual(Array(2).fill([done.pricePlanId, 4500, from]));
+      }
+      expect((await money.assignments(eva)).map((item) => item.pricePlanId)).toEqual([other]);
+      expect((await money.issue(payer, thisMonth.slice(0, 7))).invoice.totalAmountCents).toBe(4500);
+      await expect(setGroupMonthlyFee(command)).resolves.toEqual({ ...done, replayed: true });
+
+      // The record keeps what was replaced.
+      const { rows } = await db.execute(sql`
+        select count(*)::int as n from zaltyko.audit_log as l
+        where l.organization_id = ${academy.organizationId}::uuid and l.after ? 'replacedAssignmentId'
+          and exists (
+            select 1 from zaltyko.audit_log as first
+            where first.organization_id = l.organization_id and first.after->>'assignmentId' = l.after->>'replacedAssignmentId'
+              and first.after->>'pricePlanId' = ${wrong.pricePlanId}
+          )
+      `);
+      expect(rows[0]).toEqual({ n: 4 });
+    });
+
+    it("corrects from this month on, not the months before", async () => {
+      const { academy, money, groupId, ana, monday, friday } = await groupOfThree("earlier months");
+      const since = await setGroupMonthlyFee(fee(academy, groupId, 4000));
+      await db.execute(sql`update zaltyko.enrollment_price_assignments set starts_on = '2026-09-01' where price_plan_id = ${since.pricePlanId}::uuid and enrollment_id in (select id from zaltyko.enrollments where athlete_id = ${ana}::uuid)`);
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      expect((await money.assignments(ana)).map((item) => `${item.startsOn} ${item.amountCents}`).sort()).toEqual(
+        [monday, friday].flatMap(() => ["2026-09-01 4000", `${monthStart(academy.today)} 4500`]).sort()
+      );
+    });
+
+    it("an invoice that was voided counts as gone out, and only hers counts", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("voided");
+      const nora = await academy.athlete("Nora");
+      await academy.existingMembership(groupId, nora);
+      await money.enroll(nora, (await academy.enrollments())[0]!.classTemplateId);
+      await setGroupMonthlyFee(fee(academy, groupId, 5400));
+      const payer = await money.family([ana]);
+      await money.issue(payer, academy.today.slice(0, 7));
+      await db.execute(sql`update zaltyko.invoices set status = 'void', voided_at = now() where organization_id = ${academy.organizationId}::uuid`);
+      const done = await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const of = (id: string) => done.members.find((item) => item.athleteId === id);
+      expect(of(ana)).toMatchObject({ change: "changes", from: monthStart(academy.today, 1), currentAmountCents: 5400 });
+      expect(of(nora)).toMatchObject({ change: "corrected", from: monthStart(academy.today), currentAmountCents: 5400 });
+    });
+
+    it("a rise typed wrong before it starts is corrected on its own day, and what she pays now stays", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("twice");
+      const [thisMonth, nextMonth] = [monthStart(academy.today), monthStart(academy.today, 1)];
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const payer = await money.family([ana]);
+      await money.issue(payer, thisMonth.slice(0, 7));
+      await setGroupMonthlyFee(fee(academy, groupId, 6500));
+      const seen = await preview(fee(academy, groupId, 5500));
+      expect(seen.members[0]).toMatchObject({ change: "changes", from: nextMonth, currentAmountCents: 4500, alreadySet: null });
+      expect(seen.members[0]!.invoices!.map((item) => [item.month, item.before.amountCents, item.after.amountCents])).toEqual([
+        [thisMonth.slice(0, 7), 4500, 4500],
+        [nextMonth.slice(0, 7), 6500, 5500],
+      ]);
+      await setGroupMonthlyFee(fee(academy, groupId, 5500));
+      const hers = (await money.assignments(ana)).map((item) => `${item.startsOn} ${item.amountCents}`);
+      expect([...new Set(hers)].sort()).toEqual([`${thisMonth} 4500`, `${nextMonth} 5500`]);
+    });
+
+    it("if the rise was already invoiced in advance, the next one waits for the month after", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("in advance");
+      const [thisMonth, nextMonth, later] = [0, 1, 2].map((offset) => monthStart(academy.today, offset)) as [string, string, string];
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const payer = await money.family([ana]);
+      await money.issue(payer, thisMonth.slice(0, 7));
+      await setGroupMonthlyFee(fee(academy, groupId, 5000));
+      await money.issue(payer, nextMonth.slice(0, 7));
+      const done = await setGroupMonthlyFee(fee(academy, groupId, 5500));
+      expect(done.members[0]).toMatchObject({ change: "changes", from: later, currentAmountCents: 4500, alreadySet: { from: nextMonth, amountCents: 5000 } });
+      const hers = (await money.assignments(ana)).map((item) => `${item.startsOn} ${item.amountCents}`);
+      expect([...new Set(hers)].sort()).toEqual([`${thisMonth} 4500`, `${nextMonth} 5000`, `${later} 5500`]);
     });
 
     it("starts after a fee that already ended, and leaves who is paused or pays elsewhere", async () => {
@@ -256,7 +334,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await there.pay(await there.enroll(away, await academy.classTemplate("Lejos", { locationId: academy.locationIds[1] })), first.pricePlanId, academy.today);
       const second = await preview(fee(academy, groupId, 5000));
       expect(second.members.map((item) => [item.athleteId, item.change === "none" ? item.reason : item.change]).sort()).toEqual(
-        [[ended, "changes"], [paused, "other_fee"], [away, "other_fee"]].sort()
+        [[ended, "corrected"], [paused, "other_fee"], [away, "other_fee"]].sort()
       );
       expect(second.members.find((item) => item.athleteId === away)).toMatchObject({ currentAmountCents: null });
     });

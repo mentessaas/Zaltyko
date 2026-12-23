@@ -101,7 +101,8 @@ group and gives it to who is active in it today:
 | She pays | Her fee |
 |---|---|
 | Nothing | The amount, from day 1 of this month or from her first day in the class, whichever is later |
-| The group's fee | The new amount from day 1 of next month, in every class where she has it. If an earlier change starts next month (`alreadySet`), from the month after |
+| The group's fee, and no invoice has gone out with it | It was typed wrong: the new amount takes its place at once, from this month (`corrected`). Months before do not change |
+| The group's fee, already invoiced | The new amount from day 1 of next month, in every class where she has it. If an earlier change starts next month (`alreadySet`), from the month after |
 | Another fee | Hers stays (`other_fee`). If it is one clear fee, her classes of this group take it too, as if she joined now (ADR-0033) |
 | Whatever, and she is in none of the classes | Nothing changes (`not_in_classes`) |
 
@@ -125,7 +126,7 @@ that day (`lists_taken_after`). `listsNotTaken` are the lists of its last week t
 
 ## Known limits
 
-- **A fee typed wrong.** It counts at once for who paid nothing, and the right amount only from the month after, as by hand.
+- **A fee typed wrong and already invoiced.** The right amount counts from the month after, also if that invoice was voided.
 - **Groups that share a class.** Who moves between them stays in it with the fee it has, so she keeps the old group's.
 - **Closing ahead of time.** Not possible: by hand nobody can be taken out of a class on a day to come either.
 - **Waiting list of a closed class.** Its requests stay as they were.
