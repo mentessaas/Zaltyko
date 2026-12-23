@@ -227,6 +227,7 @@ const deniedCases: DeniedCase[] = [
   { route: "owner/enrollments/route.ts", method: "GET", area: "inscripciones", load: () => import("@/app/api/v1/owner/enrollments/route"), path: (t) => `/api/v1/owner/enrollments${query({ organizationId: t.organizationId, locationId: t.locationId, classTemplateId: e, q: "ana" })}` },
   { route: "owner/enrollments/[enrollmentId]/route.ts", method: "PATCH", area: "inscripciones", load: () => import("@/app/api/v1/owner/enrollments/[enrollmentId]/route"), params: { enrollmentId: e }, path: () => `/api/v1/owner/enrollments/${e}`, body: (t) => ({ organizationId: t.organizationId, expectedVersion: 1, toStatus: "cancelled", effectiveOn: day }) },
   // Finanzas: cuotas, cobros, facturas, tarifas
+  { route: "owner/billing/pending-fees/route.ts", method: "GET", area: "cobros", load: () => import("@/app/api/v1/owner/billing/pending-fees/route"), path: (t) => `/api/v1/owner/billing/pending-fees${query({ organizationId: t.organizationId })}` },
   { route: "owner/billing/manual-payments/route.ts", method: "GET", area: "finanzas", load: () => import("@/app/api/v1/owner/billing/manual-payments/route"), path: (t) => `/api/v1/owner/billing/manual-payments${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
   { route: "owner/billing/manual-payments/route.ts", method: "POST", area: "finanzas", load: () => import("@/app/api/v1/owner/billing/manual-payments/route"), path: () => "/api/v1/owner/billing/manual-payments", body: (t) => ({ organizationId: t.organizationId, chargeId: e, amountCents: 1000, method: "cash", receivedAt: "2026-11-09T10:00:00Z" }) },
   { route: "owner/billing/monthly-invoices/options/route.ts", method: "GET", area: "finanzas", load: () => import("@/app/api/v1/owner/billing/monthly-invoices/options/route"), path: (t) => `/api/v1/owner/billing/monthly-invoices/options${query({ organizationId: t.organizationId, locationId: t.locationId, servicePeriod: "2026-11" })}` },
@@ -720,6 +721,12 @@ const coachAllowed = new Set([
   "PUT owner/skill-templates/[templateId]/route.ts",
   "POST owner/skill-evaluations/route.ts",
   "GET owner/athletes/[athleteId]/skills/route.ts",
+  // Lista, ficha y buscador: la entrenadora ve gimnastas activas con grupo o clase
+  // abiertos en una sede suya, sin familia, fecha de nacimiento ni dinero
+  // (tests/owner-directory-pg.test.ts).
+  "GET owner/athletes/route.ts",
+  "GET owner/athletes/[athleteId]/record/route.ts",
+  "GET owner/search/route.ts",
   "POST owner/athletes/[athleteId]/skills/level-passes/route.ts",
   "GET owner/groups/[groupId]/skills/route.ts",
   "GET owner/sessions/[sessionId]/skills/route.ts",
@@ -789,6 +796,11 @@ describe("inventario de /api/v1", () => {
       "src/app/owner/attendance/page.tsx",
       // P2 #17: única entrada de las rutas de objetivos y observaciones.
       "src/app/api/v1/owner/athlete-progress-http.ts",
+      // Lista, ficha y buscador de gimnastas; las cuotas piden la de gestión.
+      "src/app/api/v1/owner/directory-request.ts",
+      "src/app/api/v1/owner/athletes/route.ts",
+      "src/app/api/v1/owner/athletes/[athleteId]/record/route.ts",
+      "src/app/api/v1/owner/search/route.ts",
       // P2 #17 (segunda parte): única entrada de las rutas del plan de sesión.
       "src/app/api/v1/owner/session-plan-http.ts",
       // Niveles y progresión: única entrada de sus páginas (las rutas API
