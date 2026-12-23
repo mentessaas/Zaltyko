@@ -120,7 +120,10 @@ async function readTeam(scope: OwnerScope, userId: string): Promise<ClubTeam | n
   };
 }
 
-async function readGroups(scope: OwnerScope): Promise<Pick<ClubHome, "groups" | "canDress" | "programs" | "sites">> {
+/** The groups of a management scope with their leotards, and what a new one needs. */
+export async function readClubGroups(
+  scope: OwnerScope
+): Promise<Pick<ClubHome, "groups" | "canDress" | "programs" | "sites">> {
   const organizationId = scope.organization.id;
   const allowed = sqlUuidArray(scope.locations.map(({ id }) => id));
   const [found, programs, sites, looks, stored] = await Promise.all([
@@ -137,9 +140,12 @@ async function readGroups(scope: OwnerScope): Promise<Pick<ClubHome, "groups" | 
       order by lower(academy_group.name), academy_group.id limit 300
     `),
     db.execute(sql`
-      select id::text, name from zaltyko.programs
-      where organization_id = ${organizationId}::uuid and status = 'active'
-      order by kind = 'gymnastics_sport' desc, name limit 50
+      select program.id::text, program.name from zaltyko.programs as program
+      left join zaltyko.organization_sports as sport
+        on sport.organization_id = program.organization_id and sport.id = program.organization_sport_id
+      where program.organization_id = ${organizationId}::uuid and program.status = 'active'
+      -- What the club trains first, first.
+      order by program.kind = 'gymnastics_sport' desc, coalesce(sport.role = 'primary', false) desc, program.name limit 50
     `),
     db.execute(sql`
       select id::text, name from zaltyko.locations
@@ -171,7 +177,7 @@ export async function getClubHome(scope: OwnerScope, userId: string): Promise<Cl
       return null;
     });
   const [groups, team, usage, academy] = await Promise.all([
-    orNull("groups", readGroups(scope)),
+    orNull("groups", readClubGroups(scope)),
     orNull("team", readTeam(scope, userId)),
     can.canManageSubscription
       ? orNull(
