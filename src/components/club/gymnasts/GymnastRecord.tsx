@@ -373,7 +373,8 @@ function Facts({
               <li key={track.templateId}>
                 <b className="font-semibold">{track.currentLevel ?? "Sin nivel todavía"}</b>
                 <span className="block text-club-soft">
-                  {track.name}, {track.overallPercent} %{track.readyToPass ? ". Puede pasar de nivel" : ""}
+                  {track.overallPercent} % de {track.name}
+                  {track.readyToPass ? ". Puede pasar de nivel" : ""}
                 </span>
               </li>
             ))}

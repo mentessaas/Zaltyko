@@ -44,13 +44,8 @@ export function ClubDemoToday({ query }: { query: DemoQuery }) {
   });
   return (
     <ClubDemoShell step="hoy">
-      {live ? (
-        <p className="mb-5 max-w-[720px] rounded-[18px] bg-club-fill px-5 py-4 text-lg leading-snug">
-          <b className="font-semibold">Son las cinco y veinte y {live.name} está entrenando.</b> Toca a quien falte y
-          pulsa «Guardar lista». Así de rápido es pasar lista.
-        </p>
-      ) : null}
       <DemoToday
+        live={live?.name ?? null}
         organizationId={DEMO_ORGANIZATION_ID}
         classes={classes}
         tools={{ notes: true, levels: true, plan: false }}
@@ -107,6 +102,7 @@ export function ClubDemoWeek({ query }: { query: DemoQuery }) {
         choices={demoClassChoices()}
         canCreate
         tellsFamilies
+        still
       />
     </ClubDemoShell>
   );
@@ -134,7 +130,10 @@ export function ClubDemoFees({ query }: { query: DemoQuery }) {
 const FamilyNote = () => (
   <p className="mb-5 max-w-[720px] rounded-[18px] bg-club-fill px-5 py-4 leading-snug">
     <b className="font-semibold">Esto es lo que ve una familia</b> cuando el club la invita: solo lo de sus gimnastas.
-    Va incluido en el plan Club.
+    Va incluido en el plan Club.{" "}
+    <Link href="/demo" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+      Volver al club
+    </Link>
   </p>
 );
 
@@ -173,7 +172,7 @@ export function ClubDemoFamilyFees() {
 /** Where the links go that the demo does not carry. */
 export function ClubDemoMore() {
   return (
-    <ClubDemoShell step="familia">
+    <ClubDemoShell>
       <h1 className="text-[31px] font-bold lg:text-[40px]">Esto lo tienes en tu club</h1>
       <p className="mt-3 max-w-[640px] text-lg text-club-soft">
         Aquí enseñamos lo de cada tarde: pasar lista, las gimnastas, el horario y las cuotas. El equipo, los maillots de

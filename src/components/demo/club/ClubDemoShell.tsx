@@ -9,7 +9,7 @@ import type { ClubDemoStep } from "./steps";
 import { ClubDemoSteps } from "./ClubDemoSteps";
 
 /** The club as its director sees it. The shell of the panel asks the database what this person can do; here it is known. */
-export function ClubDemoShell({ step, children }: { step: ClubDemoStep; children: ReactNode }) {
+export function ClubDemoShell({ step, children }: { step?: ClubDemoStep; children: ReactNode }) {
   return (
     <ClubFrame
       nav={
@@ -25,7 +25,7 @@ export function ClubDemoShell({ step, children }: { step: ClubDemoStep; children
       }
     >
       {children}
-      <ClubDemoSteps current={step} />
+      {step ? <ClubDemoSteps current={step} /> : null}
     </ClubFrame>
   );
 }

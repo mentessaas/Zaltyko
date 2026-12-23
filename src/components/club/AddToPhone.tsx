@@ -47,7 +47,10 @@ export function PhoneSteps({ platform }: { platform: InstallPlatform }) {
   if (platform === "ios-safari") {
     return (
       <ol className="grid list-decimal gap-1 pl-5">
-        <li>Toca el botón de compartir de Safari: un cuadrado con una flecha hacia arriba.</li>
+        <li>
+          Toca el botón de compartir de Safari: un cuadrado con una flecha hacia arriba. Si no lo ves, toca antes los
+          tres puntos.
+        </li>
         <li>Elige «Añadir a pantalla de inicio» y toca «Añadir».</li>
       </ol>
     );

@@ -9,7 +9,7 @@ export function ClubDemoBanner() {
     <div role="region" aria-label="Aviso de demo" className={cn(clubScope, "sticky top-0 z-[60]")}>
       <div className="flex min-h-14 items-center justify-between gap-3 bg-club-ink px-4 py-1.5 text-club-bg [--club-focus:currentColor] lg:px-7">
         <p className="min-w-0 leading-tight">
-          <b className="font-semibold">Club de ejemplo.</b>{" "}
+          <b className="font-semibold">Zaltyko, con un club de ejemplo.</b>{" "}
           <span className="hidden sm:inline">Datos inventados. Toca lo que quieras: no se guarda nada.</span>
         </p>
         <Link

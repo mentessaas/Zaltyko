@@ -13,11 +13,8 @@ import { isCanonicalTeamAccessAvailableCached } from "@/modules/staff/applicatio
 import { canSetUp } from "./club-setup";
 import type { OwnerScope } from "./owner-scope";
 
-export type NextStep = "equipo" | "cuotas" | "familias";
-
-/** The days around the change of month: when the fees are on her mind. */
-const FEES_FROM = 20;
-const FEES_UNTIL = 5;
+/** The fees are not one yet: they are still set family by family, in a screen that is not redrawn. */
+export type NextStep = "equipo" | "familias";
 
 /** For who sets the club up. An extra: if it cannot be read, the day is shown without it. */
 export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
@@ -34,12 +31,9 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
         exists (select 1 from zaltyko.attendance_records as record
                 join zaltyko.sessions as session on session.organization_id = record.organization_id and session.id = record.session_id
                 where record.organization_id = academy.id and session.starts_at < now() - interval '7 days') as "secondWeek",
-        extract(day from now() at time zone academy.default_timezone)::int as day,
         (select count(*) from zaltyko.organization_members where organization_id = academy.id and status = 'active') > 1
           ${team ? sql`or exists (select 1 from zaltyko.organization_member_invitations where organization_id = academy.id and status = 'pending')` : sql``}
           as "hasTeam",
-        exists (select 1 from zaltyko.enrollment_price_assignments where organization_id = academy.id)
-          or exists (select 1 from zaltyko.invoices where organization_id = academy.id) as "hasFees",
         exists (select 1 from zaltyko.guardians where organization_id = academy.id and auth_user_id is not null)
           ${families ? sql`or exists (select 1 from zaltyko.guardian_access_invitations where organization_id = academy.id)` : sql``}
           as "hasFamilies",
@@ -50,9 +44,7 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
       | {
           firstList: boolean;
           secondWeek: boolean;
-          day: number;
           hasTeam: boolean;
-          hasFees: boolean;
           hasFamilies: boolean;
           hasEmails: boolean;
         }
@@ -61,7 +53,6 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
     if (!club?.firstList) return [];
     return [
       ...(team && !club.hasTeam ? (["equipo"] as const) : []),
-      ...(!club.hasFees && (club.day >= FEES_FROM || club.day <= FEES_UNTIL) ? (["cuotas"] as const) : []),
       // The invitation goes by email: without any there is nobody to invite.
       ...(families && club.secondWeek && !club.hasFamilies && club.hasEmails ? (["familias"] as const) : []),
     ];

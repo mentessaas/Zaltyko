@@ -25,7 +25,7 @@ import { buildTemplateProgress, type AthleteSkillsView, type ElementStatus } fro
 
 const user = userEvent.setup();
 const look = resolveLeotards([{ id: "g" }]).get("g")!;
-const HREFS = { equipo: "/equipo", cuotas: "/cuotas", familias: "/familias" };
+const HREFS = { equipo: "/equipo", familias: "/familias" };
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -36,25 +36,25 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("the next step of the club", () => {
-  const next = (steps: Array<"equipo" | "cuotas" | "familias">) =>
+  const next = (steps: Array<"equipo" | "familias">) =>
     render(<NextStep organizationId="org" steps={steps} hrefs={HREFS}><p>otra cosa</p></NextStep>);
 
   it("offers one at a time, and a no is a complete answer for a month", async () => {
-    next(["equipo", "cuotas"]);
+    next(["equipo", "familias"]);
     expect(screen.getByRole("link", { name: "Invitarla" }).getAttribute("href")).toBe("/equipo");
-    expect(screen.queryByText("Pon las cuotas del mes")).toBeNull();
+    expect(screen.queryByText("Invita a las familias")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Ahora no" }));
     // Not another question in its place.
     expect(screen.getByRole("status").textContent).toMatch(/^De acuerdo/);
     expect(screen.queryByRole("link")).toBeNull();
 
     cleanup();
-    next(["equipo", "cuotas"]);
-    expect(screen.getByRole("link", { name: "Poner las cuotas" })).toBeTruthy();
+    next(["equipo", "familias"]);
+    expect(screen.getByRole("link", { name: "Invitarlas" })).toBeTruthy();
 
     cleanup();
     vi.useFakeTimers({ now: Date.now() + 31 * 86_400_000 });
-    next(["equipo", "cuotas"]);
+    next(["equipo", "familias"]);
     expect(screen.getByRole("link", { name: "Invitarla" })).toBeTruthy();
   });
 

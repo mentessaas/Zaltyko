@@ -90,8 +90,8 @@ export default async function OwnerSkillsPage({
               Evaluar un grupo
             </h2>
             <p className={ownerUi.help}>
-              Elige un grupo para marcar varias gimnastas a la vez y ver su progreso. Para evaluar durante una clase,
-              usa el enlace «Evaluar niveles» de la sesión en Asistencia.
+              Elige un grupo para marcar varias gimnastas a la vez y ver su progreso. También puedes
+              hacerlo desde la lista de cada clase.
             </p>
             {siteGroups.length === 0 ? (
               <p className={ownerUi.muted}>Esta sede todavía no tiene grupos activos.</p>

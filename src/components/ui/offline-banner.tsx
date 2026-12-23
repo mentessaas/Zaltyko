@@ -13,7 +13,10 @@ export function OfflineBanner() {
   // Sin conexión es un aviso (ocre), no un error: se puede seguir trabajando.
   if (!isOnline) {
     return (
-      <div className="fixed left-0 right-0 top-0 z-50 border-b border-ochre-line bg-ochre-wash px-4 py-2 text-ochre-ink">
+      <div
+        data-offline-strip=""
+        className="fixed left-0 right-0 top-0 z-50 border-b border-ochre-line bg-ochre-wash px-4 py-2 text-ochre-ink"
+      >
         <div className="flex items-center justify-center gap-2 text-sm font-semibold">
           <WifiOff className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
           <span>Sin conexión a internet</span>

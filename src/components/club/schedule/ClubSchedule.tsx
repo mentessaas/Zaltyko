@@ -47,21 +47,25 @@ export interface ClubScheduleProps {
   canCreate: boolean;
   /** Changing one day tells the families: only where that is on. */
   tellsFamilies: boolean;
+  /** The demo: the clock stands still at `readAt`. */
+  still?: boolean;
 }
 
 export function ClubSchedule(props: ClubScheduleProps) {
-  const { organizationId, coach, locationId, from, today, readAt, classes, sites, choices, tellsFamilies } = props;
+  const { organizationId, coach, locationId, from, today, readAt, classes, sites, choices, tellsFamilies, still } =
+    props;
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
   const canCreate = props.canCreate && !readOnly && Boolean(choices);
   const [now, setNow] = useState(() => new Date(readAt));
   useEffect(() => {
+    if (still) return;
     const tick = () => setNow(new Date());
     tick();
     const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [still]);
 
   const days = Array.from({ length: 7 }, (_, index) => addDays(from, index));
   const placed = days.map((date) => placeDay(classes, date));

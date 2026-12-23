@@ -18,7 +18,7 @@ export function HelpDialog({ who, open, onClose }: { who: HelpFor; open: boolean
   return (
     <ClubDialog open={open} onClose={onClose} label="Ayuda" className="m-auto max-h-[calc(100dvh-24px)]">
       <div className="p-5 lg:p-7">
-        <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="text-[28px] font-bold">Ayuda</h2>
           <button
             type="button"
@@ -28,7 +28,7 @@ export function HelpDialog({ who, open, onClose }: { who: HelpFor; open: boolean
           >
             <ClubIcon name="cerrar" />
           </button>
-        </header>
+        </div>
         <ul className="mt-3">
           {answers.map(({ ask, answer }) => (
             <li key={ask} className="border-t border-club-line first:border-0">

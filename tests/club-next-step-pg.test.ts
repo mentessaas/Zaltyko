@@ -27,9 +27,6 @@ describe.skipIf(!disposablePgEnabled)("what the club has not set up yet, on disp
   let academy: Awaited<ReturnType<typeof seedAcademy>>;
   const steps = async (actor: Actor) =>
     getClubNextSteps(await resolveOwnerScope({ userId: actor.userId, organizationId: academy.organizationId }));
-  /** Days of the month without fees on her mind are not the same in every run. */
-  const withoutFees = async (actor: Actor) => (await steps(actor)).filter((step) => step !== "cuotas");
-
   const list = async (daysAgo: number) => {
     const org = sql`${academy.organizationId}::uuid`;
     const site = sql`${academy.locationIds[0]}::uuid`;
@@ -55,11 +52,11 @@ describe.skipIf(!disposablePgEnabled)("what the club has not set up yet, on disp
 
     await list(1);
     const team = available.team ? ["equipo"] : [];
-    expect(await withoutFees(academy.owner)).toEqual(team);
+    expect(await steps(academy.owner)).toEqual(team);
 
     await list(9);
     // Nobody has an email yet: there is nobody to invite.
-    expect(await withoutFees(academy.owner)).toEqual(team);
+    expect(await steps(academy.owner)).toEqual(team);
     const guardian = randomUUID();
     const person = randomUUID();
     const org = sql`${academy.organizationId}::uuid`;
@@ -67,18 +64,12 @@ describe.skipIf(!disposablePgEnabled)("what the club has not set up yet, on disp
     await db.execute(sql`insert into zaltyko.guardians (id, organization_id, person_id) values (${guardian}::uuid, ${org}, ${person}::uuid)`);
     await db.execute(sql`insert into zaltyko.guardian_contacts (organization_id, guardian_id, kind, value, normalized_value, is_primary)
       values (${org}, ${guardian}::uuid, 'email', 'laura@example.invalid', 'laura@example.invalid', true)`);
-    expect(await withoutFees(academy.owner)).toEqual([...team, ...(available.families ? ["familias"] : [])]);
+    expect(await steps(academy.owner)).toEqual([...team, ...(available.families ? ["familias"] : [])]);
 
     // A family that is already in, and a coach: nothing left of either.
     const coach = await academy.member("coach");
     await db.execute(sql`update zaltyko.guardians set auth_user_id = ${coach.userId}::uuid where id = ${guardian}::uuid`);
-    expect(await withoutFees(academy.owner)).toEqual([]);
-  });
-
-  it("offers the fees only around the change of month, and until there is one", async () => {
-    const day = Number(academy.today.slice(8));
-    const now = day >= 20 || day <= 5;
-    expect((await steps(academy.owner)).includes("cuotas")).toBe(now);
+    expect(await steps(academy.owner)).toEqual([]);
   });
 
   it("is only for who sets the club up, and never reads the club next door", async () => {

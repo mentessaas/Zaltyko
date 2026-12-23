@@ -173,7 +173,7 @@ export default async function OwnerFamiliesPage({
       organizationName={scope.organization.name}
       locationId={scope.selectedLocationId}
     >
-      <div className={ownerUi.page}>
+      <main className={ownerUi.page}>
         <PageHeader
           title="Familias y avisos"
           description="Invita a las familias al portal y avísales cuando cambie o se cancele una sesión. Sin grupo de WhatsApp: cada familia ve solo lo de sus gimnastas."
@@ -208,7 +208,7 @@ export default async function OwnerFamiliesPage({
           ) : null}
           {notices ? <OwnerFamilyNoticesPanel organizationId={scope.organization.id} bundle={notices} /> : null}
         </div>
-      </div>
+      </main>
     </OwnerWorkspacePageShell>
   );
 }

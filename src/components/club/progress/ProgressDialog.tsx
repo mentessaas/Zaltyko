@@ -304,7 +304,7 @@ function Levels({
           <p className="mb-2">
             <b className="text-xl font-bold">{level.name}</b>
             <span className="block text-club-soft">
-              {got} de {level.elements.length} conseguidos.{canWrite ? " Toca lo que ya le sale." : ""}
+              {got} de {level.elements.length} conseguidos.{canWrite ? " Toca lo que ya le sale: se guarda solo." : ""}
             </span>
           </p>
           <div className="grid">

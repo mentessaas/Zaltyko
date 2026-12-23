@@ -22,8 +22,8 @@ every page keeps its own guard.
 | Club | Team, settings, plan | By permission |
 
 The screens that are not redrawn yet hang from the new menu, one tap away inside their section. They work as they did, and
-`club-panel` (`club.css`) paints them with the type, the colours and the shapes of the new ones: no capitals, no thick rules.
-They are always by day, also at night, because they were written for it.
+`club-panel` (`club.css`) paints them with the type, the colours and the shapes of the new ones, by day and at night: no
+capitals, no thick rules.
 
 ## Hoy
 
@@ -34,8 +34,9 @@ They are always by day, also at night, because they were written for it.
 - A class is called by its group when it has exactly one. Until a club joins its classes to groups, each class has its own leotard.
 - **Pendiente** has at most three lines: trial requests, the last missing list, families with a fee past its date. A coach has none.
 - **The next step.** A club that already takes its lists is offered one thing it has not set up yet, never a list of them:
-  inviting a coach; around the change of month (day 20 to 5), the fees; from the second week, the families. It is read from
-  what the club has (`club-next-step.ts`), only for who sets it up (owner or administration with every site). "Ahora no" is
+  inviting a coach and, from the second week, the families. It is read from what the club has (`club-next-step.ts`), only for
+  who sets it up (owner or administration with every site). The fees are missing on purpose: they are still set family by
+  family, in a screen that is not redrawn. They come here with the fee of each group (`mentessaas/Zaltyko#454`). "Ahora no" is
   kept in the browser and lasts a month, and nothing else is offered in that visit.
 - **On the phone.** When there is no next step, `AddToPhone` offers to put Zaltyko on the home screen, with the same rules as
   before (`src/lib/pwa/install-hint.ts`). It is part of the page: it never covers the bar that saves a list.

@@ -6,9 +6,7 @@ import { usePathname } from "next/navigation";
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { useOwnerOperationalPolicy } from "@/components/owner-dashboard/OwnerOperationalPolicy";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
-import { useOfflineStatus } from "@/hooks/useOfflineStatus";
 import { clubSections } from "@/lib/club-ui/sections";
-import { cn } from "@/lib/utils";
 import { clubRealPath } from "@/modules/demo/demo-routes";
 
 import { AccountMenu } from "./AccountMenu";
@@ -40,23 +38,16 @@ export function ClubNav({
   const sections = clubSections({ capabilities, organizationId, locationId, pathname });
   const current = sections.find((section) => section.active);
   const home = sections[0]?.href ?? "/owner";
-  const { isOnline } = useOfflineStatus();
 
   return (
     <>
-      <a
-        href="#owner-workspace-content"
-        className="fixed left-4 top-3 z-50 -translate-y-24 rounded-[14px] bg-club-ink px-4 py-3 font-semibold text-club-bg focus:translate-y-0"
-      >
-        Saltar al contenido
-      </a>
-      <header
-        // The strip that says there is no signal is fixed at the top.
-        className={cn(
-          !isOnline && "mt-9",
-          "flex items-center gap-4 px-4 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3"
-        )}
-      >
+      <header className="club-top flex items-center gap-4 px-4 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3">
+        <a
+          href="#owner-workspace-content"
+          className="fixed left-4 top-3 z-50 -translate-y-24 rounded-[14px] bg-club-ink px-4 py-3 font-semibold text-club-bg focus:translate-y-0"
+        >
+          Saltar al contenido
+        </a>
         <Link
           href={home}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"

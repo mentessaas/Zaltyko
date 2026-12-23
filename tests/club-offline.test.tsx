@@ -46,7 +46,7 @@ describe("Hoy with no signal", () => {
     await keep();
     render(<OfflineClub />);
     expect(await screen.findByRole("heading", { name: "Base 3" })).toBeTruthy();
-    expect(screen.getByText("Estás sin conexión.")).toBeTruthy();
+    expect(screen.getByText(/^Puedes pasar lista: se envía sola/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Vera/ }));
     await user.click(screen.getByRole("button", { name: "Guardar lista" }));
     expect(await screen.findByRole("heading", { name: "Lista guardada en este móvil" })).toBeTruthy();
@@ -74,7 +74,16 @@ describe("Hoy with no signal", () => {
     await keep();
     render(<OfflineClub />);
     await screen.findByRole("heading", { name: "Base 3" });
+    await user.click(screen.getByRole("button", { name: "Guardar lista" }));
+    await screen.findByRole("heading", { name: "Lista guardada en este móvil" });
+    // The signal is back and the server takes it.
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      const { entries } = JSON.parse(String(init?.body ?? "{}")) as { entries: Array<{ opId: string; sessionId: string; enrollmentId: string; status: string }> };
+      return Response.json({ ok: true, data: { results: (entries ?? []).map((entry) => ({ ...entry, outcome: "applied", recordedAt: at(0) })) } });
+    }));
     window.dispatchEvent(new Event("online"));
+    expect(await screen.findByText(/No queda ninguna lista por enviar\./)).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("link", { name: "Volver a Zaltyko" }).getAttribute("href")).toBe("/owner/attendance?organizationId=org"));
   });
 });

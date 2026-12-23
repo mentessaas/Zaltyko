@@ -102,6 +102,11 @@
   background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
 }
 
+/* The strip that says there is no signal is fixed at the top of the page. */
+body:has([data-offline-strip]) .club-top {
+  margin-top: 36px;
+}
+
 .club-hop {
   animation: club-hop 0.3s;
 }
@@ -157,6 +162,11 @@
   background-color: var(--club-fill);
   color: var(--club-ink);
   font-size: 17px;
+}
+
+/* Room for the arrow, which would touch the edge. */
+.club .club-old select {
+  border-right: 14px solid transparent;
 }
 
 .club .club-old ::placeholder {
@@ -247,22 +257,10 @@
 /*
  * The screens of the club that are not redrawn yet, one tap away from the new
  * ones: groups, enrollments, settings, the plan... The old names of the colours
- * are painted with the new ones. Always by day: they were written for it.
+ * are painted with the new ones, by day and at night.
  */
-.club .club-panel,
-.dark .club .club-panel {
-  color-scheme: light;
-  --club-bg: #ffffff;
-  --club-ink: #161a3a;
-  --club-soft: #5a5f80;
-  --club-fill: #f1f1f7;
-  --club-fill-2: #e4e4ef;
-  --club-line: #e2e2ed;
-  --club-go: #2340d9;
-  --club-go-ink: #ffffff;
-  --club-due: #b3260f;
-  background: var(--club-bg);
-  color: var(--club-ink);
+.club .club-panel :is(.bg-white, .bg-card) {
+  background-color: var(--club-bg);
 }
 
 .club .club-panel :is(.text-z-ink, .text-mat-night, .text-foreground, .text-ochre-ink, .text-z-brand-700, h1, h2, h3, h4) {
@@ -356,4 +354,17 @@
 /* "Back to the summary": there is no summary any more, and the menu is above. */
 .club .club-panel a[href^="/owner?"][class~="text-z-soft"] {
   display: none;
+}
+
+/* Some of their pieces have a night of their own. */
+.dark .club .club-panel [class*="dark:bg-"]:not(button, a) {
+  background-color: var(--club-fill);
+}
+
+.dark .club .club-panel [class*="dark:text-"]:not(button, a) {
+  color: var(--club-ink);
+}
+
+.dark .club .club-panel [class*="dark:border-"] {
+  border-color: var(--club-line);
 }

@@ -27,16 +27,17 @@ export function ClubDemoSteps({ current }: { current: ClubDemoStep }) {
           <ClubButton asChild className="bg-club-ink text-club-bg">
             <Link href={next.href}>Seguir</Link>
           </ClubButton>
-        ) : (
-          <ClubButton asChild tone="soft">
-            <Link href="/demo">Volver a empezar</Link>
-          </ClubButton>
-        )}
+        ) : null}
         <ClubButton asChild tone={next ? "ghost" : "go"}>
           <Link href="/auth/register?role=owner" data-demo-cta={next ? "recorrido" : "final-recorrido"}>
             Crear mi club gratis
           </Link>
         </ClubButton>
+        {next ? null : (
+          <ClubButton asChild tone="ghost">
+            <Link href="/demo">Volver a empezar</Link>
+          </ClubButton>
+        )}
       </p>
     </nav>
   );

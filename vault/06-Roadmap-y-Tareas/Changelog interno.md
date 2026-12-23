@@ -10,7 +10,7 @@ source:
 ## 2026-12-23 — Lo que faltaba en el rediseño antes de encenderlo (rama `feat/phase3-gaps`, sin fusionar)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), salvo lo que se dice al final. Sin SQL y sin rutas de API nuevas.
-- **Hoy:** un solo siguiente paso (invitar a la entrenadora, poner las cuotas, invitar a las familias), con «Ahora no» durante un mes. La lista se pasa aunque el club supere su plan (el servidor lo permite con `mentessaas/Zaltyko#465`).
+- **Hoy:** un solo siguiente paso (invitar a la entrenadora y, desde la segunda semana, a las familias), con «Ahora no» durante un mes. La lista se pasa aunque el club supere su plan (el servidor lo permite con `mentessaas/Zaltyko#465`).
 - **Después de la lista:** un toque en la gimnasta para marcar lo que ha conseguido, dar por superado un nivel o dejar una nota al equipo. También desde su ficha.
 - **Sin cobertura:** la pantalla nueva sobre la lista guardada en el móvil, con el maillot de cada grupo.
 - **Las pantallas aún sin rehacer** (grupos, inscripciones, solicitudes, clases, recibos, ajustes, plan, familias y equipo) toman la letra, los colores y las formas nuevas sin cambiar cómo funcionan.

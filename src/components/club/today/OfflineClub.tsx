@@ -7,6 +7,7 @@ import { resolveLeotards } from "@/lib/club-ui/design";
 import {
   expireStoredAttendance,
   getOfflineStore,
+  pendingAttendanceCount,
   probeAuthenticated,
   resolveUserId,
   syncPendingAttendance,
@@ -58,6 +59,8 @@ export function OfflineClub() {
   const [saved, setSaved] = useState<TodaySnapshot[] | null>(null);
   const [club, setClub] = useState<string | null>(null);
   const [online, setOnline] = useState(false);
+  /** What this phone still has to send. Only said once there is signal. */
+  const [left, setLeft] = useState<number | null>(null);
   const [readAt] = useState(() => new Date().toISOString());
   const [wanted, setWanted] = useState<string | null>(null);
 
@@ -82,9 +85,15 @@ export function OfflineClub() {
     });
     const back = () => {
       setOnline(true);
-      void syncPendingAttendance().catch(() => undefined);
+      void syncPendingAttendance()
+        .then(pendingAttendanceCount)
+        .then(setLeft)
+        .catch(() => undefined);
     };
-    const gone = () => setOnline(false);
+    const gone = () => {
+      setOnline(false);
+      setLeft(null);
+    };
     window.addEventListener("online", back);
     window.addEventListener("offline", gone);
     return () => {
@@ -99,32 +108,29 @@ export function OfflineClub() {
   const home = `/owner/attendance${snapshot ? `?${new URLSearchParams({ organizationId: snapshot.academyId })}` : ""}`;
   return (
     <ClubRoot>
-      <header className="flex items-center gap-4 px-4 py-2.5 lg:px-7">
+      <header className="club-top flex items-center gap-4 px-4 py-2.5 lg:px-7">
         <p className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold">
           <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
           <span className="truncate">{snapshot?.academyName?.trim() || "Zaltyko"}</span>
         </p>
       </header>
       <main className="mx-auto max-w-[1336px] px-4 pb-16 pt-1 lg:px-7">
-        <div
-          role="status"
-          className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-[18px] bg-club-fill px-5 py-3.5"
-        >
-          <p className="min-w-[210px] flex-1">
-            {online ? (
-              <b className="font-semibold">Ya hay conexión.</b>
-            ) : (
-              <>
-                <b className="font-semibold">Estás sin conexión.</b> Puedes pasar lista: se envía sola cuando vuelva.
-              </>
-            )}
-          </p>
-          {online ? (
+        {online ? (
+          <div
+            role="status"
+            className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-[18px] bg-club-fill px-5 py-3.5"
+          >
+            <p className="min-w-[210px] flex-1">
+              <b className="font-semibold">Ya hay conexión.</b>{" "}
+              {left === 0 ? "No queda ninguna lista por enviar." : left ? "Estamos enviando tu lista." : null}
+            </p>
             <ClubButton asChild className="bg-club-ink text-club-bg">
               <a href={home}>Volver a Zaltyko</a>
             </ClubButton>
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <p className="mb-4 text-club-soft">Puedes pasar lista: se envía sola cuando vuelva la conexión.</p>
+        )}
         {saved && saved.length > 1 ? (
           <Segmented
             label="Club"
