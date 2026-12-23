@@ -514,7 +514,10 @@ export async function middleware(req: NextRequest) {
   const sessionCookies = keepsSession(pathname) ? await renewSession(req) : [];
   if (sessionCookies.length) requestHeaders.set("cookie", req.headers.get("cookie") ?? "");
   const finish = (response: NextResponse) => {
-    for (const { name, value, options } of sessionCookies) response.cookies.set(name, value, options);
+    for (const { name, value, options } of sessionCookies) {
+      // To delete one, a date too: Next loses Max-Age=0 when it repeats the cookie in a redirect.
+      response.cookies.set(name, value, value ? options : { ...options, expires: new Date(0) });
+    }
     if (sessionCookies.length) response.headers.set("Cache-Control", "private, no-store");
     return applySecurityHeaders(response, nonce);
   };

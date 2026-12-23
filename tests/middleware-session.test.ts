@@ -110,6 +110,8 @@ describe("the server keeps the session of the private pages", () => {
     tokenEndpoint.mockImplementation(refusal(status, code));
     const response = await visit("/familia", session({ expiresAt: seconds(-30) }));
     expect(response.cookies.get(COOKIE)).toMatchObject({ value: "", maxAge: 0 });
+    // When the page redirects, Next repeats the cookie without its Max-Age=0.
+    expect(response.headers.get("set-cookie")).toContain("Expires=Thu, 01 Jan 1970");
     expect(forwardedCookies(response)).not.toContain(COOKIE);
     expect(forwardedCookies(response)).toContain("theme=dark");
   });
