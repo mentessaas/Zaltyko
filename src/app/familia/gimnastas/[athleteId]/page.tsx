@@ -2,11 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { FamilyHomeScreen } from "@/components/club/family/FamilyHomeScreen";
 import { FamilyAthleteView } from "@/components/family-portal/FamilyAthleteView";
 import { FamilyPortalShell } from "@/components/family-portal/FamilyPortalShell";
 import { FamilySkillsSection } from "@/components/family-portal/FamilySkillsSection";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/family-portal-access";
 import { getFamilyAthleteOverview } from "@/modules/family-portal/application/family-portal-reads";
 import { formatCalendarDate } from "@/modules/family-portal/domain/family-portal-presentation";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -29,6 +32,16 @@ export default async function FamilyAthletePage({
   const athleteId = parsed.data;
 
   const user = await requireFamilyUser(`/familia/gimnastas/${athleteId}`);
+
+  if (isNewUiEnabled()) {
+    return (
+      <FamilyHomeScreen
+        user={user}
+        access={await resolveFamilyPortalAccess({ userId: user.id })}
+        athleteId={athleteId}
+      />
+    );
+  }
 
   let schedule: Awaited<ReturnType<typeof getFamilyAthleteOverview>>;
   try {

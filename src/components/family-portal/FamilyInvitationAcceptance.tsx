@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { familyOffer, Invitation } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
 import { familyRequest } from "@/components/family-portal/family-access-fetch";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { captureFamilyInvitationFragment, takeFamilyInvitationToken } from "@/lib/auth/family-invitation-fragment";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 
 type Inspection = { academyName: string; grantViewAthletes: boolean };
 type Phase = "checking" | "missing" | "login" | "invalid" | "ready" | "accepted";
@@ -19,6 +21,7 @@ const GENERIC_ERROR =
  * revisa primero (academia y qué podrás ver) y se acepta con un botón.
  */
 export function FamilyInvitationAcceptance() {
+  const newUi = useNewUi();
   const tokenRef = useRef<string | null | undefined>(undefined);
   const acceptingRef = useRef(false);
   const [phase, setPhase] = useState<Phase>("checking");
@@ -76,6 +79,26 @@ export function FamilyInvitationAcceptance() {
     }
     tokenRef.current = null;
     setPhase("accepted");
+  }
+
+  if (newUi) {
+    return (
+      <Invitation
+        // An error with the invitation still at hand is a lost answer.
+        phase={phase === "ready" && error ? "uncertain" : phase}
+        offer={inspected && familyOffer(inspected)}
+        accepted={{
+          title: "Ya está",
+          detail: "Desde ahora puedes ver a tu gimnasta cuando quieras.",
+          href: "/familia",
+          action: "Ver a mi gimnasta",
+        }}
+        busy={busy}
+        otherTab
+        onRetry={() => setAttempt((current) => current + 1)}
+        onAccept={() => void accept()}
+      />
+    );
   }
 
   return (

@@ -49,7 +49,7 @@ export function SuperAdminLogsTable({ initialLogs }: SuperAdminLogsTableProps) {
       <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-white/90 md:flex-row md:items-center md:justify-between">
         <div>
           <p className="text-xs uppercase tracking-wide text-white/70">Bitácora</p>
-          <h2 className="text-xl font-semibold text-white">Registros de acciones críticas</h2>
+          <h1 className="text-xl font-semibold text-white">Registros de acciones críticas</h1>
           <p className="text-xs text-white/70">
             Conservamos las últimas {logs.length} acciones realizadas por cuentas de admin.
           </p>

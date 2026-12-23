@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { Invitation, teamOffer } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
 import { captureTeamInvitationFragment, takeTeamInvitationToken } from "@/lib/auth/team-invitation-fragment";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 import type {
   TeamInvitationAcceptance as TeamInvitationAcceptanceResult,
   TeamInvitationInspection,
@@ -46,6 +48,7 @@ function acceptance(value: unknown, inspected: TeamInvitationInspection): value 
 export function TeamInvitationAcceptance() {
   // Only this mounted page owns the credential. StrictMode effect replay reuses
   // the ref and never consumes the one-shot fragment helper a second time.
+  const newUi = useNewUi();
   const tokenRef = useRef<string | null | undefined>(undefined);
   const acceptKeyRef = useRef<string | null>(null);
   const acceptingRef = useRef(false);
@@ -143,6 +146,25 @@ export function TeamInvitationAcceptance() {
       acceptingRef.current = false;
       setBusy(false);
     }
+  }
+
+  if (newUi) {
+    return (
+      <Invitation
+        phase={phase}
+        offer={inspected && teamOffer(inspected)}
+        accepted={{
+          title: "Ya estás en el equipo",
+          detail: "Las clases que te ponga el club aparecerán en Hoy.",
+          href: "/owner",
+          action: "Entrar en el club",
+        }}
+        busy={busy}
+        blocked={inspected?.joinable === false}
+        onRetry={() => setInspectionAttempt((current) => current + 1)}
+        onAccept={() => void accept()}
+      />
+    );
   }
 
   return (

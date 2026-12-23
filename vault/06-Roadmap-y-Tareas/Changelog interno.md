@@ -13,6 +13,36 @@ source:
 - No era alcanzable: `basePath: "/api/mcp"` hacía que `mcp-handler` solo contestara en `/api/mcp/mcp`, que no existe. Leído en el código y en la respuesta 404 de producción; no se probó con una cuenta.
 - `mcp-handler` y `@modelcontextprotocol/sdk` siguen en `package.json` sin uso: los usará el conector nuevo, que se diseña aparte con su ADR.
 
+## 2026-12-23 — Alta del rediseño (rama `feat/phase3-setup`, sin fusionar)
+
+- Octava y última entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- `/owner/setup` en tres pasos: el club (nombre y qué se entrena), pegar la lista de gimnastas y corregirla en la percha, y los días y horas de cada grupo. Al terminar ya hay primera lista. Mientras el club no tenga clases, Hoy ofrece el paso que falta.
+- Leer texto pegado necesita la PR `mentessaas/Zaltyko#449`; guardar los maillots elegidos, la `mentessaas/Zaltyko#453` y su SQL.
+- La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
+- Detalle en `docs/producto/alta-nueva.md`.
+
+## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
+
+- Séptima entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin cambios de funcionamiento.
+- Entrar, crear cuenta, recuperar la contraseña y todas las invitaciones comparten un marco nuevo (`EntryShell`); los formularios son los mismos. El superadmin estrena marco, siempre de noche, con sus quince apartados en cuatro grupos.
+- Las pantallas aún sin rehacer toman la letra, los colores y las formas nuevas con `club-old` (`club.css`).
+- Con el interruptor apagado solo cambia una cosa, y es una mejora de accesibilidad: en el superadmin, los filtros tienen nombre y cada tabla su título principal.
+- Detalle en `docs/producto/entrada-y-superadmin.md`.
+
+## 2026-12-23 — Familias del rediseño (rama `feat/phase3-families`, sin fusionar)
+
+- Sexta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin permisos nuevos: quién ve qué lo siguen decidiendo las mismas consultas.
+- `/familia` y la ficha de la gimnasta pasan a ser una sola pantalla que empieza por la respuesta («Alma entrena hoy a las 17:00»), con los próximos días, la asistencia, los niveles, las cuotas de quien paga y los avisos. Cuotas y Avisos, con el mismo aspecto.
+- La tarjeta de pago automático conserva su aspecto anterior (no está abierta en producción). La demo pública sigue con el portal antiguo. Detalle en `docs/producto/familias-nuevo.md`.
+
+## 2026-12-23 — Club del rediseño (rama `feat/phase3-club`, sin fusionar)
+
+- Quinta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- Página nueva `/owner/club` (`src/components/club/home/`): los maillots de los grupos, el equipo con lo que entrena cada persona, el plan y los datos del club. Sustituye en el menú a Equipo y Ajustes, que siguen a un toque.
+- Elegir maillot necesita la PR de los maillots y su SQL, sin aplicar en ningún entorno. Hasta entonces se ven y no se cambian. Al guardar el primero se guardan todos como se ven, para que ninguno se mueva.
+- Invitar al equipo: un enlace que se copia o se comparte desde el móvil, enseñado una sola vez.
+- Pendiente: quitar el acceso a alguien, que hoy no se puede en ninguna pantalla. Detalle en `docs/producto/club.md`.
+
 ## 2026-12-23 — Cobros del rediseño (rama `feat/phase3-fees`, sin fusionar)
 
 - Cuarta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.

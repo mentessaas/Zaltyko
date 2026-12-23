@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 
+import { joinGroupToClass } from "@/lib/club-ui/join-group";
 import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
 import type { ClassCoachesWriteResult, CoachRef } from "@/modules/coach-assignment/domain/coach-assignment";
-import type { GroupClassProposal } from "@/modules/groups/application/group-class-enrollment-service";
-import { MAX_GROUP_CLASS_CONFIRMATION } from "@/modules/groups/domain/group-class-enrollment";
 import type { WeekGroup } from "@/modules/scheduling/application/club-week";
 import { MAX_CLASS_CAPACITY } from "@/modules/scheduling/domain/class-capacity";
 
@@ -88,24 +87,8 @@ export function NewClass({
   };
 
   async function joinEveryone(classId: string): Promise<string> {
-    const base = `/api/v1/owner/groups/${group!.groupId}/class-enrollments`;
-    const query = new URLSearchParams({ organizationId });
     const { people: joined } = done.current;
-    for (let more = true; more;) {
-      const proposal = await clubRequest<GroupClassProposal>(`${base}?${query}`);
-      const pairs = proposal.enrollments.filter((item) => item.classTemplateId === classId);
-      more = proposal.truncated && pairs.length > 0;
-      for (const { athleteId, needsFee } of pairs) joined.set(athleteId, needsFee);
-      for (let at = 0; at < pairs.length; at += MAX_GROUP_CLASS_CONFIRMATION) {
-        const body = JSON.stringify({
-          organizationId,
-          enrollments: pairs
-            .slice(at, at + MAX_GROUP_CLASS_CONFIRMATION)
-            .map(({ athleteId, classTemplateId }) => ({ athleteId, classTemplateId })),
-        });
-        await clubRequest(base, { method: "POST", headers: { ...json, "idempotency-key": keyFor(body) }, body });
-      }
-    }
+    await joinGroupToClass({ organizationId, groupId: group!.groupId, classId, keyFor, joined });
     const unpriced = [...joined.values()].filter(Boolean).length;
     return `${joined.size ? ` En su lista: ${people(joined.size)}.` : ""}${
       unpriced ? ` A ${people(unpriced)} hay que poner la cuota de esta clase en Inscripciones.` : ""

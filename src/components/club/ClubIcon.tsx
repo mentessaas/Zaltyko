@@ -2,7 +2,7 @@ import type { ClubSectionId } from "@/lib/club-ui/sections";
 import { cn } from "@/lib/utils";
 
 /** One hand, one stroke: the icons of the approved prototype. */
-type IconName = ClubSectionId | "cuenta" | "buscar" | "mas" | "cerrar" | "anterior" | "siguiente";
+export type IconName = ClubSectionId | "avisos" | "cuenta" | "buscar" | "mas" | "cerrar" | "anterior" | "siguiente";
 
 const ICONS: Record<IconName, string> = {
   hoy: "M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0ZM12 7.5V12l3 2",
@@ -11,6 +11,7 @@ const ICONS: Record<IconName, string> = {
   horario: "M4 6h16v14H4zM4 10.5h16M9 3.5V7M15 3.5V7",
   cobros: "M4 7h16v11H4zM4 11h16M8 15h3",
   club: "M4 20V9l8-5 8 5v11M9.5 20v-6h5v6",
+  avisos: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5ZM10 21h4",
   buscar: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.5 15.5 20 20",
   mas: "M12 5v14M5 12h14",
   cerrar: "M6 6l12 12M18 6 6 18",
