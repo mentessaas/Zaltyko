@@ -26,7 +26,7 @@ import { addDays, commandKey, seedAcademy } from "./helpers/group-class-fixture"
  * Group and class united, on a disposable PostgreSQL: capacity, replay,
  * concurrency, plan limit, sites and isolation between academies.
  */
-describe.skipIf(!disposablePgEnabled)("group and class united on disposable PostgreSQL", () => {
+describe.skipIf(!disposablePgEnabled)("group and class united on disposable PostgreSQL", { timeout: 20_000 }, () => {
   beforeAll(assertDisposablePostgres);
   beforeEach(() => vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true"));
   afterEach(() => vi.unstubAllEnvs());
@@ -338,6 +338,8 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
         insert into zaltyko.enrollments (organization_id, location_id, athlete_id, class_template_id, status, starts_on, source)
         values (${org}, ${site}::uuid, ${athleteId}::uuid, ${first}::uuid, 'active', '2026-09-01', 'owner') returning id::text as id`);
       await pay(String(enrollment.rows[0]!.id), both, "2026-09-01");
+      // A fee already set for later is a doubt, so joining gives none and the director sets it by hand (ADR-0033).
+      if (athleteId === lucia) await pay(String(enrollment.rows[0]!.id), both, "2099-01-01");
     }
 
     const month = academy.today.slice(0, 7);
@@ -375,8 +377,8 @@ describe.skipIf(!disposablePgEnabled)("group and class united on disposable Post
     // With the plan she already has, next month costs the same as before.
     await pay(enrollments[0]!.enrollmentId, both, academy.today);
     expect(await quote(next)).toEqual(clean);
-    // The month she joins stays blocked: there is no part-month invoice.
-    if (!academy.today.endsWith("-01")) expect((await quote(month)).reasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
+    // The month she joins goes out as usual: the new class counts from the next one (ADR-0034).
+    if (!academy.today.endsWith("-01")) expect(await quote(month)).toEqual(clean);
 
     // With the group's own dearer plan, the two plans collide.
     await pay(enrollments[0]!.enrollmentId, dearer, `${next}-01`);

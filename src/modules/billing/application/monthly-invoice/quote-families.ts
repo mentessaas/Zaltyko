@@ -6,6 +6,7 @@
  */
 import type { PeriodBounds } from "./inputs";
 import { evaluateEnrollment } from "./blocking-reasons";
+import { enrollmentsCoveredByOwnFee } from "./own-fee-coverage";
 import type { QuoteFamily, QuoteLine } from "./quote-model";
 import type {
   FamilyMemberRow,
@@ -15,6 +16,8 @@ import type {
   QuoteEnrollmentRow,
   TariffCoverageRow,
 } from "./quote-reads";
+import type { FirstMonth } from "./first-month";
+import { isInvoiced } from "./quote-model";
 
 /**
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
@@ -49,12 +52,16 @@ function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string) {
  */
 export function assembleQuoteFamilies(args: {
   bounds: PeriodBounds;
+  /** One gymnast, one fee (own-fee-coverage.ts). Without it, as ADR-0026. */
+  ownFeeCoversEveryClass?: boolean;
   plans: readonly MonthlyPricePlanRow[];
   enrollmentRows: readonly QuoteEnrollmentRow[];
   memberRows: readonly FamilyMemberRow[];
   assignmentRows: readonly PriceAssignmentRow[];
   coverageRows: readonly TariffCoverageRow[];
   payerRows: readonly FamilyPayerRow[];
+  /** New classes of the month; its left classes are already among the rows. */
+  firstMonth?: FirstMonth;
 }): {
   familyResults: QuoteFamily[];
   unassignedEnrollments: UnassignedEnrollment[];
@@ -69,6 +76,9 @@ export function assembleQuoteFamilies(args: {
     args.coverageRows,
     (row) => `${row.pricePlanId}:${row.classTemplateId}`
   );
+  const coveredByOwnFee = args.ownFeeCoversEveryClass
+    ? enrollmentsCoveredByOwnFee({ ...args, assignmentsByEnrollment, coverageByPlanTemplate })
+    : undefined;
   const payersByFamily = groupBy(args.payerRows, (row) => row.familyId);
 
   const familyMap = new Map<string, QuoteFamily>();
@@ -86,8 +96,12 @@ export function assembleQuoteFamilies(args: {
           assignmentsByEnrollment.get(enrollment.enrollmentId) ?? [],
         planById,
         coverageByPlanTemplate,
+        coveredByOwnFee,
       }
     );
+
+    const doubt = args.firstMonth?.doubts.get(enrollment.enrollmentId);
+    if (doubt) enrollmentReasons.unshift(doubt);
 
     if (memberships.length === 0) {
       unassignedEnrollments.push({
@@ -132,11 +146,26 @@ export function assembleQuoteFamilies(args: {
       ) {
         family.athleteNames.push(enrollment.athleteName);
       }
+      const nextMonth = args.firstMonth?.countingFromNextMonth.get(enrollment.enrollmentId);
+      if (nextMonth) {
+        family.enrollments.push({
+          enrollmentId: enrollment.enrollmentId,
+          athleteId: enrollment.athleteId,
+          athleteName: enrollment.athleteName,
+          status: enrollment.status,
+          billable: false,
+          blockingReasons: [],
+          assignedPrice,
+        });
+        (family.countingFromNextMonth ??= []).push(nextMonth);
+        continue;
+      }
       family.enrollments.push({
         enrollmentId: enrollment.enrollmentId,
         athleteId: enrollment.athleteId,
         athleteName: enrollment.athleteName,
-        status: enrollment.status,
+        status: enrollment.left?.status ?? enrollment.status,
+        ...(enrollment.left ? { leftOn: enrollment.left.on } : {}),
         billable:
           enrollment.status === "active" && enrollmentReasons.length === 0,
         blockingReasons: enrollmentReasons,
@@ -157,22 +186,44 @@ export function assembleQuoteFamilies(args: {
   const familyResults = [...familyMap.values()];
   for (const family of familyResults) {
     resolveAthleteLines(family, candidatesByFamily.get(family.familyId) ?? []);
+    listChangedClasses(family);
   }
   return { familyResults, unassignedEnrollments };
 }
 
+/** Lines whose class she already left: the director sees them before issuing. */
+function listChangedClasses(family: QuoteFamily) {
+  const leftOn = new Map(
+    family.enrollments.flatMap((item) => (item.leftOn ? [[item.enrollmentId, item.leftOn] as const] : []))
+  );
+  const changed = family.lines.flatMap((line) => {
+    const leftClasses = line.coveredEnrollments.flatMap(({ enrollmentId, className }) => {
+      const day = leftOn.get(enrollmentId);
+      return day ? [{ enrollmentId, className, leftOn: day }] : [];
+    });
+    if (leftClasses.length === 0) return [];
+    const { athleteId, athleteName, unitAmountCents: amountCents, currency } = line;
+    const newClassNames = (family.countingFromNextMonth ?? [])
+      .filter((item) => item.athleteId === athleteId)
+      .map((item) => item.className);
+    return [{ athleteId, athleteName, leftClasses, newClassNames, amountCents, currency }];
+  });
+  if (changed.length) family.changedClass = changed;
+}
+
 /**
- * One line per athlete when every active enrollment of the athlete is billable
- * with the same plan, amount and currency; otherwise a conflict (incomplete
- * coverage or different tariffs) and no line.
+ * One line per athlete when every active enrollment of the athlete that counts
+ * this month is billable with the same plan, amount and currency; otherwise a
+ * conflict (incomplete coverage or different tariffs) and no line.
  */
 function resolveAthleteLines(family: QuoteFamily, candidates: QuoteLine[]) {
   const activeEnrollmentsByAthlete = new Map<
     string,
     QuoteFamily["enrollments"]
   >();
+  const nextMonth = new Set(family.countingFromNextMonth?.map((item) => item.enrollmentId));
   for (const enrollment of family.enrollments) {
-    if (enrollment.status !== "active") continue;
+    if (!isInvoiced(enrollment) || nextMonth.has(enrollment.enrollmentId)) continue;
     const current = activeEnrollmentsByAthlete.get(enrollment.athleteId) ?? [];
     current.push(enrollment);
     activeEnrollmentsByAthlete.set(enrollment.athleteId, current);

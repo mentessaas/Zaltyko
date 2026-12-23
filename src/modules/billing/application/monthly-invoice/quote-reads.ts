@@ -79,6 +79,8 @@ export type QuoteEnrollmentRow = {
   status: string;
   startsOn: string;
   endsOn: string | null;
+  /** A class she left, quoted as if she had stayed (class-change.ts): what really happened. */
+  left?: { on: string; status: string };
 };
 
 /**

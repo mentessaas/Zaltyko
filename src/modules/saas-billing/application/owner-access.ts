@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { usesBearerIdentity } from "@/lib/authz/bearer-identity";
 import type { DatabaseClient } from "@/lib/db-transactions";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -88,9 +89,15 @@ export async function resolveOwnerAccountEmail(
   return typeof row?.email === "string" ? row.email : null;
 }
 
+/**
+ * Stops another website from writing with the visitor's cookie. The mobile app
+ * sends no Origin and no cookie: its identity is the token, which no browser
+ * adds by itself, so there is nothing to forge. An Origin from elsewhere is
+ * refused in both cases.
+ */
 export function hasSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
+  if (!origin) return usesBearerIdentity(request);
   try {
     return new URL(origin).origin === new URL(request.url).origin;
   } catch {

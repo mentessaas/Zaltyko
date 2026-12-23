@@ -15,7 +15,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
-  withLaterCandidateColumns,
+  canonicalTableShapes,
   type CanonicalExportTableSpec,
 } from "./catalog";
 
@@ -104,7 +104,8 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   staff_profiles: ["member_id"],
   organization_sports: ["ends_on"],
   programs: ["organization_sport_id", "activity_key"],
-  groups: ["program_id", "capacity"],
+  // color y leotard_cut: solo en archivos que los traen.
+  groups: ["program_id", "capacity", "color", "leotard_cut"],
   group_memberships: ["ends_on"],
   group_membership_history: ["from_status", "reason_code"],
   class_templates: ["program_id", "default_space_id", "effective_to"],
@@ -571,7 +572,10 @@ function validateColumnValue(
   const uuidColumn = column === "id" || column.endsWith("_id");
 
   if (value === null) {
-    if (!hasMappedColumn(NULLABLE_COLUMNS_BY_TABLE, table.name, column)) {
+    if (
+      !hasMappedColumn(NULLABLE_COLUMNS_BY_TABLE, table.name, column) &&
+      !table.separateCandidateColumns?.some((added) => added.includes(column))
+    ) {
       rejectArchive();
     }
     return;
@@ -664,7 +668,8 @@ function assertColumnMapMatchesCatalog(
     const columns = mapping[tableName];
     if (!table || !columns) rejectArchive();
     // Las columnas que añade una candidata posterior también se clasifican aquí.
-    const exportable = withLaterCandidateColumns(table).exportColumns;
+    // La última forma las lleva todas.
+    const exportable = canonicalTableShapes(table).at(-1)!.exportColumns;
     if (
       new Set(columns).size !== columns.length ||
       columns.some((column) => !exportable.includes(column))
@@ -863,15 +868,12 @@ function validateManifestAndRows(
       rejectArchive();
     }
 
-    // Las filas llevan las columnas base, o las base más todas las de la
-    // candidata posterior (laterCandidateColumns); una sola forma para toda la
-    // tabla, la de su primera fila.
-    const extended = withLaterCandidateColumns(table);
+    // Las filas llevan las columnas base, o las base más todas las de cada
+    // candidata posterior aplicada (canonicalTableShapes); una sola forma para
+    // toda la tabla, la de su primera fila.
     const firstRow: unknown = rowsValue[0];
-    const exportColumns =
-      extended !== table && hasExactKeys(firstRow, extended.exportColumns)
-        ? extended.exportColumns
-        : table.exportColumns;
+    const { exportColumns } =
+      canonicalTableShapes(table).find((shape) => hasExactKeys(firstRow, shape.exportColumns)) ?? table;
     const seenPrimaryKeys = new Set<string>();
     let previousOrderKey: string[] | null = null;
     const rows: JsonRecord[] = [];

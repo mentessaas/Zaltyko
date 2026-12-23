@@ -21,8 +21,10 @@ import {
   lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { groupLeotardSchema } from "@/modules/groups/domain/group-leotard";
 import { assertOrganizationResourceCapacity } from "@/modules/saas-billing/application/organization-usage";
 import { selectOwnerGroup } from "./owner-group-selection";
+import { assertGroupLeotardAvailable, groupLeotardColumn, writeGroupLeotard } from "./group-leotard-service";
 import { hasEligibleGroupLocationRelationship } from "./group-athlete-location-eligibility";
 
 const openMembershipStatuses = ["pending", "active", "paused"] as const;
@@ -33,11 +35,12 @@ const createGroupSchema = z.object({
   programId: z.guid().nullable(),
   name: z.string().trim().min(2).max(120),
   capacity: z.number().int().positive().max(5000).nullable(),
+  leotard: groupLeotardSchema.optional(),
   idempotencyKey: commandKeySchema,
   actor: operationalActorSchema,
 });
 
-export type CreateGroupCommand = z.infer<typeof createGroupSchema>;
+export type CreateGroupCommand = z.input<typeof createGroupSchema>;
 
 const privilegedRoles = ["owner", "manager", "admin"] as const;
 
@@ -58,6 +61,7 @@ export async function createOperationalGroup(command: CreateGroupCommand) {
         locationId: input.locationId,
         programId: input.programId,
         capacity: input.capacity,
+        ...(input.leotard ?? {}),
       });
       const groupId = prior.payload.groupId;
       if (typeof groupId !== "string") {
@@ -148,6 +152,7 @@ export async function createOperationalGroup(command: CreateGroupCommand) {
       }
     }
 
+    if (input.leotard) await assertGroupLeotardAvailable(tx);
     await assertOrganizationResourceCapacity(tx, input.organizationId, "groups");
     const [group] = await tx
       .insert(groups)
@@ -160,6 +165,7 @@ export async function createOperationalGroup(command: CreateGroupCommand) {
         status: "active",
       })
       .returning();
+    if (input.leotard) await writeGroupLeotard(tx, { ...input, groupId: group.id, leotard: input.leotard });
 
     await appendOutboxEvent(tx, {
       organizationId: input.organizationId,
@@ -173,6 +179,7 @@ export async function createOperationalGroup(command: CreateGroupCommand) {
         locationId: input.locationId,
         programId: input.programId,
         capacity: input.capacity,
+        ...(input.leotard ?? {}),
       },
     });
     await appendAuditEntry(tx, {
@@ -188,6 +195,7 @@ export async function createOperationalGroup(command: CreateGroupCommand) {
         programId: group.programId,
         capacity: group.capacity,
         status: group.status,
+        ...(input.leotard ?? {}),
       },
     });
 
@@ -254,6 +262,7 @@ export async function getOwnerGroupsPageData(input: {
         timezone: locations.timezone,
         programId: groups.programId,
         programName: programs.name,
+        leotard: groupLeotardColumn,
       })
       .from(groups)
       .innerJoin(

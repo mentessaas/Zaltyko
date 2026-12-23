@@ -133,12 +133,26 @@ source:
 - Construido por Codex con encargo cerrado y revisado por Claude (índice que no se quedaba fijo, pizarra de Resumen demasiado estrecha).
 - Verificación local: `pnpm typecheck` y `pnpm lint` pasan; 110 pruebas dirigidas pasan; axe sin infracciones en `/features`, `/pricing` y `/` a 1440 y 375 px tras usar las piezas; sin desbordamiento ni peticiones que no sean GET.
 
+## 2026-12-23 — Session token of the mobile app on `/api/v1` (branch `feat/phase1-bearer`, flag off, not merged)
+
+- `src/lib/authz/user-resolver.ts` accepts `Authorization: Bearer` with a Supabase session token, on `/api/v1` only and behind `ZALTYKO_BEARER_API_ENABLED` (off by default). When the header is there it alone decides; the cookie is never a fallback.
+- `hasSameOrigin` lets the app write without an Origin; another website is still refused.
+- The header counts only on a list of routes the app uses. Invitations, tutor contacts, payments, plan, export, import and erasure are not on it; a new route starts closed.
+- Fix that also reaches `/api/me/*`, `/api/push-tokens` and `/api/mcp`: each token check left a refresh timer running for as long as the server lived (`src/lib/supabase/bearer-client.ts`).
+- Threat model, written before the code: `docs/security/bearer-api-v1-threat-model.md`. No SQL.
+
 ## 2026-12-04 — DOMPurify a 3.5.0 por GHSA-hrxw-jjj6-2g2j
 
 - La CI de la PR 426 falló en «Dependency Security & SBOM»: aviso nuevo de gravedad alta en `dompurify` < 3.5.0 (SAFE_FOR_TEMPLATES con `<form>` anidado al volver a analizar la salida). Es transitiva: `jspdf`, `jspdf-autotable`, `posthog-js` y `swagger-ui-react`.
 - Se sube el mínimo a `^3.5.0` en `pnpmfile.cjs` y `pnpm-workspace.yaml`; el lockfile resuelve 3.5.1 y no cambia nada más.
 - Verificación local: `pnpm audit --audit-level high --prod` sin avisos altos, `pnpm audit:env` pasa, `tests/pnpm-security-hook.test.ts` pasa (15/15) y `generateReceiptPDF` genera un PDF válido con la versión nueva.
 - Se ponen al día las notas de estado de `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y `docs/deployment/candidates/README.md`, que seguían diciendo que niveles y familias estaban sin aplicar (se aplicaron en producción el 15-11-2026).
+
+## 2026-12-23 — Leotard of each group (branch `feat/phase1-leotard`, candidate not applied, not merged)
+
+- Candidate `20261223120000_group_leotard_candidate.sql`: nullable `color` and `leotard_cut` on `zaltyko.groups`. The colour the design counted on exists only in the legacy `public.groups`.
+- Groups can be created with a leotard and change it (`PATCH /api/v1/owner/groups/{groupId}`, new). Without the columns, reads say "not chosen" and writes answer 503.
+- The academy export takes both columns once they exist. No screen changes. Rules: `docs/producto/maillot-del-grupo.md`.
 
 ## 2026-12-04 — Portada nueva «la tarde contada por el reloj» (rama `feat/public-home-story`, sin fusionar)
 
@@ -152,6 +166,13 @@ source:
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
 - Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
 
+## 2026-12-23 — The month a gymnast joins a class (branch `feat/phase1-first-month`, flag off, not merged)
+
+- A class that starts after day 1 no longer stops the family's invoice of that month: it has no line, and the quote, its hash and the screen say that it counts from the next month. ADR-0034 amends ADR-0026.
+- A family with only new classes gets no invoice, with its own reason.
+- Elvis decided it («Sale con su cuota de siempre»): who already pays and changes class inside the month has one line with the fee of the class she left (`monthly-invoice/class-change.ts`), also when prices went up on day 1 («Sí, el nuevo»). In doubt the invoice waits, with a reason.
+- Same flag as groups and classes (`ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`). No SQL. Tests: `tests/monthly-first-month-pg.test.ts`.
+
 ## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
 
 - New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.
@@ -160,12 +181,26 @@ source:
 - Product rules and known limits (fees, leaving a group): `docs/producto/grupos-y-clases.md`.
 - Tested on a disposable PostgreSQL 17.6: last place under simultaneous joins, replay, plan limit, sites, roles and isolation between academies (`tests/group-class-enrollment-pg.test.ts`).
 
+## 2026-12-23 — Fee of a gymnast who joins a group (branch `feat/phase1-fee-on-join`, flag off, candidate not applied, not merged)
+
+- Elvis decided it («Sí, la conserva»): who already pays keeps her fee in the new classes, who pays nothing yet takes the group's. ADR-0033 amends ADR-0026.
+- `src/modules/groups/application/group-fee-service.ts` resolves the fee inside the join transaction; `assignEnrollmentPriceInTransaction` can now copy the gymnast's own amount instead of today's price of the plan. In doubt nothing is assigned and the answer says why.
+- Invoice: with one same fee in all her classes, a class the plan does not list counts as covered (`monthly-invoice/own-fee-coverage.ts`). Same flag; off, quotes and hashes do not change.
+- New route `/api/v1/owner/groups/{groupId}/fee`. Candidate `20261223130000_group_monthly_fee_candidate.sql`: one nullable column, not applied anywhere.
+- The data export now accepts columns of two independent candidates on the same table, in any combination.
+
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
 - El cron `lead-retention` borra tras seis meses sin actividad los leads sin propiedad, prueba de academia convertida ni resultado `converted` de prueba.
 - Por lotes transaccionales, elimina la solicitud, interacciones, pruebas/outcomes y entrevistas ligadas; desvincula las pruebas de academia no convertidas. Solo elimina eventos y logs de correo ligados por el `submission_id` exacto.
 - La candidata `docs/deployment/scheduler/candidates/lead-retention.sql` y su programación no se aplicaron; no se cambió `vercel.json` ni el formulario o correo de contacto.
 - La política de privacidad ahora declara el plazo. El valor de conversión es texto libre en el esquema; la implementación reconoce `converted` tras normalizar mayúsculas y espacios.
+
+## 2026-12-23 — Import enrolls in classes and accepts pasted lists (branch `feat/phase1-import`, not merged)
+
+- `confirmAthleteImport` enrolls each gymnast in her group's classes, behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`. In bulk, because a file may bring 1,000 gymnasts; a test compares the rows it leaves with `createEnrollmentInTransaction`.
+- The import routes also take pasted text (Excel cells or a WhatsApp list) with an optional group. No flag: it is a new input and no screen sends it yet. New reader `src/modules/athlete-import/domain/pasted-athletes.ts`.
+- No SQL and no new dependency. Rules: `docs/producto/importacion-excel.md`.
 
 ## 2026-11-24 — Oferta Gratis/Club y sedes adicionales
 
