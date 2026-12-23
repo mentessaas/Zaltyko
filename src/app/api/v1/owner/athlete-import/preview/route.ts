@@ -16,6 +16,7 @@ export async function POST(request: Request) {
       userId: input.userId,
       actor: { userId: input.userId, memberId: input.memberId },
       fileBytes: input.fileBytes,
+      pasted: input.pasted,
       mapping: input.mapping,
     });
     return noStore(apiSuccess(preview));

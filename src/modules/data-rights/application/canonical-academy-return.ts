@@ -15,7 +15,7 @@ import {
   OPTIONAL_EXPORT_MODULE_GROUPS,
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_SHARED_CATALOG_TABLES,
-  withLaterCandidateColumns,
+  canonicalTableShapes,
   type CanonicalExportTableSpec,
 } from "./catalog";
 
@@ -224,15 +224,14 @@ async function verifyCatalog(tx: TransactionClient) {
     throw failClosed();
   }
 
-  // Con sus columnas, o con ellas más todas las de su candidata posterior
-  // (laterCandidateColumns), que entonces se exportan al final de cada fila.
+  // Con sus columnas, o con ellas más todas las de cada candidata posterior
+  // aplicada (canonicalTableShapes), que se exportan al final de cada fila.
   const includedTables = [...CANONICAL_EXPORT_TABLES, ...optionalIncludedTables].map(table => {
     const observedColumns = actualColumns.get(table.name);
     if (!observedColumns) throw failClosed();
-    if (exactSetMatches(observedColumns, table.expectedColumns)) return table;
-    const extended = withLaterCandidateColumns(table);
-    if (extended !== table && exactSetMatches(observedColumns, extended.expectedColumns)) return extended;
-    throw failClosed();
+    const shape = canonicalTableShapes(table).find(item => exactSetMatches(observedColumns, item.expectedColumns));
+    if (!shape) throw failClosed();
+    return shape;
   });
   return { optionalModules, sharedCatalogs, includedTables, dateColumnsByTable };
 }

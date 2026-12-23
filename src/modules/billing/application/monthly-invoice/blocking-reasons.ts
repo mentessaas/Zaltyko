@@ -6,6 +6,8 @@
  */
 import type { PeriodBounds } from "./inputs";
 import {
+  hashedFirstMonth,
+  isInvoiced,
   monthlyQuoteHash,
   type QuoteFamily,
   type QuoteLine,
@@ -44,6 +46,8 @@ export function evaluateEnrollment(
     overlapAssignments: readonly PriceAssignmentRow[];
     planById: ReadonlyMap<string, MonthlyPricePlanRow>;
     coverageByPlanTemplate: ReadonlyMap<string, readonly TariffCoverageRow[]>;
+    /** Enrollments her fee includes although the plan does not list their class. */
+    coveredByOwnFee?: ReadonlySet<string>;
   }
 ): EnrollmentEvaluation {
   const { bounds, memberships, overlapAssignments, planById } = context;
@@ -117,6 +121,7 @@ export function evaluateEnrollment(
         `${plan.id}:${enrollment.classTemplateId}`
       );
       if (
+        !context.coveredByOwnFee?.has(enrollment.enrollmentId) &&
         !coverage?.some(
           (row) =>
             row.startsOn <= bounds.start &&
@@ -268,15 +273,23 @@ export function finalizeFamilyQuotes(
       ...new Set(
         family.enrollments
           .flatMap((item) =>
-            item.status === "active" ? item.blockingReasons : []
+            isInvoiced(item) ? item.blockingReasons : []
           )
           .concat(family.conflicts.map((item) => item.code))
       ),
     ];
     if (!family.payers.length)
       family.blockingReasons.push("FAMILY_PAYER_REQUIRED");
-    if (!family.lines.length)
-      family.blockingReasons.push("NO_ACTIVE_ENROLLMENTS");
+    if (!family.lines.length) {
+      // Never an invoice of zero: say whether there is nothing at all or only
+      // classes that start to count next month.
+      const active = family.enrollments.filter(isInvoiced).length;
+      family.blockingReasons.push(
+        active > 0 && active === family.countingFromNextMonth?.length
+          ? "COUNTING_FROM_NEXT_MONTH"
+          : "NO_ACTIVE_ENROLLMENTS"
+      );
+    }
     const currencies = new Set(family.lines.map((line) => line.currency));
     if (currencies.size > 1) family.blockingReasons.push("CURRENCY_MISMATCH");
     family.currency = currencies.size === 1 ? [...currencies][0] : null;
@@ -327,6 +340,7 @@ export function finalizeFamilyQuotes(
       blockingReasons: family.blockingReasons,
       totalAmountCents: family.totalAmountCents,
       currency: family.currency,
+      firstMonth: hashedFirstMonth(family),
     });
   }
 }

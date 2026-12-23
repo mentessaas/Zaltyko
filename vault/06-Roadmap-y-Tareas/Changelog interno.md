@@ -152,6 +152,13 @@ source:
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
 - Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
 
+## 2026-12-23 — The month a gymnast joins a class (branch `feat/phase1-first-month`, flag off, not merged)
+
+- A class that starts after day 1 no longer stops the family's invoice of that month: it has no line, and the quote, its hash and the screen say that it counts from the next month. ADR-0034 amends ADR-0026.
+- A family with only new classes gets no invoice, with its own reason.
+- Elvis decided it («Sale con su cuota de siempre»): who already pays and changes class inside the month has one line with the fee of the class she left (`monthly-invoice/class-change.ts`), also when prices went up on day 1 («Sí, el nuevo»). In doubt the invoice waits, with a reason.
+- Same flag as groups and classes (`ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`). No SQL. Tests: `tests/monthly-first-month-pg.test.ts`.
+
 ## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
 
 - New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.
@@ -160,12 +167,26 @@ source:
 - Product rules and known limits (fees, leaving a group): `docs/producto/grupos-y-clases.md`.
 - Tested on a disposable PostgreSQL 17.6: last place under simultaneous joins, replay, plan limit, sites, roles and isolation between academies (`tests/group-class-enrollment-pg.test.ts`).
 
+## 2026-12-23 — Fee of a gymnast who joins a group (branch `feat/phase1-fee-on-join`, flag off, candidate not applied, not merged)
+
+- Elvis decided it («Sí, la conserva»): who already pays keeps her fee in the new classes, who pays nothing yet takes the group's. ADR-0033 amends ADR-0026.
+- `src/modules/groups/application/group-fee-service.ts` resolves the fee inside the join transaction; `assignEnrollmentPriceInTransaction` can now copy the gymnast's own amount instead of today's price of the plan. In doubt nothing is assigned and the answer says why.
+- Invoice: with one same fee in all her classes, a class the plan does not list counts as covered (`monthly-invoice/own-fee-coverage.ts`). Same flag; off, quotes and hashes do not change.
+- New route `/api/v1/owner/groups/{groupId}/fee`. Candidate `20261223130000_group_monthly_fee_candidate.sql`: one nullable column, not applied anywhere.
+- The data export now accepts columns of two independent candidates on the same table, in any combination.
+
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
 - El cron `lead-retention` borra tras seis meses sin actividad los leads sin propiedad, prueba de academia convertida ni resultado `converted` de prueba.
 - Por lotes transaccionales, elimina la solicitud, interacciones, pruebas/outcomes y entrevistas ligadas; desvincula las pruebas de academia no convertidas. Solo elimina eventos y logs de correo ligados por el `submission_id` exacto.
 - La candidata `docs/deployment/scheduler/candidates/lead-retention.sql` y su programación no se aplicaron; no se cambió `vercel.json` ni el formulario o correo de contacto.
 - La política de privacidad ahora declara el plazo. El valor de conversión es texto libre en el esquema; la implementación reconoce `converted` tras normalizar mayúsculas y espacios.
+
+## 2026-12-23 — Import enrolls in classes and accepts pasted lists (branch `feat/phase1-import`, not merged)
+
+- `confirmAthleteImport` enrolls each gymnast in her group's classes, behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`. In bulk, because a file may bring 1,000 gymnasts; a test compares the rows it leaves with `createEnrollmentInTransaction`.
+- The import routes also take pasted text (Excel cells or a WhatsApp list) with an optional group. No flag: it is a new input and no screen sends it yet. New reader `src/modules/athlete-import/domain/pasted-athletes.ts`.
+- No SQL and no new dependency. Rules: `docs/producto/importacion-excel.md`.
 
 ## 2026-11-24 — Oferta Gratis/Club y sedes adicionales
 
