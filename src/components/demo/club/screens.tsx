@@ -130,8 +130,8 @@ export function ClubDemoFees({ query }: { query: DemoQuery }) {
 const FamilyNote = () => (
   <p className="mb-5 max-w-[720px] rounded-[18px] bg-club-fill px-5 py-4 leading-snug">
     <b className="font-semibold">Esto es lo que ve una familia</b> cuando el club la invita: solo lo de sus gimnastas.
-    Va incluido en el plan Club.{" "}
-    <Link href="/demo" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+    Va incluido en el plan Club.
+    <Link href="/demo" className="flex w-fit min-h-11 items-center font-semibold underline underline-offset-4">
       Volver al club
     </Link>
   </p>

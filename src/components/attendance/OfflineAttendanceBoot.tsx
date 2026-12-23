@@ -56,7 +56,8 @@ export function OfflineAttendanceBoot() {
       } catch {
         // sin cliente de Supabase no hay evento de cierre de sesión que escuchar
       }
-    })();
+      // Without signal its code may not be on this phone: the page for no signal brings its own.
+    })().catch(() => undefined);
 
     return () => {
       cancelled = true;
