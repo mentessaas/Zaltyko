@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 interface ClubDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Something inside is shown only once: a tap outside does not close it. Escape does. */
+  keep?: boolean;
   label: string;
   children: ReactNode;
   className?: string;
@@ -16,7 +18,7 @@ interface ClubDialogProps {
  * The browser's own dialog: it traps the focus, gives it back and closes with
  * Escape. It stays inside `.club`, so it needs no scope of its own.
  */
-export function ClubDialog({ open, onClose, label, children, className }: ClubDialogProps) {
+export function ClubDialog({ open, onClose, keep = false, label, children, className }: ClubDialogProps) {
   const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function ClubDialog({ open, onClose, label, children, className }: ClubDi
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === box.current) onClose();
+        if (event.target === box.current && !keep) onClose();
       }}
       className={cn(
         "w-[min(560px,calc(100%-24px))] overflow-auto rounded-[26px] bg-club-bg p-0 text-club-ink shadow-[0_0_0_1px_var(--club-line),0_20px_60px_#0b0d2050] backdrop:bg-[#0a0620]/60",

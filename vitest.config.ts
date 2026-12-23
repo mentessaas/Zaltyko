@@ -88,6 +88,9 @@ export default defineConfig({
                   "tests/club-gymnasts-screen-pg.test.ts",
                   "tests/club-week-pg.test.ts",
                   "tests/club-fees-pg.test.ts",
+                  "tests/club-home-pg.test.ts",
+                  "tests/family-home-pg.test.ts",
+                  "tests/club-setup-pg.test.ts",
                 ]),
             ...(!runSandboxReadonlyPostgresSuites
               ? [

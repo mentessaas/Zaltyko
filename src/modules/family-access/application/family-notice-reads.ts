@@ -54,6 +54,8 @@ export type FamilyNoticeItem = {
 export type FamilyNoticesAcademy = {
   organizationId: string;
   organizationName: string;
+  /** The calendar the dates are read with. */
+  timezone: string;
   preferences: { emailSessionChanges: boolean; emailManualNotices: boolean };
   notices: FamilyNoticeItem[];
 };
@@ -63,8 +65,8 @@ export async function listFamilyNotices(input: { userId: string }): Promise<Fami
   familyUuidSchema.parse(input.userId);
   return familyAccessTransaction(async (tx) => {
     const academies = await rows<{
-      organization_id: string; organization_name: string; email_session_changes: boolean | null; email_manual_notices: boolean | null;
-    }>(tx, sql`select g.organization_id::text, o.name as organization_name, p.email_session_changes, p.email_manual_notices
+      organization_id: string; organization_name: string; timezone: string; email_session_changes: boolean | null; email_manual_notices: boolean | null;
+    }>(tx, sql`select g.organization_id::text, o.name as organization_name, o.default_timezone as timezone, p.email_session_changes, p.email_manual_notices
       from zaltyko.guardians g
       join zaltyko.organizations o on o.id = g.organization_id
       left join zaltyko.guardian_notification_preferences p on p.organization_id = g.organization_id and p.guardian_id = g.id
@@ -83,6 +85,7 @@ export async function listFamilyNotices(input: { userId: string }): Promise<Fami
     return academies.map((academy) => ({
       organizationId: academy.organization_id,
       organizationName: academy.organization_name,
+      timezone: academy.timezone,
       preferences: {
         emailSessionChanges: academy.email_session_changes ?? true,
         emailManualNotices: academy.email_manual_notices ?? true,

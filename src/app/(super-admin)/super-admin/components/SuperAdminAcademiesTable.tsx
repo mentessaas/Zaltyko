@@ -226,12 +226,13 @@ export function SuperAdminAcademiesTable({
       <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-5 font-sans text-sm text-white/90 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="font-display text-xs uppercase tracking-wide text-zaltyko-accent-light">Academias</p>
-          <h2 className="font-display text-xl font-semibold text-white">Gestión centralizada</h2>
+          <h1 className="font-display text-xl font-semibold text-white">Gestión centralizada</h1>
           <p className="font-sans text-xs text-white/70">Total: {total} academias registradas.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <SuperAdminCreateAcademyDialog />
           <select
+            aria-label="Filtrar por plan"
             className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-display text-xs font-semibold text-white hover:border-white/40 focus:border-white/60 focus:outline-none"
             value={filters.plan ?? ""}
             onChange={(event) =>
@@ -246,6 +247,7 @@ export function SuperAdminAcademiesTable({
             ))}
           </select>
           <select
+            aria-label="Filtrar por tipo"
             className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-display text-xs font-semibold text-white hover:border-white/40 focus:border-white/60 focus:outline-none"
             value={filters.type ?? ""}
             onChange={(event) =>
@@ -260,6 +262,7 @@ export function SuperAdminAcademiesTable({
             ))}
           </select>
           <select
+            aria-label="Filtrar por estado"
             className="rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-display text-xs font-semibold text-white hover:border-white/40 focus:border-white/60 focus:outline-none"
             value={filters.status ?? ""}
             onChange={(event) =>
