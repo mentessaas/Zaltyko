@@ -1,6 +1,6 @@
 # The public pages
 
-Everything somebody can reach without signing in, in the redesigned look. Behind `ZALTYKO_NEW_UI_ENABLED` (off), the same switch as the panel: the
+Everything somebody can reach without signing in, in the redesigned look. Behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23), the same switch as the panel: the
 home shows the panel as it is inside, so both change at once. Visual rules: `docs/design/club-ui.md`. Code: `src/components/club/web/`. No SQL.
 
 ## How it is made

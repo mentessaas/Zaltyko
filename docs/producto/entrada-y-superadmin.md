@@ -1,6 +1,6 @@
 # The door and the super admin in the redesign
 
-Seventh delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL and no new API. Nothing
+Seventh delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Visual rules: `docs/design/club-ui.md`. No SQL and no new API. Nothing
 of how it works changes: the same forms, checks, redirects and permissions, inside a new frame.
 
 ## The door

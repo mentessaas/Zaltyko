@@ -1,6 +1,6 @@
 # The club: leotards, team, plan and data
 
-Fifth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL and no new API.
+Fifth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Visual rules: `docs/design/club-ui.md`. No SQL and no new API.
 Code: `src/components/club/home/`, `src/modules/owner-dashboard/application/club-home.ts`.
 
 ## The screen (`/owner/club`, new)
