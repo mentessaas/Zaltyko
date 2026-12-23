@@ -22,7 +22,7 @@ questions. On a phone it is less than half as long as the previous one.
   `HomeHero.tsx`. Each is an animated picture (`public/gimnasta/`, about 300 KB) rendered from the prototype's 3D with one camera, so that she keeps her size
   and her floor; it plays once and rests. They come one at a time, after the page has loaded, and never with "less movement" or "save data": then there is
   only the still one (6 KB). A button stops them (WCAG 2.2.2). No 3D code travels.
-- **The words change with her** (`SAYS`), about four and a half seconds each: she finishes and the next one comes. The first is the only `h1`, "El software de tu academia de gimnasia", and it never stops being
+- **The words change with her** (`SAYS`), about three seconds each: she finishes and the next one comes. That is why each text has nine words or so. The first is the only `h1`, "El software de tu academia de gimnasia", and it never stops being
   it; while another message is shown, that sentence stays above in small. All of them are in the page from the server, one over the other: nothing moves,
   and search engines and screen readers have every one. The title and the description of the page do not change. Every message has to be true today and
   fit in three lines on a phone.

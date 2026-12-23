@@ -13,14 +13,14 @@ import { StartButton } from "./WebPieces";
 
 /**
  * Five gymnasts and three elements, never the same one twice in a row. The pictures are in public/gimnasta. `stays` is
- * what the element lasts (3.6, 2.4 and 3.8 s) and a moment standing: enough to read the words, and nobody waits.
+ * what the element lasts (3, 2.2 and 3.2 s) and an instant standing: the words are short enough to be read meanwhile.
  */
 const TURNS = [
-  { picture: "pirueta-violeta", look: webLook("violeta", "wave"), stays: 4500 },
-  { picture: "rueda-mandarina", look: webLook("mandarina", "sun"), stays: 3900 },
-  { picture: "mortal-granate", look: webLook("granate", "gems"), stays: 4700 },
-  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v"), stays: 4500 },
-  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag"), stays: 4700 },
+  { picture: "pirueta-violeta", look: webLook("violeta", "wave"), stays: 3300 },
+  { picture: "rueda-mandarina", look: webLook("mandarina", "sun"), stays: 2800 },
+  { picture: "mortal-granate", look: webLook("granate", "gems"), stays: 3400 },
+  { picture: "pirueta-frambuesa", look: webLook("frambuesa", "v"), stays: 3300 },
+  { picture: "mortal-esmeralda", look: webLook("esmeralda", "diag"), stays: 3400 },
 ] as const;
 /**
  * What each turn says. The first is the heading of the page and never stops
@@ -29,14 +29,11 @@ const TURNS = [
  */
 const NAME = "El software de tu academia de gimnasia";
 const SAYS = [
-  [NAME, "Grupos, clases, listas y cuotas en un solo sitio. Tu equipo pasa lista desde el móvil."],
-  ["Pasa lista en tres toques", "Tocas a la gimnasta que falta y guardas. También sin cobertura en el pabellón."],
-  [
-    "Quién debe, cuánto y desde cuándo",
-    "Preparas las cuotas de todas las familias a la vez y apuntas quién ha pagado.",
-  ],
-  ["Tu Excel, convertido en club", "Pegas tu lista y salen las gimnastas, los grupos y la primera lista."],
-  ["Sabes quién puede subir de nivel", "Cada nivel con sus elementos. Cuando los tiene todos, pasa y sale su diploma."],
+  [NAME, "Grupos, clases, listas y cuotas en un solo sitio."],
+  ["Pasa lista en tres toques", "Tocas a quien falta y guardas. También sin cobertura."],
+  ["Quién debe, cuánto y desde cuándo", "Las cuotas de todas las familias, de una vez."],
+  ["Tu Excel, convertido en club", "Pegas tu lista y ya tienes grupos y gimnastas."],
+  ["Sabes quién puede subir de nivel", "Con todos sus elementos, pasa y sale su diploma."],
 ] as const;
 const STILL = `/gimnasta/${TURNS[0].picture}-quieta.webp`;
 
@@ -111,7 +108,7 @@ export function HomeHero() {
     <section
       aria-labelledby="hero-title"
       style={groupVars(look)}
-      className="club-sunny relative isolate overflow-clip transition-colors duration-500"
+      className="club-sunny relative isolate overflow-clip transition-colors duration-300"
     >
       <Cloth look={look} />
       <div
@@ -138,7 +135,7 @@ export function HomeHero() {
                 <div
                   key={title}
                   className={cn(
-                    "self-end transition-opacity duration-300 [grid-area:1/1] motion-reduce:transition-none",
+                    "self-end transition-opacity duration-200 [grid-area:1/1] motion-reduce:transition-none",
                     index !== turn.at && "pointer-events-none opacity-0"
                   )}
                 >
