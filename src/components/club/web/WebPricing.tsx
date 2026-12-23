@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { PlanCalculator } from "@/app/(site)/mat/story/PlanCalculator";
+import { PricingPageTracker } from "@/components/growth/PricingPageTracker";
+import { TrackedPlanLink } from "@/components/growth/TrackedPlanLink";
+import type { CommercialPlanSlug } from "@/lib/growth/contracts";
+import { PUBLIC_PRODUCT_PLANS } from "@/lib/plans/catalog";
+import { cn } from "@/lib/utils";
+import { SAAS_LOCATION_PRICE_EUR_CENTS } from "@/modules/saas-billing/domain/saas-pricing";
+import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
+
+import { Segmented } from "../controls";
+import { money } from "../gymnasts/facts";
+import { pageLook } from "./looks";
+import { webWidth } from "./WebFrame";
+import { WebHero } from "./WebPieces";
+
+const withVat = (cents: number) => money(quoteSpanishVat(cents).totalCents, "EUR");
+type Interval = "month" | "year";
+const LIMITS = [
+  { label: "Gimnastas", of: (plan: (typeof PUBLIC_PRODUCT_PLANS)[number]) => plan.athleteLimit },
+  { label: "Personas en el equipo", of: (plan: (typeof PUBLIC_PRODUCT_PLANS)[number]) => plan.teamMemberLimit },
+];
+
+/** Two plans, the same words as in the previous page and the same prices. */
+export function WebPricing({ paidCheckoutOpen }: { paidCheckoutOpen: boolean }) {
+  const [interval, setInterval] = useState<Interval>("month");
+  return (
+    <div id="planes">
+      <PricingPageTracker />
+      <WebHero
+        id="pricing-title"
+        look={pageLook("pricing-title")}
+        title="Empieza gratis. Paga cuando el club crezca."
+        lede="Prueba Club 30 días sin tarjeta. Al acabar no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí."
+      >
+        {paidCheckoutOpen ? null : (
+          <p className="font-medium">Contratar Club todavía no está abierto; la prueba, sí.</p>
+        )}
+      </WebHero>
+
+      <section aria-label="Planes" className={cn(webWidth, "py-12 lg:py-20")}>
+        <Segmented<Interval>
+          label="Cada cuánto se paga"
+          options={[
+            { value: "month", label: "Al mes" },
+            { value: "year", label: "Al año" },
+          ]}
+          value={interval}
+          onChange={setInterval}
+        />
+        <ul className="mt-5 grid gap-3 lg:grid-cols-2">
+          {PUBLIC_PRODUCT_PLANS.map((plan) => {
+            const club = plan.code === "club";
+            const yearly = interval === "year" && Boolean(plan.annualPriceEurCents);
+            return (
+              <li
+                key={plan.code}
+                className={cn(
+                  "flex flex-col rounded-[30px] p-6 sm:p-9",
+                  club ? "bg-[#161a3a] text-white [--club-focus:#fff]" : "bg-club-fill"
+                )}
+              >
+                <h2 className="text-2xl font-bold">{plan.publicName}</h2>
+                <p
+                  aria-live="polite"
+                  className="mt-2 font-club-display text-[64px] font-extrabold leading-none tracking-[-0.03em]"
+                >
+                  {plan.priceEurCents === 0 ? "0 €" : withVat(yearly ? plan.annualPriceEurCents! : plan.priceEurCents)}
+                  {club ? (
+                    <small className="ml-2 text-xl font-semibold tracking-normal">{yearly ? "al año" : "al mes"}</small>
+                  ) : null}
+                </p>
+                <p className={cn("mt-3", club ? "text-[#c9cbe4]" : "text-club-soft")}>
+                  {!club
+                    ? "Para siempre, sin tarjeta."
+                    : yearly
+                      ? `Ahorras ${money(
+                          quoteSpanishVat(plan.priceEurCents).totalCents * 12 -
+                            quoteSpanishVat(plan.annualPriceEurCents!).totalCents,
+                          "EUR"
+                        )} frente a pagar mes a mes. IVA incluido.`
+                      : "Sin permanencia. IVA incluido."}
+                </p>
+                <dl className="mt-6">
+                  {LIMITS.map(({ label, of }) => (
+                    <div
+                      key={label}
+                      className={cn(
+                        "flex min-h-12 items-center justify-between gap-3 border-t",
+                        club ? "border-[#ffffff26]" : "border-club-line"
+                      )}
+                    >
+                      <dt>{label}</dt>
+                      <dd className="font-bold">{of(plan) === null ? "Sin tope" : `Hasta ${of(plan)}`}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <ul className={cn("grid gap-2 border-t pb-8 pt-5", club ? "border-[#ffffff26]" : "border-club-line")}>
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex gap-2.5">
+                      <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        className="mt-0.5 h-5 w-5 shrink-0 fill-none stroke-current"
+                        strokeWidth={2.6}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <TrackedPlanLink
+                  href={plan.ctaHref}
+                  planCode={(club ? "starter" : plan.code) as CommercialPlanSlug}
+                  className={cn(
+                    "mt-auto inline-flex min-h-14 w-full items-center justify-center rounded-[14px] px-6 text-lg font-bold",
+                    club ? "bg-white text-[#161a3a]" : "bg-club-go text-club-go-ink"
+                  )}
+                >
+                  {club ? "Probar 30 días sin tarjeta" : "Crear mi club gratis"}
+                </TrackedPlanLink>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-4 max-w-[80ch] text-club-soft">
+          Precios finales, con IVA, para Península y Baleares. La primera sede va incluida; cada sede más cuesta{" "}
+          {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.month)} al mes o {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.year)} al año.
+          Los 10 primeros clubes de Málaga pagan 24,90 € al mes durante 12 meses. México todavía no publica precio.
+        </p>
+      </section>
+
+      <section
+        aria-labelledby="calculator-title"
+        className={cn(webWidth, "grid items-start gap-x-16 gap-y-7 pb-14 lg:grid-cols-2 lg:pb-24")}
+      >
+        <div>
+          <h2 id="calculator-title" className="text-balance text-[clamp(34px,4.6vw,58px)] font-bold !leading-[1.02]">
+            ¿Cuánto pagarías?
+          </h2>
+          <p className="mt-4 max-w-[40ch] text-xl leading-snug text-club-soft">
+            Mueve los números de tu club y te decimos qué plan te toca.
+          </p>
+          <p className="mt-6">
+            <Link
+              href="/demo?origen=precios"
+              className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            >
+              Ver antes la demo
+            </Link>
+          </p>
+        </div>
+        <PlanCalculator interval={interval} />
+      </section>
+    </div>
+  );
+}

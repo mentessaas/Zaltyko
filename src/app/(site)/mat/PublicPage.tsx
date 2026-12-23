@@ -6,6 +6,10 @@ import Navbar from "@/app/(site)/Navbar";
 import Footer from "@/app/(site)/Footer";
 import { DisclosureAccordion } from "@/components/ui/disclosure-accordion";
 import { SkipLink } from "@/components/ui/skip-link";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { pageLook } from "@/components/club/web/looks";
+import { WebFrame } from "@/components/club/web/WebFrame";
+import { WebClose, WebFaqList, WebHero } from "@/components/club/web/WebPieces";
 import { cn } from "@/lib/utils";
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -33,6 +37,7 @@ export const publicContainerClass = "mx-auto max-w-7xl px-6 sm:px-10 lg:px-14";
  * `structuredData` (JSON-LD) se pinta tras el pie, donde ya estaba.
  */
 export function PublicPageShell({ children, structuredData }: { children: ReactNode; structuredData?: ReactNode }) {
+  if (isNewUiEnabled()) return <WebFrame structuredData={structuredData}>{children}</WebFrame>;
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <SkipLink href="#main-content">Saltar al contenido principal</SkipLink>
@@ -78,6 +83,21 @@ export function PublicPageHeader({
   size = "headline",
   children,
 }: PublicPageHeaderProps) {
+  if (isNewUiEnabled()) {
+    return (
+      <WebHero
+        id={titleId}
+        look={pageLook(titleId)}
+        title={title}
+        meta={meta}
+        lede={lede}
+        back={back}
+        quiet={size === "title"}
+      >
+        {children}
+      </WebHero>
+    );
+  }
   return (
     <section aria-labelledby={titleId} className="mat-field relative overflow-hidden pt-16">
       <div
@@ -124,6 +144,7 @@ type PublicPageCloseProps = {
 
 /** Cierre de página: de vuelta al tapiz con el marco de cinta, como la portada. */
 export function PublicPageClose({ titleId, title, text, actions, note }: PublicPageCloseProps) {
+  if (isNewUiEnabled()) return <WebClose id={titleId} title={title} text={text} actions={actions} note={note} />;
   return (
     <section aria-labelledby={titleId} className="mat-field relative overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute inset-3 border-[3px] border-white/80 sm:inset-6" />
@@ -158,6 +179,7 @@ type PublicFaqListProps = {
  * visible sea el mismo que el de los datos estructurados de la página.
  */
 export function PublicFaqList({ idPrefix, items, className }: PublicFaqListProps) {
+  if (isNewUiEnabled()) return <WebFaqList idPrefix={idPrefix} items={items} className={className} />;
   const entries = items.map((item, i) => ({
     id: `${idPrefix}-${i}`,
     title: item.question,
@@ -205,7 +227,9 @@ export function PublicLegalSections({
     <div className="mt-12 border-t-[3px] border-mat-night">
       {sections.map((section) => (
         <article key={section.title} className="border-b border-chalk-line py-8">
-          <h2 className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night">{section.title}</h2>
+          <h2 className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night">
+            {section.title}
+          </h2>
           <div className="mt-4 space-y-4 text-base leading-[1.75] text-ramp-600">
             {section.paragraphs.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>

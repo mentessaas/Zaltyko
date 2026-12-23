@@ -9,7 +9,9 @@ import {
   tapeButtonClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
+import { FeaturesPage as ClubFeaturesPage } from "@/components/club/web/FeaturesPage";
 import { Schema } from "@/components/Schema";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 
 const baseUrl = getPublicSiteUrl();
@@ -63,7 +65,7 @@ export default function FeaturesPage() {
         }
         lede="Gimnastas, clases, asistencia y cuotas en un solo sitio, con tu equipo dentro."
       />
-      <FeaturesSection />
+      {isNewUiEnabled() ? <ClubFeaturesPage /> : <FeaturesSection />}
 
       <PublicPageClose
         titleId="features-close-title"

@@ -18,6 +18,8 @@ import { GymWords } from "@/app/(site)/landings/GymWords";
 import { RfegLevels } from "@/app/(site)/landings/RfegLevels";
 import { PlanCalculator } from "@/app/(site)/mat/story/PlanCalculator";
 import { TryIt } from "@/app/(site)/mat/HomeSections";
+import { TryListBand } from "@/components/club/web/WebPieces";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 
 const c = SPAIN;
 const faqs = ESSENTIAL_FAQS.filter((faq) =>
@@ -82,7 +84,7 @@ export default function SpainLandingPage(): JSX.Element {
       >
         <RfegLevels />
       </LandingStatement>
-      <TryIt />
+      {isNewUiEnabled() ? <TryListBand /> : <TryIt />}
       <LandingFacts facts={c.facts} />
       <LandingFaq faqs={faqs} />
       <LandingLinks current={c.slug} />

@@ -18,7 +18,10 @@ import { ApparatusBand } from "@/app/(site)/mat/story/ApparatusBand";
 import { LastNight } from "@/app/(site)/mat/story/LastNight";
 import { StoryClock } from "@/app/(site)/mat/story/StoryClock";
 import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
+import { HomePage as ClubHomePage } from "@/components/club/web/HomePage";
+import { WebFrame } from "@/components/club/web/WebFrame";
 import { SkipLink } from "@/components/ui/skip-link";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { homeStructuredData } from "@/lib/launch/home-structured-data";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 
@@ -36,6 +39,19 @@ export const metadata: Metadata = {
 };
 
 export default function HomePage() {
+  const schemas = (
+    <>
+      <Schema json={structuredData.softwareApplication} />
+      <Schema json={structuredData.faqPage} />
+    </>
+  );
+  if (isNewUiEnabled()) {
+    return (
+      <WebFrame structuredData={schemas}>
+        <ClubHomePage />
+      </WebFrame>
+    );
+  }
   return (
     <>
       <SkipLink href="#main-content">Saltar al contenido principal</SkipLink>
@@ -57,8 +73,7 @@ export default function HomePage() {
         </StoryProvider>
       </main>
       <Footer />
-      <Schema json={structuredData.softwareApplication} />
-      <Schema json={structuredData.faqPage} />
+      {schemas}
     </>
   );
 }

@@ -1,0 +1,180 @@
+/*
+ * The public pages in the redesigned look (docs/design/club-ui.md). The heading,
+ * the questions, the menu, the footer and the closing are pieces of their own;
+ * what each page adds keeps its markup and is dressed here, under `.club-web`.
+ */
+.club-sunny {
+  background: var(--group-light);
+  color: #161a3a;
+  --club-focus: #161a3a;
+}
+
+.club-sunny > .club-cloth path {
+  fill: color-mix(in srgb, var(--group-light), #ffffff 38%);
+}
+
+.club-web {
+  overflow-wrap: break-word;
+}
+
+.club-web :is(.font-display, .floor-label) {
+  font-family: var(--font-club-display), "Trebuchet MS", ui-sans-serif, system-ui;
+  font-stretch: normal;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+  text-transform: none;
+}
+
+.club-web .uppercase {
+  text-transform: none;
+}
+
+/* The huge hours and words behind the text, and the tape around it. */
+.club-web :is(.ghost-time, .mat-field > [aria-hidden].pointer-events-none) {
+  display: none;
+}
+
+.club-web .tape-strip {
+  display: inline;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  transform: none;
+}
+
+.club-web :is(.tape-strip)::before,
+.club-web :is(.tape-strip)::after {
+  content: none;
+}
+
+.club-web :is(.chalk-field, .bg-white, .bg-background) {
+  background: var(--club-bg);
+}
+
+/* A band that was a blue mat is now the grey of a card. */
+.club-web .mat-field {
+  background: var(--club-fill);
+  color: var(--club-ink);
+}
+
+.club-web :is(.text-mat-night, .text-mat-deep, .mat-field .text-white, .mat-field [class*="text-white/"]) {
+  color: var(--club-ink);
+}
+
+.club-web :is(.text-ramp-400, .text-ramp-500, .text-ramp-600, .text-ramp-700) {
+  color: var(--club-soft);
+}
+
+.club-web :is(.text-mat, .text-mat-lane) {
+  color: var(--club-go);
+}
+
+.club-web :is(.border-chalk-line, .border-mat-night, .border-t-mat-night, .border-white, .mat-field [class*="border-white/"]) {
+  border-color: var(--club-line);
+}
+
+/* Rules of three pixels were the old signature. */
+.club-web :is(.border-t-\[3px\], .border-b-\[3px\]) {
+  border-top-width: 1px;
+}
+
+.club-web .border-b-\[3px\] {
+  border-top-width: 0;
+  border-bottom-width: 1px;
+}
+
+.club-web :is(section.border-b, section.border-y, nav.border-t) {
+  border-width: 0;
+}
+
+.club-web .floor-label {
+  font-size: 1.125rem;
+  color: var(--club-ink);
+}
+
+/* The mock-ups lose the black tablet and wear the leotard of their page. */
+.club-web .web-device {
+  border: 0;
+  border-radius: 28px;
+  background: var(--club-bg);
+  color: var(--club-ink);
+  box-shadow: 0 0 0 1px var(--club-line), 0 18px 50px -20px #0b0d2055;
+}
+
+.club-web .web-device-head {
+  padding: 18px 20px 16px;
+  background: var(--group, #26305e);
+  color: #ffffff;
+}
+
+.club-web .web-device-head :is(p, small, span, b) {
+  color: #ffffff;
+}
+
+/* It named the sections of the previous menu. */
+.club-web .web-device-tabs {
+  display: none;
+}
+
+.club-web .web-device :is(button, .rounded-md, .rounded-lg) {
+  border-radius: 12px;
+}
+
+.club-web :is(.bg-mat, .bg-mat-deep, .bg-mat-night) {
+  background-color: var(--club-ink);
+  color: var(--club-bg);
+}
+
+.club-web .bg-mat-wash,
+.club-web .bg-chalk {
+  background-color: var(--club-fill);
+}
+
+.club-web .border-mat {
+  border-color: var(--club-ink);
+}
+
+.club-web input[type="range"] {
+  accent-color: var(--club-ink);
+}
+
+/* The two links that close a page: the first one is what to do. */
+.club-web .club-web-close a {
+  display: inline-flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 14px;
+  padding: 10px 22px;
+  background: var(--club-bg);
+  color: var(--club-ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.club-web .club-web-close a:first-child {
+  background: var(--club-go);
+  color: var(--club-go-ink);
+}
+
+/* Fields, as in the forms of the panel. */
+.club-web :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select, textarea) {
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--club-fill);
+  color: var(--club-ink);
+  font-size: 1rem;
+}
+
+.club-web form button[type="submit"] {
+  min-height: 56px;
+  border-radius: 14px;
+  background: var(--club-go);
+  color: var(--club-go-ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
