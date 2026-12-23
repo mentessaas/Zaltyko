@@ -1,4 +1,10 @@
-import { createServerClient, DEFAULT_COOKIE_OPTIONS, type CookieOptions } from "@supabase/ssr";
+import {
+  combineChunks,
+  createServerClient,
+  DEFAULT_COOKIE_OPTIONS,
+  stringFromBase64URL,
+  type CookieOptions,
+} from "@supabase/ssr";
 import type { NextRequest } from "next/server";
 
 import { logger } from "@/lib/logger";
@@ -23,6 +29,17 @@ const SESSION_OVER = new Set([
   "user_banned",
 ]);
 
+/** The client fails outside any try with a session it cannot read, so it never gets to see one. */
+async function isReadable(cookieName: string, request: NextRequest): Promise<boolean> {
+  try {
+    const text = (await combineChunks(cookieName, (name) => request.cookies.get(name)?.value)) ?? "";
+    const session: unknown = JSON.parse(text.startsWith("base64-") ? stringFromBase64URL(text.slice("base64-".length)) : text);
+    return typeof session === "object" && session !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Renews the session of a request when it has run out, and returns the cookies
  * the response has to save. A session still in force is returned as it came:
@@ -42,6 +59,10 @@ export async function renewSession(request: NextRequest): Promise<SessionCookie[
   const cookieName = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
   const sent = request.cookies.getAll().filter(({ name }) => name.replace(/\.\d+$/, "") === cookieName);
   if (!sent.length) return [];
+  if (!(await isReadable(cookieName, request))) {
+    for (const { name } of sent) request.cookies.delete(name);
+    return sent.map(({ name }) => ({ name, value: "", options: { ...DEFAULT_COOKIE_OPTIONS, maxAge: 0 } }));
+  }
 
   const changed: SessionCookie[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -170,11 +170,23 @@ describe("the server keeps the session of the private pages", () => {
     expect(response.cookies.get(other)).toBeUndefined();
   });
 
-  it("does not save a cookie it cannot read", async () => {
-    const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { ...openingAScreen, cookie: `${COOKIE}=base64-not-a-session` } }));
-    expect(response.headers.get("x-middleware-next")).toBe("1");
-    expect(response.cookies.get(COOKIE)?.value ?? "").toBe("");
-    expect(tokenEndpoint).not.toHaveBeenCalled();
+  // The client fails on its own with these, outside any try: it must not see them.
+  it.each(["base64-not-a-session", "base64-", "not-json", `base64-${Buffer.from("null").toString("base64url")}`])(
+    "clears a session it cannot read: %s",
+    async (value) => {
+      const cookie = `theme=dark; ${COOKIE}=${value}`;
+      const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { ...openingAScreen, cookie } }));
+      expect(response.cookies.get(COOKIE)).toMatchObject({ value: "", maxAge: 0 });
+      expect(forwardedCookies(response)).toBe("theme=dark");
+      expect(tokenEndpoint).not.toHaveBeenCalled();
+    }
+  );
+
+  it("is not confused by a piece left from an older, longer session", async () => {
+    const current = session();
+    const cookie = `${COOKIE}=${encode(current)}; ${COOKIE}.1=leftover`;
+    const response = await middleware(new NextRequest("https://zaltyko.test/familia", { headers: { ...openingAScreen, cookie } }));
+    expect(response.cookies.get(COOKIE)?.value).toBe(encode(current));
   });
 
   it("does nothing for somebody who has not signed in", async () => {
