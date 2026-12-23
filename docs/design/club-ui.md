@@ -42,6 +42,8 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | Piece | Use it for |
 |---|---|
 | `ClubRoot`, `clubScope` | Turning the look on. Dialogs and menus render outside it: give them `clubScope` |
+| `ClubShell`, `ClubNav` | The frame of the club: one menu with five sections. `legacy` for a screen not redrawn yet |
+| `ClubIcon` | The icons of the menu. Always with a word next to them |
 | `Leotard` | A gymnast (with `name`), a group (without), a missing gymnast (`empty`) |
 | `Cloth`, `groupVars` | The group's cut as cloth behind a surface painted `bg-group` |
 | `GroupPanel` | The class being worked on |
@@ -76,4 +78,5 @@ Type: Gabarito for titles and names on cloth, Figtree for everything else. Page 
 
 - The 3D gymnast who celebrates a saved list. It waits for the 3D viewer in PR 425, to use one engine and
   only the clips Elvis has approved.
-- Screens and navigation (phase 3), and native components (phase 4).
+- The rest of the screens (phase 3) and native components (phase 4). Done: the menu, Hoy and taking the list
+  (`docs/producto/hoy-y-pasar-lista.md`).

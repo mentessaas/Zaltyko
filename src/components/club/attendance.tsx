@@ -75,13 +75,17 @@ interface RollCallProps {
   saved?: boolean;
   /** Something the coach has to know: no connection, it could not be saved. */
   notice?: ReactNode;
+  /** The list can be read but not changed. */
+  locked?: boolean;
+  /** Leaves a correction as it was. */
+  onCancel?: () => void;
 }
 
 /**
  * The rack of leotards. Everyone starts in; tap who is missing and save.
  * The marks belong to the parent and nothing is recorded by itself.
  */
-export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice }: RollCallProps) {
+export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false, saved = false, notice, locked = false, onCancel }: RollCallProps) {
   // Only the leotard that comes back after a tap moves.
   const [tapped, setTapped] = useState<string | null>(null);
   const names = shortNames(gymnasts);
@@ -101,7 +105,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
             <li key={id} className="min-w-0">
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || locked}
                 aria-label={`${name}: ${REASON_LABEL[mark].toLowerCase()}${trial ? ", de prueba" : ""}`}
                 onClick={() => {
                   setTapped(id);
@@ -147,7 +151,7 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
                 options={REASONS}
                 value={markOf(id)}
                 onChange={(mark) => onMark(id, mark)}
-                disabled={saving}
+                disabled={saving || locked}
               />
             </li>
           ))}
@@ -161,8 +165,8 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
       ) : null}
 
       {/* Always reachable with the thumb; the shell says how much its tab bar covers. */}
-      <div className="sticky bottom-[var(--club-tabs-height,0px)] -mx-3.5 -mb-3.5 flex items-center justify-between gap-3.5 bg-group p-3.5 lg:static lg:m-0 lg:bg-transparent lg:p-0">
-        <p aria-live="polite" aria-atomic="true" className="leading-snug lg:text-lg">
+      <div className="sticky bottom-[var(--club-tabs-height,0px)] -mx-3.5 -mb-3.5 flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 bg-group p-3.5 lg:static lg:m-0 lg:bg-transparent lg:p-0">
+        <p aria-live="polite" aria-atomic="true" className={cn("flex-1 leading-snug lg:text-lg", onCancel && "max-lg:basis-full")}>
           <b>{here}</b> {here === 1 ? "viene" : "vienen"}
           {out ? (
             <>
@@ -175,18 +179,25 @@ export function RollCall({ look, gymnasts, marks, onMark, onSave, saving = false
         <span role="status" className="sr-only">
           {saving ? "Guardando la lista" : saved ? "Lista guardada" : ""}
         </span>
-        {/* Not `disabled` while it saves: that would drop the keyboard focus. */}
-        <ClubButton
-          tone="onGroup"
-          onClick={() => {
-            if (!saving) onSave();
-          }}
-          aria-disabled={saving || undefined}
-          disabled={gymnasts.length === 0}
-          className="aria-disabled:opacity-55"
-        >
-          {saving ? "Guardando…" : saved ? "Guardar cambios" : "Guardar lista"}
-        </ClubButton>
+        <span className="ml-auto flex shrink-0 gap-1">
+          {onCancel ? (
+            <ClubButton tone="ghost" onClick={onCancel} disabled={saving}>
+              Cancelar
+            </ClubButton>
+          ) : null}
+          {/* Not `disabled` while it saves: that would drop the keyboard focus. */}
+          <ClubButton
+            tone="onGroup"
+            onClick={() => {
+              if (!saving) onSave();
+            }}
+            aria-disabled={saving || undefined}
+            disabled={gymnasts.length === 0 || locked}
+            className="aria-disabled:opacity-55"
+          >
+            {saving ? "Guardando…" : saved ? "Guardar cambios" : "Guardar lista"}
+          </ClubButton>
+        </span>
       </div>
     </div>
   );
