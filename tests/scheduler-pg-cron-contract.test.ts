@@ -120,11 +120,11 @@ describe("trabajo de pg_cron del cobro automático de cuotas (candidato, sin apl
   });
 });
 
-describe("trabajo de pg_cron que alarga el calendario (candidato, sin aplicar)", () => {
+describe("trabajo de pg_cron que alarga el calendario (aplicado en producción)", () => {
   const candidate = read("docs/deployment/scheduler/candidates/session-horizon.sql");
 
   it("programa solo su ruta, cada día, con la función de producción y sin secretos", () => {
-    expect(candidate).toContain("NO APLICADO en ningún entorno");
+    expect(candidate).toContain("APLICADO en producción el 23-12-2026");
     expect(candidate).toContain("requiere autorización expresa de Elvis");
     expect(candidate).not.toMatch(/Bearer [A-Za-z0-9]|[0-9a-f]{64}|create (or replace )?function/i);
     expect([...candidate.matchAll(/cron\.schedule\(.*\);/g)].map(([line]) => line)).toEqual([
