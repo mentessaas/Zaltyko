@@ -21,6 +21,17 @@ source:
 - La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
 - Detalle en `docs/producto/alta-nueva.md`.
 
+## 2026-12-23 — Fugas de uso (rama `fix/usage-leaks`, sin fusionar)
+
+- **Vuelta a casa:** quien vuelve a entrar como familia o entrenadora del modelo nuevo va a `/familia` o a su lista. Antes podía acabar en «Crea tu academia», porque el registro la marca como `owner`. El icono del móvil abre `/auth/redirect`, no la portada.
+- **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
+- **Correos:** uno rechazado con 401, 403 o 429 libera su clave y se reintenta hasta cinco veces; la limpieza de solicitudes a los seis meses también borra los rechazados; cada fallo llega al registro de errores.
+- **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
+- **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
+- Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
+- `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
+- `tests/club-week-pg.test.ts` ya no depende de la hora: fallaba los miércoles desde las 17:00, también en `main`, porque contaba como pendiente la clase de hoy ya empezada.
+
 ## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
 
 - Séptima entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin cambios de funcionamiento.

@@ -39,7 +39,7 @@ Vertical de gimnasia (artística + rítmica, masculina + femenina) — built for
 
 - Spanish (es_ES) market first. US/UK not in scope.
 - Pricing tiers: Free (€0), Starter (€19/mes — 7-day trial sin tarjeta), Growth (€49/mes), Network (sales-assisted, multi-academy).
-- 2 real production academies, ~120 prospect accounts in CRM funnel, 18k gymnasts in aggregate demo data. Real conversions (not yet at scale): 2 Stripe live subscriptions.
+- Customer and usage figures are not written here: they change and this repository is public. The current ones are in `/super-admin/uso`.
 - Coach-led data capture: attendance and evaluations are recorded at the floor by coaches, not retroactively by admins. The product must be fast enough on a phone during a 30-second window between sets.
 - Federations and catalog data change per country/region (Spain RFEG baseline, AR, MX, CO patterns in geo clusters).
 - Compliance: WCAG 2.2 AA validated on landing surfaces; production RLS audited (65/65 tenant tables); Stripe webhooks signature-verified.
@@ -80,9 +80,9 @@ Constraints:
 ## Evidence on Hand
 
 - `/, /pricing, /contact?type=network, /super-admin/growth` all verified 200/307 in production (`dpl_BU9hYAp6KjwSxVkjREL85X5n2ZPJ`).
-- Real production data: 2 academies, 2 Stripe live subscriptions (Starter €19 + Growth €49), 0 fabricated fixtures.
+- No customer figure in earlier versions of this file was verified. Quote none without checking it in production.
 - Pricing: Free / Starter / Growth / Network (sales-assisted) defined in `src/lib/plans/catalog.ts`.
-- Hero stats: "+120 academias, 18k gimnastas, €3.4M procesado" — **verify these are real** before any future copy work; do not regenerate them without evidence.
+- The old hero stats ("+120 academias, 18k gimnastas, €3.4M procesado") are **false**. Never use them.
 - Pricing interview validation: 0/10 honest baseline; do not invent testimonials.
 - WCAG 2.2 AA: passes axe on `/`, `/pricing`, `/contact`, `/super-admin/growth`. Mobile 375 px no overflow validated.
 - Lighthouse mobile production baseline (post-R6): LCP 4969 ms / TTI 4977 ms / CLS 0.000 / Performance 70/100 / SEO/A11Y/Best Practices all high. Tech SEO audit 93/100 (see `GEO-TECHNICAL-AUDIT.md`).

@@ -15,7 +15,10 @@ vi.mock("@/lib/auth/ensure-global-profile", () => ({
 }));
 vi.mock(
   "@/modules/organizations/application/resolve-canonical-owner-entry",
-  () => ({ findCanonicalOwnerEntry: findCanonicalOwnerEntryMock })
+  () => ({
+    findCanonicalOwnerEntry: findCanonicalOwnerEntryMock,
+    findCanonicalCoachOrFamilyEntry: vi.fn().mockResolvedValue(null),
+  })
 );
 
 const cookiesMock = vi.hoisted(() => vi.fn());

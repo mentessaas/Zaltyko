@@ -255,6 +255,7 @@ export function OwnerAttendanceManager({
   insight?: ReactNode;
 }) {
   const planPolicy = useOwnerPlanPolicy(organizationId);
+  // The list itself never waits for the plan: only what goes around it does.
   const writesBlocked = planPolicy.status !== "ready" || planPolicy.readOnly;
   const planCheck = ownerPlanCheckOf(planPolicy);
   const initialSessionOptions = useMemo(
@@ -570,7 +571,6 @@ export function OwnerAttendanceManager({
   ) {
     if (
       !retryStorageReady ||
-      (writesBlocked && !retry) ||
       (selectedSession?.retryOnly && !retry)
     ) {
       return;
@@ -752,6 +752,7 @@ export function OwnerAttendanceManager({
         <OwnerOperationalReadOnlyNotice
           organizationId={organizationId}
           subscriptionLinks={!coachMode}
+          attendanceOpen
         />
 
         {pendingRetries
@@ -1078,7 +1079,6 @@ export function OwnerAttendanceManager({
                                   Boolean(savingForCurrentScope) ||
                                   loading ||
                                   !retryStorageReady ||
-                                  writesBlocked ||
                                   Boolean(selectedSession?.retryOnly)
                                 }
                                 onClick={() => {
