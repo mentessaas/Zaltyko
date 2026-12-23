@@ -26,7 +26,7 @@ her fee); the third was in the same proposal and he did not object to it.
    false, and the enrollment stops the invoice as before.
 5. **A change of class is not a new start.** If she was already paying and has no other class to invoice, the new one stops
    the invoice as before. "Already paying" means a class with a fee, at any site, that she attended last month or this one
-   and then left, paused or was moved from, when nobody has invoiced her this month. Without this, a gymnast who has paid all
+   and then left, paused or was moved from, when that site has not invoiced her this month: each site bills on its own. Without this, a gymnast who has paid all
    year and changes class on the 1st or the 12th would drop out of that month's invoice with only a line in a list to tell.
    A place that was only requested or on trial, a class with no fee, or one paused or left before last month does not count.
 6. As before: pending enrollments, enrollments and classes that end inside the month, more than one family, an inactive

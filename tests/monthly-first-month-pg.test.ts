@@ -239,6 +239,14 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       if (invoiced) await there.issue(family.payer, MONTH);
       await db.execute(sql`update zaltyko.enrollments set status = 'completed', ends_on = '2026-11-10' where id = ${enrollmentId}::uuid`);
     };
+    /** She pays at both sites and the other one has already sent its invoice. It says nothing about this one. */
+    const bothSites = async (family: Sisters) => {
+      const there = fees(family.academy, family.academy.locationIds[1]!);
+      const away = await family.academy.classTemplate("Fuera", { locationId: family.academy.locationIds[1] });
+      await there.pay(await there.enroll(family.lucia, away), await there.plan("Fuera", 4000, [away]));
+      await there.issue(family.payer, MONTH);
+      await close(family, "2026-11-10");
+    };
     const cases: Array<[string, boolean, (family: Sisters) => Promise<unknown>]> = [
       ["left this month", true, (family) => close(family, "2026-11-10")],
       ["left on day 1", true, (family) => close(family, "2026-11-01", "cancelled")],
@@ -250,6 +258,14 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         await pause(family, "2026-09-20", "2026-11-10");
         await close(family, "2026-11-10");
       }],
+      ["transferred while paused, then left", false, async (family) => {
+        await close(family, "2026-09-10");
+        const enrollment = await family.money.enroll(family.lucia, family.monday, { from: "2026-10-05" });
+        await family.money.pay(enrollment, family.plan, "2026-10-05");
+        await pause({ ...family, enrollment }, "2026-10-05", "2026-11-10");
+        await close({ ...family, enrollment }, "2026-11-10");
+      }],
+      ["left this month, invoiced only at another site", true, bothSites],
       ["left another site, not invoiced there", true, (family) => otherSite(family, false)],
       ["left another site, already invoiced there", false, (family) => otherSite(family, true)],
     ];

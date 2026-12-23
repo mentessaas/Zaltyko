@@ -24,7 +24,7 @@ const lastsAllMonth = (from: string, to: string | null, month: PeriodBounds) =>
 /**
  * Athletes who were already paying: a class with a fee, at any site, that they
  * attended last month or this one and then left, paused or were moved from,
- * and nobody has invoiced them this month. With no other class to invoice, a
+ * and that site has not invoiced them this month (each site bills on its own). With no other class to invoice, a
  * new class is a change of class and not a new start: leaving them out would
  * give away their month. A place that was only requested or on trial, or a
  * class paused since before, is not paying.
@@ -55,6 +55,8 @@ async function readAthletesAlreadyPaying(
       and previous.status in ('completed', 'cancelled', 'paused')
       and previous.starts_on <= ${bounds.start}::date
       and attended.last_day >= ${monthFrom(bounds, -1).start}::date
+      -- Transferred while paused: the new enrollment is paused from its first day.
+      and attended.last_day > previous.starts_on
       and (
         previous.price_plan_id is not null
         or exists (
@@ -74,6 +76,7 @@ async function readAthletesAlreadyPaying(
         join zaltyko.invoices as invoice
           on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
         where line.organization_id = previous.organization_id
+          and invoice.location_id = previous.location_id
           and line.line_type = 'monthly_fee'
           and line.service_period_start = ${bounds.start}::date
           and line.service_period_end = ${bounds.end}::date
