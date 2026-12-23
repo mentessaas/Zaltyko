@@ -18,6 +18,12 @@ source:
 - Construido por Codex con encargo cerrado y revisado por Claude (textos del cierre que repetían el CTA ambiguo, lista de definiciones y cabecera de tabla para axe).
 - Verificación local: `tsc` y ESLint pasan; 280 pruebas dirigidas pasan; axe sin infracciones en las cinco páginas y en `/` a 1440 y 375 px; sin desplazamiento horizontal; todas las piezas probadas con clics.
 
+## 2026-12-23 — Owner reads for the redesign (branch `feat/phase1-owner-reads`, not merged)
+
+- New reads under `/api/v1/owner`: every gymnast (`/athletes`), one gymnast's record (`/athletes/{id}/record`), what each family owes (`/billing/pending-fees`) and one search box (`/search`). No SQL, no flag, no screen changes.
+- A coach never receives money, families or birth dates; a test reads her answers looking for them.
+- Rules by role: `docs/producto/lecturas-del-panel.md`.
+
 ## 2026-12-04 — Producto y Precios con piezas vivas (rama `feat/public-product-pricing`, sin fusionar)
 
 - `/features` deja las cinco pestañas de texto: índice de módulos fijo bajo la barra y una sección por módulo con el texto del catálogo y una pieza viva. Siete piezas son las de la portada (estado compartido con `StoryProvider`); dos son nuevas y con estado propio: `WeekSchedule` (los días de la clase crean las sesiones, fechas fijas en UTC) y `GymnastCard` (ficha con familia e historial, archivar y recuperar). Al final, «Y además» con el resto de destacados.
