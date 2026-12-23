@@ -4,12 +4,14 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 
+import { ClubFeesScreen } from "@/components/club/fees/ClubFeesScreen";
 import { ManualPaymentForm } from "@/components/owner-dashboard/ManualPaymentForm";
 import { OwnerAutomaticCollectionsPanel } from "@/components/owner-dashboard/OwnerAutomaticCollectionsPanel";
 import { PaymentRemindersPanel } from "@/components/owner-dashboard/PaymentRemindersPanel";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { db } from "@/db";
@@ -43,6 +45,13 @@ export const dynamic = "force-dynamic";
 const pageQuerySchema = z.object({
   organizationId: z.guid().optional(),
   locationId: z.guid().optional(),
+});
+
+/** Filters of the redesigned screen; what makes no sense is left out. */
+const feesQuerySchema = z.object({
+  groupId: z.guid().optional().catch(undefined),
+  ver: z.literal("pagadas").optional().catch(undefined),
+  paginas: z.coerce.number().int().min(1).max(10).catch(1),
 });
 
 /**
@@ -95,6 +104,30 @@ export default async function OwnerPaymentsPage({
     locationId: typeof raw.locationId === "string" ? raw.locationId : undefined,
   });
   if (!query.success) notFound();
+
+  // Redesign: who owes comes first. `vista=detalle` keeps the previous screen,
+  // with the reminder settings and the automatic collection.
+  if (isNewUiEnabled() && raw.vista !== "detalle") {
+    const filters = feesQuerySchema.parse(raw);
+    let feesScope: Awaited<ReturnType<typeof resolveOwnerScope>>;
+    try {
+      feesScope = await resolveOwnerScope({ userId: user.id, ...query.data });
+    } catch (error) {
+      if (error instanceof OperationalError) {
+        if (error.code === "FORBIDDEN" && !query.data.organizationId) redirect("/owner/setup");
+        if (["FORBIDDEN", "LOCATION_SCOPE_DENIED", "INVALID_RELATION", "NOT_FOUND"].includes(error.code)) notFound();
+      }
+      throw error;
+    }
+    if (feesScope.member.role !== "owner" && feesScope.member.role !== "admin") notFound();
+    return (
+      <ClubFeesScreen
+        scope={feesScope}
+        userId={user.id}
+        filters={{ groupId: filters.groupId, paid: filters.ver === "pagadas", pages: filters.paginas }}
+      />
+    );
+  }
 
   let options: Awaited<ReturnType<typeof getManualPaymentOptions>>;
   try {
