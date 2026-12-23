@@ -15,6 +15,12 @@ const mocks = vi.hoisted(() => ({
   createAthleteForGroup: vi.fn(),
   getGroupFee: vi.fn(),
   setGroupFee: vi.fn(),
+  previewGroupMonthlyFee: vi.fn(),
+  setGroupMonthlyFee: vi.fn(),
+  previewGroupMove: vi.fn(),
+  moveToGroup: vi.fn(),
+  previewClassClosing: vi.fn(),
+  closeClass: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: mocks.currentUser }));
@@ -35,15 +41,30 @@ vi.mock("@/modules/groups/application/group-class-enrollment-service", () => ({
   assignOwnerAthleteToFirstGroupWithClasses: mocks.assignOwnerAthleteToFirstGroupWithClasses,
 }));
 vi.mock("@/modules/groups/application/group-fee-service", () => ({ getGroupFee: mocks.getGroupFee, setGroupFee: mocks.setGroupFee }));
+vi.mock("@/modules/groups/application/group-monthly-fee-service", () => ({
+  previewGroupMonthlyFee: mocks.previewGroupMonthlyFee,
+  setGroupMonthlyFee: mocks.setGroupMonthlyFee,
+}));
+vi.mock("@/modules/groups/application/group-move-service", () => ({
+  previewGroupMove: mocks.previewGroupMove,
+  moveToGroup: mocks.moveToGroup,
+}));
+vi.mock("@/modules/scheduling/application/class-closing-service", () => ({
+  previewClassClosing: mocks.previewClassClosing,
+  closeClass: mocks.closeClass,
+}));
 vi.mock("@/modules/groups/application/group-membership-service", () => ({
   addGroupMembership: mocks.addGroupMembership,
   createAthleteForGroup: mocks.createAthleteForGroup,
 }));
 vi.mock("@/modules/groups/application/group-management-service", () => ({ searchGroupAthleteOptions: vi.fn() }));
 
+import { GET as previewClose, POST as closeOne } from "@/app/api/v1/owner/classes/[classTemplateId]/close/route";
 import { GET as preview, POST as confirm } from "@/app/api/v1/owner/groups/[groupId]/class-enrollments/route";
 import { GET as readClasses, PUT as writeClasses } from "@/app/api/v1/owner/groups/[groupId]/classes/route";
 import { GET as readFee, PUT as writeFee } from "@/app/api/v1/owner/groups/[groupId]/fee/route";
+import { GET as previewAmount, PUT as writeAmount } from "@/app/api/v1/owner/groups/[groupId]/monthly-fee/route";
+import { GET as previewMove, POST as moveOne } from "@/app/api/v1/owner/groups/[groupId]/moves/route";
 import { POST as join } from "@/app/api/v1/owner/groups/[groupId]/memberships/route";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG, isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -167,6 +188,50 @@ describe("group fee HTTP boundary", () => {
     expect((await writeFee(request("fee", { method: "PUT", body }), context)).status).toBe(401);
     expect((await readFee(request(`fee?organizationId=${organizationId}`), context)).status).toBe(401);
     expect(mocks.setGroupFee).not.toHaveBeenCalled();
+  });
+});
+
+describe("the director's one-step commands", () => {
+  const classContext = { params: Promise.resolve({ classTemplateId }) };
+  const scope = { organizationId, groupId, actor };
+  const fromGroupId = "80000000-0000-4000-8000-000000000008";
+  const move = { organizationId, athleteId, fromGroupId };
+  const query = (values: Record<string, string>) => new URLSearchParams({ organizationId, ...values }).toString();
+  const steps = [
+    { path: "monthly-fee", method: "PUT", ask: { amountCents: "4500" }, body: { organizationId, amountCents: 4500 }, read: previewAmount, write: writeAmount, readMock: mocks.previewGroupMonthlyFee, writeMock: mocks.setGroupMonthlyFee, sent: { ...scope, amountCents: 4500 }, context },
+    { path: "moves", method: "POST", ask: { athleteId, fromGroupId }, body: move, read: previewMove, write: moveOne, readMock: mocks.previewGroupMove, writeMock: mocks.moveToGroup, sent: { ...scope, athleteId, fromGroupId }, context },
+    { path: "close", method: "POST", ask: { lastDay: "2026-12-23" }, body: { organizationId, lastDay: "2026-12-23" }, read: previewClose, write: closeOne, readMock: mocks.previewClassClosing, writeMock: mocks.closeClass, sent: { organizationId, classTemplateId, lastDay: "2026-12-23", actor }, context: classContext },
+  ];
+
+  it.each(steps)("$path: session, origin and key first, and the actor from the session", async (step) => {
+    const call = step.write as (request: Request, context: unknown) => Promise<Response>;
+    const read = step.read as (request: Request, context: unknown) => Promise<Response>;
+    step.readMock.mockResolvedValue({ seen: true });
+    step.writeMock.mockResolvedValue({ done: true });
+    const write = (init: Parameters<typeof request>[1] = {}) => call(request(step.path, { method: step.method, body: step.body, ...init }), step.context);
+
+    mocks.currentUser.mockResolvedValue(null);
+    expect([(await read(request(`${step.path}?${query(step.ask)}`), step.context)).status, (await write()).status]).toEqual([401, 401]);
+    mocks.currentUser.mockResolvedValue({ id: userId });
+    expect((await write({ headers: { origin: "https://evil.invalid" } })).status).toBe(403);
+    expect((await write({ headers: { "idempotency-key": "short" } })).status).toBe(400);
+    expect((await write({ body: { ...step.body, actor } })).status).toBe(400);
+    expect((await read(request(`${step.path}?${query({})}`), step.context)).status).toBe(400);
+    expect(step.writeMock).not.toHaveBeenCalled();
+    expect(step.readMock).not.toHaveBeenCalled();
+
+    const seen = await read(request(`${step.path}?${query(step.ask)}`), step.context);
+    expect([seen.status, seen.headers.get("cache-control"), (await seen.json()).data]).toEqual([200, "private, no-store", { seen: true }]);
+    expect(step.readMock).toHaveBeenCalledWith(step.sent);
+    expect((await write()).status).toBe(200);
+    expect(step.writeMock).toHaveBeenCalledWith({ ...step.sent, idempotencyKey: "group-class-key-01" });
+
+    step.writeMock.mockRejectedValue(new OperationalError("NOT_FOUND", "No", 404));
+    expect((await write()).status).toBe(404);
+  });
+
+  it.each(["0", "-100", "45.5", "", "10000001"])("does not take %j as a monthly fee", async (amountCents) => {
+    expect((await previewAmount(request(`monthly-fee?${query({ amountCents })}`), context)).status).toBe(400);
   });
 });
 

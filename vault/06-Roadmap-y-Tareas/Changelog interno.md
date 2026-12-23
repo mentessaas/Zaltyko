@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Tres pasos de la dirección en uno (rama `feat/phase1-director-steps`, sin fusionar)
+
+- Detrás de `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado) y sin SQL nuevo: poner la cuota de un grupo escribiendo el importe, cambiar a una gimnasta de grupo y cerrar una clase. Cada uno con una vista previa que no escribe nada y todo o nada al confirmar.
+- Las reglas de cuotas son las de ADR-0033 y ADR-0034. Una clase cerrada por el club cuenta como un cambio de clase: ese mes sale su cuota de siempre.
+- Las pantallas van aparte. Detalle y límites en `docs/producto/grupos-y-clases.md`.
+
 ## 2026-12-23 — La importación también pone la cuota del grupo (rama `feat/phase1-import-fee`, sin fusionar)
 
 - Con `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` (apagado), quien se importa en un grupo con clases recibe la cuota de ese grupo, igual que al apuntarla a mano (ADR-0033). Sin cuota de grupo, o si no cubre alguna clase, se importa sin cuota y la respuesta dice por qué.

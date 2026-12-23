@@ -61,6 +61,7 @@ or it waits: **«Sí, el nuevo»**.
 - A quote without new classes keeps its hash also with the flag on.
 - An invoice issued with the flag on can be retried with the same key and the flag off: the list comes from its marker.
 - A class that opens inside the month is treated as any new class: the enrollment starts with it.
+- A class the club closes is a change of class too: the one she left is quoted as if it had gone on, whatever day it ended.
 - The history says what she paid for: the line's covered enrollment is the class she left.
 - Who leaves and starts nothing else has no line, as before. Only a new class makes the month hers.
 - **The first month an academy invoices with Zaltyko, a change of class waits:** there is no invoice before to read. The same for a
