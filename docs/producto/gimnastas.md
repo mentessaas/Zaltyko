@@ -1,6 +1,6 @@
 # Gymnasts, their record, the general search and the "+"
 
-Second delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Data and roles:
+Second delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Data and roles:
 `docs/producto/lecturas-del-panel.md`. Visual rules: `docs/design/club-ui.md`. No SQL.
 
 ## The list (`/owner/athletes`)

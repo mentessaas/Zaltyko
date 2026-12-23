@@ -1,7 +1,7 @@
 # Club interface: visual system
 
 The redesign Elvis approved on 2026-12-23. It covers the club panel, setup, families, public site and
-mobile app, and stays behind `ZALTYKO_NEW_UI_ENABLED` (off) until the whole of it is accepted.
+mobile app, and stays behind `ZALTYKO_NEW_UI_ENABLED`, on in production since 2026-12-23.
 
 **Which guide applies.** `DESIGN.md` ("Magnesio sobre tapiz") still governs every screen that is live.
 This guide governs what is built inside `ClubRoot`. When the switch goes on for good, this file replaces

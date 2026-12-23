@@ -1,6 +1,6 @@
 # From a new account to the first list
 
-Eighth and last delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL and no new API: the preview of the import
+Eighth and last delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Visual rules: `docs/design/club-ui.md`. No SQL and no new API: the preview of the import
 only says apart the name, the surname and the relationship of the tutor.
 Code: `src/components/club/setup/`, `src/modules/owner-dashboard/application/club-setup.ts`. Page: `/owner/setup`.
 
