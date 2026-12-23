@@ -29,7 +29,7 @@ group in the fees and the family's screen. After a week nobody reads the name of
 3. **White ground, colour only from the groups.** Zaltyko blue is for the logo and the main action.
    `due` (red) is for money owed and absences. No decorative colour.
 4. **What is over steps back.** A finished class or a saved list uses `worn`.
-5. **Never invent a fact.** No history is "Todavía no ha tenido clases", never "8 de 8" or "al día". Classes that nobody took the list of are
+5. **Never invent a fact.** No history is "Sin listas en los últimos 3 meses" (perhaps nobody took them), never "8 de 8" or "al día". Classes that nobody took the list of are
    "Sin listas todavía".
 6. **Sentence case and the words of the gym.** No capitals, no labels above titles, no office words.
 7. **Movement answers a tap.** Nothing moves by itself. The base sheet already honours reduced motion.

@@ -1,0 +1,83 @@
+import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
+import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
+import type { AthleteListItem } from "@/modules/owner-directory/application/list-athletes";
+
+/** Read by the page and by the browser: it cannot live in a "use client" file. */
+export const GYMNASTS_PAGE = 100;
+
+/** Whole amounts without cents, as each country writes them: "376 €", "$1,250". */
+export const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat(currency === "MXN" ? "es-MX" : "es-ES", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+  }).format(cents / 100);
+
+/** "Alma Vidal y Noa Campos". */
+export const joinNames = (names: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+
+/** What is past its date or, when nothing is, what is still to come. */
+function owed(charges: PendingCharge[], currency: string) {
+  if (!charges.length) return null;
+  const late = charges.filter(({ overdue }) => overdue);
+  const open = late.length ? late : charges;
+  return {
+    overdue: late.length > 0,
+    amount: money(
+      open.reduce((sum, { outstandingCents }) => sum + Number(outstandingCents), 0),
+      currency
+    ),
+    since: open.map(({ dueAt }) => dueAt).sort()[0]!,
+    names: [...new Set(open.flatMap(({ athleteName }) => athleteName ?? []))],
+  };
+}
+
+/** Hers and, apart, the rest of the family's: the fee of her sister charged here would be charged twice. */
+export const owedBy = ({ charges, currency }: FamilyPendingFees, athleteId: string) => ({
+  hers: owed(
+    charges.filter((charge) => charge.athleteId === athleteId),
+    currency
+  ),
+  family: owed(
+    charges.filter((charge) => charge.athleteId !== athleteId),
+    currency
+  ),
+});
+
+export function ageOf(dateOfBirth: string | null | undefined, now = new Date()): string | null {
+  if (!dateOfBirth) return null;
+  const [year, month, day] = dateOfBirth.split("-").map(Number) as [number, number, number];
+  const before = now.getMonth() + 1 < month || (now.getMonth() + 1 === month && now.getDate() < day);
+  const age = now.getFullYear() - year - (before ? 1 : 0);
+  return age < 0 ? null : `${age} ${age === 1 ? "año" : "años"}`;
+}
+
+/** Her last marks, oldest first, as the dots are read. */
+export const lastMarks = (marks: AthleteListItem["recentAttendance"]) =>
+  marks
+    .slice(0, 8)
+    .map(({ status }) => status)
+    .reverse();
+
+const DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"];
+
+/** "Lunes y miércoles a las 17:00": days with the same hour together. */
+export function scheduleText(schedule: AthleteRecord["classes"][number]["schedule"]): string | null {
+  const byHour = new Map<string, string[]>();
+  for (const { weekday, startsAt } of schedule) {
+    byHour.set(startsAt, [...(byHour.get(startsAt) ?? []), DAYS[weekday - 1] ?? ""]);
+  }
+  if (!byHour.size) return null;
+  const list = new Intl.ListFormat("es", { type: "conjunction" });
+  const text = [...byHour].map(([hour, days]) => `${list.format(days)} a las ${hour}`).join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export const longDay = (iso: string) =>
+  new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(new Date(iso));
+
+/** Only with its country prefix: guessing one could write to a stranger. */
+export function whatsappHref(phone: string): string | null {
+  const plain = phone.replace(/[^\d+]/g, "").replace(/^00/, "+");
+  return /^\+\d{8,15}$/.test(plain) ? `https://wa.me/${plain.slice(1)}` : null;
+}

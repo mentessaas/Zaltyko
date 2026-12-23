@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { resolveLeotards, type GroupLook, type Leotard } from "@/lib/club-ui/design";
+import type { Leotard } from "@/lib/club-ui/design";
 import { readSessionRosters } from "@/modules/attendance/application/owner-today-attendance";
 import { getSessionCoachSummaries } from "@/modules/coach-assignment/application/coach-assignment-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
-import { leotard } from "@/modules/owner-directory/application/access";
+import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
 
 /** More classes than any club gives in one day. */
 const DAY_LIMIT = 200;
@@ -109,7 +109,7 @@ export async function getClubDay(input: { scope: OwnerScope; sessionIds?: readon
   const sessionIds = rows.map((row) => row.id);
   const [roster, looks, coaches] = await Promise.all([
     readSessionRosters(organizationId, sessionIds),
-    academyLooks(organizationId),
+    getAcademyLooks(organizationId),
     getSessionCoachSummaries(db, { organizationId, viewerMemberId: scope.member.id, sessionIds }),
   ]);
 
@@ -152,43 +152,4 @@ export async function getClubDay(input: { scope: OwnerScope; sessionIds?: readon
       gymnasts: gymnasts.get(row.id) ?? [],
     };
   });
-}
-
-/**
- * The leotard of every group of the academy, and of every class, which is what
- * a club has until it joins its classes to groups. Always the whole academy, in
- * creation order, so that a coach and the owner see the same ones.
- */
-async function academyLooks(organizationId: string): Promise<Map<string, Leotard>> {
-  const result = await db.execute(sql`
-    select look.id, look.leotard, look.variant from (
-      select 0 as kind, academy_group.id::text as id, academy_group.created_at,
-        ${leotard(sql.raw("academy_group"))} as leotard, profile.discipline_key as variant
-      from zaltyko.groups academy_group
-      left join zaltyko.programs program
-        on program.organization_id = academy_group.organization_id and program.id = academy_group.program_id
-      left join zaltyko.organization_sports sport
-        on sport.organization_id = program.organization_id and sport.id = program.organization_sport_id
-      left join zaltyko.sport_profiles profile on profile.id = sport.sport_profile_id
-      where academy_group.organization_id = ${organizationId}::uuid and academy_group.status = 'active'
-      union all
-      select 1, ct.id::text, ct.created_at, '{}'::jsonb, profile.discipline_key
-      from zaltyko.class_templates ct
-      left join zaltyko.programs program
-        on program.organization_id = ct.organization_id and program.id = ct.program_id
-      left join zaltyko.organization_sports sport
-        on sport.organization_id = program.organization_id and sport.id = program.organization_sport_id
-      left join zaltyko.sport_profiles profile on profile.id = sport.sport_profile_id
-      where ct.organization_id = ${organizationId}::uuid
-    ) look
-    order by look.kind, look.created_at, look.id
-  `);
-  const rows = result.rows as unknown as Array<{
-    id: string;
-    leotard: { color?: string | null; cut?: string | null };
-    variant: string | null;
-  }>;
-  return resolveLeotards(
-    rows.map((row): GroupLook => ({ id: row.id, color: row.leotard.color, cut: row.leotard.cut, variant: row.variant }))
-  );
 }

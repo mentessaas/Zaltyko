@@ -794,6 +794,10 @@ describe("inventario de /api/v1", () => {
       "src/app/api/v1/owner/operational-policy/route.ts",
       "src/app/owner/page.tsx",
       "src/app/owner/attendance/page.tsx",
+      // Rediseño: la lista nueva, con los mismos límites que sus lecturas. El
+      // formulario anterior de esa página sigue pidiendo la de gestión
+      // (tests/club-gymnasts-page.test.tsx).
+      "src/app/owner/athletes/page.tsx",
       // P2 #17: única entrada de las rutas de objetivos y observaciones.
       "src/app/api/v1/owner/athlete-progress-http.ts",
       // Lista, ficha y buscador de gimnastas; las cuotas piden la de gestión.
