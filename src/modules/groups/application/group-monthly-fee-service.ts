@@ -282,22 +282,24 @@ export async function previewGroupMonthlyFee(command: z.input<typeof previewSche
   assertEnabled();
   const input = previewSchema.parse(command);
   return db.transaction(async (tx) => {
-    // The academy first, as every command: the invoices are read with the fee set and then undone.
     const attempt = { ...input, idempotencyKey: randomUUID() };
-    await lockCommand(tx, input.organizationId, attempt.idempotencyKey);
     const planned = await planFee(tx, input, "read");
     const { preview } = planned;
-    const latestChange = preview.members.flatMap((item) => (item.change === "changes" ? [item.from.slice(0, 7)] : [])).sort().at(-1);
+    const latestChange = preview.members.flatMap((item) => (item.change === "changes" ? [item.from] : [])).sort().at(-1);
     const invoices = await foreseeInvoices(
       tx,
       {
         organizationId: input.organizationId,
         locationId: planned.locationId,
         actor: input.actor,
-        months: [...new Set([...monthsAround(planned.today), ...(latestChange ? [latestChange] : [])])],
+        months: monthsAround(planned.today, { to: latestChange }),
         athleteIds: preview.members.map((item) => item.athleteId),
       },
-      (savepoint) => applyFee(savepoint, attempt, planned)
+      async (savepoint) => {
+        // The academy first, as every command.
+        await lockCommand(savepoint, input.organizationId, attempt.idempotencyKey);
+        await applyFee(savepoint, attempt, planned);
+      }
     );
     return { ...preview, members: preview.members.map((item) => ({ ...item, invoices: invoices.get(item.athleteId) })) };
   });

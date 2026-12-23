@@ -229,7 +229,7 @@ export async function readMonthlyPricePlans(
  */
 export async function readPeriodEnrollments(
   tx: TransactionClient,
-  input: QuoteScope,
+  input: QuoteScope & Pick<MonthlyInvoiceOptionsInput, "onlyAthleteIds">,
   bounds: PeriodBounds
 ): Promise<QuoteEnrollmentRow[]> {
   const enrollmentRows = await readAllKeysetPages<QuoteEnrollmentRow>({
@@ -244,6 +244,11 @@ export async function readPeriodEnrollments(
         or(isNull(enrollments.endsOn), gte(enrollments.endsOn, bounds.start)),
       ];
       if (cursor) conditions.push(gt(enrollments.id, cursor));
+      if (input.onlyAthleteIds) {
+        conditions.push(
+          sql`${enrollments.athleteId} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(input.onlyAthleteIds)}::jsonb))`
+        );
+      }
       return tx
         .select({
           enrollmentId: enrollments.id,

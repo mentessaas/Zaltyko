@@ -33,7 +33,6 @@ import {
   appendOutboxEvent,
   assertIdempotencyPayload,
   findOutboxEvent,
-  lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 
 import type { GroupMovePreview, GroupMoveResult } from "../domain/group-move";
@@ -197,7 +196,10 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
         leaving: leaving.map((item) => item.enrollmentId),
       })
     ).get(athleteId)?.fee ?? null;
-  const amounts = new Set(leaving.map((item) => item.amountCents));
+  // Who has not started, or only asked for a place, pays nothing for it yet and it says nothing.
+  const amounts = new Set(
+    leaving.filter((item) => item.status === "active" && item.startsOn <= found.movesOn).map((item) => item.amountCents)
+  );
   const groupFull = to.capacity !== null && found.occupied >= to.capacity;
   const named = ({ classTemplateId, name }: { classTemplateId: string; name: string }) => ({ classTemplateId, name });
   return {
@@ -233,9 +235,7 @@ export async function previewGroupMove(command: z.input<typeof previewSchema>): 
   assertEnabled();
   const input = previewSchema.parse(command);
   return db.transaction(async (tx) => {
-    // The academy first, as every command: the invoices are read with her moved and then undone.
     const attempt = { ...input, idempotencyKey: randomUUID() };
-    await lockCommand(tx, input.organizationId, attempt.idempotencyKey);
     const planned = await planMove(tx, input, "read");
     const { preview, locationId } = planned;
     if (!(await seesMoney(tx, input, locationId))) return withoutMoney(preview);

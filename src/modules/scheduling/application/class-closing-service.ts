@@ -202,9 +202,7 @@ export async function previewClassClosing(command: z.input<typeof previewSchema>
   assertEnabled();
   const input = previewSchema.parse(command);
   return db.transaction(async (tx) => {
-    // The academy first, as every command: the invoices are read with the class closed and then undone.
     const attempt = { ...input, idempotencyKey: randomUUID() };
-    await lockCommand(tx, input.organizationId, attempt.idempotencyKey);
     const found = await loadClass(tx, input);
     const planned = await planClosing(tx, input, found);
     if (!found.seesMoney) return planned.preview;
@@ -214,10 +212,14 @@ export async function previewClassClosing(command: z.input<typeof previewSchema>
         organizationId: input.organizationId,
         locationId: found.locationId,
         actor: input.actor,
-        months: monthsAround(found.today, input.lastDay),
+        months: monthsAround(found.today, { from: input.lastDay }),
         athleteIds: planned.preview.gymnasts.map((item) => item.athleteId),
       },
-      (savepoint) => applyClosing(savepoint, attempt, planned)
+      async (savepoint) => {
+        // The academy first, as every command.
+        await lockCommand(savepoint, input.organizationId, attempt.idempotencyKey);
+        await applyClosing(savepoint, attempt, planned);
+      }
     );
     return {
       ...planned.preview,

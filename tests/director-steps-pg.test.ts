@@ -321,7 +321,15 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await money.issue(payer, academy.today.slice(0, 7));
       await db.execute(sql`update zaltyko.enrollments set status = 'active' where athlete_id = ${ana}::uuid`);
       const seen = await preview(fee(academy, groupId, 4500));
-      expect(seen.members[0]!.invoices!.map((item) => item.after.state)).toEqual(["issued", "goes_out"]);
+      const hers = (athleteId: string, seenNow: typeof seen) => seenNow.members.find((item) => item.athleteId === athleteId)!.invoices!;
+      // It went out without her: this month nothing is charged for her.
+      expect(hers(ana, seen).map((item) => item.after.state)).toEqual(["not_on_it", "goes_out"]);
+      await academy.existingMembership(groupId, sister);
+      expect(hers(sister, await preview(fee(academy, groupId, 4500)))[0]).toEqual({
+        month: academy.today.slice(0, 7),
+        before: { state: "issued", amountCents: 3000 },
+        after: { state: "issued", amountCents: 3000 },
+      });
     });
 
     it("repeats with the same key, and only one of two at once decides", async () => {
@@ -473,6 +481,10 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       const { academy, money, groupA, groupB, planA, lucia } = await twoGroups("pays now");
       const now = async () => (await preview(move(academy, lucia, groupA, groupB))).currentAmountCents;
       await db.execute(sql`update zaltyko.price_plans set amount_cents = 5200 where id = ${planA}::uuid`);
+      expect(await now()).toBe(4500);
+      const january = await academy.classTemplate("Enero", { from: addDays(academy.today, 20) });
+      await academy.link(groupA, january);
+      await money.enroll(lucia, january, { from: addDays(academy.today, 20) });
       expect(await now()).toBe(4500);
       const second = await academy.classTemplate("Jueves");
       await academy.link(groupA, second);
@@ -787,7 +799,14 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await money.issue(payers.ana, academy.today.slice(0, 7));
       const seen = await preview(close(academy, closing, academy.today));
       const hers = seen.gymnasts.find((item) => item.athleteId === ana)!;
-      expect(hers.invoices!.map((item) => item.after.state)).toEqual(["issued", "not_on_it"]);
+      expect(hers.invoices!.map((item) => item.after)).toEqual([{ state: "issued", amountCents: 4500 }, { state: "not_on_it", amountCents: null }]);
+    });
+
+    it("lists every month since the last day", async () => {
+      const { academy, closing } = await classOfThree("months");
+      const lastDay = monthStart(academy.today, -2);
+      const seen = await preview(close(academy, closing, lastDay));
+      expect(seen.gymnasts[0]!.invoices!.map((item) => item.month)).toEqual([-2, -1, 0, 1].map((offset) => monthStart(academy.today, offset).slice(0, 7)));
     });
 
     it("does not send invoices to a manager", async () => {

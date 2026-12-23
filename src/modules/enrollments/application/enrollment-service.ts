@@ -852,7 +852,7 @@ export async function transferEnrollment(
       if (openPause) {
         await tx
           .update(enrollmentPauses)
-          .set({ endsOn: input.startsOn })
+          .set({ endsOn: input.startsOn > openPause.startsOn ? input.startsOn : openPause.startsOn })
           .where(eq(enrollmentPauses.id, openPause.id));
       }
     }

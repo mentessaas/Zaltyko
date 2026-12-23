@@ -20,6 +20,8 @@ export const keySchema = z.string().trim().min(8).max(180);
 export const financialRoles = ["owner", "admin"] as const;
 
 export type MonthlyInvoiceOptionsInput = {
+  /** Quote only these gymnasts. Their sisters have to be among them, or the family's quote is incomplete. */
+  onlyAthleteIds?: readonly string[];
   organizationId: string;
   locationId: string;
   servicePeriod: string;

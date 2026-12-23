@@ -87,8 +87,10 @@ gymnast, `invoices` says before and after:
 |---|---|
 | `goes_out` | It can be issued, with her on it for `amountCents` |
 | `waits` | It cannot be issued until somebody looks at it, for her or for a sister |
-| `not_on_it` | Nothing is charged for her |
-| `issued` | Already out: nothing changes it |
+| `not_on_it` | Nothing is charged for her, also when it went out without her |
+| `issued` | Already out with her on it, for `amountCents`: nothing changes it |
+
+Ask for it when the director is about to confirm, not on every key: while it tries the change nobody else can write in the academy.
 
 Money is for owner and administrator. A manager can move a gymnast and close a class, and her answers come without `fee`, `feeFrom`,
 `currentAmountCents` or `invoices`.
