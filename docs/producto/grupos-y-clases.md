@@ -102,9 +102,11 @@ group and gives it to who is active in it today:
 |---|---|
 | Nothing | The amount, from day 1 of this month or from her first day in the class, whichever is later |
 | The group's fee, and no invoice has gone out with it | It was typed wrong: the new amount takes its place at once, from this month (`corrected`). Months before do not change |
-| The group's fee, already invoiced | The new amount from day 1 of next month, in every class where she has it. If an earlier change starts next month (`alreadySet`), from the month after |
+| The group's fee, already invoiced | The new amount from day 1 of the first month not invoiced yet, next month at the earliest, in every class where she has it. If an earlier change starts next month (`alreadySet`), from the month after |
 | Another fee | Hers stays (`other_fee`). If it is one clear fee, her classes of this group take it too, as if she joined now (ADR-0033) |
 | Whatever, and she is in none of the classes | Nothing changes (`not_in_classes`) |
+
+Who left the group or its classes this month, and would be invoiced with a fee typed wrong, is corrected and listed too.
 
 A group without classes answers 422, `group_without_classes`. The same amount again makes no new plan, unless the group has a class
 the plan does not cover: then the new one covers them all, and who paid goes on paying the same. `classesWithoutFee` are her other

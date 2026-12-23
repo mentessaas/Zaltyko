@@ -218,7 +218,8 @@ export async function previewClassClosing(command: z.input<typeof previewSchema>
       async (savepoint) => {
         // The academy first, as every command.
         await lockCommand(savepoint, input.organizationId, attempt.idempotencyKey);
-        await applyClosing(savepoint, attempt, planned);
+        // Planned again under the lock: somebody may have joined or left since.
+        await applyClosing(savepoint, attempt, await planClosing(savepoint, input, found));
       }
     );
     return {

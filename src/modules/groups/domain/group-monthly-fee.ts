@@ -15,7 +15,10 @@ export const monthlyFeeRequestSchema = z
   .strict();
 export type MonthlyFeeRequest = z.infer<typeof monthlyFeeRequestSchema>;
 
-/** What happens to each gymnast who is in the group today. */
+/**
+ * What happens to each gymnast who is in the group today, and to who is not any more but would be invoiced with a fee
+ * of the group typed wrong (`corrected`, or `not_in_classes` when it has to be changed by hand).
+ */
 export type MonthlyFeeMember = {
   athleteId: string;
   athleteName: string;

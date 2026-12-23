@@ -6,7 +6,8 @@
  * - Who pays nothing gets it from day 1 of this month, or from her first day
  *   in the class if it is later.
  * - Who has the group's fee with no invoice out yet: it was typed wrong and the
- *   new one takes its place, from this month on (Elvis, 2026-12-23). Once an
+ *   new one takes its place, from this month on (Elvis, 2026-12-23). Also for
+ *   who left the group or its classes this month: she is invoiced by them. Once an
  *   invoice has used it, she keeps it this month and pays the new one from day
  *   1 of the next; if hers is already set to start later, from the month after.
  * - Who pays anything else, or it cannot be told what, keeps hers. If it is
@@ -76,13 +77,19 @@ const latest = (...days: Array<string | null>) => days.filter((day): day is stri
 type MemberRow = {
   athleteId: string;
   athleteName: string;
+  /** False: she is here because she has the group's fee from when she was in it. */
+  isMember: boolean;
   /** An invoice of hers, voided or not, has a line with the group's plan. */
   invoiced: boolean;
-  /** Her open enrollments, at any site. */
+  /** First day no invoice of hers with that plan reaches, voided ones aside. */
+  invoicedUntil: string | null;
+  /** Her open enrollments, at any site, and the ones with the group's fee that ended this month. */
   enrollments: Array<{
     enrollmentId: string;
     startsOn: string;
-    /** Active, with no end, in one of the group's classes. */
+    /** Already ended: only what she still owes this month depends on it. */
+    left: boolean;
+    /** Active, with no end, in one of the group's classes; or ended, in one of them. */
     inGroup: boolean;
     /** Active and at the group's site. */
     counts: boolean;
@@ -143,23 +150,26 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
   const classTemplateIds = classes.map((item) => item.classTemplateId);
   const current = await loadGroupFee(tx, { organizationId, groupId, locationId: group.locationId });
 
+  /** Enrollments whose fee with no end is the group's. */
+  const groupsFee = sql`
+    select fee.enrollment_id from zaltyko.enrollment_price_assignments as fee
+    where fee.organization_id = ${org} and fee.location_id = ${group.locationId}::uuid and fee.ends_on is null
+      and fee.price_plan_id = ${current?.pricePlanId ?? null}::uuid and fee.unit_amount_cents = ${current?.amountCents ?? null}::bigint
+  `;
   const members = (
     await tx.execute(sql`
       select member.athlete_id::text as "athleteId",
              btrim(concat_ws(' ', person.given_name, person.family_name)) as "athleteName",
-             exists (
-               select 1 from zaltyko.invoice_lines as line
-               left join zaltyko.enrollments as billed
-                 on billed.organization_id = line.organization_id and billed.id = line.enrollment_id
-               where line.organization_id = ${org} and line.price_plan_id = ${current?.pricePlanId ?? null}::uuid
-                 and coalesce(line.athlete_id, billed.athlete_id) = member.athlete_id
-             ) as invoiced,
+             member.is_member as "isMember",
+             billed.invoiced, billed.until as "invoicedUntil",
              coalesce((
                select jsonb_agg(jsonb_build_object(
                  'enrollmentId', enrollment.id, 'startsOn', enrollment.starts_on,
-                 'inGroup', enrollment.status = 'active' and enrollment.ends_on is null and enrollment.class_template_id in (
-                   select value::uuid from jsonb_array_elements_text(${JSON.stringify(classTemplateIds)}::jsonb)
-                 ),
+                 'left', enrollment.status in ('completed', 'cancelled'),
+                 'inGroup', (enrollment.status in ('completed', 'cancelled') or (enrollment.status = 'active' and enrollment.ends_on is null))
+                   and enrollment.class_template_id in (
+                     select value::uuid from jsonb_array_elements_text(${JSON.stringify(classTemplateIds)}::jsonb)
+                   ),
                  'counts', enrollment.status = 'active' and enrollment.location_id = ${group.locationId}::uuid,
                  'hasPlan', enrollment.price_plan_id is not null or enrollment.source = 'transfer',
                  'freeFrom', (
@@ -190,20 +200,101 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
                ))
                from zaltyko.enrollments as enrollment
                where enrollment.organization_id = ${org} and enrollment.athlete_id = member.athlete_id
-                 and enrollment.status in ('pending', 'trial', 'active', 'paused')
-                 and (enrollment.ends_on is null or enrollment.ends_on >= ${today}::date)
+                 and (
+                   (enrollment.status in ('pending', 'trial', 'active', 'paused')
+                     and (enrollment.ends_on is null or enrollment.ends_on >= ${today}::date))
+                   or (enrollment.status in ('completed', 'cancelled') and enrollment.ends_on >= ${thisMonth}::date
+                     and enrollment.location_id = ${group.locationId}::uuid
+                     and exists (select 1 from (${groupsFee}) as wrong where wrong.enrollment_id = enrollment.id))
+                 )
              ), '[]'::jsonb) as enrollments
-      from zaltyko.group_memberships as member
+      from (
+        select athlete_id, bool_or(is_member) as is_member
+        from (
+          select athlete_id, true as is_member from zaltyko.group_memberships
+          where organization_id = ${org} and group_id = ${groupId}::uuid and status = 'active'
+          union all
+          select enrollment.athlete_id, false
+          from (${groupsFee}) as wrong
+          join zaltyko.enrollments as enrollment on enrollment.organization_id = ${org} and enrollment.id = wrong.enrollment_id
+          where enrollment.location_id = ${group.locationId}::uuid
+            and (enrollment.status in ('pending', 'trial', 'active', 'paused') or enrollment.ends_on >= ${thisMonth}::date)
+        ) as either
+        group by athlete_id
+      ) as member
+      cross join lateral (
+        select count(*) > 0 as invoiced,
+               (max(line.service_period_end) filter (where invoice.voided_at is null and invoice.status <> 'void') + 1)::text as until
+        from zaltyko.invoice_lines as line
+        join zaltyko.invoices as invoice
+          on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
+        left join zaltyko.enrollments as enrollment
+          on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id
+        where line.organization_id = ${org} and line.price_plan_id = ${current?.pricePlanId ?? null}::uuid
+          and coalesce(line.athlete_id, enrollment.athlete_id) = member.athlete_id
+      ) as billed
       join zaltyko.athletes as athlete
-        on athlete.organization_id = member.organization_id and athlete.id = member.athlete_id and athlete.is_active
+        on athlete.organization_id = ${org} and athlete.id = member.athlete_id and athlete.is_active
       join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
-      where member.organization_id = ${org} and member.group_id = ${groupId}::uuid and member.status = 'active'
       order by person.family_name, person.given_name, member.athlete_id
     `)
   ).rows as unknown as MemberRow[];
 
   const prices: Planned["prices"] = [];
-  const planMember = ({ athleteId, athleteName, invoiced, enrollments }: MemberRow): MonthlyFeeMember => {
+  type Enrollment = MemberRow["enrollments"][number];
+  /** The new amount in the place of a fee no invoice has used: from this month, or from the day it was going to start. */
+  const correct = (item: Enrollment & { open: NonNullable<Enrollment["open"]> }): string => {
+    const startsOn = latest(thisMonth, item.open.startsOn);
+    prices.push({
+      enrollmentId: item.enrollmentId,
+      startsOn,
+      ...(item.open.startsOn === startsOn ? { replaces: item.open.assignmentId } : {}),
+    });
+    return startsOn;
+  };
+  const hasGroupsFee = (item: Enrollment): item is Enrollment & { open: NonNullable<Enrollment["open"]> } =>
+    current !== null && item.open?.pricePlanId === current.pricePlanId && item.open.amountCents === current.amountCents;
+
+  /**
+   * The ended classes this month is still invoiced by: none if she goes on in a class she was already in on day 1
+   * (monthly-invoice/class-change.ts).
+   */
+  const stillInvoiced = (enrollments: Enrollment[]) =>
+    enrollments.some((item) => !item.left && item.counts && item.startsOn <= thisMonth) ? [] : enrollments.filter((item) => item.left);
+
+  /** Who is not in the group any more but has its fee. Null: nothing to say, because it was not typed wrong for her. */
+  const planFormerMember = ({ athleteId, athleteName, invoiced, enrollments }: MemberRow): MonthlyFeeMember | null => {
+    if (invoiced || current === null || current.amountCents === amountCents) return null;
+    const her = { athleteId, athleteName, classesWithoutFee: 0 };
+    const wrong = [...enrollments.filter((item) => !item.left), ...stillInvoiced(enrollments)].filter(hasGroupsFee);
+    if (wrong.length === 0) return null;
+    // The new plan is for the group's classes: one of hers has to be among them.
+    if (!wrong.some((item) => item.inGroup)) {
+      return { ...her, change: "none", reason: "not_in_classes", currentAmountCents: current.amountCents };
+    }
+    return { ...her, change: "corrected", from: wrong.map(correct).sort()[0]!, currentAmountCents: current.amountCents };
+  };
+
+  const planMember = ({ athleteId, athleteName, invoiced, invoicedUntil, enrollments: all }: MemberRow): MonthlyFeeMember => {
+    const enrollments = all.filter((item) => !item.left);
+    const left = stillInvoiced(all).filter(hasGroupsFee);
+    if (left.length > 0 && !invoiced && current !== null && current.amountCents !== amountCents) {
+      const from = left.map(correct).sort()[0]!;
+      const now = planCurrent({ athleteId, athleteName, invoiced, invoicedUntil, enrollments });
+      return now.change === "none"
+        ? { ...now, change: "corrected", from, currentAmountCents: current.amountCents }
+        : now;
+    }
+    return planCurrent({ athleteId, athleteName, invoiced, invoicedUntil, enrollments });
+  };
+
+  const planCurrent = ({
+    athleteId,
+    athleteName,
+    invoiced,
+    invoicedUntil,
+    enrollments,
+  }: Omit<MemberRow, "isMember">): MonthlyFeeMember => {
     const inGroup = enrollments.filter((item) => item.inGroup);
     const paid = enrollments.filter((item) => item.open !== null || item.ending || item.hasPlan);
     const unpaid = inGroup.filter((item) => !paid.includes(item));
@@ -219,7 +310,14 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
       return { ...her, change: "starts", from: starts.map((item) => item.startsOn).sort()[0]! };
     }
     // What she pays at another site is not told here.
-    const amounts = new Set(paid.map((item) => (item.counts ? (item.todayAmountCents ?? item.open?.amountCents ?? null) : null)));
+    const now_ = paid.filter((item) => item.todayAmountCents !== null);
+    const amounts = new Set(
+      paid.some((item) => !item.counts)
+        ? [null]
+        : now_.length > 0
+          ? now_.map((item) => item.todayAmountCents)
+          : paid.map((item) => item.open?.amountCents ?? null)
+    );
     const currentAmountCents = amounts.size === 1 ? [...amounts][0]! : null;
     const [own] = paid.map((item) => item.open);
     const oneClearFee =
@@ -256,23 +354,25 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
       };
     }
     if (!invoiced) {
-      const corrected = [...paid, ...unpaid].map((item) => {
-        const startsOn = item.open
-          ? latest(thisMonth, item.open.startsOn)
-          : latest(thisMonth, item.startsOn, item.freeFrom, own.startsOn);
-        const replaces = item.open?.startsOn === startsOn ? { replaces: item.open.assignmentId } : {};
-        prices.push({ enrollmentId: item.enrollmentId, startsOn, ...replaces });
-        return startsOn;
-      });
+      const corrected = [
+        ...paid.filter(hasGroupsFee).map(correct),
+        ...unpaid.map((item) => {
+          const startsOn = latest(thisMonth, item.startsOn, item.freeFrom, own.startsOn);
+          prices.push({ enrollmentId: item.enrollmentId, startsOn });
+          return startsOn;
+        }),
+      ];
       if (current.amountCents === amountCents) return { ...her, change: "none", reason: "same_fee", currentAmountCents };
       const from = corrected.sort()[0]!;
       const before = currentAmountCents ?? own.amountCents;
-      // Only what was going to start later is corrected: until then she pays what an earlier invoice may have used.
-      return before === own.amountCents
-        ? { ...her, change: "corrected", from, currentAmountCents: before }
-        : { ...her, change: "changes", from, currentAmountCents: before, alreadySet: null };
+      // What was going to start later is corrected on its day: until then she goes on with what she pays now.
+      const later = now_.length > 0 && now_.every((item) => item.open!.startsOn > today);
+      return later
+        ? { ...her, change: "changes", from, currentAmountCents: before, alreadySet: null }
+        : { ...her, change: "corrected", from, currentAmountCents: before };
     }
-    const from = latest(monthStart(today, 1), ...paid.map((item) => monthStart(item.open!.startsOn, 1)));
+    // Not in a month she has already been invoiced for.
+    const from = latest(monthStart(today, 1), invoicedUntil, ...paid.map((item) => monthStart(item.open!.startsOn, 1)));
     for (const item of [...paid, ...unpaid]) {
       prices.push({ enrollmentId: item.enrollmentId, startsOn: latest(from, item.startsOn) });
     }
@@ -293,7 +393,10 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
       amountCents,
       currency: site.currency,
       currentAmountCents: current?.amountCents ?? null,
-      members: members.map(planMember),
+      members: members.flatMap((item) => {
+        const planned = item.isMember ? planMember(item) : planFormerMember(item);
+        return planned ? [planned] : [];
+      }),
     },
     locationId: group.locationId,
     classTemplateIds,
@@ -326,7 +429,8 @@ export async function previewGroupMonthlyFee(command: z.input<typeof previewSche
       async (savepoint) => {
         // The academy first, as every command.
         await lockCommand(savepoint, input.organizationId, attempt.idempotencyKey);
-        await applyFee(savepoint, attempt, planned);
+        // Planned again under the lock: an invoice may have gone out since.
+        await applyFee(savepoint, attempt, await planFee(savepoint, input, "read"));
       }
     );
     return { ...preview, members: preview.members.map((item) => ({ ...item, invoices: invoices.get(item.athleteId) })) };

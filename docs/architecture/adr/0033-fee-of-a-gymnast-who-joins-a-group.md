@@ -43,7 +43,8 @@ Added the same day. Asked whether a group's fee typed wrong can be corrected whi
 
 - Typing another amount for the group replaces the fee of who has it and was never invoiced with it, from this month on or from the
   day it was going to start. Months before keep what they had.
-- Once an invoice of hers has used it, voided or not, the new amount counts from the month after.
+- The same for who left the group or its classes this month and would be invoiced with it.
+- Once an invoice of hers has used it, voided or not, the new amount counts from the month after the last one invoiced.
 - It cannot be told a mistake from a rise. So a rise made before this month's invoice goes out counts this month.
 
 ## Consequences

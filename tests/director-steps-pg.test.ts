@@ -294,6 +294,54 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       expect([...new Set(hers)].sort()).toEqual([`${thisMonth} 4500`, `${nextMonth} 5500`]);
     });
 
+    it("corrects it too for who left the group this month, and is invoiced by it", async () => {
+      const { academy, money, groupId, ana, bea } = await groupOfThree("left with it");
+      const [lastMonth, thisMonth, nextMonth] = [-1, 0, 1].map((offset) => monthStart(academy.today, offset)) as [string, string, string];
+      const first = await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      await db.execute(sql`
+        update zaltyko.enrollment_price_assignments set starts_on = ${lastMonth} where price_plan_id = ${first.pricePlanId}::uuid
+          and enrollment_id in (select id from zaltyko.enrollments where athlete_id = ${ana}::uuid)
+      `);
+      await db.execute(sql`update zaltyko.price_plan_class_template_coverage set starts_on = ${lastMonth} where price_plan_id = ${first.pricePlanId}::uuid`);
+      const payer = await money.family([ana]);
+      await money.issue(payer, lastMonth.slice(0, 7));
+      // A rise in force since day 1, typed wrong; then she moves to a group that costs 60.
+      const wrong = await money.plan("Subida", 50000, (await academy.enrollments()).map((item) => item.classTemplateId).filter((id, index, all) => all.indexOf(id) === index), thisMonth);
+      for (const item of (await academy.enrollments()).filter((row) => row.athleteId === ana)) await money.pay(item.id, wrong, thisMonth);
+      await db.execute(sql`update zaltyko.groups set monthly_price_plan_id = ${wrong}::uuid where id = ${groupId}::uuid`);
+      const target = await academy.group("Avanzado");
+      const tuesday = await academy.classTemplate("Martes");
+      await academy.link(target, tuesday);
+      await setGroupMonthlyFee(fee(academy, target, 6000));
+      await moveToGroup({ organizationId: academy.organizationId, athleteId: ana, fromGroupId: groupId, groupId: target, actor: academy.owner, idempotencyKey: commandKey() });
+
+      const seen = await preview(fee(academy, groupId, 5000));
+      const hers = seen.members.find((item) => item.athleteId === ana)!;
+      expect(hers).toMatchObject({ change: "corrected", from: thisMonth, currentAmountCents: 50000 });
+      if (!academy.today.endsWith("-01")) {
+        expect(hers.invoices!.map((item) => [item.before.amountCents, item.after.amountCents])).toEqual([[50000, 5000], [6000, 6000]]);
+      }
+      await setGroupMonthlyFee(fee(academy, groupId, 5000));
+      if (!academy.today.endsWith("-01")) expect((await money.issue(payer, thisMonth.slice(0, 7))).invoice.totalAmountCents).toBe(5000);
+      expect(await money.quote(payer.familyId, nextMonth.slice(0, 7))).toMatchObject({ canIssue: true, totalAmountCents: 6000 });
+
+      // Invoiced with it, or a real rise later: who is not in the group is not touched or listed.
+      const rise = await preview(fee(academy, groupId, 5500));
+      expect(rise.members.map((item) => item.athleteId)).not.toContain(academy.today.endsWith("-01") ? "" : ana);
+      expect(rise.members.map((item) => item.athleteId)).toContain(bea);
+    });
+
+    it("counts from the month after the last one invoiced", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("invoiced ahead");
+      const months = [0, 1, 2].map((offset) => monthStart(academy.today, offset)) as [string, string, string];
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const payer = await money.family([ana]);
+      for (const month of months.slice(0, 2)) await money.issue(payer, month.slice(0, 7));
+      const seen = await preview(fee(academy, groupId, 5000));
+      expect(seen.members[0]).toMatchObject({ change: "changes", from: months[2], currentAmountCents: 4500 });
+      expect(seen.members[0]!.invoices!.map((item) => item.after.amountCents)).toEqual([4500, 4500, 5000]);
+    });
+
     it("if the rise was already invoiced in advance, the next one waits for the month after", async () => {
       const { academy, money, groupId, ana } = await groupOfThree("in advance");
       const [thisMonth, nextMonth, later] = [0, 1, 2].map((offset) => monthStart(academy.today, offset)) as [string, string, string];
