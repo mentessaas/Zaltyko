@@ -203,7 +203,7 @@ export function MonthFees(props: MonthFeesProps) {
               href={to({ period: other })}
               className="inline-flex min-h-11 items-center font-semibold text-club-soft underline underline-offset-4 hover:text-club-ink"
             >
-              {other < period ? "Ver" : "Adelantar"} {monthName(`${other}-01`)}
+              {other > today.slice(0, 7) ? "Adelantar" : "Ver"} {monthName(`${other}-01`)}
             </Link>
           ))}
       </nav>

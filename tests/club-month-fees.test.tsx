@@ -110,6 +110,7 @@ describe("the fees of a month", () => {
   it("chooses nobody in a month that is over", async () => {
     render(<MonthFees {...props([family("Alma"), family("Noa")], { period: "2026-11" })} />);
     expect(screen.getByText("Ese mes ya pasó. Toca a quien todavía te deba su cuota.")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /^(Ver|Adelantar)/ }).map(({ textContent }) => textContent)).toEqual(["Ver octubre", "Ver diciembre"]);
     await user.click(screen.getByRole("button", { name: "Preparar" }));
     expect(asked).toEqual([]);
     await user.click(screen.getByRole("button", { name: /Noa/ }));
