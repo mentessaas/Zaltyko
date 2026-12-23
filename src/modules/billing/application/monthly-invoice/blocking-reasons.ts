@@ -7,6 +7,7 @@
 import type { PeriodBounds } from "./inputs";
 import {
   hashedFirstMonth,
+  isInvoiced,
   monthlyQuoteHash,
   type QuoteFamily,
   type QuoteLine,
@@ -29,17 +30,6 @@ export type EnrollmentEvaluation = {
   assignedPrice: QuoteFamily["enrollments"][number]["assignedPrice"];
   quoteLine: QuoteLine | null;
 };
-
-/**
- * Whether an enrollment has a say in the month: active, or left by a gymnast
- * who still pays the month by it (class-change.ts).
- *
- * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
- * monthly-invoice-service.ts.
- */
-export function isInvoiced(enrollment: QuoteFamily["enrollments"][number]): boolean {
-  return enrollment.status === "active" || enrollment.leftOn !== undefined;
-}
 
 /**
  * Reasons that keep one enrollment out of the invoice, and its quote line when

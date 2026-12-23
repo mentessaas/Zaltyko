@@ -109,6 +109,17 @@ export type QuoteFamily = {
 };
 
 /**
+ * Whether an enrollment has a say in the month: active, or left by a gymnast
+ * who still pays the month by it (class-change.ts).
+ *
+ * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
+ * monthly-invoice-service.ts.
+ */
+export function isInvoiced(enrollment: QuoteFamily["enrollments"][number]): boolean {
+  return enrollment.status === "active" || enrollment.leftOn !== undefined;
+}
+
+/**
  * A line as it enters the quote hash (quoted or recovered from a stored
  * invoice).
  *

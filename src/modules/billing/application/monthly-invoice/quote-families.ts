@@ -5,7 +5,7 @@
  * enrollments.
  */
 import type { PeriodBounds } from "./inputs";
-import { evaluateEnrollment, isInvoiced } from "./blocking-reasons";
+import { evaluateEnrollment } from "./blocking-reasons";
 import type { QuoteFamily, QuoteLine } from "./quote-model";
 import type {
   FamilyMemberRow,
@@ -16,6 +16,7 @@ import type {
   TariffCoverageRow,
 } from "./quote-reads";
 import type { FirstMonth } from "./first-month";
+import { isInvoiced } from "./quote-model";
 
 /**
  * @internal Uso exclusivo de monthly-invoice/*; la API pública está en
