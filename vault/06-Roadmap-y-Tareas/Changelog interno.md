@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Alta del rediseño (rama `feat/phase3-setup`, sin fusionar)
+
+- Octava y última entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- `/owner/setup` en tres pasos: el club (nombre y qué se entrena), pegar la lista de gimnastas y corregirla en la percha, y los días y horas de cada grupo. Al terminar ya hay primera lista. Mientras el club no tenga clases, Hoy ofrece el paso que falta.
+- Leer texto pegado necesita la PR `mentessaas/Zaltyko#449`; guardar los maillots elegidos, la `mentessaas/Zaltyko#453` y su SQL.
+- La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
+- Detalle en `docs/producto/alta-nueva.md`.
+
 ## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
 
 - Séptima entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin cambios de funcionamiento.

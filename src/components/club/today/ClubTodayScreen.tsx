@@ -1,4 +1,5 @@
 import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
+import { missingSetupStep } from "@/modules/owner-dashboard/application/club-setup";
 import { getClubPending } from "@/modules/owner-dashboard/application/club-pending";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -16,6 +17,8 @@ export async function ClubTodayScreen({ scope, sessionId }: { scope: OwnerScope;
     scope,
     sessionIds: [...new Set([sessionId, pending?.missingListId].flatMap((id) => id ?? []))],
   });
+  // Only a club without a class to show can be half set up.
+  const setup = classes.length ? null : await missingSetupStep(scope);
   const query = new URLSearchParams({ organizationId: scope.organization.id });
   if (scope.selectedLocationId) query.set("locationId", scope.selectedLocationId);
 
@@ -38,6 +41,12 @@ export async function ClubTodayScreen({ scope, sessionId }: { scope: OwnerScope;
           requests: `/owner/requests?${query}`,
           fees: `/owner/payments?${query}`,
         }}
+        setup={
+          setup && {
+            step: setup,
+            href: `/owner/setup?${new URLSearchParams({ organizationId: scope.organization.id, paso: setup })}`,
+          }
+        }
       />
     </ClubShell>
   );

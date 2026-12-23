@@ -1,5 +1,5 @@
 import { Children, isValidElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getUser = vi.hoisted(() => vi.fn());
 const getConsentRequirement = vi.hoisted(() => vi.fn());
@@ -11,7 +11,17 @@ vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({}),
 }));
 
+const resolveOwnerScope = vi.hoisted(() => vi.fn());
+vi.mock("@/components/club/setup/SetupScreen", () => ({ SetupScreen: () => null }));
+vi.mock("@/modules/owner-dashboard/application/club-setup", () => ({
+  canSetUp: ({ member }: { member: { role: string } }) => member.role === "owner",
+}));
+vi.mock("@/modules/owner-dashboard/application/owner-scope", () => ({ resolveOwnerScope }));
+
 vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
   redirect: (path: string) => {
     throw new Error(`NEXT_REDIRECT:${path}`);
   },
@@ -56,7 +66,10 @@ vi.mock("@/modules/organizations/application/owner-signup-consent", () => ({
   getOwnerContractualConsentRequirement: getConsentRequirement,
 }));
 
+import { ClubStep } from "@/components/club/setup/SetupLazy";
+import { SetupScreen } from "@/components/club/setup/SetupScreen";
 import { OwnerSetupForm } from "@/components/owner-dashboard/OwnerSetupForm";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
 import OwnerSetupPage from "@/app/owner/setup/page";
 
 function findSetupForm(page: ReactElement) {
@@ -90,7 +103,7 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
     } as const;
     getConsentRequirement.mockResolvedValue(requirement);
 
-    const page = await OwnerSetupPage();
+    const page = await OwnerSetupPage({});
     const form = findSetupForm(page);
 
     expect(getUser).toHaveBeenCalledOnce();
@@ -104,7 +117,7 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
   it("falla cerrada si la lectura de política o consentimiento falla", async () => {
     getConsentRequirement.mockRejectedValue(new Error("store unavailable"));
 
-    const page = await OwnerSetupPage();
+    const page = await OwnerSetupPage({});
     const form = findSetupForm(page);
 
     expect(form?.props.contractualConsent).toBeNull();
@@ -116,7 +129,7 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
       error: { message: "auth unavailable" },
     });
 
-    await expect(OwnerSetupPage()).rejects.toThrow(
+    await expect(OwnerSetupPage({})).rejects.toThrow(
       "NEXT_REDIRECT:/auth/login?next=/owner/setup"
     );
     expect(getConsentRequirement).not.toHaveBeenCalled();
@@ -128,7 +141,7 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
     ]);
     resolveUserHome.mockResolvedValue({ destination: "owner_setup" });
 
-    const page = await OwnerSetupPage();
+    const page = await OwnerSetupPage({});
 
     expect(findSetupForm(page)).toBeUndefined();
     expect(dbLimit).not.toHaveBeenCalled();
@@ -143,7 +156,7 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
     });
     getConsentRequirement.mockResolvedValue(null);
 
-    const page = await OwnerSetupPage();
+    const page = await OwnerSetupPage({});
 
     expect(findSetupForm(page)).toBeDefined();
   });
@@ -151,7 +164,7 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
   it("no oculta errores genéricos de lectura canónica como ausencia", async () => {
     dbLimit.mockRejectedValue(new Error("connection reset"));
 
-    await expect(OwnerSetupPage()).rejects.toThrow("connection reset");
+    await expect(OwnerSetupPage({})).rejects.toThrow("connection reset");
     expect(getConsentRequirement).not.toHaveBeenCalled();
   });
 
@@ -161,9 +174,43 @@ describe("lectura de aceptación contractual antes del setup Owner", () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ organizationId: coachOrganizationId }]);
 
-    await expect(OwnerSetupPage()).rejects.toThrow(
+    await expect(OwnerSetupPage({})).rejects.toThrow(
       `NEXT_REDIRECT:/owner/attendance?organizationId=${coachOrganizationId}`
     );
     expect(getConsentRequirement).not.toHaveBeenCalled();
+  });
+});
+
+describe("con la interfaz nueva encendida", () => {
+  const organizationId = "a0000000-0000-4000-8000-000000000001";
+  const at = (paso: string) => OwnerSetupPage({ searchParams: Promise.resolve({ organizationId, paso }) });
+  beforeEach(() => {
+    vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "true");
+    getConsentRequirement.mockResolvedValue({ policyVersion: "v2", requiresAcceptance: true });
+    resolveOwnerScope.mockReset().mockResolvedValue({ member: { role: "owner" } });
+  });
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it("empieza por el club con el mismo requisito de aceptación", async () => {
+    const page = await OwnerSetupPage({});
+    expect(page.type).toBe(ClubStep);
+    expect(page.props).toEqual({ consent: { policyVersion: "v2", requiresAcceptance: true }, ownerUserId: "synthetic-user" });
+  });
+
+  it("abre los pasos siguientes solo a quien puede, y a nadie más", async () => {
+    const page = await at("lista");
+    expect(page.type).toBe(SetupScreen);
+    expect(resolveOwnerScope).toHaveBeenCalledWith({ userId: "synthetic-user", organizationId });
+    resolveOwnerScope.mockResolvedValue({ member: { role: "manager" } });
+    await expect(at("horario")).rejects.toThrow(`NEXT_REDIRECT:/owner?organizationId=${organizationId}`);
+    resolveOwnerScope.mockRejectedValue(new OperationalError("FORBIDDEN", "No", 403));
+    await expect(at("lista")).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("no abre esos pasos con el interruptor apagado ni con un paso inventado", async () => {
+    expect((await at("otro")).type).toBe(ClubStep);
+    vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "false");
+    expect(findSetupForm(await at("lista"))).toBeTruthy();
+    expect(resolveOwnerScope).not.toHaveBeenCalled();
   });
 });
