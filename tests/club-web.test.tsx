@@ -66,10 +66,10 @@ describe("the list to try", () => {
   it("starts with everybody in, takes who is missing and says it back", async () => {
     render(<TryList />);
     expect(screen.getByRole("status").textContent).toBe("12 vienen. Toca a quien falte");
-    await user.click(screen.getByRole("button", { name: "Noa Campos: ha venido" }));
-    await user.click(screen.getByRole("button", { name: "Irene Pons: ha venido" }));
+    await user.click(screen.getByRole("button", { name: /^Noa\s*Campos, ha venido$/ }));
+    await user.click(screen.getByRole("button", { name: /^Irene\s*Pons, ha venido$/ }));
     expect(screen.getByRole("status").textContent).toBe("10 vienen y 2 faltan");
-    await user.click(screen.getByRole("button", { name: "Irene Pons: falta" }));
+    await user.click(screen.getByRole("button", { name: /^Irene\s*Pons, falta$/ }));
     await user.click(screen.getByRole("button", { name: "Guardar lista" }));
     expect(document.activeElement?.textContent).toBe("Lista guardada. Han venido 11.");
     expect(screen.getByText("Ha faltado Noa.")).toBeTruthy();

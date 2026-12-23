@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ZaltykoLockup } from "@/components/brand/ZaltykoMark";
+import { EntryShell } from "@/components/club/entry/EntryShellLazy";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { ContentNoticeForm } from "@/components/element-library/ContentNoticeForm";
 import { db } from "@/db";
 import { isElementLibraryStorageInstalled } from "@/modules/element-library/application/element-library-service";
@@ -25,6 +27,25 @@ export const metadata: Metadata = {
  */
 export default async function ContentNoticePage() {
   if (!(await isElementLibraryStorageInstalled(db))) notFound();
+  if (isNewUiEnabled()) {
+    return (
+      <EntryShell
+        title="Avisar de un contenido"
+        description="Si algo publicado en Zaltyko no debería estar, por ejemplo porque los derechos son tuyos o de tu federación, cuéntanoslo. Una persona revisa cada aviso y te responde por correo."
+        backHref="/"
+        backLabel="Ir al inicio"
+        footer={
+          <p>
+            La ley nos pide preguntarte el motivo, la dirección exacta, tu nombre, tu correo y que lo declares de buena
+            fe. Guardamos tu nombre y tu correo hasta dos años después de cerrar el aviso.{" "}
+            <Link href="/politica-privacidad">Política de privacidad</Link>
+          </p>
+        }
+      >
+        <ContentNoticeForm />
+      </EntryShell>
+    );
+  }
   return (
     <div className="min-h-screen bg-z-canvas text-z-ink">
       <header className="mat-field-deep border-b border-white/10 text-white">

@@ -91,7 +91,6 @@ export function TryList() {
                     key={name}
                     type="button"
                     aria-pressed={!away}
-                    aria-label={`${name}: ${away ? "falta" : "ha venido"}`}
                     onClick={() => setMissing((all) => (away ? all.filter((one) => one !== name) : [...all, name]))}
                     className={cn(
                       "grid min-h-[92px] content-center justify-items-center gap-1 rounded-2xl px-1 py-2 text-[15px] font-semibold transition-transform duration-100 active:scale-95",
@@ -100,6 +99,9 @@ export function TryList() {
                   >
                     <Leotard look={LOOK} name={name} empty={away} className="w-11" />
                     <span className={cn("max-w-full truncate", away && "line-through")}>{first(name)}</span>
+                    <span className="sr-only">
+                      {name.slice(first(name).length)}, {away ? "falta" : "ha venido"}
+                    </span>
                   </button>
                 );
               })}
