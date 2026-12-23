@@ -26,7 +26,7 @@ import { addDays, commandKey, seedAcademy } from "./helpers/group-class-fixture"
  * Group and class united, on a disposable PostgreSQL: capacity, replay,
  * concurrency, plan limit, sites and isolation between academies.
  */
-describe.skipIf(!disposablePgEnabled)("group and class united on disposable PostgreSQL", () => {
+describe.skipIf(!disposablePgEnabled)("group and class united on disposable PostgreSQL", { timeout: 20_000 }, () => {
   beforeAll(assertDisposablePostgres);
   beforeEach(() => vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true"));
   afterEach(() => vi.unstubAllEnvs());

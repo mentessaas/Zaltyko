@@ -457,7 +457,16 @@ async function loadProposal(
              select 1 from zaltyko.enrollments as priced
              where priced.organization_id = athlete.organization_id
                and priced.status in ('pending', 'trial', 'active', 'paused')
-               and priced.price_plan_id is not null
+               and (
+                 priced.price_plan_id is not null
+                 -- The pointer stays empty when the fee was dated for later.
+                 or exists (
+                   select 1 from zaltyko.enrollment_price_assignments as fee
+                   where fee.organization_id = priced.organization_id
+                     and fee.enrollment_id = priced.id
+                     and (fee.ends_on is null or fee.ends_on >= current_date)
+                 )
+               )
                and (
                  priced.athlete_id = athlete.id
                  or exists (

@@ -296,6 +296,8 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
       idempotencyKey: commandKey(),
       actor: academy.owner,
     });
+    // Neither does it depend on the plan having been copied.
+    await db.execute(sql`update zaltyko.enrollments set price_plan_id = null where organization_id = ${academy.organizationId}::uuid and source = 'transfer'`);
     const before = await money.assignments(lucia);
     expect((await join(academy, groupB, lucia)).fee).toEqual({ athleteId: lucia, source: null, reason: "fee_unclear" });
     expect(await money.assignments(lucia)).toEqual(before);
@@ -400,6 +402,8 @@ describe.skipIf(!disposablePgEnabled)("fee of a gymnast who joins a group, on di
     const base = { organizationId: academy.organizationId, groupId: groupB, actor: academy.owner };
     const byAthlete = <T extends { athleteId: string }>(items: T[], id: string) => items.find((item) => item.athleteId === id);
 
+    // The sisters' fees were dated for later once, so their enrollments never got the pointer to the plan.
+    await db.execute(sql`update zaltyko.enrollments set price_plan_id = null where organization_id = ${academy.organizationId}::uuid`);
     // Without a group fee, only the one who would be left without a fee needs the director.
     const asking = await previewGroupClassEnrollments(base);
     expect(byAthlete(asking.fees, small)).toEqual({ athleteId: small, source: null, reason: "group_without_fee" });

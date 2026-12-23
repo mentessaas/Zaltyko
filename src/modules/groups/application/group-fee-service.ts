@@ -88,7 +88,7 @@ type OwnClassRow = {
   athleteId: string;
   /** Active and at the group's site. */
   counts: boolean;
-  /** The plan the enrollment points to: a transfer copies it without a dated amount. */
+  /** It points to a plan or comes from a transfer, which carries at most the plan and never the dated amount. */
   hasPlan: boolean;
 } & (
   | { assignmentId: string; pricePlanId: string; amountCents: number; currency: string; startsOn: string; endsOn: string | null }
@@ -127,7 +127,7 @@ export async function resolveJoinFees(
   const result = await tx.execute(sql`
     select enrollment.athlete_id::text as "athleteId",
            (enrollment.location_id = ${input.locationId}::uuid and enrollment.status = 'active') as counts,
-           enrollment.price_plan_id is not null as "hasPlan",
+           (enrollment.price_plan_id is not null or enrollment.source = 'transfer') as "hasPlan",
            fee.id::text as "assignmentId",
            fee.price_plan_id::text as "pricePlanId",
            fee.unit_amount_cents::float8 as "amountCents",
