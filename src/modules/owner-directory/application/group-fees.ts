@@ -53,7 +53,7 @@ export async function listGroupFees(scope: OwnerScope): Promise<GroupFees | null
         from zaltyko.class_template_groups as link
         join zaltyko.class_templates as class
           on class.organization_id = link.organization_id and class.id = link.class_template_id
-         and class.status = 'active' and (class.effective_to is null or class.effective_to >= current_date)
+         and class.status = 'active' and (class.effective_to is null or class.effective_to > current_date)
         where link.organization_id = ${org}
       )
       select academy_group.id::text as "groupId", academy_group.name, academy_group.location_id::text as "locationId",

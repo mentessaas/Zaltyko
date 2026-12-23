@@ -373,9 +373,10 @@ describe("closing a class for good", () => {
     expect(document.activeElement?.textContent).toBe("¿Cerrar la clase Base 3 para siempre?");
     expect(await loss("1 gimnasta se queda sin cuota de enero")).toContain("Alma Vidal. Todavía no está preparada.");
     expect(await loss("La cuota de enero de 1 gimnasta se queda parada")).toContain("Vera Molina. No saldrá, ni la de su familia, hasta que revises su cuota.");
-    expect(await loss("Quedan 2 listas sin pasar")).toContain("Las del 11 de enero y 12 de enero");
-    expect(await loss("Sin ninguna clase desde entonces:")).toContain("Alma Vidal.");
-    expect(await loss("Sin cuota desde febrero, hasta que entren en otra clase:")).toMatch(/: Alma Vidal\.$/);
+    expect(await loss("Quedan 2 listas sin pasar")).toContain("Las del 11 y 12 de enero.");
+    // Who is left with no class is who is left with no fee: her name once.
+    expect(await loss("Sin ninguna clase, y sin cuota desde febrero, hasta que entren en otra:")).toMatch(/: Alma Vidal\.$/);
+    expect(screen.queryByText("Sin ninguna clase desde entonces:")).toBeNull();
     // Next month cannot be prepared yet: it is only said. Eva already waited, so closing takes nothing from her.
     expect(await loss("La cuota de febrero de 1 gimnasta se queda parada")).toContain("Vera Molina.");
     expect(screen.getAllByRole("link", { name: /^Preparar/ })).toHaveLength(1);
@@ -396,6 +397,14 @@ describe("closing a class for good", () => {
     expect(await screen.findByText("Antes de cerrarla, avisa a quien prepara las cuotas del club.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Preparar/ })).toBeNull();
     expect(screen.queryByText(/[Ss]in cuota|parada|preparadas/)).toBeNull();
+  });
+
+  it("does not promise that a fee that already waited can just be prepared", async () => {
+    const [alma, noa] = CLOSING.gymnasts;
+    const both = [alma, { ...noa, invoices: invoices(["2027-01", "waits", "not_on_it"], ["2027-02", "goes_out", "goes_out"]) }];
+    answers = [[/close/, () => ({ ...CLOSING, gymnasts: both })]];
+    await open();
+    expect(await loss("2 gimnastas se quedan sin cuota de enero")).toContain("Alma Vidal y Noa Campos. Todavía no está preparada. La de Noa Campos ya estaba parada: antes hay que revisarla.");
   });
 
   it("prepares the month of the last day, even when it is not this one", async () => {

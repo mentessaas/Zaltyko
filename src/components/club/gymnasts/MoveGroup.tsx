@@ -11,7 +11,7 @@ import type { AthleteList } from "@/modules/owner-directory/application/list-ath
 
 import { ClubButton } from "../controls";
 import { monthName } from "../fees/amounts";
-import { invoiceLoss } from "../fees/outlook";
+import { alreadyWaited, invoiceLoss } from "../fees/outlook";
 import { feeText, joinNames, longDay } from "./facts";
 import { GroupPicker } from "./GroupPicker";
 
@@ -272,7 +272,9 @@ function MoveFacts({
                 {loss === "lost" ? `Se queda sin cuota de ${name}` : `Su cuota de ${name} se queda parada`}
               </b>
               {isNow
-                ? "Prepárala antes de cambiarla de grupo y no se pierde."
+                ? alreadyWaited(one)
+                  ? "Ya estaba parada: revísala antes de cambiarla de grupo."
+                  : "Prepárala antes de cambiarla de grupo y no se pierde."
                 : loss === "stuck"
                   ? "No saldrá, ni la de su familia, hasta que revises su cuota."
                   : ""}

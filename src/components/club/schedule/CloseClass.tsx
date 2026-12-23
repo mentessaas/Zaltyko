@@ -10,9 +10,9 @@ import { localDateOf, todayIn } from "@/modules/scheduling/domain/calendar";
 
 import { ClubButton } from "../controls";
 import { monthName } from "../fees/amounts";
-import { invoiceLoss } from "../fees/outlook";
+import { alreadyWaited, invoiceLoss } from "../fees/outlook";
 import { fieldClass } from "./fields";
-import { dayAndMonth, listed } from "./week";
+import { dayAndMonth, dayNumber, listed } from "./week";
 
 interface CloseClassProps {
   item: WeekClass;
@@ -186,7 +186,10 @@ function Facts({
   const { gymnasts, listsNotTaken, sessionsRemoved } = preview;
   const names = (who: typeof gymnasts) => listed(who.map(({ athleteName }) => athleteName));
   const alone = gymnasts.filter(({ leftWithoutClass }) => leftWithoutClass);
-  const days = [...new Set(listsNotTaken.map((startsAt) => localDateOf(startsAt, item.timezone)))].map(dayAndMonth);
+  const days = [...new Set(listsNotTaken.map((startsAt) => localDateOf(startsAt, item.timezone)))];
+  // "14, 16 y 18 de diciembre": the month once, when it is the same.
+  const sameMonth = new Set(days.map((day) => day.slice(0, 7))).size === 1;
+  const dates = listed(days.map((day, at) => (sameMonth && at < days.length - 1 ? dayNumber(day) : dayAndMonth(day))));
   // The money is only in the answer of who sees it.
   const months = (gymnasts.find(({ invoices }) => invoices)?.invoices ?? []).map(({ month }) => {
     const whose = (what: ReturnType<typeof invoiceLoss>) =>
@@ -196,6 +199,9 @@ function Facts({
       name: monthName(`${month}-01`),
       lost: whose("lost"),
       stuck: whose("stuck"),
+      waited: gymnasts.filter(({ invoices }) =>
+        invoices?.some((one) => one.month === month && invoiceLoss(one) === "lost" && alreadyWaited(one))
+      ),
       issued: gymnasts.some(({ invoices }) =>
         invoices?.some((one) => one.month === month && one.after.state === "issued")
       ),
@@ -204,6 +210,8 @@ function Facts({
   /** Closing takes something away that can still be prepared before. */
   const atRisk = months.filter(({ month, lost, stuck }) => month <= thisMonth && (lost.length || stuck.length));
   const later = months.filter(({ month }) => month > thisMonth);
+  /** Usually who is left with no class is who is left with no fee: said once. */
+  const oneList = later.length === 1 && names(later[0]!.lost) === names(alone);
   const stuck = ({ name, stuck: who }: (typeof months)[number]) =>
     who.length ? (
       <Loss title={`La cuota de ${name} de ${some(who.length)} se queda parada`}>
@@ -219,6 +227,9 @@ function Facts({
               title={`${some(one.lost.length)} ${one.lost.length === 1 ? "se queda" : "se quedan"} sin cuota de ${one.name}`}
             >
               {names(one.lost)}. Todavía no está preparada.
+              {one.waited.length
+                ? ` ${one.waited.length === one.lost.length ? "Ya estaba parada" : `La de ${names(one.waited)} ya estaba parada`}: antes hay que revisarla.`
+                : ""}
             </Loss>
           ) : null}
           {stuck(one)}
@@ -240,7 +251,7 @@ function Facts({
       ))}
       {days.length ? (
         <Loss title={days.length === 1 ? "Queda una lista sin pasar" : `Quedan ${days.length} listas sin pasar`}>
-          {days.length === 1 ? "La" : "Las"} del {listed(days)}. Después de cerrar la clase ya no se{" "}
+          {days.length === 1 ? "La" : "Las"} del {dates}. Después de cerrar la clase ya no se{" "}
           {days.length === 1 ? "podrá" : "podrán"} pasar.
         </Loss>
       ) : null}
@@ -250,7 +261,7 @@ function Facts({
             ? `${some(gymnasts.length)} ${gymnasts.length === 1 ? "deja" : "dejan"} de salir en su lista.`
             : "No hay ninguna gimnasta apuntada."}
         </li>
-        {alone.length ? (
+        {alone.length && !oneList ? (
           <li>
             <b className="font-semibold">Sin ninguna clase desde entonces:</b> {names(alone)}.
           </li>
@@ -258,7 +269,11 @@ function Facts({
         {later.map(({ month, name, lost }) =>
           lost.length ? (
             <li key={month}>
-              <b className="font-semibold">Sin cuota desde {name}, hasta que entren en otra clase:</b> {names(lost)}.
+              <b className="font-semibold">
+                {oneList ? `Sin ninguna clase, y sin cuota desde ${name}` : `Sin cuota desde ${name}`}, hasta que entren
+                en otra:
+              </b>{" "}
+              {names(lost)}.
             </li>
           ) : null
         )}

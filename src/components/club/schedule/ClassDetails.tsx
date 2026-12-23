@@ -112,7 +112,9 @@ export function ClassDetails(props: ClassDetailsProps) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <p className="min-w-[150px] flex-1 text-lg">
               {item.gymnasts === 0
-                ? "Todavía no hay nadie en su lista."
+                ? started
+                  ? "No hay nadie en su lista."
+                  : "Todavía no hay nadie en su lista."
                 : missesList(item, now)
                   ? `${count}. Nadie ha pasado la lista.`
                   : `${count}.`}
