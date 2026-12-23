@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { InvoiceMonth } from "@/modules/billing/domain/invoice-outlook";
+
 import type { JoinFee } from "./join-fee";
 
 /** Query of `GET` and body of `POST /groups/{groupId}/moves`; `groupId` is the new group. */
@@ -25,17 +27,22 @@ export type GroupMovePreview = {
   joins: Array<MoveClass & { startsOn: string; full: boolean }>;
   /** True when she ends in no class of the new group's site, so no invoice is made for her there. */
   leftWithoutClass: boolean;
-  /** Her fee in the classes she joins, or why there is none; null when she joins none. */
-  fee: JoinFee | null;
-  /** First month invoiced with it (YYYY-MM); null when there is none or she already pays it. This month: ADR-0034. */
-  feeFrom: string | null;
+  /**
+   * Money: these three are left out of the answer for who does not see it (a manager).
+   * Her fee in the classes she joins, or why there is none; null when she joins none.
+   */
+  fee?: JoinFee | null;
+  /** First month invoiced with it (YYYY-MM); null when there is none or she already pays it. */
+  feeFrom?: string | null;
+  /** Her family's invoices of this month and the next, before and after. Not when she cannot move. */
+  invoices?: InvoiceMonth[];
   /** False when the group or one of the classes in `joins` is full: moving would answer 409. */
   canMove: boolean;
   /** The new group has no free place. */
   groupFull: boolean;
 };
 
-export type GroupMoveResult = Omit<GroupMovePreview, "canMove" | "groupFull"> & {
+export type GroupMoveResult = Omit<GroupMovePreview, "canMove" | "groupFull" | "invoices"> & {
   membershipId: string;
   replayed: boolean;
 };

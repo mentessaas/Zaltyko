@@ -124,6 +124,8 @@ async function readLeftClasses(
       where candidate.organization_id = previous.organization_id
         and candidate.enrollment_id = previous.id
         and (candidate.ends_on is null or candidate.ends_on >= previous.ends_on)
+        -- Not one that began after she had left.
+        and (previous.ends_on is null or candidate.starts_on <= previous.ends_on)
     ) as pause on true
     cross join lateral (
       select coalesce(pause.starts_on, previous.ends_on, ${bounds.start}::date) as last_day

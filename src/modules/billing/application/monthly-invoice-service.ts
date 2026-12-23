@@ -18,6 +18,7 @@
  * - issue-locks.ts       lock order of an issuance and the family cohort it locks
  * - replay.ts            replay by idempotency key and by period
  * - issue.ts             issueMonthlyInvoice
+ * - foresee.ts           what a change would do to the invoices, without doing it
  */
 export type {
   IssueMonthlyInvoiceInput,
@@ -38,3 +39,4 @@ export {
 } from "./monthly-invoice/issued-reads";
 export { loadMonthlyFamilyMemberships } from "./monthly-invoice/issue-locks";
 export { issueMonthlyInvoice } from "./monthly-invoice/issue";
+export { foreseeInvoices, monthsAround } from "./monthly-invoice/foresee";

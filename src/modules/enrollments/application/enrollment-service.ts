@@ -629,7 +629,8 @@ export async function transitionEnrollmentInTransaction(
     if (openPause) {
       await tx
         .update(enrollmentPauses)
-        .set({ endsOn: input.effectiveOn })
+        // It can end before a pause that began later: that pause never happened.
+        .set({ endsOn: input.effectiveOn > openPause.startsOn ? input.effectiveOn : openPause.startsOn })
         .where(eq(enrollmentPauses.id, openPause.id));
     }
   }

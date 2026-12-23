@@ -10,14 +10,18 @@
  *   because the class did go on.
  * - Memberships of the groups stay. A gymnast can end in no class at all.
  * - A class closed before the month is invoiced takes its gymnasts off that
- *   invoice: the preview says who.
+ *   invoice. The preview closes it, reads the invoices and undoes it, so it
+ *   says what will happen to each one.
  * - Families are not told.
  */
+import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { foreseeInvoices, monthsAround } from "@/modules/billing/application/monthly-invoice-service";
 import { transitionEnrollmentInTransaction } from "@/modules/enrollments/application/enrollment-service";
 import { derivedKey } from "@/modules/groups/application/group-class-enrollment-service";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
@@ -50,6 +54,10 @@ type OpenEnrollment = {
   version: number;
 };
 
+/** «3 de noviembre de 2026» */
+const spokenDay = (day: string) =>
+  new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
 const refuse = (reason: ClassClosingRefusal, message: string, status = 409, details: Record<string, string> = {}) =>
   new OperationalError(status === 422 ? "INVALID_DATE_RANGE" : "INVALID_STATE_TRANSITION", message, status, {
     reason,
@@ -62,12 +70,22 @@ function assertEnabled(): void {
   }
 }
 
+type FoundClass = {
+  locationId: string;
+  name: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  today: string;
+  /** Owner and admin only: the rest are not sent what is about invoices. */
+  seesMoney: boolean;
+};
+
 /** The class, if the actor manages its site. One of another site answers as one that does not exist. */
 async function loadClass(
   tx: TransactionClient,
   input: { organizationId: string; classTemplateId: string; actor: OperationalActor },
   intent?: "write"
-): Promise<{ locationId: string; name: string; effectiveFrom: string; effectiveTo: string | null; today: string }> {
+): Promise<FoundClass> {
   const notFound = () => new OperationalError("NOT_FOUND", "Clase no encontrada", 404);
   const { rows } = await tx.execute(sql`
     select class.location_id::text as "locationId", class.name, class.effective_from::text as "effectiveFrom",
@@ -79,9 +97,9 @@ async function loadClass(
     where class.organization_id = ${input.organizationId}::uuid and class.id = ${input.classTemplateId}::uuid
       and class.status = 'active'
   `);
-  const found = rows[0] as Awaited<ReturnType<typeof loadClass>> | undefined;
+  const found = rows[0] as Omit<FoundClass, "seesMoney"> | undefined;
   if (!found) throw notFound();
-  await assertOperationalAccess(tx, {
+  const { role } = await assertOperationalAccess(tx, {
     organizationId: input.organizationId,
     locationId: found.locationId,
     actor: input.actor,
@@ -90,15 +108,17 @@ async function loadClass(
   }).catch((error: unknown) => {
     throw error instanceof OperationalError && error.code === "LOCATION_SCOPE_DENIED" ? notFound() : error;
   });
-  return found;
+  return { ...found, seesMoney: role === "owner" || role === "admin" };
 }
+
+type Planned = { preview: ClassClosingPreview; open: OpenEnrollment[] };
 
 /** Who is in the class and what closing it that day means. Refuses the days it cannot be closed on. */
 async function planClosing(
   tx: TransactionClient,
   input: Scope,
-  found: Awaited<ReturnType<typeof loadClass>>
-): Promise<{ preview: ClassClosingPreview; open: OpenEnrollment[] }> {
+  found: FoundClass
+): Promise<Planned> {
   const { lastDay } = input;
   const org = sql`${input.organizationId}::uuid`;
   const template = sql`${input.classTemplateId}::uuid`;
@@ -111,68 +131,23 @@ async function planClosing(
   }
 
   const gymnasts = await tx.execute(sql`
-    with hers as (
-      select enrollment.id, enrollment.athlete_id, enrollment.status, enrollment.starts_on, enrollment.version, fee.price_plan_id
-      from zaltyko.enrollments as enrollment
-      left join lateral (
-        select assignment.price_plan_id from zaltyko.enrollment_price_assignments as assignment
-        where assignment.organization_id = enrollment.organization_id and assignment.enrollment_id = enrollment.id
-          and assignment.starts_on <= ${day} and (assignment.ends_on is null or assignment.ends_on >= ${day})
-        order by assignment.starts_on desc limit 1
-      ) as fee on true
-      where enrollment.organization_id = ${org} and enrollment.class_template_id = ${template}
-        and enrollment.status in ('pending', 'trial', 'active', 'paused')
-    ), others as (
-      select other.athlete_id, other.class_template_id, other.status, other.id
-      from zaltyko.enrollments as other
-      where other.organization_id = ${org} and other.class_template_id <> ${template}
-        -- This site only: who manages one is not told about another.
-        and other.location_id = ${found.locationId}::uuid
-        and other.athlete_id in (select athlete_id from hers)
-        and other.status in ('pending', 'trial', 'active', 'paused')
-    )
-    select hers.id::text as "enrollmentId", hers.athlete_id::text as "athleteId", hers.status::text as status,
-           hers.starts_on::text as "startsOn", hers.version,
+    select enrollment.id::text as "enrollmentId", enrollment.athlete_id::text as "athleteId",
+           enrollment.status::text as status, enrollment.starts_on::text as "startsOn", enrollment.version,
            btrim(concat_ws(' ', person.given_name, person.family_name)) as "athleteName",
-           not exists (select 1 from others where others.athlete_id = hers.athlete_id) as "leftWithoutClass",
-           case
-             when exists (
-               select 1 from zaltyko.family_members as member
-               join zaltyko.invoices as invoice
-                 on invoice.organization_id = member.organization_id and invoice.family_id = member.family_id
-                and (invoice.location_id = ${found.locationId}::uuid or invoice.location_id is null)
-                and invoice.voided_at is null and invoice.status <> 'void'
-               join zaltyko.invoice_lines as line
-                 on line.organization_id = invoice.organization_id and line.invoice_id = invoice.id
-                and line.line_type = 'monthly_fee' and line.service_period_start = date_trunc('month', ${day})::date
-               where member.organization_id = ${org} and member.athlete_id = hers.athlete_id
-                 and member.starts_on <= ${day} and (member.ends_on is null or member.ends_on >= ${day})
-             ) then 'issued'
-             when hers.status <> 'active' or hers.price_plan_id is null then 'unaffected'
-             when not exists (
-               select 1 from others where others.athlete_id = hers.athlete_id and others.status = 'active'
-             ) then 'drops_out'
-             -- Her fee has to include one of the classes she stays in (ADR-0033).
-             when exists (
-               select 1 from others
-               join zaltyko.enrollment_price_assignments as fee
-                 on fee.organization_id = ${org} and fee.enrollment_id = others.id
-                and fee.starts_on <= ${day} and (fee.ends_on is null or fee.ends_on >= ${day})
-               join zaltyko.price_plan_class_template_coverage as covered
-                 on covered.organization_id = ${org} and covered.price_plan_id = fee.price_plan_id
-                and covered.location_id = ${found.locationId}::uuid
-                and covered.starts_on <= ${day} and (covered.ends_on is null or covered.ends_on >= ${day})
-               join others as included
-                 on included.athlete_id = others.athlete_id and included.class_template_id = covered.class_template_id
-                and included.status = 'active'
-               where others.athlete_id = hers.athlete_id and others.status = 'active'
-             ) then 'unaffected'
-             else 'waits'
-           end as invoice
-    from hers
-    join zaltyko.athletes as athlete on athlete.organization_id = ${org} and athlete.id = hers.athlete_id
+           not exists (
+             select 1 from zaltyko.enrollments as other
+             where other.organization_id = ${org} and other.athlete_id = enrollment.athlete_id
+               and other.class_template_id <> ${template}
+               and other.status in ('pending', 'trial', 'active', 'paused')
+               -- This site only: who manages one is not told about another.
+               and other.location_id = ${found.locationId}::uuid
+           ) as "leftWithoutClass"
+    from zaltyko.enrollments as enrollment
+    join zaltyko.athletes as athlete on athlete.organization_id = ${org} and athlete.id = enrollment.athlete_id
     join zaltyko.people as person on person.organization_id = ${org} and person.id = athlete.person_id
-    order by person.family_name, person.given_name, hers.id
+    where enrollment.organization_id = ${org} and enrollment.class_template_id = ${template}
+      and enrollment.status in ('pending', 'trial', 'active', 'paused')
+    order by person.family_name, person.given_name, enrollment.id
   `);
   const open = gymnasts.rows as unknown as Array<OpenEnrollment & ClassClosingPreview["gymnasts"][number]>;
   // One whose end came on its own, with nobody left to take out.
@@ -204,7 +179,7 @@ async function planClosing(
   if (sessions.lastTakenOn) {
     throw refuse(
       "lists_taken_after",
-      "Se pasó lista en esta clase después de ese día. Elige un último día posterior.",
+      `El ${spokenDay(sessions.lastTakenOn)} se pasó lista en esta clase. Elige ese día o uno posterior.`,
       409,
       { lastTakenOn: sessions.lastTakenOn }
     );
@@ -214,13 +189,7 @@ async function planClosing(
       classTemplateId: input.classTemplateId.toLowerCase(),
       className: found.name,
       lastDay,
-      month: lastDay.slice(0, 7),
-      gymnasts: open.map(({ athleteId, athleteName, leftWithoutClass, invoice }) => ({
-        athleteId,
-        athleteName,
-        leftWithoutClass,
-        invoice,
-      })),
+      gymnasts: open.map(({ athleteId, athleteName, leftWithoutClass }) => ({ athleteId, athleteName, leftWithoutClass })),
       sessionsRemoved: sessions.removed,
       listsNotTaken: sessions.notTaken.map((instant) => new Date(instant).toISOString()),
     },
@@ -228,11 +197,33 @@ async function planClosing(
   };
 }
 
-/** What closing the class that day would do. Writes nothing. */
+/** What closing the class that day would do. It leaves nothing written. */
 export async function previewClassClosing(command: z.input<typeof previewSchema>): Promise<ClassClosingPreview> {
   assertEnabled();
   const input = previewSchema.parse(command);
-  return db.transaction(async (tx) => (await planClosing(tx, input, await loadClass(tx, input))).preview);
+  return db.transaction(async (tx) => {
+    // The academy first, as every command: the invoices are read with the class closed and then undone.
+    const attempt = { ...input, idempotencyKey: randomUUID() };
+    await lockCommand(tx, input.organizationId, attempt.idempotencyKey);
+    const found = await loadClass(tx, input);
+    const planned = await planClosing(tx, input, found);
+    if (!found.seesMoney) return planned.preview;
+    const invoices = await foreseeInvoices(
+      tx,
+      {
+        organizationId: input.organizationId,
+        locationId: found.locationId,
+        actor: input.actor,
+        months: monthsAround(found.today, input.lastDay),
+        athleteIds: planned.preview.gymnasts.map((item) => item.athleteId),
+      },
+      (savepoint) => applyClosing(savepoint, attempt, planned)
+    );
+    return {
+      ...planned.preview,
+      gymnasts: planned.preview.gymnasts.map((item) => ({ ...item, invoices: invoices.get(item.athleteId) })),
+    };
+  });
 }
 
 /** Names stay in the operational tables: a receipt keeps ids, and they are read again on a replay. */
@@ -252,12 +243,52 @@ async function restoreNames(
   return gymnasts.map((item) => ({ ...item, athleteName: names.get(item.athleteId) ?? "" }));
 }
 
+async function applyClosing(
+  tx: TransactionClient,
+  input: z.infer<typeof commandSchema>,
+  { open }: Planned
+): Promise<void> {
+  const { organizationId, lastDay, idempotencyKey, actor } = input;
+  const classTemplateId = input.classTemplateId.toLowerCase();
+  const org = sql`${organizationId}::uuid`;
+  for (const enrollment of open) {
+    const neverStarted = enrollment.startsOn > lastDay;
+    await transitionEnrollmentInTransaction(
+      tx,
+      {
+        organizationId,
+        enrollmentId: enrollment.enrollmentId,
+        expectedVersion: enrollment.version,
+        // Who only asked for a place, or was going to start later, never attended.
+        toStatus: enrollment.status === "pending" || neverStarted ? "cancelled" : "completed",
+        effectiveOn: neverStarted ? enrollment.startsOn : lastDay,
+        reasonCode: "class_closed",
+        idempotencyKey: derivedKey("class-closed", idempotencyKey, enrollment.enrollmentId),
+        actor,
+      },
+      { beforeItStarts: true }
+    );
+  }
+  await tx.execute(sql`
+    update zaltyko.sessions as session
+    set status = 'cancelled', cancellation_reason = ${SLOT_CHANGED}, updated_at = clock_timestamp()
+    from zaltyko.locations as location
+    where session.organization_id = ${org} and session.class_template_id = ${classTemplateId}::uuid
+      and session.status = 'scheduled'
+      and location.organization_id = session.organization_id and location.id = session.location_id
+      and (session.starts_at at time zone location.timezone)::date > ${lastDay}::date
+  `);
+  await tx.execute(sql`
+    update zaltyko.class_templates set effective_to = ${lastDay}::date, updated_at = clock_timestamp()
+    where organization_id = ${org} and id = ${classTemplateId}::uuid
+  `);
+}
+
 export async function closeClass(command: z.input<typeof commandSchema>): Promise<ClassClosingResult> {
   assertEnabled();
   const input = commandSchema.parse(command);
   const { organizationId, lastDay, idempotencyKey, actor } = input;
   const classTemplateId = input.classTemplateId.toLowerCase();
-  const org = sql`${organizationId}::uuid`;
 
   return db.transaction(async (tx) => {
     await lockCommand(tx, organizationId, idempotencyKey);
@@ -274,39 +305,9 @@ export async function closeClass(command: z.input<typeof commandSchema>): Promis
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`${organizationId}:sessions:${classTemplateId}`}, 0))`
     );
-    const { preview, open } = await planClosing(tx, input, found);
-
-    for (const enrollment of open) {
-      const neverStarted = enrollment.startsOn > lastDay;
-      await transitionEnrollmentInTransaction(
-        tx,
-        {
-          organizationId,
-          enrollmentId: enrollment.enrollmentId,
-          expectedVersion: enrollment.version,
-          // Who only asked for a place, or was going to start later, never attended.
-          toStatus: enrollment.status === "pending" || neverStarted ? "cancelled" : "completed",
-          effectiveOn: neverStarted ? enrollment.startsOn : lastDay,
-          reasonCode: "class_closed",
-          idempotencyKey: derivedKey("class-closed", idempotencyKey, enrollment.enrollmentId),
-          actor,
-        },
-        { beforeItStarts: true }
-      );
-    }
-    await tx.execute(sql`
-      update zaltyko.sessions as session
-      set status = 'cancelled', cancellation_reason = ${SLOT_CHANGED}, updated_at = clock_timestamp()
-      from zaltyko.locations as location
-      where session.organization_id = ${org} and session.class_template_id = ${classTemplateId}::uuid
-        and session.status = 'scheduled'
-        and location.organization_id = session.organization_id and location.id = session.location_id
-        and (session.starts_at at time zone location.timezone)::date > ${lastDay}::date
-    `);
-    await tx.execute(sql`
-      update zaltyko.class_templates set effective_to = ${lastDay}::date, updated_at = clock_timestamp()
-      where organization_id = ${org} and id = ${classTemplateId}::uuid
-    `);
+    const planned = await planClosing(tx, input, found);
+    const { preview, open } = planned;
+    await applyClosing(tx, input, planned);
 
     const { className: _name, gymnasts, ...rest } = preview;
     await appendOutboxEvent(tx, {

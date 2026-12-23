@@ -7,16 +7,23 @@
  *   in the class if it is later.
  * - Who pays the group's fee keeps it this month and pays the new one from day
  *   1 of the next. If hers is already set to start later, from the month after.
- * - Who pays anything else, or it cannot be told what, keeps hers.
+ * - Who pays anything else, or it cannot be told what, keeps hers. If it is
+ *   one clear fee, her classes of this group take it too, as if she joined now
+ *   (ADR-0033): without it her family's invoice could never go out.
+ * - The preview sets it, reads the invoices and undoes it, so it says what
+ *   will happen to each one.
  *
  * The plan the group had stays active: archiving it would stop the invoices of
  * whoever still has it.
  */
+import { randomUUID } from "node:crypto";
+
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { foreseeInvoices, monthsAround } from "@/modules/billing/application/monthly-invoice-service";
 import { createMonthlyPricePlan } from "@/modules/billing/application/monthly-price-plan-service";
 import { assignPricesInBulk } from "@/modules/enrollments/application/enrollment-price-service";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
@@ -80,7 +87,7 @@ type MemberRow = {
     /** Day before which every fee of this enrollment has ended. */
     freeFrom: string | null;
     /** The fee with no end, and what she pays today. */
-    open: { pricePlanId: string; amountCents: number; startsOn: string } | null;
+    open: { pricePlanId: string; amountCents: number; currency: string; startsOn: string } | null;
     todayAmountCents: number | null;
     /** A fee in force or to come that has an end and nothing after it. */
     ending: boolean;
@@ -94,7 +101,9 @@ type Planned = {
   coverageFrom: string;
   /** The group's plan when it already has this amount and covers every class. */
   samePlanId: string | null;
-  prices: Array<{ enrollmentId: string; startsOn: string }>;
+  /** `own`: the fee she already pays, instead of the group's new one. */
+  prices: Array<{ enrollmentId: string; startsOn: string; own?: { pricePlanId: string; amountCents: number; currency: string } }>;
+  today: string;
 };
 
 async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "write"): Promise<Planned> {
@@ -118,11 +127,12 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
       where location.organization_id = ${org} and location.id = ${group.locationId}::uuid
     `)
   ).rows[0] as { today: string; currency: string };
-  const thisMonth = monthStart(site.today);
+  const { today } = site;
+  const thisMonth = monthStart(today);
 
   const classes = (
     await loadGroupClasses(tx, { organizationId, groupId, locationId: group.locationId, linkedOnly: true })
-  ).filter((item) => item.effectiveTo === null || item.effectiveTo >= site.today);
+  ).filter((item) => item.effectiveTo === null || item.effectiveTo > today);
   if (classes.length === 0) {
     throw refuse("group_without_classes", "Este grupo todavía no tiene clases. Pon primero sus días y horas.", 422);
   }
@@ -147,7 +157,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
                  ),
                  'open', (
                    select jsonb_build_object('pricePlanId', fee.price_plan_id, 'amountCents', fee.unit_amount_cents,
-                            'startsOn', fee.starts_on)
+                            'currency', fee.currency, 'startsOn', fee.starts_on)
                    from zaltyko.enrollment_price_assignments as fee
                    where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is null
                    limit 1
@@ -155,13 +165,13 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
                  'todayAmountCents', (
                    select fee.unit_amount_cents from zaltyko.enrollment_price_assignments as fee
                    where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id
-                     and fee.starts_on <= ${site.today}::date and (fee.ends_on is null or fee.ends_on >= ${site.today}::date)
+                     and fee.starts_on <= ${today}::date and (fee.ends_on is null or fee.ends_on >= ${today}::date)
                    limit 1
                  ),
                  'ending', exists (
                    select 1 from zaltyko.enrollment_price_assignments as fee
                    where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id
-                     and fee.ends_on >= ${site.today}::date
+                     and fee.ends_on >= ${today}::date
                  ) and not exists (
                    select 1 from zaltyko.enrollment_price_assignments as fee
                    where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id and fee.ends_on is null
@@ -170,7 +180,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
                from zaltyko.enrollments as enrollment
                where enrollment.organization_id = ${org} and enrollment.athlete_id = member.athlete_id
                  and enrollment.status in ('pending', 'trial', 'active', 'paused')
-                 and (enrollment.ends_on is null or enrollment.ends_on >= ${site.today}::date)
+                 and (enrollment.ends_on is null or enrollment.ends_on >= ${today}::date)
              ), '[]'::jsonb) as enrollments
       from zaltyko.group_memberships as member
       join zaltyko.athletes as athlete
@@ -183,9 +193,11 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
 
   const prices: Planned["prices"] = [];
   const planMember = ({ athleteId, athleteName, enrollments }: MemberRow): MonthlyFeeMember => {
-    const her = { athleteId, athleteName };
     const inGroup = enrollments.filter((item) => item.inGroup);
     const paid = enrollments.filter((item) => item.open !== null || item.ending || item.hasPlan);
+    const unpaid = inGroup.filter((item) => !paid.includes(item));
+    const elsewhere = enrollments.filter((item) => item.counts && !item.inGroup && !paid.includes(item)).length;
+    const her = { athleteId, athleteName, classesWithoutFee: elsewhere };
     if (paid.length === 0) {
       if (inGroup.length === 0) return { ...her, change: "none", reason: "not_in_classes", currentAmountCents: null };
       const starts = inGroup.map((item) => ({
@@ -195,30 +207,56 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
       prices.push(...starts);
       return { ...her, change: "starts", from: starts.map((item) => item.startsOn).sort()[0]! };
     }
-    const amounts = new Set(paid.map((item) => item.todayAmountCents ?? item.open?.amountCents ?? null));
+    // What she pays at another site is not told here.
+    const amounts = new Set(paid.map((item) => (item.counts ? (item.todayAmountCents ?? item.open?.amountCents ?? null) : null)));
     const currentAmountCents = amounts.size === 1 ? [...amounts][0]! : null;
-    const paysTheGroups =
-      current !== null &&
+    const [own] = paid.map((item) => item.open);
+    const oneClearFee =
+      own &&
       paid.every(
         ({ counts, open }) =>
-          counts && open?.pricePlanId === current.pricePlanId && open.amountCents === current.amountCents
+          counts &&
+          open?.pricePlanId === own.pricePlanId &&
+          open.amountCents === own.amountCents &&
+          open.currency === own.currency
       );
-    if (!paysTheGroups) return { ...her, change: "none", reason: "other_fee", currentAmountCents };
-    const unpaid = inGroup.filter((item) => !paid.includes(item));
-    if (current.amountCents === amountCents && current.ready) {
-      // The same fee: the classes of the group that still had none take it too.
-      for (const item of unpaid) {
-        prices.push({ enrollmentId: item.enrollmentId, startsOn: latest(thisMonth, item.startsOn, item.freeFrom) });
-      }
-      return { ...her, change: "none", reason: "same_fee", currentAmountCents };
+    const paysTheGroups =
+      oneClearFee && current !== null && own.pricePlanId === current.pricePlanId && own.amountCents === current.amountCents;
+    if (paysTheGroups && inGroup.length === 0) {
+      // The new plan is for the group's classes: hers would be left out of it.
+      return { ...her, change: "none", reason: "not_in_classes", currentAmountCents };
     }
-    const from = latest(monthStart(site.today, 1), ...paid.map((item) => monthStart(item.open!.startsOn, 1)));
+    if (!paysTheGroups || (current.amountCents === amountCents && current.ready)) {
+      if (oneClearFee) {
+        for (const item of unpaid) {
+          prices.push({
+            enrollmentId: item.enrollmentId,
+            startsOn: latest(thisMonth, item.startsOn, item.freeFrom, own.startsOn),
+            own: { pricePlanId: own.pricePlanId, amountCents: own.amountCents, currency: own.currency },
+          });
+        }
+      }
+      return {
+        ...her,
+        classesWithoutFee: elsewhere + (oneClearFee ? 0 : unpaid.length),
+        change: "none",
+        reason: paysTheGroups ? "same_fee" : "other_fee",
+        currentAmountCents,
+      };
+    }
+    const from = latest(monthStart(today, 1), ...paid.map((item) => monthStart(item.open!.startsOn, 1)));
     for (const item of [...paid, ...unpaid]) {
       prices.push({ enrollmentId: item.enrollmentId, startsOn: latest(from, item.startsOn) });
     }
-    return current.amountCents === amountCents
-      ? { ...her, change: "none", reason: "same_fee", currentAmountCents }
-      : { ...her, change: "changes", from, currentAmountCents: currentAmountCents ?? current.amountCents };
+    if (current.amountCents === amountCents) return { ...her, change: "none", reason: "same_fee", currentAmountCents };
+    const set = paid.map((item) => item.open!.startsOn).sort().at(-1)!;
+    return {
+      ...her,
+      change: "changes",
+      from,
+      currentAmountCents: currentAmountCents ?? current.amountCents,
+      alreadySet: set > today ? { from: set, amountCents: own.amountCents } : null,
+    };
   };
 
   return {
@@ -235,6 +273,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
     samePlanId:
       current?.ready && current.amountCents === amountCents && current.currency === site.currency ? current.pricePlanId : null,
     prices,
+    today,
   };
 }
 
@@ -242,7 +281,68 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
 export async function previewGroupMonthlyFee(command: z.input<typeof previewSchema>): Promise<MonthlyFeePreview> {
   assertEnabled();
   const input = previewSchema.parse(command);
-  return db.transaction(async (tx) => (await planFee(tx, input, "read")).preview);
+  return db.transaction(async (tx) => {
+    // The academy first, as every command: the invoices are read with the fee set and then undone.
+    const attempt = { ...input, idempotencyKey: randomUUID() };
+    await lockCommand(tx, input.organizationId, attempt.idempotencyKey);
+    const planned = await planFee(tx, input, "read");
+    const { preview } = planned;
+    const latestChange = preview.members.flatMap((item) => (item.change === "changes" ? [item.from.slice(0, 7)] : [])).sort().at(-1);
+    const invoices = await foreseeInvoices(
+      tx,
+      {
+        organizationId: input.organizationId,
+        locationId: planned.locationId,
+        actor: input.actor,
+        months: [...new Set([...monthsAround(planned.today), ...(latestChange ? [latestChange] : [])])],
+        athleteIds: preview.members.map((item) => item.athleteId),
+      },
+      (savepoint) => applyFee(savepoint, attempt, planned)
+    );
+    return { ...preview, members: preview.members.map((item) => ({ ...item, invoices: invoices.get(item.athleteId) })) };
+  });
+}
+
+/** Makes the plan if it is a new amount, chooses it for the group and gives each price. Answers the group's plan. */
+async function applyFee(tx: TransactionClient, input: z.infer<typeof commandSchema>, planned: Planned): Promise<string> {
+  const { organizationId, groupId, amountCents, idempotencyKey, actor } = input;
+  const { preview, locationId } = planned;
+  let pricePlanId = planned.samePlanId;
+  if (!pricePlanId) {
+    const { rows } = await tx.execute(sql`
+      select name from zaltyko.groups where organization_id = ${organizationId}::uuid and id = ${groupId}::uuid
+    `);
+    const { pricePlan } = await createMonthlyPricePlan(
+      {
+        organizationId,
+        locationId,
+        name: String(rows[0]!.name).slice(0, 100),
+        amountCents,
+        currency: preview.currency,
+        coverage: { classTemplateIds: planned.classTemplateIds, startsOn: planned.coverageFrom, endsOn: null },
+        idempotencyKey: derivedKey("group-monthly-plan", idempotencyKey),
+        actor,
+      },
+      tx
+    );
+    pricePlanId = pricePlan.id;
+    await setGroupFee(
+      { organizationId, groupId, pricePlanId, idempotencyKey: derivedKey("group-monthly-choice", idempotencyKey), actor },
+      tx
+    );
+  }
+  await assignPricesInBulk(tx, {
+    organizationId,
+    actor,
+    prices: planned.prices.map(({ enrollmentId, startsOn, own }) => ({
+      enrollmentId,
+      startsOn,
+      locationId,
+      ...(own ?? { pricePlanId: pricePlanId!, amountCents, currency: preview.currency }),
+      idempotencyKey: derivedKey("group-monthly-fee", idempotencyKey, enrollmentId),
+    })),
+  });
+  return pricePlanId;
 }
 
 export async function setGroupMonthlyFee(command: z.input<typeof commandSchema>): Promise<MonthlyFeeResult> {
@@ -270,42 +370,7 @@ export async function setGroupMonthlyFee(command: z.input<typeof commandSchema>)
 
     const planned = await planFee(tx, input, "write");
     const { preview, locationId } = planned;
-    let pricePlanId = planned.samePlanId;
-    if (!pricePlanId) {
-      const { rows } = await tx.execute(sql`
-        select name from zaltyko.groups where organization_id = ${organizationId}::uuid and id = ${groupId}::uuid
-      `);
-      const { pricePlan } = await createMonthlyPricePlan(
-        {
-          organizationId,
-          locationId,
-          name: String(rows[0]!.name).slice(0, 100),
-          amountCents,
-          currency: preview.currency,
-          coverage: { classTemplateIds: planned.classTemplateIds, startsOn: planned.coverageFrom, endsOn: null },
-          idempotencyKey: derivedKey("group-monthly-plan", idempotencyKey),
-          actor,
-        },
-        tx
-      );
-      pricePlanId = pricePlan.id;
-      await setGroupFee(
-        { organizationId, groupId, pricePlanId, idempotencyKey: derivedKey("group-monthly-choice", idempotencyKey), actor },
-        tx
-      );
-    }
-    await assignPricesInBulk(tx, {
-      organizationId,
-      actor,
-      prices: planned.prices.map((item) => ({
-        ...item,
-        locationId,
-        pricePlanId: pricePlanId!,
-        amountCents,
-        currency: preview.currency,
-        idempotencyKey: derivedKey("group-monthly-fee", idempotencyKey, item.enrollmentId),
-      })),
-    });
+    const pricePlanId = await applyFee(tx, input, planned);
 
     const members = preview.members.map(({ athleteName: _athleteName, ...item }) => item);
     await appendOutboxEvent(tx, {

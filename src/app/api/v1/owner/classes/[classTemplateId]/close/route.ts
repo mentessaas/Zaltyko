@@ -32,7 +32,7 @@ async function withActor(
   }
 }
 
-// @auth-flexible route-guard-reason: requires a session; resolveManagementActor admits only owner/admin/manager and applies the rate limit; the service rechecks the role and the site of the class inside its transaction. It writes nothing.
+// @auth-flexible route-guard-reason: requires a session; resolveManagementActor admits only owner/admin/manager and applies the rate limit; the service rechecks the role and the site of the class inside its transaction. The change it tries is always rolled back.
 export async function GET(request: Request, context: Context) {
   const user = await getCurrentUser(request);
   if (!user) return unauthenticated();

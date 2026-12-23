@@ -70,44 +70,53 @@ the same origin and an `Idempotency-Key`.
 show the amount before saving. Importing a list gives the same fee and answers `fees` too (`importacion-excel.md`). A coach
 reaches none of these routes.
 
-The group's plan needs a column that is **not applied anywhere**
-(`docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql`). Until then `GET /fee` answers
-`available: false`, choosing one answers 503 and joining works without it.
+The group's plan needs a column that is **not applied in production**, only in staging
+(`docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql`). Without it `GET /fee` answers
+`available: false`, choosing one answers 503 and joining works all the same.
 
 ## Three things in one step
 
-What the director could already do by hand in several steps, in one and in one transaction. Each has a `GET` that says what will
-happen and writes nothing. Request and response types: `group-monthly-fee.ts` and `group-move.ts` in `src/modules/groups/domain`,
-and `class-closing.ts` in `src/modules/scheduling/domain`.
+What the director could already do by hand in several steps, in one and in one transaction. Request and response types:
+`group-monthly-fee.ts` and `group-move.ts` in `src/modules/groups/domain`, `class-closing.ts` in `src/modules/scheduling/domain`.
 
-**The fee of a group, by amount.** Makes a plan with the group's name over its classes, chooses it for the group and gives it to
-who is active in it today:
+**The preview.** Each has a `GET` that leaves nothing written. It makes the change, asks the application for the invoices of this
+month and the next, and undoes it (`monthly-invoice/foresee.ts`), so it cannot say something else than what then happens. For each
+gymnast, `invoices` says before and after:
+
+| `state` | Her family's invoice of that month at the site |
+|---|---|
+| `goes_out` | It can be issued, with her on it for `amountCents` |
+| `waits` | It cannot be issued until somebody looks at it, for her or for a sister |
+| `not_on_it` | Nothing is charged for her |
+| `issued` | Already out: nothing changes it |
+
+Money is for owner and administrator. A manager can move a gymnast and close a class, and her answers come without `fee`, `feeFrom`
+or `invoices`.
+
+**The fee of a group, by amount.** Owner and administrator. Makes a plan with the group's name over its classes, chooses it for the
+group and gives it to who is active in it today:
 
 | She pays | Her fee |
 |---|---|
 | Nothing | The amount, from day 1 of this month or from her first day in the class, whichever is later |
-| The group's fee, and nothing else | The new amount from day 1 of next month, in every class where she has it. If hers starts next month, from the month after |
-| Another fee, one in a paused class or at another site | Hers stays (`other_fee`) |
-| Nothing, and she is in none of the classes | None yet (`not_in_classes`) |
+| The group's fee | The new amount from day 1 of next month, in every class where she has it. If an earlier change starts next month (`alreadySet`), from the month after |
+| Another fee | Hers stays (`other_fee`). If it is one clear fee, her classes of this group take it too, as if she joined now (ADR-0033) |
+| Whatever, and she is in none of the classes | Nothing changes (`not_in_classes`) |
 
 A group without classes answers 422, `group_without_classes`. The same amount again makes no new plan, unless the group has a class
-the plan does not cover. The plan it had stays active: archiving it stops the invoices of whoever still has it.
+the plan does not cover: then the new one covers them all, and who paid goes on paying the same. `classesWithoutFee` are her other
+classes with no fee, which hold back the invoice. The plan the group had stays active: archiving it stops the invoices of whoever
+still has it.
 
 **Move to another group.** She leaves the old group and its classes today and joins the new one, so she takes its fee (ADR-0033) and
 this month goes out with her usual one (ADR-0034). If a class or the group is full nobody moves. She stays in a class of the old
-group that the new one, or another group of hers, has too. Only who is active moves, between groups of one site
-(`different_site`).
+group that the new one, or another group of hers, has too. Only who is active and has started moves, between groups of one site
+(`not_started`, `different_site`).
 
 **Close a class.** It ends on `lastDay`, its enrollments end that day and its later sessions disappear from the timetable, with the
 mark of a change of hour and not as cancelled classes. Who had not started, or had only asked for a place, is cancelled. Groups do
-not change. For each gymnast the preview says whether she is left with no class and what happens to that month's invoice:
-
-| `invoice` | Meaning |
-|---|---|
-| `issued` | Already out: nothing changes |
-| `drops_out` | Not out yet: she comes off it. If she joins another class within a week, it goes out with her usual fee (ADR-0034) |
-| `waits` | She is in other classes her fee does not include: it stops until she has another fee |
-| `unaffected` | She stays on it with her other classes, or was not paying here |
+not change, and nobody can join the class any more, not even that day. A gymnast who joins another class within a week goes out this
+month with her usual fee (ADR-0034).
 
 Refused with a day to come (`last_day_in_future`), before the class started, if it already ended, or if attendance was taken after
 that day (`lists_taken_after`). `listsNotTaken` are the lists of its last week that nobody took: once closed they cannot be.

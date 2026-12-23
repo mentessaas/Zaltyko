@@ -643,7 +643,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         const enrollment = await family.money.enroll(family.lucia, await family.academy.classTemplate("Gratis"), { from: "2026-10-20" });
         await close({ ...family, enrollment }, "2026-11-10");
       }],
-      ["the class she left closed inside the month", "CLASS_PERIOD_INCOMPLETE", async (family) => {
+      ["the club closed the class she left inside the month", "usual", async (family) => {
         await close(family, "2026-11-10");
         await db.execute(sql`update zaltyko.class_templates set effective_to = '2026-11-10' where id = ${family.monday}::uuid`);
       }],

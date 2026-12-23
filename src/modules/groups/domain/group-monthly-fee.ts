@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { InvoiceMonth } from "@/modules/billing/domain/invoice-outlook";
+
 /** Up to 100,000.00 a month: a typo is caught before it reaches a family. */
 export const MAX_MONTHLY_FEE_CENTS = 10_000_000;
 
@@ -17,11 +19,18 @@ export type MonthlyFeeRequest = z.infer<typeof monthlyFeeRequestSchema>;
 export type MonthlyFeeMember = {
   athleteId: string;
   athleteName: string;
+  /** Her active classes at the site that stay without a fee: they are not of this group, and they hold back the invoice. */
+  classesWithoutFee: number;
+  /** Her family's invoices before and after, from this month on. Only in the preview. */
+  invoices?: InvoiceMonth[];
 } & (
   /** She pays nothing yet: the amount, from day 1 of this month or her first day in the class. */
   | { change: "starts"; from: string }
-  /** She pays the group's fee: the new amount from day 1 of a later month. Until then, `currentAmountCents`. */
-  | { change: "changes"; from: string; currentAmountCents: number }
+  /**
+   * She pays the group's fee: the new amount from day 1 of a later month. Until then, `currentAmountCents`; or
+   * `alreadySet`, when an earlier change that has not started yet comes first.
+   */
+  | { change: "changes"; from: string; currentAmountCents: number; alreadySet: { from: string; amountCents: number } | null }
   /** Nothing changes for her. */
   | { change: "none"; reason: MonthlyFeeUnchanged; currentAmountCents: number | null }
 );
@@ -29,9 +38,9 @@ export type MonthlyFeeMember = {
 export type MonthlyFeeUnchanged =
   /** She already pays this very fee. */
   | "same_fee"
-  /** She pays another fee, or it cannot be told which: hers stays. */
+  /** She pays another fee, or it cannot be told which: hers stays. If it is clear, the classes of this group take it too (ADR-0033). */
   | "other_fee"
-  /** She is in the group but in none of its classes, so there is nothing to charge for yet. */
+  /** She is in the group but in none of its classes: nothing to charge for yet, and a fee she has stays. */
   | "not_in_classes";
 
 export type MonthlyFeePreview = {
@@ -43,7 +52,7 @@ export type MonthlyFeePreview = {
   members: MonthlyFeeMember[];
 };
 
-/** The same, once done. `replayed`: the answer of an earlier identical request. */
+/** The same, once done, without `invoices`. `replayed`: the answer of an earlier identical request. */
 export type MonthlyFeeResult = MonthlyFeePreview & { pricePlanId: string; replayed: boolean };
 
 /**

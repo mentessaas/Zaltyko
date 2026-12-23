@@ -6,7 +6,7 @@ import { handleGroupClassRead, handleGroupClassWrite, invalid } from "../group-c
 
 type Context = { params: Promise<{ groupId: string }> };
 
-// @auth-flexible route-guard-reason: handleGroupClassRead requires a session, resolves the active owner/admin/manager scope and applies the rate limit; the service allows only owner/admin and rechecks the group's site inside its transaction. It writes nothing.
+// @auth-flexible route-guard-reason: handleGroupClassRead requires a session, resolves the active owner/admin/manager scope and applies the rate limit; the service allows only owner/admin and rechecks the group's site inside its transaction. The change it tries is always rolled back.
 export async function GET(request: Request, context: Context) {
   return handleGroupClassRead(request, context, async (scope) => {
     const query = monthlyFeePreviewSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));

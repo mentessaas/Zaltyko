@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { InvoiceMonth } from "@/modules/billing/domain/invoice-outlook";
+
 /** Query of `GET` and body of `POST /classes/{classTemplateId}/close`. */
 export const classClosingSchema = z.object({ organizationId: z.guid(), lastDay: z.string().date() }).strict();
 export type ClassClosingRequest = z.infer<typeof classClosingSchema>;
@@ -10,23 +12,16 @@ export type ClassClosingGymnast = {
   /** This was her only class at this site: she is in none here from then on. */
   leftWithoutClass: boolean;
   /**
-   * Her family's invoice of the month of `lastDay`, at this site.
-   * - `issued`: already out, nothing changes.
-   * - `drops_out`: not out yet, and closing takes her off it unless she joins
-   *   another class.
-   * - `waits`: not out yet. She is in other classes that her fee does not
-   *   include, so it stops until she has another fee.
-   * - `unaffected`: not out yet, and she stays on it or was not paying here.
+   * Her family's invoices at this site, before and after: the month of `lastDay`, this one and the next. Left out of
+   * the answer for who does not see money (a manager), and once closed.
    */
-  invoice: "issued" | "drops_out" | "waits" | "unaffected";
+  invoices?: InvoiceMonth[];
 };
 
 export type ClassClosingPreview = {
   classTemplateId: string;
   className: string;
   lastDay: string;
-  /** Month of `lastDay` (YYYY-MM), the one `invoice` is about. */
-  month: string;
   gymnasts: ClassClosingGymnast[];
   /** Sessions after `lastDay` that disappear from the timetable. */
   sessionsRemoved: number;

@@ -75,7 +75,7 @@ type Coverage = Awaited<ReturnType<typeof loadPricePlanCoverage>>;
 /** Classes the plan does not cover in the first month they would be invoiced, for who joins on `from`. */
 function uncoveredClasses(coverage: Coverage, classes: readonly GroupClassDates[], from: string): string[] {
   return classes
-    .filter((item) => item.effectiveTo === null || item.effectiveTo >= from)
+    .filter((item) => item.effectiveTo === null || item.effectiveTo > from)
     .filter((item) => {
       const month = firstInvoicedMonth(item.effectiveFrom > from ? item.effectiveFrom : from);
       return !coverage.some((row) => row.classTemplateId === item.classTemplateId && coversPeriod(row, month));

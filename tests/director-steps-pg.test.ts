@@ -7,7 +7,7 @@ import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { db } from "@/db";
-import { addGroupMembershipWithClasses } from "@/modules/groups/application/group-class-enrollment-service";
+import { addGroupMembershipWithClasses, previewGroupClassEnrollments } from "@/modules/groups/application/group-class-enrollment-service";
 import { previewGroupMonthlyFee, setGroupMonthlyFee } from "@/modules/groups/application/group-monthly-fee-service";
 import { moveToGroup, previewGroupMove } from "@/modules/groups/application/group-move-service";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-class-enrollment";
@@ -132,14 +132,18 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         currency: "EUR",
         currentAmountCents: null,
         members: [
-          { athleteId: ana, athleteName: "Ana Prueba", change: "starts", from: thisMonth },
-          { athleteId: bea, athleteName: "Bea Prueba", change: "starts", from: academy.today },
-          { athleteId: eva, athleteName: "Eva Prueba", change: "none", reason: "other_fee", currentAmountCents: 2000 },
+          { athleteId: ana, athleteName: "Ana Prueba", classesWithoutFee: 0, change: "starts", from: thisMonth, invoices: expect.any(Array) },
+          { athleteId: bea, athleteName: "Bea Prueba", classesWithoutFee: 0, change: "starts", from: academy.today, invoices: expect.any(Array) },
+          { athleteId: eva, athleteName: "Eva Prueba", classesWithoutFee: 0, change: "none", reason: "other_fee", currentAmountCents: 2000, invoices: expect.any(Array) },
         ],
       });
+      const waits = { state: "waits", amountCents: null };
+      const goesOut = { state: "goes_out", amountCents: 4500 };
+      expect(seen.members[0]!.invoices).toEqual([thisMonth, monthStart(academy.today, 1)].map((month) => ({ month: month.slice(0, 7), before: waits, after: goesOut })));
 
       const done = await setGroupMonthlyFee(command);
-      expect(done).toEqual({ ...seen, pricePlanId: expect.any(String), replayed: false });
+      const members = seen.members.map(({ invoices: _invoices, ...item }) => item);
+      expect(done).toEqual({ ...seen, members, pricePlanId: expect.any(String), replayed: false });
       expect((await money.assignments(ana)).map((item) => [item.pricePlanId, item.amountCents, item.startsOn])).toEqual(
         Array(2).fill([done.pricePlanId, 4500, thisMonth])
       );
@@ -164,7 +168,11 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
 
       const seen = await preview(fee(academy, groupId, 5000));
       expect(seen.currentAmountCents).toBe(4500);
-      expect(seen.members[0]).toMatchObject({ change: "changes", from: nextMonth, currentAmountCents: 4500 });
+      expect(seen.members[0]).toMatchObject({ change: "changes", from: nextMonth, currentAmountCents: 4500, alreadySet: null });
+      expect(seen.members[0]!.invoices!.map((item) => item.after)).toEqual([
+        { state: "goes_out", amountCents: 4500 },
+        { state: "goes_out", amountCents: 5000 },
+      ]);
       const done = await setGroupMonthlyFee(fee(academy, groupId, 5000));
 
       const hers = (await money.assignments(ana)).filter((item) => item.pricePlanId === done.pricePlanId);
@@ -202,8 +210,18 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       const { academy, money, groupId, ana } = await groupOfThree("twice");
       await setGroupMonthlyFee(fee(academy, groupId, 4500));
       await setGroupMonthlyFee(fee(academy, groupId, 5000));
+      await money.family([ana]);
+      const seen = await preview(fee(academy, groupId, 5500));
+      expect(seen.members[0]!.invoices!.map((item) => [item.month, item.after.amountCents])).toEqual(
+        [4500, 5000, 5500].map((cents, offset) => [monthStart(academy.today, offset).slice(0, 7), cents])
+      );
       const done = await setGroupMonthlyFee(fee(academy, groupId, 5500));
-      expect(done.members[0]).toMatchObject({ change: "changes", from: monthStart(academy.today, 2), currentAmountCents: 4500 });
+      expect(done.members[0]).toMatchObject({
+        change: "changes",
+        from: monthStart(academy.today, 2),
+        currentAmountCents: 4500,
+        alreadySet: { from: monthStart(academy.today, 1), amountCents: 5000 },
+      });
       const hers = (await money.assignments(ana)).map((item) => `${item.startsOn} ${item.amountCents}`);
       expect([...new Set(hers)].sort()).toEqual([
         `${monthStart(academy.today)} 4500`,
@@ -240,6 +258,70 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       expect(second.members.map((item) => [item.athleteId, item.change === "none" ? item.reason : item.change]).sort()).toEqual(
         [[ended, "changes"], [paused, "other_fee"], [away, "other_fee"]].sort()
       );
+      expect(second.members.find((item) => item.athleteId === away)).toMatchObject({ currentAmountCents: null });
+    });
+
+    it("in two groups with no fees yet: the first fee is hers, and setting the second does not leave her stuck", async () => {
+      const academy = await seedAcademy("two groups");
+      const money = fees(academy);
+      const [groupA, groupB] = [await academy.group("Base"), await academy.group("Refuerzo")];
+      const [monday, friday, loose] = [await academy.classTemplate("Lunes"), await academy.classTemplate("Viernes"), await academy.classTemplate("Suelta")];
+      await academy.link(groupA, monday);
+      await academy.link(groupB, friday);
+      const ana = await academy.athlete("Ana");
+      for (const id of [groupA, groupB]) await academy.existingMembership(id, ana);
+      for (const id of [monday, friday, loose]) await money.enroll(ana, id);
+      const payer = await money.family([ana]);
+
+      const first = await setGroupMonthlyFee(fee(academy, groupA, 4000));
+      expect(first.members[0]).toMatchObject({ change: "starts", classesWithoutFee: 2 });
+      const second = await preview(fee(academy, groupB, 6000));
+      expect(second.members[0]).toMatchObject({ change: "none", reason: "other_fee", currentAmountCents: 4000, classesWithoutFee: 1 });
+      await setGroupMonthlyFee(fee(academy, groupB, 6000));
+      expect((await money.assignments(ana)).map((item) => item.amountCents)).toEqual([4000, 4000]);
+
+      // The class of neither group is still to be looked at, and the preview had said so.
+      const month = academy.today.slice(0, 7);
+      expect(second.members[0]!.invoices![0]!.after).toMatchObject({ state: "waits" });
+      expect(await money.quote(payer.familyId, month)).toMatchObject({ canIssue: false });
+      await db.execute(sql`update zaltyko.enrollments set status = 'completed', ends_on = ${academy.today} where class_template_id = ${loose}::uuid`);
+      expect(await money.quote(payer.familyId, month)).toMatchObject({ canIssue: true, totalAmountCents: 4000 });
+    });
+
+    it("copies a fee that starts later from its own first day", async () => {
+      const { academy, money, groupId, monday, friday } = await groupOfThree("own later");
+      const lola = await academy.athlete("Lola");
+      await academy.existingMembership(groupId, lola);
+      const own = await money.plan("Suya", 3500, [monday]);
+      const nextMonth = monthStart(academy.today, 1);
+      await money.pay(await money.enroll(lola, monday), own, nextMonth);
+      await money.enroll(lola, friday);
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      expect((await money.assignments(lola)).map((item) => [item.pricePlanId, item.amountCents, item.startsOn])).toEqual(Array(2).fill([own, 3500, nextMonth]));
+    });
+
+    it("leaves the fee of who is in the group but only in classes it no longer has", async () => {
+      const { academy, money, groupId, monday, friday, ana } = await groupOfThree("unlinked");
+      await setGroupMonthlyFee(fee(academy, groupId, 4500));
+      const payer = await money.family([ana]);
+      await db.execute(sql`update zaltyko.enrollments set status = 'completed', ends_on = ${academy.today} where athlete_id = ${ana}::uuid and class_template_id = ${friday}::uuid`);
+      await db.execute(sql`delete from zaltyko.class_template_groups where class_template_id = ${monday}::uuid`);
+      const done = await setGroupMonthlyFee(fee(academy, groupId, 5000));
+      expect(done.members.find((item) => item.athleteId === ana)).toMatchObject({ change: "none", reason: "not_in_classes", currentAmountCents: 4500 });
+      expect(await money.quote(payer.familyId, monthStart(academy.today, 1).slice(0, 7))).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
+    });
+
+    it("says when this month's invoice is already out", async () => {
+      const { academy, money, groupId, ana } = await groupOfThree("out");
+      const sister = await academy.athlete("Hermana");
+      const other = await academy.classTemplate("Otra");
+      await money.pay(await money.enroll(sister, other), await money.plan("Hermana", 3000, [other]));
+      await db.execute(sql`update zaltyko.enrollments set status = 'paused' where athlete_id = ${ana}::uuid`);
+      const payer = await money.family([sister, ana]);
+      await money.issue(payer, academy.today.slice(0, 7));
+      await db.execute(sql`update zaltyko.enrollments set status = 'active' where athlete_id = ${ana}::uuid`);
+      const seen = await preview(fee(academy, groupId, 4500));
+      expect(seen.members[0]!.invoices!.map((item) => item.after.state)).toEqual(["issued", "goes_out"]);
     });
 
     it("repeats with the same key, and only one of two at once decides", async () => {
@@ -345,9 +427,13 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         feeFrom: firstMonth,
         canMove: true,
         groupFull: false,
+        invoices: [
+          { month: thisMonth, before: { state: "goes_out", amountCents: 4500 }, after: { state: "goes_out", amountCents: firstMonth === thisMonth ? 6000 : 4500 } },
+          { month: nextMonth, before: { state: "goes_out", amountCents: 4500 }, after: { state: "goes_out", amountCents: 6000 } },
+        ],
       });
 
-      const { canMove: _can, groupFull: _full, ...planned } = seen;
+      const { canMove: _can, groupFull: _full, invoices: _invoices, ...planned } = seen;
       const done = await moveToGroup(command);
       expect(done).toEqual({ ...planned, membershipId: expect.any(String), replayed: false });
       expect((await academy.enrollments()).map((item) => [item.classTemplateId, item.status])).toEqual([[monday, "completed"], [tuesday, "active"]]);
@@ -361,6 +447,46 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         expect(await money.quote(payer.familyId, thisMonth)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
       }
       expect(await money.quote(payer.familyId, nextMonth)).toMatchObject({ canIssue: true, totalAmountCents: 6000 });
+    });
+
+    it("says when the invoice will go out without her, or will wait", async () => {
+      const { academy, money, groupA, lucia, payer } = await twoGroups("outlook");
+      const later = await academy.group("Enero");
+      await academy.link(later, await academy.classTemplate("Enero", { from: addDays(academy.today, 40) }));
+      const quote = async (offset: number) => (await money.quote(payer.familyId, monthStart(academy.today, offset).slice(0, 7))) as { canIssue: boolean } | undefined;
+      const command = move(academy, lucia, groupA, later);
+      const seen = await preview(command);
+      expect(seen).toMatchObject({ leftWithoutClass: false, canMove: true });
+      expect(seen.invoices!.map((item) => item.before.state)).toEqual(["goes_out", "goes_out"]);
+      expect(seen.invoices![0]!.after).toEqual({ state: "not_on_it", amountCents: null });
+      await moveToGroup(command);
+      expect(await quote(0)).toBeUndefined();
+
+      // Without an invoice last month nobody can tell her usual fee (ADR-0034).
+      const fresh = await twoGroups("no invoice before");
+      const waiting = await preview(move(fresh.academy, fresh.lucia, fresh.groupA, fresh.groupB));
+      if (!fresh.academy.today.endsWith("-01")) expect(waiting.invoices![0]!.after).toMatchObject({ state: "waits" });
+    });
+
+    it("does not send money to a manager, who can move her all the same", async () => {
+      const { academy, groupA, groupB, lucia, planB } = await twoGroups("manager");
+      const actor = await academy.member("manager", academy.locationIds[0]);
+      const command = move(academy, lucia, groupA, groupB, { actor });
+      for (const answer of [await preview(command), await moveToGroup(command), await moveToGroup(command)]) {
+        for (const field of ["fee", "feeFrom", "invoices"]) expect(answer).not.toHaveProperty(field);
+        expect(JSON.stringify(answer)).not.toMatch(/amountCents|4500|6000/);
+      }
+      expect((await academy.enrollments()).at(-1)).toMatchObject({ status: "active", pricePlanId: planB });
+    });
+
+    it("refuses who has not started yet, and a class that ends today is not one to join", async () => {
+      const { academy, groupA, groupB, tuesday, lucia } = await twoGroups("edges");
+      await db.execute(sql`update zaltyko.class_templates set effective_to = ${academy.today} where id = ${tuesday}::uuid`);
+      expect(await preview(move(academy, lucia, groupA, groupB))).toMatchObject({ joins: [], leftWithoutClass: true });
+      await db.execute(sql`update zaltyko.group_memberships set starts_on = ${addDays(academy.today, 3)} where athlete_id = ${lucia}::uuid`);
+      for (const attempt of [preview, moveToGroup]) {
+        await expect(attempt(move(academy, lucia, groupA, groupB))).rejects.toMatchObject({ status: 409, details: { reason: "not_started" } });
+      }
     });
 
     it("stays in the class both groups share, and keeps the fee it has", async () => {
@@ -456,8 +582,8 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await expect(moveToGroup(move(academy, lucia, here, here))).rejects.toMatchObject({ status: 422 });
       await expect(moveToGroup(move(academy, await academy.athlete("Nadie"), here, near))).rejects.toMatchObject({ status: 404 });
       for (const [who, actor] of Object.entries(await outsiders(academy, academy.locationIds[1]))) {
-        for (const attempt of [preview(move(academy, lucia, here, near, { actor })), moveToGroup(move(academy, lucia, here, near, { actor }))]) {
-          await expect(attempt, who).rejects.toMatchObject({ status: expect.toSatisfy((status: number) => status === 403 || status === 404) });
+        for (const attempt of [preview, moveToGroup]) {
+          await expect(attempt(move(academy, lucia, here, near, { actor })), who).rejects.toMatchObject({ status: expect.toSatisfy((status: number) => status === 403 || status === 404) });
         }
       }
       const after = (await everything(academy))!;
@@ -516,7 +642,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
     it("ends it, removes what was left of its timetable, and says what happens to each invoice", async () => {
       const { academy, money, closing, included, ana, bea, eva, payers } = await classOfThree("close");
       const lastDay = academy.today;
-      const month = lastDay.slice(0, 7);
+      const [month, next] = [0, 1].map((offset) => monthStart(lastDay, offset).slice(0, 7)) as [string, string];
       const kept = await session(academy, closing, lastDay);
       const removed = [await session(academy, closing, addDays(lastDay, 7)), await session(academy, closing, addDays(lastDay, 14))];
       const cancelled = await session(academy, closing, addDays(lastDay, 21), "cancelled");
@@ -526,15 +652,18 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       const before = await everything(academy);
       const seen = await preview(command);
       expect(await everything(academy)).toEqual(before);
-      expect(seen).toMatchObject({ className: "Lunes", lastDay, month, sessionsRemoved: 2 });
+      expect(seen).toMatchObject({ className: "Lunes", lastDay, sessionsRemoved: 2 });
       expect(seen.listsNotTaken).toHaveLength(1);
+      const goesOut = { state: "goes_out", amountCents: 4500 };
+      const both = (after: { state: string; amountCents: number | null }) => [month, next].map((item) => ({ month: item, before: goesOut, after }));
       expect(seen.gymnasts).toEqual([
-        { athleteId: ana, athleteName: "Ana Prueba", leftWithoutClass: true, invoice: "drops_out" },
-        { athleteId: bea, athleteName: "Bea Prueba", leftWithoutClass: false, invoice: "unaffected" },
-        { athleteId: eva, athleteName: "Eva Prueba", leftWithoutClass: false, invoice: "waits" },
+        { athleteId: ana, athleteName: "Ana Prueba", leftWithoutClass: true, invoices: both({ state: "not_on_it", amountCents: null }) },
+        { athleteId: bea, athleteName: "Bea Prueba", leftWithoutClass: false, invoices: both(goesOut) },
+        { athleteId: eva, athleteName: "Eva Prueba", leftWithoutClass: false, invoices: both({ state: "waits", amountCents: null }) },
       ]);
 
-      await expect(closeClass(command)).resolves.toEqual({ ...seen, replayed: false });
+      const gymnasts = seen.gymnasts.map(({ invoices: _invoices, ...item }) => item);
+      await expect(closeClass(command)).resolves.toEqual({ ...seen, gymnasts, replayed: false });
       const state = await db.execute(sql`
         select id::text, status::text, cancellation_reason as reason from zaltyko.sessions where organization_id = ${academy.organizationId}::uuid
       `);
@@ -556,7 +685,11 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       const month = academy.today.slice(0, 7);
       await money.issue(payers.ana, monthStart(academy.today, -1).slice(0, 7));
       await money.issue(payers.bea, month);
-      expect((await preview(close(academy, closing, academy.today))).gymnasts.map((item) => item.invoice)).toEqual(["drops_out", "issued", "waits"]);
+      expect((await preview(close(academy, closing, academy.today))).gymnasts.map((item) => item.invoices![0]!.after.state)).toEqual([
+        "not_on_it",
+        "issued",
+        "waits",
+      ]);
       await closeClass(close(academy, closing, academy.today));
       expect(await invoices(academy)).toBe(2);
 
@@ -582,10 +715,14 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         return id;
       };
       const onTheDay = await records(lastDay);
-      expect(await preview(close(academy, closing, lastDay))).toMatchObject({ sessionsRemoved: 1, listsNotTaken: [] });
+      const seen = await preview(close(academy, closing, lastDay));
+      expect(seen).toMatchObject({ sessionsRemoved: 1, listsNotTaken: [] });
+      expect(seen.gymnasts[0]!.invoices!.map((item) => item.month)).toEqual([
+        ...new Set([lastDay.slice(0, 7), academy.today.slice(0, 7), monthStart(academy.today, 1).slice(0, 7)]),
+      ]);
       const later = await records(addDays(academy.today, -3));
-      for (const attempt of [preview(close(academy, closing, lastDay)), closeClass(close(academy, closing, lastDay))]) {
-        await expect(attempt).rejects.toMatchObject({ status: 409, details: { reason: "lists_taken_after", lastTakenOn: addDays(academy.today, -3) } });
+      for (const attempt of [preview, closeClass]) {
+        await expect(attempt(close(academy, closing, lastDay))).rejects.toMatchObject({ status: 409, details: { reason: "lists_taken_after", lastTakenOn: addDays(academy.today, -3) } });
       }
       expect((await everything(academy))!.enrollments).toEqual(before!.enrollments);
 
@@ -605,6 +742,45 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await closeClass(close(academy, closing, academy.today));
       const states = new Map((await academy.enrollments()).map((item) => [item.athleteId, item.status]));
       expect([states.get(soon), states.get(asked)]).toEqual(["cancelled", "cancelled"]);
+    });
+
+    it("can end before a pause that came later, and nobody joins it on its last day", async () => {
+      const { academy, closing, ana, anaIn } = await classOfThree("paused");
+      const groupId = await academy.group("Alevín");
+      await academy.link(groupId, closing);
+      await academy.existingMembership(groupId, ana);
+      await db.execute(sql`update zaltyko.enrollments set status = 'paused' where id = ${anaIn}::uuid`);
+      await db.execute(sql`
+        insert into zaltyko.enrollment_pauses (organization_id, enrollment_id, starts_on)
+        values (${academy.organizationId}::uuid, ${anaIn}::uuid, ${addDays(academy.today, -1)})
+      `);
+      await expect(closeClass(close(academy, closing, addDays(academy.today, -5)))).resolves.toMatchObject({ replayed: false });
+
+      const today = await classOfThree("last day");
+      const group = await today.academy.group("Alevín");
+      await today.academy.link(group, today.closing);
+      await today.academy.existingMembership(group, today.ana);
+      await closeClass(close(today.academy, today.closing, today.academy.today));
+      const proposal = await previewGroupClassEnrollments({ organizationId: today.academy.organizationId, groupId: group, actor: today.academy.owner });
+      expect(proposal.enrollments).toEqual([]);
+      const joined = await join(today.academy, group, await newcomer(today.academy, "Nueva"), today.academy.today);
+      expect(joined.enrollments).toEqual([]);
+    });
+
+    it("an invoice that is out stays out for who ends in no class", async () => {
+      const { academy, money, closing, ana, payers } = await classOfThree("out");
+      await money.issue(payers.ana, academy.today.slice(0, 7));
+      const seen = await preview(close(academy, closing, academy.today));
+      const hers = seen.gymnasts.find((item) => item.athleteId === ana)!;
+      expect(hers.invoices!.map((item) => item.after.state)).toEqual(["issued", "not_on_it"]);
+    });
+
+    it("does not send invoices to a manager", async () => {
+      const { academy, closing } = await classOfThree("closing manager");
+      const actor = await academy.member("manager", academy.locationIds[0]);
+      const answer = await preview(close(academy, closing, academy.today, { actor }));
+      expect(answer.gymnasts).toHaveLength(3);
+      expect(JSON.stringify(answer)).not.toMatch(/invoices|amountCents/);
     });
 
     it("refuses a day it cannot be closed on", async () => {

@@ -6,7 +6,7 @@
  * - Joining and enrolling is one transaction. If one class has no free place
  *   nothing is written and the error names the class.
  * - Only an active membership enrolls. A class that has not started yet
- *   enrolls from its first day; an ended class is ignored; a class where she
+ *   enrolls from its first day; one that has ended or ends that day is ignored; a class where she
  *   already has an open enrollment is left alone.
  * - A retry with the same key returns the first result. It never enrolls in
  *   classes linked to the group after that.
@@ -253,13 +253,14 @@ type Joined = { membershipId: string; athleteId: string; startsOn: string; statu
 export async function joinAndEnroll<T>(
   command: { organizationId: string; groupId: string; idempotencyKey: string; actor: OperationalActor },
   join: (tx: TransactionClient) => Promise<T>,
-  describe: (result: T) => Joined
+  describe: (result: T) => Joined,
+  outerTx?: TransactionClient
 ): Promise<{ result: T; enrollments: GroupClassEnrollment[]; fee: JoinFee | null }> {
   assertEnabled();
   const { organizationId, groupId, idempotencyKey, actor } = command;
   const receiptKey = derivedKey("group-classes", idempotencyKey);
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, organizationId, idempotencyKey);
     // The three join commands leave this event under the caller's key.
     const isReplay = Boolean(
@@ -292,7 +293,7 @@ export async function joinAndEnroll<T>(
       }))
       .filter(
         ({ classTemplate, startsOn }) =>
-          (classTemplate.effectiveTo === null || classTemplate.effectiveTo >= startsOn) &&
+          (classTemplate.effectiveTo === null || classTemplate.effectiveTo > startsOn) &&
           !enrolled.has(classTemplate.classTemplateId)
       );
     const resolved = (
@@ -333,7 +334,8 @@ export async function joinAndEnroll<T>(
       });
     }
     return { result, enrollments, fee };
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
 
 /** `addGroupMembership`, plus the group's classes, in one transaction. */
@@ -515,7 +517,7 @@ async function loadProposal(
     where membership.organization_id = ${input.organizationId}::uuid
       and membership.group_id = ${input.groupId}::uuid
       and membership.status = 'active'
-      and (class.effective_to is null or class.effective_to >= start.starts_on)
+      and (class.effective_to is null or class.effective_to > start.starts_on)
       ${
         input.athleteIds
           ? sql`and athlete.id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(input.athleteIds)}::jsonb))`
