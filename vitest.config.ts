@@ -71,6 +71,7 @@ export default defineConfig({
                   "tests/owner-dashboard-today-attention-pg.test.ts",
                   "tests/family-portal-isolation-pg.test.ts",
                   "tests/admission-requests-pg.test.ts",
+                  "tests/athlete-import-classes-pg.test.ts",
                   "tests/athlete-progress-pg.test.ts",
                   "tests/skill-levels-pg.test.ts",
                   "tests/session-plans-pg.test.ts",
@@ -84,7 +85,6 @@ export default defineConfig({
                   "tests/owner-academy-settings-pg.test.ts",
                   "tests/owner-summary-charts-pg.test.ts",
                   "tests/group-class-enrollment-pg.test.ts",
-                  "tests/athlete-import-classes-pg.test.ts",
                 ]),
             ...(!runSandboxReadonlyPostgresSuites
               ? [
