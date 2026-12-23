@@ -260,32 +260,9 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
     );
   });
 
-  it("no repite esos avisos cuando la cuota del mes ya está emitida", () => {
-    const family = options().families[0]!;
-    renderWorkspace({
-      options: options({
-        families: [
-          {
-            ...family,
-            canIssue: false,
-            existingInvoiceId: "10000000-0000-4000-8000-000000000900",
-            blockingReasons: ["PERIOD_ALREADY_INVOICED"],
-            changedClass: [
-              { athleteId: "a", athleteName: "Ana", leftClasses: [], newClassNames: ["Refuerzo"], amountCents: 3500, currency: "EUR" },
-            ],
-            countingFromNextMonth: [
-              { enrollmentId: enrollmentA, athleteName: "Ana", className: "Refuerzo", startsOn: "2026-10-12", countsFrom: "2026-11-01" },
-            ],
-          },
-        ],
-      }),
-    });
-    expect(screen.queryByText("Han cambiado de clase")).toBeNull();
-    expect(screen.queryByText("Clases que todavía no cuentan")).toBeNull();
-  });
-
   it.each([
-    ["CLASS_CHANGE_FEE_UNCLEAR", /no está claro cuál es su cuota de siempre/],
+    ["CLASS_CHANGE_FEE_UNCLEAR", /no se puede tomar del recibo del mes pasado/],
+    ["CLASS_CHANGE_NOT_INVOICED", /se emitió antes de que empezara su clase nueva/],
     ["CLASS_CHANGE_AFTER_PAUSE", /Tenía su clase en pausa/],
     ["CLASS_CHANGE_AFTER_GAP", /más de una semana sin clase/],
   ])("explica la duda %s", (reason, text) => {

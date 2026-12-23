@@ -1,9 +1,9 @@
 /**
  * A gymnast who was already paying and changed class (ADR-0034): the month
- * goes out with her usual fee. The class she left is quoted as if she had
- * stayed, so it meets every check of any other class and its enrollment and
- * price assignment back the line. In doubt there is no line and the family
- * waits, with a reason.
+ * goes out with her usual fee, the one of last month's invoice. The class she
+ * left is quoted as if she had stayed, so it meets every check of any other
+ * class and its enrollment and price assignment back the line. In doubt there
+ * is no line and the family waits, with a reason.
  */
 import { sql } from "drizzle-orm";
 
@@ -18,58 +18,59 @@ const MAX_GAP_DAYS = 7;
 /** Reasons to ask the director, besides those of any quoted class. */
 type ClassChangeDoubt =
   /**
-   * What she left does not show a usual fee here: she was hardly in it, or
-   * she paid at another site. One reason for both, so who manages one site is
-   * not told about another.
+   * The class she left does not have the fee of last month's invoice here,
+   * there was no such invoice, or she paid at another site. One reason for
+   * all, so who manages one site is not told about another.
    */
   | "CLASS_CHANGE_FEE_UNCLEAR"
   | "CLASS_CHANGE_AFTER_PAUSE"
-  | "CLASS_CHANGE_AFTER_GAP";
+  | "CLASS_CHANGE_AFTER_GAP"
+  /** The invoice went out between leaving and joining, without her. */
+  | "CLASS_CHANGE_NOT_INVOICED";
+
+type Scope = Pick<MonthlyInvoiceOptionsInput, "organizationId" | "locationId">;
+type Joining = { athleteId: string; familyId: string };
 
 type LeftClassRow = {
   athleteId: string;
   enrollmentId: string;
+  locationId: string;
   classTemplateId: string;
   className: string;
   classEffectiveFrom: string;
   classEffectiveTo: string | null;
   status: string;
   startsOn: string;
-  here: boolean;
   /** Last day she attended: when she left it or paused it. */
   lastDay: string;
   pausedFirst: boolean;
   hasFee: boolean;
-  /** Plan, amount and currency on her last day. */
+  /** Plan, amount and currency, when they are the same all the invoiced month. */
   fee: string | null;
-  /** That site already has her in an invoice of the month. */
-  invoiced: boolean;
 };
 
 /**
  * Classes these athletes attended since `since` and then left, paused or were
- * moved from. A place that was only requested or on trial, or a class paused
- * since before, was not attended. The invoice of her own family at this site
- * does not count as `invoiced`: the quote already reports it, and a retry has
- * to find the same lines again.
+ * moved from, at any site. A place that was only requested or on trial, or a
+ * class paused since before, was not attended.
  */
 async function readLeftClasses(
   tx: TransactionClient,
-  input: Pick<MonthlyInvoiceOptionsInput, "organizationId" | "locationId">,
+  input: Scope,
   bounds: PeriodBounds,
   since: string,
-  athletes: ReadonlyArray<{ id: string; familyId: string }>
+  athleteIds: readonly string[]
 ): Promise<LeftClassRow[]> {
   const result = await tx.execute(sql`
     select previous.athlete_id::text as "athleteId",
            previous.id::text as "enrollmentId",
+           previous.location_id::text as "locationId",
            class.id::text as "classTemplateId",
            class.name as "className",
            class.effective_from::text as "classEffectiveFrom",
            class.effective_to::text as "classEffectiveTo",
            previous.status::text as status,
            previous.starts_on::text as "startsOn",
-           previous.location_id = ${input.locationId}::uuid as here,
            attended.last_day::text as "lastDay",
            pause.starts_on is not null as "pausedFirst",
            (
@@ -84,30 +85,11 @@ async function readLeftClasses(
              from zaltyko.enrollment_price_assignments as fee
              where fee.organization_id = previous.organization_id
                and fee.enrollment_id = previous.id
-               and fee.starts_on <= attended.last_day
-               and (fee.ends_on is null or fee.ends_on >= attended.last_day)
-             order by fee.starts_on desc
+               and fee.starts_on <= ${bounds.start}::date
+               and (fee.ends_on is null or fee.ends_on >= ${bounds.end}::date)
              limit 1
-           ) as fee,
-           exists (
-             select 1 from zaltyko.invoice_lines as line
-             join zaltyko.invoices as invoice
-               on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
-             where line.organization_id = previous.organization_id
-               and invoice.location_id = previous.location_id
-               and not (invoice.location_id = ${input.locationId}::uuid and invoice.family_id = athlete.family_id)
-               and line.line_type = 'monthly_fee'
-               and line.service_period_start = ${bounds.start}::date
-               and line.service_period_end = ${bounds.end}::date
-               and (line.athlete_id = previous.athlete_id or line.enrollment_id = previous.id)
-               and invoice.voided_at is null
-               and invoice.status <> 'void'
-           ) as invoiced
-    from jsonb_to_recordset(
-      ${JSON.stringify(athletes.map(({ id, familyId }) => ({ id, family_id: familyId })))}::jsonb
-    ) as athlete(id uuid, family_id uuid)
-    join zaltyko.enrollments as previous
-      on previous.organization_id = ${input.organizationId}::uuid and previous.athlete_id = athlete.id
+           ) as fee
+    from zaltyko.enrollments as previous
     join zaltyko.class_templates as class
       on class.organization_id = previous.organization_id and class.id = previous.class_template_id
     left join lateral (
@@ -119,7 +101,9 @@ async function readLeftClasses(
     cross join lateral (
       select coalesce(pause.starts_on, previous.ends_on, ${bounds.start}::date) as last_day
     ) as attended
-    where previous.status in ('completed', 'cancelled', 'paused')
+    where previous.organization_id = ${input.organizationId}::uuid
+      and previous.athlete_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(athleteIds)}::jsonb))
+      and previous.status in ('completed', 'cancelled', 'paused')
       and previous.starts_on <= ${bounds.end}::date
       and attended.last_day >= ${since}::date
       -- Transferred while paused: the new enrollment is paused from its first day.
@@ -136,6 +120,40 @@ async function readLeftClasses(
   return result.rows as unknown as LeftClassRow[];
 }
 
+type InvoicedLine = { athleteId: string; familyId: string; locationId: string | null; month: string; fee: string };
+
+/** Monthly lines of last month and this one, not voided, of these athletes and of their families. */
+async function readInvoicedLines(
+  tx: TransactionClient,
+  input: Scope,
+  months: readonly string[],
+  joining: readonly Joining[]
+): Promise<InvoicedLine[]> {
+  const ids = (values: string[]) => sql`(select value::uuid from jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
+  const result = await tx.execute(sql`
+    select coalesce(line.athlete_id, enrollment.athlete_id)::text as "athleteId",
+           invoice.family_id::text as "familyId",
+           invoice.location_id::text as "locationId",
+           line.service_period_start::text as month,
+           concat_ws(':', line.price_plan_id, line.unit_amount_cents, line.currency) as fee
+    from zaltyko.invoice_lines as line
+    join zaltyko.invoices as invoice
+      on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
+    left join zaltyko.enrollments as enrollment
+      on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id
+    where line.organization_id = ${input.organizationId}::uuid
+      and line.line_type = 'monthly_fee'
+      and line.service_period_start in (select value::date from jsonb_array_elements_text(${JSON.stringify(months)}::jsonb))
+      and invoice.voided_at is null
+      and invoice.status <> 'void'
+      and (
+        coalesce(line.athlete_id, enrollment.athlete_id) in ${ids(joining.map((item) => item.athleteId))}
+        or invoice.family_id in ${ids(joining.map((item) => item.familyId))}
+      )
+  `);
+  return result.rows as unknown as InvoicedLine[];
+}
+
 /** Whether she was ever longer than MAX_GAP_DAYS without a class between `from` and `to`. */
 function hasLongGap(from: string, to: string, between: readonly LeftClassRow[]): boolean {
   let day = from;
@@ -147,43 +165,59 @@ function hasLongGap(from: string, to: string, between: readonly LeftClassRow[]):
 }
 
 /**
- * The classes whose fee is her usual one, the doubt, or nothing when she was
- * not paying or another invoice already has her.
+ * The classes she left whose fee is her usual one, the doubt, or nothing when
+ * she was not paying or another invoice already has her.
  */
-function usualClasses(
-  left: readonly LeftClassRow[],
-  bounds: PeriodBounds,
-  since: string,
-  joinedOn: string
-): LeftClassRow[] | ClassChangeDoubt {
-  const before = left.filter((row) => row.startsOn <= bounds.start);
-  if (!before.some((row) => row.hasFee)) return [];
-  // The ones she was in this month or, if none, the last one she left.
-  const thisMonth = before.filter((row) => row.lastDay > bounds.start);
-  const lastDay = before.map((row) => row.lastDay).sort().at(-1)!;
-  const last = thisMonth.length > 0 ? thisMonth : before.filter((row) => row.lastDay === lastDay);
+function usualClasses(args: {
+  locationId: string;
+  familyId: string;
+  bounds: PeriodBounds;
+  since: string;
+  joinedOn: string;
+  left: readonly LeftClassRow[];
+  /** Hers and her family's. */
+  lines: readonly InvoicedLine[];
+  athleteId: string;
+}): LeftClassRow[] | ClassChangeDoubt {
+  const { locationId, bounds } = args;
+  const hers = args.lines.filter((line) => line.athleteId === args.athleteId);
+  const thisMonthHere = (line: InvoicedLine) => line.month === bounds.start && line.locationId === locationId;
+  if (hers.some((line) => thisMonthHere(line) && line.familyId !== args.familyId)) return [];
+  // Her family's invoice already has her: that settles what she pays this
+  // month, and a retry has to find the same lines again.
+  const settled = hers.some(thisMonthHere);
+  const usualFees = new Set(
+    hers.filter((line) => line.month === args.since && line.locationId === locationId).map((line) => line.fee)
+  );
 
-  const here = last.filter((row) => row.here);
-  if (here.some((row) => row.invoiced)) return [];
-  if (!here.some((row) => row.hasFee)) {
-    return last.every((row) => row.invoiced) ? [] : "CLASS_CHANGE_FEE_UNCLEAR";
+  const before = args.left.filter((row) => row.startsOn <= bounds.start && row.hasFee);
+  if (!before.some((row) => row.locationId === locationId)) {
+    const unpaidElsewhere = before.some(
+      (row) => !hers.some((line) => line.month === bounds.start && line.locationId === row.locationId)
+    );
+    return unpaidElsewhere || usualFees.size > 0 ? "CLASS_CHANGE_FEE_UNCLEAR" : [];
   }
-  if (here.some((row) => row.pausedFirst && row.lastDay < bounds.start)) return "CLASS_CHANGE_AFTER_PAUSE";
-  const until = here.map((row) => row.lastDay).sort().at(-1)!;
-  if (hasLongGap(until, joinedOn, left.filter((row) => row.startsOn > bounds.start || row.lastDay > until))) {
-    return "CLASS_CHANGE_AFTER_GAP";
+  if (!settled && args.lines.some((line) => thisMonthHere(line) && line.familyId === args.familyId)) {
+    return "CLASS_CHANGE_NOT_INVOICED";
   }
-  // A fee is usual when she had it all last month, there or in the class
-  // before: a day in the wrong class says nothing about what she pays.
-  const established = (row: LeftClassRow) =>
-    row.startsOn <= since ||
-    (row.fee !== null && before.some((other) => other.here && other.startsOn <= since && other.fee === row.fee));
-  if (!here.every(established)) return "CLASS_CHANGE_FEE_UNCLEAR";
 
-  // Closed and enrolled again in the same class with the same fee: one class.
-  return here.filter(
-    (row, index) =>
-      !here.slice(index + 1).some((other) => other.classTemplateId === row.classTemplateId && other.fee === row.fee)
+  // The classes here she was in this month or, if none, the last one she left.
+  const here = args.left.filter((row) => row.locationId === locationId);
+  const earlier = here.filter((row) => row.startsOn <= bounds.start);
+  const thisMonth = earlier.filter((row) => row.lastDay > bounds.start);
+  const lastDay = earlier.map((row) => row.lastDay).sort().at(-1)!;
+  const last = thisMonth.length > 0 ? thisMonth : earlier.filter((row) => row.lastDay === lastDay);
+  if (!settled) {
+    if (last.some((row) => row.pausedFirst && row.lastDay < bounds.start)) return "CLASS_CHANGE_AFTER_PAUSE";
+    const between = here.filter((row) => row.startsOn > bounds.start);
+    if (hasLongGap(lastDay, args.joinedOn, between)) return "CLASS_CHANGE_AFTER_GAP";
+    // Her usual fee is the one of last month's invoice. A class with no fee for
+    // the whole month goes on: the quote stops it with its own reason.
+    if (last.some((row) => row.fee !== null && !usualFees.has(row.fee))) return "CLASS_CHANGE_FEE_UNCLEAR";
+  }
+  // Closed and enrolled again in the same class: one class.
+  return last.filter(
+    (row, index) => !last.slice(index + 1).some((other) => other.classTemplateId === row.classTemplateId)
   );
 }
 
@@ -196,7 +230,7 @@ function usualClasses(
  */
 export async function readClassChanges(
   tx: TransactionClient,
-  input: Pick<MonthlyInvoiceOptionsInput, "organizationId" | "locationId">,
+  input: Scope,
   bounds: PeriodBounds,
   since: string,
   newRows: ReadonlyArray<{ row: QuoteEnrollmentRow; familyId: string }>
@@ -211,20 +245,20 @@ export async function readClassChanges(
   }
   if (joined.size === 0) return { leftClasses, doubts };
 
-  const rows = await readLeftClasses(
-    tx,
-    input,
-    bounds,
-    since,
-    [...joined].map(([id, { familyId }]) => ({ id, familyId }))
-  );
-  for (const [athleteId, { row: first }] of joined) {
-    const usual = usualClasses(
-      rows.filter((row) => row.athleteId === athleteId),
+  const joining = [...joined].map(([athleteId, { familyId }]) => ({ athleteId, familyId }));
+  const left = await readLeftClasses(tx, input, bounds, since, [...joined.keys()]);
+  const lines = await readInvoicedLines(tx, input, [since, bounds.start], joining);
+  for (const [athleteId, { row: first, familyId }] of joined) {
+    const usual = usualClasses({
+      locationId: input.locationId.toLowerCase(),
+      familyId,
       bounds,
       since,
-      first.startsOn
-    );
+      joinedOn: first.startsOn,
+      left: left.filter((row) => row.athleteId === athleteId),
+      lines,
+      athleteId,
+    });
     if (typeof usual === "string") {
       doubts.set(athleteId, usual);
       continue;

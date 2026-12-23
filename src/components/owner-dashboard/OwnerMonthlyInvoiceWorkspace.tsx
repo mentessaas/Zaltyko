@@ -168,11 +168,13 @@ function reasonLabel(reason: string): string {
     COUNTING_FROM_NEXT_MONTH:
       "Sus clases empiezan a contar el mes que viene: este mes no hay cuota que emitir.",
     CLASS_CHANGE_FEE_UNCLEAR:
-      "Ha cambiado de clase y no está claro cuál es su cuota de siempre en esta sede. Revisa qué le toca este mes.",
+      "Ha cambiado de clase y su cuota no se puede tomar del recibo del mes pasado de esta sede: no estaba, o era otra. Revisa qué le toca este mes.",
+    CLASS_CHANGE_NOT_INVOICED:
+      "La cuota de este mes se emitió antes de que empezara su clase nueva y no la incluye. Revisa qué le toca.",
     CLASS_CHANGE_AFTER_PAUSE:
       "Tenía su clase en pausa desde antes de este mes y ha empezado otra. Revisa qué cuota le toca.",
     CLASS_CHANGE_AFTER_GAP:
-      "Estuvo más de una semana sin clase antes de empezar la nueva. Revisa qué cuota le toca.",
+      "Estuvo más de una semana sin clase en esta sede antes de empezar la nueva. Revisa qué cuota le toca.",
     CURRENCY_MISMATCH: "Las tarifas no usan una misma moneda.",
     PERIOD_ALREADY_INVOICED:
       "La cuota de este periodo ya está emitida para esta familia.",
@@ -510,7 +512,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                 </section>
               ) : null}
 
-              {selectedFamily?.changedClass?.length && !hasInvoice ? (
+              {selectedFamily?.changedClass?.length ? (
                 <section
                   aria-labelledby="monthly-invoice-changed-class-heading"
                   className={cn(ownerUi.noticeInfo, "grid gap-3")}
@@ -546,7 +548,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                 </section>
               ) : null}
 
-              {selectedFamily?.countingFromNextMonth?.length && !hasInvoice ? (
+              {selectedFamily?.countingFromNextMonth?.length ? (
                 <section
                   aria-labelledby="monthly-invoice-next-month-heading"
                   className={cn(ownerUi.noticeInfo, "grid gap-3")}

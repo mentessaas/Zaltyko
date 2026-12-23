@@ -193,6 +193,12 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
   });
 
   type Sisters = Awaited<ReturnType<typeof sisters>>;
+  /** The same sisters, already paying: October went out with 45 for each. */
+  const paying = async (label: string) => {
+    const family = await sisters(label);
+    expect((await family.money.issue(family.payer, "2026-10")).invoice.totalAmountCents).toBe(9000);
+    return family;
+  };
   /** The academy ends her Monday class with the real command. */
   const leave = ({ academy, enrollment }: Pick<Sisters, "academy" | "enrollment">, day: string) =>
     transitionEnrollment({
@@ -207,7 +213,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
 
   it("she changes class on the 10th: one line with her usual fee, and the new class from the next month", async () => {
     for (const [kind, cents] of [["the new class costs the same", 4500], ["the new class costs more", 6000]] as const) {
-      const family = await sisters(kind);
+      const family = await paying(kind);
       const { academy, money, monday, lucia, nora, enrollment, payer, plan } = family;
       const usual = await money.quote(payer.familyId, MONTH);
       const wednesday = await academy.classTemplate("Miércoles");
@@ -256,10 +262,10 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
 
       const { rows } = await db.execute(sql`
         select payload->'changedClass' as changed from zaltyko.outbox_events
-        where organization_id = ${academy.organizationId}::uuid and event_name = 'invoice.monthly_issued'
+        where organization_id = ${academy.organizationId}::uuid and event_name = 'invoice.monthly_issued' and aggregate_id = ${one.invoice.id}::uuid
         union all
         select after->'changedClass' from zaltyko.audit_log
-        where organization_id = ${academy.organizationId}::uuid and action = 'invoice.monthly_issued'
+        where organization_id = ${academy.organizationId}::uuid and action = 'invoice.monthly_issued' and target_id = ${one.invoice.id}::uuid
       `);
       const changed = [{ enrollmentId: enrollment, leftOn: "2026-11-10" }];
       expect(rows).toEqual([{ changed }, { changed }]);
@@ -277,7 +283,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
   });
 
   it("a transfer is a change of class too, and with another class all the month nothing changes", async () => {
-    const { academy, money, tuesday, lucia, enrollment, payer } = await sisters("transfer");
+    const { academy, money, tuesday, lucia, enrollment, payer } = await paying("transfer");
     const { target } = await transferEnrollment({
       organizationId: academy.organizationId,
       enrollmentId: enrollment,
@@ -305,7 +311,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
   });
 
   it("leaving with no new class gives no line, as today, and the flag off blocks a change as today", async () => {
-    const family = await sisters("just leaves");
+    const family = await paying("just leaves");
     const { money, nora, lucia, tuesday, payer } = family;
     await leave(family, "2026-11-10");
     const left = await money.quote(payer.familyId, MONTH);
@@ -323,7 +329,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
 
   it("two classes left with one same fee give one line; with two fees there is no line", async () => {
     for (const [cents, total] of [[4500, 9000], [6000, 4500]] as const) {
-      const family = await sisters(`two classes at ${cents}`);
+      const family = await paying(`two classes at ${cents}`);
       const { academy, money, lucia, tuesday, enrollment, plan, payer } = family;
       const second = await money.enroll(lucia, tuesday);
       await money.pay(second, cents === 4500 ? plan : await money.plan("Otra", cents, [tuesday]));
@@ -337,7 +343,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         expect(quoted.changedClass![0]!.leftClasses.map((item) => item.enrollmentId).sort()).toEqual([enrollment, second].sort());
         expect((await money.issue(payer, MONTH)).invoice.totalAmountCents).toBe(9000);
       } else {
-        expect(quoted.blockingReasons).toEqual(["ATHLETE_TARIFF_CONFLICT"]);
+        expect(quoted.blockingReasons).toContain("CLASS_CHANGE_FEE_UNCLEAR");
         expect(quoted).not.toHaveProperty("changedClass");
       }
     }
@@ -387,7 +393,61 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       await money.pay(await money.enroll(lucia, wrong, { from, to, status: "cancelled" }), await money.plan("Competición", 9000, [wrong]), from);
     };
     /** `usual`: her fee. `new`: she was not paying. Anything else: the family waits for that reason. */
-    const cases: Array<[string, string, (family: Sisters) => Promise<unknown>, string?]> = [
+    const awayClass = async (family: Sisters, cents: number) => {
+      const there = fees(family.academy, family.academy.locationIds[1]!);
+      const away = await family.academy.classTemplate("Fuera", { locationId: family.academy.locationIds[1] });
+      const enrollment = await there.enroll(family.lucia, away);
+      await there.pay(enrollment, await there.plan("Fuera", cents, [away]));
+      return { there, enrollment };
+    };
+    /** The last field says that October was not invoiced: nobody was paying yet. */
+    const cases: Array<[string, string, (family: Sisters) => Promise<unknown>, string?, "not invoiced before"?]> = [
+      ["left this month, never invoiced before", "CLASS_CHANGE_FEE_UNCLEAR", (family) => close(family, "2026-11-10"), JOINED, "not invoiced before"],
+      ["last month's invoice was voided", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        await db.execute(sql`
+          update zaltyko.invoices set status = 'void', voided_at = now() where organization_id = ${family.academy.organizationId}::uuid
+        `);
+        await close(family, "2026-11-10");
+      }],
+      ["invoiced last month only at another site, with the same plan", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        const { academy, money, lucia, plan, payer } = family;
+        const there = fees(academy, academy.locationIds[1]!);
+        const away = await academy.classTemplate("Fuera", { locationId: academy.locationIds[1] });
+        await db.execute(sql`
+          insert into zaltyko.price_plan_class_template_coverage (organization_id, location_id, price_plan_id, class_template_id, starts_on)
+          values (${academy.organizationId}::uuid, ${academy.locationIds[1]}::uuid, ${plan}::uuid, ${away}::uuid, '2026-09-01')
+        `);
+        await there.pay(await there.enroll(lucia, away), plan);
+        expect((await there.issue(payer, "2026-10")).invoice.totalAmountCents).toBe(4500);
+        await close(family, "2026-11-10");
+        expect((await money.assignments(lucia)).map((item) => item.pricePlanId)).toEqual([plan, plan]);
+      }, JOINED, "not invoiced before"],
+      ["invoiced last month although her class had ended", "CLASS_CHANGE_FEE_UNCLEAR", (family) => close(family, "2026-09-30")],
+      ["asked for a place in September, a day in it by mistake", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        await close(family, "2026-09-02");
+        const { academy, money, lucia } = family;
+        const wrong = await academy.classTemplate("Competición");
+        const enrollment = await money.enroll(lucia, wrong, { from: "2026-09-20", to: "2026-10-31", status: "cancelled" });
+        await money.pay(enrollment, await money.plan("Competición", 9000, [wrong]), "2026-09-20");
+      }, "2026-11-04", "not invoiced before"],
+      ["a dearer fee was set for the month and she left before it", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        await family.money.pay(family.enrollment, await family.money.plan("Subida", 9000, [family.monday]), "2026-11-01");
+        await close(family, "2026-10-30");
+      }, "2026-11-02"],
+      ["back for a day in the dearer class of last month", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+        const { academy, money, lucia } = family;
+        const wrong = await academy.classTemplate("Competición");
+        const dear = await money.plan("Competición", 9000, [wrong]);
+        await money.pay(await money.enroll(lucia, wrong, { to: "2026-10-03", status: "completed" }), dear);
+        await close(family, "2026-10-30");
+        await money.pay(await money.enroll(lucia, wrong, { from: "2026-10-30", to: "2026-10-31", status: "cancelled" }), dear, "2026-10-30");
+      }, "2026-11-04"],
+      ["left here at the month edge and the other site later, invoiced there", "usual", async (family) => {
+        const { there, enrollment } = await awayClass(family, 4000);
+        await there.issue(family.payer, MONTH);
+        await close(family, "2026-10-30");
+        await close({ ...family, enrollment }, "2026-11-10");
+      }, "2026-11-03"],
       ["left this month", "usual", (family) => close(family, "2026-11-10")],
       ["left on Friday 30, new class on Monday 2", "usual", (family) => close(family, "2026-10-30"), "2026-11-02"],
       ["second change in two months", "usual", async (family) => {
@@ -420,7 +480,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       ["a new gymnast put a day in the wrong class", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
         await close(family, "2026-09-02");
         await mistake(family, "2026-10-30", "2026-10-31");
-      }, "2026-11-04"],
+      }, "2026-11-04", "not invoiced before"],
       ["changed last month to a class with the same fee", "usual", async (family) => {
         await close(family, "2026-10-20");
         const enrollment = await family.money.enroll(family.lucia, family.tuesday, { from: "2026-10-20" });
@@ -442,7 +502,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         await there.pay(enrollment, await there.plan("Fuera", 4000, [away]));
         await close({ ...family, enrollment }, "2026-10-15");
       }],
-      ["moved to another site last month and came back", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+      ["moved to another site last month and came back", "CLASS_CHANGE_AFTER_GAP", async (family) => {
         await close(family, "2026-10-05");
         const there = fees(family.academy, family.academy.locationIds[1]!);
         const away = await family.academy.classTemplate("Fuera", { locationId: family.academy.locationIds[1] });
@@ -452,28 +512,28 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
       }],
       ["left on day 1", "CLASS_CHANGE_AFTER_GAP", (family) => close(family, "2026-11-01", "cancelled")],
       ["left early last month", "CLASS_CHANGE_AFTER_GAP", (family) => close(family, "2026-10-05")],
-      ["left two months ago", "new", (family) => close(family, "2026-09-30")],
+      ["left two months ago", "new", (family) => close(family, "2026-09-30"), JOINED, "not invoiced before"],
       ["paused this month", "usual", (family) => pause(family, "2026-11-10")],
       ["paused last month", "CLASS_CHANGE_AFTER_PAUSE", (family) => pause(family, "2026-10-31"), "2026-11-02"],
       ["paused last month and left now", "CLASS_CHANGE_AFTER_PAUSE", async (family) => {
         await pause(family, "2026-10-31", "2026-11-10");
         await close(family, "2026-11-10");
       }],
-      ["paused two months ago", "new", (family) => pause(family, "2026-09-20")],
+      ["paused two months ago", "new", (family) => pause(family, "2026-09-20"), JOINED, "not invoiced before"],
       ["paused two months ago and left now", "new", async (family) => {
         await pause(family, "2026-09-20", "2026-11-10");
         await close(family, "2026-11-10");
-      }],
+      }, JOINED, "not invoiced before"],
       ["transferred while paused, then left", "new", async (family) => {
         await close(family, "2026-09-10");
         const enrollment = await family.money.enroll(family.lucia, family.monday, { from: "2026-10-05" });
         await family.money.pay(enrollment, family.plan, "2026-10-05");
         await pause({ ...family, enrollment }, "2026-10-05", "2026-11-10");
         await close({ ...family, enrollment }, "2026-11-10");
-      }],
+      }, JOINED, "not invoiced before"],
       ["left this month, invoiced only at another site", "usual", bothSites],
-      ["left another site, not invoiced there", "CLASS_CHANGE_FEE_UNCLEAR", (family) => otherSite(family, false)],
-      ["left another site, already invoiced there", "new", (family) => otherSite(family, true)],
+      ["left another site, not invoiced there", "CLASS_CHANGE_FEE_UNCLEAR", (family) => otherSite(family, false), JOINED, "not invoiced before"],
+      ["left another site, already invoiced there", "new", (family) => otherSite(family, true), JOINED, "not invoiced before"],
       ["her fee ended inside the month", "PRICE_ASSIGNMENT_PERIOD_INCOMPLETE", async (family) => {
         await fee(family, sql`ends_on = '2026-11-08'`);
         await close(family, "2026-11-10");
@@ -482,7 +542,7 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         await family.money.pay(family.enrollment, await family.money.plan("Subida", 5000, [family.monday]), "2026-11-05");
         await close(family, "2026-11-10");
       }],
-      ["she left last a class with no fee", "CLASS_CHANGE_FEE_UNCLEAR", async (family) => {
+      ["she left last a class with no fee", "PRICE_ASSIGNMENT_REQUIRED", async (family) => {
         await close(family, "2026-10-20");
         const enrollment = await family.money.enroll(family.lucia, await family.academy.classTemplate("Gratis"), { from: "2026-10-20" });
         await close({ ...family, enrollment }, "2026-11-10");
@@ -500,8 +560,8 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
         await db.execute(sql`update zaltyko.family_members set starts_on = '2026-11-08' where athlete_id = ${family.lucia}::uuid`);
       }],
     ];
-    it.each(cases)("%s → %s", async (kind, expected, before, joined = JOINED) => {
-      const family = await sisters(kind);
+    it.each(cases)("%s → %s", async (kind, expected, before, joined = JOINED, history) => {
+      const family = await (history ? sisters(kind) : paying(kind));
       const other = await before(family);
       const enrollmentId = await family.money.enroll(family.lucia, typeof other === "string" ? other : family.tuesday, { from: joined });
       const quoted = await family.money.quote(family.payer.familyId, MONTH);
@@ -518,18 +578,35 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
     });
   });
 
-  it("an invoice sent before she joined keeps blocking the month, without her", async () => {
-    const family = await sisters("issued in between");
+  it("an invoice sent before she joined does not include her, says so, and its retry still works", async () => {
+    const family = await paying("issued in between");
+    const { money, payer, nora } = family;
     await leave(family, "2026-11-10");
-    expect((await family.money.issue(family.payer, MONTH)).invoice.totalAmountCents).toBe(4500);
-    await family.money.enroll(family.lucia, family.tuesday, { from: JOINED });
-    const quoted = await family.money.quote(family.payer.familyId, MONTH);
-    expect([quoted.canIssue, quoted.blockingReasons]).toEqual([false, ["PERIOD_ALREADY_INVOICED"]]);
-    await expect(family.money.issue(family.payer, MONTH)).rejects.toMatchObject({ code: "PERIOD_ALREADY_INVOICED" });
+    const command = { quoteHash: (await money.quote(payer.familyId, MONTH)).quoteHash!, idempotencyKey: commandKey() };
+    const issued = await money.issue(payer, MONTH, command);
+    expect(issued.invoice.totalAmountCents).toBe(4500);
+    await money.enroll(family.lucia, family.tuesday, { from: JOINED });
+    const quoted = await money.quote(payer.familyId, MONTH);
+    expect([quoted.canIssue, quoted.totalAmountCents, quoted.lines.map((line) => line.athleteId)]).toEqual([false, 4500, [nora]]);
+    expect(quoted.blockingReasons).toEqual(expect.arrayContaining(["CLASS_CHANGE_NOT_INVOICED", "PERIOD_ALREADY_INVOICED"]));
+    expect(await money.issue(payer, MONTH, { ...command, idempotencyKey: commandKey() })).toMatchObject({ replayed: true, invoice: { id: issued.invoice.id } });
+  });
+
+  it("invoiced first and changed class later: she is already in it, whatever the gap or the month before", async () => {
+    const family = await sisters("issued before leaving");
+    const { money, payer, lucia, nora } = family;
+    const command = { quoteHash: (await money.quote(payer.familyId, MONTH)).quoteHash!, idempotencyKey: commandKey() };
+    const issued = await money.issue(payer, MONTH, command);
+    await leave(family, "2026-11-03");
+    await money.enroll(lucia, family.tuesday, { from: "2026-11-30" });
+    const quoted = await money.quote(payer.familyId, MONTH);
+    expect([quoted.canIssue, quoted.blockingReasons, quoted.totalAmountCents]).toEqual([false, ["PERIOD_ALREADY_INVOICED"], 9000]);
+    expect(quoted.lines.map((line) => line.athleteId).sort()).toEqual([lucia, nora].sort());
+    expect(await money.issue(payer, MONTH, { ...command, idempotencyKey: commandKey() })).toMatchObject({ replayed: true, invoice: { id: issued.invoice.id } });
   });
 
   it("already invoiced here with another family: the new family pays for its own, not for her", async () => {
-    const family = await sisters("changes family");
+    const family = await paying("changes family");
     const { academy, money, lucia, monday, tuesday, plan } = family;
     await money.issue(family.payer, MONTH);
     const vega = await academy.athlete("Vega");
