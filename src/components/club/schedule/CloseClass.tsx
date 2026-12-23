@@ -45,20 +45,28 @@ export function CloseClass({ item, organizationId, now, onBack, onLeave, onLeave
   const [unsure, setUnsure] = useState(false);
   const key = useRef<{ day: string; value: string } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const asked = useRef(false);
   const url = `/api/v1/owner/classes/${item.classTemplateId}/close`;
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     if (!lastDay) return;
     const controller = new AbortController();
-    clubRequest<ClassClosingPreview>(`${url}?${new URLSearchParams({ organizationId, lastDay })}`, {
-      signal: controller.signal,
-    })
-      .then((preview) => setSeen({ day: lastDay, preview }))
-      .catch((cause: unknown) => {
-        // A day that was refused needs another day; anything else, another try.
-        if (!controller.signal.aborted) setSeen({ day: lastDay, error: errorText(cause), again: !refused(cause) });
-      });
-    return () => controller.abort();
+    const look = () =>
+      clubRequest<ClassClosingPreview>(`${url}?${new URLSearchParams({ organizationId, lastDay })}`, {
+        signal: controller.signal,
+      })
+        .then((preview) => setSeen({ day: lastDay, preview }))
+        .catch((cause: unknown) => {
+          // A day that was refused needs another day; anything else, another try.
+          if (!controller.signal.aborted) setSeen({ day: lastDay, error: errorText(cause), again: !refused(cause) });
+        });
+    // Nobody else in the club can save while the server works it out: a date being typed is asked for once.
+    const timer = window.setTimeout(look, asked.current ? 500 : 0);
+    asked.current = true;
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [url, organizationId, lastDay, attempt]);
   useEffect(() => {
     onLeave.current = busy ? () => undefined : error ? onLeaveAndRead : null;

@@ -421,6 +421,18 @@ describe("closing a class for good", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("asks once for a date that is being typed", async () => {
+    answers = [[/close/, () => CLOSING]];
+    await open();
+    await screen.findByRole("button", YES);
+    const day = screen.getByLabelText(/^Último día/);
+    for (const value of ["2027-01-01", "2027-01-10", "2027-01-11"]) fireEvent.change(day, { target: { value } });
+    // What was seen was of another day.
+    expect(screen.queryByRole("button", YES)).toBeNull();
+    await screen.findByRole("button", YES);
+    expect(calls("GET", /close/).map(({ url }) => url.slice(-10))).toEqual(["2027-01-13", "2027-01-11"]);
+  });
+
   it("can look again when there was no signal", async () => {
     let down = true;
     answers = [[/close/, () => (down ? Response.json({}, { status: 503 }) : CLOSING)]];
