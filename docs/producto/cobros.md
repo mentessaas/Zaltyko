@@ -35,6 +35,7 @@ column `groups.monthly_price_plan_id`. Otherwise there is no link and the addres
   amount asks again.
 - What happens is said by name: who starts to pay and from which month, who goes from one amount to another, who keeps their own fee, who is in no
   class and whose fee is held back by another class without one. A month is the first one that is invoiced whole (ADR-0034), so a first day after the 1st is said as the next month.
+- A mistyped amount is put right at once ("Corregida") while no invoice has gone out with it; afterwards the new one counts from the next month.
 - "Quien entre ahora no tendrá cuota. Vuelve a guardarla." means that a class was added to the group later, or its plan was archived.
 - A group without classes has nothing to charge for: it links to Horario.
 

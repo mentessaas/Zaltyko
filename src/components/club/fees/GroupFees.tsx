@@ -110,7 +110,7 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
               </div>
               {group.hasClasses || readOnly ? null : (
                 <p className="text-[15px] text-club-soft">
-                  Para ponerle cuota,{" "}
+                  {group.fee ? "Para cambiarla" : "Para ponerle cuota"},{" "}
                   <Link
                     href={`/owner/calendar?${query}`}
                     aria-label={`crea antes su clase: ${group.name}`}
@@ -172,6 +172,12 @@ export function feeEffects({
   const say = (member: MonthlyFeeMember): [what: string, name: string] => {
     const name = member.athleteName;
     if (member.change === "starts") return [`${now} desde ${monthName(firstMonth(member.from))}`, name];
+    // Typed wrong and no invoice has gone out with it: put right at once.
+    if (member.change === "corrected")
+      return [
+        `Corregida: ${now} desde ${monthName(firstMonth(member.from))}, y no ${before(member.currentAmountCents)}`,
+        name,
+      ];
     if (member.change === "changes") {
       const { alreadySet, from } = member;
       const since = `De ${before(alreadySet?.amountCents ?? member.currentAmountCents)} a ${now} desde ${monthName(firstMonth(from))}`;

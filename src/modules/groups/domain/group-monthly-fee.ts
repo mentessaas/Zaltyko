@@ -15,7 +15,10 @@ export const monthlyFeeRequestSchema = z
   .strict();
 export type MonthlyFeeRequest = z.infer<typeof monthlyFeeRequestSchema>;
 
-/** What happens to each gymnast who is in the group today. */
+/**
+ * What happens to each gymnast who is in the group today, and to who is not any more but would be invoiced with a fee
+ * of the group typed wrong (`corrected`, or `not_in_classes` when it has to be changed by hand).
+ */
 export type MonthlyFeeMember = {
   athleteId: string;
   athleteName: string;
@@ -26,6 +29,11 @@ export type MonthlyFeeMember = {
 } & (
   /** She pays nothing yet: the amount, from day 1 of this month or her first day in the class. */
   | { change: "starts"; from: string }
+  /**
+   * She has the group's fee and no invoice has gone out with it: the new amount takes its place at once, from day 1 of
+   * this month or the day it was going to start. Months before keep `currentAmountCents`.
+   */
+  | { change: "corrected"; from: string; currentAmountCents: number }
   /**
    * She pays the group's fee: the new amount from day 1 of a later month. Until then, `currentAmountCents`; or
    * `alreadySet`, when an earlier change that has not started yet comes first.

@@ -88,6 +88,13 @@ describe("what each group pays", () => {
     ]);
   });
 
+  it("says when a mistyped fee is put right at once", () => {
+    const members: MonthlyFeePreview["members"] = [
+      { athleteId: "a", athleteName: "Alma Vidal", classesWithoutFee: 0, change: "corrected", from: "2026-12-01", currentAmountCents: 5400 },
+    ];
+    expect(feeEffects({ ...PREVIEW, members }).map(({ what }) => plain(what))).toEqual(["Corregida: 45 € desde diciembre, y no 54 €"]);
+  });
+
   it("shows the amount of each group, and sends one without classes to the timetable", () => {
     render(<GroupFees {...props()} />);
     const rows = screen.getAllByRole("listitem");
