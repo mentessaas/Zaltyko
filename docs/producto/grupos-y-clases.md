@@ -72,12 +72,17 @@ The group's plan needs a column that is **not applied anywhere**
 
 ## Known limits
 
-- **Fees.** An enrollment left without a fee holds back the family's next invoices, sisters included
-  (`PRICE_ASSIGNMENT_REQUIRED`), as when she is enrolled by hand. It never charges a wrong amount. The proposal marks her
-  with `needsFee` only when joining would leave her without one and somebody in the family already pays.
+- **Fees.** An enrollment may be left without a price, and monthly invoicing asks every active enrollment of a family for one that
+  covers the whole month. So, when a family already pays:
+  - its next invoices wait, sisters included, until the new enrollment has a fee (`PRICE_ASSIGNMENT_REQUIRED`);
+  - the month she joins waits anyway, even with a fee, unless it was already issued: there is no part-month invoice
+    (`ENROLLMENT_PERIOD_INCOMPLETE`);
+  - a fee different from the one she has stops it too (`ATHLETE_TARIFF_CONFLICT`): one gymnast pays one plan.
+
+  It is the same as enrolling her by hand, and it never charges a wrong amount. The proposal marks her with `needsFee` only
+  when joining would leave her without a fee and somebody in the family already pays.
 - **The class her fee belongs to.** If the only class her plan covers ends, the invoice waits (`TARIFF_COVERAGE_INCOMPLETE`)
   until the director gives her another plan.
-- **The month she joins** waits unless it was already issued: there is no part-month invoice (`ENROLLMENT_PERIOD_INCOMPLETE`).
 - **Leaving.** Pausing or ending the membership, or unlinking a class, does not end enrollments. That is still done
   in Enrollments.
 - **Other screens that read the link.** Once classes are linked, the calendar shows the group on each session and its
