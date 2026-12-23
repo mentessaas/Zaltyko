@@ -1,0 +1,321 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+
+import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
+import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club-ui/request";
+import type { MonthlyFeeMember, MonthlyFeePreview, MonthlyFeeResult } from "@/modules/groups/domain/group-monthly-fee";
+import type { GroupFeeLine, GroupFees as Fees } from "@/modules/owner-directory/application/group-fees";
+
+import { ClubIcon } from "../ClubIcon";
+import { ClubNotice } from "../ClubNotice";
+import { ClubButton } from "../controls";
+import { joinNames, money } from "../gymnasts/facts";
+import { Leotard } from "../Leotard";
+import { amountText, monthName, parseAmount } from "./amounts";
+
+export interface GroupFeesProps {
+  organizationId: string;
+  locationId: string | null;
+  fees: Fees;
+  /** Several sites: two groups may have the same name. */
+  siteNames: Record<string, string>;
+}
+
+/** The amount of each group, one by one. Nothing here charges anybody. */
+export function GroupFees({ organizationId, locationId, fees, siteNames }: GroupFeesProps) {
+  const router = useRouter();
+  const policy = useOwnerPlanPolicy(organizationId);
+  const readOnly = policy.status === "ready" && policy.readOnly;
+  const [open, setOpen] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [said, setSaid] = useState("");
+  const status = useRef<HTMLParagraphElement>(null);
+  const query = new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) });
+  const several = Object.keys(siteNames).length > 1;
+
+  return (
+    <>
+      <p className="mb-2">
+        <Link
+          href={`/owner/payments?${query}`}
+          className="-ml-1 inline-flex min-h-11 items-center gap-1 font-semibold text-club-soft hover:text-club-ink"
+        >
+          <ClubIcon name="siguiente" className="rotate-90" />
+          Cobros
+        </Link>
+      </p>
+      <div className="mb-3.5 lg:mb-[22px]">
+        <h1 className="text-[31px] font-bold lg:text-[40px]">Cuánto paga cada grupo</h1>
+        <p className="mt-1.5 max-w-[60ch] text-club-soft">
+          Lo que paga al mes cada gimnasta. Quien entre en el grupo la tendrá puesta. No se cobra nada hasta que
+          prepares las cuotas del mes.
+        </p>
+      </div>
+      <ClubNotice ref={status} onClose={() => setSaid("")}>
+        {said}
+      </ClubNotice>
+      {fees.groups.length ? (
+        <ul>
+          {fees.groups.map((group) => (
+            <li key={group.groupId} className="border-t border-club-line py-3.5 first:border-0">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                <Leotard look={group.look} className="w-11 shrink-0" />
+                <p className="min-w-0 flex-1">
+                  <b className="block break-words text-[17px] font-semibold leading-snug">{group.name}</b>
+                  <span className="block text-[15px] text-club-soft">
+                    {[
+                      `${group.gymnasts} ${group.gymnasts === 1 ? "gimnasta" : "gimnastas"}`,
+                      several ? siteNames[group.locationId] : "",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </span>
+                  {group.needsReview ? (
+                    <span className="block text-[15px] font-semibold text-club-due">
+                      Vuelve a guardarla: ha cambiado alguna clase del grupo.
+                    </span>
+                  ) : null}
+                </p>
+                <p className="shrink-0 text-right">
+                  {group.fee ? (
+                    <>
+                      <b className="block font-club-display text-[21px] font-bold leading-tight">
+                        {money(group.fee.amountCents, group.fee.currency)}
+                      </b>
+                      <span className="block text-[15px] text-club-soft">al mes</span>
+                    </>
+                  ) : (
+                    <span className="text-club-soft">Sin cuota</span>
+                  )}
+                </p>
+                {readOnly ? null : group.hasClasses ? (
+                  <ClubButton
+                    tone={group.fee || open === group.groupId ? "soft" : "go"}
+                    className="max-sm:w-full sm:min-w-[136px]"
+                    disabled={saving}
+                    aria-expanded={open === group.groupId}
+                    aria-label={`${group.fee ? "Cambiar la cuota de" : "Poner la cuota de"} ${group.name}`}
+                    onClick={() => {
+                      setSaid("");
+                      setOpen(open === group.groupId ? null : group.groupId);
+                    }}
+                  >
+                    {group.fee ? "Cambiar" : "Poner cuota"}
+                  </ClubButton>
+                ) : (
+                  <ClubButton asChild tone="soft" className="max-sm:w-full sm:min-w-[136px]">
+                    <Link href={`/owner/calendar?${query}`} aria-label={`Poner día y hora a ${group.name}`}>
+                      Falta su horario
+                    </Link>
+                  </ClubButton>
+                )}
+              </div>
+              {open === group.groupId && !readOnly ? (
+                <FeeForm
+                  organizationId={organizationId}
+                  group={group}
+                  currency={group.fee?.currency ?? fees.currency}
+                  onBusy={setSaving}
+                  onCancel={() => setOpen(null)}
+                  onSaved={(text) => {
+                    setOpen(null);
+                    setSaid(text);
+                    router.refresh();
+                    requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
+                  }}
+                />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-club-soft">
+          Todavía no hay grupos.{" "}
+          <Link href={`/owner/club?${query}`} className="font-semibold text-club-ink underline underline-offset-4">
+            Crear el primero
+          </Link>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The first month that is invoiced with a fee that starts that day: only whole months are (ADR-0034). */
+export function firstMonth(from: string): string {
+  const [year, month, day] = from.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, day === 1 ? month - 1 : month, 1)).toISOString().slice(0, 10);
+}
+
+/** What happens to each one, the same thing said once. */
+export function feeEffects({
+  members,
+  amountCents,
+  currency,
+}: MonthlyFeePreview): Array<{ what: string; who: string }> {
+  const now = money(amountCents, currency);
+  const before = (cents: number | null) => (cents === null ? "" : money(cents, currency));
+  const say = (member: MonthlyFeeMember): [what: string, name: string] => {
+    const name = member.athleteName;
+    if (member.change === "starts") return [`Pagan ${now} desde ${monthName(firstMonth(member.from))}`, name];
+    if (member.change === "changes")
+      return [
+        `Pasan de ${before(member.currentAmountCents)} a ${now} desde ${monthName(firstMonth(member.from))}`,
+        name,
+      ];
+    if (member.reason === "same_fee") return [`Ya pagan ${now}`, name];
+    if (member.reason === "not_in_classes") return ["No pagan todavía, porque no están en ninguna clase", name];
+    const own = before(member.currentAmountCents);
+    return ["Siguen con la cuota que ya tienen", own ? `${name} (${own})` : name];
+  };
+  const found = new Map<string, string[]>();
+  for (const [what, name] of members.map(say)) found.set(what, [...(found.get(what) ?? []), name]);
+  return [...found].map(([what, names]) => ({ what, who: joinNames(names) }));
+}
+
+function FeeForm({
+  organizationId,
+  group,
+  currency,
+  onBusy,
+  onCancel,
+  onSaved,
+}: {
+  organizationId: string;
+  group: GroupFeeLine;
+  currency: string;
+  onBusy: (busy: boolean) => void;
+  onCancel: () => void;
+  onSaved: (text: string) => void;
+}) {
+  const id = useId();
+  const url = `/api/v1/owner/groups/${group.groupId}/monthly-fee`;
+  const [text, setText] = useState(group.fee ? amountText(group.fee.amountCents) : "");
+  const [preview, setPreview] = useState<MonthlyFeePreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const key = useRef("");
+  const amount = useRef<HTMLInputElement>(null);
+  const effects = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    amount.current?.focus({ preventScroll: true });
+    amount.current?.select();
+    amount.current?.form?.scrollIntoView({ block: "nearest" });
+  }, []);
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const cents = parseAmount(text);
+    if (!cents) return setError("Escribe cuánto paga al mes cada gimnasta.");
+    setBusy(true);
+    setError("");
+    try {
+      if (!preview) {
+        // First who it changes for, and only then it can be saved.
+        const query = new URLSearchParams({ organizationId, amountCents: String(cents) });
+        setPreview(await clubRequest<MonthlyFeePreview>(`${url}?${query}`));
+        key.current = commandKey("club-group-fee");
+        requestAnimationFrame(() => {
+          effects.current?.focus({ preventScroll: true });
+          effects.current?.scrollIntoView({ block: "nearest" });
+        });
+        return;
+      }
+      const done = await clubRequest<MonthlyFeeResult>(url, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "idempotency-key": key.current },
+        body: JSON.stringify({ organizationId, amountCents: preview.amountCents }),
+      });
+      const changed = done.members.filter(({ change }) => change !== "none").length;
+      onSaved(
+        `${group.name}: ${money(done.amountCents, done.currency)} al mes. ${
+          changed ? `Cambia para ${changed} ${changed === 1 ? "gimnasta" : "gimnastas"}.` : "Es para quien entre."
+        }`
+      );
+    } catch (cause) {
+      setError(errorText(cause));
+      // Refused: what she saw is no longer true, so she looks at it again.
+      if (preview && cause instanceof ClubRequestError && cause.answered) setPreview(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const lines = preview ? feeEffects(preview) : [];
+  return (
+    <form
+      onSubmit={submit}
+      aria-label={`Cuota de ${group.name}`}
+      className="mt-3 grid scroll-mb-[calc(var(--club-tabs-height,0px)+12px)] scroll-mt-3 grid-cols-[minmax(0,1fr)] gap-4 rounded-[20px] bg-club-fill p-4 lg:p-5"
+    >
+      <label className="grid max-w-[220px] gap-1.5 font-semibold">
+        Cada mes
+        <span className="relative block">
+          <input
+            ref={amount}
+            inputMode="decimal"
+            autoComplete="off"
+            value={text}
+            readOnly={busy}
+            aria-describedby={error ? `${id}-error` : undefined}
+            aria-invalid={error && !preview ? true : undefined}
+            onChange={(event) => {
+              setText(event.target.value);
+              setPreview(null);
+              setError("");
+            }}
+            className="min-h-[50px] w-full rounded-[14px] bg-club-bg px-3.5 pr-14 font-semibold"
+          />
+          <span aria-hidden="true" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-club-soft">
+            {currency === "EUR" ? "€" : currency}
+          </span>
+        </span>
+      </label>
+      {preview ? (
+        <div ref={effects} tabIndex={-1} className="grid gap-3 outline-none">
+          <h2 className="text-xl font-bold">
+            {lines.length ? "Esto es lo que pasa" : "Todavía no hay nadie en el grupo"}
+          </h2>
+          {lines.length ? (
+            <ul className="grid gap-2.5">
+              {lines.map(({ what, who }) => (
+                <li key={what}>
+                  <b className="block font-semibold">{what}</b>
+                  <span className="block break-words text-club-soft">{who}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Quien entre pagará {money(preview.amountCents, preview.currency)} al mes.</p>
+          )}
+        </div>
+      ) : null}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="font-semibold text-club-due">
+          {error}
+        </p>
+      ) : null}
+      <p className="flex flex-wrap gap-2">
+        <ClubButton type="submit" disabled={busy}>
+          {busy
+            ? preview
+              ? "Guardando…"
+              : "Mirando…"
+            : preview
+              ? `Guardar ${money(preview.amountCents, preview.currency)} al mes`
+              : "Ver a quién le cambia"}
+        </ClubButton>
+        <ClubButton tone="ghost" disabled={busy} onClick={onCancel}>
+          Cancelar
+        </ClubButton>
+      </p>
+    </form>
+  );
+}

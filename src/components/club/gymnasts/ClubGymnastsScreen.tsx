@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { isAthleteProgressAvailableForPage } from "@/modules/athlete-progress/application/athlete-progress-service";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { listAthletes } from "@/modules/owner-directory/application/list-athletes";
 
@@ -44,6 +45,7 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
           locationId: oneSite ? (scope.selectedLocationId ?? scope.locations[0]?.id ?? null) : null,
           coach: scope.member.role === "coach",
           canPlace: ["owner", "admin"].includes(scope.member.role) && scope.member.locationScopeMode === "all",
+          canMove: scope.member.role !== "coach" && isGroupClassEnrollmentEnabled(),
           timezones: Object.fromEntries(scope.locations.map(({ id, timezone }) => [id, timezone ?? "Europe/Madrid"])),
           tools: { notes, levels },
         }}

@@ -18,6 +18,7 @@ import type { ProgressTools } from "../progress/ProgressDialog";
 import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
+import { MoveGroup } from "./MoveGroup";
 
 const ProgressDialog = dynamic(() => import("../progress/ProgressDialog").then((module) => module.ProgressDialog));
 
@@ -28,6 +29,8 @@ export interface RecordScope {
   coach: boolean;
   /** May give a gymnast her first group: owner or admin with every site. */
   canPlace: boolean;
+  /** Groups and classes go together: changing group also changes her lists. */
+  canMove?: boolean;
   /** Time zone of each site: a group starts on the day it is there. */
   timezones: Record<string, string>;
   /** What can be written down about her. */
@@ -331,7 +334,12 @@ function Facts({
           <p>No está en ninguna clase, así que no sale en las listas.</p>
         )}
         {scope.coach || !record.athlete.isActive ? null : (
-          <JoinGroup record={record} scope={scope} groups={groups} onChanged={onChanged} />
+          <>
+            {scope.canMove ? (
+              <MoveGroup record={record} organizationId={scope.organizationId} groups={groups} onChanged={onChanged} />
+            ) : null}
+            <JoinGroup record={record} scope={scope} groups={groups} onChanged={onChanged} />
+          </>
         )}
       </Section>
 
@@ -407,7 +415,7 @@ function Facts({
   );
 }
 
-/** Puts her in one more group. Leaving one is still done in Grupos. */
+/** Puts her in one more group. Leaving one without joining another is still done in Grupos. */
 function JoinGroup({
   record,
   scope,
@@ -460,7 +468,7 @@ function JoinGroup({
         body: JSON.stringify(body),
       });
       key.current = null;
-      setSaid(joinedText(record.athlete.givenName, group.name, joined, isFirst));
+      setSaid(joinedText(record.athlete.givenName, group.name, joined, isFirst, Boolean(record.fees)));
       setOpen(false);
       window.dispatchEvent(new Event(GYMNASTS_CHANGED));
       onChanged();

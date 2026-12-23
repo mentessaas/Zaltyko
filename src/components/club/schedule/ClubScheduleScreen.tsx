@@ -47,6 +47,7 @@ export async function ClubScheduleScreen({
         sites={scope.locations.map(({ id, name, timezone }) => ({ id, name, timezone: timezone ?? "Europe/Madrid" }))}
         choices={choices}
         canCreate={!coach && isGroupClassEnrollmentEnabled()}
+        canEnd={!coach && isGroupClassEnrollmentEnabled()}
         tellsFamilies={tellsFamilies}
       />
     </ClubShell>

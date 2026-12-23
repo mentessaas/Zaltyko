@@ -5,28 +5,33 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { clubRequest, commandKey, errorText, GYMNASTS_CHANGED } from "@/lib/club-ui/request";
+import type { JoinFee } from "@/modules/groups/domain/join-fee";
 import type { AthleteList } from "@/modules/owner-directory/application/list-athletes";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
+import { feeText } from "./facts";
 import { GroupPicker } from "./GroupPicker";
 
 export interface Joined {
   athleteId: string;
   /** Lists she is in from now on. Missing while joining a group does not enroll. */
   enrollments?: unknown[];
+  /** The fee of those classes. */
+  fee?: JoinFee | null;
 }
 
-/** What joining a group did, without promising a list she is not in. */
-export function joinedText(name: string, group: string, joined: Joined, isNew: boolean): string {
+/** What joining a group did, without promising a list she is not in. The fee is only for who sees money. */
+export function joinedText(name: string, group: string, joined: Joined, isNew: boolean, money = false): string {
   if (!joined.enrollments)
     return `${name} ya está en ${group}. Para que salga en la lista, falta apuntar su clase en Inscripciones.`;
   if (joined.enrollments.length === 0) {
     // Somebody who already trained may have been in those classes before.
     return `${name} ya está en ${group}. ${isNew ? "Ese grupo todavía no tiene clases." : "No ha hecho falta añadir más clases."}`;
   }
-  return `${name} ya está en ${group} y sale en sus listas.`;
+  const fee = money && joined.fee ? ` ${feeText(joined.fee, group)}` : "";
+  return `${name} ya está en ${group} y sale en sus listas.${fee}`;
 }
 
 interface AddGymnastProps {

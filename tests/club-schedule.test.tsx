@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -335,5 +335,62 @@ describe("changing a class", () => {
     await screen.findByText(/entrena los viernes de 17:00 a 20:00/);
     const [one, two] = calls("PUT", /slot/);
     expect(one!.key).toBe(two!.key);
+  });
+});
+
+describe("closing a class for good", () => {
+  const CLOSING = {
+    classTemplateId: "t-fri", className: "Base tarde", lastDay: "2027-01-13", month: "2027-01", sessionsRemoved: 9, listsNotTaken: ["2027-01-11T16:00:00Z", "2027-01-12T16:00:00Z"],
+    gymnasts: [
+      { athleteId: "alma", athleteName: "Alma Vidal", leftWithoutClass: true, invoice: "drops_out" },
+      { athleteId: "noa", athleteName: "Noa Campos", leftWithoutClass: false, invoice: "unaffected" },
+    ],
+  };
+  const open = async (extra: Partial<ClubScheduleProps> = {}) => {
+    render(<ClubSchedule {...props({ canEnd: true, choices: { groups: GROUPS, coaches: null }, ...extra })} />);
+    await user.click(screen.getAllByRole("button", { name: /viernes 15 de enero/ })[0]!);
+    await user.click(screen.getByRole("button", { name: "Cambiar la clase" }));
+  };
+
+  it("says who drops out of the invoice, who is left alone and what lists are missing, and closes once", async () => {
+    answers = [[/^POST .*close/, () => ({ ...CLOSING, replayed: false })], [/^GET .*close/, () => CLOSING]];
+    await open();
+    await user.click(screen.getByRole("button", { name: "Cerrar la clase" }));
+    expect(document.activeElement?.textContent).toBe("¿Cerrar Base 3 del todo?");
+    const warning = (await screen.findByText(/La cuota de enero todavía no ha salido, y se queda fuera/)).closest("div")!;
+    expect(warning.textContent).toContain("Alma Vidal");
+    expect(warning.textContent).not.toContain("Noa");
+    expect(within(warning).getByRole("link").getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=l");
+    expect(screen.getByText("Quedan 2 listas sin pasar").parentElement!.textContent).toContain("Las del 11 de enero y 12 de enero");
+    expect(screen.getByText("Se queda sin ninguna clase:").parentElement!.textContent).toContain("Alma Vidal.");
+    await user.dblClick(screen.getByRole("button", { name: "Sí, cerrar la clase" }));
+    expect((await screen.findByText(/^Base 3 está cerrada\. Su último día es hoy\. Sus 2 gimnastas/)).textContent).toBeTruthy();
+    const [post, ...more] = calls("POST", /close/);
+    expect(more).toHaveLength(0);
+    expect(post).toMatchObject({ url: "/api/v1/owner/classes/t-fri/close", body: { organizationId: "org", lastDay: "2027-01-13" } });
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("cannot be closed on a day the server refuses, and says why", async () => {
+    answers = [[/lastDay=2027-01-13/, () => CLOSING], [/lastDay=2027-01-05/, () => Response.json({ detail: "Hay una lista pasada el 11 de enero." }, { status: 409 })]];
+    await open();
+    await user.click(screen.getByRole("button", { name: "Cerrar la clase" }));
+    await screen.findByRole("button", { name: "Sí, cerrar la clase" });
+    const day = screen.getByLabelText("Último día");
+    expect(day.getAttribute("max")).toBe("2027-01-13");
+    fireEvent.change(day, { target: { value: "2027-01-05" } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Hay una lista pasada el 11 de enero.");
+    expect(screen.queryByRole("button", { name: "Sí, cerrar la clase" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "No, dejarla" }));
+    expect(screen.getByRole("heading", { name: "Cambiar la clase" })).toBeTruthy();
+  });
+
+  it("is for every week and not for one day, and only where a class can be ended", async () => {
+    await open();
+    await user.click(screen.getByRole("button", { name: "Solo el 15" }));
+    expect(screen.queryByRole("button", { name: "Cerrar la clase" })).toBeNull();
+    cleanup();
+    await open({ canEnd: false });
+    expect(screen.queryByRole("button", { name: "Cerrar la clase" })).toBeNull();
   });
 });

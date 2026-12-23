@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+
+import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
+import { clubRequest, ClubRequestError, commandKey, errorText, GYMNASTS_CHANGED } from "@/lib/club-ui/request";
+import type { GroupMovePreview, GroupMoveResult } from "@/modules/groups/domain/group-move";
+import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
+import type { AthleteList } from "@/modules/owner-directory/application/list-athletes";
+
+import { ClubButton } from "../controls";
+import { feeText, joinNames, longDay } from "./facts";
+import { GroupPicker } from "./GroupPicker";
+
+interface MoveGroupProps {
+  record: AthleteRecord;
+  organizationId: string;
+  groups: AthleteList["groups"];
+  onChanged: () => void;
+}
+
+/** From one group to another, all at once: she sees what happens and then says yes. */
+export function MoveGroup({ record, organizationId, groups, onChanged }: MoveGroupProps) {
+  const policy = useOwnerPlanPolicy(organizationId);
+  const id = useId();
+  const mine = record.groups.filter(({ status }) => status === "active");
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [preview, setPreview] = useState<GroupMovePreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [said, setSaid] = useState("");
+  const key = useRef("");
+  const summary = useRef<HTMLHeadingElement>(null);
+  const answer = useRef<HTMLParagraphElement>(null);
+  const from = mine.length === 1 ? mine[0] : mine.find(({ groupId }) => groupId === leaving);
+  const placesFor = (locationId: string) =>
+    groups.filter(
+      (group) => group.locationId === locationId && !record.groups.some(({ groupId }) => groupId === group.groupId)
+    );
+  const others = from ? placesFor(from.locationId) : [];
+  const offered =
+    mine.some(({ locationId }) => placesFor(locationId).length > 0) && !(policy.status === "ready" && policy.readOnly);
+  useEffect(() => {
+    if (preview) summary.current?.focus({ preventScroll: true });
+  }, [preview]);
+  if (!offered && !said) return null;
+
+  const nameOf = (groupId: string) => groups.find((group) => group.groupId === groupId)?.name ?? "su grupo nuevo";
+  const { givenName, athleteId } = record.athlete;
+
+  async function look(toGroupId: string) {
+    if (busy || !from) return;
+    setBusy(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ organizationId, athleteId, fromGroupId: from.groupId });
+      setPreview(await clubRequest<GroupMovePreview>(`/api/v1/owner/groups/${toGroupId}/moves?${query}`));
+      key.current = commandKey("club-move");
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function move({ toGroupId, fromGroupId }: GroupMovePreview) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const done = await clubRequest<GroupMoveResult>(`/api/v1/owner/groups/${toGroupId}/moves`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": key.current },
+        body: JSON.stringify({ organizationId, athleteId, fromGroupId }),
+      });
+      const group = nameOf(toGroupId);
+      setSaid(
+        [
+          `${givenName} ya está en ${group}.`,
+          done.leftWithoutClass ? "Ese grupo todavía no tiene clases." : "",
+          record.fees && done.fee ? feeText(done.fee, group, done.feeFrom) : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+      setOpen(false);
+      setPreview(null);
+      setLeaving(null);
+      window.dispatchEvent(new Event(GYMNASTS_CHANGED));
+      onChanged();
+      requestAnimationFrame(() => answer.current?.focus({ preventScroll: true }));
+    } catch (cause) {
+      setError(errorText(cause));
+      // Refused: something changed since she looked at it.
+      if (cause instanceof ClubRequestError && cause.answered) setPreview(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2.5 grid justify-items-start gap-2.5">
+      <p
+        ref={answer}
+        role="status"
+        tabIndex={-1}
+        className="rounded-2xl bg-club-fill px-4 py-3 outline-none empty:hidden"
+      >
+        {said}
+      </p>
+      {offered ? (
+        <ClubButton
+          tone="soft"
+          aria-expanded={open}
+          disabled={busy}
+          onClick={() => {
+            setOpen(!open);
+            setPreview(null);
+            setLeaving(null);
+            setError("");
+            setSaid("");
+          }}
+        >
+          Cambiar de grupo
+        </ClubButton>
+      ) : null}
+      {open && offered && preview ? (
+        <section aria-labelledby={id} className="grid w-full gap-3 rounded-[20px] bg-club-fill p-4">
+          <h4 id={id} ref={summary} tabIndex={-1} className="text-xl font-bold outline-none">
+            De {from?.name} a {nameOf(preview.toGroupId)}
+          </h4>
+          <MoveFacts
+            preview={preview}
+            group={nameOf(preview.toGroupId)}
+            name={givenName}
+            money={Boolean(record.fees)}
+          />
+          {error ? <Alert>{error}</Alert> : null}
+          <p className="flex flex-wrap gap-2">
+            {preview.canMove ? (
+              <ClubButton disabled={busy} onClick={() => void move(preview)}>
+                {busy ? "Guardando…" : `Pasarla a ${nameOf(preview.toGroupId)}`}
+              </ClubButton>
+            ) : null}
+            <ClubButton
+              tone={preview.canMove ? "ghost" : "soft"}
+              className={preview.canMove ? undefined : "bg-club-bg"}
+              disabled={busy}
+              onClick={() => {
+                setPreview(null);
+                setError("");
+              }}
+            >
+              Elegir otro grupo
+            </ClubButton>
+          </p>
+        </section>
+      ) : open && offered ? (
+        <div className="grid w-full gap-2" aria-busy={busy}>
+          {mine.length > 1 && !from ? (
+            <>
+              <p id={id} className="font-semibold">
+                ¿Qué grupo deja?
+              </p>
+              <GroupPicker
+                groups={mine.filter(({ locationId }) => placesFor(locationId).length > 0)}
+                value={null}
+                onChange={setLeaving}
+                labelledBy={id}
+              />
+            </>
+          ) : (
+            <>
+              <p id={id} className="font-semibold">
+                {busy ? "Mirando…" : `Deja ${from?.name}. ¿A cuál pasa?`}
+              </p>
+              <GroupPicker groups={others} value={null} onChange={(groupId) => void look(groupId)} labelledBy={id} />
+            </>
+          )}
+          {error ? <Alert>{error}</Alert> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const Alert = ({ children }: { children: string }) => (
+  <p role="alert" className="font-semibold text-club-due">
+    {children}
+  </p>
+);
+
+function MoveFacts({
+  preview,
+  group,
+  name,
+  money,
+}: {
+  preview: GroupMovePreview;
+  group: string;
+  name: string;
+  money: boolean;
+}) {
+  const { leaves, keeps, joins, movesOn, fee, feeFrom, canMove, groupFull, leftWithoutClass } = preview;
+  if (!canMove) {
+    const full = joins.filter((item) => item.full).map((item) => item.name);
+    return (
+      <p>
+        {groupFull || !full.length
+          ? `No queda sitio en ${group}.`
+          : `No queda sitio en ${full.length === 1 ? "la clase" : "las clases"} ${joinNames(full)}.`}
+      </p>
+    );
+  }
+  const later = joins.filter(({ startsOn }) => startsOn > movesOn);
+  return (
+    <ul className="grid gap-1.5">
+      {leaves.length ? <li>Desde hoy no sale en {joinNames(leaves.map((item) => item.name))}.</li> : null}
+      {keeps.length ? <li>Sigue en {joinNames(keeps.map((item) => item.name))}.</li> : null}
+      {joins.length > later.length ? (
+        <li>
+          Desde hoy sale en {joinNames(joins.filter(({ startsOn }) => startsOn <= movesOn).map((item) => item.name))}.
+        </li>
+      ) : null}
+      {later.map((item) => (
+        <li key={item.classTemplateId}>
+          Saldrá en {item.name} desde el {longDay(item.startsOn)}.
+        </li>
+      ))}
+      {leftWithoutClass ? (
+        <li className="font-semibold">
+          {group} todavía no tiene clases: {name} no saldrá en ninguna lista{money ? " ni tendrá cuota" : ""}.
+        </li>
+      ) : null}
+      {money && fee ? <li className="font-semibold">{feeText(fee, group, feeFrom)}</li> : null}
+    </ul>
+  );
+}

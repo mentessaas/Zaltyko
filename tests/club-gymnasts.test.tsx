@@ -352,6 +352,92 @@ describe("her record", () => {
   });
 });
 
+describe("moving her to another group", () => {
+  const MOVE = {
+    athleteId: "noa", athleteName: "Noa Campos", fromGroupId: "base", toGroupId: "mini", movesOn: "2026-12-23",
+    leaves: [{ classTemplateId: "t1", name: "Base tarde" }], keeps: [], joins: [{ classTemplateId: "t2", name: "Mini tarde", startsOn: "2026-12-23", full: false }],
+    leftWithoutClass: false, fee: { athleteId: "noa", source: "group", pricePlanId: "p", amountCents: 3500, currency: "EUR", classesWithoutFee: 0 }, feeFrom: "2027-01",
+    canMove: true, groupFull: false,
+  };
+  const paying: Partial<AthleteRecord> = { fees: { items: [], totals: [] } };
+  const open = async (extra: Partial<AthleteRecord> = paying, more: Partial<ClubGymnastsProps> = {}) => {
+    answers.push([/record/, () => record(NOA, extra)], [/athletes\?/, () => list([NOA, VERA])]);
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, canMove: true }, ...more })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Cambiar de grupo" }));
+  };
+  const pick = (group: string) => user.click(within(screen.getByRole("group", { name: /¿A cuál pasa\?/ })).getByRole("button", { name: group }));
+
+  it("says what happens, with the fee, before doing it once", async () => {
+    answers = [[/moves/, (_url, init) => (init?.method === "POST" ? { ...MOVE, membershipId: "m", replayed: false } : MOVE)]];
+    await open();
+    await pick("Mini");
+    const summary = await screen.findByRole("region", { name: "De Base 3 a Mini" });
+    expect(within(summary).getByText("Desde hoy no sale en Base tarde.")).toBeTruthy();
+    expect(within(summary).getByText("Desde hoy sale en Mini tarde.")).toBeTruthy();
+    expect(within(summary).getByText(/^Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
+    expect(asked.filter(({ init }) => init?.method === "POST")).toHaveLength(0);
+    await user.dblClick(within(summary).getByRole("button", { name: "Pasarla a Mini" }));
+    expect(await screen.findByText(/^Noa ya está en Mini\. Pagará 35\s€ al mes desde enero\.$/)).toBeTruthy();
+    const posts = asked.filter(({ init }) => init?.method === "POST");
+    expect(posts.map(({ url }) => url)).toEqual(["/api/v1/owner/groups/mini/moves"]);
+    expect(JSON.parse(String(posts[0]!.init!.body))).toEqual({ organizationId: "org", athleteId: "noa", fromGroupId: "base" });
+  });
+
+  it("says nothing of money to who does not see it", async () => {
+    answers = [[/moves/, () => MOVE]];
+    await open({});
+    await pick("Mini");
+    const summary = await screen.findByRole("region", { name: "De Base 3 a Mini" });
+    expect(summary.textContent).not.toMatch(/€|cuota/);
+  });
+
+  it("does not offer to move her where there is no room", async () => {
+    answers = [[/moves/, () => ({ ...MOVE, canMove: false, joins: [{ ...MOVE.joins[0], full: true }] })]];
+    await open();
+    await pick("Mini");
+    expect(await screen.findByText("No queda sitio en la clase Mini tarde.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pasarla/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Elegir otro grupo" }));
+    expect(screen.getByRole("group", { name: /¿A cuál pasa\?/ })).toBeTruthy();
+  });
+
+  it("looks again after a refusal, and repeats the same request after a lost answer", async () => {
+    let reply: () => unknown = () => Response.json({}, { status: 503 });
+    answers = [[/moves/, (_url, init) => (init?.method === "POST" ? reply() : MOVE)]];
+    await open();
+    await pick("Mini");
+    await user.click(await screen.findByRole("button", { name: "Pasarla a Mini" }));
+    await screen.findByRole("alert");
+    reply = () => Response.json({ detail: "Mini ya está completo." }, { status: 409 });
+    await user.click(screen.getByRole("button", { name: "Pasarla a Mini" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Mini ya está completo.");
+    expect(screen.queryByRole("button", { name: "Pasarla a Mini" })).toBeNull();
+    const keys = asked.filter(({ init }) => init?.method === "POST").map(({ init }) => (init!.headers as Record<string, string>)["idempotency-key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("asks which one she leaves when she is in two", async () => {
+    const third = { ...GROUPS[1]!, groupId: "alto", name: "Nivel 7" };
+    const two = record(NOA).groups[0]!;
+    answers = [[/groups\/alto\/moves/, () => ({ ...MOVE, fromGroupId: "mini", toGroupId: "alto" })]];
+    await open({ groups: [two, { ...two, groupId: "mini", name: "Mini", membershipId: "m2" }] }, { initial: list([NOA, VERA], { groups: [...GROUPS, third] }) });
+    await user.click(within(screen.getByRole("group", { name: "¿Qué grupo deja?" })).getByRole("button", { name: "Mini" }));
+    await pick("Nivel 7");
+    await screen.findByRole("region", { name: "De Mini a Nivel 7" });
+    expect(calls(/moves/)[0]!.url).toContain("fromGroupId=mini");
+  });
+
+  it("is not there while groups and classes are apart", async () => {
+    answers = [[/record/, () => record(NOA)]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("button", { name: "Añadir a otro grupo" });
+    expect(screen.queryByRole("button", { name: "Cambiar de grupo" })).toBeNull();
+  });
+});
+
 describe("adding a gymnast", () => {
   const fill = async (given: string, family: string) => {
     await user.click(screen.getByRole("button", { name: "Añadir gimnasta" }));

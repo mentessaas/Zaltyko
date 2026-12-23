@@ -1,3 +1,4 @@
+import type { JoinFee } from "@/modules/groups/domain/join-fee";
 import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
 import type { AthleteListItem } from "@/modules/owner-directory/application/list-athletes";
@@ -12,6 +13,26 @@ export const money = (cents: number, currency: string) =>
     currency,
     minimumFractionDigits: cents % 100 ? 2 : 0,
   }).format(cents / 100);
+
+const monthOnly = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "UTC" });
+
+/** The fee she has after joining a group, or what is left to do about it. `from` is the first month (YYYY-MM). */
+export function feeText(fee: JoinFee, group: string, from?: string | null): string {
+  if (fee.source) {
+    const amount = `${money(fee.amountCents, fee.currency)} al mes`;
+    if (fee.source === "hers") return `Sigue pagando lo suyo, ${amount}.`;
+    return `Pagará ${amount}${from ? ` desde ${monthOnly.format(new Date(`${from}-01T00:00:00Z`))}` : ""}.`;
+  }
+  switch (fee.reason) {
+    case "group_without_fee":
+      return `${group} no tiene cuota puesta: falta ponerle la suya.`;
+    case "group_fee_unavailable":
+    case "group_fee_incomplete":
+      return `La cuota de ${group} hay que volver a guardarla: falta ponerle la suya.`;
+    default:
+      return "Su cuota no está clara: falta revisarla.";
+  }
+}
 
 /** "Alma Vidal y Noa Campos". */
 export const joinNames = (names: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(names);
