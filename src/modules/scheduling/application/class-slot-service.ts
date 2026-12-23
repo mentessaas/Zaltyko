@@ -129,7 +129,7 @@ export async function changeClassSlot(command: z.input<typeof commandSchema>): P
     if (!next && others.length === 0) {
       throw new OperationalError(
         "INVALID_STATE_TRANSITION",
-        "Es el único día de esta clase. Cerrar la clase entera también cambia las cuotas y todavía no se puede hacer aquí.",
+        "Es el único día de esta clase. Para quitarlo hay que cerrar la clase entera.",
         409
       );
     }

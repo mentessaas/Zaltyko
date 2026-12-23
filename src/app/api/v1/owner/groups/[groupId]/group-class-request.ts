@@ -31,7 +31,7 @@ function noStore(response: NextResponse): NextResponse {
   return response;
 }
 
-const invalid = (detail: string) =>
+export const invalid = (detail: string) =>
   noStore(problemResponse({ status: 400, title: "Faltan datos", detail, type: "invalid-group-class-request" }));
 
 async function withScope(

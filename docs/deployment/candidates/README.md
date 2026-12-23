@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261223120000_group_leotard_candidate.sql` | `b284a43502a7dffe59e631a28709fc3e4cb08d6eba20b9e1fa5a14e99b433d55` | No aplicada en ningún entorno |
+| `20261223120000_group_leotard_candidate.sql` | `b284a43502a7dffe59e631a28709fc3e4cb08d6eba20b9e1fa5a14e99b433d55` | Aplicada en staging el 23-12-2026 (autorización de Elvis para staging). No aplicada en producción |
 
 Adds two nullable columns to `zaltyko.groups`: `color` (hex, `#rrggbb` in lower
 case) and `leotard_cut` (`v`, `diag`, `wave`, `sun`, `gems`, `band`, `side`,
@@ -24,7 +24,7 @@ To undo it: `alter table zaltyko.groups drop column color, drop column leotard_c
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | No aplicada en ningún entorno |
+| `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | Aplicada en staging el 23-12-2026 (autorización de Elvis para staging). No aplicada en producción |
 
 Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
 of the same academy, and its partial index (ADR-0033). No row changes and no new
