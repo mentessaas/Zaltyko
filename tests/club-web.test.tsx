@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Some pages choose their questions when they load.
@@ -14,7 +15,7 @@ vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
 
 import FaqPage from "@/app/(site)/faq/page";
 import SpainPage from "@/app/espana/page";
-import HomePage from "@/app/page";
+import HomePage, { metadata as homeMetadata } from "@/app/page";
 import PricingPage from "@/app/pricing/page";
 import { TryList } from "@/components/club/web/TryList";
 import { NEW_UI_FLAG } from "@/lib/club-ui/flag";
@@ -62,6 +63,15 @@ describe("the public home, redesigned", () => {
     expect(screen.queryByRole("button", { name: "Parar los movimientos" })).toBeNull();
   });
 
+  it("has one heading and every message in the page that search engines get", () => {
+    const html = renderToStaticMarkup(<HomePage />);
+    expect(html.match(/<h1[^>]*>([^<]*)<\/h1>/g)?.map((item) => item.replace(/<[^>]*>/g, ""))).toEqual(["El software de tu academia de gimnasia"]);
+    for (const message of ["Pasa lista en tres toques", "Quién debe, cuánto y desde cuándo", "Tu Excel, convertido en club", "Sabes quién puede subir de nivel"]) {
+      expect(html).toContain(`>${message}</p>`);
+    }
+    expect(String(homeMetadata.title ?? "")).not.toMatch(/tres toques/);
+  });
+
   it("shows another element each time, with her own leotard, until somebody stops it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -75,13 +85,16 @@ describe("the public home, redesigned", () => {
     const wall = () => container.querySelector<HTMLElement>('[aria-labelledby="hero-title"]')!.style.getPropertyValue("--group-light");
     const walls: string[] = [];
     for (let turn = 1; turn <= 6; turn += 1) {
-      await act(() => vi.advanceTimersByTimeAsync(turn === 1 ? 50 : 5400));
+      await act(() => vi.advanceTimersByTimeAsync(turn === 1 ? 50 : 4000));
       expect(picture()).toBe(`blob:${turn}`);
       walls.push(wall());
     }
     expect(asked.map((url) => url.replace(/.*\/(\w+)-.*/, "$1"))).toEqual(["pirueta", "rueda", "mortal", "pirueta", "mortal"]);
     expect(new Set(walls.slice(0, 5)).size).toBe(5);
     expect(walls[5]).toBe(walls[0]);
+    // The words go with her: one message at a time, and the heading of the page is always the same one.
+    const shown = () => [...container.querySelectorAll('[aria-labelledby="hero-title"] .grid > div')].filter((item) => !item.className.includes("opacity-0"));
+    expect(shown().map((item) => item.querySelector("h1, .font-club-display")!.textContent)).toEqual(["El software de tu academia de gimnasia"]);
     fireEvent.click(screen.getByRole("button", { name: "Parar los movimientos" }));
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(picture()).toBe("blob:6");
