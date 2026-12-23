@@ -214,6 +214,8 @@ components:
     height: "40px"
 ---
 
+> **Rediseño aprobado el 23-12-2026.** Las piezas nuevas (`src/components/club/`) siguen `docs/design/club-ui.md`. Este documento sigue mandando en todas las pantallas publicadas hasta que se encienda `ZALTYKO_NEW_UI_ENABLED`.
+
 # Design System: Zaltyko
 
 ## Contrato de dirección

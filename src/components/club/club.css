@@ -1,0 +1,85 @@
+/*
+ * Redesigned interface (docs/design/club-ui.md). Everything lives under `.club`,
+ * so importing this file changes nothing on the current screens.
+ * The values mirror CLUB_COLORS in src/lib/club-ui/design.ts; a test compares them.
+ */
+.club {
+  color-scheme: light;
+  --club-bg: #ffffff;
+  --club-ink: #161a3a;
+  --club-soft: #5a5f80;
+  --club-fill: #f1f1f7;
+  --club-fill-2: #e4e4ef;
+  --club-line: #e2e2ed;
+  --club-go: #2340d9;
+  --club-go-ink: #ffffff;
+  --club-due: #b3260f;
+  background: var(--club-bg);
+  color: var(--club-ink);
+  font-family: var(--font-club-body), "Segoe UI", ui-sans-serif, system-ui;
+}
+
+.dark .club {
+  color-scheme: dark;
+  --club-bg: #12142a;
+  --club-ink: #f3f3fb;
+  --club-soft: #a9adcf;
+  --club-fill: #1f2242;
+  --club-fill-2: #2c3059;
+  --club-line: #2c3059;
+  --club-go: #a9b6ff;
+  --club-go-ink: #12142a;
+  --club-due: #ff9c86;
+}
+
+/* The base sheet condenses headings and sets the old family on every p. */
+.club :is(h1, h2, h3, h4) {
+  font-family: var(--font-club-display), "Trebuchet MS", ui-sans-serif, system-ui;
+  font-stretch: normal;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
+}
+
+.club p {
+  font-family: inherit;
+}
+
+/* One focus ring, recoloured by the surface it sits on. Replaces the base ring. */
+.club :focus-visible {
+  --tw-ring-color: transparent;
+  --tw-ring-offset-color: transparent;
+  outline: 3px solid var(--club-focus, var(--club-go));
+  outline-offset: var(--club-focus-offset, 2px);
+}
+
+/* Mixed in sRGB so that the contrast test can compute what is painted. */
+
+/* The cut of the leotard, used as cloth behind a class or a gymnast's record. */
+.club-cloth path {
+  fill: color-mix(in srgb, var(--group), #0a0620 20%);
+}
+
+/* A class that is over or already has its list: same cloth, light on the eye. */
+.club-worn {
+  background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
+  color: var(--club-ink);
+}
+
+.club-worn .club-cloth path {
+  fill: color-mix(in srgb, var(--group) 24%, var(--club-bg));
+}
+
+/* The place a missing gymnast leaves on the rack. */
+.club-absent {
+  background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
+}
+
+.club-hop {
+  animation: club-hop 0.3s;
+}
+
+@keyframes club-hop {
+  from {
+    transform: translateY(8px) scale(0.9);
+  }
+}

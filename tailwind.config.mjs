@@ -154,6 +154,25 @@ const config = {
           comp: { 50: "#F4F6F2", 600: "#0B1430" },
         },
 
+        // Redesigned interface (docs/design/club-ui.md). The values live in
+        // src/components/club/club.css and only exist inside `.club`, so these
+        // classes paint nothing on the current screens.
+        club: {
+          bg: "var(--club-bg)",
+          ink: "var(--club-ink)",
+          soft: "var(--club-soft)",
+          fill: "var(--club-fill)",
+          "fill-2": "var(--club-fill-2)",
+          line: "var(--club-line)",
+          go: "var(--club-go)",
+          "go-ink": "var(--club-go-ink)",
+          due: "var(--club-due)",
+          // White in both themes, for what sits on a group's cloth. Not `bg-white`:
+          // globals.css repaints that one at night.
+          paper: { DEFAULT: "#ffffff", ink: "#161a3a" },
+        },
+        group: { DEFAULT: "var(--group)", light: "var(--group-light)" },
+
         // Compatibilidad Shadcn
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
@@ -199,6 +218,7 @@ const config = {
       fontFamily: {
         sans: ["var(--font-inter)", "ui-sans-serif", "system-ui"],
         display: ["var(--font-space-grotesk)", "ui-sans-serif", "system-ui"],
+        "club-display": ["var(--font-club-display)", "Trebuchet MS", "ui-sans-serif", "system-ui"],
       },
       // Sistema de elevación de marca (Fase 2, 2026-07-14): nivel 0 = solo borde
       // zaltyko-mist (sin sombra); nivel 1 = shadow-soft (hover/activo); nivel 2 =

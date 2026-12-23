@@ -1,0 +1,79 @@
+# Club interface: visual system
+
+The redesign Elvis approved on 2026-12-23. It covers the club panel, setup, families, public site and
+mobile app, and stays behind `ZALTYKO_NEW_UI_ENABLED` (off) until the whole of it is accepted.
+
+**Which guide applies.** `DESIGN.md` ("Magnesio sobre tapiz") still governs every screen that is live.
+This guide governs what is built inside `ClubRoot`. When the switch goes on for good, this file replaces
+`DESIGN.md` and the old one is deleted with the old interface.
+
+## The idea: every group is recognised by its leotard
+
+A group has a leotard: a colour and a cut. It is the gymnast's avatar, the class on the timetable, the
+group in the fees and the family's screen. After a week nobody reads the name of the group to find it.
+
+- The leotard never travels alone. The name of the group or of the gymnast is always written next to it,
+  so colour is never the only signal.
+- The club chooses it. For a group without one, `resolveLeotards` proposes a colour and cut combination
+  that is free in that academy. Up to eight groups, colour and cut are both different.
+- **A proposal is not stable, so store it.** Deleting a group can move the ones that were only proposed.
+  Save the leotard when the group is created, and give one to every existing group before switching on.
+- Colour is stored in `groups.color` as the base hex. The cut has no column yet.
+- Men's groups wear the singlet. That comes from the variant in the group's sport configuration
+  (`artistic_male`); `groups.discipline` says `artistica` for women and men alike.
+
+## Rules
+
+1. **One thing to do per screen.** One `go` button. Everything else is `soft` or `ghost`.
+2. **The title answers the question.** "Faltan 376 € por cobrar", not "Cobros".
+3. **White ground, colour only from the groups.** Zaltyko blue is for the logo and the main action.
+   `due` (red) is for money owed and absences. No decorative colour.
+4. **What is over steps back.** A finished class or a saved list uses `worn`.
+5. **Never invent a fact.** No history is "Todavía no ha tenido clases", never "8 de 8" or "al día". Classes that nobody took the list of are
+   "Sin listas todavía".
+6. **Sentence case and the words of the gym.** No capitals, no labels above titles, no office words.
+7. **Movement answers a tap.** Nothing moves by itself. The base sheet already honours reduced motion.
+8. **Thumb first.** Controls are at least 44 px, main ones 48 px. The save bar stays within reach.
+
+## Pieces
+
+`src/components/club/`, shown together at `/dev/club` in local development.
+
+| Piece | Use it for |
+|---|---|
+| `ClubRoot`, `clubScope` | Turning the look on. Dialogs and menus render outside it: give them `clubScope` |
+| `Leotard` | A gymnast (with `name`), a group (without), a missing gymnast (`empty`) |
+| `Cloth`, `groupVars` | The group's cut as cloth behind a surface painted `bg-group` |
+| `GroupPanel` | The class being worked on |
+| `RollCall` | Attendance. Everyone starts in, tap who is missing. It records nothing until save |
+| `AttendanceDots` | The last classes of one gymnast |
+| `ClassBlock` | A class on the day or on the week |
+| `GroupChip` | Filtering a list by group |
+| `Segmented` | A choice between two to four short words |
+| `LeotardPicker` | Dressing a group, in Club and in setup |
+| `ClubButton` | Everything that is pressed |
+
+Attendance uses the four stored values: `present`, `absent` (Falta), `excused` (Avisó), `late` (Tarde).
+A late gymnast is here; an excused one is not.
+
+## Values
+
+`src/lib/club-ui/design.ts` holds colours, cuts and outlines. Tests keep these in step with it:
+
+- `src/components/club/club.css`, which paints them on the web (`bg-club-*`, `text-club-*`, `bg-group`).
+- `mobile/lib/club-design.ts`, an exact copy for the app: `cp src/lib/club-ui/design.ts mobile/lib/club-design.ts`.
+
+White text on every base colour and marked row, ink on every light colour and worn class, and `due` on an
+empty place pass WCAG AA in light and dark; the same tests check it with every leotard.
+
+On a group's cloth use `bg-club-paper` and `text-club-paper`, never `bg-white`: the old sheet repaints that
+class at night. A test rejects any class it repaints.
+
+Type: Gabarito for titles and names on cloth, Figtree for everything else. Page title 31 px on a phone and
+40 px on a desktop, section 24 px, body 16 px, nothing under 14 px.
+
+## Not here yet
+
+- The 3D gymnast who celebrates a saved list. It waits for the 3D viewer in PR 425, to use one engine and
+  only the clips Elvis has approved.
+- Screens and navigation (phase 3), and native components (phase 4).
