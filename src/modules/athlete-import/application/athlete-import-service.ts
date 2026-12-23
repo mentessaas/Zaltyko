@@ -270,6 +270,7 @@ export async function confirmAthleteImport(
           batchId: payload.data.batchId,
           created: payload.data.created,
           skipped: payload.data.skipped,
+          ...(payload.data.fees ? { fees: payload.data.fees } : {}),
           replayed: true,
         };
       }
