@@ -40,7 +40,7 @@ source:
 - **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
 - **Correos:** uno rechazado con 401, 403 o 429 libera su clave y se reintenta hasta cinco veces; la limpieza de solicitudes a los seis meses también borra los rechazados; cada fallo llega al registro de errores.
 - **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
-- **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
+- **Aplicado en producción el 23-12-2026, con permiso de Elvis:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Alarga cada día los calendarios, que antes terminaban a los 120 días.
 - Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
 - `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
 - `tests/club-week-pg.test.ts` ya no depende de la hora: fallaba los miércoles desde las 17:00, también en `main`, porque contaba como pendiente la clase de hoy ya empezada.

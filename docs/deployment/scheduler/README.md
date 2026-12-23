@@ -136,12 +136,13 @@ Entre los pasos 3 y 4 las llamadas reciben 401 y no hacen nada; los avisos se
 recuperan en el siguiente disparo (los de clase pueden perder alguno de esos
 minutos). Hacer los dos cambios seguidos y fuera de la hora punta de clases.
 
-## Calendario de sesiones (sin aplicar)
+## Calendario de sesiones
 
 `candidates/session-horizon.sql` programa `zaltyko-session-horizon`, que llama
 cada día a `/api/cron/session-horizon` (02:45 UTC; 03:45 en Madrid en invierno).
-**No está aplicado en ningún entorno** y necesita la autorización expresa de
-Elvis. Una clase nace con 120 días de sesiones y la ruta genera más cuando
+**Aplicado en producción el 23-12-2026** con permiso de Elvis; en staging, no.
+Cambiarlo necesita su autorización expresa. Una llamada de prueba respondió 200
+sin fallos. Una clase nace con 120 días de sesiones y la ruta genera más cuando
 quedan menos de 60: sin este trabajo, un club se queda sin clases en el
 calendario a los cuatro meses. No envía nada y se puede lanzar dos veces.
 

@@ -1,5 +1,5 @@
--- NO APLICADO en ningún entorno. Aplicarlo, en producción o en staging,
--- requiere autorización expresa de Elvis.
+-- APLICADO en producción el 23-12-2026 con permiso de Elvis; en staging, no.
+-- Cambiarlo o aplicarlo en staging requiere autorización expresa de Elvis.
 --
 -- Trabajo de pg_cron que alarga el calendario: una vez al día, a las 02:45 UTC
 -- (03:45 en Madrid en invierno, 04:45 en verano; 20:45 del día anterior en
