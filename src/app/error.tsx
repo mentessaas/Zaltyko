@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
-import { logger, redactError, redactSensitive } from "@/lib/logger";
+import { useReportedError } from "@/lib/use-reported-error";
 import { SystemStatusPage, systemPageUi } from "@/components/system/SystemStatusPage";
 
 export default function Error({
@@ -12,25 +10,7 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    // Log the error using logger and Sentry
-    logger.error("Application error", error, {
-      digest: error.digest,
-      component: "ErrorBoundary",
-    });
-    
-    // Capture to Sentry
-    Sentry.captureException(redactError(error), {
-      tags: {
-        component: "ErrorBoundary",
-        digest: error.digest,
-      },
-      extra: redactSensitive({
-        component: "ErrorBoundary",
-        digest: error.digest,
-      }),
-    });
-  }, [error]);
+  useReportedError(error);
 
   return (
     <SystemStatusPage

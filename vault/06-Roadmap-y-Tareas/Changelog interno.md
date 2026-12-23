@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Familias del rediseño (rama `feat/phase3-families`, sin fusionar)
+
+- Sexta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin permisos nuevos: quién ve qué lo siguen decidiendo las mismas consultas.
+- `/familia` y la ficha de la gimnasta pasan a ser una sola pantalla que empieza por la respuesta («Alma entrena hoy a las 17:00»), con los próximos días, la asistencia, los niveles, las cuotas de quien paga y los avisos. Cuotas y Avisos, con el mismo aspecto.
+- La tarjeta de pago automático conserva su aspecto anterior (no está abierta en producción). La demo pública sigue con el portal antiguo. Detalle en `docs/producto/familias-nuevo.md`.
+
 ## 2026-12-23 — Club del rediseño (rama `feat/phase3-club`, sin fusionar)
 
 - Quinta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
