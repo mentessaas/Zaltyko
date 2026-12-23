@@ -74,5 +74,7 @@ Referencias oficiales: [Supabase: Google](https://supabase.com/docs/guides/auth/
 Zaltyko") are the text of the production emails. They are set by hand in Supabase (Authentication, Emails): these files are the copy to compare with.
 Only the words change: the link is still `{{ .ConfirmationURL }}`, which the PKCE callback needs, so it has to be opened on the device it was asked from.
 
-Checked that day on the live site: the confirmation email reaches a Gmail inbox in 2 seconds. It came in English and from `@11717456.brevosend.com`,
+Set in production and checked the same day: both reach a Gmail inbox in seconds, in Spanish. After saving, Supabase keeps sending the previous text for
+up to ten minutes. The other emails (access link of a confirmed account, invitation, change of address) are still the English ones of Supabase. The
+sender is `@11717456.brevosend.com`,
 because Brevo does not count zaltyko.com as an authenticated domain, although DKIM (`brevo1`, `brevo2`) and DMARC are in its DNS.
