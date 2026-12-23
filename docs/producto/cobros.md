@@ -1,0 +1,33 @@
+# Who owes, how much and since when
+
+Fourth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL and no new route.
+Code: `src/components/club/fees/`, `src/modules/owner-directory/application/{club-fees,pending-fees}.ts`. Only owner and admin, within their sites.
+
+## The screen (`/owner/payments`)
+
+- The title is the answer: "Faltan 376 € por cobrar". Below, how much of this month's fees is paid.
+- Each group with what its gymnasts owe and how many fees of the month are paid. One tap filters. A gymnast in two groups counts in both, so the
+  groups do not add up to the total.
+- **Deben**: one line per family, what is late first, then the oldest due day, then by surname. **Pagadas**: every fee of the month paid and nothing else owed.
+- Two currencies are never added.
+- `?vista=detalle` keeps the previous screen: reminder settings, automatic collection and payments by receipt number.
+
+## "Ya ha pagado"
+
+- Comes filled in with what is late. A payment covers the oldest fee first, and the form says which ones before saving.
+- The server records one payment for each fee (`POST /billing/manual-payments`), so they are sent one by one with a key each. If one fails, the form
+  keeps what is left and "Volver a intentarlo" sends the same requests: nothing is recorded twice. After a lost answer nothing else can be written.
+- Each one carries what the person saw owed (`expectedOutstandingCents`). If somebody else recorded a payment meanwhile, it is refused.
+- A payment cannot be undone from any screen. That is why nothing says how it was paid until she does, and the button says the amount and how.
+
+## "Recordar"
+
+Only when `ZALTYKO_PAYMENT_REMINDERS_ENABLED` is on and the family has something late that can be reminded. It shows the exact email first. Otherwise
+the line says why: reminded a few days ago, no email, nobody named as payer.
+
+## Not here yet
+
+- Undoing a payment.
+- Money returned by the automatic collection still counts as collected, as in the rest of the panel. That collection is off in production.
+- A fee being collected automatically cannot be paid here; `?vista=detalle` pays the others.
+- Setting each group's fee from here: it is part of `mentessaas/Zaltyko#454`.

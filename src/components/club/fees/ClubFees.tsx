@@ -1,0 +1,426 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+
+import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
+import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
+import { cn } from "@/lib/utils";
+import type { FeeAthlete, MonthFees, PaidFamily, PaidFees } from "@/modules/owner-directory/application/club-fees";
+import type { FamilyPendingFees, PendingFees } from "@/modules/owner-directory/application/pending-fees";
+import type { ReminderSkipReason } from "@/modules/payment-reminders/domain/reminder-policy";
+
+import { ClubIcon } from "../ClubIcon";
+import { ClubNotice } from "../ClubNotice";
+import { ClubButton, Segmented } from "../controls";
+import { groupVars, Leotard } from "../Leotard";
+import { joinNames, longDay, money } from "../gymnasts/facts";
+import { askedOf, monthName } from "./amounts";
+import type { FeeFilters } from "./ClubFeesScreen";
+import { PayForm } from "./PayForm";
+import { RemindForm } from "./RemindForm";
+
+export interface FeeReminder {
+  can: boolean;
+  why: ReminderSkipReason | null;
+  last: string | null;
+}
+
+export interface FeeReminders {
+  of: Record<string, FeeReminder>;
+  /** A big club has more than were read: of the rest the message itself says whether it can be sent. */
+  more: boolean;
+}
+
+export interface FeeGroup {
+  groupId: string;
+  name: string;
+  look: LeotardLook;
+}
+
+export interface ClubFeesProps {
+  organizationId: string;
+  locationId: string | null;
+  /** To choose from, when there are several. */
+  sites: Array<{ id: string; name: string }>;
+  allSites: boolean;
+  filters: FeeFilters;
+  pending: PendingFees;
+  paid: PaidFees;
+  month: MonthFees;
+  groups: FeeGroup[];
+  reminders: FeeReminders | null;
+  today: string;
+  timezone: string;
+}
+
+const sum = <T,>(items: readonly T[], of: (item: T) => number) => items.reduce((total, item) => total + of(item), 0);
+/** Different currencies are never added together. */
+const amounts = (items: ReadonlyArray<{ currency: string; cents: number }>) =>
+  joinNames(items.map(({ cents, currency }) => money(cents, currency)));
+
+function athletesOf(family: FamilyPendingFees): FeeAthlete[] {
+  const found = new Map<string, FeeAthlete>();
+  for (const { athleteId, athleteName, groupIds } of family.charges) {
+    if (athleteId && !found.has(athleteId)) found.set(athleteId, { athleteId, name: athleteName ?? "", groupIds });
+  }
+  return [...found.values()];
+}
+
+/** What is missing to remind the family, which is put right in the record of the gymnast. */
+function missing(charges: FamilyPendingFees["charges"], { of: reminders }: FeeReminders): string | null {
+  const why = new Set(charges.map(({ chargeId }) => reminders[chargeId]?.why));
+  if (why.has("no_email")) return "Falta su correo para recordarle";
+  return why.has("no_payer") ? "Falta decir quién paga" : null;
+}
+
+/** Why the family cannot be reminded now, in one short line. */
+function reminderNote(charges: FamilyPendingFees["charges"], { of: reminders }: FeeReminders): string | null {
+  const states = charges.flatMap(({ chargeId }) => reminders[chargeId] ?? []);
+  const last = states
+    .flatMap(({ last: at }) => at ?? [])
+    .sort()
+    .at(-1);
+  if (states.some(({ why }) => why === "recently_reminded") && last) return `Recordado el ${longDay(last)}`;
+  if (states.some(({ why }) => why === "automatic_collection")) return "Se cobra sola";
+  if (states.some(({ why }) => why === "in_progress")) return "Se está enviando";
+  return null;
+}
+
+export function ClubFees(props: ClubFeesProps) {
+  const { organizationId, locationId, sites, allSites, filters, pending, paid, month, groups, reminders, today } =
+    props;
+  const router = useRouter();
+  const policy = useOwnerPlanPolicy(organizationId);
+  const readOnly = policy.status === "ready" && policy.readOnly;
+  const [going, start] = useTransition();
+  const [open, setOpen] = useState<{ key: string; what: "pay" | "remind" } | null>(null);
+  const [said, setSaid] = useState("");
+  const [saving, setSaving] = useState(false);
+  /** Asked for from her record: Next changes the address without the browser's own jump. */
+  const [target, setTarget] = useState("");
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("familia-")) return;
+    setTarget(id);
+    document.getElementById(id)?.scrollIntoView({ block: "center" });
+  }, []);
+  const status = useRef<HTMLParagraphElement>(null);
+
+  const address = (change: Partial<FeeFilters> & { locationId?: string | null } = {}) => {
+    const next = { ...filters, pages: 1, ...change };
+    const query = new URLSearchParams({ organizationId });
+    const site = change.locationId === undefined ? locationId : change.locationId;
+    if (site) query.set("locationId", site);
+    if (next.groupId) query.set("groupId", next.groupId);
+    if (next.paid) query.set("ver", "pagadas");
+    if (next.pages > 1) query.set("paginas", String(next.pages));
+    return query;
+  };
+  const go = (change: Partial<FeeFilters>) => {
+    if (saving) return;
+    setOpen(null);
+    start(() => router.push(`/owner/payments?${address(change)}`, { scroll: false }));
+  };
+  const finish = (text: string) => {
+    setOpen(null);
+    setSaid(text);
+    router.refresh();
+    requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
+  };
+
+  const nameOf = monthName(month.month);
+  const left = pending.totals.map(({ currency, outstandingCents }) => ({ currency, cents: Number(outstandingCents) }));
+  const billed = month.totals.filter(({ billedCents }) => Number(billedCents) > 0);
+  const invoices = new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) });
+  const title = left.length
+    ? `Faltan ${amounts(left)} por cobrar`
+    : billed.length
+      ? `${nameOf.charAt(0).toUpperCase()}${nameOf.slice(1)} está cobrado`
+      : `Todavía no hay cuotas de ${nameOf}`;
+  const tiles = groups
+    .map((group) => {
+      const mine = month.groups.filter(({ groupId }) => groupId === group.groupId);
+      const owed = mine
+        .map(({ currency, outstandingCents }) => ({ currency, cents: Number(outstandingCents) }))
+        .filter(({ cents }) => cents > 0);
+      const charges = sum(mine, (item) => item.charges);
+      return { ...group, owed, charges, done: charges ? sum(mine, (item) => item.paid) / charges : 0 };
+    })
+    .filter(({ charges, owed, groupId }) => charges || owed.length || groupId === filters.groupId)
+    .sort((one, other) => sum(other.owed, ({ cents }) => cents) - sum(one.owed, ({ cents }) => cents));
+  const list: Array<FamilyPendingFees | PaidFamily> = filters.paid ? paid.items : pending.items;
+  const total = filters.paid ? paid.total : pending.total;
+
+  return (
+    <>
+      <div className="mb-3.5 lg:mb-[22px]">
+        <h1 className="text-[31px] font-bold lg:text-[40px]">{title}</h1>
+        {billed.length ? (
+          <p className="mt-1.5 text-club-soft">
+            De las cuotas de {nameOf},{" "}
+            {joinNames(
+              billed.map(
+                (item) =>
+                  `${money(Number(item.collectedCents), item.currency)} cobrados de ${money(Number(item.billedCents), item.currency)}`
+              )
+            )}
+          </p>
+        ) : left.length ? (
+          <p className="mt-1.5 text-club-soft">Todavía no hay cuotas de {nameOf}</p>
+        ) : null}
+      </div>
+      <ClubNotice ref={status} onClose={() => setSaid("")}>
+        {said}
+      </ClubNotice>
+
+      {sites.length ? (
+        <nav aria-label="Sede" className="mb-3.5 flex flex-wrap gap-1.5">
+          {[...(allSites ? [{ id: null, name: "Todas las sedes" }] : []), ...sites].map((site) => (
+            <Link
+              key={site.id ?? "all"}
+              href={`/owner/payments?${address({ locationId: site.id, groupId: undefined })}`}
+              aria-current={site.id === locationId ? "page" : undefined}
+              className="inline-flex min-h-11 items-center rounded-[14px] bg-club-fill px-4 font-semibold aria-[current=page]:bg-club-ink aria-[current=page]:text-club-bg"
+            >
+              {site.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
+      {!billed.length && !readOnly ? (
+        <p className="mb-5">
+          <ClubButton asChild tone={left.length ? "soft" : "go"}>
+            <Link href={`/owner/monthly-invoices?${invoices}`}>Preparar las cuotas de {nameOf}</Link>
+          </ClubButton>
+        </p>
+      ) : null}
+
+      {tiles.length > 1 || filters.groupId ? (
+        <div
+          role="group"
+          aria-label="Filtrar por grupo"
+          className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] lg:overflow-visible lg:px-0"
+        >
+          {tiles.map((group) => (
+            <button
+              key={group.groupId}
+              type="button"
+              aria-pressed={group.groupId === filters.groupId}
+              onClick={() => go({ groupId: group.groupId === filters.groupId ? undefined : group.groupId })}
+              style={groupVars(group.look)}
+              className="relative flex min-h-[68px] shrink-0 items-center gap-3 overflow-clip rounded-2xl bg-club-fill px-3 pb-3.5 pt-2.5 text-left hover:bg-club-fill-2 club-mark aria-pressed:shadow-[inset_0_0_0_3px_var(--mark)]"
+            >
+              <Leotard look={group.look} className="w-9" />
+              <span className="min-w-0">
+                <b className="block truncate font-semibold">{group.name}</b>
+                <span className="block text-[15px] text-club-soft">
+                  {group.owed.length ? `Faltan ${amounts(group.owed)}` : "Completo"}
+                </span>
+              </span>
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 bg-club-fill-2">
+                <span className="block h-full bg-[var(--mark)]" style={{ width: `${group.done * 100}%` }} />
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {left.length || billed.length ? (
+        <>
+          <Segmented<"owe" | "paid">
+            label="Mostrar"
+            options={[
+              { value: "owe", label: `Deben (${pending.total})` },
+              { value: "paid", label: `Pagadas (${paid.total})` },
+            ]}
+            value={filters.paid ? "paid" : "owe"}
+            onChange={(value) => go({ paid: value === "paid" })}
+          />
+          <ul aria-busy={going} className={cn("mt-2 transition-opacity", going && "opacity-55")}>
+            {list.map((family) => {
+              const key = `${family.familyId}:${family.currency}`;
+              const owes = "charges" in family ? family : null;
+              const children = owes ? athletesOf(owes) : (family as PaidFamily).athletes;
+              const what = open?.key === key ? open.what : null;
+              const name = family.payerName ?? "Sin pagador";
+              const when = owes ? since(owes) : paidOn(family as PaidFamily);
+              const remind =
+                owes && reminders
+                  ? owes.charges.filter(
+                      ({ chargeId, overdue }) => reminders.of[chargeId]?.can ?? (reminders.more && overdue)
+                    )
+                  : [];
+              const lacks = owes && reminders && !remind.length ? missing(owes.charges, reminders) : null;
+              const note = owes && reminders && !remind.length ? reminderNote(owes.charges, reminders) : null;
+              return (
+                <li
+                  key={key}
+                  id={`familia-${family.familyId}`}
+                  className={cn(
+                    "border-t border-club-line py-3.5 first:border-0",
+                    target === `familia-${family.familyId}` &&
+                      "-mx-3 rounded-2xl border-0 px-3 shadow-[inset_0_0_0_2px_var(--club-line)]"
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 lg:gap-x-4">
+                    <span className="flex w-14 shrink-0">
+                      {children.slice(0, 3).map((child, index) => {
+                        const group = groups.find(({ groupId }) => child.groupIds.includes(groupId));
+                        return group ? (
+                          <Leotard
+                            key={child.athleteId}
+                            look={group.look}
+                            name={child.name}
+                            className={cn(index && "-ml-7")}
+                          />
+                        ) : (
+                          <span
+                            key={child.athleteId}
+                            className="grid h-10 w-10 place-items-center rounded-full bg-club-fill text-club-soft"
+                          >
+                            <ClubIcon name="gimnastas" />
+                          </span>
+                        );
+                      })}
+                    </span>
+                    <p className="min-w-0 flex-1">
+                      <b className="block break-words text-[17px] font-semibold leading-snug">{name}</b>
+                      <span className="block break-words text-[15px] text-club-soft">
+                        {children.length ? joinNames(children.map((child) => child.name)) : "Otros gastos"}
+                      </span>
+                      <span className="block text-[15px] text-club-soft lg:hidden">{when}</span>
+                      {note ? <span className="block text-[15px] text-club-soft">{note}</span> : null}
+                      {lacks && children[0] ? (
+                        <Link
+                          href={`/owner/athletes?${new URLSearchParams({ organizationId, athleteId: children[0].athleteId })}`}
+                          className="-my-2 inline-flex min-h-11 items-center text-[15px] text-club-soft underline underline-offset-4 hover:text-club-ink"
+                        >
+                          {lacks}
+                        </Link>
+                      ) : null}
+                    </p>
+                    <p className="shrink-0 self-start text-right lg:self-auto">
+                      <b
+                        className={cn(
+                          "block font-club-display text-[21px] font-bold",
+                          owes && Number(owes.overdueCents) > 0 && "text-club-due"
+                        )}
+                      >
+                        {money(owes ? askedOf(owes) : Number((family as PaidFamily).paidCents), family.currency)}
+                      </b>
+                      <span className="hidden text-[15px] text-club-soft lg:block">{when}</span>
+                    </p>
+                    {owes && !readOnly ? (
+                      <div className="flex w-full justify-end gap-1 lg:w-[252px]">
+                        {remind.length ? (
+                          <ClubButton
+                            tone="ghost"
+                            className="lg:flex-none"
+                            disabled={saving}
+                            aria-expanded={what === "remind"}
+                            aria-label={`Recordar a ${name}`}
+                            onClick={() => setOpen(what === "remind" ? null : { key, what: "remind" })}
+                          >
+                            Recordar
+                          </ClubButton>
+                        ) : null}
+                        <ClubButton
+                          tone="soft"
+                          className="lg:flex-none"
+                          disabled={saving}
+                          aria-expanded={what === "pay"}
+                          aria-label={`Ya ha pagado ${name}`}
+                          onClick={() => setOpen(what === "pay" ? null : { key, what: "pay" })}
+                        >
+                          Ya ha pagado
+                        </ClubButton>
+                      </div>
+                    ) : null}
+                  </div>
+                  {owes && what === "pay" ? (
+                    <PayForm
+                      organizationId={organizationId}
+                      family={owes}
+                      today={today}
+                      timezone={props.timezone}
+                      onCancel={() => {
+                        setOpen(null);
+                        router.refresh();
+                      }}
+                      onStale={() => router.refresh()}
+                      onBusy={setSaving}
+                      onPaid={(cents, rest) => {
+                        finish(
+                          `Pago de ${name} guardado: ${money(cents, owes.currency)}.${rest > 0 ? ` Quedan ${money(rest, owes.currency)}.` : ""}`
+                        );
+                      }}
+                    />
+                  ) : null}
+                  {owes && what === "remind" ? (
+                    <RemindForm
+                      organizationId={organizationId}
+                      locationId={locationId}
+                      chargeIds={remind.map(({ chargeId }) => chargeId)}
+                      name={name}
+                      settingsHref={`/owner/payments?${address()}&vista=detalle`}
+                      onCancel={() => setOpen(null)}
+                      onSent={(who) => finish(`Recordatorio enviado a ${who}.`)}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {list.length === 0 ? (
+            <p className="py-5 text-club-soft">
+              {filters.paid
+                ? filters.groupId
+                  ? "En este grupo todavía no ha terminado de pagar nadie."
+                  : "Todavía no ha terminado de pagar nadie."
+                : filters.groupId
+                  ? "En este grupo nadie debe nada."
+                  : "Nadie debe nada."}
+            </p>
+          ) : null}
+          {list.length < total ? (
+            <ClubButton
+              tone="soft"
+              className="mt-4 w-full"
+              aria-disabled={going}
+              onClick={() => (going ? undefined : go({ pages: filters.pages + 1 }))}
+            >
+              {going ? "Cargando…" : `Ver más (quedan ${total - list.length})`}
+            </ClubButton>
+          ) : null}
+        </>
+      ) : null}
+
+      <p className="mt-6">
+        <Link
+          href={`/owner/payments?${address()}&vista=detalle`}
+          className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
+        >
+          Avisos automáticos y más opciones
+        </Link>
+      </p>
+    </>
+  );
+}
+
+function since(family: FamilyPendingFees): string {
+  const overdue = Number(family.overdueCents);
+  const later = Number(family.outstandingCents) - overdue;
+  const paid = Number(family.paidCents);
+  return [
+    overdue > 0 ? `Desde el ${longDay(family.oldestDueAt)}` : `Vence el ${longDay(family.oldestDueAt)}`,
+    overdue > 0 && later > 0 ? `y ${money(later, family.currency)} más por vencer` : "",
+    paid > 0 ? `ya ha pagado ${money(paid, family.currency)}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const paidOn = (family: PaidFamily) => (family.lastPaidAt ? `Pagada el ${longDay(family.lastPaidAt)}` : "Pagada");

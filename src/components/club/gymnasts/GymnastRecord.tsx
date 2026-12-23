@@ -228,7 +228,7 @@ function Facts({
                 })}
               </div>
               <ClubButton asChild tone="soft">
-                <Link href={`/owner/payments?${at}`}>Ir a Cobros</Link>
+                <Link href={`/owner/payments?${at}#familia-${record.fees.items[0]!.familyId}`}>Ir a Cobros</Link>
               </ClubButton>
             </div>
           )}

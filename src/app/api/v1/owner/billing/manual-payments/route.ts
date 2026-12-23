@@ -29,6 +29,7 @@ const paymentBodySchema = z
     method: z.enum(["cash", "bank_transfer", "card_terminal", "other"]),
     reference: z.string().trim().min(1).max(200).optional(),
     receivedAt: z.string().datetime({ offset: true }),
+    expectedOutstandingCents: z.number().int().positive().safe().optional(),
   })
   .strict();
 
@@ -137,6 +138,7 @@ export async function POST(request: Request) {
       method: parsedBody.data.method,
       reference: parsedBody.data.reference,
       receivedAt: parsedBody.data.receivedAt,
+      expectedOutstandingCents: parsedBody.data.expectedOutstandingCents,
       idempotencyKey: parsedIdempotencyKey.data,
       actor: { userId: user.id, memberId: scope.member.id },
     });

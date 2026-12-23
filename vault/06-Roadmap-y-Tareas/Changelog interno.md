@@ -17,6 +17,13 @@ source:
 - Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
 - `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
 
+## 2026-12-23 — Cobros del rediseño (rama `feat/phase3-fees`, sin fusionar)
+
+- Cuarta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
+- `/owner/payments` abre con quién debe, cuánto y desde cuándo (`src/components/club/fees/`). «Ya ha pagado» viene relleno y reparte el pago entre las cuotas, la más antigua primero, con una clave por cuota: repetir no duplica. «Recordar» enseña el correo antes de enviarlo.
+- `pending-fees` admite `groupId` y dice los grupos de cada gimnasta; `club-fees.ts` lee quién ha pagado y cómo va cada grupo.
+- Pendiente: deshacer un pago (hoy no se puede en ninguna pantalla). Detalle en `docs/producto/cobros.md`.
+
 ## 2026-12-23 — Horario del rediseño (rama `feat/phase3-schedule`, sin fusionar)
 
 - Tercera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL.
