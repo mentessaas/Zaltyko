@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast-provider";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
+import { useNewUi } from "@/lib/club-ui/new-ui";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
 import { getSafeAuthNextPath } from "@/lib/auth/safe-next-path";
 import { useHydrated } from "@/lib/auth/use-hydrated";
@@ -22,6 +23,7 @@ export function LoginForm({
   profileSetupRetry = false,
   sessionAvailableForRecovery = false,
 }: LoginFormProps) {
+  const newUi = useNewUi();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -346,6 +348,7 @@ export function LoginForm({
       <AuthPageShell
         title="Hola de nuevo"
         description="Entra para gestionar gimnastas, sesiones, cobros y comunicación de tu academia."
+        brief="Dirección, entrenadoras y familias entráis por aquí."
         footer={
           profileSetupRetry ? (
             "Tu cuenta ya está creada. Confirma tu sesión y continúa la configuración; no necesitas registrarte otra vez."
@@ -483,7 +486,7 @@ export function LoginForm({
                 ) : !isHydrated ? (
                   "Preparando enlace mágico..."
                 ) : (
-                  "Enviarme un enlace mágico"
+                  newUi ? "Entrar con un enlace en mi correo" : "Enviarme un enlace mágico"
                 )}
               </Button>
               <Button

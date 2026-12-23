@@ -38,12 +38,15 @@ describe("brand asset contract", () => {
     const manifest = JSON.parse(readFileSync(`${root}public/manifest.json`, "utf8")) as {
       background_color: string;
       theme_color: string;
+      start_url: string;
       icons: Array<{ src: string }>;
     };
     // «Magnesio sobre tapiz»: zona de seguridad como theme-color (la misma que
     // `viewport.themeColor` del layout raíz) y magnesio como fondo de arranque.
     expect(manifest.background_color).toBe("#F4F6F2");
     expect(manifest.theme_color).toBe("#14307F");
+    // From the home screen each person goes to her own place, not to the public site.
+    expect(manifest.start_url).toBe("/auth/redirect");
     for (const icon of manifest.icons) {
       expect(statSync(`${root}public${icon.src}`)).toBeTruthy();
     }

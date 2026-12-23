@@ -4,11 +4,14 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import {
+  classTemplateGroups,
   classTemplates,
   classTemplateWeekdays,
+  groups,
   locations,
   programs,
 } from "@/db/zaltyko-schema";
+import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -40,6 +43,11 @@ const createScheduledClassSchema = z
     organizationId: z.guid(),
     locationId: z.guid(),
     programId: z.guid().nullable(),
+    /**
+     * The group the class is for: linked in the same transaction, and its
+     * activity is the class's when none is given. It enrolls nobody.
+     */
+    groupId: z.guid().nullish(),
     name: z.string().trim().min(2).max(120),
     capacity: z.number().int().positive().max(MAX_CLASS_CAPACITY),
     effectiveFrom: z.string().date(),
@@ -109,6 +117,9 @@ export async function createScheduledClass(
   command: CreateScheduledClassCommand
 ) {
   const input = createScheduledClassSchema.parse(command);
+  if (input.groupId && !isGroupClassEnrollmentEnabled()) {
+    throw new OperationalError("FEATURE_NOT_AVAILABLE", "Unir grupos y clases todavía no está disponible.", 503);
+  }
   const schedule = normalizeSchedule(input.schedule);
   const scheduleFingerprint = createHash("sha256")
     .update(JSON.stringify(schedule))
@@ -131,6 +142,7 @@ export async function createScheduledClass(
         effectiveFrom: input.effectiveFrom,
         effectiveTo: input.effectiveTo,
         scheduleFingerprint,
+        ...(input.groupId ? { groupId: input.groupId } : {}),
       });
       const classTemplateId = prior.payload.classTemplateId;
       if (typeof classTemplateId !== "string") {
@@ -215,6 +227,26 @@ export async function createScheduledClass(
       allowedRoles: ownerRoles,
     });
 
+    let programId = input.programId;
+    if (input.groupId) {
+      const [group] = await tx
+        .select({ programId: groups.programId })
+        .from(groups)
+        .where(
+          and(
+            eq(groups.organizationId, input.organizationId),
+            eq(groups.id, input.groupId),
+            eq(groups.locationId, input.locationId),
+            eq(groups.status, "active")
+          )
+        )
+        .limit(1);
+      if (!group) {
+        throw new OperationalError("INVALID_RELATION", "Elige un grupo activo de la misma sede", 422);
+      }
+      programId ??= group.programId;
+    }
+
     if (input.programId) {
       const [program] = await tx
         .select({ id: programs.id })
@@ -242,7 +274,7 @@ export async function createScheduledClass(
       .values({
         organizationId: input.organizationId,
         locationId: input.locationId,
-        programId: input.programId,
+        programId,
         name: input.name,
         capacity: input.capacity,
         status: "active",
@@ -260,6 +292,14 @@ export async function createScheduledClass(
         endsAtLocal: slot.endsAtLocal,
       }))
     );
+
+    if (input.groupId) {
+      await tx.insert(classTemplateGroups).values({
+        organizationId: input.organizationId,
+        classTemplateId: classTemplate.id,
+        groupId: input.groupId,
+      });
+    }
 
     const sessions = await materializeSessions(
       {
@@ -290,6 +330,7 @@ export async function createScheduledClass(
         scheduleFingerprint,
         generatedThrough,
         sessionCount: sessions.length,
+        ...(input.groupId ? { groupId: input.groupId } : {}),
       },
     });
 
@@ -302,7 +343,8 @@ export async function createScheduledClass(
       targetId: classTemplate.id,
       idempotencyKey: input.idempotencyKey,
       after: {
-        programId: input.programId,
+        programId,
+        ...(input.groupId ? { groupId: input.groupId } : {}),
         capacity: input.capacity,
         effectiveFrom: input.effectiveFrom,
         effectiveTo: input.effectiveTo,

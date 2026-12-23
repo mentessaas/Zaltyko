@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // El correo es lo único simulado: el resto son los servicios y la base reales.
-const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; template?: string; dedupeKey?: string; subject: string }>, failNext: 0 }));
+const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; template?: string; dedupeKey?: string; subject: string }>, failNext: 0, down: false }));
 vi.mock("@/lib/email/email-service", () => ({
   sendEmailWithLogging: vi.fn(async (options: { to: string; template?: string; dedupeKey?: string; subject: string }) => {
     if (mail.failNext > 0) {
@@ -17,6 +17,17 @@ vi.mock("@/lib/email/email-service", () => ({
     return true;
   }),
 }));
+
+vi.mock("@/lib/env", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    ...real,
+    getAppUrl: () => {
+      if (mail.down) throw new Error("synthetic delivery failure");
+      return real.getAppUrl();
+    },
+  };
+});
 
 import { db } from "@/db";
 import { isFamilyAccessStorageAvailable } from "@/modules/family-access/application/family-access-storage";
@@ -428,6 +439,21 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
       .rejects.toMatchObject({ code: "NOT_FOUND" });
     const count = await db.execute(sql`select count(*)::int as count from zaltyko.family_notices where organization_id = ${a.organizationId}::uuid`);
     expect((count.rows[0] as { count: number }).count).toBe(1);
+  });
+
+  it("una sesión cancelada se da por cancelada aunque el envío falle, y el aviso queda pendiente", async () => {
+    const s = await session(a.organizationId, a.locationId, classA, 5);
+    mail.down = true;
+    try {
+      const result = await changeSessionAndNotify({ actor: ownerA, sessionId: s.id, idempotencyKey: key(), command: { ...scopeA(), action: "cancel", reason: null } });
+      expect(result).toMatchObject({ status: "cancelled", recipients: 2, emails: null });
+      const waiting = await db.execute(sql`select count(*)::int as count from zaltyko.family_notice_recipients where notice_id = ${result.noticeId}::uuid and email_status = 'pending'`);
+      expect((waiting.rows[0] as { count: number }).count).toBe(2);
+      mail.down = false;
+      expect(await deliverNoticeEmails({ organizationId: a.organizationId, noticeId: result.noticeId })).toMatchObject({ sent: 2 });
+    } finally {
+      mail.down = false;
+    }
   });
 
   it("cambiar la hora y sustituir crean un aviso por cambio, sin duplicados", async () => {

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { ClubRoot } from "@/components/club/ClubRoot";
+import { ClubTrouble } from "@/components/club/ClubTrouble";
 import { SystemStatusPage, systemPageUi } from "@/components/system/SystemStatusPage";
 
 // 404s nunca deben indexarse. `nocache: true` ademas bloquea caches que
@@ -21,6 +24,15 @@ export const metadata: Metadata = {
 };
 
 export default function NotFound() {
+  if (isNewUiEnabled()) {
+    return (
+      <ClubRoot>
+        <ClubTrouble title="No encontramos esta página" home={{ href: "/", label: "Ir al inicio" }}>
+          Puede que el enlace sea antiguo o que ya no tengas acceso.
+        </ClubTrouble>
+      </ClubRoot>
+    );
+  }
   return (
     <SystemStatusPage
       code="404"

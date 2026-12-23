@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { getCurrentProfile } from "@/lib/authz";
 import { createClient } from "@/lib/supabase/server";
+import { journeyStep } from "@/modules/habitual-use/application/academy-journeys";
 import { getUsageOverview, type UsageWeek } from "@/modules/habitual-use/application/usage-metrics";
 import { AT_RISK_INACTIVE_DAYS, type AtRiskAcademy } from "@/modules/habitual-use/domain/usage";
 
@@ -109,6 +110,47 @@ export default async function SuperAdminUsagePage() {
           </article>
         </section>
       ) : null}
+
+      <section aria-labelledby="usage-journeys" className={card}>
+        <h2 id="usage-journeys" className="font-display text-xl font-semibold text-white">
+          Dónde está cada club
+        </h2>
+        {overview.journeys.length === 0 ? (
+          <p className="mt-3 text-sm text-white/65">Todavía no hay ningún club.</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-sm text-white/80">
+              <caption className="sr-only">Recorrido de cada club, del más nuevo al más antiguo</caption>
+              <thead className="text-xs uppercase tracking-[0.12em] text-white/50">
+                <tr>
+                  <th scope="col" className="py-2 pr-4">Club</th>
+                  <th scope="col" className="py-2 pr-4">Alta</th>
+                  <th scope="col" className="py-2 pr-4">Paso</th>
+                  <th scope="col" className="py-2 pr-4">Gimnastas</th>
+                  <th scope="col" className="py-2 pr-4">Listas (7 días)</th>
+                  <th scope="col" className="py-2 pr-4">Entrenadoras</th>
+                  <th scope="col" className="py-2">Familias</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.journeys.map((journey) => (
+                  <tr key={journey.organizationId} className="border-t border-white/10">
+                    <th scope="row" className="py-2 pr-4 font-medium text-white">
+                      {journey.name} <span className="text-xs font-normal text-white/50">{journey.countryCode}</span>
+                    </th>
+                    <td className="py-2 pr-4">{dayFormat.format(journey.createdAt)}</td>
+                    <td className="py-2 pr-4">{journeyStep(journey)}</td>
+                    <td className="py-2 pr-4">{journey.athletes}</td>
+                    <td className="py-2 pr-4">{journey.lists} ({journey.listsLast7Days})</td>
+                    <td className="py-2 pr-4">{journey.coaches}</td>
+                    <td className="py-2">{journey.families}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="usage-weeks" className={card}>
         <h2 id="usage-weeks" className="font-display text-xl font-semibold text-white">

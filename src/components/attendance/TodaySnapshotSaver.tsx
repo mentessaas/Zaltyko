@@ -14,7 +14,9 @@ export function TodaySnapshotSaver({
   academyId,
   source,
   className,
+  text = "Lista de hoy guardada en este móvil para pasar lista sin cobertura.",
 }: {
+  text?: string;
   /** Clases del párrafo, para encajarlo en cada pantalla. */
   className?: string;
   academyId: string;
@@ -51,7 +53,7 @@ export function TodaySnapshotSaver({
       data-testid="offline-list-saved"
     >
       <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
-      Lista de hoy guardada en este móvil para pasar lista sin cobertura.
+      {text}
     </p>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
-import { logger, redactError, redactSensitive } from "@/lib/logger";
+import { ClubRoot } from "@/components/club/ClubRoot";
+import { ClubTrouble } from "@/components/club/ClubTrouble";
+import { useNewUi } from "@/lib/club-ui/new-ui";
+import { useReportedError } from "@/lib/use-reported-error";
 import { SystemStatusPage, systemPageUi } from "@/components/system/SystemStatusPage";
 
 export default function Error({
@@ -12,25 +13,16 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    // Log the error using logger and Sentry
-    logger.error("Application error", error, {
-      digest: error.digest,
-      component: "ErrorBoundary",
-    });
-    
-    // Capture to Sentry
-    Sentry.captureException(redactError(error), {
-      tags: {
-        component: "ErrorBoundary",
-        digest: error.digest,
-      },
-      extra: redactSensitive({
-        component: "ErrorBoundary",
-        digest: error.digest,
-      }),
-    });
-  }, [error]);
+  useReportedError(error);
+  if (useNewUi()) {
+    return (
+      <ClubRoot>
+        <ClubTrouble title="No hemos podido abrirla" home={{ href: "/", label: "Ir al inicio" }} onRetry={reset}>
+          Ha fallado algo por nuestra parte. Suele arreglarse al probar otra vez.
+        </ClubTrouble>
+      </ClubRoot>
+    );
+  }
 
   return (
     <SystemStatusPage

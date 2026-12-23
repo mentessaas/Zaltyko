@@ -119,3 +119,20 @@ describe("trabajo de pg_cron del cobro automático de cuotas (candidato, sin apl
     expect(readme).toMatch(/autorización expresa de Elvis/);
   });
 });
+
+describe("trabajo de pg_cron que alarga el calendario (candidato, sin aplicar)", () => {
+  const candidate = read("docs/deployment/scheduler/candidates/session-horizon.sql");
+
+  it("programa solo su ruta, cada día, con la función de producción y sin secretos", () => {
+    expect(candidate).toContain("NO APLICADO en ningún entorno");
+    expect(candidate).toContain("requiere autorización expresa de Elvis");
+    expect(candidate).not.toMatch(/Bearer [A-Za-z0-9]|[0-9a-f]{64}|create (or replace )?function/i);
+    expect([...candidate.matchAll(/cron\.schedule\(.*\);/g)].map(([line]) => line)).toEqual([
+      "cron.schedule('zaltyko-session-horizon', '45 2 * * *', $$select zaltyko_scheduler.call_cron('session-horizon')$$);",
+    ]);
+    expect(read("src/app/api/cron/session-horizon/route.ts")).toMatch(
+      /const authError = requireCronAuth\(request\);\s*if \(authError\) return authError;/
+    );
+    expect(read("docs/deployment/scheduler/README.md")).toContain("zaltyko-session-horizon");
+  });
+});

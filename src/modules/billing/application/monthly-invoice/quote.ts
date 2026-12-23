@@ -91,6 +91,7 @@ export async function buildMonthlyInvoiceOptions(
 
   const { familyResults, unassignedEnrollments } = assembleQuoteFamilies({
     bounds,
+    ownFeeCoversEveryClass: isGroupClassEnrollmentEnabled(),
     plans,
     enrollmentRows,
     memberRows,

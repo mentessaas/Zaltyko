@@ -257,7 +257,7 @@ export function SuperAdminUsersTable({ initialItems }: SuperAdminUsersTableProps
       <div className="flex w-full flex-col gap-4 rounded-xl border border-white/10 bg-white/5 p-4 font-sans text-sm text-white/90 shadow-md sm:rounded-2xl sm:p-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 space-y-1">
           <p className="font-display text-xs uppercase tracking-wide text-zaltyko-accent-light">Usuarios</p>
-          <h2 className="font-display text-lg font-semibold text-white sm:text-xl">Control de roles y estados</h2>
+          <h1 className="font-display text-lg font-semibold text-white sm:text-xl">Control de roles y estados</h1>
           <p className="break-words text-xs text-white/70 sm:text-sm">
             {items.length} usuarios listados ·{" "}
             {Object.entries(roleCounts)
@@ -287,6 +287,7 @@ export function SuperAdminUsersTable({ initialItems }: SuperAdminUsersTableProps
             )}
           </Button>
           <select
+            aria-label="Filtrar por rol"
             className="h-10 w-full rounded-lg border-2 border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white transition-all duration-200 hover:border-white/40 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/20 min-h-[44px] sm:min-h-[40px] sm:w-auto"
             value={filters.role ?? ""}
             onChange={(event) => {
@@ -302,6 +303,7 @@ export function SuperAdminUsersTable({ initialItems }: SuperAdminUsersTableProps
             ))}
           </select>
           <select
+            aria-label="Filtrar por estado"
             className="h-10 w-full rounded-lg border-2 border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white transition-all duration-200 hover:border-white/40 focus:border-white/60 focus:outline-none focus:ring-2 focus:ring-white/20 min-h-[44px] sm:min-h-[40px] sm:w-auto"
             value={filters.status ?? ""}
             onChange={(event) =>
@@ -379,6 +381,7 @@ export function SuperAdminUsersTable({ initialItems }: SuperAdminUsersTableProps
                 </td>
                 <td className="px-4 py-4 align-top">
                   <select
+                    aria-label={`Rol de ${user.fullName ?? "esta persona"}`}
                     className="rounded-lg border border-white/20 bg-white/10 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-white focus:border-white/40 focus:outline-none"
                     value={user.role ?? ""}
                     onChange={(event) => {

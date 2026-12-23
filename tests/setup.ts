@@ -38,6 +38,8 @@ process.env.STRIPE_SECRET_KEY = "sk_test_mock";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_mock";
 
 // Mock Next.js modules
+// Fonts only exist once Next has compiled the call away.
+vi.mock("next/font/local", () => ({ default: () => ({ className: "", variable: "", style: { fontFamily: "" } }) }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(),
   cookies: vi.fn(() => ({

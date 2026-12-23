@@ -140,7 +140,7 @@ async function cleanupFixtures() {
   `);
   await db.execute(sql`
     delete from public.email_logs
-    where idempotency_key = ${`email:public-contact-lead:${ids.staleSubmission}`}
+    where metadata ->> 'dedupeKey' = ${`public-contact-lead:${ids.staleSubmission}`}
   `);
   await db.execute(sql`
     delete from public.leads where id = any(${sqlUuidArray(leadIds)})
@@ -266,6 +266,11 @@ describe.skipIf(!disposablePgEnabled)("retención de contactos en PostgreSQL des
         (${emailFor(ids.staleLead)}, 'Synthetic contact notification', 'public-contact-lead',
           'sent', ${`email:public-contact-lead:${ids.staleSubmission}`},
           ${JSON.stringify({ dedupeKey: `public-contact-lead:${ids.staleSubmission}` })}::jsonb,
+          now() - interval '6 months' - interval '1 minute'),
+        -- The provider refused it: its key was given back.
+        (${emailFor(ids.staleLead)}, 'Synthetic contact notification', 'public-contact-lead',
+          'failed', null,
+          ${JSON.stringify({ dedupeKey: `public-contact-lead:${ids.staleSubmission}` })}::jsonb,
           now() - interval '6 months' - interval '1 minute')
     `);
   }, 30_000);
@@ -285,7 +290,7 @@ describe.skipIf(!disposablePgEnabled)("retención de contactos en PostgreSQL des
       erasedTrialOutcomes: 1,
       erasedInterviews: 1,
       erasedGrowthEvents: 2,
-      erasedEmailLogs: 1,
+      erasedEmailLogs: 2,
       unlinkedAcademyTrials: 1,
       batches: 1,
     });
@@ -305,7 +310,7 @@ describe.skipIf(!disposablePgEnabled)("retención de contactos en PostgreSQL des
         (select count(*)::int from public.lead_trial_outcomes where id = ${ids.staleTrialOutcome}::uuid) as outcomes,
         (select count(*)::int from public.commercial_interviews where id = ${ids.staleInterview}::uuid) as interviews,
         (select count(*)::int from public.growth_events where idempotency_key = ${`contact:${ids.staleSubmission}`}) as events,
-        (select count(*)::int from public.email_logs where idempotency_key = ${`email:public-contact-lead:${ids.staleSubmission}`}) as emails,
+        (select count(*)::int from public.email_logs where metadata ->> 'dedupeKey' = ${`public-contact-lead:${ids.staleSubmission}`}) as emails,
         (select lead_id is null from public.academy_trials where id = ${ids.staleAcademyTrial}::uuid) as academy_trial_unlinked
     `);
     expect(linkedData.rows[0]).toEqual({

@@ -321,9 +321,10 @@ describe("asistencia Owner en solo lectura", () => {
       `/owner/subscription?organizationId=${organizationId}#regularizar`
     );
     expect(screen.getByLabelText("Seleccionar sesión")).toBeEnabled();
+    expect(screen.getByText(/puedes seguir pasando lista/)).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Presente: Ana Sintética" })
-    ).toBeDisabled();
+    ).toBeEnabled();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);

@@ -1,7 +1,9 @@
+import { FamilyHomeScreen } from "@/components/club/family/FamilyHomeScreen";
 import { FamilyHomeView } from "@/components/family-portal/FamilyHomeView";
 import { FamilyPortalShell } from "@/components/family-portal/FamilyPortalShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/family-portal-access";
 import { hasFamilyPortalData } from "@/modules/family-portal/domain/family-portal-access";
 import { recordFamilyPortalView } from "@/modules/habitual-use/application/usage-events";
@@ -22,6 +24,8 @@ export default async function FamilyPortalHomePage() {
       )
     );
   }
+
+  if (isNewUiEnabled()) return <FamilyHomeScreen user={user} access={access} />;
 
   return (
     <FamilyPortalShell active="athletes">

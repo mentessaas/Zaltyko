@@ -46,6 +46,8 @@ export function evaluateEnrollment(
     overlapAssignments: readonly PriceAssignmentRow[];
     planById: ReadonlyMap<string, MonthlyPricePlanRow>;
     coverageByPlanTemplate: ReadonlyMap<string, readonly TariffCoverageRow[]>;
+    /** Enrollments her fee includes although the plan does not list their class. */
+    coveredByOwnFee?: ReadonlySet<string>;
   }
 ): EnrollmentEvaluation {
   const { bounds, memberships, overlapAssignments, planById } = context;
@@ -119,6 +121,7 @@ export function evaluateEnrollment(
         `${plan.id}:${enrollment.classTemplateId}`
       );
       if (
+        !context.coveredByOwnFee?.has(enrollment.enrollmentId) &&
         !coverage?.some(
           (row) =>
             row.startsOn <= bounds.start &&

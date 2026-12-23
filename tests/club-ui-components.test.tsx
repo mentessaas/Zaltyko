@@ -108,7 +108,7 @@ describe("AttendanceDots", () => {
 
   it("tells a gymnast without classes from classes without a list", () => {
     const { rerender } = render(<AttendanceDots marks={[]} />);
-    expect(screen.getByText("Todavía no ha tenido clases")).toBeTruthy();
+    expect(screen.getByText("Sin listas en los últimos 3 meses")).toBeTruthy();
     rerender(<AttendanceDots marks={[null, null]} />);
     expect(screen.getByText("Sin listas todavía")).toBeTruthy();
   });

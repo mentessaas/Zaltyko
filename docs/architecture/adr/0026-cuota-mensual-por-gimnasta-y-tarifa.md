@@ -5,6 +5,8 @@
 - Fecha: 2026-10-14.
 - Contexto: decisión explícita del propietario sobre la regla de primera cuota.
 - Relacionados: ADR-0002, ADR-0003, ADR-0004, ADR-0020, ADR-0025.
+- Decisión 1 modificada por [ADR-0033](0033-fee-of-a-gymnast-who-joins-a-group.md):
+  la cuota que ya paga cubre también sus clases nuevas (interruptor apagado).
 
 ## Contexto
 

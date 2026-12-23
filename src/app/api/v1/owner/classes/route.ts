@@ -28,6 +28,7 @@ const bodySchema = z
     organizationId: z.guid(),
     locationId: z.guid(),
     programId: z.guid().nullable(),
+    groupId: z.guid().nullish(),
     name: z.string().trim().min(2).max(120),
     capacity: z.number().int().positive().max(MAX_CLASS_CAPACITY),
     effectiveFrom: z.string().date(),

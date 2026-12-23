@@ -12,6 +12,7 @@
  * - class-change.ts      usual fee of a paying gymnast who changed class (same flag)
  * - blocking-reasons.ts  per-enrollment and per-family blocking reasons
  * - quote-families.ts    families, athlete lines and tariff conflicts
+ * - own-fee-coverage.ts  classes her fee includes (flag of groups and classes)
  * - quote.ts             getMonthlyInvoiceOptions / buildMonthlyInvoiceOptions
  * - issued-reads.ts      issued invoice, lines, charge and replay state
  * - issue-locks.ts       lock order of an issuance and the family cohort it locks
