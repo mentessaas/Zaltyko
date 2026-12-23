@@ -197,6 +197,15 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
         families: [
           {
             ...family,
+            enrollments: [
+              ...family.enrollments,
+              {
+                ...family.enrollments[0]!,
+                enrollmentId: "10000000-0000-4000-8000-000000000106",
+                billable: false,
+                assignedPrice: null,
+              },
+            ],
             countingFromNextMonth: [
               {
                 enrollmentId: "10000000-0000-4000-8000-000000000106",
@@ -215,6 +224,8 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
     expect(notice).toHaveTextContent(
       "Gimnasta sintética A, Refuerzo: empezó el 12 de octubre y cuenta desde noviembre de 2026."
     );
+    // Este mes no se le pide nada a esa clase, tampoco una tarifa.
+    expect(screen.queryByText("Inscripciones que requieren atención")).toBeNull();
     await user.selectOptions(screen.getByLabelText("Quién paga"), payerId);
     await user.click(screen.getByRole("button", { name: /Emitir cuota pendiente/ }));
     expect(handlers.onIssue).toHaveBeenCalledTimes(1);

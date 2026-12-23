@@ -11,45 +11,75 @@ import type { MonthlyInvoiceOptionsInput, PeriodBounds } from "./inputs";
 import type { CountingFromNextMonth } from "./quote-model";
 import type { FamilyMemberRow, QuoteEnrollmentRow } from "./quote-reads";
 
-/** The month after the invoiced one. */
-function nextMonth(bounds: PeriodBounds): PeriodBounds {
+/** The month `offset` months away from the invoiced one. */
+function monthFrom(bounds: PeriodBounds, offset: number): PeriodBounds {
   const [year, month] = bounds.start.split("-").map(Number) as [number, number];
   const iso = (value: number) => new Date(value).toISOString().slice(0, 10);
-  return { start: iso(Date.UTC(year, month, 1)), end: iso(Date.UTC(year, month + 1, 0)) };
+  return { start: iso(Date.UTC(year, month - 1 + offset, 1)), end: iso(Date.UTC(year, month + offset, 0)) };
 }
 
 const lastsAllMonth = (from: string, to: string | null, month: PeriodBounds) =>
   from <= month.start && (to === null || to >= month.end);
 
 /**
- * Athletes who were in a class on day 1 and left it, or paused it, during the
- * month, at any site. With no other class to invoice, a new class is a change
- * of class and not a new start: leaving her out would give away the month.
+ * Athletes who were already paying: a class with a fee, at any site, that they
+ * attended last month or this one and then left, paused or were moved from,
+ * and nobody has invoiced them this month. With no other class to invoice, a
+ * new class is a change of class and not a new start: leaving them out would
+ * give away their month. A place that was only requested or on trial, or a
+ * class paused since before, is not paying.
  */
-async function readAthletesWhoChangedClass(
+async function readAthletesAlreadyPaying(
   tx: TransactionClient,
   input: Pick<MonthlyInvoiceOptionsInput, "organizationId">,
   bounds: PeriodBounds,
   athleteIds: readonly string[]
 ): Promise<ReadonlySet<string>> {
   const result = await tx.execute(sql`
-    select distinct enrollment.athlete_id::text as id
-    from zaltyko.enrollments as enrollment
-    where enrollment.organization_id = ${input.organizationId}::uuid
-      and enrollment.athlete_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(athleteIds)}::jsonb))
-      and enrollment.starts_on <= ${bounds.start}::date
+    select distinct previous.athlete_id::text as id
+    from zaltyko.enrollments as previous
+    cross join lateral (
+      select coalesce(
+        (
+          select max(pause.starts_on) from zaltyko.enrollment_pauses as pause
+          where pause.organization_id = previous.organization_id
+            and pause.enrollment_id = previous.id
+            and (pause.ends_on is null or pause.ends_on >= previous.ends_on)
+        ),
+        previous.ends_on,
+        ${bounds.start}::date
+      ) as last_day
+    ) as attended
+    where previous.organization_id = ${input.organizationId}::uuid
+      and previous.athlete_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(athleteIds)}::jsonb))
+      and previous.status in ('completed', 'cancelled', 'paused')
+      and previous.starts_on <= ${bounds.start}::date
+      and attended.last_day >= ${monthFrom(bounds, -1).start}::date
       and (
-        (enrollment.status in ('completed', 'cancelled') and enrollment.ends_on > ${bounds.start}::date)
-        or (
-          enrollment.status = 'paused'
-          and exists (
-            select 1 from zaltyko.enrollment_pauses as pause
-            where pause.organization_id = enrollment.organization_id
-              and pause.enrollment_id = enrollment.id
-              and pause.ends_on is null
-              and pause.starts_on > ${bounds.start}::date
-          )
+        previous.price_plan_id is not null
+        or exists (
+          select 1 from zaltyko.enrollment_price_assignments as fee
+          where fee.organization_id = previous.organization_id and fee.enrollment_id = previous.id
         )
+      )
+      and not exists (
+        select 1 from zaltyko.enrollment_status_history as closing
+        where closing.organization_id = previous.organization_id
+          and closing.enrollment_id = previous.id
+          and closing.to_status in ('completed', 'cancelled')
+          and closing.from_status in ('pending', 'trial')
+      )
+      and not exists (
+        select 1 from zaltyko.invoice_lines as line
+        join zaltyko.invoices as invoice
+          on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
+        where line.organization_id = previous.organization_id
+          and line.line_type = 'monthly_fee'
+          and line.service_period_start = ${bounds.start}::date
+          and line.service_period_end = ${bounds.end}::date
+          and (line.athlete_id = previous.athlete_id or line.enrollment_id = previous.id)
+          and invoice.voided_at is null
+          and invoice.status <> 'void'
       )
   `);
   return new Set(result.rows.map((row) => String(row.id)));
@@ -70,7 +100,7 @@ export async function readCountingFromNextMonth(
   enrollmentRows: readonly QuoteEnrollmentRow[],
   memberRows: readonly FamilyMemberRow[]
 ): Promise<ReadonlyMap<string, CountingFromNextMonth>> {
-  const month = nextMonth(bounds);
+  const month = monthFrom(bounds, 1);
   const familiesByAthlete = new Map<string, FamilyMemberRow[]>();
   for (const row of memberRows) {
     familiesByAthlete.set(row.athleteId, [...(familiesByAthlete.get(row.athleteId) ?? []), row]);
@@ -98,13 +128,13 @@ export async function readCountingFromNextMonth(
       .map((row) => row.athleteId)
   );
   const onlyNew = [...new Set(starting.map((row) => row.athleteId))].filter((id) => !withAnotherClass.has(id));
-  const changedClass = onlyNew.length
-    ? await readAthletesWhoChangedClass(tx, input, bounds, onlyNew)
+  const alreadyPaying = onlyNew.length
+    ? await readAthletesAlreadyPaying(tx, input, bounds, onlyNew)
     : new Set<string>();
 
   return new Map(
     starting
-      .filter((row) => !changedClass.has(row.athleteId))
+      .filter((row) => !alreadyPaying.has(row.athleteId))
       .map((row) => [
         row.enrollmentId,
         {

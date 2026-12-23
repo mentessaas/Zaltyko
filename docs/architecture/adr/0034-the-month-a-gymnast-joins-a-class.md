@@ -24,9 +24,11 @@ her fee); the third was in the same proposal and he did not object to it.
 3. A family with only new classes gets **no invoice**, with the reason `COUNTING_FROM_NEXT_MONTH`. Never one of zero.
 4. The next month must really be a full one for the enrollment, its class and her family. Otherwise the promise would be
    false, and the enrollment stops the invoice as before.
-5. **A change of class is not a new start.** If she was in a class on day 1 and left it, paused it or was transferred during
-   the month, and has no other class to invoice, the new one stops the invoice as before. Without this, a gymnast who has
-   trained and paid all year would drop out of that month's invoice with only a line in a list to tell.
+5. **A change of class is not a new start.** If she was already paying and has no other class to invoice, the new one stops
+   the invoice as before. "Already paying" means a class with a fee, at any site, that she attended last month or this one
+   and then left, paused or was moved from, when nobody has invoiced her this month. Without this, a gymnast who has paid all
+   year and changes class on the 1st or the 12th would drop out of that month's invoice with only a line in a list to tell.
+   A place that was only requested or on trial, a class with no fee, or one paused or left before last month does not count.
 6. As before: pending enrollments, enrollments and classes that end inside the month, more than one family, an inactive
    family and a missing payer. One line per gymnast, no part months, and nothing charged until the director issues.
 
@@ -34,6 +36,8 @@ her fee); the third was in the same proposal and he did not object to it.
 
 - With the flag off, quotes, hashes and invoices are the same as before. No SQL.
 - A quote without new classes keeps its hash also with the flag on.
-- An invoice issued with the flag on can be retried with it off: the list comes from its marker.
+- An invoice issued with the flag on can be retried with the same key and the flag off: the list comes from its marker.
 - A class that opens inside the month is treated as any new class: the enrollment starts with it.
+- A gymnast who changes class still needs a manual invoice for that month, as today. Sending her usual fee instead would be a
+  new rule: Elvis has not been asked.
 - An academy that wants to charge the first days does it with a manual invoice, as today.

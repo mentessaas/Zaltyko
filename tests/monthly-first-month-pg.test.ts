@@ -18,7 +18,7 @@ const JOINED = "2026-11-12";
 const NEXT = "2026-12";
 
 /** The month a gymnast joins a class (ADR-0034), on a disposable PostgreSQL. */
-describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, on disposable PostgreSQL", () => {
+describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, on disposable PostgreSQL", { timeout: 20_000 }, () => {
   beforeAll(assertDisposablePostgres);
   beforeEach(() => vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true"));
   afterEach(() => vi.unstubAllEnvs());
@@ -218,28 +218,71 @@ describe.skipIf(!disposablePgEnabled)("monthly invoice in the month she joins, o
     expect(listed(kept)).toEqual([target.id]);
   });
 
-  it("the same when she paused or left her class this month, or came from another site; not when it was before", async () => {
-    const cases: Array<[string, boolean]> = [["paused", true], ["left", true], ["other site", true], ["paused before", false], ["left before", false], ["left on day 1", false]];
-    for (const [kind, blocks] of cases) {
-      const { academy, money, tuesday, enrollment, lucia, payer } = await sisters(kind);
-      const org = sql`${academy.organizationId}::uuid`;
-      const day = kind.endsWith("before") ? "2026-10-20" : kind === "left on day 1" ? "2026-11-01" : "2026-11-10";
-      if (kind.startsWith("paused")) {
-        await db.execute(sql`update zaltyko.enrollments set status = 'paused' where id = ${enrollment}::uuid`);
-        await db.execute(sql`insert into zaltyko.enrollment_pauses (organization_id, enrollment_id, starts_on) values (${org}, ${enrollment}::uuid, ${day})`);
-      } else {
-        await db.execute(sql`update zaltyko.enrollments set status = 'completed', ends_on = ${day} where id = ${enrollment}::uuid`);
-      }
-      if (kind === "other site") {
-        // Her Monday class ended before the month; the one she left in November was at the other site.
-        await db.execute(sql`update zaltyko.enrollments set ends_on = '2026-10-10' where id = ${enrollment}::uuid`);
-        const there = fees(academy, academy.locationIds[1]!);
-        await there.enroll(lucia, await academy.classTemplate("Fuera", { locationId: academy.locationIds[1] }), { to: "2026-11-10", status: "completed" });
-      }
-      const enrollmentId = await money.enroll(lucia, tuesday, { from: JOINED });
-      const quoted = await money.quote(payer.familyId, MONTH);
+  it("who was already paying last month or this one, and is not invoiced yet, is never taken for new", async () => {
+    type Sisters = Awaited<ReturnType<typeof sisters>>;
+    const close = ({ enrollment }: Sisters, day: string, status = "completed") =>
+      db.execute(sql`update zaltyko.enrollments set status = ${status}, ends_on = ${day} where id = ${enrollment}::uuid`);
+    const pause = async ({ academy, enrollment }: Sisters, from: string, to: string | null = null) => {
+      await db.execute(sql`update zaltyko.enrollments set status = 'paused' where id = ${enrollment}::uuid`);
+      await db.execute(sql`
+        insert into zaltyko.enrollment_pauses (organization_id, enrollment_id, starts_on, ends_on)
+        values (${academy.organizationId}::uuid, ${enrollment}::uuid, ${from}, ${to})
+      `);
+    };
+    /** Her class at the first site ended long ago; since September she pays at the other one. */
+    const otherSite = async (family: Sisters, invoiced: boolean) => {
+      await close(family, "2026-09-10");
+      const there = fees(family.academy, family.academy.locationIds[1]!);
+      const away = await family.academy.classTemplate("Fuera", { locationId: family.academy.locationIds[1] });
+      const enrollmentId = await there.enroll(family.lucia, away);
+      await there.pay(enrollmentId, await there.plan("Fuera", 4000, [away]));
+      if (invoiced) await there.issue(family.payer, MONTH);
+      await db.execute(sql`update zaltyko.enrollments set status = 'completed', ends_on = '2026-11-10' where id = ${enrollmentId}::uuid`);
+    };
+    const cases: Array<[string, boolean, (family: Sisters) => Promise<unknown>]> = [
+      ["left this month", true, (family) => close(family, "2026-11-10")],
+      ["left on day 1", true, (family) => close(family, "2026-11-01", "cancelled")],
+      ["left on the last day of last month", true, (family) => close(family, "2026-10-31")],
+      ["left two months ago", false, (family) => close(family, "2026-09-30")],
+      ["paused this month", true, (family) => pause(family, "2026-11-10")],
+      ["paused two months ago", false, (family) => pause(family, "2026-09-20")],
+      ["paused two months ago and left now", false, async (family) => {
+        await pause(family, "2026-09-20", "2026-11-10");
+        await close(family, "2026-11-10");
+      }],
+      ["left another site, not invoiced there", true, (family) => otherSite(family, false)],
+      ["left another site, already invoiced there", false, (family) => otherSite(family, true)],
+    ];
+    for (const [kind, blocks, before] of cases) {
+      const family = await sisters(kind);
+      await before(family);
+      const enrollmentId = await family.money.enroll(family.lucia, family.tuesday, { from: JOINED });
+      const quoted = await family.money.quote(family.payer.familyId, MONTH);
       expect([kind, quoted.canIssue, listed(quoted)]).toEqual([kind, !blocks, blocks ? [] : [enrollmentId]]);
+      if (blocks) expect(quoted.blockingReasons).toContain("ENROLLMENT_PERIOD_INCOMPLETE");
     }
+  });
+
+  it("who was not paying does not stop her sisters: a request, a trial or a class without a fee that ended", async () => {
+    const { academy, money, monday, tuesday, plan, payer } = await sisters("was not paying");
+    const org = sql`${academy.organizationId}::uuid`;
+    const expected: string[] = [];
+    for (const from of ["pending", "trial", "active"]) {
+      const athleteId = await academy.athlete(`Desde ${from}`);
+      await money.addToFamily(payer.familyId, athleteId);
+      const enrollmentId = await money.enroll(athleteId, monday, { from: "2026-10-28", to: "2026-11-10", status: "cancelled" });
+      // Even with a fee already chosen, a request or a trial never paid it.
+      if (from !== "active") await money.pay(enrollmentId, plan, "2026-10-28");
+      await db.execute(sql`
+        insert into zaltyko.enrollment_status_history
+          (organization_id, enrollment_id, from_status, to_status, changed_by_member_id, idempotency_key, effective_on)
+        values (${org}, ${enrollmentId}::uuid, ${from}, 'cancelled', ${academy.owner.memberId}::uuid, ${commandKey()}, '2026-11-10')
+      `);
+      expected.push(await money.enroll(athleteId, tuesday, { from: JOINED }));
+    }
+    const quoted = await money.quote(payer.familyId, MONTH);
+    expect(quoted).toMatchObject(clean);
+    expect(listed(quoted).sort()).toEqual(expected.sort());
   });
 
   it("never mixes academies", async () => {

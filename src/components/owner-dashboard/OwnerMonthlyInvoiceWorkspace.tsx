@@ -241,6 +241,16 @@ export function OwnerMonthlyInvoiceWorkspace({
   const selectedPayer = selectedFamily?.payers.find(
     (payer) => payer.familyPayerId === familyPayerId
   );
+  // Las clases que aún no cuentan tienen su propio aviso: este mes no piden nada.
+  const nextMonthIds = new Set(
+    selectedFamily?.countingFromNextMonth?.map((item) => item.enrollmentId)
+  );
+  const enrollmentIssues =
+    selectedFamily?.enrollments.filter(
+      (item) =>
+        !nextMonthIds.has(item.enrollmentId) &&
+        (item.blockingReasons.length > 0 || !item.assignedPrice)
+    ) ?? [];
   const hasInvoice = Boolean(selectedFamily?.existingInvoiceId);
   const canIssue = Boolean(
     state === "ready" &&
@@ -552,11 +562,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                 </section>
               )}
 
-              {selectedFamily &&
-                selectedFamily.enrollments.some(
-                  (item) =>
-                    item.blockingReasons.length > 0 || !item.assignedPrice
-                ) && (
+              {enrollmentIssues.length > 0 && (
                   <section
                     aria-labelledby="monthly-invoice-enrollment-issues-heading"
                     className={cn(ownerUi.noticeWarning, "grid gap-3")}
@@ -568,13 +574,7 @@ export function OwnerMonthlyInvoiceWorkspace({
                       Inscripciones que requieren atención
                     </h3>
                     <ul className="grid gap-3">
-                      {selectedFamily.enrollments
-                        .filter(
-                          (item) =>
-                            item.blockingReasons.length > 0 ||
-                            !item.assignedPrice
-                        )
-                        .map((enrollment) => (
+                      {enrollmentIssues.map((enrollment) => (
                           <li
                             key={enrollment.enrollmentId}
                             className="grid gap-3 border-t border-ochre-line pt-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
