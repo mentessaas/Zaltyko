@@ -68,6 +68,7 @@ export function HomeHero() {
           "relative flex flex-col pb-12 pt-[76px] lg:min-h-[min(760px,100svh)] lg:justify-end lg:pb-20 lg:pt-32"
         )}
       >
+        {/* As tall as fits beside the words (620px and the margins): in the air her arms reach both sides of the picture. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- an animated picture: the optimizer would freeze it. */}
         <img
           src={`/gimnasta/pirueta-${color}${moves ? "" : "-quieta"}.webp`}
@@ -75,7 +76,7 @@ export function HomeHero() {
           width={778}
           height={694}
           fetchPriority="high"
-          className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-6 lg:right-[-40px] lg:h-[min(660px,88%)] xl:right-0"
+          className="mx-auto h-[270px] w-auto max-w-none sm:h-[340px] lg:absolute lg:bottom-6 lg:right-0 lg:h-[min(88%,600px,calc((100vw-660px)*0.892))]"
         />
         <div className="relative max-w-[620px]">
           <h1
