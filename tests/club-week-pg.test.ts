@@ -28,7 +28,8 @@ describe.skipIf(!disposablePgEnabled)("the week of the club on disposable Postgr
   beforeAll(async () => {
     assertDisposablePostgres();
     academy = await seedAcademy("SEMANA", 2);
-    // A whole week still to come, whatever day this runs.
+    // A whole week still to come, whatever day this runs. Classes start here too:
+    // one of today that has already begun is not moved, and the counts would not match.
     const day = new Date(`${academy.today}T00:00:00Z`).getUTCDay() || 7;
     monday = addDays(academy.today, 8 - day);
   });
@@ -47,7 +48,7 @@ describe.skipIf(!disposablePgEnabled)("the week of the club on disposable Postgr
   const create = (body: object = {}, actor: Actor = academy.owner, key?: string) =>
     createClass(
       send("POST", "/api/v1/owner/classes", actor, {
-        locationId: academy.locationIds[0], programId: null, name: "Base", capacity: 12, effectiveFrom: academy.today, effectiveTo: null,
+        locationId: academy.locationIds[0], programId: null, name: "Base", capacity: 12, effectiveFrom: monday, effectiveTo: null,
         schedule: [1, 3].map((isoWeekday) => ({ isoWeekday, startsAtLocal: "17:00", endsAtLocal: "18:00" })), ...body,
       }, key)
     );
@@ -160,7 +161,7 @@ describe.skipIf(!disposablePgEnabled)("the week of the club on disposable Postgr
     const tomorrow = addDays(academy.today, 1);
     const iso = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
     const from = { isoWeekday: iso(tomorrow), startsAtLocal: "23:00" };
-    const { id } = (await data(await create({ schedule: [{ ...from, endsAtLocal: "23:30" }] }))) as { id: string };
+    const { id } = (await data(await create({ effectiveFrom: academy.today, schedule: [{ ...from, endsAtLocal: "23:30" }] }))) as { id: string };
     const next = { isoWeekday: 1, startsAtLocal: "00:00", endsAtLocal: "00:30" };
     const result = (await data(await slot(id, from, next))) as unknown as { firstOn: string; keptOn: string | null };
     const rows = (await all(id)).filter(({ status }) => status === "scheduled");

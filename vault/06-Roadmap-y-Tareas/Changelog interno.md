@@ -30,6 +30,7 @@ source:
 - **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
 - Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
 - `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
+- `tests/club-week-pg.test.ts` ya no depende de la hora: fallaba los miércoles desde las 17:00, también en `main`, porque contaba como pendiente la clase de hoy ya empezada.
 
 ## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
 
