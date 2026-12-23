@@ -67,3 +67,12 @@ El directorio y la búsqueda previa del alta se integraron en `main` mediante PR
 4. Probar los botones Google de login y registro y verificar que vuelven a Zaltyko con la sesión y destino correctos.
 
 Referencias oficiales: [Supabase: Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Supabase: contraseñas](https://supabase.com/docs/guides/auth/passwords), [Supabase: URLs de redirección](https://supabase.com/docs/guides/auth/redirect-urls), [Google: OAuth web](https://developers.google.com/identity/protocols/oauth2/web-server).
+
+## The two emails, in Spanish — 2026-12-23
+
+`supabase/templates/confirmation.html` ("Confirma tu correo para entrar en Zaltyko") and `supabase/templates/recovery.html` ("Cambia tu contraseña de
+Zaltyko") are the text of the production emails. They are set by hand in Supabase (Authentication, Emails): these files are the copy to compare with.
+Only the words change: the link is still `{{ .ConfirmationURL }}`, which the PKCE callback needs, so it has to be opened on the device it was asked from.
+
+Checked that day on the live site: the confirmation email reaches a Gmail inbox in 2 seconds. It came in English and from `@11717456.brevosend.com`,
+because Brevo does not count zaltyko.com as an authenticated domain, although DKIM (`brevo1`, `brevo2`) and DMARC are in its DNS.
