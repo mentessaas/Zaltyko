@@ -5,7 +5,7 @@ First screens of the redesign (phase 3): the menu with five sections, Hoy, and t
 
 ## Status
 
-- Behind `ZALTYKO_NEW_UI_ENABLED`, off. Off: every screen is the one of today. On: all of `/owner` changes at once.
+- Behind `ZALTYKO_NEW_UI_ENABLED`, on in production since 2026-12-23. Off: every screen is the one of today. On: all of `/owner` changes at once.
 - No SQL and no new route. `/dev/club/hoy` shows the screen with invented data, only in local development.
 
 ## The menu

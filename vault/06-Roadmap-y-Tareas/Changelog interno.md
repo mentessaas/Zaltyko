@@ -7,14 +7,21 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-## 2026-12-23 — Preparar las cuotas del mes de una vez (rama `feat/phase3-month-fees`, sin fusionar)
+## 2026-12-23 — Rediseño encendido en producción
+
+- Elvis lo autorizó en el chat («Sí, enciéndelo»). `ZALTYKO_NEW_UI_ENABLED` y `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED` en `true` en Vercel producción, y candidatas `20261223120000` (maillot) y `20261223130000` (cuota de grupo) aplicadas, sin tocar filas.
+- Cambian a la vez la portada y las páginas públicas, la demo, la entrada, el alta y el panel. Código `875be797`.
+- Para deshacerlo: quitar las dos variables y publicar. Las columnas nuevas pueden quedarse.
+- Sin comprobar: el panel con sesión en producción, el correo de confirmación de una cuenta nueva, un móvil de verdad y una directora de verdad.
+
+## 2026-12-23 — Preparar las cuotas del mes de una vez (PR 471)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
 - «Cuotas del mes» deja de ser un formulario por familia: salen todas, se toca a quien no paga este mes y un botón las prepara. A quien le falta algo se le dice qué y dónde se arregla, sin frenar a las demás.
 - Cada familia es una petición con clave propia que sale de lo que pide: repetirla nunca hace dos cuotas.
 - El formulario anterior queda en `?vista=detalle`. Detalle en `docs/producto/cobros.md`.
 
-## 2026-12-23 — Web pública del rediseño (rama `feat/phase5-web`, sin fusionar)
+## 2026-12-23 — Web pública del rediseño (PR 471)
 
 - Detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado), el mismo interruptor que el panel. Sin SQL.
 - Portada del prototipo aprobado, con una lista que se puede tocar y una gimnasta animada que no carga código; «Producto» y «Precios» nuevas; y todas las demás páginas públicas (especialidades, España, México, Excel, ayuda, preguntas, contacto, legales, kit, aviso de contenido y solicitud de prueba) con las mismas piezas.

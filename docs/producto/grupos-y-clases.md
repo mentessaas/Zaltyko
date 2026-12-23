@@ -5,7 +5,7 @@ without a second and third step. Decision base: `docs/architecture/adr/0002-insc
 
 ## Status
 
-- Flag `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, off by default. Off: every join works exactly as before and the
+- Flag `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, off by default and on in production since 2026-12-23. Off: every join works exactly as before and the
   new routes answer 503.
 - **No SQL.** `zaltyko.class_template_groups` was part of the canonical installation
   (`docs/deployment/candidates/20261025202902_canonical_domain_installation_candidate.sql`, applied in production on

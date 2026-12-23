@@ -1,6 +1,6 @@
 # The family's screens in the redesign
 
-Sixth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (off). Visual rules: `docs/design/club-ui.md`. No SQL, no new API and no new
+Sixth delivery of the redesign's phase 3, behind `ZALTYKO_NEW_UI_ENABLED` (on in production since 2026-12-23). Visual rules: `docs/design/club-ui.md`. No SQL, no new API and no new
 permission: who sees what is still decided by `portal-familias.md` and `familias-acceso-y-avisos.md`, in the domain and again inside each query.
 Code: `src/components/club/family/`, `src/modules/family-portal/application/family-home.ts`.
 
