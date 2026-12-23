@@ -294,6 +294,19 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       expect([...new Set(hers)].sort()).toEqual([`${thisMonth} 4500`, `${nextMonth} 5500`]);
     });
 
+    it("a class she paused does not keep the wrong fee in the others; once invoiced, a rise leaves her as she is", async () => {
+      const { academy, money, groupId, ana, friday } = await groupOfThree("one paused");
+      await setGroupMonthlyFee(fee(academy, groupId, 50000));
+      await db.execute(sql`update zaltyko.enrollments set status = 'paused' where athlete_id = ${ana}::uuid and class_template_id = ${friday}::uuid`);
+      const payer = await money.family([ana]);
+      const seen = await preview(fee(academy, groupId, 5000));
+      expect(seen.members[0]).toMatchObject({ athleteId: ana, change: "corrected", from: monthStart(academy.today), currentAmountCents: 50000 });
+      await setGroupMonthlyFee(fee(academy, groupId, 5000));
+      expect((await money.assignments(ana)).map((item) => item.amountCents)).toEqual([5000, 5000]);
+      expect((await money.issue(payer, academy.today.slice(0, 7))).invoice.totalAmountCents).toBe(5000);
+      expect((await preview(fee(academy, groupId, 6000))).members[0]).toMatchObject({ change: "none", reason: "other_fee", currentAmountCents: 5000 });
+    });
+
     it("corrects it too for who left the group this month, and is invoiced by it", async () => {
       const { academy, money, groupId, ana, bea } = await groupOfThree("left with it");
       const [lastMonth, thisMonth, nextMonth] = [-1, 0, 1].map((offset) => monthStart(academy.today, offset)) as [string, string, string];
@@ -356,7 +369,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       expect([...new Set(hers)].sort()).toEqual([`${thisMonth} 4500`, `${nextMonth} 5000`, `${later} 5500`]);
     });
 
-    it("starts after a fee that already ended, and leaves who is paused or pays elsewhere", async () => {
+    it("starts after a fee that already ended, corrects a paused class and leaves who pays elsewhere", async () => {
       const academy = await seedAcademy("edges", 2);
       const money = fees(academy);
       const groupId = await academy.group("Alevín");
@@ -382,7 +395,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       await there.pay(await there.enroll(away, await academy.classTemplate("Lejos", { locationId: academy.locationIds[1] })), first.pricePlanId, academy.today);
       const second = await preview(fee(academy, groupId, 5000));
       expect(second.members.map((item) => [item.athleteId, item.change === "none" ? item.reason : item.change]).sort()).toEqual(
-        [[ended, "corrected"], [paused, "other_fee"], [away, "other_fee"]].sort()
+        [[ended, "corrected"], [paused, "corrected"], [away, "other_fee"]].sort()
       );
       expect(second.members.find((item) => item.athleteId === away)).toMatchObject({ currentAmountCents: null });
     });

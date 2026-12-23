@@ -106,6 +106,7 @@ group and gives it to who is active in it today:
 | Another fee | Hers stays (`other_fee`). If it is one clear fee, her classes of this group take it too, as if she joined now (ADR-0033) |
 | Whatever, and she is in none of the classes | Nothing changes (`not_in_classes`) |
 
+A paused class with the fee typed wrong is corrected with the others. Once invoiced, who has one of her classes paused keeps hers (`other_fee`).
 Who left the group or its classes this month, and would be invoiced with a fee typed wrong, is corrected and listed too.
 
 A group without classes answers 422, `group_without_classes`. The same amount again makes no new plan, unless the group has a class

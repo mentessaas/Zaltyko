@@ -89,8 +89,12 @@ type MemberRow = {
     startsOn: string;
     /** Already ended: only what she still owes this month depends on it. */
     left: boolean;
-    /** Active, with no end, in one of the group's classes; or ended, in one of them. */
+    /** In one of the group's classes, whatever its status. */
+    ofGroup: boolean;
+    /** Active and with no end, in one of them. */
     inGroup: boolean;
+    /** At the group's site, whatever its status. */
+    here: boolean;
     /** Active and at the group's site. */
     counts: boolean;
     /** It points to a plan or comes from a transfer, which carries no dated amount. */
@@ -150,6 +154,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
   const classTemplateIds = classes.map((item) => item.classTemplateId);
   const current = await loadGroupFee(tx, { organizationId, groupId, locationId: group.locationId });
 
+  const groupsClasses = sql`select value::uuid from jsonb_array_elements_text(${JSON.stringify(classTemplateIds)}::jsonb)`;
   /** Enrollments whose fee with no end is the group's. */
   const groupsFee = sql`
     select fee.enrollment_id from zaltyko.enrollment_price_assignments as fee
@@ -166,10 +171,10 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
                select jsonb_agg(jsonb_build_object(
                  'enrollmentId', enrollment.id, 'startsOn', enrollment.starts_on,
                  'left', enrollment.status in ('completed', 'cancelled'),
-                 'inGroup', (enrollment.status in ('completed', 'cancelled') or (enrollment.status = 'active' and enrollment.ends_on is null))
-                   and enrollment.class_template_id in (
-                     select value::uuid from jsonb_array_elements_text(${JSON.stringify(classTemplateIds)}::jsonb)
-                   ),
+                 'ofGroup', enrollment.class_template_id in (${groupsClasses}),
+                 'inGroup', enrollment.status = 'active' and enrollment.ends_on is null
+                   and enrollment.class_template_id in (${groupsClasses}),
+                 'here', enrollment.location_id = ${group.locationId}::uuid,
                  'counts', enrollment.status = 'active' and enrollment.location_id = ${group.locationId}::uuid,
                  'hasPlan', enrollment.price_plan_id is not null or enrollment.source = 'transfer',
                  'freeFrom', (
@@ -269,7 +274,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
     const wrong = [...enrollments.filter((item) => !item.left), ...stillInvoiced(enrollments)].filter(hasGroupsFee);
     if (wrong.length === 0) return null;
     // The new plan is for the group's classes: one of hers has to be among them.
-    if (!wrong.some((item) => item.inGroup)) {
+    if (!wrong.some((item) => item.ofGroup)) {
       return { ...her, change: "none", reason: "not_in_classes", currentAmountCents: current.amountCents };
     }
     return { ...her, change: "corrected", from: wrong.map(correct).sort()[0]!, currentAmountCents: current.amountCents };
@@ -312,7 +317,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
     // What she pays at another site is not told here.
     const now_ = paid.filter((item) => item.todayAmountCents !== null);
     const amounts = new Set(
-      paid.some((item) => !item.counts)
+      paid.some((item) => !item.here)
         ? [null]
         : now_.length > 0
           ? now_.map((item) => item.todayAmountCents)
@@ -329,9 +334,10 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
           open.amountCents === own.amountCents &&
           open.currency === own.currency
       );
+    // One typed wrong is wrong in a paused class too, and that one must not hide it.
     const paysTheGroups =
-      oneClearFee && current !== null && own.pricePlanId === current.pricePlanId && own.amountCents === current.amountCents;
-    if (paysTheGroups && inGroup.length === 0) {
+      own && current !== null && paid.every((item) => hasGroupsFee(item) && (item.counts || (item.here && !invoiced)));
+    if (paysTheGroups && ![...paid, ...inGroup].some((item) => item.ofGroup)) {
       // The new plan is for the group's classes: hers would be left out of it.
       return { ...her, change: "none", reason: "not_in_classes", currentAmountCents };
     }
