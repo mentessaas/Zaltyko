@@ -70,6 +70,8 @@ type OldClassRow = {
   startsOn: string;
   version: number;
   stays: boolean;
+  /** What she pays for it today, if anything. */
+  amountCents: number | null;
 };
 
 type Planned = {
@@ -136,6 +138,12 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
   const old = await tx.execute(sql`
     select enrollment.id::text as "enrollmentId", class.id::text as "classTemplateId", class.name,
            enrollment.status::text as status, enrollment.starts_on::text as "startsOn", enrollment.version,
+           (
+             select fee.unit_amount_cents::float8 from zaltyko.enrollment_price_assignments as fee
+             where fee.organization_id = ${org} and fee.enrollment_id = enrollment.id
+               and fee.starts_on <= ${found.movesOn}::date and (fee.ends_on is null or fee.ends_on >= ${found.movesOn}::date)
+             limit 1
+           ) as "amountCents",
            exists (
              select 1 from zaltyko.class_template_groups as other
              where other.organization_id = ${org} and other.class_template_id = class.id
@@ -189,6 +197,7 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
         leaving: leaving.map((item) => item.enrollmentId),
       })
     ).get(athleteId)?.fee ?? null;
+  const amounts = new Set(leaving.map((item) => item.amountCents));
   const groupFull = to.capacity !== null && found.occupied >= to.capacity;
   const named = ({ classTemplateId, name }: { classTemplateId: string; name: string }) => ({ classTemplateId, name });
   return {
@@ -202,6 +211,7 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
       keeps: oldClasses.filter((item) => item.stays).map(named),
       joins,
       leftWithoutClass: joins.length === 0 && stillIn.size === 0,
+      currentAmountCents: amounts.size === 1 ? [...amounts][0]! : null,
       fee,
       feeFrom: feeFrom(fee, joins),
       canMove: !groupFull && !joins.some((item) => item.full),
@@ -255,8 +265,10 @@ async function seesMoney(tx: TransactionClient, input: Scope, locationId: string
   return role === "owner" || role === "admin";
 }
 
-function withoutMoney<T extends { fee?: unknown; feeFrom?: unknown }>(answer: T): Omit<T, "fee" | "feeFrom"> {
-  const { fee: _fee, feeFrom: _feeFrom, ...rest } = answer;
+function withoutMoney<T extends { fee?: unknown; feeFrom?: unknown; currentAmountCents?: unknown }>(
+  answer: T
+): Omit<T, "fee" | "feeFrom" | "currentAmountCents"> {
+  const { fee: _fee, feeFrom: _feeFrom, currentAmountCents: _current, ...rest } = answer;
   return rest;
 }
 

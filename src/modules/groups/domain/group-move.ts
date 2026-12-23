@@ -28,7 +28,12 @@ export type GroupMovePreview = {
   /** True when she ends in no class of the new group's site, so no invoice is made for her there. */
   leftWithoutClass: boolean;
   /**
-   * Money: these three are left out of the answer for who does not see it (a manager).
+   * Money: these four are left out of the answer for who does not see it (a manager).
+   * What she pays today in the classes she leaves: her own amount, not today's price of the plan. Null when they have
+   * no fee or not the same one.
+   */
+  currentAmountCents?: number | null;
+  /**
    * Her fee in the classes she joins, or why there is none; null when she joins none.
    */
   fee?: JoinFee | null;
@@ -42,7 +47,7 @@ export type GroupMovePreview = {
   groupFull: boolean;
 };
 
-export type GroupMoveResult = Omit<GroupMovePreview, "canMove" | "groupFull" | "invoices"> & {
+export type GroupMoveResult = Omit<GroupMovePreview, "canMove" | "groupFull" | "invoices" | "currentAmountCents"> & {
   membershipId: string;
   replayed: boolean;
 };

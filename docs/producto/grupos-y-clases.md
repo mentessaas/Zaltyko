@@ -90,8 +90,8 @@ gymnast, `invoices` says before and after:
 | `not_on_it` | Nothing is charged for her |
 | `issued` | Already out: nothing changes it |
 
-Money is for owner and administrator. A manager can move a gymnast and close a class, and her answers come without `fee`, `feeFrom`
-or `invoices`.
+Money is for owner and administrator. A manager can move a gymnast and close a class, and her answers come without `fee`, `feeFrom`,
+`currentAmountCents` or `invoices`.
 
 **The fee of a group, by amount.** Owner and administrator. Makes a plan with the group's name over its classes, chooses it for the
 group and gives it to who is active in it today:

@@ -423,6 +423,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         keeps: [],
         joins: [{ classTemplateId: tuesday, name: "Martes", startsOn: academy.today, full: false }],
         leftWithoutClass: false,
+        currentAmountCents: 4500,
         fee,
         feeFrom: firstMonth,
         canMove: true,
@@ -433,7 +434,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         ],
       });
 
-      const { canMove: _can, groupFull: _full, invoices: _invoices, ...planned } = seen;
+      const { canMove: _can, groupFull: _full, invoices: _invoices, currentAmountCents: _current, ...planned } = seen;
       const done = await moveToGroup(command);
       expect(done).toEqual({ ...planned, membershipId: expect.any(String), replayed: false });
       expect((await academy.enrollments()).map((item) => [item.classTemplateId, item.status])).toEqual([[monday, "completed"], [tuesday, "active"]]);
@@ -468,12 +469,26 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       if (!fresh.academy.today.endsWith("-01")) expect(waiting.invoices![0]!.after).toMatchObject({ state: "waits" });
     });
 
+    it("says what she pays now, not today's price of the plan, and nothing when it is not one amount", async () => {
+      const { academy, money, groupA, groupB, planA, lucia } = await twoGroups("pays now");
+      const now = async () => (await preview(move(academy, lucia, groupA, groupB))).currentAmountCents;
+      await db.execute(sql`update zaltyko.price_plans set amount_cents = 5200 where id = ${planA}::uuid`);
+      expect(await now()).toBe(4500);
+      const second = await academy.classTemplate("Jueves");
+      await academy.link(groupA, second);
+      await money.enroll(lucia, second);
+      expect(await now()).toBeNull();
+      await db.execute(sql`delete from zaltyko.class_template_groups where class_template_id = ${second}::uuid`);
+      await db.execute(sql`update zaltyko.enrollment_price_assignments set starts_on = ${addDays(academy.today, 1)} where organization_id = ${academy.organizationId}::uuid`);
+      expect(await now()).toBeNull();
+    });
+
     it("does not send money to a manager, who can move her all the same", async () => {
       const { academy, groupA, groupB, lucia, planB } = await twoGroups("manager");
       const actor = await academy.member("manager", academy.locationIds[0]);
       const command = move(academy, lucia, groupA, groupB, { actor });
       for (const answer of [await preview(command), await moveToGroup(command), await moveToGroup(command)]) {
-        for (const field of ["fee", "feeFrom", "invoices"]) expect(answer).not.toHaveProperty(field);
+        for (const field of ["fee", "feeFrom", "invoices", "currentAmountCents"]) expect(answer).not.toHaveProperty(field);
         expect(JSON.stringify(answer)).not.toMatch(/amountCents|4500|6000/);
       }
       expect((await academy.enrollments()).at(-1)).toMatchObject({ status: "active", pricePlanId: planB });
