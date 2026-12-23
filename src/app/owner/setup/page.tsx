@@ -1,28 +1,56 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
 
 import { db } from "@/db";
 import { organizationMembers } from "@/db/zaltyko-schema";
+import { ClubStep } from "@/components/club/setup/SetupLazy";
+import { SetupScreen } from "@/components/club/setup/SetupScreen";
 import { OwnerSetupForm } from "@/components/owner-dashboard/OwnerSetupForm";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { isMissingCanonicalOwnerSchema } from "@/lib/auth/canonical-owner-schema";
 import { findLegacyAcademyMemberships } from "@/lib/auth/legacy-academy-access";
 import { resolveUserHome } from "@/lib/auth/resolve-user-home";
 import { getOwnerContractualConsentRequirement } from "@/modules/organizations/application/owner-signup-consent";
 import { createClient } from "@/lib/supabase/server";
+import { canSetUp } from "@/modules/owner-dashboard/application/club-setup";
+import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { coachHomeHref } from "@/modules/owner-dashboard/domain/coach-access";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 export const dynamic = "force-dynamic";
 
-export default async function OwnerSetupPage() {
+/** The steps after creating the club (docs/producto/alta-nueva.md). Anything else is the first one. */
+const stepSchema = z.object({ organizationId: z.guid(), paso: z.enum(["lista", "horario", "listo"]) });
+
+export default async function OwnerSetupPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const supabase = await createClient(await cookies());
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
   if (authError || !user) redirect("/auth/login?next=/owner/setup");
+
+  const next = isNewUiEnabled() ? stepSchema.safeParse(await searchParams) : null;
+  if (next?.success) {
+    const { organizationId, paso } = next.data;
+    let scope: Awaited<ReturnType<typeof resolveOwnerScope>>;
+    try {
+      scope = await resolveOwnerScope({ userId: user.id, organizationId });
+    } catch (error) {
+      if (error instanceof OperationalError) notFound();
+      throw error;
+    }
+    if (!canSetUp(scope)) redirect(`/owner?${new URLSearchParams({ organizationId })}`);
+    return <SetupScreen scope={scope} step={paso} />;
+  }
 
   const legacyMemberships = await findLegacyAcademyMemberships(user.id);
   if (legacyMemberships.length > 0) {
@@ -102,6 +130,8 @@ export default async function OwnerSetupPage() {
     // cannot be confirmed. It must never assume acceptance by default.
     contractualConsent = null;
   }
+
+  if (isNewUiEnabled()) return <ClubStep consent={contractualConsent} ownerUserId={user.id} />;
 
   return (
     <OwnerWorkspacePageShell

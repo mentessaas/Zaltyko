@@ -22,6 +22,7 @@ import { sql } from "drizzle-orm";
 import { z, ZodError } from "zod";
 
 import { db } from "@/db";
+import type { TransactionClient } from "@/lib/db-transactions";
 import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -44,9 +45,9 @@ import {
   type NormalizedImportRow,
   validateImportRow,
 } from "../domain/athlete-import-rows";
-import { type ParsedImportFile, parseAthleteImportFile } from "./athlete-import-file";
+import { type ParsedImportFile, parseAthleteImportFile, parsePastedAthletes } from "./athlete-import-file";
 import { classifyImportRows } from "./athlete-import/classify";
-import { authorizeImport, loadAcademyToday, loadImportContext } from "./athlete-import/context";
+import { authorizeImport, loadAcademyToday, loadImportContext, loadPastedGroupNames } from "./athlete-import/context";
 import type { AthleteImportPreview, AthleteImportResult } from "./athlete-import/model";
 import { buildPreview, mappingOnlyPreview } from "./athlete-import/preview";
 import { ATHLETE_IMPORT_EVENT, importResultPayloadSchema, writeImport } from "./athlete-import/write";
@@ -76,6 +77,8 @@ const baseInputSchema = z
     actor: operationalActorSchema.strict(),
     fileBytes: z.instanceof(Uint8Array),
     mapping: athleteImportMappingSchema.nullable().optional(),
+    /** `fileBytes` is pasted text, for this group if one was chosen. */
+    pasted: z.object({ groupId: guidSchema.nullable() }).strict().nullable().optional(),
   })
   .strict();
 const confirmInputSchema = baseInputSchema
@@ -88,20 +91,31 @@ const confirmInputSchema = baseInputSchema
   .strict();
 
 /**
- * Fingerprint of what the Owner previewed: the file, the column mapping, the
- * academy and the user. A token never confirms another academy's or another
+ * Fingerprint of what the Owner previewed: the file or pasted text (with the
+ * group chosen for it and how it was read), the column mapping, the academy
+ * and the user. A token never confirms another academy's or another
  * user's import.
  */
 export function athleteImportPreviewToken(
   bytes: Uint8Array,
   mapping: AthleteImportMapping,
-  scope: { organizationId: string; userId: string }
+  scope: {
+    organizationId: string;
+    userId: string;
+    /**
+     * Pasted text is read with the academy's groups in sight. If they change
+     * and the same text now reads differently, the preview is stale.
+     */
+    pasted?: { groupId: string | null; reading: ParsedImportFile } | null;
+  }
 ): string {
   const fileHash = createHash("sha256").update(bytes).digest("hex");
   const orderedMapping = ATHLETE_IMPORT_FIELDS.map((field) => mapping[field]);
   return createHash("sha256")
     .update(
-      `athlete-import:v2:${scope.organizationId.toLowerCase()}:${scope.userId.toLowerCase()}:${fileHash}:${JSON.stringify(orderedMapping)}`
+      `athlete-import:v2:${scope.organizationId.toLowerCase()}:${scope.userId.toLowerCase()}:${fileHash}:${JSON.stringify(orderedMapping)}${
+        scope.pasted ? `:pasted:${scope.pasted.groupId?.toLowerCase() ?? ""}:${JSON.stringify([scope.pasted.reading.headers, scope.pasted.reading.rows])}` : ""
+      }`
     )
     .digest("hex");
 }
@@ -144,8 +158,32 @@ async function withoutPersonalData<T>(work: () => Promise<T>): Promise<T> {
 }
 
 function validateRows(file: ParsedImportFile, mapping: AthleteImportMapping, today: string): NormalizedImportRow[] {
-  return file.rows.map((row) => validateImportRow(row.cells, mapping, row.row, today));
+  return file.rows.map((row) => {
+    const validated = validateImportRow(row.cells, mapping, row.row, today);
+    const read = file.issues?.get(row.row);
+    return read ? { ...validated, issues: [...read, ...validated.issues] } : validated;
+  });
 }
+
+async function readPasted(
+  tx: TransactionClient,
+  input: { organizationId: string; fileBytes: Uint8Array; pasted: { groupId: string | null } }
+): Promise<ParsedImportFile> {
+  return parsePastedAthletes(
+    input.fileBytes,
+    await loadPastedGroupNames(tx, input.organizationId, input.pasted.groupId)
+  );
+}
+
+const pastedReading = (pasted: { groupId: string | null } | null | undefined, reading: ParsedImportFile) =>
+  pasted ? { groupId: pasted.groupId, reading } : null;
+
+const stalePreview = () =>
+  new OperationalError(
+    "IMPORT_PREVIEW_STALE",
+    "El fichero o las columnas no coinciden con la vista previa. Vuelve a generarla antes de importar.",
+    409
+  );
 
 const staleGroups = () =>
   new OperationalError(
@@ -159,16 +197,20 @@ export async function previewAthleteImport(
 ): Promise<AthleteImportPreview> {
   const input = baseInputSchema.parse(command);
   return withoutPersonalData(async () => {
-    const file = parseAthleteImportFile(input.fileBytes);
-    const mapping = input.mapping ?? deriveImportMapping(file.headers);
-    const token = athleteImportPreviewToken(input.fileBytes, mapping, input);
+    const upload = input.pasted ? null : parseAthleteImportFile(input.fileBytes);
     return db.transaction(async (tx) => {
       await authorizeImport(tx, input, false);
+      const file = upload ?? (await readPasted(tx, { ...input, pasted: input.pasted! }));
+      const mapping = input.mapping ?? deriveImportMapping(file.headers);
+      const token = athleteImportPreviewToken(input.fileBytes, mapping, {
+        ...input,
+        pasted: pastedReading(input.pasted, file),
+      });
       const problems = mappingProblems(mapping, file.headers.length);
       if (problems.length > 0) return mappingOnlyPreview(file, mapping, problems, token);
       const today = await loadAcademyToday(tx, input.organizationId);
       const rows = validateRows(file, mapping, today);
-      const context = await loadImportContext(tx, input.organizationId, today, rows);
+      const context = await loadImportContext(tx, input.organizationId, today, rows, input.pasted?.groupId);
       return buildPreview(file, mapping, token, classifyImportRows(rows, context), context);
     });
   });
@@ -179,24 +221,25 @@ export async function confirmAthleteImport(
 ): Promise<AthleteImportResult> {
   const input = confirmInputSchema.parse(command);
   return withoutPersonalData(async () => {
-    if (athleteImportPreviewToken(input.fileBytes, input.mapping, input) !== input.previewToken) {
-      throw new OperationalError(
-        "IMPORT_PREVIEW_STALE",
-        "El fichero o las columnas no coinciden con la vista previa. Vuelve a generarla antes de importar.",
-        409
-      );
-    }
+    const tokenFor = (reading: ParsedImportFile | null) =>
+      athleteImportPreviewToken(input.fileBytes, input.mapping, {
+        ...input,
+        pasted: reading && pastedReading(input.pasted, reading),
+      });
+    if (!input.pasted && tokenFor(null) !== input.previewToken) throw stalePreview();
     // The file is parsed and classified once, outside the organization lock.
-    const file = parseAthleteImportFile(input.fileBytes);
-    const problems = mappingProblems(input.mapping, file.headers.length);
-    if (problems.length > 0) {
-      throw new OperationalError("IMPORT_FILE_INVALID", problems.join(" "), 422, { reason: "MAPPING" });
-    }
+    const upload = input.pasted ? null : parseAthleteImportFile(input.fileBytes);
     const prepared = await db.transaction(async (tx) => {
       await authorizeImport(tx, input, false);
+      const file = upload ?? (await readPasted(tx, { ...input, pasted: input.pasted! }));
+      if (input.pasted && tokenFor(file) !== input.previewToken) throw stalePreview();
+      const problems = mappingProblems(input.mapping, file.headers.length);
+      if (problems.length > 0) {
+        throw new OperationalError("IMPORT_FILE_INVALID", problems.join(" "), 422, { reason: "MAPPING" });
+      }
       const today = await loadAcademyToday(tx, input.organizationId);
       const rows = validateRows(file, input.mapping, today);
-      const context = await loadImportContext(tx, input.organizationId, today, rows);
+      const context = await loadImportContext(tx, input.organizationId, today, rows, input.pasted?.groupId);
       const groupIds = [
         ...new Set(
           classifyImportRows(rows, context).flatMap((item) => (item.plan?.group ? [item.plan.group.groupId] : []))
@@ -254,7 +297,7 @@ export async function confirmAthleteImport(
 
       // Decide again on the state now visible under the locks.
       const today = await loadAcademyToday(tx, input.organizationId);
-      const context = await loadImportContext(tx, input.organizationId, today, prepared.rows);
+      const context = await loadImportContext(tx, input.organizationId, today, prepared.rows, input.pasted?.groupId);
       const classified = classifyImportRows(prepared.rows, context);
       const locked = new Set(prepared.groupIds);
       if (classified.some((item) => item.plan?.group && !locked.has(item.plan.group.groupId))) throw staleGroups();

@@ -2,8 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { logger } from "@/lib/logger";
-import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
-import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { lockOrganizationForSaasMutation } from "@/modules/saas-billing/application/entitlement-service";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
 import { insertTemplateSessionsInRange } from "./session-service";
 
@@ -57,7 +56,6 @@ type HorizonCandidate = {
 export type SessionHorizonResult = {
   checked: number;
   extended: number;
-  skippedReadOnly: number;
   failed: number;
   truncated: boolean;
 };
@@ -65,8 +63,9 @@ export type SessionHorizonResult = {
 /**
  * Daily system job: extends the generated calendar of active class templates
  * whose sessions end within SESSION_HORIZON_REFILL_DAYS. Each template runs in
- * its own transaction so one academy cannot block the rest; read-only
- * academies are skipped by the same rule that blocks their operational writes.
+ * its own transaction so one academy cannot block the rest. Academies over
+ * their plan are extended too: they can always take their lists, and without
+ * classes in the calendar there is no list to take.
  */
 export async function extendSessionHorizons(input: {
   correlationId: string;
@@ -120,7 +119,6 @@ export async function extendSessionHorizons(input: {
   const result: SessionHorizonResult = {
     checked: batch.length,
     extended: 0,
-    skippedReadOnly: 0,
     failed: 0,
     truncated: rows.length > SESSION_HORIZON_BATCH_LIMIT,
   };
@@ -130,7 +128,7 @@ export async function extendSessionHorizons(input: {
     if (!range) continue;
     try {
       await db.transaction(async (tx) => {
-        await assertOrganizationOperationalWritable(tx, candidate.organizationId);
+        await lockOrganizationForSaasMutation(tx, candidate.organizationId);
         await insertTemplateSessionsInRange(tx, {
           organizationId: candidate.organizationId,
           classTemplateId: candidate.classTemplateId,
@@ -150,10 +148,6 @@ export async function extendSessionHorizons(input: {
       });
       result.extended += 1;
     } catch (error) {
-      if (error instanceof OperationalError && error.code === "PLAN_OVER_CAPACITY") {
-        result.skippedReadOnly += 1;
-        continue;
-      }
       result.failed += 1;
       logger.error("Session horizon extension failed", {
         organizationId: candidate.organizationId,

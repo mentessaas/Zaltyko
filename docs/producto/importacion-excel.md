@@ -54,7 +54,37 @@ Las reglas son las mismas que las del alta manual y el editor de contactos; no h
 - **El alta en el grupo**, si la fila lo trae: activa desde la fecha local de la sede, con su historial. Si el grupo se llena, la fila siguiente no se importa.
 - **Sin grupo**, la gimnasta queda en la bandeja de Gimnastas sin asignar, igual que con el alta manual.
 
-No se crea pagador ni inscripción en clases, igual que en el alta manual. La familia queda «incompleta» hasta elegir un pagador desde el flujo de siempre.
+No se crea pagador. Tampoco inscripción en clases, salvo con grupos y clases unidos (más abajo). La familia queda «incompleta» hasta elegir un pagador desde el flujo de siempre.
+
+## Pasted lists (2026-12-23)
+
+`POST /api/v1/owner/athlete-import/preview` and `/confirm` also take a form field `text` instead of `file`, up to
+200 KB and 1,000 lines, with an optional `groupId` for the whole list. Same preview, permissions, declaration,
+duplicates and limits as a file. No screen uses it yet.
+
+- **Cells copied from Excel.** With titles, «Nivel», «Clase» or «Categoría» also name the group, and a «Nombre» column with
+  no «Apellidos» is split. Without titles, each cell is recognised by its shape.
+- **A hand-written list**, one gymnast per line, as in WhatsApp: message stamps, bullets, numbers and emoji are dropped.
+  «Ana García - Base 1», «Luz Mar (Mayores)» and «Ana García, Base 1» carry their group. «Peques:», «Nivel 1» or the name of
+  a group alone on a line is the group of the lines under it.
+- **Is the second piece a group or part of the name?** Decided once for the whole list. It is a group if it matches a group
+  of the academy, sounds like one («Base 2», «Rítmica», «Alevín») or repeats down the list. If it hardly repeats it is part
+  of the name: «García López, Ana» is read as surname and name.
+- **Order and split of names** follow the Spanish use (one or two first names, two surnames) and always carry the warning
+  `NAME_SPLIT`, so the director sees how each one was read.
+- **Contacts** with no adult's name are not stored (`CONTACT_NOT_IMPORTED`), nor a year of birth alone (`BIRTH_YEAR_ONLY`).
+  Anything else left out is named in the row (`TEXT_NOT_IMPORTED`).
+- **Groups must exist.** A row with an unknown group is an error (`GROUP_NOT_FOUND`), as in a file: the screen has to create
+  the groups first and ask for the preview again. The preview token includes how the text was read, so a confirmation never
+  writes something different from what was shown.
+- `row` is the line number, starting at 1.
+
+## Classes of the group (2026-12-23, flag off)
+
+With `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED=true`, a gymnast imported into a group is also enrolled in that group's
+classes (`docs/producto/grupos-y-clases.md`), in the same transaction. If a class is full she still joins the group, the
+row carries the warning `CLASS_FULL`, and the group's proposal offers her that class later. The preview counts them in
+`summary.classEnrollments`; each created row lists its `enrollmentIds`.
 
 ## Criterio de duplicados
 

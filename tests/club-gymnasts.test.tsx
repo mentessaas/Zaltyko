@@ -1,0 +1,478 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useSyncExternalStore } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// As Next does: `useSearchParams` follows `window.history`.
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/owner/athletes",
+  useRouter: () => ({ refresh: vi.fn() }),
+  useSearchParams: () =>
+    new URLSearchParams(
+      useSyncExternalStore(
+        (listener) => {
+          window.addEventListener("test:address", listener);
+          window.addEventListener("popstate", listener);
+          return () => {
+            window.removeEventListener("test:address", listener);
+            window.removeEventListener("popstate", listener);
+          };
+        },
+        () => window.location.search
+      )
+    ),
+}));
+
+import { ClubSearch } from "@/components/club/ClubSearch";
+import { AddGymnast } from "@/components/club/gymnasts/AddGymnast";
+import { ClubGymnasts, type ClubGymnastsProps } from "@/components/club/gymnasts/ClubGymnasts";
+import { ageOf, money, scheduleText, whatsappHref } from "@/components/club/gymnasts/facts";
+import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
+import { resolveLeotards } from "@/lib/club-ui/design";
+import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
+import type { AthleteList, AthleteListItem } from "@/modules/owner-directory/application/list-athletes";
+
+const looks = resolveLeotards([{ id: "base" }, { id: "mini" }]);
+const none = { color: null, cut: null };
+const GROUPS: AthleteList["groups"] = [
+  { groupId: "base", name: "Base 3", locationId: "l", memberCount: 2, leotard: none, look: looks.get("base")! },
+  { groupId: "mini", name: "Mini", locationId: "l", memberCount: 1, leotard: none, look: looks.get("mini")! },
+];
+const girl = (id: string, name: string, extra: Partial<AthleteListItem> = {}): AthleteListItem => ({
+  athleteId: id, name, givenName: name.split(" ")[0]!, familyName: name.split(" ")[1]!, isActive: true, classCount: 1, recentAttendance: [],
+  groups: [{ groupId: "base", name: "Base 3", locationId: "l", status: "active", leotard: none }], ...extra,
+});
+const list = (items: AthleteListItem[], extra: Partial<AthleteList> = {}): AthleteList => ({
+  items, total: items.length, page: 1, pageSize: 100, groups: GROUPS, withoutGroup: 0, ...extra,
+});
+const VERA = girl("vera", "Vera Molina", { adults: "Rosa Molina", overdue: [{ currency: "EUR", cents: 4500 }] });
+const NOA = girl("noa", "Noa Campos");
+const record = (item: AthleteListItem, extra: Partial<AthleteRecord> = {}): AthleteRecord => ({
+  athlete: { athleteId: item.athleteId, name: item.name, givenName: item.givenName, familyName: item.familyName, isActive: true, dateOfBirth: null },
+  groups: item.groups.map((group) => ({ ...group, membershipId: `m-${item.athleteId}`, startsOn: "2026-09-01", look: looks.get(group.groupId)! })),
+  classes: [], attendance: { days: 90, counts: { present: 0, late: 0, absent: 0, excused: 0 }, recent: [] }, levels: null, ...extra,
+});
+
+let answers: Array<[RegExp, (url: URL, init?: RequestInit) => unknown]>;
+let asked: Array<{ url: string; init?: RequestInit }>;
+const calls = (pattern: RegExp) => asked.filter(({ url }) => pattern.test(url));
+
+beforeEach(() => {
+  asked = [];
+  answers = [];
+  window.history.replaceState(null, "", "/owner/athletes?organizationId=org");
+  for (const name of ["pushState", "replaceState"] as const) {
+    const real = window.history[name].bind(window.history);
+    vi.spyOn(window.history, name).mockImplementation((...args) => {
+      real(...args);
+      act(() => void window.dispatchEvent(new Event("test:address")));
+    });
+  }
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    asked.push({ url, init });
+    const found = answers.find(([pattern]) => pattern.test(url));
+    const body = found?.[1](new URL(url, "https://zaltyko.test"), init);
+    return body instanceof Response ? body : Response.json({ ok: true, data: body });
+  }));
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const props = (extra: Partial<ClubGymnastsProps> = {}): ClubGymnastsProps => ({
+  scope: { organizationId: "org", locationId: null, coach: false, canPlace: true, timezones: { l: "Europe/Madrid" } }, initial: list([NOA, VERA]), sites: [], ...extra,
+});
+const user = userEvent.setup();
+const address = () => new URL(window.location.href).searchParams;
+
+describe("the list of gymnasts", () => {
+  it("paints what came with the page without asking again", () => {
+    render(<ClubGymnasts {...props()} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("2 gimnastas");
+    expect(screen.getByRole("button", { name: /Vera Molina.*Debe 45\s€/ })).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
+
+  it("filters by group and by name, and keeps both in the address", async () => {
+    answers = [[/athletes\?/, (url) => list(url.searchParams.get("q") ? [VERA] : [NOA])]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /^Mini/ }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("1 gimnasta en Mini"));
+    expect(address().get("groupId")).toBe("mini");
+    await user.type(screen.getByRole("searchbox"), "ver");
+    await screen.findByRole("button", { name: /Vera Molina/ });
+    expect(address().get("q")).toBe("ver");
+    // One question for the whole word, not one for each letter.
+    expect(calls(/q=/)).toHaveLength(1);
+    expect(calls(/q=ver/)[0]!.url).toContain("groupId=mini");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("1 gimnasta en Mini con «ver»");
+  });
+
+  it("says that nobody matches and offers the whole list back", async () => {
+    answers = [[/q=zzz/, () => list([])], [/athletes\?/, () => list([NOA, VERA])]];
+    render(<ClubGymnasts {...props()} />);
+    await user.type(screen.getByRole("searchbox"), "zzz");
+    expect(await screen.findByRole("heading", { level: 1, name: "Nadie con «zzz»" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Quitar el filtro" }));
+    await screen.findByRole("button", { name: /Noa Campos/ });
+    expect(screen.getByRole("searchbox")).toHaveProperty("value", "");
+  });
+
+  it("brings the next ones without repeating anybody", async () => {
+    answers = [[/page=2/, () => list([VERA, girl("sara", "Sara León")], { total: 3, page: 2 })]];
+    render(<ClubGymnasts {...props({ initial: list([NOA, VERA], { total: 3 }) })} />);
+    await user.click(screen.getByRole("button", { name: "Ver más (quedan 1)" }));
+    await screen.findByRole("button", { name: /Sara León/ });
+    expect(screen.getAllByRole("button", { name: /Vera Molina/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Ver más/ })).toBeNull();
+  });
+
+  it("never passes the old names for the answer of a filter that failed", async () => {
+    let down = true;
+    answers = [[/groupId=mini/, () => (down ? Response.json({ detail: "x" }, { status: 503 }) : list([VERA]))]];
+    render(<ClubGymnasts {...props({ initial: list([NOA, VERA], { total: 150 }) })} />);
+    await user.click(screen.getByRole("button", { name: /^Mini/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain("No se ha podido completar");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Gimnastas");
+    expect(screen.queryByRole("button", { name: /Noa Campos/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ver más/ })).toBeNull();
+    down = false;
+    await user.click(screen.getByRole("button", { name: "Volver a intentarlo" }));
+    await screen.findByRole("button", { name: /Vera Molina/ });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("reads again every page that was open after somebody is added", async () => {
+    const sara = girl("sara", "Sara León");
+    answers = [[/page=2/, () => list([sara], { total: 3, page: 2 })], [/athletes\?/, () => list([NOA, VERA], { total: 3 })]];
+    render(<ClubGymnasts {...props({ initial: list([NOA, VERA], { total: 3 }) })} />);
+    await user.click(screen.getByRole("button", { name: /Ver más/ }));
+    await screen.findByRole("button", { name: /Sara León/ });
+    asked = [];
+    act(() => void window.dispatchEvent(new Event("zaltyko:gymnasts-changed")));
+    await waitFor(() => expect(calls(/athletes\?/)).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Sara León/ })).toBeTruthy());
+  });
+});
+
+describe("the filter by group", () => {
+  const many = Array.from({ length: 12 }, (_, at) => ({ ...GROUPS[1]!, groupId: `g${at}`, name: `Grupo ${at}` }));
+
+  it("is one button and a choice when the club has many groups", async () => {
+    answers = [[/groupId=g7/, () => list([NOA], { groups: many })]];
+    render(<ClubGymnasts {...props({ initial: list([NOA, VERA], { groups: many, withoutGroup: 3 }) })} />);
+    const filter = screen.getByRole("group", { name: "Filtrar por grupo" });
+    expect(within(filter).getAllByRole("button").map((item) => item.textContent)).toEqual(["Todos", "Elegir grupo", "Sin grupo3"]);
+    await user.click(within(filter).getByRole("button", { name: "Elegir grupo" }));
+    await user.click(within(screen.getByRole("group", { name: "Elige un grupo" })).getByRole("button", { name: "Grupo 7" }));
+    expect(address().get("groupId")).toBe("g7");
+    await screen.findByRole("heading", { level: 1, name: "1 gimnasta en Grupo 7" });
+    expect(within(filter).getByRole("button", { name: /^Grupo 7/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("group", { name: "Elige un grupo" })).toBeNull();
+  });
+
+  it("dresses her in the group being looked at", () => {
+    const both = girl("both", "Alma Vidal", { groups: GROUPS.map(({ groupId, name }) => ({ groupId, name, locationId: "l", status: "active" as const, leotard: none })) });
+    const colour = () => screen.getByRole("button", { name: /Alma Vidal/ }).querySelector("path.club-leotard-edge")!.getAttribute("fill");
+    const view = render(<ClubGymnasts {...props({ initial: list([both]) })} />);
+    expect(colour()).toBe(looks.get("base")!.color.base);
+    view.unmount();
+    window.history.replaceState(null, "", "/owner/athletes?organizationId=org&groupId=mini");
+    render(<ClubGymnasts {...props({ initial: list([both]) })} />);
+    expect(colour()).toBe(looks.get("mini")!.color.base);
+  });
+
+  it("gives an empty club something to press", () => {
+    render(<ClubGymnasts {...props({ initial: list([], { groups: [] }) })} />);
+    expect(screen.getByRole("button", { name: "Añadir gimnasta" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Traer la lista de Excel" }).getAttribute("href")).toBe("/owner/athletes/import?organizationId=org");
+  });
+});
+
+describe("her record", () => {
+  const charge = (athleteId: string, athleteName: string, outstandingCents: number, dueAt: string, overdue: boolean) => ({
+    chargeId: `${athleteId}-${dueAt}`, invoiceReference: "R-1", athleteId, athleteName, locationId: "l", servicePeriodStart: "2026-12-01",
+    dueAt, overdue, totalCents: outstandingCents, paidCents: 0, outstandingCents,
+  });
+  const family = [{ familyId: "f", guardians: [
+    { guardianId: "a", name: "Rosa Molina", relationship: "mother", isPayer: true, email: null, phone: "+34 600 11 22 33" },
+    { guardianId: "b", name: "Luis Molina", relationship: "father", isPayer: false, email: "luis@example.invalid", phone: null },
+  ] }];
+  const fees = { totals: [], items: [{ familyId: "f", payerName: "Rosa", athleteNames: ["Vera Molina", "Sol Molina"], currency: "EUR", outstandingCents: 14000, overdueCents: 9500, paidCents: 0, oldestDueAt: "2026-12-01T10:00:00Z", charges: [
+    charge("vera", "Vera Molina", 4500, "2026-12-05T10:00:00Z", true), charge("vera", "Vera Molina", 4500, "2027-01-05T10:00:00Z", false),
+    charge("sol", "Sol Molina", 5000, "2026-12-01T10:00:00Z", true),
+  ] }] };
+
+  it("opens beside the list, goes to the next one and closes where it was", async () => {
+    answers = [[/noa\/record/, () => record(NOA)], [/vera\/record/, () => record(VERA, { family, fees })]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    const pane = await screen.findByRole("dialog", { name: "Ficha de gimnasta" });
+    expect(within(pane).getByText("1 de 2")).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: "Gimnasta anterior" })).toHaveProperty("disabled", true);
+    expect(await within(pane).findByText(/No está en ninguna clase/)).toBeTruthy();
+
+    await user.click(within(pane).getByRole("button", { name: "Gimnasta siguiente" }));
+    expect(await within(pane).findByText("Debe 45 €")).toBeTruthy();
+    expect(within(pane).getByText("Desde el 5 de diciembre")).toBeTruthy();
+    expect(within(pane).getByText("La familia debe además 50 € por Sol Molina")).toBeTruthy();
+    expect(within(pane).getByRole("link", { name: "Llamar a Rosa Molina" }).getAttribute("href")).toBe("tel:+34600112233");
+    expect(within(pane).getByRole("link", { name: "Escribir a Rosa Molina por WhatsApp" }).getAttribute("href")).toBe("https://wa.me/34600112233");
+    expect(within(pane).queryByRole("link", { name: /Luis Molina/ })).toBeNull();
+    expect(address().get("athleteId")).toBe("vera");
+
+    await user.click(within(pane).getByRole("button", { name: "Cerrar la ficha" }));
+    expect(screen.queryByRole("dialog", { name: "Ficha de gimnasta" })).toBeNull();
+    await waitFor(() => expect(document.activeElement?.id).toBe("gymnast-vera"));
+  });
+
+  it("never charges her with the fee of her sister", async () => {
+    const [mine] = fees.items;
+    const sisters = { ...fees, items: [{ ...mine!, charges: mine!.charges.filter(({ athleteId }) => athleteId === "sol") }] };
+    answers = [[/record/, () => record(VERA, { family, fees: sisters })]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Vera Molina/ }));
+    const pane = screen.getByRole("dialog", { name: "Ficha de gimnasta" });
+    expect(await within(pane).findByText("La familia debe 50 € por Sol Molina")).toBeTruthy();
+    expect(within(pane).queryByText(/^Debe/)).toBeNull();
+  });
+
+  it("closes with the back button, and closing it leaves no empty steps behind", async () => {
+    answers = [[/record/, () => record(NOA)]];
+    const back = vi.spyOn(window.history, "back");
+    const added = () => vi.mocked(window.history.pushState).mock.calls.length;
+    render(<ClubGymnasts {...props()} />);
+    const pane = () => screen.queryByRole("dialog", { name: "Ficha de gimnasta" });
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    expect(added()).toBe(1);
+    act(() => window.history.back());
+    await waitFor(() => expect(pane()).toBeNull());
+    for (let time = 0; time < 3; time += 1) {
+      await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+      await user.click(screen.getByRole("button", { name: "Cerrar la ficha" }));
+      await waitFor(() => expect(pane()).toBeNull());
+    }
+    // Every step this screen added has been undone.
+    expect(back).toHaveBeenCalledTimes(added());
+    expect(address().has("athleteId")).toBe(false);
+  });
+
+  it("takes the whole screen on a phone and gives the scroll back", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    answers = [[/record/, () => record(NOA)]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    expect(showModal).toHaveBeenCalled();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Noa Campos"));
+    await user.click(screen.getByRole("button", { name: "Cerrar la ficha" }));
+    await waitFor(() => expect(document.documentElement.style.overflow).toBe(""));
+  });
+
+  it("says so when the address names somebody she may not see", async () => {
+    window.history.replaceState(null, "", "/owner/athletes?organizationId=org&athleteId=../../x");
+    answers = [[/record/, () => Response.json({ detail: "Gimnasta no encontrada" }, { status: 404 })]];
+    render(<ClubGymnasts {...props()} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Gimnasta no encontrada");
+    expect(calls(/record/)[0]!.url).toContain("/athletes/..%2F..%2Fx/record?");
+  });
+
+  it("shows a coach nothing she was not sent, and no way to change it", async () => {
+    answers = [[/record/, () => record(NOA)]];
+    render(<ClubGymnasts {...props({ scope: { organizationId: "org", locationId: "l", coach: true, canPlace: false, timezones: { l: "Europe/Madrid" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByText("Entrena");
+    for (const title of ["Cuotas", "Familia"]) expect(screen.queryByText(title)).toBeNull();
+    expect(screen.queryByRole("button", { name: /grupo/ })).toBeNull();
+    expect(screen.queryByText("Ver fichas archivadas")).toBeNull();
+    expect(calls(/record/)[0]!.url).toContain("locationId=l");
+  });
+
+  it("puts her in another group once, and says what is still missing", async () => {
+    answers = [[/record/, () => record(NOA)], [/memberships/, () => ({ athleteId: "noa" })], [/athletes\?/, () => list([NOA, VERA])]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Añadir a otro grupo" }));
+    const choice = screen.getByRole("group", { name: "Toca el grupo" });
+    expect(within(choice).queryByRole("button", { name: "Base 3" })).toBeNull();
+    await user.dblClick(within(choice).getByRole("button", { name: "Mini" }));
+    expect(await screen.findByText(/Noa ya está en Mini\. Para que salga en la lista, falta apuntar su clase/)).toBeTruthy();
+    expect(calls(/groups\/mini\/memberships/)).toHaveLength(1);
+    expect(JSON.parse(String(calls(/memberships/)[0]!.init!.body))).toMatchObject({ organizationId: "org", athleteId: "noa", status: "active" });
+  });
+
+  it("asks for a first group by its own way, only where the person may", async () => {
+    const lone = girl("lone", "Alma Vidal", { groups: [], classCount: 0 });
+    answers = [[/record/, () => record(lone)], [/assign/, () => ({ athleteId: "lone", enrollments: [{}] })], [/athletes\?/, () => list([lone])]];
+    const view = render(<ClubGymnasts {...props({ initial: list([lone]) })} />);
+    await user.click(screen.getByRole("button", { name: /Alma Vidal/ }));
+    await user.click(await screen.findByRole("button", { name: "Poner en un grupo" }));
+    await user.click(screen.getByRole("group", { name: "Toca el grupo" }).querySelector("button")!);
+    await screen.findByText("Alma ya está en Base 3 y sale en sus listas.");
+    expect(calls(/memberships/)).toHaveLength(0);
+    expect(JSON.parse(String(calls(/athlete-intake\/lone\/assign/)[0]!.init!.body))).toEqual({
+      organizationId: "org", groupId: "base", startsOn: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date()),
+    });
+    view.unmount();
+    render(<ClubGymnasts {...props({ initial: list([lone]), scope: { ...props().scope, canPlace: false } })} />);
+    await screen.findByText(/No está en ninguna clase/);
+    expect(screen.queryByRole("button", { name: "Poner en un grupo" })).toBeNull();
+  });
+
+  it("offers only the groups of the sites where she already trains", async () => {
+    const far = { ...GROUPS[1]!, groupId: "far", name: "Sur", locationId: "south" };
+    answers = [[/record/, () => record(NOA)]];
+    render(<ClubGymnasts {...props({ initial: list([NOA], { groups: [...GROUPS, far] }) })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Añadir a otro grupo" }));
+    expect(within(screen.getByRole("group", { name: "Toca el grupo" })).getAllByRole("button").map((item) => item.textContent)).toEqual(["Mini"]);
+  });
+
+  it("keeps the same key when a failed join is repeated", async () => {
+    let fail = true;
+    answers = [[/record/, () => record(NOA)], [/memberships/, () => (fail ? Response.json({}, { status: 503 }) : { athleteId: "noa", enrollments: [{}] })], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Añadir a otro grupo" }));
+    await user.click(screen.getByRole("group", { name: "Toca el grupo" }).querySelector("button")!);
+    await screen.findByRole("alert");
+    fail = false;
+    await user.click(screen.getByRole("group", { name: "Toca el grupo" }).querySelector("button")!);
+    expect(await screen.findByText("Noa ya está en Mini y sale en sus listas.")).toBeTruthy();
+    const keys = calls(/memberships/).map(({ init }) => (init!.headers as Record<string, string>)["idempotency-key"]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+});
+
+describe("adding a gymnast", () => {
+  const fill = async (given: string, family: string) => {
+    await user.click(screen.getByRole("button", { name: "Añadir gimnasta" }));
+    await user.type(screen.getByLabelText("Nombre"), given);
+    await user.type(screen.getByLabelText("Apellidos"), family);
+    await user.click(await screen.findByRole("button", { name: "Base 3" }));
+    await user.click(screen.getByRole("button", { name: "Añadir al grupo" }));
+  };
+
+  it("needs a name and a group, and nothing else", async () => {
+    answers = [[/athletes\?/, () => list([])], [/memberships/, () => ({ athleteId: "new", enrollments: [{}] })]];
+    render(<AddGymnast organizationId="org" importHref={null} />);
+    await fill("Carla", "Mendoza");
+    expect(await screen.findByText("Carla ya está en Base 3 y sale en sus listas.")).toBeTruthy();
+    expect(JSON.parse(String(calls(/groups\/base\/memberships/)[0]!.init!.body))).toEqual({ organizationId: "org", newAthlete: { givenName: "Carla", familyName: "Mendoza" } });
+    expect(screen.getByRole("link", { name: "Ver su ficha" }).getAttribute("href")).toContain("athleteId=new");
+  });
+
+  it("asks once before creating a second person with the same name", async () => {
+    answers = [[/athletes\?/, () => list([VERA])], [/memberships/, () => ({ athleteId: "new", enrollments: [] })]];
+    render(<AddGymnast organizationId="org" importHref={null} />);
+    await fill("vera", "molina");
+    expect((await screen.findByRole("alert")).textContent).toContain("Ya hay una ficha de Vera Molina en Base 3");
+    expect(calls(/memberships/)).toHaveLength(0);
+    expect(screen.getByRole("link", { name: "Sí, ver su ficha" }).getAttribute("href")).toBe("/owner/athletes?organizationId=org&athleteId=vera");
+    await user.click(screen.getByRole("button", { name: "No, añadir" }));
+    expect(await screen.findByText(/Ese grupo todavía no tiene clases/)).toBeTruthy();
+    expect(calls(/memberships/)).toHaveLength(1);
+  });
+});
+
+it("can ask again for the groups when they did not come", async () => {
+  let down = true;
+  answers = [[/athletes\?/, () => (down ? Response.json({ detail: "x" }, { status: 503 }) : list([]))]];
+  render(<AddGymnast organizationId="org" importHref={null} />);
+  await user.click(screen.getByRole("button", { name: "Añadir gimnasta" }));
+  await screen.findByRole("alert");
+  down = false;
+  await user.click(screen.getByRole("button", { name: "Volver a intentarlo" }));
+  expect(await screen.findByRole("button", { name: "Base 3" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("says that a read-only club cannot add before anybody types", async () => {
+  publishOwnerPlanUsage("full", { readOnly: true, planCode: "free" });
+  answers = [[/athletes\?/, () => list([])]];
+  render(<AddGymnast organizationId="full" importHref={null} />);
+  await user.click(screen.getByRole("button", { name: "Añadir gimnasta" }));
+  expect(screen.getByRole("heading", { name: "Ahora no se puede añadir" })).toBeTruthy();
+  expect(screen.queryByLabelText("Nombre")).toBeNull();
+});
+
+describe("somebody who was here before", () => {
+  it("finds her record among the archived ones, also by her full name", async () => {
+    const back = girl("back", "Vicky López", { isActive: false, givenName: "Victoria", familyName: "López" });
+    answers = [[/status=archived/, () => list([back])], [/athletes\?/, () => list([])]];
+    render(<AddGymnast organizationId="org" importHref={null} />);
+    await user.click(screen.getByRole("button", { name: "Añadir gimnasta" }));
+    await user.type(screen.getByLabelText("Nombre"), "Victoria");
+    await user.type(screen.getByLabelText("Apellidos"), "Lopez");
+    await user.click(await screen.findByRole("button", { name: "Base 3" }));
+    await user.click(screen.getByRole("button", { name: "Añadir al grupo" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Ya hay una ficha de Victoria López, archivada.");
+    expect(screen.getByRole("link", { name: "Sí, ver su ficha" }).getAttribute("href")).toContain("status=archived&athleteId=back");
+    expect(calls(/memberships/)).toHaveLength(0);
+  });
+});
+
+describe("the general search", () => {
+  it("opens with the keyboard, asks once and leads to each thing", async () => {
+    answers = [[/search/, () => ({ items: [
+      { type: "athlete", id: "vera", title: "Vera Molina", detail: "Base 3", look: looks.get("base") },
+      { type: "guardian", id: "a", title: "Rosa Molina", detail: "Vera Molina" },
+      { type: "guardian", id: "b", title: "Luis Molina", detail: "Vera Molina", athleteId: "vera" },
+      { type: "group", id: "mini", title: "Mini", detail: "Norte", look: looks.get("mini") },
+    ] })]];
+    render(<ClubSearch organizationId="org" coach={false} />);
+    await user.keyboard("{Meta>}k{/Meta}");
+    await user.type(screen.getByRole("searchbox"), "mol");
+    const links = await screen.findAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/owner/athletes?organizationId=org&athleteId=vera",
+      "/owner/athletes?organizationId=org&q=Rosa+Molina",
+      "/owner/athletes?organizationId=org&athleteId=vera",
+      "/owner/athletes?organizationId=org&groupId=mini",
+    ]);
+    expect(calls(/search/)).toHaveLength(1);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(document.activeElement).toBe(links[1]);
+  });
+
+  it("says when there is nothing, and does not ask for one letter", async () => {
+    answers = [[/search/, () => ({ items: [] })]];
+    render(<ClubSearch organizationId="org" coach />);
+    await user.click(screen.getByRole("button", { name: "Buscar" }));
+    await user.type(screen.getByRole("searchbox"), "z");
+    expect(screen.getByText("Escribe al menos dos letras.")).toBeTruthy();
+    expect(asked).toHaveLength(0);
+    await user.type(screen.getByRole("searchbox"), "z");
+    expect(await screen.findByText("Nada con «zz».")).toBeTruthy();
+  });
+});
+
+describe("facts", () => {
+  it("writes money as each country does", () => {
+    expect(money(125000, "MXN")).toBe("$1,250");
+    expect(money(4550, "EUR")).toMatch(/^45,50\s€$/);
+  });
+  it("joins the days that share an hour", () => {
+    const slot = (weekday: number, startsAt: string) => ({ weekday, startsAt, endsAt: "20:00" });
+    expect(scheduleText([slot(1, "17:00"), slot(3, "17:00"), slot(5, "18:30")])).toBe("Lunes y miércoles a las 17:00, viernes a las 18:30");
+    expect(scheduleText([])).toBeNull();
+  });
+  it("counts whole years", () => {
+    const now = new Date(2026, 11, 23);
+    expect(ageOf("2016-12-24", now)).toBe("9 años");
+    expect(ageOf("2016-12-23", now)).toBe("10 años");
+    expect(ageOf(null, now)).toBeNull();
+  });
+  it("never guesses the country of a phone", () => {
+    expect(whatsappHref("0034 600 11 22 33")).toBe("https://wa.me/34600112233");
+    expect(whatsappHref("600 11 22 33")).toBeNull();
+  });
+});

@@ -1,0 +1,68 @@
+"use client";
+
+import { useTheme } from "next-themes";
+import { useEffect, useRef } from "react";
+
+import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
+import { useHydrated } from "@/lib/auth/use-hydrated";
+
+import { ClubIcon } from "./ClubIcon";
+
+interface AccountMenuProps {
+  /** Whose session it is. */
+  email?: string | null;
+  /** A frame that has no day. */
+  alwaysNight?: boolean;
+  /** Signing out ends her sessions on every device. */
+  everywhere?: boolean;
+}
+
+/** Day or night, and leaving. The same for the club and for a family. */
+export function AccountMenu({ email, alwaysNight = false, everywhere = false }: AccountMenuProps) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const hydrated = useHydrated();
+  const { resolvedTheme, setTheme } = useTheme();
+  const night = hydrated && resolvedTheme === "dark";
+
+  useEffect(() => {
+    const close = (event: Event) => {
+      const box = menu.current;
+      if (!box?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        box.open = false;
+        box.querySelector("summary")?.focus();
+      } else if (!box.contains(event.target as Node)) box.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, []);
+
+  const row =
+    "flex min-h-12 w-full items-center rounded-xl px-3.5 text-left font-semibold hover:bg-club-fill disabled:opacity-55";
+  return (
+    <details ref={menu} className="relative shrink-0">
+      <summary
+        aria-label="Tu cuenta"
+        className="grid h-12 w-12 cursor-pointer list-none place-items-center rounded-full bg-club-fill hover:bg-club-fill-2 [&::-webkit-details-marker]:hidden"
+      >
+        <ClubIcon name="cuenta" />
+      </summary>
+      <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl bg-club-bg p-1.5 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2030]">
+        {email ? <p className="break-words px-3.5 py-2 text-[15px] text-club-soft">{email}</p> : null}
+        {alwaysNight ? null : (
+          <button type="button" disabled={!hydrated} onClick={() => setTheme(night ? "light" : "dark")} className={row}>
+            {night ? "Modo día" : "Modo noche"}
+          </button>
+        )}
+        <OwnerSignOutButton className={row} everywhere={everywhere} />
+      </div>
+    </details>
+  );
+}

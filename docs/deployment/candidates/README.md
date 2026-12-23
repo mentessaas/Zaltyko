@@ -1,5 +1,45 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-23 — Leotard of each group (not applied)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261223120000_group_leotard_candidate.sql` | `b284a43502a7dffe59e631a28709fc3e4cb08d6eba20b9e1fa5a14e99b433d55` | No aplicada en ningún entorno |
+
+Adds two nullable columns to `zaltyko.groups`: `color` (hex, `#rrggbb` in lower
+case) and `leotard_cut` (`v`, `diag`, `wave`, `sun`, `gems`, `band`, `side`,
+`half`). No row changes and no new grant; RLS stays forced. The colour of the
+same name in `public.groups` belongs to the legacy model and is not used here.
+
+Runtime compatibility: Drizzle does not declare the columns, because it would
+name them in every read of `groups`. Without them, groups answer
+`leotard: {color: null, cut: null}`, and creating or changing a group with a
+leotard answers 503. The export takes them with their values once they exist.
+`tests/group-leotard-pg.test.ts` checks both states on a disposable database
+and removes the columns afterwards.
+
+To undo it: `alter table zaltyko.groups drop column color, drop column leotard_cut;`
+(the chosen leotards are lost, nothing else).
+## 2026-12-23 — Monthly fee of each group (not applied)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | No aplicada en ningún entorno |
+
+Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
+of the same academy, and its partial index (ADR-0033). No row changes and no new
+grant; RLS stays forced. It holds no amount. It does not need the leotard
+candidate, nor the other way round.
+
+Runtime compatibility: Drizzle does not declare the column. Without it every
+group reads as "no fee", joining works and choosing a fee answers 503. The
+export takes it, with or without the other candidate's columns, once it exists.
+`tests/group-fee-pg.test.ts` checks both states on a disposable database and
+removes the column afterwards.
+
+To undo it: `alter table zaltyko.groups drop column monthly_price_plan_id;`
+(the fee chosen for each group is lost; the fees gymnasts already have stay).
+
 ## 2026-11-24 — Private academy logo (not applied)
 
 | Candidata | SHA-256 | Estado |

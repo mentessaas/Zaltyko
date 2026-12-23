@@ -7,6 +7,94 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-23 — Retirada de la puerta MCP antigua (rama `security/remove-legacy-mcp`, sin fusionar)
+
+- Se borran `src/app/api/mcp`, `src/lib/mcp` y `docs/MCP_SETUP.md`. Las herramientas recibían un `academyId` cualquiera y no comprobaban de quién era: con una cuenta cualquiera habrían dado gimnastas (nombre y nacimiento), cobros y correos de otra academia del modelo antiguo.
+- No era alcanzable: `basePath: "/api/mcp"` hacía que `mcp-handler` solo contestara en `/api/mcp/mcp`, que no existe. Leído en el código y en la respuesta 404 de producción; no se probó con una cuenta.
+- `mcp-handler` y `@modelcontextprotocol/sdk` siguen en `package.json` sin uso: los usará el conector nuevo, que se diseña aparte con su ADR.
+
+## 2026-12-23 — Alta del rediseño (rama `feat/phase3-setup`, sin fusionar)
+
+- Octava y última entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- `/owner/setup` en tres pasos: el club (nombre y qué se entrena), pegar la lista de gimnastas y corregirla en la percha, y los días y horas de cada grupo. Al terminar ya hay primera lista. Mientras el club no tenga clases, Hoy ofrece el paso que falta.
+- Leer texto pegado necesita la PR `mentessaas/Zaltyko#449`; guardar los maillots elegidos, la `mentessaas/Zaltyko#453` y su SQL.
+- La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
+- Detalle en `docs/producto/alta-nueva.md`.
+
+## 2026-12-23 — Fugas de uso (rama `fix/usage-leaks`, sin fusionar)
+
+- **Vuelta a casa:** quien vuelve a entrar como familia o entrenadora del modelo nuevo va a `/familia` o a su lista. Antes podía acabar en «Crea tu academia», porque el registro la marca como `owner`. El icono del móvil abre `/auth/redirect`, no la portada.
+- **Pasar lista y calendario ya no dependen del plan** (`attendance-service.ts`, `session-horizon.ts`, `OwnerAttendanceManager.tsx`).
+- **Correos:** uno rechazado con 401, 403 o 429 libera su clave y se reintenta hasta cinco veces; la limpieza de solicitudes a los seis meses también borra los rechazados; cada fallo llega al registro de errores.
+- **Ver lo que pasa:** recorrido de cada club en `/super-admin/uso` y correo diario con las altas.
+- **Sin aplicar:** `docs/deployment/scheduler/candidates/session-horizon.sql`. Sin él, los calendarios terminan a los 120 días. Necesita permiso de Elvis.
+- Pendiente: `src/components/club/today/ClassPanel.tsx` sigue bloqueando la lista con el plan superado; lo cambia la rama del rediseño.
+- `PRODUCT.md` deja de citar cifras de clientes sin comprobar.
+- `tests/club-week-pg.test.ts` ya no depende de la hora: fallaba los miércoles desde las 17:00, también en `main`, porque contaba como pendiente la clase de hoy ya empezada.
+
+## 2026-12-23 — Entrada y superadmin del rediseño (rama `feat/phase3-access`, sin fusionar)
+
+- Séptima entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin cambios de funcionamiento.
+- Entrar, crear cuenta, recuperar la contraseña y todas las invitaciones comparten un marco nuevo (`EntryShell`); los formularios son los mismos. El superadmin estrena marco, siempre de noche, con sus quince apartados en cuatro grupos.
+- Las pantallas aún sin rehacer toman la letra, los colores y las formas nuevas con `club-old` (`club.css`).
+- Con el interruptor apagado solo cambia una cosa, y es una mejora de accesibilidad: en el superadmin, los filtros tienen nombre y cada tabla su título principal.
+- Detalle en `docs/producto/entrada-y-superadmin.md`.
+
+## 2026-12-23 — Familias del rediseño (rama `feat/phase3-families`, sin fusionar)
+
+- Sexta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL, sin rutas de API y sin permisos nuevos: quién ve qué lo siguen decidiendo las mismas consultas.
+- `/familia` y la ficha de la gimnasta pasan a ser una sola pantalla que empieza por la respuesta («Alma entrena hoy a las 17:00»), con los próximos días, la asistencia, los niveles, las cuotas de quien paga y los avisos. Cuotas y Avisos, con el mismo aspecto.
+- La tarjeta de pago automático conserva su aspecto anterior (no está abierta en producción). La demo pública sigue con el portal antiguo. Detalle en `docs/producto/familias-nuevo.md`.
+
+## 2026-12-23 — Club del rediseño (rama `feat/phase3-club`, sin fusionar)
+
+- Quinta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas de API nuevas.
+- Página nueva `/owner/club` (`src/components/club/home/`): los maillots de los grupos, el equipo con lo que entrena cada persona, el plan y los datos del club. Sustituye en el menú a Equipo y Ajustes, que siguen a un toque.
+- Elegir maillot necesita la PR de los maillots y su SQL, sin aplicar en ningún entorno. Hasta entonces se ven y no se cambian. Al guardar el primero se guardan todos como se ven, para que ninguno se mueva.
+- Invitar al equipo: un enlace que se copia o se comparte desde el móvil, enseñado una sola vez.
+- Pendiente: quitar el acceso a alguien, que hoy no se puede en ninguna pantalla. Detalle en `docs/producto/club.md`.
+
+## 2026-12-23 — Cobros del rediseño (rama `feat/phase3-fees`, sin fusionar)
+
+- Cuarta entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL y sin rutas nuevas.
+- `/owner/payments` abre con quién debe, cuánto y desde cuándo (`src/components/club/fees/`). «Ya ha pagado» viene relleno y reparte el pago entre las cuotas, la más antigua primero, con una clave por cuota: repetir no duplica. «Recordar» enseña el correo antes de enviarlo.
+- `pending-fees` admite `groupId` y dice los grupos de cada gimnasta; `club-fees.ts` lee quién ha pagado y cómo va cada grupo.
+- Pendiente: deshacer un pago (hoy no se puede en ninguna pantalla). Detalle en `docs/producto/cobros.md`.
+
+## 2026-12-23 — Horario del rediseño (rama `feat/phase3-schedule`, sin fusionar)
+
+- Tercera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL.
+- `/owner/calendar` pasa a ser la semana con el maillot de cada grupo (`src/components/club/schedule/`). Se crea una clase para un grupo, con sus días, su entrenadora y sus gimnastas.
+- `POST /classes` admite `groupId`: la clase nace unida a su grupo en la misma transacción.
+- Ruta nueva `PUT /classes/{id}/slot`: cambia de día u hora, o quita, un día de la semana de una clase desde ahora. Antes no se podía cambiar el horario de una clase. No toca inscripciones ni cuotas.
+- Arreglo anterior al rediseño: cancelar o cambiar un día contestaba error si fallaba el envío del correo, aunque el cambio ya estaba guardado (`family-notices.ts`).
+- Pendiente: cerrar una clase entera, que cambia las cuotas. Detalle en `docs/producto/horario.md`.
+
+## 2026-12-23 — Gimnastas, ficha, buscador y «+» del rediseño (rama `feat/phase3-gymnasts`, sin fusionar)
+
+- Segunda entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Sin SQL. Va encima de la PR de Hoy y Pasar lista.
+- `/owner/athletes` pasa a ser la lista de todas las gimnastas con su ficha al lado (`src/components/club/gymnasts/`). La entrenadora entra también, sin nacimiento, familia ni dinero.
+- Buscador general (`ClubSearch.tsx`, ⌘K) y alta rápida con nombre y grupo (`AddGymnast.tsx`) en la cabecera de todas las pantallas.
+- Lecturas (`src/modules/owner-directory`): la lista se ordena por el nombre que se ve y añade quién responde por ella y qué debe ella (nunca lo de su hermana), cada dato solo para quien puede verlo; la ficha añade días y horas; el buscador pone primero los nombres que empiezan por lo escrito. Sin consumidores anteriores.
+- Pendiente: cambiar de grupo en un paso (espera a las PR de cuotas). Detalle en `docs/producto/gimnastas.md`.
+
+## 2026-12-23 — Menú, Hoy y Pasar lista del rediseño (rama `feat/phase3-today`, sin fusionar)
+
+- Primera entrega de la fase 3, detrás de `ZALTYKO_NEW_UI_ENABLED` (apagado). Con él apagado no cambia ninguna pantalla. Sin SQL y sin rutas nuevas.
+- Menú de cinco apartados (`src/lib/club-ui/sections.ts`, `src/components/club/ClubShell.tsx`). Las pantallas sin rediseñar cuelgan de él con su aspecto actual.
+- Hoy (`src/components/club/today/`): la clase del momento con su lista, el día por pistas y lo pendiente. La misma pantalla sirve a dirección (`/owner`) y a entrenadoras (`/owner/attendance`).
+- La lista se guarda entera por la cola sin conexión que ya existía. Regla nueva: a la gimnasta que nadie tocó se le pone la hora del día anterior a la clase, para que «todas vienen» nunca borre una falta que otra persona sí apuntó, guarde quien guarde primero. Lo prueba `tests/club-day-pg.test.ts` contra la ruta real.
+- `owner-today-attendance.ts` expone `readSessionRosters`: una sola regla para saber quién está en una clase.
+- Pendiente antes de encender: `docs/producto/hoy-y-pasar-lista.md`.
+
+## 2026-12-23 — Sistema visual del rediseño (rama `feat/phase2-visual-system`, sin fusionar)
+
+- Fase 2 del rediseño aprobado ese día. Solo piezas: ninguna pantalla publicada cambia. Interruptor nuevo `ZALTYKO_NEW_UI_ENABLED`, apagado y todavía sin consumidores.
+- `src/lib/club-ui/design.ts`: colores de día y de noche, ocho colores y ocho cortes de maillot, propuesta automática sin repetir (hay que guardarla: borrar un grupo puede mover las no guardadas) y nombres que se distinguen («Lucía Vega», «Lucía Gil»). El móvil guarda una copia exacta en `mobile/lib/club-design.ts`; un test avisa si dejan de coincidir.
+- `src/components/club/`: maillot, tela, panel de grupo, pasar lista, últimas clases, bloque de horario, filtros, selector de maillot y botones. Todo vive dentro de `.club`, así que no toca las pantallas actuales. Página de muestra en `/dev/club`, solo en local.
+- Dependencias nuevas: `@fontsource-variable/gabarito` y `@fontsource-variable/figtree` (licencia OFL, sin scripts de instalación), servidas desde nuestro dominio.
+- Sin SQL. Falta la gimnasta 3D, que espera al visor de la PR 425.
+
 ## 2026-12-04 — Páginas de artística, rítmica, España, México y Excel (rama `feat/public-landings`)
 
 - Cinco páginas públicas nuevas con el lenguaje de la portada: `/gimnasia-artistica`, `/gimnasia-ritmica`, `/espana`, `/mexico` y `/pasar-de-excel`. Textos, hechos («Hoy» / «Todavía no») y preguntas en `src/app/(site)/landings/landing-copy.ts`, cada bloque con el código o la bandera que lo respalda.
@@ -17,6 +105,12 @@ source:
 - Enlaces desde el pie (columna «Para tu club») y desde la portada («Habla gimnasia» y «Día 1»).
 - Construido por Codex con encargo cerrado y revisado por Claude (textos del cierre que repetían el CTA ambiguo, lista de definiciones y cabecera de tabla para axe).
 - Verificación local: `tsc` y ESLint pasan; 280 pruebas dirigidas pasan; axe sin infracciones en las cinco páginas y en `/` a 1440 y 375 px; sin desplazamiento horizontal; todas las piezas probadas con clics.
+
+## 2026-12-23 — Owner reads for the redesign (branch `feat/phase1-owner-reads`, not merged)
+
+- New reads under `/api/v1/owner`: every gymnast (`/athletes`), one gymnast's record (`/athletes/{id}/record`), what each family owes (`/billing/pending-fees`) and one search box (`/search`). No SQL, no flag, no screen changes.
+- A coach never receives money, families or birth dates; a test reads her answers looking for them.
+- Rules by role: `docs/producto/lecturas-del-panel.md`.
 
 ## 2026-12-04 — Producto y Precios con piezas vivas (rama `feat/public-product-pricing`, sin fusionar)
 
@@ -43,6 +137,12 @@ source:
 - Verificación local: `pnpm audit --audit-level high --prod` sin avisos altos, `pnpm audit:env` pasa, `tests/pnpm-security-hook.test.ts` pasa (15/15) y `generateReceiptPDF` genera un PDF válido con la versión nueva.
 - Se ponen al día las notas de estado de `docs/producto/niveles-y-progresion.md`, `docs/producto/familias-acceso-y-avisos.md` y `docs/deployment/candidates/README.md`, que seguían diciendo que niveles y familias estaban sin aplicar (se aplicaron en producción el 15-11-2026).
 
+## 2026-12-23 — Leotard of each group (branch `feat/phase1-leotard`, candidate not applied, not merged)
+
+- Candidate `20261223120000_group_leotard_candidate.sql`: nullable `color` and `leotard_cut` on `zaltyko.groups`. The colour the design counted on exists only in the legacy `public.groups`.
+- Groups can be created with a leotard and change it (`PATCH /api/v1/owner/groups/{groupId}`, new). Without the columns, reads say "not chosen" and writes answer 503.
+- The academy export takes both columns once they exist. No screen changes. Rules: `docs/producto/maillot-del-grupo.md`.
+
 ## 2026-12-04 — Portada nueva «la tarde contada por el reloj» (rama `feat/public-home-story`, sin fusionar)
 
 - `/` se rehace: primer pantallazo con pase de lista en un móvil que pinta palotes en el tapiz, banda de aparatos, escena «anoche 22:14», pizarra «Hoy en el club», cuatro momentos de la tarde (cuotas, niveles y diploma, portal de familias, entrenadoras), «Habla gimnasia», importación desde Excel, demo, «Todo lo que ya hace hoy», planes, preguntas y cierre «esta noche 22:14». El reloj de la barra avanza con la página.
@@ -55,12 +155,41 @@ source:
 - El aviso de la demo del portal de familias (`src/components/demo/DemoFamilyNote.tsx`) deja de decir «en preparación»: ahora dice que va incluido en Club y es solo de consulta.
 - Pendiente: la portada mide 13,4 pantallas a 1440 px (el listón del plan era 10); no se han ejecutado los Playwright públicos ni Lighthouse; no está fusionada ni publicada.
 
+## 2026-12-23 — The month a gymnast joins a class (branch `feat/phase1-first-month`, flag off, not merged)
+
+- A class that starts after day 1 no longer stops the family's invoice of that month: it has no line, and the quote, its hash and the screen say that it counts from the next month. ADR-0034 amends ADR-0026.
+- A family with only new classes gets no invoice, with its own reason.
+- Elvis decided it («Sale con su cuota de siempre»): who already pays and changes class inside the month has one line with the fee of the class she left (`monthly-invoice/class-change.ts`), also when prices went up on day 1 («Sí, el nuevo»). In doubt the invoice waits, with a reason.
+- Same flag as groups and classes (`ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`). No SQL. Tests: `tests/monthly-first-month-pg.test.ts`.
+
+## 2026-12-23 — Group and class united: joining enrolls (branch `feat/phase1-data`, flag off, not merged)
+
+- New service `src/modules/groups/application/group-class-enrollment-service.ts`: joining a group (existing gymnast, new gymnast or first assignment) also creates the enrollments in the group's classes, in one transaction. It reuses `addGroupMembership`, `createAthleteForGroup`, `assignOwnerAthleteToFirstGroup` (now able to run inside a caller's transaction) and `createEnrollmentInTransaction`.
+- New routes `/api/v1/owner/groups/{groupId}/classes` and `/class-enrollments` (proposal and confirmation for gymnasts already in the group). No screen changes.
+- Flag `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, off by default. **No SQL:** `zaltyko.class_template_groups` has been installed since 2026-10-25; the redesign plan assumed it was missing.
+- Product rules and known limits (fees, leaving a group): `docs/producto/grupos-y-clases.md`.
+- Tested on a disposable PostgreSQL 17.6: last place under simultaneous joins, replay, plan limit, sites, roles and isolation between academies (`tests/group-class-enrollment-pg.test.ts`).
+
+## 2026-12-23 — Fee of a gymnast who joins a group (branch `feat/phase1-fee-on-join`, flag off, candidate not applied, not merged)
+
+- Elvis decided it («Sí, la conserva»): who already pays keeps her fee in the new classes, who pays nothing yet takes the group's. ADR-0033 amends ADR-0026.
+- `src/modules/groups/application/group-fee-service.ts` resolves the fee inside the join transaction; `assignEnrollmentPriceInTransaction` can now copy the gymnast's own amount instead of today's price of the plan. In doubt nothing is assigned and the answer says why.
+- Invoice: with one same fee in all her classes, a class the plan does not list counts as covered (`monthly-invoice/own-fee-coverage.ts`). Same flag; off, quotes and hashes do not change.
+- New route `/api/v1/owner/groups/{groupId}/fee`. Candidate `20261223130000_group_monthly_fee_candidate.sql`: one nullable column, not applied anywhere.
+- The data export now accepts columns of two independent candidates on the same table, in any combination.
+
 ## 2026-11-24 — Retención de solicitudes de contacto no convertidas
 
 - El cron `lead-retention` borra tras seis meses sin actividad los leads sin propiedad, prueba de academia convertida ni resultado `converted` de prueba.
 - Por lotes transaccionales, elimina la solicitud, interacciones, pruebas/outcomes y entrevistas ligadas; desvincula las pruebas de academia no convertidas. Solo elimina eventos y logs de correo ligados por el `submission_id` exacto.
 - La candidata `docs/deployment/scheduler/candidates/lead-retention.sql` y su programación no se aplicaron; no se cambió `vercel.json` ni el formulario o correo de contacto.
 - La política de privacidad ahora declara el plazo. El valor de conversión es texto libre en el esquema; la implementación reconoce `converted` tras normalizar mayúsculas y espacios.
+
+## 2026-12-23 — Import enrolls in classes and accepts pasted lists (branch `feat/phase1-import`, not merged)
+
+- `confirmAthleteImport` enrolls each gymnast in her group's classes, behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`. In bulk, because a file may bring 1,000 gymnasts; a test compares the rows it leaves with `createEnrollmentInTransaction`.
+- The import routes also take pasted text (Excel cells or a WhatsApp list) with an optional group. No flag: it is a new input and no screen sends it yet. New reader `src/modules/athlete-import/domain/pasted-athletes.ts`.
+- No SQL and no new dependency. Rules: `docs/producto/importacion-excel.md`.
 
 ## 2026-11-24 — Oferta Gratis/Club y sedes adicionales
 

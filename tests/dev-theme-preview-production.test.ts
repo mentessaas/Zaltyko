@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
 vi.mock("@/lib/seo/site-url", () => ({ getPublicSiteUrl: () => "https://zaltyko.com" }));
 
+import ClubShowcasePage, { metadata as clubMetadata } from "@/app/dev/club/page";
 import ThemePreviewPage, { metadata } from "@/app/dev/theme-preview/page";
 import robots from "@/app/robots";
+import { ClubRoot } from "@/components/club/ClubRoot";
 import { ThemePreview } from "@/components/ui/theme-preview";
 
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -47,5 +50,25 @@ describe("/dev/theme-preview", () => {
     const rules = robots().rules;
     const wildcard = (Array.isArray(rules) ? rules : [rules]).find(rule => rule.userAgent === "*");
     expect(wildcard?.disallow).toContain("/dev");
+  });
+});
+
+describe("/dev/club", () => {
+  it.each([
+    ["production", "production"],
+    ["production", "preview"],
+    ["production", ""],
+    ["development", "preview"],
+  ])("responds 404 with NODE_ENV=%s and VERCEL_ENV=%s", (node, vercel) => {
+    vi.stubEnv("NODE_ENV", node);
+    vi.stubEnv("VERCEL_ENV", vercel);
+    expect(() => ClubShowcasePage()).toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("is available in local development and never indexable", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("VERCEL_ENV", "");
+    expect(ClubShowcasePage().type).toBe(ClubRoot);
+    expect(clubMetadata.robots).toMatchObject({ index: false, follow: false });
   });
 });

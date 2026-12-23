@@ -131,7 +131,8 @@ async function loadMembership(
   return membership;
 }
 
-async function assertGroupAccess(
+/** Active group of this organization, with the actor's role and site checked. */
+export async function assertGroupAccess(
   tx: TransactionClient,
   input: {
     organizationId: string;
@@ -201,13 +202,15 @@ async function loadMembershipFromEvent(
   return loadMembership(tx, input.organizationId, membershipId.data, { priorResult: true });
 }
 
+/** Pass `outerTx` to run the same command inside a caller-owned transaction. */
 export async function addGroupMembership(
-  command: AddGroupMembershipCommand
+  command: AddGroupMembershipCommand,
+  outerTx?: TransactionClient
 ): Promise<GroupMembership> {
   const input = addMembershipSchema.parse(command);
   const eventName = "group.membership_added";
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, input.organizationId, input.idempotencyKey);
 
     const prior = await loadMembershipFromEvent(tx, {
@@ -361,22 +364,25 @@ export async function addGroupMembership(
     });
 
     return membership;
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
 
 /**
  * Creates a minimal athlete record and its first group membership atomically.
  * Names stay in the operational tables; outbox and audit payloads contain IDs
  * and scope only. Family, enrollment, consent, and billing are separate flows.
+ * Pass `outerTx` to run it inside a caller-owned transaction.
  */
 export async function createAthleteForGroup(
-  command: CreateAthleteForGroupCommand
+  command: CreateAthleteForGroupCommand,
+  outerTx?: TransactionClient
 ): Promise<GroupMembership> {
   const input = createAthleteForGroupSchema.parse(command);
   const createEventName = "athlete.created";
   const membershipEventName = "group.membership_added";
 
-  return db.transaction(async (tx) => {
+  const run = async (tx: TransactionClient) => {
     await lockCommand(tx, input.organizationId, input.idempotencyKey);
 
     const priorCreate = await findOutboxEvent(tx, {
@@ -624,7 +630,8 @@ export async function createAthleteForGroup(
     });
 
     return membership;
-  });
+  };
+  return outerTx ? run(outerTx) : db.transaction(run);
 }
 
 /**

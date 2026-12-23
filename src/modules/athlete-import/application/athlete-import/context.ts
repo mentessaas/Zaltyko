@@ -5,6 +5,7 @@
 import { sql } from "drizzle-orm";
 
 import type { TransactionClient } from "@/lib/db-transactions";
+import { loadClassesOfGroups } from "@/modules/groups/application/group-class-enrollment-service";
 import { getOrganizationUsage } from "@/modules/saas-billing/application/organization-usage";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -79,6 +80,29 @@ export async function loadAcademyToday(tx: TransactionClient, organizationId: st
   return today;
 }
 
+/**
+ * Names of the academy's active groups, and of the one chosen for a pasted
+ * list. They tell a group from a surname in a list without titles.
+ *
+ * @internal Uso exclusivo de athlete-import/*; la API pública está en
+ * athlete-import-service.ts.
+ */
+export async function loadPastedGroupNames(
+  tx: TransactionClient,
+  organizationId: string,
+  chosenGroupId: string | null
+): Promise<{ chosenGroup: string | null; groupNames: string[] }> {
+  const result = await tx.execute(sql`
+    select id::text as id, name from zaltyko.groups
+    where organization_id = ${organizationId}::uuid and status = 'active'
+    order by id
+  `);
+  const groups = result.rows.map((row) => ({ id: String(row.id), name: String(row.name) }));
+  const chosen = groups.find((group) => group.id === chosenGroupId);
+  if (chosenGroupId && !chosen) throw new OperationalError("NOT_FOUND", "Elige un grupo activo de tu academia", 404);
+  return { chosenGroup: chosen?.name ?? null, groupNames: groups.map((group) => group.name) };
+}
+
 function count(value: unknown, what: string): number {
   const number = typeof value === "number" ? value : Number(value);
   if (!Number.isSafeInteger(number) || number < 0) {
@@ -98,7 +122,8 @@ export async function loadImportContext(
   tx: TransactionClient,
   organizationId: string,
   today: string,
-  rows: readonly NormalizedImportRow[]
+  rows: readonly NormalizedImportRow[],
+  defaultGroupId: string | null = null
 ): Promise<ImportContext> {
   const groupResult = await tx.execute(sql`
     select academy_group.id::text as group_id,
@@ -122,6 +147,7 @@ export async function loadImportContext(
       and location.is_active = true
     order by academy_group.id
   `);
+  const classesByGroup = await loadClassesOfGroups(tx, organizationId);
   const groups = groupResult.rows.map((raw): GroupRow => {
     const row = raw as Record<string, unknown>;
     return {
@@ -131,6 +157,7 @@ export async function loadImportContext(
       capacity: row.capacity === null ? null : count(row.capacity, "la capacidad de un grupo"),
       occupancy: count(row.occupancy, "la ocupación de un grupo"),
       localDate: String(row.local_date),
+      classes: classesByGroup.get(String(row.group_id)) ?? [],
     };
   });
 
@@ -218,5 +245,6 @@ export async function loadImportContext(
     athletes,
     contacts,
     usage: { current: athleteUsage.current, limit: athleteUsage.limit, readOnly: usage.readOnly },
+    defaultGroupId,
   };
 }

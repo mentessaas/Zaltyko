@@ -22,6 +22,12 @@ export interface CanonicalExportTableSpec {
   laterCandidateColumns?: readonly string[];
   /** Later candidate columns that stay out of the export with a classified reason. */
   laterCandidateOmittedColumns?: readonly string[];
+  /**
+   * Nullable columns that other candidates add to the same table, one list per
+   * candidate. Each list is all or none on its own, because each candidate is
+   * applied, or not, without the others (`canonicalTableShapes`).
+   */
+  separateCandidateColumns?: readonly (readonly string[])[];
 }
 
 export interface CanonicalExportOmission {
@@ -275,6 +281,14 @@ const omittedColumnReasons: Record<string, string> = {
     "This server-side deduplication key is operational metadata and is not needed to interpret the notice.",
 };
 
+/**
+ * docs/deployment/candidates/20261223130000_group_monthly_fee_candidate.sql
+ * (not applied anywhere) adds the monthly plan of a group.
+ */
+const SEPARATE_CANDIDATE_COLUMNS: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  groups: [["monthly_price_plan_id"]],
+};
+
 function includedTable(input: {
   name: string;
   organizationColumn?: "id" | "organization_id";
@@ -332,6 +346,7 @@ function includedTable(input: {
     ...(input.projections ? { projections: input.projections } : {}),
     ...(laterCandidateColumns.length > 0 ? { laterCandidateColumns } : {}),
     ...(input.laterCandidateOmittedColumns ? { laterCandidateOmittedColumns: input.laterCandidateOmittedColumns } : {}),
+    ...(SEPARATE_CANDIDATE_COLUMNS[input.name] ? { separateCandidateColumns: SEPARATE_CANDIDATE_COLUMNS[input.name] } : {}),
   };
 }
 
@@ -349,6 +364,26 @@ export function withLaterCandidateColumns(table: CanonicalExportTableSpec): Cano
     expectedColumns: [...base.expectedColumns, ...laterCandidateColumns],
     exportColumns: [...base.exportColumns, ...laterCandidateColumns.filter((column) => !omitted.has(column))],
   };
+}
+
+/**
+ * Every shape the table may have: its own columns, those plus its later
+ * candidate's, and either of them plus each separate candidate's. Any other
+ * set of columns fails closed.
+ */
+export function canonicalTableShapes(table: CanonicalExportTableSpec): CanonicalExportTableSpec[] {
+  const later = withLaterCandidateColumns(table);
+  return (table.separateCandidateColumns ?? []).reduce(
+    (shapes, added) => [
+      ...shapes,
+      ...shapes.map((shape) => ({
+        ...shape,
+        expectedColumns: [...shape.expectedColumns, ...added],
+        exportColumns: [...shape.exportColumns, ...added],
+      })),
+    ],
+    later === table ? [table] : [table, later]
+  );
 }
 
 export const CANONICAL_EXPORT_TABLES: readonly CanonicalExportTableSpec[] = [
@@ -454,6 +489,7 @@ export const CANONICAL_EXPORT_TABLES: readonly CanonicalExportTableSpec[] = [
     name: "groups",
     expectedColumns:
       "id organization_id location_id program_id name capacity status created_at updated_at",
+    laterCandidateColumns: ["color", "leotard_cut"],
   }),
   includedTable({
     name: "group_memberships",

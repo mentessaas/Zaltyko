@@ -189,6 +189,128 @@ describe("OwnerMonthlyInvoiceWorkspace", () => {
     expect(handlers.onIssue).not.toHaveBeenCalled();
   });
 
+  it("enseña antes de emitir las clases que empiezan a contar el mes siguiente", async () => {
+    const user = userEvent.setup();
+    const family = options().families[0]!;
+    const handlers = renderWorkspace({
+      options: options({
+        families: [
+          {
+            ...family,
+            enrollments: [
+              ...family.enrollments,
+              {
+                ...family.enrollments[0]!,
+                enrollmentId: "10000000-0000-4000-8000-000000000106",
+                billable: false,
+                assignedPrice: null,
+              },
+            ],
+            countingFromNextMonth: [
+              {
+                enrollmentId: "10000000-0000-4000-8000-000000000106",
+                athleteName: "Gimnasta sintética A",
+                className: "Refuerzo",
+                startsOn: "2026-10-12",
+                countsFrom: "2026-11-01",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    const notice = screen.getByRole("region", { name: "Clases que todavía no cuentan" });
+    expect(notice).toHaveTextContent(
+      "Gimnasta sintética A, Refuerzo: empezó el 12 de octubre y cuenta desde noviembre de 2026."
+    );
+    // Este mes no se le pide nada a esa clase, tampoco una tarifa.
+    expect(screen.queryByText("Inscripciones que requieren atención")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Quién paga"), payerId);
+    await user.click(screen.getByRole("button", { name: /Emitir cuota pendiente/ }));
+    expect(handlers.onIssue).toHaveBeenCalledTimes(1);
+  });
+
+  it("enseña antes de emitir quién cambió de clase y la cuota que tenía", () => {
+    const family = options().families[0]!;
+    renderWorkspace({
+      options: options({
+        families: [
+          {
+            ...family,
+            changedClass: [
+              {
+                athleteId: "10000000-0000-4000-8000-000000000201",
+                athleteName: "Gimnasta sintética A",
+                leftClasses: [
+                  { enrollmentId: enrollmentA, className: "Precompetición", leftOn: "2026-10-10" },
+                  { enrollmentId: enrollmentB, className: "Sábados", leftOn: "2026-10-11" },
+                ],
+                newClassNames: ["Refuerzo"],
+                amountCents: 3500,
+                currency: "EUR",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(screen.getByRole("region", { name: "Han cambiado de clase" })).toHaveTextContent(
+      /Gimnasta sintética A estaba en Precompetición hasta el 10 de octubre y Sábados hasta el 11 de octubre y ahora va a Refuerzo\. Este mes paga la cuota que tenía en Precompetición y Sábados: 35,00\s€\./
+    );
+  });
+
+  it("no repite ese aviso cuando la cuota del mes ya está emitida", () => {
+    const family = options().families[0]!;
+    renderWorkspace({
+      options: options({
+        families: [
+          {
+            ...family,
+            canIssue: false,
+            existingInvoiceId: "10000000-0000-4000-8000-000000000900",
+            blockingReasons: ["PERIOD_ALREADY_INVOICED"],
+            changedClass: [
+              {
+                athleteId: "10000000-0000-4000-8000-000000000201",
+                athleteName: "Gimnasta sintética A",
+                leftClasses: [{ enrollmentId: enrollmentA, className: "Precompetición", leftOn: "2026-10-10" }],
+                newClassNames: ["Refuerzo"],
+                amountCents: 3500,
+                currency: "EUR",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    expect(screen.queryByText("Han cambiado de clase")).toBeNull();
+  });
+
+  it.each([
+    ["CLASS_CHANGE_FEE_UNCLEAR", /no se puede tomar del recibo del mes pasado/],
+    ["CLASS_CHANGE_NOT_INVOICED", /ya se emitió y no la incluye/],
+    ["CLASS_CHANGE_AFTER_PAUSE", /Tenía su clase en pausa/],
+    ["CLASS_CHANGE_AFTER_GAP", /más de una semana sin clase/],
+  ])("explica la duda %s", (reason, text) => {
+    const family = options().families[0]!;
+    renderWorkspace({ options: options({ families: [{ ...family, blockingReasons: [reason], canIssue: false }] }) });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("explica que este mes no hay cuota cuando todas las clases son nuevas", () => {
+    const family = options().families[0]!;
+    renderWorkspace({
+      options: options({
+        families: [{ ...family, lines: [], blockingReasons: ["COUNTING_FROM_NEXT_MONTH"], canIssue: false }],
+      }),
+    });
+    expect(
+      screen.getByText("Sus clases empiezan a contar el mes que viene: este mes no hay cuota que emitir.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Clases que todavía no cuentan" })).toBeNull();
+  });
+
   it.each([
     [
       "PERIOD_INVOICED_WITHOUT_SITE",

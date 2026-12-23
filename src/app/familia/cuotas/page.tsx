@@ -1,8 +1,11 @@
+import { FamilyFees } from "@/components/club/family/FamilyFees";
+import { FamilyShell } from "@/components/club/family/FamilyShell";
 import type { FamilyAutomaticPaymentCards } from "@/components/family-portal/FamilyAutomaticPaymentCard";
 import { FamilyFeesView } from "@/components/family-portal/FamilyFeesView";
 import { FamilyPortalShell } from "@/components/family-portal/FamilyPortalShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { logger } from "@/lib/logger";
 import {
   isFamilyAutomaticCollectionFlagEnabled,
@@ -13,6 +16,7 @@ import {
   isProductionDatabase,
   resolveConnectEnvironment,
 } from "@/modules/family-payment-methods/application/config";
+import { getFeeOwners } from "@/modules/family-portal/application/family-home";
 import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/family-portal-access";
 import {
   getFamilyFees,
@@ -174,6 +178,34 @@ export default async function FamilyFeesPage() {
     loadAutomaticCollectionModes(user.id, academies, loadReads),
     loadReceiptLinks(user.id, academies),
   ]);
+
+  if (isNewUiEnabled()) {
+    // Without the names the fees are still right.
+    const owners = await resolveFamilyPortalAccess({ userId: user.id })
+      .then((access) => getFeeOwners({ userId: user.id, access, fees: academies }))
+      .catch((error: unknown) => {
+        logger.error("family_portal.fee_owners_failed", error);
+        return {};
+      });
+    return (
+      <FamilyShell
+        active="fees"
+        title={academies.length === 1 ? academies[0]!.organizationName : null}
+        email={user.email}
+      >
+        <FamilyFees
+          academies={academies}
+          owners={owners}
+          automaticPayments={automaticPayments}
+          automaticCollection={automaticCollection}
+          automaticCollectionModes={automaticCollectionModes}
+          sepaCollectsAutomatically={isFamilyAutomaticSepaCollectionFlagEnabled()}
+          receiptLinks={receiptLinks}
+          now={new Date()}
+        />
+      </FamilyShell>
+    );
+  }
 
   return (
     <FamilyPortalShell active="fees">
