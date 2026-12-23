@@ -9,7 +9,8 @@ home shows the panel as it is inside, so both change at once. Visual rules: `doc
   leotard, `looks.ts`), `WebFaqList` and `WebClose`. So every page that uses them changes without being touched.
 - **What each page adds** keeps its markup and is dressed in `web.css`, under `.club-web`: no capitals, no tape, no huge hours, and the drawn tablets
   become cards. `.web-device*` in `devices.tsx` are only names for that.
-- **Pages of their own:** the home (`HomePage.tsx`), product (`FeaturesPage.tsx`) and prices (`WebPricing.tsx`).
+- **Pages of their own:** the home (`HomePage.tsx`), product (`FeaturesPage.tsx`), prices (`WebPricing.tsx`) and contact (`ContactScreen.tsx`: the form first).
+- Always light, also on a phone set to dark: the leotards are drawn for a white ground.
 - The content notice and the trial request of a club use `EntryShell`, the door of the panel.
 
 ## The home
@@ -23,6 +24,10 @@ questions. On a phone it is less than half as long as the previous one.
 - Every name and amount is invented. No testimonials and no figures of clubs.
 
 ## What it may say
+
+- **The price of Club always comes with whether it can be paid for** (`CLUB_SALE_NOTE`, from the commercial profile; it goes away by itself when
+  sales open), and Spain says that Canarias, Ceuta and Melilla only have the free plan. A test reads every page that gives the price.
+- What is not on yet ("cuando se active") is never in the list of what a plan includes: it goes under "Más adelante".
 
 - The questions come from `essential-public-catalog.ts`; `public-faqs.ts` changes the four answers that explain how something is done. What is visible and
   the structured data come from the same function.

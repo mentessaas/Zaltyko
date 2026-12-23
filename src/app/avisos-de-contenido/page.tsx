@@ -36,9 +36,7 @@ export default async function ContentNoticePage() {
         backLabel="Ir al inicio"
         footer={
           <p>
-            La ley nos pide preguntarte el motivo, la dirección exacta, tu nombre, tu correo y que lo declares de buena
-            fe. Guardamos tu nombre y tu correo hasta dos años después de cerrar el aviso.{" "}
-            <Link href="/politica-privacidad">Política de privacidad</Link>
+            La ley nos pide preguntarte todo esto. Enviar un aviso no retira nada por sí solo: primero lo revisamos.
           </p>
         }
       >
@@ -62,9 +60,8 @@ export default async function ContentNoticePage() {
           </h1>
           <p className="floor-label mt-2 text-ramp-600">Derechos y contenido publicado</p>
           <p className="mt-3 text-base leading-7 text-z-soft">
-            Si crees que algo publicado en Zaltyko no debería estar, por ejemplo porque los derechos son
-            tuyos o de tu federación, cuéntanoslo aquí. Te pedimos lo que exige la ley para poder
-            revisarlo:
+            Si crees que algo publicado en Zaltyko no debería estar, por ejemplo porque los derechos son tuyos o de tu
+            federación, cuéntanoslo aquí. Te pedimos lo que exige la ley para poder revisarlo:
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-z-soft">
             <li>por qué crees que el contenido no debería estar;</li>
@@ -73,8 +70,7 @@ export default async function ContentNoticePage() {
             <li>una declaración de que lo que nos cuentas es cierto y completo, de buena fe.</li>
           </ul>
           <p className="mt-3 text-sm leading-6 text-z-soft">
-            Una persona revisa cada aviso y te responde por correo. Enviar un aviso no retira el contenido
-            por sí solo.
+            Una persona revisa cada aviso y te responde por correo. Enviar un aviso no retira el contenido por sí solo.
           </p>
           <div className="mt-8 rounded-xl border border-z-line border-t-[3px] border-t-z-ink bg-white p-5 sm:p-6">
             <ContentNoticeForm />

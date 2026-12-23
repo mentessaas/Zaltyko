@@ -226,8 +226,16 @@ body:has([data-offline-strip]) .club-top {
   font-weight: 600;
 }
 
+.club .club-door legend.floor-label {
+  margin-bottom: 10px;
+  font-family: var(--font-club-display), "Trebuchet MS", ui-sans-serif, system-ui;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 .club .club-door label:has(input[type="checkbox"]) {
   border: 0;
+  padding: 14px 16px;
   border-radius: 14px;
   background: var(--club-fill);
   font-weight: 400;
