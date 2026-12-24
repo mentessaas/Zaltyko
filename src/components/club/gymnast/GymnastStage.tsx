@@ -12,8 +12,11 @@ import type { Stage } from "./useGymnast";
 
 const MOVES: Array<[Move, string]> = [["mortal", "Mortal"], ["rueda", "Rueda"], ["pirueta", "Pirueta"]];
 const button = "min-h-11 rounded-full px-4 text-[15px]";
-/** On a phone she stays on top while she is made: what gets the focus stops below her. */
-export const belowHer = "max-lg:[&_:is(button,a,input)]:scroll-mt-[calc(min(52svh,460px)+84px)]";
+/** On a phone she stays on top while she is made. Not when there is no height for both, as with a lot of zoom. */
+export const staysOnTop = "[@media(min-height:501px)]:sticky";
+/** Then, what gets the focus stops below her and above the bar at the bottom. */
+export const belowHer =
+  "max-lg:[@media(min-height:501px)]:[&_:is(button,a,input,[role=status])]:scroll-mt-[calc(min(52svh,460px)+84px)] max-lg:[&_:is(button,a,input,[role=status])]:scroll-mb-[calc(var(--club-tabs-height,0px)+12px)]";
 
 /** Her, as big as there is room, and what she can be asked to do. */
 export function GymnastStage({ stage, leotard, near, onNear, className }: {

@@ -9,8 +9,9 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 /**
  * The 3D gymnast of each girl, in the account of her family. She belongs to
- * them: only who may see that gymnast today can make, change or remove her, and
- * the club sees her while a parent wants. What she looks like is never logged.
+ * them: only who may see that gymnast today can make or change her, and the club
+ * sees her while the parent who allowed it wants and still has access. What she
+ * looks like is never logged.
  *
  * The table comes from a candidate that needs Elvis's authorization
  * (docs/deployment/candidates/20261224120000_athlete_avatars_candidate.sql).
@@ -25,6 +26,7 @@ export const AVATAR_COLUMNS = [
   "organization_id",
   "saved_by_user_id",
   "shown_to_club_at",
+  "shown_to_club_by_user_id",
   "skin",
   "updated_at",
 ] as const;
@@ -55,21 +57,28 @@ const unavailable = () =>
 const notFound = () => new OperationalError("NOT_FOUND", "Gimnasta no encontrada", 404);
 
 type Row = { hair: string; hairColor: string; skin: string; glasses: string; bow: string; shown: boolean };
-const LOOK = sql.raw(
-  `avatar.hair, avatar.hair_color as "hairColor", avatar.skin, avatar.glasses, avatar.bow, avatar.shown_to_club_at is not null as shown`
-);
+const LOOK = sql.raw(`avatar.hair, avatar.hair_color as "hairColor", avatar.skin, avatar.glasses, avatar.bow`);
+/** Whoever let the club see her can still see her today: not archived, and with the access that the club gave. */
+const shownToClub = (now: Date) =>
+  familyCanViewAthlete({
+    userId: sql`avatar.shown_to_club_by_user_id`,
+    now,
+    organizationRef: sql`avatar.organization_id`,
+    athleteRef: sql`avatar.athlete_id`,
+  });
 
 /** For a screen that already knows that this account may see her. Null when there is nothing to offer. */
 export async function getFamilyAvatar(input: { userId: string; athleteId: string; now?: Date }): Promise<FamilyAvatar | null> {
   if (!isGymnastAvatarFlagOn()) return null;
+  const now = input.now ?? new Date();
   try {
     if (!(await isInstalled())) return null;
     const result = await db.execute(sql`
-      select ${LOOK} from zaltyko.athlete_avatars as avatar
+      select ${LOOK}, ${shownToClub(now)} as shown from zaltyko.athlete_avatars as avatar
       where avatar.athlete_id = ${input.athleteId}::uuid
         and ${familyCanViewAthlete({
           userId: input.userId,
-          now: input.now ?? new Date(),
+          now,
           organizationRef: sql`avatar.organization_id`,
           athleteRef: sql`avatar.athlete_id`,
         })}
@@ -84,14 +93,18 @@ export async function getFamilyAvatar(input: { userId: string; athleteId: string
 }
 
 /** For the record of the club, whose reader already checked that this member may see her. */
-export async function getClubAvatar(input: { organizationId: string; athleteId: string }): Promise<GymnastLook | null> {
+export async function getClubAvatar(input: {
+  organizationId: string;
+  athleteId: string;
+  now?: Date;
+}): Promise<GymnastLook | null> {
   if (!isGymnastAvatarFlagOn()) return null;
   try {
     if (!(await isInstalled())) return null;
     const result = await db.execute(sql`
       select ${LOOK} from zaltyko.athlete_avatars as avatar
       where avatar.organization_id = ${input.organizationId}::uuid and avatar.athlete_id = ${input.athleteId}::uuid
-        and avatar.shown_to_club_at is not null
+        and ${shownToClub(input.now ?? new Date())}
     `);
     return readLook(result.rows[0]);
   } catch (error) {
@@ -104,17 +117,19 @@ export async function saveFamilyAvatar(input: {
   userId: string;
   athleteId: string;
   look: GymnastLook;
-  showToClub: boolean;
+  /** Without it, what a parent decided before stays. */
+  showToClub?: boolean;
   now?: Date;
-}): Promise<FamilyAvatar> {
+}): Promise<void> {
   if (!isGymnastAvatarFlagOn() || !(await isInstalled())) throw unavailable();
-  const { look } = input;
+  const { look, showToClub } = input;
   // The permission is read in the same statement that writes.
   const saved = await db.execute(sql`
     insert into zaltyko.athlete_avatars as avatar
-      (organization_id, athlete_id, hair, hair_color, skin, glasses, bow, saved_by_user_id, shown_to_club_at)
+      (organization_id, athlete_id, hair, hair_color, skin, glasses, bow, saved_by_user_id,
+       shown_to_club_at, shown_to_club_by_user_id)
     select athlete.organization_id, athlete.id, ${look.hair}, ${look.hairColor}, ${look.skin}, ${look.glasses}, ${look.bow},
-      ${input.userId}::uuid, case when ${input.showToClub}::boolean then now() end
+      ${input.userId}::uuid, ${showToClub ? sql`now(), ${input.userId}::uuid` : sql`null::timestamptz, null::uuid`}
     from zaltyko.athletes as athlete
     where athlete.id = ${input.athleteId}::uuid
       and ${familyCanViewAthlete({
@@ -125,28 +140,36 @@ export async function saveFamilyAvatar(input: {
       })}
     on conflict (organization_id, athlete_id) do update set
       hair = excluded.hair, hair_color = excluded.hair_color, skin = excluded.skin, glasses = excluded.glasses,
-      bow = excluded.bow, saved_by_user_id = excluded.saved_by_user_id, updated_at = now(),
-      shown_to_club_at = case when excluded.shown_to_club_at is null then null
-        else coalesce(avatar.shown_to_club_at, excluded.shown_to_club_at) end
+      bow = excluded.bow, saved_by_user_id = excluded.saved_by_user_id, updated_at = now()
+      ${
+        showToClub === undefined
+          ? sql``
+          : sql`, shown_to_club_at = excluded.shown_to_club_at, shown_to_club_by_user_id = excluded.shown_to_club_by_user_id`
+      }
     returning avatar.athlete_id
   `);
   if (!saved.rows.length) throw notFound();
-  return { look, shownToClub: input.showToClub };
 }
 
-/** Works with the switch off too: what a family saved, it can always remove. */
+/**
+ * Works with the switch off too, and for the account that saved her or showed
+ * her even when the club has taken its access away.
+ */
 export async function removeFamilyAvatar(input: { userId: string; athleteId: string; now?: Date }): Promise<void> {
   if (!(await isInstalled())) throw unavailable();
   const result = await db.execute(sql`
     with hers as (
       select athlete.organization_id, athlete.id from zaltyko.athletes as athlete
       where athlete.id = ${input.athleteId}::uuid
-        and ${familyCanViewAthlete({
+        and (${familyCanViewAthlete({
           userId: input.userId,
           now: input.now ?? new Date(),
           organizationRef: sql`athlete.organization_id`,
           athleteRef: sql`athlete.id`,
-        })}
+        })} or exists (
+          select 1 from zaltyko.athlete_avatars as own
+          where own.organization_id = athlete.organization_id and own.athlete_id = athlete.id
+            and ${input.userId}::uuid in (own.saved_by_user_id, own.shown_to_club_by_user_id)))
     ), gone as (
       delete from zaltyko.athlete_avatars as avatar using hers
       where avatar.organization_id = hers.organization_id and avatar.athlete_id = hers.id
@@ -155,4 +178,26 @@ export async function removeFamilyAvatar(input: { userId: string; athleteId: str
     select id from hers
   `);
   if (!result.rows.length) throw notFound();
+}
+
+/**
+ * Once a day: she does not outlive the link that made her. When the account that
+ * saved her may not see the gymnast any more (she was archived, she left the
+ * family, the club took the access away) nobody at home could remove her. An
+ * academy that is only suspended keeps them, like the rest of its data.
+ */
+export async function forgetAvatarsWithoutFamily(now = new Date()): Promise<number> {
+  if (!(await isInstalled())) return 0;
+  const result = await db.execute(sql`
+    delete from zaltyko.athlete_avatars as avatar
+    where not ${familyCanViewAthlete({
+      userId: sql`avatar.saved_by_user_id`,
+      now,
+      organizationRef: sql`avatar.organization_id`,
+      athleteRef: sql`avatar.athlete_id`,
+      evenIfClosed: true,
+    })}
+    returning avatar.athlete_id
+  `);
+  return result.rows.length;
 }

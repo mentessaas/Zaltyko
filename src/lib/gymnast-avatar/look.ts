@@ -1,5 +1,6 @@
 /**
- * What a girl chooses for her gymnast. Only these ids are kept, on her parents' phone: nothing about her is sent.
+ * What a girl chooses for her gymnast. Only these ids are kept: in this browser on the public page, which sends
+ * nothing about her, and in the account of her family on her profile (docs/producto/mi-gimnasta.md).
  * Pure data, no imports, so that the app can carry a copy. The leotard is not here: it is her group's.
  */
 export const HAIR_STYLES = [

@@ -6,7 +6,11 @@
 -- she looks like; there is no picture and no free text. One row for each gymnast, and only where a family saved it.
 --
 -- She leaves with the gymnast, with the academy and with the account that saved her, because that account is the
--- one that agreed. `shown_to_club_at` is empty until a parent says that the club may see her.
+-- one that agreed. The two `shown_to_club` columns say who let the club see her and when: without that account, or
+-- once it may not see the gymnast any more, the club does not see her either.
+--
+-- Deploy the code that knows this table before applying it: the return of data of an academy stops at a table it
+-- does not know.
 --
 -- A partial installation stops before touching anything: it needs a person to look at it, not a repair.
 begin;
@@ -36,13 +40,16 @@ create table zaltyko.athlete_avatars (
   bow text not null check (bow ~ '^[a-z0-9-]{1,20}$'),
   saved_by_user_id uuid not null references auth.users(id) on delete cascade,
   shown_to_club_at timestamptz,
+  shown_to_club_by_user_id uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  check (shown_to_club_by_user_id is null or shown_to_club_at is not null),
   primary key (organization_id, athlete_id),
   foreign key (organization_id, athlete_id) references zaltyko.athletes(organization_id, id) on delete cascade
 );
 
 create index athlete_avatars_saved_by_idx on zaltyko.athlete_avatars (saved_by_user_id);
+create index athlete_avatars_shown_by_idx on zaltyko.athlete_avatars (shown_to_club_by_user_id);
 
 -- No direct-client policy or grant: verified server requests are the only reader and writer.
 alter table zaltyko.athlete_avatars enable row level security;

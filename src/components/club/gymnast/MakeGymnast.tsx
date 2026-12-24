@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils";
 import { ClubButton, LeotardPicker } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { webWidth } from "../web/WebFrame";
-import { belowHer, GymnastStage } from "./GymnastStage";
+import { belowHer, GymnastStage, staysOnTop } from "./GymnastStage";
 import { FIRST_LEOTARD, forgetKept, keep, readKept } from "./kept";
 import { anyLook, LookOptions, Part } from "./LookOptions";
+import { Said } from "./Said";
 import { CARD_FAILED, ShareCard, useShareCard } from "./ShareCard";
 import { useCloseUp, useGymnast } from "./useGymnast";
 
@@ -102,7 +103,7 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
         <div
           className={cn(
             "top-0 z-10 -mx-4 transition-[top] duration-200 motion-reduce:transition-none sm:-mx-7 lg:sticky lg:top-6 lg:mx-0 [body:has(header.fixed)_&]:top-[72px] lg:[body:has(header.fixed)_&]:top-[84px]",
-            !card && "sticky"
+            !card && staysOnTop
           )}
         >
           <GymnastStage
@@ -137,9 +138,7 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
           </div>
 
           {card ? <ShareCard card={card} onKept={() => once("guardada")} onFailed={setSaid} /> : null}
-          <p role="status" className="empty:sr-only">
-            {said}
-          </p>
+          <Said>{said}</Said>
           <p className="text-[15px] text-club-soft">
             No te pedimos nombre ni correo. Tu gimnasta se guarda solo en este móvil.{" "}
             <button type="button" onClick={forget} className="min-h-11 font-semibold underline underline-offset-4">

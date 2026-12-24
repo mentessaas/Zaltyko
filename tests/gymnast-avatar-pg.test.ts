@@ -13,7 +13,7 @@ import { BOWS, FIRST_LOOK, GLASSES, type GymnastLook, HAIR_COLORS, HAIR_STYLES, 
 import { exportCanonicalAcademyData } from "@/modules/data-rights/application/canonical-academy-return";
 import { getFamilyHome } from "@/modules/family-portal/application/family-home";
 import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/family-portal-access";
-import { getClubAvatar, removeFamilyAvatar, saveFamilyAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
+import { forgetAvatarsWithoutFamily, getClubAvatar, removeFamilyAvatar, saveFamilyAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
 import { getAthleteRecord } from "@/modules/owner-directory/application/athlete-record";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -61,8 +61,11 @@ describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable 
       athleteId,
       userId: academy.owner.userId,
     });
+  const allowedBy = async () => (await db.execute(sql`select shown_to_club_by_user_id::text as id from zaltyko.athlete_avatars`)).rows[0]!.id;
+  const access = (ofFamily: string, on: boolean) =>
+    db.execute(sql`update zaltyko.family_guardians set can_view_athletes = ${on} where family_id = ${ofFamily}::uuid`);
   const rows = async () => Number((await db.execute(sql`select count(*)::int as n from zaltyko.athlete_avatars`)).rows[0]!.n);
-  const save = (userId: string, athleteId: string, showToClub = false) => saveFamilyAvatar({ userId, athleteId, look: AFRO, showToClub });
+  const save = (userId: string, athleteId: string, showToClub?: boolean) => saveFamilyAvatar({ userId, athleteId, look: AFRO, showToClub });
 
   beforeAll(async () => {
     assertDisposablePostgres();
@@ -98,7 +101,7 @@ describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable 
 
   it("is one for the whole family: either parent sees her and changes her", async () => {
     expect((await home(mother, alma)).avatar).toEqual({ look: null, shownToClub: false });
-    expect(await save(mother, alma)).toEqual({ look: AFRO, shownToClub: false });
+    await save(mother, alma);
     expect((await home(father, alma)).avatar).toEqual({ look: AFRO, shownToClub: false });
     await saveFamilyAvatar({ userId: father, athleteId: alma, look: FIRST_LOOK, showToClub: false });
     expect((await home(mother, alma)).avatar!.look).toEqual(FIRST_LOOK);
@@ -131,12 +134,16 @@ describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable 
     expect(await record(alma)).not.toHaveProperty("avatar");
     await save(mother, alma, true);
     expect((await record(alma)).avatar).toEqual(AFRO);
-    const since = async () => String((await db.execute(sql`select shown_to_club_at::text as at from zaltyko.athlete_avatars`)).rows[0]!.at);
-    const first = await since();
-    await save(father, alma, true);
-    expect(await since()).toBe(first);
+    // The other parent changes her hair: what was decided stays, and so does who decided it.
+    await save(father, alma);
+    expect((await record(alma)).avatar).toEqual(AFRO);
+    expect(await allowedBy()).toBe(mother);
     await save(father, alma, false);
     expect(await record(alma)).not.toHaveProperty("avatar");
+    // A page that the mother left open does not show her again.
+    await save(mother, alma);
+    expect(await record(alma)).not.toHaveProperty("avatar");
+    expect((await home(mother, alma)).avatar!.shownToClub).toBe(false);
     // Another club never reaches her, whatever id it asks for.
     await save(mother, alma, true);
     expect(await getClubAvatar({ organizationId: randomUUID(), athleteId: alma })).toBeNull();
@@ -157,13 +164,81 @@ describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable 
   });
 
   it("stops at once when the club withdraws the access of that family", async () => {
-    await save(mother, alma);
-    await db.execute(sql`update zaltyko.family_guardians set can_view_athletes = false where family_id = ${familyId}::uuid`);
+    await save(mother, alma, true);
+    await access(familyId, false);
     try {
       await expect(save(mother, alma)).rejects.toMatchObject({ code: "NOT_FOUND" });
-      expect((await home(father, alma)).avatar!.look).toEqual(AFRO);
+      // The permission was hers: without her, the club sees nothing until the father says so.
+      expect(await record(alma)).not.toHaveProperty("avatar");
+      expect((await home(father, alma)).avatar).toEqual({ look: AFRO, shownToClub: false });
+      await save(father, alma, true);
+      expect((await record(alma)).avatar).toEqual(AFRO);
+      expect(await allowedBy()).toBe(father);
     } finally {
-      await db.execute(sql`update zaltyko.family_guardians set can_view_athletes = true where family_id = ${familyId}::uuid`);
+      await access(familyId, true);
+    }
+  });
+
+  it("can still be removed by who saved her when the club has withdrawn the access", async () => {
+    await save(mother, alma, true);
+    await access(familyId, false);
+    try {
+      await removeFamilyAvatar({ userId: mother, athleteId: alma });
+      expect(await rows()).toBe(0);
+      await expect(removeFamilyAvatar({ userId: mother, athleteId: alma })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    } finally {
+      await access(familyId, true);
+    }
+  });
+
+  it("does not outlive the link that made her: archived, out of the family or without access", async () => {
+    const ways: Array<[() => Promise<unknown>, () => Promise<unknown>]> = [
+      [() => access(familyId, false), () => access(familyId, true)],
+      [
+        () => db.execute(sql`update zaltyko.athletes set is_active = false where id = ${alma}::uuid`),
+        () => db.execute(sql`update zaltyko.athletes set is_active = true where id = ${alma}::uuid`),
+      ],
+      [
+        () => db.execute(sql`update zaltyko.family_members set ends_on = '2026-10-01' where family_id = ${familyId}::uuid`),
+        () => db.execute(sql`update zaltyko.family_members set ends_on = null where family_id = ${familyId}::uuid`),
+      ],
+    ];
+    for (const [end, undo] of ways) {
+      await save(mother, alma, true);
+      await save(stranger, vera);
+      expect(await forgetAvatarsWithoutFamily()).toBe(0);
+      await end();
+      try {
+        expect(await getClubAvatar({ organizationId: academy.organizationId, athleteId: alma })).toBeNull();
+        expect(await forgetAvatarsWithoutFamily()).toBe(1);
+        expect(await rows()).toBe(1);
+      } finally {
+        await undo();
+      }
+    }
+  });
+
+  it("stays, out of sight, while the club is only suspended", async () => {
+    await save(mother, alma, true);
+    await db.execute(sql`update zaltyko.organizations set status = 'suspended' where id = ${academy.organizationId}::uuid`);
+    try {
+      expect(await getClubAvatar({ organizationId: academy.organizationId, athleteId: alma })).toBeNull();
+      expect(await forgetAvatarsWithoutFamily()).toBe(0);
+    } finally {
+      await db.execute(sql`update zaltyko.organizations set status = 'trial' where id = ${academy.organizationId}::uuid`);
+    }
+  });
+
+  it("is not for who only pays", async () => {
+    await save(mother, alma);
+    await access(familyId, false);
+    try {
+      // She still pays the fees, and has never been given the gymnasts.
+      await db.execute(sql`update zaltyko.athlete_avatars set saved_by_user_id = ${father}::uuid`);
+      await expect(save(mother, alma)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(removeFamilyAvatar({ userId: mother, athleteId: alma })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    } finally {
+      await access(familyId, true);
     }
   });
 
@@ -173,6 +248,13 @@ describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable 
       values (${academy.organizationId}::uuid, ${vera}::uuid, 'mono', 'negro', 't1', 'no', 'no', ${other}::uuid)`);
     await db.execute(sql`delete from auth.users where id = ${other}::uuid`);
     expect(await rows()).toBe(0);
+    // And with it goes the permission it gave to the club.
+    await save(mother, alma);
+    const third = await account();
+    await db.execute(sql`update zaltyko.athlete_avatars set shown_to_club_at = now(), shown_to_club_by_user_id = ${third}::uuid`);
+    await db.execute(sql`delete from auth.users where id = ${third}::uuid`);
+    expect(await rows()).toBe(1);
+    expect(await getClubAvatar({ organizationId: academy.organizationId, athleteId: alma })).toBeNull();
   });
 
   it("shows no code that the app no longer knows", async () => {

@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.stubEnv("ZALTYKO_GYMNAST_AVATAR_ENABLED", "true");
   user.mockResolvedValue({ id: "parent" });
   limit.mockResolvedValue({ success: true });
-  service.saveFamilyAvatar.mockResolvedValue({ look: FIRST_LOOK, shownToClub: false });
+  service.saveFamilyAvatar.mockResolvedValue(undefined);
   service.removeFamilyAvatar.mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -47,11 +47,16 @@ describe("the gymnast in the account of the family", () => {
     expect(service.saveFamilyAvatar).toHaveBeenCalledWith({ userId: "parent", athleteId: HER, look: FIRST_LOOK, showToClub: false });
   });
 
+  it("leaves what the club sees as it was when nobody changed it", async () => {
+    expect((await call("PUT", { look: FIRST_LOOK })).status).toBe(200);
+    expect(service.saveFamilyAvatar).toHaveBeenCalledWith({ userId: "parent", athleteId: HER, look: FIRST_LOOK, showToClub: undefined });
+  });
+
   it.each([
     [{ ...good, look: { ...FIRST_LOOK, hair: "otro" } }],
     [{ ...good, look: { ...FIRST_LOOK, name: "Alma" } }],
     [{ ...good, userId: "somebody" }],
-    [{ look: FIRST_LOOK }],
+    [{ showToClub: true }],
     [{ ...good, showToClub: "true" }],
     [null],
     [[]],

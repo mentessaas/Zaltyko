@@ -38,6 +38,7 @@ beforeEach(() => {
   asked.mockImplementation(async () => new Response(JSON.stringify({ ok: true, data: {} })));
   vi.stubGlobal("fetch", asked);
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 });
 afterEach(() => {
@@ -54,7 +55,8 @@ describe("making the gymnast of the profile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/familia/gimnastas/${HER}`));
     expect(router.refresh).toHaveBeenCalled();
-    expect(sent()).toEqual([["PUT", { look: AFRO, showToClub: false }]]);
+    // Nobody touched what the club sees: it is not decided again.
+    expect(sent()).toEqual([["PUT", { look: AFRO }]]);
   });
 
   it("shows her to the club when a parent says so", async () => {
@@ -85,7 +87,23 @@ describe("making the gymnast of the profile", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
     await waitFor(() => expect(screen.getByText(/No se ha podido completar/)).toBeInTheDocument());
     expect(router.push).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Guardarla" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+  });
+
+  it("says that it is saving, saves once and keeps the focus", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    asked.mockImplementation((url: string) => (url === ADDRESS ? new Promise((done) => (answer = done)) : Promise.resolve(new Response("{}"))));
+    make({ saved: AFRO, shownToClub: true });
+    const save = screen.getByRole("button", { name: "Guardarla" });
+    save.focus();
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(screen.getByText("Guardando…")).toHaveAttribute("role", "status");
+    expect(save).toHaveFocus();
+    expect(sent()).toHaveLength(1);
+    answer(new Response(JSON.stringify({ ok: true, data: {} })));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
   });
 
   it("asks before removing her, and only when there is one", async () => {
@@ -95,6 +113,10 @@ describe("making the gymnast of the profile", () => {
     make({ saved: AFRO });
     fireEvent.click(screen.getByRole("button", { name: "Borrarla" }));
     expect(sent()).toHaveLength(0);
+    expect(screen.getByRole("group", { name: "¿La borramos?" })).toContainElement(screen.getByRole("button", { name: "No" }));
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByRole("button", { name: "Borrarla" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Borrarla" }));
     fireEvent.click(screen.getByRole("button", { name: "Sí, borrarla" }));
     await waitFor(() => expect(sent()).toEqual([["DELETE", undefined]]));
     await waitFor(() => expect(router.push).toHaveBeenCalled());

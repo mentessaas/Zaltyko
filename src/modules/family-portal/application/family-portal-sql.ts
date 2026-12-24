@@ -22,14 +22,17 @@ function localToday(now: Date): SQL {
  * `organizationRef` today: active guardian in a trial/active academy, active
  * link with can_view_athletes, active family, membership open today and
  * active athlete. With `sinceRef`, the instant must also fall on or after the
- * start of that open membership (academy-local midnight).
+ * start of that open membership (academy-local midnight). `userId` can also be
+ * a column that holds an account. `evenIfClosed` leaves the state of the
+ * academy out: to know whether the link itself still exists.
  */
 export function familyCanViewAthlete(input: {
-  userId: string;
+  userId: string | SQL;
   now: Date;
   organizationRef: Ref;
   athleteRef: Ref;
   sinceRef?: Ref;
+  evenIfClosed?: boolean;
 }): SQL {
   const today = localToday(input.now);
   return sql`exists (
@@ -51,7 +54,7 @@ export function familyCanViewAthlete(input: {
       and fp_a.id = fp_fm.athlete_id
     where fp_g.auth_user_id = ${input.userId}::uuid
       and fp_g.is_active
-      and fp_o.status in ('trial', 'active')
+      ${input.evenIfClosed ? sql`` : sql`and fp_o.status in ('trial', 'active')`}
       and fp_fg.is_active
       and fp_fg.can_view_athletes
       and fp_f.is_active

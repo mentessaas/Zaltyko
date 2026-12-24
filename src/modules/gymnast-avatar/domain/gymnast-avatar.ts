@@ -30,6 +30,7 @@ export const saveAvatarSchema = z
         context.addIssue({ code: "custom", message: "Unknown look" });
         return z.NEVER;
       }),
-    showToClub: z.boolean(),
+    /** Only when a parent changes it: a page left open never decides again. */
+    showToClub: z.boolean().optional(),
   })
   .strict();

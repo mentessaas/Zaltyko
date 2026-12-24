@@ -23,12 +23,13 @@ export async function PUT(request: Request, context: Context) {
     }
     const athleteId = await athleteIdOf(context);
     const { look, showToClub } = saveAvatarSchema.parse(await readJson(request));
-    return apiSuccess(await saveFamilyAvatar({ userId, athleteId, look, showToClub }));
+    await saveFamilyAvatar({ userId, athleteId, look, showToClub });
+    return apiSuccess({ saved: true });
   });
 }
 
 /** Also with the switches off: what a family saved, it can always remove. */
-// @auth-flexible route-guard-reason: withFamilyUser checks same origin, the session user (getCurrentUser) and a per-account limit; the delete carries the SQL guard familyCanViewAthlete bound to that user and that gymnast, and answers 404 for any other.
+// @auth-flexible route-guard-reason: withFamilyUser checks same origin, the session user (getCurrentUser) and a per-account limit; the delete carries the SQL guard familyCanViewAthlete bound to that user and that gymnast, or that this same account saved or showed her, and answers 404 for any other.
 export async function DELETE(request: Request, context: Context) {
   return withFamilyUser(
     request,

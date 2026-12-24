@@ -41,6 +41,8 @@ describe("where the gymnast of each family is kept", () => {
     expect(body).toContain("organization_id uuid not null references zaltyko.organizations(id) on delete cascade");
     expect(body).toContain("references zaltyko.athletes(organization_id, id) on delete cascade");
     expect(body).toContain("saved_by_user_id uuid not null references auth.users(id) on delete cascade");
+    // Who let the club see her: without that account there is no permission left.
+    expect(body).toContain("shown_to_club_by_user_id uuid references auth.users(id) on delete set null");
   });
 
   it("keeps codes: no picture, no words about her", () => {
@@ -53,7 +55,7 @@ describe("where the gymnast of each family is kept", () => {
   it("is known by the service and by the return of data of a club, which gets a count and no values", () => {
     const [table] = OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES;
     const columns = [...body.slice(body.indexOf("create table"), body.indexOf("primary key")).matchAll(/^ {2}([a-z_]+) (?:uuid|text|timestamptz)/gm)].map(([, name]) => name!);
-    expect(columns).toHaveLength(11);
+    expect(columns).toHaveLength(12);
     expect([...AVATAR_COLUMNS].sort()).toEqual([...columns].sort());
     expect([...table.columns].sort()).toEqual([...columns].sort());
     const place = OPTIONAL_EXPORT_MODULE_GROUPS.findIndex((group) => group === OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES);

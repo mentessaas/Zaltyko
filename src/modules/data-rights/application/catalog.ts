@@ -153,7 +153,7 @@ export const OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES = [
     table: "athlete_avatars",
     category: "family_private_preferences",
     reason: "The drawn gymnast of each girl belongs to her family, which decides whether the club sees it; only this academy's count is included.",
-    columns: ["organization_id", "athlete_id", "hair", "hair_color", "skin", "glasses", "bow", "saved_by_user_id", "shown_to_club_at", "created_at", "updated_at"],
+    columns: ["organization_id", "athlete_id", "hair", "hair_color", "skin", "glasses", "bow", "saved_by_user_id", "shown_to_club_at", "shown_to_club_by_user_id", "created_at", "updated_at"],
   },
 ] as const;
 

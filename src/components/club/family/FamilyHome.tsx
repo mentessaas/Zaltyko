@@ -169,7 +169,7 @@ export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /**
               ))}
             </nav>
           ) : null}
-          <div className={cn("flex items-center gap-y-4", avatar?.look ? "gap-x-4 sm:gap-x-7" : "flex-wrap gap-x-7")}>
+          <div className={cn("flex flex-wrap items-center gap-y-4", avatar?.look ? "gap-x-4 sm:gap-x-7" : "gap-x-7")}>
             {avatar?.look ? (
               <HerGymnast look={avatar.look} leotard={look} name={first} className="h-[212px] w-[128px] sm:w-[150px] lg:h-[300px] lg:w-[216px]">
                 <Leotard look={look} name={athlete.displayName} className="w-[76px] lg:w-[104px]" />
@@ -179,7 +179,7 @@ export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /**
                 <Leotard look={look} name={athlete.displayName} className="w-[76px] lg:w-[104px]" />
               </span>
             )}
-            <div className={cn("flex-1", avatar?.look ? "min-w-0" : "min-w-[230px]")}>
+            <div className={cn("flex-1", avatar?.look ? "min-w-[min(6rem,100%)]" : "min-w-[230px]")}>
               <h1 className={cn("break-words font-bold leading-[1.05] sm:text-[34px] lg:text-[52px]", avatar?.look ? "text-[28px]" : "text-[34px]")}>
                 {title}
               </h1>

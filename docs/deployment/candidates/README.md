@@ -4,18 +4,20 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261224120000_athlete_avatars_candidate.sql` | `6a93e691b9452ff5fa139297a52813c291565322510c81a7a0e9c7d6a13f791a` | No aplicada en ningún entorno |
+| `20261224120000_athlete_avatars_candidate.sql` | `e39a7acaba553048dd3a9fe968021ade34564b3ebb45d3665227dd03191683b3` | No aplicada en ningún entorno |
 
 Adds one table, `zaltyko.athlete_avatars`: one row for each gymnast whose family
 saved her 3D gymnast. Five short codes (hairstyle, hair colour, skin, glasses and
-bow), the account that saved her and since when the club may see her. No picture
+bow), the account that saved her, and who let the club see her and when. No picture
 and no free text. RLS is forced, with no policy and no grant for any client role:
 only verified server requests read and write it.
 
 It goes with the gymnast, the academy and the account that saved it (`on delete
-cascade`). The return of data of an academy only counts the rows. Before applying
+cascade`), and a daily job removes the ones whose family may not see the gymnast
+any more, for example because she was archived. The return of data of an academy only counts the rows. Before applying
 it in production a lawyer confirms the text the parents read
-(docs/producto/mi-gimnasta.md).
+(docs/producto/mi-gimnasta.md). **Deploy the code first:** the return of data of
+an academy stops at a table it does not know.
 
 Runtime compatibility: without the table nothing is offered and saving answers
 503. `tests/gymnast-avatar-pg.test.ts` checks both states on a disposable

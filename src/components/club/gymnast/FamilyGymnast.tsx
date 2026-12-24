@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Leotard } from "@/lib/club-ui/design";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
@@ -10,9 +10,10 @@ import { cn } from "@/lib/utils";
 
 import { ClubButton } from "../controls";
 import { groupVars } from "../Leotard";
-import { belowHer, GymnastStage } from "./GymnastStage";
+import { belowHer, GymnastStage, staysOnTop } from "./GymnastStage";
 import { readKept } from "./kept";
 import { anyLook, LookOptions } from "./LookOptions";
+import { Said } from "./Said";
 import { CARD_FAILED, ShareCard, useShareCard } from "./ShareCard";
 import { useCloseUp, useGymnast } from "./useGymnast";
 
@@ -31,8 +32,10 @@ export function FamilyGymnast({ athleteId, name, leotard, saved, shownToClub }: 
   const router = useRouter();
   const [look, setLook] = useState<GymnastLook>(saved ?? FIRST_LOOK);
   const [show, setShow] = useState(shownToClub);
-  const [doing, setDoing] = useState<"save" | "remove" | null>(null);
+  const [doing, setDoing] = useState(false);
   const [sure, setSure] = useState(false);
+  /** She said no: the focus goes back to the button that asked. */
+  const saidNo = useRef(false);
   const [said, setSaid] = useState("");
   const stage = useGymnast(look, leotard);
   const [near, setNear] = useCloseUp(look);
@@ -52,25 +55,31 @@ export function FamilyGymnast({ athleteId, name, leotard, saved, shownToClub }: 
     clear();
   };
   const send = async (what: "save" | "remove") => {
-    setDoing(what);
-    setSaid("");
+    if (doing) return;
+    setDoing(true);
+    setSaid(what === "save" ? "Guardando…" : "Borrando…");
     try {
       await clubRequest(`/api/v1/family/gymnasts/${athleteId}/avatar`, {
         ...(what === "save"
-          ? { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ look, showToClub: show }) }
+          ? {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              // What the club sees goes only when it is changed here: the other parent may have decided meanwhile.
+              body: JSON.stringify({ look, ...(show === shownToClub ? {} : { showToClub: show }) }),
+            }
           : { method: "DELETE" }),
       });
       router.push(profile);
       router.refresh();
     } catch (error) {
       setSaid(errorText(error));
-      setDoing(null);
+      setDoing(false);
     }
   };
 
   return (
     <div style={groupVars(leotard)} className="grid gap-7 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-10">
-      <div className={cn("top-0 z-10 -mx-4 lg:sticky lg:top-6 lg:mx-0", !card && "sticky")}>
+      <div className={cn("top-0 z-10 -mx-4 lg:sticky lg:top-6 lg:mx-0", !card && staysOnTop)}>
         <GymnastStage stage={stage} leotard={leotard} near={near} onNear={setNear} className="rounded-t-[28px]" />
       </div>
 
@@ -92,22 +101,26 @@ export function FamilyGymnast({ athleteId, name, leotard, saved, shownToClub }: 
               Que la vea también su club
             </label>
             <p id="show-to-club-why" className="text-club-soft">
-              Saldrá en su ficha, para su entrenadora y la dirección. Puedes quitarlo cuando quieras.
+              Saldrá en su ficha, para las entrenadoras y la dirección. Vale desde que la guardas, y puedes quitarlo
+              cuando quieras.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <ClubButton className="min-h-14 flex-1 px-6 text-lg" disabled={doing !== null} onClick={() => send("save")}>
-            {doing === "save" ? "Guardando…" : "Guardarla"}
+          {/* Not `disabled`: the focus would be lost while it is saved. */}
+          <ClubButton
+            className="min-h-14 flex-1 px-6 text-lg aria-disabled:opacity-55"
+            aria-disabled={doing}
+            onClick={() => send("save")}
+          >
+            Guardarla
           </ClubButton>
           <ClubButton tone="soft" className="min-h-14" onClick={() => change(anyLook())}>
             Sorpréndeme
           </ClubButton>
         </div>
-        <p role="status" className="font-semibold empty:sr-only">
-          {said}
-        </p>
+        <Said>{said}</Said>
 
         {card ? (
           <ShareCard card={card} onFailed={setSaid} />
@@ -129,17 +142,35 @@ export function FamilyGymnast({ athleteId, name, leotard, saved, shownToClub }: 
           </p>
           {saved ? (
             sure ? (
-              <p role="group" aria-label="Borrarla" className="mt-3 flex flex-wrap items-center gap-2 text-base text-club-ink">
-                <span className="mr-2 font-semibold">¿La borramos?</span>
-                <ClubButton tone="soft" disabled={doing !== null} onClick={() => send("remove")}>
-                  {doing === "remove" ? "Borrando…" : "Sí, borrarla"}
+              <p role="group" aria-label="¿La borramos?" className="mt-3 flex flex-wrap items-center gap-2 text-base text-club-ink">
+                <span aria-hidden="true" className="mr-2 font-semibold">
+                  ¿La borramos?
+                </span>
+                <ClubButton tone="soft" className="aria-disabled:opacity-55" aria-disabled={doing} onClick={() => send("remove")}>
+                  Sí, borrarla
                 </ClubButton>
-                <ClubButton tone="soft" autoFocus onClick={() => setSure(false)}>
+                <ClubButton
+                  tone="soft"
+                  autoFocus
+                  onClick={() => {
+                    saidNo.current = true;
+                    setSure(false);
+                  }}
+                >
                   No
                 </ClubButton>
               </p>
             ) : (
-              <button type="button" onClick={() => setSure(true)} className="min-h-11 font-semibold underline underline-offset-4">
+              <button
+                ref={(button) => {
+                  if (!button || !saidNo.current) return;
+                  saidNo.current = false;
+                  button.focus();
+                }}
+                type="button"
+                onClick={() => setSure(true)}
+                className="min-h-11 font-semibold underline underline-offset-4"
+              >
                 Borrarla
               </button>
             )
