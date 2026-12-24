@@ -1,0 +1,79 @@
+# AI assistant threat model
+
+2026-12-24. Written with the `threat-modeler` agent before the code, then completed with what was built. Decisions are in
+`docs/architecture/adr/0035-ai-layer-in-three-doors.md`. Risk is likelihood/impact (L, M, H); letters are STRIDE.
+
+What it protects, in this order: that nobody reads another academy's data, that what leaves about minors is the least, that
+coaches do not see fees and families have no access, and that nothing happens without a person.
+
+**A fully compromised model** can return false or hostile text, misread a list, choose the wrong allowed question or waste the
+cost set apart for one call. It cannot read, write or send anything. The danger left is a person who confirms in a hurry.
+
+## What the first review changed in the design
+
+| Before | Now |
+|---|---|
+| Anthropic's own API | Claude on Amazon Bedrock in Stockholm, retention mode `none`. The other one has to be named |
+| `progress_note` sent objectives and shareable observations | It sends only what the coach types |
+| `notice` sent the club's name | A mark, put back by the server |
+| `question` always asked the model | Buttons answer without it; the model only reads a typed question |
+| One line of audit, at the end | One before the text leaves and one after |
+| A cap that parallel calls could jump | The most a call can cost is set apart, with the purse locked, before calling |
+| Photo with everything else | Its own flag; not to be turned on with door 1 |
+
+## Door 1: built and tested
+
+Tests: `pg` is `tests/assistant-pg.test.ts` (disposable PostgreSQL, two academies), `routes`, `model` and `domain` are the
+other `tests/assistant-*.test.ts`.
+
+| Id | Threat | Risk | Control | Test |
+|---|---|---|---|---|
+| A1 (E, I) | Somebody who belongs to two academies sends none, and the first one is chosen for her; or a coach's first site | M/H | The academy and the site are always in the address: `locationId` is an id or the word `todas` | `routes`, `pg` |
+| A2 (E) | Role, site or acceptance is lost between the check and the call | M/H | All read again with the rows locked before sending, and again before showing. If something changed, nothing is shown | `pg` |
+| A3 (R) | A call that never ends leaves no trace | M/M | First line inside the reservation. No line, no call | `pg` |
+| A4 (D) | The limiter lets calls through when Redis is down | M/M | Key per person and academy without `:tenant:`; closed when the counter fails | `routes` |
+| A5 (D) | Parallel calls jump the cap; free sign-ups empty the purse of who pays | H/M | Purse locked first and charged for the worst case; a separate purse for clubs that do not pay; no retries; no lock while the model answers | `pg` |
+| A6 (I) | The new table escapes export, erasure or access rules | M/M | Classified in `data-rights`; RLS forced, no grants; the purses live in the private schema | `pg`, data-rights suites |
+| A7 (I) | Team-only notes reach a family | M/H | Nothing stored is sent. A note is born `team`; showing it to the family is another choice | `pg` |
+| A8 (I) | Typed text carries contacts, names or health | H/H | Marks for contacts, identity numbers, dates and addresses; the gymnast's name hidden; health refused in notes and asked in notices | `domain`, `pg` |
+| A9 (I) | Names of minors leave before the legal basis is confirmed | H/M | `list` and `photo` ask for it before the call | `domain` |
+| A10 (I) | An error or a log repeats what she wrote | M/H | One place talks to the provider and turns every failure into nothing; SDK logs off; the audit schema only takes codes and numbers | `model`, `routes`, `pg` |
+| A11 (T) | A reading swaps birth dates or invents gymnasts | M/H | A name that is not in the text is left out; a date only on the same line as the name, and once; lines that gave nobody are shown | `domain` |
+| A12 (T) | A draft brings a link, a phone or characters nobody sees | L/H | Refused if she did not write it; invisible characters removed; plain text in editable fields | `domain` |
+| A13 (E) | The model answers with a question that role may not ask | L/H | Compared again with the role's list, and the service checks too | `pg` |
+| A14 (T) | Orders hidden in a stored note or in a pasted list | M/H | Stored text never reaches the model. Pasted text is data for a model without tools | `pg` |
+
+## Before turning it on with real clubs
+
+Not code. None of these is done.
+
+| Id | What has to be true | Who |
+|---|---|---|
+| B1 | AWS account; retention mode `none` set and checked for Claude Sonnet 5.5 in `eu-north-1`; processing agreement; impact assessment (EIPD); provider in the privacy policy, the processing contract and `docs/privacy/regiones-de-datos.md` | Elvis and the lawyer |
+| B2 | A rehearsed answer to a family that asks for erasure, with the request id of the audit log | Elvis |
+| B3 | What withdrawing means is in the terms: what has left cannot be recalled | Lawyer |
+| B4 | The old AI routes answer 404 in production and no environment has their key. On 2026-12-24 production had none | After publishing |
+| B5 | One key per environment, only for this model, with a spending alert at the provider; each of the four stops rehearsed once | Elvis |
+| B6 | For the photo: its own assessment. Faces, phones and dates can be in it and only a person can cover them | Elvis and the lawyer |
+
+## Doors 2 and 3: what their design must include
+
+| Id | Threat | Risk | Control |
+|---|---|---|---|
+| C1 (E) | **An OAuth token of Supabase is a whole session**: only a `client_id` claim tells it apart. A "read only, one academy" connector could write in every club she belongs to | H/H | Before turning that server on anywhere, refuse tokens with `client_id` outside the connector: cookies, pages, `/api`, Data API and Storage |
+| C2 (I) | Data of minors enters a personal Claude, outside our contracts | H/H | Counts and totals only. A separate switch for the owner |
+| C3 (T, I) | A stored note gives orders to a Claude that also has her e-mail | M/H | No text written by people is returned |
+| C4 (S) | Anybody registers a client called "Claude" | M/H | Dynamic registration off; exact return address and PKCE |
+| C5 (E) | Consenting for one academy moves the connection of another, or an old role survives | M/H | A connection is keyed by session, person, client and academy; everything read on every call |
+| C6 (S) | A token for another service is accepted | M/H | Audience, issuer, client and expiry checked; the token is never passed on |
+| C7 (T) | Descriptions of tools change or carry text | L/H | Constants of the repository, with a snapshot test |
+| C8 (I) | A club's key leaks through an error, a log or the server's role | M/H | Two narrow functions on Vault; closed errors; fixed address; deleted when removed or when the club closes |
+| C9 (S, I) | Somebody inside sets their own key and reads the club's texts in their console | L/H | Only the owner, with her password; every owner is told |
+
+## Accepted risks
+
+- Names in a pasted list are sent.
+- The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through.
+- A name of another gymnast that the coach types in a note is sent. The prompt says not to repeat it.
+- A call in flight cannot be recalled.
+- A stolen session can use the assistant inside its caps.

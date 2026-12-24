@@ -42,5 +42,6 @@ Stripe Live ni cambios de credenciales.
 | [0030](./0030-vocabulario-de-sala-por-pais.md)                    | Vocabulario de sala por país en la biblioteca             |
 | [0031](./0031-pictogramas-y-animaciones-de-elementos.md)          | Pictogramas y animaciones propios de los elementos |
 | [0033](./0033-fee-of-a-gymnast-who-joins-a-group.md)              | Fee of a gymnast who joins a group (amends 0026). The month she joins: 0034 |
+| [0035](./0035-ai-layer-in-three-doors.md)                         | The AI layer: included assistant, own Claude by MCP, own key |
 
 Contrato analítico inicial: [diccionario de métricas v0](../metric-dictionary-v0.md).

@@ -7,11 +7,22 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+<<<<<<< HEAD
 ## 2026-12-24 — Los avisos, encendidos
 
 - Con el sí de Elvis, en staging y después en producción: la campana, «Hoy no va» y los avisos con «Sí» o «No». Las candidatas `20261224120000` y `20261224130000`, aplicadas en las dos; el esquema queda igual en las dos bases.
 - La ayuda cuenta cómo se escribe a las familias, cómo se contesta y cómo se avisa de que hoy no va.
 - **Los correos no salen** hasta cambiar la clave de Brevo (contesta 401): de momento, los avisos se ven dentro de Zaltyko.
+=======
+## 2026-12-24 — El ayudante incluido, y fuera la IA antigua (apagado)
+
+- Puerta 1 del plan de IA del 23-12: pregunta por el club, redacta avisos, ordena listas y pasa a limpio la nota de una gimnasta. Pantalla nueva `/owner/ayudante`. **Propone y no guarda, envía ni cobra nada.**
+- Detrás de `ZALTYKO_ASSISTANT_ENABLED`, de la clave del proveedor y de la candidata `20261224150000_assistant_candidate.sql`, **sin aplicar en ningún entorno**. La foto tiene su propio interruptor. No se ha creado ni usado ninguna clave de API.
+- La academia la decide la sesión, nunca la IA. Ningún dato guardado sale: solo lo que se escribe allí, sin teléfonos, correos, direcciones, documentos ni fechas de nacimiento. La entrenadora no ve cuotas y las familias no entran.
+- Proveedor por defecto: Claude en Amazon Bedrock, Estocolmo. **Falta** la cuenta, el contrato, la EIPD y los textos legales antes de encenderlo con clubs reales.
+- Retirados `src/app/api/ai`, `src/lib/ai` y la burbuja de chat del `/dashboard` antiguo (MiniMax). Producción no tenía su clave: la burbuja solo respondía frases fijas.
+- Decisiones en la ADR-0035 (también el diseño de las puertas 2 y 3, sin construir), riesgos en `docs/security/ai-assistant-threat-model.md`, uso en `docs/producto/ayudante.md`.
+>>>>>>> adc8cf8e (ADR-0035, threat model and guide of the assistant)
 
 ## 2026-12-24 — Avisos con «Sí» o «No» y a todo el club (apagado)
 

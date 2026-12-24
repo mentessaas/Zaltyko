@@ -514,7 +514,7 @@ está y trata datos de academias, pasa a la tabla A.
 
 | Proveedor | Función | Riesgo |
 | --- | --- | --- |
-| MiniMax (`api.minimax.io`) | Asistente de IA del panel y traducciones (`src/lib/ai/client.ts`, `src/app/api/ai/communication/chat/route.ts`, `src/lib/i18n/translate.ts`) | Solo se usa si existe `MINIMAX_API_KEY`. Las preguntas al asistente pueden contener datos de gimnastas. Es un proveedor con sede fuera del EEE y sin decisión de adecuación conocida: **no activar con datos reales sin análisis de transferencia, contrato y aviso a las academias**. |
+| Amazon Web Services (Bedrock, Estocolmo), con el modelo Claude de Anthropic | El ayudante incluido (`src/modules/assistant`, ADR-0035): ordena listas, redacta avisos y notas y reconoce preguntas | **Apagado.** Recibe lo que el personal escribe en esa pantalla, sin teléfonos, correos, direcciones, documentos ni fechas completas; los nombres de una lista sí. Antes de encenderlo: contrato de encargo con AWS, retención `none` comprobada, EIPD y aviso a las academias. Sustituye a MiniMax, retirado el 24-12-2026. |
 
 ### D. Proveedores de Zaltyko como responsable (no son subencargados de las academias)
 

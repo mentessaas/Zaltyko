@@ -33,7 +33,22 @@ Un proyecto de PostHog vive en una sola región. Una clave de un proyecto de EE.
 
 ## 2. Proveedores de IA
 
-### Hallazgos
+> **Actualizado el 24-12-2026.** El hallazgo de noviembre («no hay ningún proveedor de IA en el código») era incompleto: sí
+> estaba MiniMax (`src/lib/ai`, `src/app/api/ai`), sin clave en producción. Ese código se ha retirado. Ahora existe el
+> ayudante incluido (ADR-0035), **apagado en todos los entornos**:
+>
+> - **Proveedor por defecto:** Amazon Bedrock en Estocolmo (`eu-north-1`), con el modelo Claude de Anthropic. Con el modo de
+>   retención `none`, Amazon no guarda los textos ni los comparte con Anthropic, salvo contenido que sus sistemas marquen como
+>   posible abuso sexual infantil ([documentación](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html),
+>   leída el 24-12-2026). El modo se configura en la cuenta: **falta crearla y comprobarlo**.
+> - **Alternativa:** la API propia de Anthropic no tiene región en la UE: procesa en EE. UU. o en cualquier región y guarda en
+>   EE. UU. ([documentación](https://platform.claude.com/docs/en/manage-claude/data-residency)). Solo con datos inventados o
+>   con una excepción documentada.
+> - **Qué sale:** lo que se escribe en esa pantalla, sin teléfonos, correos, direcciones, documentos ni fechas completas. Los
+>   nombres de una lista pegada sí salen. Ningún dato guardado sale.
+> - **Antes de encenderlo con clubs reales:** la lista B1 a B6 de `docs/security/ai-assistant-threat-model.md`.
+
+### Hallazgos de noviembre
 
 - **No hay ningún proveedor de IA en el código.** `git grep` no encuentra SDK, endpoint, clave ni dependencia de OpenAI, Anthropic, Google Gemini/Vertex, Azure OpenAI, AWS Bedrock, Mistral, Groq, OpenRouter ni del paquete `ai` / `@ai-sdk` en `src/`, `middleware.ts`, `supabase/functions`, `package.json` ni `.env.example`. Las coincidencias de «cohere» son la palabra «coherente».
 - `llms-full.txt` (`src/app/llms-full.txt/route.ts`) dice que «IA» no forma parte de esta versión, y el código lo confirma.
