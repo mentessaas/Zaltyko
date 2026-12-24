@@ -20,7 +20,13 @@ import {
   isCanonicalTeamAccessAvailableCached,
   listCanonicalTeamAccess,
 } from "@/modules/staff/application/canonical-team-access";
-import type { TeamInvitationRole, TeamLocation, TeamMemberRole } from "@/modules/staff/domain/team-access-contract";
+import type {
+  TeamAccessChange,
+  TeamInvitationRole,
+  TeamLocation,
+  TeamMemberRole,
+  TeamMemberStatus,
+} from "@/modules/staff/domain/team-access-contract";
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 
 import type { OwnerScope } from "./owner-scope";
@@ -46,6 +52,8 @@ export interface TeamPerson {
   /** In the team without an account of their own: they can be invited. */
   account: boolean;
   groupIds: string[];
+  /** What who is looking may do with her access. */
+  accessChange: TeamAccessChange | null;
 }
 
 /** What the screen needs of one. The email stays in the server. */
@@ -59,6 +67,8 @@ export interface TeamPending {
 
 export interface ClubTeam {
   people: TeamPerson[];
+  /** Who was in it and had her access taken away. The app of the phones does not show them. */
+  withoutAccess: TeamPerson[];
   invitations: TeamPending[];
   /** Null when this person cannot invite. */
   invite: { roles: TeamInvitationRole[]; sites: TeamLocation[] } | null;
@@ -95,24 +105,36 @@ async function readTeam(scope: OwnerScope, userId: string): Promise<ClubTeam | n
     ...input,
     groupIds: (input.staffProfileId && groups.get(input.staffProfileId)) || [],
   });
+  const members = (wanted: TeamMemberStatus) =>
+    access.members
+      .filter(({ status }) => status === wanted)
+      .map((item) =>
+        person({
+          key: item.id,
+          name: item.staffProfile?.name ?? "",
+          role: item.role,
+          you: item.id === member.id,
+          staffProfileId: item.staffProfile?.id ?? null,
+          account: true,
+          accessChange: item.accessChange,
+        })
+      );
   return {
     people: [
-      ...access.members
-        .filter(({ status }) => status === "active")
-        .map((item) =>
-          person({
-            key: item.id,
-            name: item.staffProfile?.name ?? "",
-            role: item.role,
-            you: item.id === member.id,
-            staffProfileId: item.staffProfile?.id ?? null,
-            account: true,
-          })
-        ),
+      ...members("active"),
       ...access.linkableStaffProfiles.map((item) =>
-        person({ key: item.id, name: item.name, role: null, you: false, staffProfileId: item.id, account: false })
+        person({
+          key: item.id,
+          name: item.name,
+          role: null,
+          you: false,
+          staffProfileId: item.id,
+          account: false,
+          accessChange: null,
+        })
       ),
     ],
+    withoutAccess: members("suspended"),
     invitations: access.invitations
       .filter(({ status }) => status === "pending")
       .map(({ id, person: { name }, expired, expiresAt, revision }) => ({ id, name, expired, expiresAt, revision })),

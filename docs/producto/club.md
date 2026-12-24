@@ -31,9 +31,11 @@ The rules are the ones of `invitaciones-equipo.md`. A link is created, no email 
 hand to WhatsApp through the device's own share sheet: it never goes in the address of another site. If the answer with the link is lost, the invitation exists and "Enlace nuevo"
 gives another. `?abrir=equipo` arrives with the invitation open: the next step of Hoy uses it. A read-only club can still cancel one. Without team access in the environment this part is only a link to the records.
 
+## Taking somebody's access away
+
+"Quitar acceso" next to each person, and "Devolver acceso" below the team for who no longer has it. Rules, her classes to come and API: `quitar-acceso.md`.
+
 ## Not here yet
 
 - Adding or closing a site stays in Ajustes, because it changes what the academy pays.
 - Changing the names of the team and archiving a record: linked to Equipo. Only a record without an account can be archived.
-- **Taking somebody's access away. No screen can**, so a coach who leaves can still sign in. Every read already asks for an active membership; what is
-  missing is the action.
