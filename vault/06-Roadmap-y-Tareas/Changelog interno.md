@@ -20,6 +20,13 @@ source:
 - El aviso es de la cuenta: al salir del club deja de verse, y al suprimir la cuenta o la academia se borra.
 - Falta: la campana de las familias y de la app móvil. Detalle en `docs/producto/campana.md`.
 
+## 2026-12-24 — La prueba E2E de dirección en WebKit ya no pierde clics
+
+- Causa: la web se desplaza con animación (`scroll-behavior: smooth` en `globals.css`) y Playwright da por hecho que el desplazamiento es instantáneo. Con la máquina ocupada, la página se movía entre apretar y soltar: el botón no recibía el clic, la petición no salía y la prueba esperaba hasta su límite de 300 s. Los 12 fallos guardados en GitHub (23 y 24 de diciembre) tienen esa misma huella.
+- Eso no es un fallo de la pantalla: una persona pulsa un botón que ya está quieto a la vista. En esa suite el desplazamiento es ahora instantáneo, y se comprueba al empezar. Sin reintentos ni límites más largos.
+- Se probó primero con «menos movimiento» y se descartó: `globals.css` pone entonces una transición de 0,01 ms a todo, y las medidas tomadas justo tras cambiar de tamaño salen viejas.
+- Fallo real encontrado al repetir la suite: en «Cuotas mensuales» (pantalla anterior, hoy `vista=detalle`), cambiar el mes o la sede antes de que la página terminara de cargar se perdía sin aviso y seguía el mes anterior. Los dos campos esperan ahora a estar listos.
+
 ## 2026-12-24 — El titular de la portada cambia con cada elemento
 
 - Pedido por Elvis, «sin dejar de lado el SEO». Cinco mensajes: qué es, la lista, las cuotas, el Excel y los niveles.

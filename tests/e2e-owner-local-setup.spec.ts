@@ -16,6 +16,7 @@ import {
   grantLocalNetworkAccess,
   installLocalE2ENetworkGuard,
   shouldGrantLocalNetworkAccess,
+  forceInstantScrolling,
   type LocalNetworkGuardReport,
 } from "./support/local-e2e-network";
 
@@ -116,6 +117,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
     ) {
       await grantLocalNetworkAccess(page.context(), baseUrl);
     }
+    await forceInstantScrolling(page.context());
     networkGuardReport = await installLocalE2ENetworkGuard(page.context(), {
       baseUrl,
       supabaseUrl: supabaseUrl!,
@@ -361,6 +363,8 @@ test.describe("Isolated local Supabase Owner setup", () => {
     await expect(
       page.getByRole("heading", { name: "Crea tu cuenta" })
     ).toBeVisible();
+    // Every click below relies on instant scrolling (see forceInstantScrolling).
+    await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
     // El runner local bloquea service workers para que la ruta Playwright
     // observe las solicitudes. Esta suite no valida el comportamiento del SW.
     expect(
@@ -1837,6 +1841,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
     if (!browser)
       throw new Error("The authenticated E2E browser is unavailable.");
     const secondOwnerContext = await browser.newContext();
+    await forceInstantScrolling(secondOwnerContext);
     if (
       shouldGrantLocalNetworkAccess(
         process.env.E2E_LOCAL_SUPABASE === "true",

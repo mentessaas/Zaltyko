@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { OwnerOperationalReadOnlyNotice } from "./OwnerOperationalReadOnlyNotice";
 import { useOwnerPlanPolicy } from "./owner-plan-usage-store";
 import { ownerField, ownerUi } from "./owner-ui";
+import { useHydrated } from "@/lib/auth/use-hydrated";
 import { cn } from "@/lib/utils";
 
 import {
@@ -112,6 +113,8 @@ export function OwnerMonthlyInvoicesManager({
   initialServicePeriod: string;
 }) {
   const router = useRouter();
+  // Before hydration a change of location or month would be silently dropped.
+  const hydrated = useHydrated();
   const planPolicy = useOwnerPlanPolicy(organizationId);
   const writesBlocked = planPolicy.status !== "ready" || planPolicy.readOnly;
   const [locationId, setLocationId] = useState(initialLocationId);
@@ -590,6 +593,7 @@ export function OwnerMonthlyInvoicesManager({
             <span className="text-sm font-bold">Sede</span>
             <select
               value={locationId}
+              disabled={!hydrated}
               onChange={(event) => {
                 const nextLocationId = event.target.value;
                 setLocationId(nextLocationId);
@@ -621,6 +625,7 @@ export function OwnerMonthlyInvoicesManager({
           <input
             type="month"
             value={servicePeriod}
+            disabled={!hydrated}
             onChange={(event) => {
               const nextPeriod = event.target.value;
               setServicePeriod(nextPeriod);
