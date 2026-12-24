@@ -1,4 +1,5 @@
 import { getClubHome } from "@/modules/owner-dashboard/application/club-home";
+import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
 import { ClubShell } from "../ClubShell";
@@ -14,7 +15,10 @@ export async function ClubHomeScreen({
   userId: string;
   inviting?: boolean;
 }) {
-  const home = await getClubHome(scope, userId);
+  const [home, canWrite] = await Promise.all([
+    getClubHome(scope, userId),
+    scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
+  ]);
   return (
     <ClubShell
       member={scope.member}
@@ -28,6 +32,7 @@ export async function ClubHomeScreen({
         role={scope.member.role}
         home={home}
         inviting={inviting}
+        canWrite={canWrite}
       />
     </ClubShell>
   );

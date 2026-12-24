@@ -16,9 +16,11 @@ import { joinNames, money, scheduleText } from "../gymnasts/facts";
 import { Cloth, groupVars, Leotard } from "../Leotard";
 import { Waiting } from "../Waiting";
 import { FamilyAbsence } from "./FamilyAbsence";
+import { FamilyQuestion } from "./FamilyQuestion";
 import {
   absenceDays,
   agoName,
+  asked,
   dayName,
   dayOf,
   feeName,
@@ -27,6 +29,8 @@ import {
   hourOf,
   isLate,
   nextDays,
+  noticeTitle,
+  saidBy,
   shortDay,
   totals,
 } from "./words";
@@ -37,9 +41,16 @@ const CAME = { present: "Vino", late: "Llegó tarde", excused: "Avisó", absent:
 /** A level is news for this long. */
 const NEWS = 14 * 86_400_000;
 
+interface FamilyHomeProps {
+  home: Home;
+  now: Date;
+  /** Where her 3D gymnast is made. */
+  makeHref?: string;
+}
+
 /** One gymnast as her family sees her. No state: it is painted in the server. */
-export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /** Where her 3D gymnast is made. */ makeHref?: string }) {
-  const { kids, overview, look, avatar, groupName, fees, feeOwners, notices, skills, timezone, missing } = home;
+export function FamilyHome({ home, now, makeHref }: FamilyHomeProps) {
+  const { kids, overview, look, avatar, groupName, fees, feeOwners, skills, timezone, missing } = home;
   const { athlete, classes, upcomingSessions } = overview;
   // A coach can write down a notice for a class still to come: that is not attendance yet.
   const attendance = overview.attendance.filter(({ sessionStartsAt }) => new Date(sessionStartsAt) <= now);
@@ -69,6 +80,11 @@ export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /**
     .slice(0, 4);
   // The oldest one first: it is the one to pay before the others.
   const open = (fees?.fees.filter(({ pendingCents }) => pendingCents > 0) ?? []).reverse();
+  // What the club waits an answer for goes on top, and only there.
+  const pending = home.notices.filter(
+    ({ question }) => question?.open && question.kids.some(({ answer }) => answer === null)
+  );
+  const notices = home.notices.filter((notice) => !pending.includes(notice));
   const unread = notices.some(({ readAt }) => !readAt);
 
   const urgent = Boolean(open.length || unread || passed);
@@ -112,8 +128,15 @@ export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /**
           <ul className="grid gap-4">
             {notices.slice(0, 2).map((notice) => (
               <li key={notice.id}>
-                <p className="break-words font-semibold">{notice.title}</p>
+                <p className="break-words font-semibold">{noticeTitle(notice)}</p>
                 <p className="line-clamp-3 whitespace-pre-line break-words">{notice.body}</p>
+                {notice.question ? (
+                  <p className="font-semibold">
+                    {notice.question.kids.some(({ answer }) => answer)
+                      ? `Contestado: ${saidBy(notice.question.kids)}`
+                      : "Se cerró sin respuesta."}
+                  </p>
+                ) : null}
                 <p className="text-club-soft">
                   {notice.readAt ? null : <b className="font-semibold text-club-ink">Nuevo. </b>}
                   {agoName(notice.createdAt, timezone, now)}
@@ -201,6 +224,18 @@ export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /**
           </div>
         </div>
       </header>
+
+      {pending.length ? (
+        <section aria-label="El club te pregunta" className="mt-5 grid gap-3">
+          {pending.map((notice) => (
+            <div key={notice.id} className="rounded-[22px] border-2 border-club-ink p-5">
+              <h2 className="break-words text-xl font-bold">{notice.title}</h2>
+              <p className="mt-1 whitespace-pre-line break-words">{notice.body}</p>
+              <FamilyQuestion noticeId={notice.id} title={notice.title} question={asked(notice.question)!} />
+            </div>
+          ))}
+        </section>
+      ) : null}
 
       {home.canTell ? <FamilyAbsence athleteId={athlete.athleteId} name={first} days={absenceDays(overview, now)} /> : null}
 

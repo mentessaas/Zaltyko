@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — Avisos con «Sí» o «No» y a todo el club (apagado)
+
+- Pantalla nueva `/owner/avisos`: la dirección escribe a todo el club, a una sede, a un grupo o a una clase, y puede pedir un «Sí» o un «No» por gimnasta con un último día. Ve quién ha contestado, quién falta y a quién hay que decírselo en persona, y lo recuerda como mucho una vez al día.
+- La familia contesta desde su portada y lo puede cambiar hasta el último día. La respuesta es de la gimnasta, no de cada adulto.
+- La familia se entera también de un nivel superado. Entre las 22:00 y las 8:00 del club no sale ningún correo que pueda esperar.
+- Detrás de `ZALTYKO_FAMILY_ANSWERS_ENABLED` y de la candidata `20261224130000_family_answers_candidate.sql`, **sin aplicar**. Los avisos dicen ahora «clase» y no «sesión». Detalle en `docs/producto/avisos-con-respuesta.md`.
+
 ## 2026-12-24 — «Hoy no va»: la familia avisa (apagado)
 
 - Detrás de `ZALTYKO_FAMILY_ABSENCE_ENABLED`. **Sin SQL**: es la marca «Avisó» de siempre, sin autora del equipo (`recorded_by_member_id` vacío).

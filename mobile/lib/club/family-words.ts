@@ -205,3 +205,18 @@ export function totals(fees: FamilyFee[]): Array<{ currency: string; cents: numb
   }
   return [...sums].map(([currency, cents]) => ({ currency, cents }));
 }
+
+/** "Alma y Vera, nivel superado: Base 3": a notice about somebody starts with her name. */
+export function noticeTitle({ kind, title, names = [] }: { kind: string; title: string; names?: string[] }): string {
+  if (kind !== "level_passed" || !names.length) return title;
+  const who = new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+  return `${who}, ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+}
+
+/** A question with its last day in words. */
+export const asked = <Q extends { closesAt: string; timezone: string }>(question: Q | null | undefined) =>
+  question ? { ...question, until: dayName(dayOf(question.closesAt, question.timezone)) } : null;
+
+/** "Alma, sí. Noa, sin contestar." */
+export const saidBy = (kids: Array<{ name: string; answer: "yes" | "no" | null }>) =>
+  kids.map(({ name, answer }) => `${name}, ${answer === "yes" ? "sí" : answer === "no" ? "no" : "sin contestar"}.`).join(" ");

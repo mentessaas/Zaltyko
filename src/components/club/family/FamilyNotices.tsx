@@ -6,13 +6,21 @@ import { familyRequest } from "@/components/family-portal/family-access-fetch";
 import { cn } from "@/lib/utils";
 
 import { ClubButton } from "../controls";
+import { FamilyQuestion, type AskedQuestion } from "./FamilyQuestion";
 
 export interface FamilyNoticesAcademy {
   organizationId: string;
   organizationName: string;
   preferences: { emailSessionChanges: boolean; emailManualNotices: boolean };
   /** `when` is written in the server, with the calendar of the club. */
-  notices: Array<{ id: string; title: string; body: string; when: string; readAt: string | null }>;
+  notices: Array<{
+    id: string;
+    title: string;
+    body: string;
+    when: string;
+    readAt: string | null;
+    question?: AskedQuestion | null;
+  }>;
 }
 
 /** The server takes this many at once. */
@@ -47,6 +55,9 @@ export function FamilyNotices({ academies }: { academies: FamilyNoticesAcademy[]
                 <li key={notice.id} className="border-t border-club-line py-4 first:border-0">
                   <p className="break-words text-lg font-semibold leading-snug">{notice.title}</p>
                   <p className="mt-1 whitespace-pre-line break-words">{notice.body}</p>
+                  {notice.question ? (
+                    <FamilyQuestion noticeId={notice.id} title={notice.title} question={notice.question} />
+                  ) : null}
                   <p className="mt-1 text-club-soft">
                     {notice.readAt ? null : <b className="font-semibold text-club-ink">Nuevo. </b>}
                     {notice.when}

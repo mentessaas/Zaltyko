@@ -83,7 +83,7 @@ function SessionChangeForm({ organizationId, session, onDone }: { organizationId
       return;
     }
     onDone(
-      `${mode === "cancel" ? "Sesión cancelada" : "Horario cambiado"}. Aviso para ${result.data.recipients} ${result.data.recipients === 1 ? "familia" : "familias"}.`,
+      `${mode === "cancel" ? "Clase cancelada" : "Horario cambiado"}. Aviso para ${result.data.recipients} ${result.data.recipients === 1 ? "familia" : "familias"}.`,
       "info"
     );
   }
