@@ -32,6 +32,9 @@ It needs `ZALTYKO_TEAM_ACCESS_ENABLED` and, for the screen, `ZALTYKO_NEW_UI_ENAB
 - **An invitation brings nobody back.** Who was in the team and opens a new link is told to ask for her access.
 - **The invitation links she sent expire**, and do not work again if she comes back: they show "Su enlace ya no vale", with "Enlace nuevo".
 
+- **Her devices forget the lists of that club** the next time Zaltyko opens there with signal. Until then they can keep the last one, with names, for up
+  to 36 hours: a phone or a browser that stays with no signal cannot be told. Rule and her marks still to be sent: `hoy-y-pasar-lista.md`.
+
 ## Her classes to come (proposed, for Elvis to confirm)
 
 **She stops being named in them**: as the coach of a class and in every scheduled day to come, also where she stands in for somebody. Classes already

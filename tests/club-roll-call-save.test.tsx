@@ -154,6 +154,17 @@ describe("taking the list on Hoy", () => {
     expect(screen.queryByRole("heading", { name: /Lista guardada/ })).toBeNull();
   });
 
+  it("asks once, and reads the page again, when she is no longer in the club", async () => {
+    answer = () => Response.json({ type: "https://zaltyko.com/problems/forbidden" }, { status: 403 });
+    render(<ClubToday {...props([base()])} />);
+    await save();
+    expect((await screen.findByRole("alert")).textContent).toContain("No se ha podido guardar");
+    // The page is what says that the club is not hers: the server answers it.
+    expect(refresh).toHaveBeenCalled();
+    expect(sent).toHaveLength(1);
+    expect((await getOfflineStore().listQueued()).map(({ state }) => state)).toEqual(["failed", "failed", "failed"]);
+  });
+
   it("sends only what changed when correcting, and cancelling changes nothing", async () => {
     const done = base();
     done.gymnasts = done.gymnasts.map((gymnast) => ({ ...gymnast, mark: "present", recordedAt: iso(-10) }));

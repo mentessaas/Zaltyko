@@ -41,7 +41,8 @@ The pages of the web read on the server; the app has no pages, so `/api/v1/app/*
 - No contacts, invitations or data of the academy in `club`: names and roles.
 - They also answer to the browser's cookie, as any route of `/api/v1`. That opens nothing: it is what her pages already show.
 - The app keeps the last answer of each screen on the phone for a day and a half, for the gyms with no signal, with names of
-  minors. It is erased when she signs out. The app asks for her face, her finger or the code of the phone after half a minute away.
+  minors. It is erased when she signs out, and what is of one club, as soon as the server says that she is not in it (`docs/producto/hoy-y-pasar-lista.md`).
+  A phone that stays with no signal cannot be told. The app asks for her face, her finger or the code of the phone after half a minute away.
 
 ## Switch
 

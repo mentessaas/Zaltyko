@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { resolveLeotards } from "@/lib/club-ui/design";
+import { OFFLINE_ATTENDANCE_EVENT } from "@/lib/offline-attendance/events";
 import {
   expireStoredAttendance,
   getOfflineStore,
+  type OfflineAttendanceChange,
   pendingAttendanceCount,
   probeAuthenticated,
   resolveUserId,
@@ -94,9 +96,15 @@ export function OfflineClub() {
       setOnline(false);
       setLeft(null);
     };
+    // The list of a club she is no longer in has just gone: it leaves the screen too.
+    const changed = (event: Event) => {
+      if ((event as CustomEvent<OfflineAttendanceChange>).detail?.forgottenClub) void load();
+    };
     window.addEventListener("online", back);
     window.addEventListener("offline", gone);
+    window.addEventListener(OFFLINE_ATTENDANCE_EVENT, changed);
     return () => {
+      window.removeEventListener(OFFLINE_ATTENDANCE_EVENT, changed);
       window.removeEventListener("online", back);
       window.removeEventListener("offline", gone);
     };
