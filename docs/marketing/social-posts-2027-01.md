@@ -64,7 +64,7 @@ post or the whole batch.
 - **On screen:** «4.000 € de multa por una hoja de inscripción»
 - **Text:**
 
-> En 2021, la Agencia de Protección de Datos multó a un club de gimnasia. El permiso para publicar fotos iba dentro de la inscripción, sin poder decir que no.
+> En 2021, la Agencia de Protección de Datos multó a un club de gimnasia. El permiso para publicar fotos iba dentro de la inscripción, sin poder decir que no, y tampoco explicaba bien qué hacían con los datos.
 >
 > Tres cosas que debe tener el tuyo:
 > 1. Una hoja aparte de la matrícula.
@@ -109,7 +109,7 @@ post or the whole batch.
 > · Una delegada o un delegado de protección, con nombre.
 > · Un protocolo que el equipo conozca.
 >
-> En la guía, cómo dejarlo en orden en una tarde.
+> En la guía, por dónde empezar.
 
 ### 8. Two groups, one beam
 

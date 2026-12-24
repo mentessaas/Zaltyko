@@ -73,6 +73,10 @@ export default function CategoriesPage() {
             <li>Además de la edad, hay que cumplir el programa técnico de la categoría.</li>
             <li>Estas son las competiciones nacionales de la RFEG. Pregunta a tu federación autonómica por las suyas.</li>
             <li>
+              Falta el Campeonato de España en Edad Escolar de rítmica, para nacidas y nacidos de 2011 a 2014: se va con
+              la selección de tu comunidad.
+            </li>
+            <li>
               La licencia tiene que estar hecha 15 días antes de la inscripción. Mira las fechas en el{" "}
               <Link href="/blog/calendario-rfeg-2027-licencias-inscripciones" className={linkClass}>
                 calendario {SEASON}

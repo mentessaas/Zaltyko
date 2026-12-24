@@ -86,7 +86,7 @@ export function GuideClose() {
           </Link>
         </>
       }
-      note="Gratis hasta 30 gimnastas. Sin tarjeta."
+      note="Gratis hasta 30 gimnastas y dos personas en el equipo."
     />
   );
 }

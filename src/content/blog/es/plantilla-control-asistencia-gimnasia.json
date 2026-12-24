@@ -27,7 +27,7 @@
     "control-asistencia.xlsx"
   ],
   "content": [
-    "Pasar lista sirve para tres cosas: saber quién está en el gimnasio ahora mismo, poder contestar a una familia y ver a tiempo quién está dejando de venir. La tercera es la que más te ayuda a que se queden.",
+    "Pasar lista sirve para tres cosas: saber quién está en el gimnasio ahora mismo, poder contestar a una familia y ver a tiempo quién está dejando de venir. La tercera te da tiempo a hablar con la familia antes de que se vaya.",
     "La plantilla se descarga arriba, se abre con Excel o Google Sheets y no pide registro.",
     "## Cómo se usa",
     "1. Haz una copia por grupo y ponle su nombre.",
@@ -50,7 +50,7 @@
     "## Una rutina que aguanta",
     "La lista se pasa **al empezar**, no al terminar. En cuanto se deja para luego, alguien la rellena de memoria. Decide quién la pasa cuando falta la entrenadora titular y ponlo por escrito.",
     "## Cuándo se queda corta",
-    "Con dos o tres grupos, una hoja va bien. Empieza a fallar cuando varias personas tocan el archivo a la vez, cuando alguien trabaja sobre una copia vieja o cuando quieres pasar lista con el móvil en la pista.",
-    "En Zaltyko la lista se pasa desde el móvil, las sesiones salen solas del horario y cada entrenadora ve las de sus sedes. Es gratis hasta 30 gimnastas."
+    "Con uno o dos grupos, una hoja va bien. Empieza a fallar cuando varias personas tocan el archivo a la vez, cuando alguien trabaja sobre una copia vieja o cuando quieres pasar lista con el móvil en la pista.",
+    "En Zaltyko la lista se pasa desde el móvil, las sesiones salen solas del horario y cada entrenadora ve las de sus sedes. Es gratis hasta 30 gimnastas y dos personas en el equipo."
   ]
 }

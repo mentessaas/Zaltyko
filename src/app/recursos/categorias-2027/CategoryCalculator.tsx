@@ -71,8 +71,9 @@ export function CategoryCalculator() {
         </label>
       </div>
 
-      <div role="status" className="mt-8">
-        <p className="font-display text-2xl font-black uppercase leading-tight text-mat-night">
+      <div data-testid="answer" className="mt-8">
+        {/* Only this line is read aloud on each change: the whole answer would be too long. */}
+        <p role="status" className="font-display text-2xl font-black uppercase leading-tight text-mat-night">
           En {SEASON} cumple {ageInSeason(year)} años{year === OLDEST ? " o más" : ""}
         </p>
         {year > youngestAllowed ? (

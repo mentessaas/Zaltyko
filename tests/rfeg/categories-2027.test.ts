@@ -52,6 +52,10 @@ const TABLES: Record<DisciplineId, Record<string, Record<string, string>>> = {
       Sénior: "2011 y anteriores", "1ª Categoría": "2012 y anteriores", "Júnior Honor": "2012 a 2013",
       Honor: "2011 y anteriores", Máster: "2003 y anteriores",
     },
+    "Campeonato de España de Equipos": {
+      Benjamín: "2018 a 2019", Alevín: "2016 a 2018", Infantil: "2014 a 2016", Júnior: "2012 a 2014",
+      Sénior: "2012 y anteriores", "1ª Categoría": "2013 y anteriores",
+    },
     "Campeonato de España de Conjuntos": {
       Benjamín: "2018 a 2019", Alevín: "2016 a 2018", Infantil: "2014 a 2016", Júnior: "2012 a 2014",
       Sénior: "2012 y anteriores", "1ª Categoría": "2013 y anteriores",
@@ -73,6 +77,10 @@ const TABLES: Record<DisciplineId, Record<string, Record<string, string>>> = {
     "Campeonato de España Individual Masculino": {
       Benjamín: "2018 a 2019", Alevín: "2016 a 2017", Infantil: "2014 a 2015", Júnior: "2012 a 2013",
       Sénior: "2011 y anteriores", "1ª Categoría": "2012 y anteriores", Máster: "2003 y anteriores",
+    },
+    "Campeonato de España de Conjuntos": {
+      Benjamín: "2018 a 2019", Alevín: "2016 a 2018", Infantil: "2014 a 2016", Júnior: "2012 a 2014",
+      Sénior: "2012 y anteriores", "1ª Categoría": "2013 y anteriores",
     },
   },
 };
@@ -110,6 +118,7 @@ describe("RFEG 2027 categories by year of birth", () => {
       "Copa Base Individual": [],
       "Conjuntos de base (Campeonato Nacional y Copa)": ["Prebenjamín"],
       "Campeonato de España Individual": [],
+      "Campeonato de España de Equipos": [],
       "Campeonato de España de Conjuntos": [],
     });
   });

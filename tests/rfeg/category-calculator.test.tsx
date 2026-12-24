@@ -7,7 +7,7 @@ import { CategoryCalculator } from "@/app/recursos/categorias-2027/CategoryCalcu
 const choose = (discipline: string, year: string) => {
   fireEvent.change(screen.getByLabelText("Modalidad"), { target: { value: discipline } });
   fireEvent.change(screen.getByLabelText("Año de nacimiento"), { target: { value: year } });
-  return screen.getByRole("status").textContent ?? "";
+  return screen.getByTestId("answer").textContent ?? "";
 };
 
 describe("category calculator", () => {
@@ -30,6 +30,6 @@ describe("category calculator", () => {
     render(<CategoryCalculator />);
     expect(choose("gam", "2021")).toContain("Todavía no puede ir");
     expect(choose("gam", "2003")).toContain("cumple 24 años o más");
-    expect(screen.getByRole("status").textContent).toContain("No hay categoría para su año.");
+    expect(screen.getByTestId("answer").textContent).toContain("No hay categoría para su año.");
   });
 });

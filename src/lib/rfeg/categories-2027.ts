@@ -88,6 +88,16 @@ const NATIONAL_INDIVIDUAL: readonly AgeCategory[] = [
   { name: "Sénior", oldest: null, youngest: 2011, apparatus: "aro, mazas y cinta" },
 ];
 
+/** Unified up to Infantil; from Júnior on there is a female and a mixed one with the same ages. */
+const NATIONAL_GROUPS: readonly AgeCategory[] = [
+  { name: "Benjamín", oldest: 2018, youngest: 2019, apparatus: "manos libres" },
+  { name: "Alevín", oldest: 2016, youngest: 2018, apparatus: "manos libres y 5 pelotas" },
+  { name: "Infantil", oldest: 2014, youngest: 2016, apparatus: "5 cuerdas" },
+  { name: "Júnior", oldest: 2012, youngest: 2014, apparatus: "5 aros" },
+  { name: "Sénior", oldest: null, youngest: 2012, apparatus: "3 aros y 2 cintas" },
+  { name: "1ª Categoría", oldest: null, youngest: 2013, apparatus: "5 pelotas", ...BY_LIST },
+];
+
 export const DISCIPLINES: readonly Discipline[] = [
   {
     id: "gaf",
@@ -188,17 +198,18 @@ export const DISCIPLINES: readonly Discipline[] = [
         ],
       },
       {
-        name: "Campeonato de España de Conjuntos",
-        page: "18 a 20",
+        name: "Campeonato de España de Equipos",
+        page: "15 y 16",
         categories: [
-          { name: "Benjamín", oldest: 2018, youngest: 2019, apparatus: "manos libres" },
-          { name: "Alevín", oldest: 2016, youngest: 2018, apparatus: "manos libres y 5 pelotas" },
-          { name: "Infantil", oldest: 2014, youngest: 2016, apparatus: "5 cuerdas" },
-          { name: "Júnior", oldest: 2012, youngest: 2014, apparatus: "5 aros" },
-          { name: "Sénior", oldest: null, youngest: 2012, apparatus: "3 aros y 2 cintas" },
-          { name: "1ª Categoría", oldest: null, youngest: 2013, apparatus: "5 pelotas", ...BY_LIST },
+          { name: "Benjamín", oldest: 2018, youngest: 2019, apparatus: "manos libres y cuerda" },
+          { name: "Alevín", oldest: 2016, youngest: 2018, apparatus: "manos libres, pelota y mazas" },
+          { name: "Infantil", oldest: 2014, youngest: 2016, apparatus: "cuerda, aro y pelota" },
+          { name: "Júnior", oldest: 2012, youngest: 2014, apparatus: "pelota, mazas y cinta" },
+          { name: "Sénior", oldest: null, youngest: 2012, apparatus: "aro, mazas y cinta" },
+          { name: "1ª Categoría", oldest: null, youngest: 2013, apparatus: "aro, pelota, mazas y cinta", ...BY_LIST },
         ],
       },
+      { name: "Campeonato de España de Conjuntos", page: "18 a 20", categories: NATIONAL_GROUPS },
     ],
   },
   {
@@ -230,6 +241,7 @@ export const DISCIPLINES: readonly Discipline[] = [
           { name: "Máster", oldest: null, youngest: 2003, apparatus: "aro y mazas" },
         ],
       },
+      { name: "Campeonato de España de Conjuntos", page: "18 a 20", categories: NATIONAL_GROUPS },
     ],
   },
 ];

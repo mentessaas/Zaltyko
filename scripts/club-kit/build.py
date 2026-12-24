@@ -477,7 +477,7 @@ class Page:
 def image_consent():
     page = Page("Permiso para fotos y vídeos")
     page.write("[[Antes de usarla: rellena lo amarillo, borra los usos que tu club no haga y esta línea. Es un modelo general: enséñaselo a tu asesoría.]]")
-    page.write("Club: [[nombre completo]]. NIF: [[NIF]]. Correo: [[correo del club]].")
+    page.write("Club: [[nombre completo]]. NIF: [[NIF]]. Correo: [[correo del club]]. [[Delegado de protección de datos: su correo. Si tu club no tiene, borra esta frase.]]")
     page.write("Gimnasta: ______________________________   Fecha de nacimiento: ___ / ___ / _____")
     page.doc.add_heading("Para qué nos das permiso", 1)
     page.write("Marca sí o no en cada línea. Puedes decir que no a todas: la gimnasta entrena y compite exactamente igual.")
@@ -498,13 +498,15 @@ def image_consent():
         "Quién las guarda: el club, con los datos de arriba. Solo las usa para lo que hayas marcado con un sí.",
         "Por qué puede hacerlo: porque nos das este permiso. No hay otro motivo.",
         "Hasta cuándo: hasta que lo retires o, como tarde, hasta el [[fecha, por ejemplo el final de la temporada]].",
-        "Quién más las ve: si marcas las redes sociales, también la empresa de cada red, que puede guardarlas fuera de la Unión Europea.",
-        "Cómo retirarlo: escribe a [[correo del club]]. No tienes que dar ningún motivo y dejaremos de usarlas y las quitaremos de donde podamos hacerlo.",
-        "Tus derechos: puedes pedir ver, corregir o borrar los datos, limitar su uso o llevártelos en ese mismo correo. Si crees que no lo hemos hecho bien, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).",
+        "Quién más las ve, según lo que marques: en el grupo, las demás familias; en la web, las redes y los carteles, cualquier persona; en la prensa, el medio que las reciba. También las empresas que usamos para guardarlas o enviarlas: [[nombres]].",
+        "Fuera de la Unión Europea: [[qué empresa las guarda fuera y con qué garantía, o borra esta línea]].",
+        "Cómo retirarlo: escribe a [[correo del club]] cuando quieras, sin dar motivos. Dejaremos de usarlas y las quitaremos de donde podamos. Lo publicado antes de que lo retires sigue siendo legal.",
+        "Tus derechos: puedes pedir ver, corregir o borrar los datos, limitar su uso, oponerte a él o llevártelos en ese mismo correo. Si crees que no lo hemos hecho bien, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).",
     ):
         page.write(line, "List Bullet")
     page.doc.add_heading("Firma", 1)
     page.write("Si tiene menos de 14 años, firma su madre, su padre o quien tenga la tutela. Si tiene 14 o más, firma ella.")
+    page.write("[[Si la gimnasta no tiene madurez suficiente, la familia debe avisar a la Fiscalía antes de que uses su imagen. Consúltalo con tu asesoría y borra esta línea.]]")
     page.write("Fecha: ____ / ____ / ______")
     page.write("Gimnasta (14 años o más): ______________________________   Firma: __________________")
     page.write("Madre, padre o tutor/a: ________________________________   Firma: __________________")
@@ -513,6 +515,7 @@ def image_consent():
 
 SEASON = [
     ("Enero y febrero: licencias y objetivos", [
+        "Si el club va a una liga, mirar sus plazos: son anteriores a todos los demás.",
         "Renovar las licencias de quien compite. La nacional caducó el 31 de diciembre.",
         "Mirar la categoría 2027 de cada gimnasta: zaltyko.com/recursos/categorias-2027",
         "Escribir la competición principal de cada grupo.",
@@ -578,7 +581,7 @@ def season():
     page.doc.add_heading("Fechas de la RFEG para 2027", 1)
     page.write(
         "Del calendario nacional provisional, leído el 24 de diciembre de 2026. Compruébalas en rfegimnasia.es. "
-        "Tu federación autonómica pedirá los datos antes."
+        "Son las más habituales, no todas. Tu federación autonómica pedirá los datos antes."
     )
     page.table(["Competición", "Licencia, como tarde", "Inscripción", "Se compite"], RFEG_DATES, [7, 3.3, 3.2, 3.5])
     page.save("checklist-temporada-2027.docx")
