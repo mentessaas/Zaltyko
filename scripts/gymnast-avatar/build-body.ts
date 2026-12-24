@@ -1,0 +1,182 @@
+/**
+ * Makes the body of "Mi gimnasta": soft and childlike, the same one for every girl. Round shapes along the
+ * bones of public/gimnasta/gimnasta.glb, melted together, so that our own movements fit her without a change.
+ * The head is not here: it is built in the browser (src/lib/gymnast-avatar/head.ts).
+ *
+ *   npx tsx scripts/gymnast-avatar/build-body.ts   writes public/gimnasta/cuerpo.bin
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { Matrix4, Quaternion, Vector3 } from "three";
+
+const OUT = join(process.cwd(), "public/gimnasta");
+const glb = readFileSync(join(OUT, "gimnasta.glb"));
+const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as {
+  nodes: Array<{ name: string; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>;
+  scenes: Array<{ nodes: number[] }>;
+};
+const joints = new Map<string, Vector3>();
+(function walk(ids: number[], parent: Matrix4) {
+  for (const id of ids) {
+    const { name, children = [], translation = [0, 0, 0], rotation = [0, 0, 0, 1], scale = [1, 1, 1] } = json.nodes[id]!;
+    const local = new Matrix4().compose(
+      new Vector3(...translation),
+      new Quaternion(...(rotation as [number, number, number, number])),
+      new Vector3(...scale)
+    );
+    const world = new Matrix4().multiplyMatrices(parent, local);
+    joints.set(name, new Vector3().setFromMatrixPosition(world));
+    walk(children, world);
+  }
+})(json.scenes[0]!.nodes, new Matrix4());
+const at = (name: string) => joints.get(name)!.clone();
+const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+/** A round cone from `a` to `b` that follows `bone`; `flat` presses it from front to back. */
+interface Shape { bone: string; a: Vector3; b: Vector3; ra: number; rb: number; flat: number }
+const shapes: Shape[] = [];
+const put = (bone: string, a: Vector3, b: Vector3, ra: number, rb = ra, flat = 1) => shapes.push({ bone, a, b, ra, rb, flat });
+
+put("pelvis", v(-0.045, 0.795, 0.004), v(0.045, 0.795, 0.004), 0.094, 0.094, 0.86);
+put("spine_01", v(0, 0.83, 0.006), v(0, 0.89, 0.008), 0.106, 0.1, 0.84);
+put("spine_02", v(0, 0.9, 0.012), v(0, 0.99, 0.012), 0.1, 0.1, 0.84);
+put("spine_03", v(0, 1.0, 0.012), v(0, 1.13, 0.01), 0.1, 0.099, 0.8);
+put("spine_03", v(-0.075, 1.165, 0.008), v(0.075, 1.165, 0.008), 0.062, 0.062, 0.9);
+put("neck_01", v(0, 1.19, 0.002), v(0, 1.3, 0.008), 0.054, 0.05);
+put("head", v(0, 1.31, 0.01), v(0, 1.4, 0.02), 0.045, 0.05);
+for (const side of ["l", "r"]) {
+  const x = side === "l" ? 1 : -1;
+  const [shoulder, elbow, wrist] = [at(`upperarm_${side}`), at(`lowerarm_${side}`), at(`hand_${side}`)];
+  put(`clavicle_${side}`, v(0.06 * x, 1.175, 0.012), shoulder.clone().add(v(-0.012 * x, -0.008, 0)), 0.052, 0.047);
+  put(`upperarm_${side}`, shoulder, elbow, 0.046, 0.037);
+  put(`lowerarm_${side}`, elbow, elbow.clone().lerp(wrist, 0.35), 0.037, 0.039);
+  put(`lowerarm_${side}`, elbow.clone().lerp(wrist, 0.35), wrist, 0.039, 0.027);
+  // A soft hand: the palm, the fingers together and the thumb.
+  for (const finger of ["index", "middle", "ring", "pinky"]) {
+    const [root, tip] = [at(`${finger}_01_${side}`), at(`${finger}_03_${side}`)];
+    put(`hand_${side}`, wrist.clone().lerp(root, 0.15), root, 0.021, 0.018);
+    put(`hand_${side}`, root, tip, 0.0165, 0.0135);
+  }
+  put(`thumb_01_${side}`, wrist.clone().lerp(at(`thumb_01_${side}`), 0.5), at(`thumb_02_${side}`), 0.017, 0.015);
+  put(`thumb_02_${side}`, at(`thumb_02_${side}`), at(`thumb_03_${side}`), 0.015, 0.0125);
+
+  const [hip, knee, ankle, ball] = [at(`thigh_${side}`), at(`calf_${side}`), at(`foot_${side}`), at(`ball_${side}`)];
+  put(`thigh_${side}`, hip.clone().add(v(-0.008 * x, 0, -0.004)), knee, 0.087, 0.054);
+  put(`calf_${side}`, knee, knee.clone().lerp(ankle, 0.3).add(v(0, 0, -0.006)), 0.054, 0.053);
+  put(`calf_${side}`, knee.clone().lerp(ankle, 0.3).add(v(0, 0, -0.006)), ankle, 0.053, 0.038);
+  put(`foot_${side}`, ankle.clone().add(v(0, -0.028, -0.018)), ball.clone().add(v(0, 0.02, -0.01)), 0.036, 0.033);
+  put(`foot_${side}`, ankle, ankle.clone().add(v(0, -0.02, 0.03)), 0.034, 0.034);
+  put(`ball_${side}`, ball.clone().add(v(0, 0.017, 0)), ball.clone().add(v(0.002 * x, 0.012, 0.038)), 0.031, 0.025);
+}
+
+const d = new Vector3();
+function distance({ a, b, ra, rb, flat }: Shape, x: number, y: number, z: number): number {
+  const middle = (a.z + b.z) / 2;
+  const deep = middle + (z - middle) / flat;
+  d.subVectors(b, a);
+  const t = Math.min(Math.max(((x - a.x) * d.x + (y - a.y) * d.y + (deep - a.z) * d.z) / Math.max(d.lengthSq(), 1e-9), 0), 1);
+  return (Math.hypot(x - a.x - d.x * t, y - a.y - d.y * t, deep - a.z - d.z * t) - (ra + (rb - ra) * t)) * (flat < 1 ? 0.9 : 1);
+}
+/** Inside a limb the shapes only touch: melting them would leave a bump in every joint. Between limbs they melt. */
+const limbOf = ({ bone }: Shape) => (/^(clavicle|spine|pelvis|neck|head)/.test(bone) ? "trunk" : bone.replace(/^(upperarm|lowerarm|hand|thumb_0\d)/, "arm").replace(/^(thigh|calf|foot|ball)/, "leg"));
+const limbs = [...new Set(shapes.map(limbOf))].map((limb) => shapes.filter((shape) => limbOf(shape) === limb));
+const melted = (values: number[], much: number) => -much * Math.log(Math.max(values.reduce((sum, value) => sum + Math.exp(-value / much), 0), 1e-30));
+const body = (x: number, y: number, z: number) =>
+  melted(limbs.map((limb, i) => melted(limb.map((shape) => distance(shape, x, y, z)), i === 0 ? 0.014 : 0.0035)), 0.016);
+
+/* The surface, by naive surface nets: one point for each cube it goes through. */
+const STEP = 0.0145;
+const low = v(-0.56, -0.03, -0.14);
+const size = [Math.ceil(1.12 / STEP), Math.ceil(1.48 / STEP), Math.ceil(0.46 / STEP)] as const;
+const [nx, ny, nz] = size.map((n) => n + 1) as [number, number, number];
+const field = new Float32Array(nx * ny * nz);
+const cell = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+for (let k = 0; k < nz; k += 1)
+  for (let j = 0; j < ny; j += 1)
+    for (let i = 0; i < nx; i += 1) field[cell(i, j, k)] = body(low.x + i * STEP, low.y + j * STEP, low.z + k * STEP);
+
+const points: number[] = [];
+const pointOf = new Int32Array(field.length).fill(-1);
+const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => [n & 1, (n >> 1) & 1, n >> 2] as const);
+const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]] as const;
+for (let k = 0; k < size[2]; k += 1)
+  for (let j = 0; j < size[1]; j += 1)
+    for (let i = 0; i < size[0]; i += 1) {
+      const values = corners.map(([a, b, c]) => field[cell(i + a, j + b, k + c)]!);
+      const inside = values.filter((value) => value < 0).length;
+      if (inside === 0 || inside === 8) continue;
+      const sum = [0, 0, 0];
+      let count = 0;
+      for (const [p, q] of edges) {
+        const [one, two] = [values[p]!, values[q]!];
+        if (one < 0 === two < 0) continue;
+        const t = one / (one - two);
+        for (let axis = 0; axis < 3; axis += 1) sum[axis]! += corners[p]![axis]! + t * (corners[q]![axis]! - corners[p]![axis]!);
+        count += 1;
+      }
+      pointOf[cell(i, j, k)] = points.length / 3;
+      points.push(low.x + (i + sum[0]! / count) * STEP, low.y + (j + sum[1]! / count) * STEP, low.z + (k + sum[2]! / count) * STEP);
+    }
+const triangles: number[] = [];
+const strides = [1, nx, nx * ny];
+for (let k = 1; k < size[2]; k += 1)
+  for (let j = 1; j < size[1]; j += 1)
+    for (let i = 1; i < size[0]; i += 1) {
+      const here = cell(i, j, k);
+      for (let axis = 0; axis < 3; axis += 1) {
+        const next = here + strides[axis]!;
+        if (field[here]! < 0 === field[next]! < 0) continue;
+        const [u, w] = [strides[(axis + 1) % 3]!, strides[(axis + 2) % 3]!];
+        const quad = [here, here - u, here - u - w, here - w].map((n) => pointOf[n]!);
+        if (quad.some((n) => n < 0)) continue;
+        const [a, b, c, e] = quad as [number, number, number, number];
+        triangles.push(...(field[here]! < 0 ? [a, c, b, a, e, c] : [a, b, c, a, c, e]));
+      }
+    }
+
+/* On the surface exactly, with its true normal, and who moves each point. */
+const slope = (x: number, y: number, z: number) => {
+  const e = 0.002;
+  return v(body(x + e, y, z) - body(x - e, y, z), body(x, y + e, z) - body(x, y - e, z), body(x, y, z + e) - body(x, y, z - e)).normalize();
+};
+const count = points.length / 3;
+const names = [...new Set(shapes.map(({ bone }) => bone))];
+const positions = new Int16Array(count * 3);
+const normals = new Int8Array(count * 4);
+const bones = new Uint8Array(count * 4);
+const weights = new Uint8Array(count * 4);
+for (let n = 0; n < count; n += 1) {
+  let [x, y, z] = points.slice(3 * n, 3 * n + 3) as [number, number, number];
+  let normal = slope(x, y, z);
+  for (let step = 0; step < 3; step += 1) {
+    const off = body(x, y, z);
+    [x, y, z] = [x - normal.x * off, y - normal.y * off, z - normal.z * off];
+    normal = slope(x, y, z);
+  }
+  positions.set([x, y, z].map((value) => Math.round(value * 20000)), 3 * n);
+  normals.set([normal.x, normal.y, normal.z, 0].map((value) => Math.round(value * 127)), 4 * n);
+  const pull = new Map<string, number>();
+  for (const shape of shapes) {
+    const force = Math.exp(-Math.max(distance(shape, x, y, z), -0.01) / 0.0125);
+    pull.set(shape.bone, Math.max(pull.get(shape.bone) ?? 0, force));
+  }
+  const best = [...pull].sort((one, two) => two[1] - one[1]).slice(0, 4);
+  const all = best.reduce((sum, [, force]) => sum + force, 0);
+  const shares = best.map(([, force]) => Math.round((255 * force) / all));
+  shares[0]! += 255 - shares.reduce((sum, share) => sum + share, 0);
+  best.forEach(([bone], i) => {
+    bones[4 * n + i] = names.indexOf(bone);
+    weights[4 * n + i] = shares[i]!;
+  });
+}
+
+/* cuerpo.bin: the length of the header, the header in JSON, and the arrays one after another. */
+const index = new Uint16Array(triangles);
+const header = Buffer.from(JSON.stringify({ count, index: index.length, scale: 1 / 20000, bones: names }).padEnd(1024));
+const parts = [positions, normals, bones, weights, index].map((array) => {
+  const bytes = Buffer.from(array.buffer);
+  return Buffer.concat([bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4)]);
+});
+writeFileSync(join(OUT, "cuerpo.bin"), Buffer.concat([header, ...parts]));
+console.log(`${count} points, ${index.length / 3} triangles, ${Math.round((1024 + parts.reduce((sum, part) => sum + part.length, 0)) / 1024)} KB, ${names.length} bones`);
