@@ -55,6 +55,27 @@ export default async function SuperAdminUsagePage() {
     }),
   ]);
 
+  const gymnastTotals = gymnasts ? (
+    <section aria-labelledby="usage-gymnasts" className={card}>
+      <h2 id="usage-gymnasts" className="font-display text-xl font-semibold text-white">
+        Crea tu gimnasta
+      </h2>
+      <p className="mt-3 text-sm leading-6 text-white/65">
+        Últimos 30 días en la página pública. Son totales por día: no se sabe quién la hizo ni cómo es.
+      </p>
+      <dl className="mt-4 grid grid-cols-3 gap-4">
+        {(["empezada", "terminada", "guardada"] as const).map((step) => (
+          <div key={step}>
+            <dt className="text-xs uppercase tracking-[0.16em] text-white/50">{GYMNAST_STEPS[step]}</dt>
+            <dd className="mt-2 font-display text-3xl font-semibold text-white">
+              {gymnasts.reduce((sum, day) => sum + day[step], 0)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  ) : null;
+
   if (!overview.available) {
     return (
       <div className="space-y-6">
@@ -69,6 +90,7 @@ export default async function SuperAdminUsagePage() {
               : "Falta la tabla de eventos de uso. Es un candidato pendiente de tu autorización: docs/deployment/candidates/20261114130000_habitual_use_candidate.sql."}
           </p>
         </div>
+        {gymnastTotals}
       </div>
     );
   }
@@ -120,26 +142,7 @@ export default async function SuperAdminUsagePage() {
         </section>
       ) : null}
 
-      {gymnasts ? (
-        <section aria-labelledby="usage-gymnasts" className={card}>
-          <h2 id="usage-gymnasts" className="font-display text-xl font-semibold text-white">
-            Crea tu gimnasta
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-white/65">
-            Últimos 30 días en la página pública. Son totales por día: no se sabe quién la hizo ni cómo es.
-          </p>
-          <dl className="mt-4 grid grid-cols-3 gap-4">
-            {(["empezada", "terminada", "guardada"] as const).map((step) => (
-              <div key={step}>
-                <dt className="text-xs uppercase tracking-[0.16em] text-white/50">{GYMNAST_STEPS[step]}</dt>
-                <dd className="mt-2 font-display text-3xl font-semibold text-white">
-                  {gymnasts.reduce((sum, day) => sum + day[step], 0)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ) : null}
+      {gymnastTotals}
 
       <section aria-labelledby="usage-journeys" className={card}>
         <h2 id="usage-journeys" className="font-display text-xl font-semibold text-white">

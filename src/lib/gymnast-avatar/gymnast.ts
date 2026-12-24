@@ -149,7 +149,10 @@ export interface GymnastAvatar {
   readonly busy: boolean;
   /** 0 the whole of her, 1 only her face. */
   closeUp(amount: number): void;
-  turn(by: number): void;
+  /** Softly when a button asks for it; at once when a finger drags her. */
+  turn(by: number, softly?: boolean): void;
+  /** Stands without breathing or blinking until she is let go. Elements still work. */
+  rest(on: boolean): void;
   /** Moves everything on and draws. */
   draw(seconds: number): void;
   /** A still picture of her, with nothing behind. */
@@ -246,6 +249,8 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   /** 1 when an element needs the whole gym. */
   let room = 0;
   let dragged = 0;
+  let toTurn = 0;
+  let resting = calm;
   let yaw = 0;
   let blinkAt = 2.2;
   let moving: { name: Move; at: number } | null = null;
@@ -294,7 +299,7 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
     goalRoot.copy(restPelvis);
     goalRoot.z += lift;
     along = 0;
-    if (still || (calm && held === 0)) return;
+    if (still || (resting && held === 0)) return;
     const breath = Math.sin(clock * 2.1);
     const sway = (part: string, x: number, y: number, z: number) =>
       goals.get(part)!.multiply(new Quaternion().setFromAxisAngle(turnOf.set(x, y, z).normalize(), Math.hypot(x, y, z)));
@@ -421,7 +426,15 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
       held = 0;
     },
     closeUp: (amount) => void (zoomTo = amount),
-    turn: (by) => void (dragged += by),
+    turn(by, softly = false) {
+      if (softly && !calm) toTurn += by;
+      else dragged += by;
+    },
+    rest(on) {
+      if (calm || on === resting) return;
+      startBlend(0.4);
+      resting = on;
+    },
     draw(seconds) {
       const { clientWidth: width, clientHeight: height } = canvas;
       if (!width || !height) return;
@@ -443,9 +456,12 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
         setPose(held > 0 ? "celebra" : wanted);
       }
       zoom += (zoomTo - zoom) * Math.min(1, step * 7);
+      const turned = toTurn * Math.min(1, step * 8);
+      dragged += turned;
+      toTurn -= turned;
       room += ((moving ? 1 : 0) - room) * Math.min(1, step * 6);
       if (clock > blinkAt) blinkAt = clock + 2.4 + 2.6 * Math.abs(Math.sin(clock * 12.9));
-      face.blink(!calm && blinkAt - clock < 0.13 ? 0 : 1);
+      face.blink(!resting && blinkAt - clock < 0.13 ? 0 : 1);
       face.cheer(held > 0 || wanted === "celebra" || Boolean(moving));
       place(step);
       fit(width, height, Math.min(window.devicePixelRatio, 2));

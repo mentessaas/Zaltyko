@@ -13,6 +13,10 @@ A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and sh
 
 `POST /api/public/gimnasta` takes one of three words (`empezada`, `terminada`, `guardada`) and adds one to the total of that day in Redis, for 400 days. No cookies, no identifiers. The IP is only used by the rate limiter, as in every public form. The totals of the last 30 days are in `/super-admin/uso`.
 
+They are told once each time the page is opened, so a girl who comes back counts again. Remembering her would mean keeping something on the phone only to count. The limit is 90 an hour for each address, for a whole group on the wifi of their club: somebody could inflate the totals, so read them as a hint and not as an audience figure.
+
+The error log (Sentry) does not learn it either: the browser SDK could send the label of the slowest button pressed, such as a skin tone. That timing is off, and `beforeSendSpan` in `src/lib/monitoring/sentry-privacy.ts` empties any loose span.
+
 **Gate for the next step** (the family's screen): of 100 started, 50 finished and 15 saved or shared.
 
 ## Pieces
@@ -27,6 +31,10 @@ A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and sh
 
 The movements are the ones of the home (`public/gimnasta/movimientos.json`). With less movement asked for, she stands still and only moves when an element is pressed. Without WebGL the page says so.
 
+## Without a mouse or a finger
+
+She can be turned, stopped and seen from near with buttons, and an element keeps the focus while she does it. On a phone she stays on top while the choices scroll, and makes room for the menu of the site when it comes back.
+
 ## Not checked yet
 
-A real phone with little memory. On a Mac with the processor slowed down six times she keeps 60 frames a second.
+A real phone with little memory, Safari, a real screen reader and the share sheet of a phone. On a Mac with the processor slowed down six times she keeps 60 frames a second.

@@ -35,7 +35,8 @@ if (!teamInvitationDocument && !familyInvitationDocument) Sentry.init({
   replaysOnErrorSampleRate: 0,
   replaysSessionSampleRate: 0,
   // No replay integration or replay envelopes in the launch candidate.
-  integrations: [],
+  // The timing of each press is off: it names the button, and some name a girl.
+  integrations: [Sentry.browserTracingIntegration({ enableInp: false })],
 
   ignoreErrors: [
     "top.GLOBALS",

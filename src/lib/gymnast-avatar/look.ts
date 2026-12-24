@@ -26,7 +26,7 @@ export const HAIR_COLORS = [
 
 /** Numbered from lighter to darker: a tone, never the name of a people. */
 export const SKIN_TONES = ["#ffdcc2", "#f7c5a0", "#e9ab7e", "#d29061", "#b67449", "#955936", "#754228", "#57301f"].map(
-  (value, index) => ({ id: `t${index + 1}`, name: `Tono ${index + 1}`, value })
+  (value, index) => ({ id: `t${index + 1}`, name: `Tono ${index + 1}${index === 0 ? ", el más claro" : index === 7 ? ", el más oscuro" : ""}`, value })
 );
 
 export const GLASSES = [

@@ -23,8 +23,10 @@ async function load(): Promise<AvatarFiles> {
 
 /** Her on a page. Everything about her stays in the browser. */
 export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLook, leotard: Leotard) {
-  const [state, setState] = useState<"coming" | "here" | "cannot">("coming");
+  const [state, setState] = useState<"coming" | "here" | "cannot" | "lost">("coming");
   const [busy, setBusy] = useState(false);
+  /** Whoever asks for less movement gets her still: there is nothing to stop. */
+  const [calm, setCalm] = useState(false);
   const gymnast = useRef<GymnastAvatar | null>(null);
   const wearing = useRef({ look, leotard });
   const queue = useRef<Array<() => void>>([]);
@@ -36,15 +38,18 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
     let raf = 0;
     let last = 0;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setCalm(calm);
+    let arrived = false;
     void Promise.all([import("@/lib/gymnast-avatar/gymnast"), load()])
       .then(([{ createAvatar }, files]) => {
+        arrived = true;
         if (gone || !place.current) return;
         const her = createAvatar(files, { calm });
         gymnast.current = her;
         her.wear(wearing.current.look, clothOf(wearing.current.leotard));
         place.current.append(her.canvas);
         her.canvas.setAttribute("role", "img");
-        her.canvas.setAttribute("aria-label", "Tu gimnasta en 3D. Arrástrala para girarla.");
+        her.canvas.setAttribute("aria-label", "Tu gimnasta en 3D");
         her.canvas.addEventListener("pointerdown", (event) => her.canvas.setPointerCapture(event.pointerId));
         her.canvas.addEventListener("pointermove", (event) => {
           if (her.canvas.hasPointerCapture(event.pointerId)) her.turn(event.movementX * 0.011);
@@ -63,7 +68,7 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
         raf = requestAnimationFrame(frame);
         setState("here");
       })
-      .catch(() => !gone && setState("cannot"));
+      .catch(() => !gone && setState(arrived ? "cannot" : "lost"));
     return () => {
       gone = true;
       cancelAnimationFrame(raf);
@@ -95,5 +100,5 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
   }, []);
   const forgetPictures = useCallback(() => void (queue.current = []), []);
 
-  return { state, busy, gymnast, picture, forgetPictures };
+  return { state, busy, calm, gymnast, picture, forgetPictures };
 }

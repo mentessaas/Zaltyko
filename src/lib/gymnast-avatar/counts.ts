@@ -16,7 +16,8 @@ const keyOf = (day: string, step: Step) => `gimnasta:${day}:${step}`;
 export async function countStep(step: Step, now = new Date()): Promise<void> {
   if (!isKvConfigured()) return;
   const key = keyOf(dayFormat.format(now), step);
-  if ((await kv.incr(key)) === 1) await kv.expire(key, KEPT_SECONDS);
+  // Both at once, so that no total is left without its end.
+  await kv.multi().incr(key).expire(key, KEPT_SECONDS).exec();
 }
 
 /** The last days, today first. Null when there is nowhere to count. */

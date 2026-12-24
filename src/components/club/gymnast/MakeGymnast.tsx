@@ -22,18 +22,24 @@ import { Cloth, groupVars } from "../Leotard";
 import { webWidth } from "../web/WebFrame";
 import { type Picture, useGymnast } from "./useGymnast";
 
+const onStage = "min-h-11 rounded-full px-4 text-[15px]";
 const KEPT = "zaltyko:mi-gimnasta";
 const ADDRESS = "zaltyko.com/crea-tu-gimnasta";
 const MOVES: Array<[Move, string]> = [["mortal", "Mortal"], ["rueda", "Rueda"], ["pirueta", "Pirueta"]];
 const FIRST_LEOTARD: LeotardLook = { color: LEOTARD_COLORS[6], cut: LEOTARD_CUTS[1], shape: "leotard" };
 type Step = "empezada" | "terminada" | "guardada";
 
-/** Three words and nothing else leave the phone: how many begin, end and keep one. */
+/**
+ * Three words and nothing else leave the phone: how many begin, end and keep one.
+ * They are told once each time the page is opened. Remembering it for longer would
+ * mean keeping something on the phone only to count.
+ */
 const tell = (step: Step) =>
   void fetch("/api/public/gimnasta", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ step }),
+    credentials: "omit",
     keepalive: true,
   }).catch(() => undefined);
 
@@ -56,7 +62,8 @@ function readKept(): { look: GymnastLook; leotard: LeotardLook } | null {
 }
 
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
-const chosen = "aria-pressed:shadow-[0_0_0_3px_var(--club-ink)] [--club-focus-offset:5px]";
+const chosen =
+  "aria-pressed:shadow-[0_0_0_3px_var(--club-ink)] forced-colors:aria-pressed:outline forced-colors:aria-pressed:outline-[3px] [--club-focus-offset:5px]";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -82,7 +89,7 @@ function Dots({ options, value, onChoose }: {
           title={option.name}
           aria-pressed={option.id === value}
           onClick={() => onChoose(option.id)}
-          className={cn("aspect-square min-h-9 w-full rounded-full border-4 border-club-bg shadow-[0_0_0_1px_var(--club-line)]", chosen)}
+          className={cn("aspect-square min-h-9 w-full rounded-full border-4 border-club-bg shadow-[0_0_0_1px_var(--club-soft)] [forced-color-adjust:none]", chosen)}
           style={{ background: option.value }}
         />
       ))}
@@ -129,17 +136,18 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
   const [leotard, setLeotard] = useState(FIRST_LEOTARD);
   const [pictures, setPictures] = useState<Record<string, Record<string, string>>>({});
   const [near, setNear] = useState(false);
+  const [resting, setResting] = useState(false);
   const [card, setCard] = useState<{ file: File; source: string } | null>(null);
   const [said, setSaid] = useState("");
   const told = useRef(new Set<Step>());
-  const { state, busy, gymnast, picture, forgetPictures } = useGymnast(place, look, leotard);
+  const { state, busy, calm, gymnast, picture, forgetPictures } = useGymnast(place, look, leotard);
   const here = state === "here";
 
-  const once = (step: Step) => {
+  const once = useCallback((step: Step) => {
     if (told.current.has(step)) return;
     told.current.add(step);
     tell(step);
-  };
+  }, []);
 
   useEffect(() => {
     const kept = readKept();
@@ -153,17 +161,15 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
     setLook(now.look);
     setLeotard(now.leotard);
     setCard(null);
+    setSaid("");
     setNear(close);
-    if (!told.current.has("empezada")) {
-      told.current.add("empezada");
-      tell("empezada");
-    }
+    once("empezada");
     try {
       localStorage.setItem(KEPT, JSON.stringify({ look: now.look, color: now.leotard.color.id, cut: now.leotard.cut.id }));
     } catch {
       // A private window keeps nothing: she can go on.
     }
-  }, [look, leotard]);
+  }, [look, leotard, once]);
   const set = <K extends keyof GymnastLook>(what: K) => (id: string) => change({ look: { ...look, [what]: id } as GymnastLook }, true);
 
   useEffect(() => gymnast.current?.closeUp(near ? 0.9 : 0), [near, here, gymnast]);
@@ -190,11 +196,9 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
     picture(look, leotard, 1060, { pose: "celebra" }, (source) => {
       drawCard(source, leotard, ADDRESS)
         .then((blob) => {
-          setCard((had) => {
-            if (had) URL.revokeObjectURL(had.source);
-            return { file: new File([blob], "mi-gimnasta.png", { type: "image/png" }), source: URL.createObjectURL(blob) };
-          });
+          setCard({ file: new File([blob], "mi-gimnasta.png", { type: "image/png" }), source: URL.createObjectURL(blob) });
           setSaid("");
+          once("empezada");
           once("terminada");
         })
         .catch(() => setSaid("No hemos podido hacer la imagen. Inténtalo otra vez."));
@@ -204,6 +208,7 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
     if (!card) return;
     cardAt.current?.focus({ preventScroll: true });
     cardAt.current?.scrollIntoView({ block: "center" });
+    return () => URL.revokeObjectURL(card.source);
   }, [card]);
 
   const canShare = Boolean(card && typeof navigator !== "undefined" && navigator.canShare?.({ files: [card.file] }));
@@ -246,7 +251,13 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
       </section>
 
       <div className={cn(webWidth, "grid gap-7 pb-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-10 lg:pt-8")}>
-        <div className={cn("top-0 z-10 -mx-4 sm:-mx-7 lg:sticky lg:top-6 lg:mx-0", !card && "sticky")}>
+        {/* When the menu of the site comes back, she makes room for it. */}
+        <div
+          className={cn(
+            "top-0 z-10 -mx-4 transition-[top] duration-200 motion-reduce:transition-none sm:-mx-7 lg:sticky lg:top-6 lg:mx-0 [body:has(header.fixed)_&]:top-[72px] lg:[body:has(header.fixed)_&]:top-[84px]",
+            !card && "sticky"
+          )}
+        >
           <div className="club-sunny relative isolate h-[min(52svh,460px)] overflow-clip rounded-b-[28px] max-lg:[&>.club-cloth]:[mask-image:linear-gradient(transparent,#000_34%)] lg:h-[min(80svh,720px)] lg:rounded-[28px]">
             <Cloth look={leotard} />
             <div ref={place} className="absolute inset-x-0 bottom-[58px] top-2 cursor-grab active:cursor-grabbing" />
@@ -254,22 +265,45 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
               <p role="status" className="absolute inset-0 grid place-items-center px-8 text-center text-lg font-semibold">
                 {state === "coming"
                   ? "Preparando a tu gimnasta…"
-                  : "Este navegador no puede enseñar la gimnasta en 3D. Prueba con otro o desde otro móvil."}
+                  : state === "lost"
+                    ? "Tu gimnasta no ha llegado. Mira si tienes conexión y vuelve a cargar la página."
+                    : "Este navegador no puede enseñar la gimnasta en 3D. Prueba con otro o desde otro móvil."}
               </p>
             )}
             {here ? (
               <>
-                <ClubButton tone="onGroup" className="absolute right-3 top-3 min-h-11 rounded-full px-4 text-[15px]" onClick={() => setNear(!near)}>
-                  {near ? "Verla entera" : "Ver la cara"}
-                </ClubButton>
+                <div role="group" aria-label="Cómo verla" className="pointer-events-none absolute inset-x-2 bottom-[62px] flex items-end gap-1.5 *:pointer-events-auto lg:inset-x-3">
+                  <div className="mr-auto grid justify-items-start gap-1.5">
+                    {calm ? null : (
+                      <ClubButton
+                        tone="onGroup"
+                        className={onStage}
+                        onClick={() => {
+                          gymnast.current?.rest(!resting);
+                          setResting(!resting);
+                        }}
+                      >
+                        {resting ? "Seguir" : "Parar"}
+                      </ClubButton>
+                    )}
+                    <ClubButton tone="onGroup" className={onStage} onClick={() => gymnast.current?.turn(Math.PI / 4, true)}>
+                      Girarla
+                    </ClubButton>
+                  </div>
+                  <ClubButton tone="onGroup" className={onStage} onClick={() => setNear(!near)}>
+                    {near ? "Verla entera" : "Ver la cara"}
+                  </ClubButton>
+                </div>
                 <div role="group" aria-label="Que haga un elemento" className="absolute inset-x-2 bottom-2.5 flex justify-center gap-1.5">
                   {MOVES.map(([move, name]) => (
                     <ClubButton
                       key={move}
                       tone="onGroup"
-                      disabled={busy}
-                      className="min-h-11 rounded-full px-4 text-[15px]"
+                      // Not `disabled`: the focus would be lost while she moves.
+                      aria-disabled={busy}
+                      className={cn(onStage, "aria-disabled:opacity-55")}
                       onClick={() => {
+                        if (busy) return;
                         setNear(false);
                         gymnast.current?.play(move);
                       }}
@@ -283,7 +317,8 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
           </div>
         </div>
 
-        <div className="grid min-w-0 gap-7">
+        {/* On a phone she stays on top: what gets the focus stops below her. */}
+        <div className="grid min-w-0 gap-7 max-lg:[&_:is(button,a)]:scroll-mt-[calc(min(52svh,460px)+84px)]">
           <Part title="Peinado">
             <Tries options={HAIR_STYLES} value={look.hair} pictures={pictures.hair ?? {}} onChoose={set("hair")} className="grid-cols-4" />
           </Part>
@@ -348,7 +383,7 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
               </div>
             </div>
           ) : null}
-          <p role="status" className="empty:hidden">
+          <p role="status" className="empty:sr-only">
             {said}
           </p>
           <p className="text-[15px] text-club-soft">
