@@ -233,6 +233,17 @@ describe("her record", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("gymnast-vera"));
   });
 
+  it("shows the gymnast she made only while her family shows it to the club", async () => {
+    const avatar = { hair: "afro", hairColor: "negro", skin: "t7", glasses: "no", bow: "si" } as const;
+    answers = [[/athletes\/noa\/record/, () => record(NOA)], [/athletes\/vera\/record/, () => record(VERA, { avatar })]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByText("Entrena");
+    expect(screen.queryByRole("button", { name: /La gimnasta de/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Gimnasta siguiente" }));
+    expect(await screen.findByRole("button", { name: /La gimnasta de Vera Molina/ })).toBeTruthy();
+  });
+
   it("never charges her with the fee of her sister", async () => {
     const [mine] = fees.items;
     const sisters = { ...fees, items: [{ ...mine!, charges: mine!.charges.filter(({ athleteId }) => athleteId === "sol") }] };

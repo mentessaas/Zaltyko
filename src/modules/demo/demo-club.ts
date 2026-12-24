@@ -6,6 +6,8 @@
  * here reads a table: only types come from the modules that do.
  */
 import { type Leotard, resolveLeotards } from "@/lib/club-ui/design";
+import { FIRST_LOOK } from "@/lib/gymnast-avatar/look";
+import { isGymnastAvatarFlagOn } from "@/modules/gymnast-avatar/domain/gymnast-avatar";
 import {
   buildTemplateProgress,
   type AthleteSkillsView,
@@ -836,6 +838,10 @@ export function demoFamilyHome(athleteId: string, now = new Date()): FamilyHome 
     },
     groupName: group.name,
     look: lookOf(group.n),
+    // The big sister has made hers; the little one has not yet.
+    avatar: isGymnastAvatarFlagOn()
+      ? { look: gymnast.i === SISTERS.big ? { ...FIRST_LOOK, hair: "trenzas", glasses: "redondas" } : null, shownToClub: false }
+      : null,
     fees: demoFamilyFeeList(now),
     feeOwners: demoFeeOwners(now),
     notices: [

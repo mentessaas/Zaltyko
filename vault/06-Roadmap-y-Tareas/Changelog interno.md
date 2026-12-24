@@ -93,6 +93,13 @@ source:
 - `src/lib/supabase/middleware.ts` tenía `updateSession`, que nadie llamaba; lo sustituye `renewSession`. No decide permisos: cada página y API sigue comprobando quién es.
 - Las páginas públicas y quien no ha entrado no cambian. Sin SQL, variables ni cookies nuevas. Falta probarlo en un iPhone.
 
+## 2026-12-24 — La gimnasta de cada niña, en su perfil (rama `feat/gymnast-in-profile`, sin fusionar, apagada)
+
+- Decisión de Elvis en el chat: se guarda en la cuenta de la familia. Arriba en el perfil de la niña sale su gimnasta con el maillot de su grupo, y en `/familia/gimnastas/[id]/su-gimnasta` se crea, se cambia y se borra. El club solo la ve en su ficha si los padres lo activan.
+- Candidata `20261224120000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **No aplicada en ningún entorno.** Interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`, apagado.
+- `PUT` y `DELETE /api/v1/family/gymnasts/[athleteId]/avatar`: el permiso se comprueba en la misma sentencia que escribe. La exportación de una academia solo cuenta las filas.
+- Falta el abogado, el móvil real, los chicos, la app y las entrenadoras. Detalle en `docs/producto/mi-gimnasta.md`.
+
 ## 2026-12-24 — «Crea tu gimnasta», página pública (rama `feat/my-gymnast`, sin fusionar)
 
 - Primer paso de «Mi gimnasta»: en `/crea-tu-gimnasta` una niña elige peinado, color de pelo, piel, gafas, lazo y maillot, ve a su gimnasta hacer un mortal, una rueda o una pirueta y guarda o comparte la imagen. Sin cuenta. Solo con `ZALTYKO_NEW_UI_ENABLED`.
