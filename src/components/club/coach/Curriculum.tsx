@@ -88,7 +88,7 @@ export function Curriculum({
       >
         <header
           style={groupVars(look)}
-          className="relative isolate overflow-clip bg-group px-6 py-8 text-club-paper sm:px-10 sm:py-10"
+          className="relative isolate overflow-clip bg-group px-6 py-8 text-club-paper sm:px-10 sm:py-10 print:!py-7"
         >
           {/* A pixel short: on paper the cut showed under the edge. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10 print:bottom-px">
@@ -100,7 +100,7 @@ export function Curriculum({
           <p className="mt-3 text-xl leading-snug">{whatSheCoaches(account)}</p>
           {email && withEmail ? <p className="mt-1 break-words text-lg">{email}</p> : null}
         </header>
-        <div className="box-decoration-clone grid gap-9 px-6 py-8 sm:px-10 sm:py-10 print:block print:space-y-7 print:py-[12mm]">
+        <div className="box-decoration-clone grid gap-9 px-6 py-8 sm:px-10 sm:py-10 print:block print:space-y-6 print:!py-[11mm]">
           {parts.map(({ kind, items }) => (
             <section key={kind}>
               <h2 className="flex items-center gap-3 break-after-avoid text-[26px] font-bold">
@@ -111,7 +111,7 @@ export function Curriculum({
                 {items.map((entry) => (
                   <li
                     key={entry.id}
-                    className="grid break-inside-avoid gap-x-6 border-t border-club-line py-3 sm:grid-cols-[190px_minmax(0,1fr)] print:grid-cols-[170px_minmax(0,1fr)]"
+                    className="grid break-inside-avoid gap-x-6 border-t border-club-line py-3 print:py-2 sm:grid-cols-[190px_minmax(0,1fr)] print:grid-cols-[170px_minmax(0,1fr)]"
                   >
                     <p className="text-club-soft">{whenText(entry)}</p>
                     <div className="min-w-0">
@@ -144,7 +144,7 @@ export function Curriculum({
               </ul>
             </section>
           ))}
-          <p className="border-t border-club-line pt-4 text-[15px] text-club-soft">
+          <p className="break-before-avoid border-t border-club-line pt-4 text-[15px] text-club-soft">
             {entries.some(({ club }) => club)
               ? `El recuadro «Confirmado por el club», debajo de un trabajo, lo contestó en Zaltyko quien dirige ese club. Lo demás lo ha escrito ${account.displayName}.`
               : `Escrito por ${account.displayName} en Zaltyko.`}
