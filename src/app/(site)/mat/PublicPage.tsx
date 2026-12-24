@@ -231,8 +231,8 @@ export function PublicReadingColumn({ children }: { children: ReactNode }) {
   if (isNewUiEnabled()) {
     return (
       <div className={cn(webWidth, "pb-14 lg:pb-20")}>
-        <Sheet className="px-5 py-8 sm:p-10 lg:p-14">
-          <div className="max-w-[72ch]">{children}</div>
+        <Sheet className="px-5 py-8 sm:w-fit sm:p-10 lg:p-14">
+          <div className="max-w-[56ch]">{children}</div>
         </Sheet>
       </div>
     );
@@ -240,7 +240,7 @@ export function PublicReadingColumn({ children }: { children: ReactNode }) {
   return (
     <div className="bg-white">
       <div className={cn(publicContainerClass, "py-14 lg:py-20")}>
-        <div className="max-w-[68ch]">{children}</div>
+        <div className="max-w-[56ch]">{children}</div>
       </div>
     </div>
   );

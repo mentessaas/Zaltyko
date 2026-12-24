@@ -482,7 +482,7 @@ function Held({ month, groupFees, at, detail }: MonthFeesProps & { at: URLSearch
             key={key}
             className="flex min-h-[68px] flex-wrap items-center justify-between gap-x-4 border-t border-club-line py-2 first:border-0"
           >
-            <p className="min-w-0 max-w-[70ch] flex-1 basis-52">
+            <p className="min-w-0 max-w-[56ch] flex-1 basis-52">
               <b className="block break-words text-[17px] font-semibold leading-snug">{who}</b>
               <span className="block text-[15px] text-club-soft">{what}</span>
             </p>
@@ -507,7 +507,7 @@ function Names({ title, names }: { title: string; names: string[] }) {
         {title}
         <ClubIcon name="siguiente" className="shrink-0 transition-transform duration-150 group-open:rotate-180" />
       </summary>
-      <p className="max-w-[70ch] pb-4 text-club-soft">{joinNames(names)}</p>
+      <p className="max-w-[56ch] pb-4 text-club-soft">{joinNames(names)}</p>
     </details>
   );
 }

@@ -148,7 +148,7 @@ export function GuideScreen({
           ) : null}
         </aside>
         <Sheet className="px-5 py-8 sm:p-10 lg:p-14">
-          <article aria-labelledby="guide-title" className="max-w-[70ch]">
+          <article aria-labelledby="guide-title" className="max-w-[56ch]">
             <GuideText content={post.content} />
             <SourcesNote sources={post.sources} checkedOn={checkedOn} />
           </article>

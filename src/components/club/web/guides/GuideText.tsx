@@ -43,7 +43,12 @@ export const partId = (title: string) =>
 export const partsOf = (content: readonly string[]) =>
   parseBlocks(content).flatMap((block) => (block.type === "h2" ? [block.text] : []));
 
-/** The table wears the colour of the page. A wide one moves inside its own box, also with the keyboard. */
+/**
+ * The table wears the colour of the page. On a phone each row is a piece of its
+ * own, with the name of each column beside its value (`club-table`): a date that
+ * is out of sight is a date that somebody misses. The roles say it is still a
+ * table, which its display no longer does.
+ */
 export function DressedTable({
   label,
   head,
@@ -55,29 +60,30 @@ export function DressedTable({
 }) {
   return (
     <div role="region" aria-label={label} tabIndex={0} className="mt-5 overflow-x-auto rounded-[18px]">
-      <table className="min-w-full border-separate border-spacing-0 text-left text-base">
-        <thead>
-          <tr>
+      <table role="table" className="club-table min-w-full border-separate border-spacing-0 text-left text-base">
+        <thead role="rowgroup">
+          <tr role="row">
             {head.map((cell) => (
-              <th key={cell} scope="col" className="bg-group px-4 py-3 font-bold text-white">
+              <th key={cell} role="columnheader" scope="col" className="bg-group px-4 py-3 font-bold text-white">
                 {cell}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row) => (
             <tr
+              role="row"
               key={row.join("|")}
               className="odd:bg-[color-mix(in_srgb,var(--group-light)_26%,var(--club-bg))] even:bg-[color-mix(in_srgb,var(--group-light)_11%,var(--club-bg))]"
             >
               {row.map((cell, index) =>
                 index === 0 ? (
-                  <th key={index} scope="row" className="min-w-28 px-4 py-3 text-[17px] font-bold text-club-ink">
+                  <th key={index} role="rowheader" scope="row" className="min-w-28 px-4 py-3 text-[17px] font-bold text-club-ink">
                     <Inline text={cell} />
                   </th>
                 ) : (
-                  <td key={index} className="min-w-24 px-4 py-3 text-club-ink">
+                  <td key={index} role="cell" data-label={head[index]} className="min-w-24 px-4 py-3 text-club-ink">
                     <Inline text={cell} />
                   </td>
                 )
@@ -100,7 +106,7 @@ const Heading = ({ id, children }: { id?: string; children: ReactNode }) => (
 export function GuideText({ content }: { content: readonly string[] }) {
   let part = "";
   return (
-    <div className="text-lg leading-relaxed text-club-soft marker:text-[var(--group)]">
+    <div className="text-lg leading-relaxed text-club-soft marker:text-[var(--group)] [&>:is(p,ul,ol)]:max-w-[58ch]">
       {parseBlocks(content).map((block, index) => {
         switch (block.type) {
           case "h2":

@@ -206,9 +206,10 @@
  * to be read on every colour. Blue is lost on some of them: the main action is ink.
  */
 .club-dressed {
+  --dress-ground: var(--group-light);
   position: relative;
   isolation: isolate;
-  background: var(--group-light);
+  background: var(--dress-ground);
   color: #161a3a;
   --club-ink: #161a3a;
   --club-soft: #33375c;
@@ -223,7 +224,7 @@
 }
 
 .dark .club-dressed {
-  background: color-mix(in srgb, var(--group), #0b0d20 58%);
+  --dress-ground: color-mix(in srgb, var(--group), #0b0d20 58%);
   color: #f3f3fb;
   --club-ink: #f3f3fb;
   --club-soft: #d3d5ea;
@@ -622,4 +623,62 @@
   color: #161a3a;
   font-size: clamp(34px, 9vw, 46px);
   text-align-last: center;
+}
+
+/* A table on a phone: a piece per row, and nothing to the side. */
+@media (max-width: 639px) {
+  .club-table :is(tbody, tr, th, td),
+  .club-table {
+    display: block;
+  }
+
+  .club-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .club-table tbody tr {
+    padding: 14px 16px 16px;
+  }
+
+  .club-table tbody :is(th, td) {
+    min-width: 0;
+    padding: 0;
+  }
+
+  .club-table tbody td {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  .club-table tbody td::before {
+    content: attr(data-label);
+    color: var(--club-soft);
+  }
+}
+
+/* Who is behind lies on the sheet, not in a box inside it. */
+.club-web #titular {
+  border: 0;
+  background: none;
+}
+
+.club-web #titular > :is(h2, p),
+.club-web #titular dl > div {
+  margin-inline: 0;
+}
+
+.club-web #titular > h2,
+.club-web #titular dl > div {
+  padding-inline: 0;
+}
+
+/* The old small print was 12 px. */
+.club-web .text-xs {
+  font-size: 0.875rem;
 }
