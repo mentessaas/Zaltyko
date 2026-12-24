@@ -124,6 +124,8 @@ describe("the link of the recovery email of today", () => {
     auth.exchangeCodeForSession.mockResolvedValue({ error: { code: "bad_code_verifier" } });
     await expect(back(`code=synthetic&mailbox=${seal}`)).rejects.toThrow("REDIRECT:/auth/login?error=callback_failed");
     expect(jar.size).toBe(0);
+    auth.exchangeCodeForSession.mockResolvedValue({ error: { code: "flow_state_expired" } });
+    await expect(back(`code=synthetic&next=%2Freset-password%3Fnext%3D%252Fowner&mailbox=${seal}`)).rejects.toThrow("REDIRECT:/reset-password?next=%2Fowner");
     // Used up or late: she is told and can ask for another, without a seal.
     await expect(back(`error=access_denied&next=%2Freset-password%3Fnext%3D%252Fstaff%252Faccept&mailbox=${seal}`)).rejects.toThrow("REDIRECT:/reset-password?next=%2Fstaff%2Faccept");
     expect(jar.size).toBe(0);

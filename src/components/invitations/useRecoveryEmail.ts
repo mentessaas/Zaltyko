@@ -14,7 +14,7 @@ export const MAILBOX_PROOF_WORDS = {
   send: "Mándame el correo",
   sending: "Un momento…",
   asked:
-    "Te lo hemos mandado al correo de tu cuenta. Ábrelo aquí, en este mismo móvil u ordenador, elige la contraseña y vuelve a esta pantalla.",
+    "Te lo hemos mandado al correo de tu cuenta. Ábrelo ahora, en este mismo móvil u ordenador: el enlace dura unos minutos. Elige la contraseña y vuelve a esta pantalla.",
   done: "Ya la he cambiado",
   again: "Mandar otro correo",
   wait: "Has pedido varios correos seguidos. Espera unos minutos: tu invitación sigue valiendo.",

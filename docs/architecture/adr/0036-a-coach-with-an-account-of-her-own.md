@@ -96,7 +96,7 @@ routes answer 404, the sign-up shows no coach and everybody enters as today.
 
 Threat model of 2026-12-24 (agent `threat-modeler`, read-only). What slice A already includes is above. Still open:
 
-- **An email registered by somebody else.** *Closed by ADR-0037.* Whoever registers with the email of another person keeps his password if
+- **An email registered by somebody else.** *Answered by ADR-0037.* Whoever registers with the email of another person keeps his password if
   she opens the confirmation link, and would enter her club if she is invited later. It exists today for every
   sign-up; an open sign-up for coaches makes it likelier. Accepting an invitation with a password account older
   than the invitation has to ask for a new proof. It is a change of its own, before this switch.

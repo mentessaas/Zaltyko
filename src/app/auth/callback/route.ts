@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
       // The email may already be confirmed; an expired PKCE exchange must
       // never be treated as a session or retried with weaker verification.
       const next = getSafeAuthNextPath(searchParams.get("next"));
-      redirect(`/auth/login?error=callback_expired&next=${encodeURIComponent(next)}`);
+      redirect(afterFailedLink(searchParams, `/auth/login?error=callback_expired&next=${encodeURIComponent(next)}`));
     }
 
     if (!error) {

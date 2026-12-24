@@ -8,9 +8,9 @@ import {
 } from "@/lib/consent/owner-consent";
 
 /** Where a link that no longer works leads: to ask for another one if it was to change the password. */
-export function afterFailedLink(params: URLSearchParams): string {
+export function afterFailedLink(params: URLSearchParams, otherwise = "/auth/login?error=callback_failed"): string {
   const next = getSafeAuthNextPath(params.get("next"));
-  return next.startsWith("/reset-password?") ? next : "/auth/login?error=callback_failed";
+  return next.startsWith("/reset-password?") ? next : otherwise;
 }
 
 /**

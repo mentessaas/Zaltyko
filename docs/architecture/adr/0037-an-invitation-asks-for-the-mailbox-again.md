@@ -46,7 +46,8 @@ Who only entered with links by email has no password yet: she chooses her first 
    session, never from the page.
 2. The link in that email carries a **seal**: the time and an HMAC of the email and that time. It is not in any answer, so only who reads that mailbox
    has it. It lasts one hour. `/auth/callback` moves it to an `HttpOnly` cookie, so it never reaches a page or its telemetry. No route makes a seal in
-   exchange for a link or a code: the code of Supabase is short and can be guessed.
+   exchange for a link or a code: the code of Supabase is short and can be guessed. **With the emails of today the link itself lasts less**: Supabase
+   counts five minutes from when it was asked for, as it already did. With the ones that wait in section 6 it lasts what its codes last, an hour.
 3. `POST /api/auth/new-password` checks the session, the seal against the email the account has **at that moment**, and changes the password. The new
    one cannot be the old one: Supabase refuses it. Being signed in is not enough to open `/reset-password` any more; with a link that is late or used
    up, she reads so and asks for another with one press.
@@ -88,8 +89,9 @@ recovery, nothing else. It carries the seal that came in the email and never mak
 
 **That alone changes nothing in production**: the emails of today do not point there. They point to Supabase (`{{ .ConfirmationURL }}`), which also
 confirms with a GET. `supabase/templates/candidates/` has the two emails that point to our button. They are set by hand in Supabase, **only with
-Elvis's yes**. Until then a scanner can still confirm an account, which no longer opens any club, and can use up a recovery link, which then has to be
-asked for again.
+Elvis's yes**. Until then a scanner can still confirm an account, which by itself no longer gets into a club that invites that email later, and can use
+up a recovery link, which then has to be asked for again. The address inside them comes out encoded: checked in a real email of Supabase Auth 2.188.1,
+to be looked at once more in the test email of production.
 
 ## What is left out
 
@@ -101,6 +103,7 @@ asked for again.
   to write to us. The app has no second step, so turning it off in Supabase (Authentication, Multi-Factor) avoids it. Not done.
 - The key of a closed session is refused by our server at once, because it asks Supabase each time, but Supabase's own API takes it until it runs out,
   an hour at most.
-- Passkeys, the linking of accounts by hand and phone sign-in come turned off in Supabase; nobody has looked at the panel of production for this change.
-  Passkeys are not an identity, so this check would not see them: read this again before turning them on.
+- Passkeys, linking accounts by hand and phone sign-in come turned off in Supabase; nobody has looked at the panel of production for this change, and it
+  has to be looked at. Passkeys are not an identity, so this check would not see them; and with linking by hand whoever is inside an account can remove
+  its identity of email and make it look as if it only opened with Google. Read this again before turning any of them on.
 - If the captcha of Supabase is turned on, `/api/auth/password-recovery` has to pass it, like every other form.

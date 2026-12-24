@@ -10,16 +10,16 @@ export function RecoveryLinkExpired({ nextPath }: { nextPath: string }) {
   return (
     <AuthPageShell
       title="El enlace ha caducado"
-      description="Los enlaces duran una hora y sirven una vez. Te mandamos otro."
+      description="Los enlaces duran unos minutos y sirven una vez. Te mandamos otro: ábrelo en cuanto llegue."
       footer={null}
       sideTitle="Protege tu cuenta"
       sideDescription="Solo quien lee tu correo puede elegir la contraseña."
-      highlights={["El enlace dura una hora.", "Ábrelo en este mismo móvil u ordenador."]}
+      highlights={["El enlace dura unos minutos.", "Ábrelo en este mismo móvil u ordenador."]}
     >
       <div className="space-y-4">
         {state === "asked" ? (
           <p role="status" className="text-sm">
-            Te lo hemos mandado al correo de tu cuenta. Ábrelo aquí, en este mismo móvil u ordenador.
+            Te lo hemos mandado al correo de tu cuenta. Ábrelo ahora, en este mismo móvil u ordenador.
           </p>
         ) : null}
         {state === "wait" || state === "failed" ? (

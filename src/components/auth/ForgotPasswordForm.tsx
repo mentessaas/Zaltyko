@@ -37,7 +37,7 @@ export function ForgotPasswordForm({
     if (answer === "asked") {
       // Keep the same response for known and unknown addresses to prevent account enumeration.
       setMessage(
-        "Si existe una cuenta con ese correo, recibirá un enlace para crear una contraseña nueva. Revisa también el correo no deseado."
+        "Si existe una cuenta con ese correo, recibirá un enlace para crear una contraseña nueva. Ábrelo en cuanto llegue: dura unos minutos. Revisa también el correo no deseado."
       );
     } else {
       setError(
