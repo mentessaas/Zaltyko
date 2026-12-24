@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { journeyStep } from "@/modules/habitual-use/application/academy-journeys";
 import { getUsageOverview, type UsageWeek } from "@/modules/habitual-use/application/usage-metrics";
 import { AT_RISK_INACTIVE_DAYS, type AtRiskAcademy } from "@/modules/habitual-use/domain/usage";
+import { readCounts } from "@/lib/gymnast-avatar/counts";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,7 @@ function inactivity(academy: AtRiskAcademy): string {
 }
 
 const card = "rounded-2xl border border-white/10 bg-white/[0.055] p-5";
+const GYMNAST_STEPS = { empezada: "Empezadas", terminada: "Terminadas", guardada: "Guardadas o compartidas" } as const;
 
 export default async function SuperAdminUsagePage() {
   // El layout ya redirige, pero una página no debe depender de eso para leer datos.
@@ -44,7 +47,34 @@ export default async function SuperAdminUsagePage() {
   const profile = await getCurrentProfile(user.id);
   if (!profile || profile.role !== "super_admin") redirect("/owner");
 
-  const overview = await getUsageOverview();
+  const [overview, gymnasts] = await Promise.all([
+    getUsageOverview(),
+    readCounts().catch((error: unknown) => {
+      logger.warn("The gymnast counter could not be read", { error });
+      return null;
+    }),
+  ]);
+
+  const gymnastTotals = gymnasts ? (
+    <section aria-labelledby="usage-gymnasts" className={card}>
+      <h2 id="usage-gymnasts" className="font-display text-xl font-semibold text-white">
+        Crea tu gimnasta
+      </h2>
+      <p className="mt-3 text-sm leading-6 text-white/65">
+        Últimos 30 días en la página pública. Son totales por día: no se sabe quién la hizo ni cómo es.
+      </p>
+      <dl className="mt-4 grid grid-cols-3 gap-4">
+        {(["empezada", "terminada", "guardada"] as const).map((step) => (
+          <div key={step}>
+            <dt className="text-xs uppercase tracking-[0.16em] text-white/50">{GYMNAST_STEPS[step]}</dt>
+            <dd className="mt-2 font-display text-3xl font-semibold text-white">
+              {gymnasts.reduce((sum, day) => sum + day[step], 0)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  ) : null;
 
   if (!overview.available) {
     return (
@@ -60,6 +90,7 @@ export default async function SuperAdminUsagePage() {
               : "Falta la tabla de eventos de uso. Es un candidato pendiente de tu autorización: docs/deployment/candidates/20261114130000_habitual_use_candidate.sql."}
           </p>
         </div>
+        {gymnastTotals}
       </div>
     );
   }
@@ -110,6 +141,8 @@ export default async function SuperAdminUsagePage() {
           </article>
         </section>
       ) : null}
+
+      {gymnastTotals}
 
       <section aria-labelledby="usage-journeys" className={card}>
         <h2 id="usage-journeys" className="font-display text-xl font-semibold text-white">

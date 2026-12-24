@@ -11,7 +11,7 @@ describe("essential launch sitemap", () => {
     const paths = entries.map(entry => new URL(entry.url).pathname);
     expect(paths).toEqual([
       "/", "/features", "/pricing", "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
-      "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad",
+      "/crea-tu-gimnasta", "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad",
       ...helpArticles.map(article => `/help/${article.slug}`),
       "/llms.txt",
       "/llms-full.txt",
