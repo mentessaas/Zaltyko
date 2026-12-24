@@ -8,6 +8,7 @@ import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
 import type { ClubQuestion } from "@/modules/family-answers/domain/family-answers";
 
 import { ClubButton, GroupChip } from "../controls";
+import { joinNames } from "../gymnasts/facts";
 import { fieldClass } from "../schedule/fields";
 
 export interface SentNotice {
@@ -109,6 +110,8 @@ function Write({
     locationId: site.id,
     name: several ? `Toda la sede ${site.name}` : "Todo el club",
   }));
+  /** Inside a sentence: "todo el club", but "Base 3". */
+  const who = target ? (target.kind === "site" ? target.name.replace("Tod", "tod") : target.name) : "";
   const is = (kind: Target["kind"], itsId: string) => target?.kind === kind && target.id === itsId;
 
   async function submit(event: FormEvent) {
@@ -145,8 +148,8 @@ function Write({
       setTarget(null);
       onSent(
         recipients === 0
-          ? `Guardado, pero nadie de ${target.name} tiene acceso al portal todavía. Invita a sus familias desde Club.`
-          : `Enviado a ${recipients} ${recipients === 1 ? "persona" : "personas"} de ${target.name}.`
+          ? `Guardado, pero nadie de ${who} tiene acceso al portal todavía. Invita a sus familias desde Club.`
+          : `Enviado a ${recipients} ${recipients === 1 ? "persona" : "personas"} de ${who}.`
       );
     } catch (cause) {
       setError(errorText(cause));
@@ -251,13 +254,11 @@ function Write({
         </p>
       ) : null}
       <ClubButton type="submit" aria-disabled={busy || undefined} className="justify-self-start">
-        {busy ? "Enviando…" : target ? `Enviar a ${target.kind === "site" && !several ? "todo el club" : target.name}` : "Enviar"}
+        {busy ? "Enviando…" : target ? `Enviar a ${who}` : "Enviar"}
       </ClubButton>
     </form>
   );
 }
-
-const names = new Intl.ListFormat("es", { type: "conjunction" });
 
 function Sent({
   organizationId,
@@ -339,7 +340,7 @@ function Sent({
               {lists.map(({ label, who }) => (
                 <div key={label}>
                   <dt className="font-semibold">{label}</dt>
-                  <dd className="break-words">{names.format(who)}</dd>
+                  <dd className="break-words">{joinNames(who)}</dd>
                 </div>
               ))}
             </dl>

@@ -199,6 +199,8 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   guardian_access_invitations: ["invited_by_member_id", "last_sent_at", "accepted_at", "revoked_by_member_id", "revoked_at"],
   family_notices: ["session_id", "class_template_id", "group_id", "created_by_member_id"],
   family_notice_recipients: ["email_attempted_at", "read_at"],
+  family_notice_questions: ["reminded_at"],
+  family_notice_athletes: ["answer", "answered_by_guardian_id", "answered_at"],
   guardian_notification_preferences: [],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };

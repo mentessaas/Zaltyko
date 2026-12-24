@@ -33,6 +33,7 @@ export type ActivatedModule =
   | "team_access"
   | "payment_reminders"
   | "family_access"
+  | "family_answers"
   | "element_library";
 
 export interface ActivatedTableErasurePolicy {
@@ -165,6 +166,10 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   policy("family_notices", "family_access", "values", "not_linked", "set_null", "not_linked"),
   policy("family_notice_recipients", "family_access", "values", "not_linked", "not_linked", "not_linked"),
   policy("guardian_notification_preferences", "family_access", "values", "not_linked", "not_linked", "not_linked"),
+  // Questions to the families (candidate 20261224130000, not applied). What was said about a gymnast goes with her;
+  // when a guardian is deleted the answer stays, without who gave it.
+  policy("family_notice_questions", "family_answers", "values", "not_linked", "not_linked", "not_linked"),
+  policy("family_notice_athletes", "family_answers", "values", "cascade_delete", "not_linked", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
   // sin aplicar). No cuelga de ninguna gimnasta. Dar de baja a una integrante
   // deja vacía su autoría (set null de su columna); al suprimir la cuenta, la

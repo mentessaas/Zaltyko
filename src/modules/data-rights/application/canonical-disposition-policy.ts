@@ -104,6 +104,8 @@ export const REVIEWED_DISPOSITION_OPTIONAL_INCLUDED_MODULES: readonly (readonly 
   ["payment_reminder_settings", "payment_reminders"],
   // Familias: acceso al portal y avisos (candidato 20261114121500, sin aplicar).
   ["guardian_access_invitations", "family_notices", "family_notice_recipients", "guardian_notification_preferences"],
+  // What a club asks its families and what they answer (candidate 20261224130000, not applied).
+  ["family_notice_questions", "family_notice_athletes"],
   // Biblioteca de elementos: notas de la academia (candidato 20261119120500, sin aplicar).
   ["academy_element_notes"],
 ];

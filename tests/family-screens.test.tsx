@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 import { FamilyFees } from "@/components/club/family/FamilyFees";
 import { FamilyHome } from "@/components/club/family/FamilyHome";
 import { FamilyNotices } from "@/components/club/family/FamilyNotices";
-import { absenceDays, feeName, headline, nextDays } from "@/components/club/family/words";
+import { absenceDays, feeName, headline, nextDays, noticeTitle } from "@/components/club/family/words";
 import { resolveLeotards } from "@/lib/club-ui/design";
 import type { FamilyHome as Home } from "@/modules/family-portal/application/family-home";
 import type { FamilyAthleteOverview, FamilyFee, FamilyUpcomingSession } from "@/modules/family-portal/application/family-portal-reads";
@@ -240,6 +240,61 @@ describe("the notices of the family", () => {
   });
 });
 
+describe("what the club asks", () => {
+  const user = userEvent.setup();
+  const kid = (athleteId: string, name: string, answer: "yes" | "no" | null = null) => ({ athleteId, name, answer });
+  const asks = (kids = [kid("lucia", "Lucía")], open = true) => ({ closesAt: "2026-12-28T22:59:00Z", open, kids });
+  const notice = (extra: object = {}) => ({
+    id: "n1", kind: "manual" as const, title: "Torneo de Reyes", body: "¿Viene?", createdAt: "2026-12-23T09:00:00Z", readAt: null, question: asks(), ...extra,
+  });
+  const sent = () => (vi.mocked(fetch).mock.calls as unknown as Array<[string, RequestInit]>).map(([url, init]) => [url, JSON.parse(String(init.body))]);
+  const reply = (status: number, body: unknown) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
+  const option = (group: string, name: string) => within(screen.getByRole("group", { name: group })).getByRole("button", { name });
+
+  it("is on top of the page, once, and each sister has her own answer", async () => {
+    reply(200, { ok: true, data: {} });
+    render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía"), kid("mj", "María José", "no")]) })] })} now={NOW} />);
+    const asked = screen.getByRole("region", { name: "El club te pregunta" });
+    expect(screen.getAllByText("Torneo de Reyes")).toHaveLength(1);
+    expect(asked.textContent).toContain("Puedes cambiarlo hasta el lunes 28 de diciembre.");
+    expect(option("Torneo de Reyes: María José", "No").getAttribute("aria-pressed")).toBe("true");
+    await user.click(option("Torneo de Reyes: Lucía", "Sí"));
+    expect(sent()).toEqual([["/api/v1/family/notices/answer", { noticeId: "n1", athleteId: "lucia", answer: "yes" }]]);
+    expect(option("Torneo de Reyes: Lucía", "Sí").getAttribute("aria-pressed")).toBe("true");
+    expect(within(asked).getByRole("status").textContent).toBe("Contestado: Lucía, sí. El club ya lo ve.");
+    await user.click(option("Torneo de Reyes: Lucía", "Sí"));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("keeps the last answer when the new one is refused", async () => {
+    reply(409, { message: "Ya no se puede contestar desde aquí. Díselo a tu club." });
+    render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía"), kid("vera", "Vera", "no")]) })] })} now={NOW} />);
+    await user.click(option("Torneo de Reyes: Vera", "Sí"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Ya no se puede contestar desde aquí. Díselo a tu club.");
+    expect(option("Torneo de Reyes: Vera", "No").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("goes down with the other notices once it is answered or closed", () => {
+    render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía", "yes")]) }), notice({ id: "n2", title: "Rifa", question: asks(undefined, false) })] })} now={NOW} />);
+    expect(screen.queryByRole("region", { name: "El club te pregunta" })).toBeNull();
+    screen.getByText("Torneo de Reyes");
+    screen.getByText("Rifa");
+  });
+
+  it("in the notices, a closed one says what was answered and cannot be changed", () => {
+    reply(200, { ok: true, data: {} });
+    const closed = { ...asks([kid("lucia", "Lucía", "yes"), kid("vera", "Vera")], false), until: "lunes 21 de diciembre" };
+    render(<FamilyNotices academies={[{ organizationId: "org", organizationName: "Club Marea", preferences: { emailSessionChanges: true, emailManualNotices: true }, notices: [{ id: "n1", title: "Torneo", body: "¿Viene?", when: "Ayer, 10:00", readAt: "x", question: closed }] }]} />);
+    expect(screen.getByRole("listitem").textContent).toContain("Se cerró el lunes 21 de diciembre. Lucía: sí. Vera: sin contestar.");
+    expect(screen.queryByRole("button", { name: "Sí" })).toBeNull();
+  });
+
+  it("a level passed starts with her name", () => {
+    expect(noticeTitle({ kind: "level_passed", title: "Nivel superado: Base 3", names: ["María José"] })).toBe("María José, nivel superado: Base 3");
+    expect(noticeTitle({ kind: "manual", title: "Puertas abiertas", names: ["Lucía"] })).toBe("Puertas abiertas");
+  });
+});
+
 describe("Hoy no va", () => {
   const TODAY = "2026-12-23T16:00:00Z";
   const TOMORROW = "2026-12-24T16:00:00Z";
@@ -252,7 +307,7 @@ describe("Hoy no va", () => {
   it("offers the classes still to come, and only what the family can change", () => {
     const days = absenceDays(
       overview({
-        upcomingSessions: [session("2026-12-23T09:00:00Z"), session(TODAY), session(TOMORROW, { status: "cancelled" }), session(MONDAY), session("2026-12-30T16:00:00Z"), session("2026-12-30T18:00:00Z")],
+        upcomingSessions: [session("2026-12-23T09:00:00Z"), session("2026-12-23T15:00:00Z"), session(TODAY), session(TOMORROW, { status: "cancelled" }), session(MONDAY), session("2026-12-30T16:00:00Z"), session("2026-12-30T18:00:00Z")],
         attendance: [mark(MONDAY, "excused"), mark("2026-12-30T16:00:00Z", "excused", true)],
       }),
       NOW

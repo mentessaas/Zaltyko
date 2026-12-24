@@ -128,7 +128,7 @@ describe("textos de avisos", () => {
 
   it("cancelación con la hora local de la sede y el motivo opcional", () => {
     const text = sessionNoticeText({ ...session, kind: "session_cancelled", reason: "Competición del club" });
-    expect(text.title).toBe("Sesión cancelada: Base 3 GAF");
+    expect(text.title).toBe("Clase cancelada: Base 3 GAF");
     expect(text.body).toContain("Base 3 GAF (Sede Norte)");
     expect(text.body).toContain("17:30");
     expect(text.body).toContain("19:00");
@@ -189,8 +189,8 @@ describe("correos", () => {
   });
 
   it("el aviso enlaza al portal e incluye cómo desactivar el correo", () => {
-    const email = familyNoticeEmail({ academyName: "Club", kind: "session_cancelled", title: "Sesión cancelada: Base", body: "Línea 1\nLínea <2>", portalUrl: "https://zaltyko.com/familia/avisos" });
-    expect(email.subject).toBe("Club: Sesión cancelada: Base");
+    const email = familyNoticeEmail({ academyName: "Club", kind: "session_cancelled", title: "Clase cancelada: Base", body: "Línea 1\nLínea <2>", portalUrl: "https://zaltyko.com/familia/avisos" });
+    expect(email.subject).toBe("Club: Clase cancelada: Base");
     expect(email.html).toContain("Línea &lt;2&gt;");
     expect(email.text).toContain("desactivar estos correos");
     expect(email.html).toContain("https://zaltyko.com/familia/avisos");

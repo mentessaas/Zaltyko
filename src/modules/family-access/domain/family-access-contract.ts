@@ -170,7 +170,7 @@ export function guardianPortalActions(status: GuardianPortalStatus, hasEmail: bo
 export type FamilyNoticeKind = "session_cancelled" | "session_rescheduled" | "session_substitution" | "manual" | "level_passed";
 
 export const FAMILY_NOTICE_KIND_LABELS: Record<FamilyNoticeKind, string> = {
-  session_cancelled: "Sesión cancelada",
+  session_cancelled: "Clase cancelada",
   session_rescheduled: "Cambio de horario",
   session_substitution: "Cambio de entrenadora",
   manual: "Aviso de la academia",
@@ -203,19 +203,19 @@ export function sessionNoticeText(input: {
   const place = `${input.className} (${input.locationName})`;
   const reason = input.reason?.trim() ? `\nMotivo: ${input.reason.trim()}` : "";
   if (input.kind === "session_cancelled") {
-    return { title: `Sesión cancelada: ${input.className}`.slice(0, 140), body: `Se cancela la sesión de ${place} del ${when}.${reason}` };
+    return { title: `Clase cancelada: ${input.className}`.slice(0, 140), body: `Se cancela la clase de ${place} del ${when}.${reason}` };
   }
   if (input.kind === "session_rescheduled") {
     if (!input.newStartsAt || !input.newEndsAt) throw new Error("A rescheduled notice needs the new times");
     const next = formatSessionWhen(input.newStartsAt, input.newEndsAt, input.timeZone);
     return {
       title: `Cambio de horario: ${input.className}`.slice(0, 140),
-      body: `La sesión de ${place} del ${when} pasa al ${next}.${reason}`,
+      body: `La clase de ${place} del ${when} pasa al ${next}.${reason}`,
     };
   }
   return {
     title: `Cambio de entrenadora: ${input.className}`.slice(0, 140),
-    body: `La sesión de ${place} del ${when} la dará otra persona del equipo de la academia.`,
+    body: `La clase de ${place} del ${when} la dará otra persona del equipo de la academia.`,
   };
 }
 
