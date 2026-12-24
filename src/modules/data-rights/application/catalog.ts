@@ -144,7 +144,7 @@ export const OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES = [
 ] as const;
 
 /** The 3D gymnast a family makes for its girl
- * (docs/deployment/candidates/20261224120000_athlete_avatars_candidate.sql, not
+ * (docs/deployment/candidates/20261224150000_athlete_avatars_candidate.sql, not
  * applied in any environment). It belongs to the family, and most parents do
  * not show it to the club: the club gets a count and never what she looks like.
  */
@@ -154,6 +154,20 @@ export const OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES = [
     category: "family_private_preferences",
     reason: "The drawn gymnast of each girl belongs to her family, which decides whether the club sees it; only this academy's count is included.",
     columns: ["organization_id", "athlete_id", "hair", "hair_color", "skin", "glasses", "bow", "saved_by_user_id", "shown_to_club_at", "shown_to_club_by_user_id", "created_at", "updated_at"],
+  },
+] as const;
+
+/** The bell (docs/deployment/candidates/20261224120000_user_notices_candidate.sql,
+ * not applied in any environment). A notice belongs to the person it was sent
+ * to, not to the academy: it goes with the account when that is erased, and the
+ * academy's bundle says only how many there are.
+ */
+export const OPTIONAL_USER_NOTICES_EXPORT_TABLES = [
+  {
+    table: "user_notices",
+    category: "personal_notices",
+    reason: "Notices belong to the account that received them and carry its shared Auth identifier; only this academy's count is included.",
+    columns: ["id", "user_id", "organization_id", "location_id", "kind", "title", "body", "href", "dedupe_key", "created_at", "read_at"],
   },
 ] as const;
 
@@ -171,6 +185,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_FAMILY_COLLECTION_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES,
   OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES,
+  OPTIONAL_USER_NOTICES_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;

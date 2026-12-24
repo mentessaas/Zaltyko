@@ -13,7 +13,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_TABLES,
 } from "@/modules/data-rights/application/catalog";
 
-const FILE = "20261224120000_athlete_avatars_candidate.sql";
+const FILE = "20261224150000_athlete_avatars_candidate.sql";
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 const sql = read(`docs/deployment/candidates/${FILE}`);
 const body = sql.replace(/--[^\n]*/g, "").toLowerCase();

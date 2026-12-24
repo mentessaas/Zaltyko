@@ -7,6 +7,19 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — «Hoy no va»: la familia avisa (apagado)
+
+- Detrás de `ZALTYKO_FAMILY_ABSENCE_ENABLED`. **Sin SQL**: es la marca «Avisó» de siempre, sin autora del equipo (`recorded_by_member_id` vacío).
+- Lo que dice una familia no cuenta como lista pasada en recordatorios, pendientes, primeros pasos ni cifras de uso. Quien añada una lectura nueva de «¿hay lista?» debe hacer lo mismo.
+- No se pregunta el motivo (sería un dato de salud) y la marca de la entrenadora manda. Detalle en `docs/producto/hoy-no-va.md`.
+
+## 2026-12-24 — La campana del panel (apagada)
+
+- Fase 1 del plan aprobado por Elvis el 24-12-2026. Detrás de `ZALTYKO_USER_NOTICES_ENABLED` y de la candidata `20261224120000_user_notices_candidate.sql`, **sin aplicar en ningún entorno**.
+- Avisa al equipo de clase cancelada o cambiada, quién la da, quién no viene, solicitud de prueba nueva e invitación aceptada. No es un chat, no manda correos y ningún texto nombra a una gimnasta.
+- El aviso es de la cuenta: al salir del club deja de verse, y al suprimir la cuenta o la academia se borra.
+- Falta: la campana de las familias y de la app móvil. Detalle en `docs/producto/campana.md`.
+
 ## 2026-12-24 — La prueba E2E de dirección en WebKit ya no pierde clics
 
 - Causa: la web se desplaza con animación (`scroll-behavior: smooth` en `globals.css`) y Playwright da por hecho que el desplazamiento es instantáneo. Con la máquina ocupada, la página se movía entre apretar y soltar: el botón no recibía el clic, la petición no salía y la prueba esperaba hasta su límite de 300 s. Los 12 fallos guardados en GitHub (23 y 24 de diciembre) tienen esa misma huella.
@@ -103,7 +116,7 @@ source:
 ## 2026-12-24 — La gimnasta de cada niña, en su perfil (rama `feat/gymnast-in-profile`, sin fusionar, apagada)
 
 - Decisión de Elvis en el chat: se guarda en la cuenta de la familia. Arriba en el perfil de la niña sale su gimnasta con el maillot de su grupo, y en `/familia/gimnastas/[id]/su-gimnasta` se crea, se cambia y se borra. El club solo la ve en su ficha si los padres lo activan.
-- Candidata `20261224120000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **No aplicada en ningún entorno.** Interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`, apagado.
+- Candidata `20261224150000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **No aplicada en ningún entorno.** Interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`, apagado.
 - `PUT` y `DELETE /api/v1/family/gymnasts/[athleteId]/avatar`: el permiso se comprueba en la misma sentencia que escribe. La exportación de una academia solo cuenta las filas.
 - Falta el abogado, el móvil real, los chicos, la app y las entrenadoras. Detalle en `docs/producto/mi-gimnasta.md`.
 

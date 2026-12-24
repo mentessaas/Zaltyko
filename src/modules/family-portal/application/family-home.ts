@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { resolveLeotards, type Leotard } from "@/lib/club-ui/design";
 import { logger } from "@/lib/logger";
+import { isFamilyAbsenceOn } from "@/modules/attendance/application/family-absence";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
 import { listFamilyNotices, type FamilyNoticeItem } from "@/modules/family-access/application/family-notice-reads";
 import { getFamilyAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
@@ -52,6 +53,8 @@ export interface FamilyHome {
   feeOwners: FeeOwners;
   notices: FamilyNoticeItem[];
   skills: FamilySkillsView | null;
+  /** The family can say from here that she will not come. */
+  canTell: boolean;
   /** The calendar of her club: what "today" means. */
   timezone: string;
   /** Parts that could not be read now. */
@@ -181,6 +184,7 @@ export async function getFamilyHome(input: {
     feeOwners,
     notices: ofAcademy(notices)?.notices ?? [],
     skills,
+    canTell: isFamilyAbsenceOn(),
     timezone: ofAcademy(access.academies)?.timezone ?? "Europe/Madrid",
     missing,
   };

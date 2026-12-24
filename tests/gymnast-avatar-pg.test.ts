@@ -33,7 +33,7 @@ async function run(statement: string) {
     await client.end();
   }
 }
-const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261224120000_athlete_avatars_candidate.sql"), "utf8");
+const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261224150000_athlete_avatars_candidate.sql"), "utf8");
 const AFRO = { ...FIRST_LOOK, hair: "afro", skin: "t7" } as const;
 
 describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable PostgreSQL", () => {

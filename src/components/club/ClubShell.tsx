@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { isCanonicalTeamAccessAvailableCached } from "@/modules/staff/application/canonical-team-access";
+import { isUserNoticesAvailable } from "@/modules/user-notices/application/user-notices";
 
 import { ClubFrame } from "./ClubFrame";
 import { ClubNav } from "./ClubNav";
@@ -40,6 +41,7 @@ export async function ClubShell({
       organizationName={organizationName}
       locationId={locationId}
       directorySite={wholeClub ? null : locationId}
+      notices={Boolean(member) && (await isUserNoticesAvailable())}
     />
   );
 

@@ -15,6 +15,7 @@ one of hers: when she usually trains and the timetable has nothing, it says so.
 
 On a phone, what asks for something (a fee to pay, an unread notice, a new level) goes right after the week; otherwise it goes last.
 
+- **Hoy no va**: one tap to give notice, when it is on (`docs/producto/hoy-no-va.md`).
 - **Sus próximos días**: the real classes of the next seven days, so one that moved or was cancelled is seen, and the usual timetable under them.
 - **Asistencia**: the last eight and, folded, class by class.
 - **Niveles**: what she works on, what she masters and her diplomas. A level is news for two weeks.

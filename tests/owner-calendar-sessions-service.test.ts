@@ -56,6 +56,7 @@ function sessionRow(index: number) {
     groups: [{ id: groupId, name: "Pre-equipo" }],
     expected_athletes: "12",
     recorded_attendance: "3",
+    marked_by_club: true,
   };
 }
 

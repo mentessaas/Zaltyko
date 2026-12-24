@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261224120000_athlete_avatars_candidate.sql` | `e39a7acaba553048dd3a9fe968021ade34564b3ebb45d3665227dd03191683b3` | No aplicada en ningún entorno |
+| `20261224150000_athlete_avatars_candidate.sql` | `e39a7acaba553048dd3a9fe968021ade34564b3ebb45d3665227dd03191683b3` | No aplicada en ningún entorno |
 
 Adds one table, `zaltyko.athlete_avatars`: one row for each gymnast whose family
 saved her 3D gymnast. Five short codes (hairstyle, hair colour, skin, glasses and
@@ -51,6 +51,7 @@ To undo it: `alter table zaltyko.groups drop column color, drop column leotard_c
 | Candidata | SHA-256 | Estado |
 |---|---|---|
 | `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | Aplicada en staging y en producción el 23-12-2026 (autorización de Elvis para cada una) |
+| `20261224120000_user_notices_candidate.sql` | `50dfe466fde6238f5c6a95d3ee1d1a66723c75b40d09522cffaad6fd76745261` | Sin aplicar en ningún entorno. La campana (`docs/producto/campana.md`): una tabla nueva, sin tocar lo que hay |
 
 Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
 of the same academy, and its partial index (ADR-0033). No row changes and no new

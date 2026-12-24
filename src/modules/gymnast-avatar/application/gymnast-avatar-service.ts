@@ -14,7 +14,7 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
  * looks like is never logged.
  *
  * The table comes from a candidate that needs Elvis's authorization
- * (docs/deployment/candidates/20261224120000_athlete_avatars_candidate.sql).
+ * (docs/deployment/candidates/20261224150000_athlete_avatars_candidate.sql).
  */
 export const AVATAR_COLUMNS = [
   "athlete_id",

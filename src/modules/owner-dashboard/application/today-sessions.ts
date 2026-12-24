@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 
@@ -90,7 +91,8 @@ export async function getOwnerTodaySessions(input: {
         from zaltyko.attendance_records a
         where a.organization_id = s.organization_id
           and a.session_id = s.id
-      )::int as recorded_attendance
+      )::int as recorded_attendance,
+      ${markedByClub("s")} as marked_by_club
     from zaltyko.sessions s
     join scoped_locations l on l.id = s.location_id
     join zaltyko.class_templates ct
@@ -120,6 +122,7 @@ export async function getOwnerTodaySessions(input: {
     capacity: number;
     expected_athletes: number;
     recorded_attendance: number;
+    marked_by_club: boolean;
   }>;
 
   return {
@@ -136,7 +139,9 @@ export async function getOwnerTodaySessions(input: {
       programName: row.program_name,
       capacity: Number(row.capacity),
       expectedAthletes: Number(row.expected_athletes),
-      recordedAttendance: Number(row.recorded_attendance),
+      // One family's notice is not a list; everybody's is, because nobody is left to mark.
+      recordedAttendance:
+        row.marked_by_club || Number(row.recorded_attendance) >= Number(row.expected_athletes) ? Number(row.recorded_attendance) : 0,
     })),
   };
 }

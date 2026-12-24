@@ -4,12 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { FamilyFees } from "@/components/club/family/FamilyFees";
 import { FamilyHome } from "@/components/club/family/FamilyHome";
 import { FamilyNotices } from "@/components/club/family/FamilyNotices";
-import { feeName, headline, nextDays } from "@/components/club/family/words";
+import { absenceDays, feeName, headline, nextDays } from "@/components/club/family/words";
 import { resolveLeotards } from "@/lib/club-ui/design";
 import type { FamilyHome as Home } from "@/modules/family-portal/application/family-home";
 import type { FamilyAthleteOverview, FamilyFee, FamilyUpcomingSession } from "@/modules/family-portal/application/family-portal-reads";
@@ -26,8 +27,8 @@ const klass = (status: "trial" | "active" | "paused" = "active") => ({
   enrollmentId: "e", classTemplateId: "c", className: "Clase de Base", locationName: "Pabellón Norte", timezone: "Europe/Madrid", status, startsOn: "2026-09-01", endsOn: null,
   weekdays: [{ isoWeekday: 1, startsAtLocal: "17:00:00", endsAtLocal: "18:30:00" }, { isoWeekday: 3, startsAtLocal: "17:00:00", endsAtLocal: "18:30:00" }],
 });
-const mark = (sessionStartsAt: string, status: "present" | "absent" | "excused" | "late" = "present") => ({
-  recordId: sessionStartsAt, className: "Clase de Base", locationName: "Pabellón Norte", timezone: "Europe/Madrid", sessionStartsAt, status,
+const mark = (sessionStartsAt: string, status: "present" | "absent" | "excused" | "late" = "present", byFamily = false) => ({
+  recordId: sessionStartsAt, sessionId: sessionStartsAt, byFamily, className: "Clase de Base", locationName: "Pabellón Norte", timezone: "Europe/Madrid", sessionStartsAt, status,
 });
 const overview = (extra: Partial<FamilyAthleteOverview> = {}): FamilyAthleteOverview => ({
   organizationId: "org", organizationName: "Club Marea",
@@ -41,7 +42,7 @@ const fee = (extra: Partial<FamilyFee> = {}): FamilyFee => ({
 const home = (extra: Partial<Home> = {}): Home => ({
   kids: [{ athleteId: "lucia", name: "Lucía Vega", academyName: "Club Marea" }], overview: overview(), groupName: "Base 3",
   look: resolveLeotards([{ id: "g" }]).get("g")!, fees: { organizationId: "org", organizationName: "Club Marea", timezone: "Europe/Madrid", fees: [fee()] },
-  avatar: null, feeOwners: {}, notices: [], skills: null, timezone: "Europe/Madrid", missing: [], ...extra,
+  avatar: null, feeOwners: {}, notices: [], skills: null, canTell: false, timezone: "Europe/Madrid", missing: [], ...extra,
 });
 afterEach(() => {
   cleanup();
@@ -63,6 +64,7 @@ describe("what a family reads first", () => {
     ["her family gave notice", { upcomingSessions: [session(NOON), MONDAY], attendance: [mark(NOON, "excused")] }, "Hoy Lucía no ha ido a clase | El club ya lo sabía. Vuelve el lunes a las 17:00."],
     ["she trains later today", { upcomingSessions: [session(LATER)] }, "Lucía entrena hoy a las 17:00 | Base 3, en Pabellón Norte, hasta las 18:30."],
     ["notice for later today", { upcomingSessions: [session(LATER), MONDAY], attendance: [mark(LATER, "excused")] }, "Hoy Lucía no va a clase | El club ya lo sabía. Vuelve el lunes a las 17:00."],
+    ["the family itself gave notice", { upcomingSessions: [session(LATER), session("2026-12-24T16:00:00Z"), MONDAY], attendance: [mark(LATER, "excused", true), mark("2026-12-24T16:00:00Z", "excused", true)] }, "Hoy Lucía no va a clase | El club ya lo sabe. Vuelve el lunes a las 17:00."],
     ["today is cancelled", { upcomingSessions: [session(LATER, { status: "cancelled" as const }), session("2026-12-24T16:00:00Z")] }, "Hoy Lucía no tiene clase | Se ha cancelado la de las 17:00. Vuelve mañana a las 17:00."],
     ["she came this morning", { upcomingSessions: [session(MORNING, { status: "completed" as const }), MONDAY], attendance: [mark(MORNING)] }, "Lucía ya ha entrenado hoy | Vuelve el lunes a las 17:00."],
     ["she missed it this morning", { upcomingSessions: [session(MORNING), MONDAY], attendance: [mark(MORNING, "absent")] }, "Hoy Lucía no ha ido a clase | El club le ha puesto falta. Vuelve el lunes a las 17:00."],
@@ -235,5 +237,70 @@ describe("the notices of the family", () => {
     expect((await screen.findByText("Guardado.")).getAttribute("role")).toBe("status");
     expect(asked.at(-1)).toEqual({ url: "/api/v1/family/notification-preferences", method: "PUT", body: { organizationId: "org", emailSessionChanges: true, emailManualNotices: true } });
     expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+  });
+});
+
+describe("Hoy no va", () => {
+  const TODAY = "2026-12-23T16:00:00Z";
+  const TOMORROW = "2026-12-24T16:00:00Z";
+  const MONDAY = "2026-12-28T16:00:00Z";
+  const sent = () => (vi.mocked(fetch).mock.calls as unknown as Array<[string, RequestInit]>).map(([url, init]) => [url, JSON.parse(String(init.body))]);
+  const answer = (status: number, body: unknown) =>
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
+  beforeEach(() => router.refresh.mockClear());
+
+  it("offers the classes still to come, and only what the family can change", () => {
+    const days = absenceDays(
+      overview({
+        upcomingSessions: [session("2026-12-23T09:00:00Z"), session(TODAY), session(TOMORROW, { status: "cancelled" }), session(MONDAY), session("2026-12-30T16:00:00Z"), session("2026-12-30T18:00:00Z")],
+        attendance: [mark(MONDAY, "excused"), mark("2026-12-30T16:00:00Z", "excused", true)],
+      }),
+      NOW
+    );
+    expect(days.map(({ day, told, byClub }) => [day, told, byClub])).toEqual([
+      ["hoy", false, false],
+      ["el lunes", true, true],
+      ["el miércoles 30 de diciembre a las 17:00", true, false],
+      ["el miércoles 30 de diciembre a las 19:00", false, false],
+    ]);
+    // Already on the list as here or as missing: nothing to give notice of.
+    expect(absenceDays(overview({ upcomingSessions: [session(TODAY)], attendance: [mark(TODAY, "present")] }), NOW)).toEqual([]);
+  });
+
+  it("is one tap, asks for no reason and reads the page again", async () => {
+    answer(200, { ok: true, data: { absent: true } });
+    render(<FamilyHome now={NOW} home={home({ canTell: true, overview: overview({ upcomingSessions: [session(TODAY), session(MONDAY)] }) })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Hoy no va" }));
+    expect(sent()).toEqual([["/api/v1/family/absences", { sessionId: TODAY, athleteId: "lucia", absent: true }]]);
+    expect((await screen.findByText("Avisado: Lucía no va hoy a las 17:00.")).getAttribute("role")).toBe("status");
+    expect(router.refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("can be taken back, also for another day", async () => {
+    answer(200, { ok: true, data: { absent: false } });
+    render(
+      <FamilyHome
+        now={NOW}
+        home={home({ canTell: true, overview: overview({ upcomingSessions: [session(TODAY), session(MONDAY)], attendance: [mark(TODAY, "excused", true), mark(MONDAY, "excused", true)] }) })}
+      />
+    );
+    expect(screen.getByText("El club sabe que hoy a las 17:00 no va.")).toBeTruthy();
+    await userEvent.click(screen.getByText("Avisar de otro día"));
+    await userEvent.click(screen.getByRole("button", { name: "Al final sí va el lunes a las 17:00" }));
+    expect(sent()).toEqual([["/api/v1/family/absences", { sessionId: MONDAY, athleteId: "lucia", absent: false }]]);
+  });
+
+  it("says why it could not be, and what the club wrote is not hers to change", async () => {
+    answer(409, { ok: false, message: "Su entrenadora ya la ha apuntado en la lista. Si hay un error, díselo al club." });
+    render(<FamilyHome now={NOW} home={home({ canTell: true, overview: overview({ upcomingSessions: [session(TODAY), session(MONDAY)], attendance: [mark(MONDAY, "excused")] }) })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Hoy no va" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Su entrenadora ya la ha apuntado");
+    expect(screen.queryByRole("button", { name: /Al final sí va el lunes/ })).toBeNull();
+  });
+
+  it("is not there while it is off", () => {
+    render(<FamilyHome now={NOW} home={home({ overview: overview({ upcomingSessions: [session(TODAY)] }) })} />);
+    expect(screen.queryByRole("button", { name: /no va/ })).toBeNull();
   });
 });

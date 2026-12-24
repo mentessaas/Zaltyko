@@ -28,10 +28,10 @@ export async function getClubNextSteps(scope: OwnerScope): Promise<NextStep[]> {
     ]);
     const result = await db.execute(sql`
       select
-        exists (select 1 from zaltyko.attendance_records where organization_id = academy.id) as "firstList",
+        exists (select 1 from zaltyko.attendance_records where organization_id = academy.id and recorded_by_member_id is not null) as "firstList",
         exists (select 1 from zaltyko.attendance_records as record
                 join zaltyko.sessions as session on session.organization_id = record.organization_id and session.id = record.session_id
-                where record.organization_id = academy.id and session.starts_at < now() - interval '7 days') as "secondWeek",
+                where record.organization_id = academy.id and record.recorded_by_member_id is not null and session.starts_at < now() - interval '7 days') as "secondWeek",
         (select count(*) from zaltyko.organization_members where organization_id = academy.id and status = 'active') > 1
           ${team ? sql`or exists (select 1 from zaltyko.organization_member_invitations where organization_id = academy.id and status = 'pending')` : sql``}
           as "hasTeam",

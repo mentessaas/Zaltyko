@@ -10,6 +10,7 @@ import { clubSections } from "@/lib/club-ui/sections";
 import { clubRealPath } from "@/modules/demo/demo-routes";
 
 import { AccountMenu } from "./AccountMenu";
+import { ClubBell } from "./ClubBell";
 import { ClubSearch } from "./ClubSearch";
 import { ClubTabs } from "./ClubTabs";
 import { AddGymnast } from "./gymnasts/AddGymnast";
@@ -22,6 +23,8 @@ interface ClubNavProps {
   locationId?: string | null;
   /** The site the search and the "+" work with; none for who sees the whole club. */
   directorySite?: string | null;
+  /** The bell, when it is on. */
+  notices?: boolean;
   /** The public demo: nobody is signed in and only the five sections exist. */
   demo?: boolean;
 }
@@ -32,6 +35,7 @@ export function ClubNav({
   organizationName,
   locationId,
   directorySite,
+  notices = false,
   demo = false,
 }: ClubNavProps) {
   const pathname = clubRealPath(usePathname());
@@ -53,7 +57,9 @@ export function ClubNav({
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
         >
           <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
-          <span className="truncate">{organizationName?.trim() || "Zaltyko"}</span>
+          <span className="line-clamp-2 break-words text-[15px] leading-tight sm:text-[19px]">
+            {organizationName?.trim() || "Zaltyko"}
+          </span>
         </Link>
         {sections.length ? (
           <ClubTabs
@@ -81,6 +87,7 @@ export function ClubNav({
               }
             />
           ) : null}
+          {notices && capabilities && !demo ? <ClubBell coach={capabilities.coachOperationsOnly} /> : null}
           {demo ? null : <AccountMenu help={capabilities?.coachOperationsOnly ? "entrenadora" : "direccion"} />}
         </div>
       </header>

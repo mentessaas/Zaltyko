@@ -238,8 +238,11 @@ export interface FamilyAttendanceEntry {
   className: string;
   locationName: string;
   timezone: string;
+  sessionId: string;
   sessionStartsAt: string;
   status: AttendanceStatus;
+  /** The family said it, not the club: the family can take it back. */
+  byFamily: boolean;
 }
 export interface FamilyAthleteOverview {
   organizationId: string;
