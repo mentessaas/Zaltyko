@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-native', () => ({ Linking: {}, Platform: { OS: 'ios', Version: '27.0' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
 vi.mock('expo-notifications', () => ({}));
 

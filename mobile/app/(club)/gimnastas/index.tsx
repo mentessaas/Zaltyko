@@ -128,7 +128,7 @@ export default function GymnastsScreen() {
             >
               <Icon name="buscar" color={club.soft} />
               <TextInput
-                value={text}
+                key={at}
                 onChangeText={setText}
                 accessibilityLabel="Buscar una gimnasta"
                 placeholder={seat.sections.club ? 'Su nombre o el de su familia' : 'Su nombre'}
