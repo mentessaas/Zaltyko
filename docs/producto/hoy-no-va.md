@@ -1,7 +1,8 @@
 # "Hoy no va": the family gives notice
 
-Phase 1 of the plan Elvis approved on 24 December 2026. Off: it needs `ZALTYKO_FAMILY_ABSENCE_ENABLED=true` (and
-`ZALTYKO_FAMILY_ACCESS_ENABLED=true`, already on in production). **No SQL.**
+Phase 1 of the plan Elvis approved on 24 December 2026. **On in staging and production since that day.** It needs
+`ZALTYKO_FAMILY_ABSENCE_ENABLED=true` and `ZALTYKO_FAMILY_ACCESS_ENABLED=true`. **No SQL.** To switch it off, remove the
+first one and publish again.
 
 ## What happens
 

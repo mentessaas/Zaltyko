@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — Los avisos, encendidos
+
+- Con el sí de Elvis, en staging y después en producción: la campana, «Hoy no va» y los avisos con «Sí» o «No». Las candidatas `20261224120000` y `20261224130000`, aplicadas en las dos; el esquema queda igual en las dos bases.
+- La ayuda cuenta cómo se escribe a las familias, cómo se contesta y cómo se avisa de que hoy no va.
+- **Los correos no salen** hasta cambiar la clave de Brevo (contesta 401): de momento, los avisos se ven dentro de Zaltyko.
+
 ## 2026-12-24 — Avisos con «Sí» o «No» y a todo el club (apagado)
 
 - Pantalla nueva `/owner/avisos`: la dirección escribe a todo el club, a una sede, a un grupo o a una clase, y puede pedir un «Sí» o un «No» por gimnasta con un último día. Ve quién ha contestado, quién falta y a quién hay que decírselo en persona, y lo recuerda como mucho una vez al día.
