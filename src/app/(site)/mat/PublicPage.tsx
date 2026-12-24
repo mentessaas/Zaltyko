@@ -237,7 +237,7 @@ export function PublicReadingColumn({ children, parts }: { children: ReactNode; 
           <div className="max-w-full sm:w-[56ch]">{children}</div>
         </Sheet>
         {parts ? (
-          <div className="lg:sticky lg:top-6">
+          <div className="rounded-[26px] lg:sticky lg:top-6 lg:max-h-[calc(100dvh-108px)] lg:overflow-y-auto lg:[body:has(header.fixed)_&]:top-[84px]">
             <PartsNav title="En esta página" parts={parts} />
           </div>
         ) : null}
@@ -247,7 +247,7 @@ export function PublicReadingColumn({ children, parts }: { children: ReactNode; 
   return (
     <div className="bg-white">
       <div className={cn(publicContainerClass, "py-14 lg:py-20")}>
-        <div className="max-w-[56ch]">{children}</div>
+        <div className="max-w-[68ch]">{children}</div>
       </div>
     </div>
   );

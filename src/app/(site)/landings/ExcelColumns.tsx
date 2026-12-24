@@ -28,7 +28,7 @@ export function ExcelColumns(): JSX.Element {
         <tbody>
           {COLUMNS.map(([title, synonyms], index) => (
             <tr key={title} className="border-t border-chalk-line align-baseline">
-              <td aria-hidden="true" className="bg-chalk px-3 py-3 text-center text-sm font-bold text-ramp-500">
+              <td className="bg-chalk px-3 py-3 text-center text-sm font-bold text-ramp-500">
                 {String.fromCharCode(65 + index)}
               </td>
               <th scope="row" className="px-3 py-3 font-bold">

@@ -129,7 +129,8 @@
 
 /* No word alone on the last line, and what is selected in our own ink. */
 .club :is(p, li, dd, summary) {
-  text-wrap: pretty;
+  /* Only the style: the shorthand would also undo `truncate`. */
+  text-wrap-style: pretty;
 }
 
 .club ::selection {

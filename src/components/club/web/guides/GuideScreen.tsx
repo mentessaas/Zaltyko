@@ -111,7 +111,7 @@ export function GuideScreen({
         }
       />
       <div className={`${webWidth} grid items-start gap-4 pb-12 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-6`}>
-        <aside className="grid gap-4 lg:sticky lg:top-6 lg:order-2">
+        <aside className="grid gap-4 rounded-[26px] lg:order-2 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-108px)] lg:overflow-y-auto lg:[body:has(header.fixed)_&]:top-[84px]">
           {downloads.length ? (
             <section
               aria-label="Para descargar"

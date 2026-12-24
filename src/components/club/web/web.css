@@ -666,7 +666,13 @@
 
   .club-table tbody td::before {
     content: attr(data-label);
+    /* Said once: a screen reader already has the name from the column. */
+    content: attr(data-label) / "";
     color: var(--club-soft);
+  }
+
+  .dark .club-table tbody td::before {
+    color: #d3d5ea;
   }
 }
 
@@ -693,4 +699,8 @@
 /* The old small print was 12 px. */
 .club-web .text-xs {
   font-size: 0.875rem;
+}
+
+.club-web .text-xs:not([class*="leading-"]) {
+  line-height: 1.25rem;
 }
