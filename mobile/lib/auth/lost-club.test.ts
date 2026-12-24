@@ -159,6 +159,20 @@ describe('after a no, in which clubs she is', () => {
     stop();
   });
 
+  it('says nothing about who came in next, when she has already left', async () => {
+    let arrive: (answer: Response) => void = () => undefined;
+    answers[LOST] = no(404, 'not-found');
+    seats = () => new Promise((resolve) => (arrive = resolve));
+    const { renew, signedOut, stop } = watch();
+    await expect(today(LOST)).rejects.toThrow();
+    await vi.waitFor(() => expect(asks('app/session')).toBe(1));
+    stop();
+    seats = no(401, 'authentication-required');
+    arrive(no(401, 'authentication-required')());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect([renew.mock.calls, signedOut.mock.calls]).toEqual([[], []]);
+  });
+
   it('is not asked when it was the signal, or the server, that failed', async () => {
     const { stop } = watch();
     // With nothing kept to show instead, the screen gets the error.
