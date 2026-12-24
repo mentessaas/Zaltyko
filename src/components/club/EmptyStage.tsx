@@ -19,6 +19,7 @@ export const STAGES = {
   cobros: { clip: "mortal", look: webLook("esmeralda", "diag") },
   club: { clip: "rueda", look: webLook("mandarina", "side") },
   familia: { clip: "rueda", look: webLook("turquesa", "wave") },
+  perdida: { clip: "pirueta", look: webLook("esmeralda", "side") },
 } as const satisfies Record<string, Who & { look: LeotardLook }>;
 
 interface EmptyStageProps {

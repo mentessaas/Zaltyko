@@ -11,6 +11,7 @@ import type { GroupFeeLine, GroupFees as Fees } from "@/modules/owner-directory/
 
 import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
+import { EmptyStage } from "../EmptyStage";
 import { ClubButton } from "../controls";
 import { joinNames, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
@@ -144,12 +145,17 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
           ))}
         </ul>
       ) : (
-        <p className="text-club-soft">
-          Todavía no hay grupos.{" "}
-          <Link href={`/owner/club?${query}`} className="font-semibold text-club-ink underline underline-offset-4">
-            Crear el primero
-          </Link>
-        </p>
+        <EmptyStage
+          of="cobros"
+          title="Todavía no hay grupos"
+          actions={
+            <ClubButton asChild>
+              <Link href={`/owner/club?${query}`}>Crear el primero</Link>
+            </ClubButton>
+          }
+        >
+          <p>Cada grupo tiene su cuota. Al crear el primero la pones aquí.</p>
+        </EmptyStage>
       )}
     </>
   );
