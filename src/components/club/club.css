@@ -409,7 +409,7 @@ body:has([data-offline-strip]) .club-top {
 }
 
 /* The button to press, the other one, and the one that deletes. */
-.club .club-panel :is(button, a)[class~="bg-z-brand-500"] {
+.club :is(.club-panel, .club-door) :is(button, a)[class~="bg-z-brand-500"] {
   min-height: 48px;
   border-radius: 14px;
   background: var(--club-go);

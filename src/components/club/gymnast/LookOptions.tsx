@@ -35,7 +35,7 @@ function Dots({ options, value, onChoose }: {
   onChoose: (id: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-8 gap-1.5 sm:gap-2.5">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-1.5 sm:gap-2.5">
       {options.map((option) => (
         <button
           key={option.id}
@@ -44,7 +44,7 @@ function Dots({ options, value, onChoose }: {
           title={option.name}
           aria-pressed={option.id === value}
           onClick={() => onChoose(option.id)}
-          className={cn("aspect-square min-h-9 w-full rounded-full border-4 border-club-bg shadow-[0_0_0_1px_var(--club-soft)] [forced-color-adjust:none]", chosen)}
+          className={cn("aspect-square min-h-11 w-full rounded-full border-4 border-club-bg shadow-[0_0_0_1px_var(--club-soft)] [forced-color-adjust:none]", chosen)}
           style={{ background: option.value }}
         />
       ))}

@@ -56,7 +56,10 @@ export function DressGroup() {
           >
             <Leotard look={look} className="w-[38%]" />
           </Performer>
-          <Segmented label="Qué elemento hace" options={ELEMENTS} value={clip} onChange={setClip} className="mx-auto" />
+          {/* The cloth of this one is the light one at night too, and so are its buttons. */}
+          <div className="mx-auto [--club-bg:#ffffff] [--club-fill:#ffffff] [--club-ink:#161a3a]">
+            <Segmented label="Qué elemento hace" options={ELEMENTS} value={clip} onChange={setClip} />
+          </div>
         </div>
         <div className="grid content-start gap-5 rounded-[28px] bg-club-bg p-5 text-club-ink [--club-focus:var(--club-ink)] sm:p-6 lg:row-span-2 lg:self-start [&_.grid-cols-4]:!grid-cols-4">
           <LeotardPicker look={look} onChange={setLook} />

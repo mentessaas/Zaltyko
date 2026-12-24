@@ -43,6 +43,12 @@
   background: var(--club-bg);
 }
 
+/* The old sheet keeps the tiles of a blue mat white at night; here there is no blue mat. */
+.dark .club-web :is(.mat-field, .mat-field-deep) .bg-white {
+  background: var(--club-bg);
+  color: var(--club-ink);
+}
+
 /* A band that was a blue mat is now the grey of a card. */
 .club-web .mat-field {
   background: var(--club-fill);
