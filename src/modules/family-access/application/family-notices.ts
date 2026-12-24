@@ -718,6 +718,7 @@ export type OwnerNotice = {
   title: string;
   body: string;
   createdAt: string;
+  locationId: string;
   locationName: string;
   /** The class or the group. Null when it went to the whole site. */
   targetName: string | null;
@@ -746,8 +747,8 @@ export async function getOwnerNoticesBundle(input: {
     if (locationIds.length === 0) return { notices: [], classes: [], groups: [], upcomingSessions: [] };
     const inLocations = (column: SQL) => sql`${column} in (${sql.join(locationIds.map((id) => sql`${id}::uuid`), sql`,`)})`;
     const notices = await rows<{
-      id: string; kind: FamilyNoticeKind; title: string; body: string; created_at: string | Date; location_name: string; target_name: string | null;
-    }>(tx, sql`select n.id::text, n.kind, n.title, n.body, n.created_at, l.name as location_name,
+      id: string; kind: FamilyNoticeKind; title: string; body: string; created_at: string | Date; location_id: string; location_name: string; target_name: string | null;
+    }>(tx, sql`select n.id::text, n.kind, n.title, n.body, n.created_at, n.location_id::text, l.name as location_name,
         coalesce(ct.name, gr.name) as target_name
       from zaltyko.family_notices n
       join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
@@ -794,6 +795,7 @@ export async function getOwnerNoticesBundle(input: {
         title: notice.title,
         body: notice.body,
         createdAt: iso(notice.created_at),
+        locationId: notice.location_id,
         locationName: notice.location_name,
         targetName: notice.target_name,
         recipients: recipients
