@@ -45,11 +45,11 @@ export function GuideTable({ label, head, rows }: { label: string; head: readonl
             <tr key={row.join("|")}>
               {row.map((cell, index) =>
                 index === 0 ? (
-                  <th key={index} scope="row" className="min-w-36 border-b border-chalk-line px-4 py-3 font-bold text-mat-night">
+                  <th key={index} scope="row" className="min-w-28 border-b border-chalk-line px-4 py-3 font-bold text-mat-night">
                     <Inline text={cell} />
                   </th>
                 ) : (
-                  <td key={index} className="min-w-28 border-b border-chalk-line px-4 py-3 text-ramp-600">
+                  <td key={index} className="min-w-24 border-b border-chalk-line px-4 py-3 text-ramp-600">
                     <Inline text={cell} />
                   </td>
                 )

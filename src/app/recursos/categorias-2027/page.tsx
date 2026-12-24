@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 
 import { GuideTable } from "@/app/(site)/blog/BlogContent";
 import { GuideClose, Sources, guideBreadcrumb } from "@/app/(site)/blog/GuidePieces";
@@ -7,6 +8,7 @@ import { PublicPageHeader, PublicPageShell, PublicReadingColumn } from "@/app/(s
 import { Schema } from "@/components/Schema";
 import { CHECKED_ON, DISCIPLINES, SEASON, yearsLabel } from "@/lib/rfeg/categories-2027";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
+import { cn } from "@/lib/utils";
 
 import { CategoryCalculator } from "./CategoryCalculator";
 
@@ -90,14 +92,16 @@ export default function CategoriesPage() {
           <h2 id="tables-title" className="font-display text-2xl font-black uppercase leading-tight text-mat-night">
             Todas las tablas de {SEASON}
           </h2>
-          {DISCIPLINES.map(({ id, label, competitions }) => (
-            <section key={id} aria-labelledby={`table-${id}`} className="mt-8">
-              <h3
-                id={`table-${id}`}
-                className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night"
-              >
-                {label}
-              </h3>
+          <p className="mt-3 text-ramp-600">Toca una modalidad para ver sus tablas.</p>
+          {DISCIPLINES.map(({ id, label, competitions }, index) => (
+            <details key={id} className={cn("group border-b border-chalk-line pb-2", index === 0 && "mt-4 border-t")}>
+              <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 py-3 [&::-webkit-details-marker]:hidden">
+                <h3 className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night">{label}</h3>
+                <ChevronDown
+                  aria-hidden
+                  className="h-5 w-5 shrink-0 text-ramp-400 transition-transform duration-150 group-open:rotate-180"
+                />
+              </summary>
               {id === "gaf" ? (
                 <p className="mt-3 text-ramp-600">
                   El programa Base no va por edad. Lo tienes nivel a nivel en{" "}
@@ -127,7 +131,7 @@ export default function CategoriesPage() {
                   </div>
                 );
               })}
-            </section>
+            </details>
           ))}
         </section>
 

@@ -10,10 +10,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getPublicSiteUrl();
   const lastModified = new Date("2026-10-26T00:00:00Z");
   const posts = await listBlogPosts("es");
+  // The blog index, the calculator and the kit change with the guides.
+  const guidesModified = new Date(`${posts.map(post => post.dateModified).sort().at(-1)}T00:00:00Z`);
   return [
     ...ESSENTIAL_PUBLIC_ROUTES.map(path => ({
       url: `${baseUrl}${path}`,
-      lastModified,
+      lastModified: /^\/(?:blog|recursos\/)/.test(path) ? guidesModified : lastModified,
       changeFrequency: "weekly" as const,
       priority: path === "/" ? 1 : 0.8,
     })),
