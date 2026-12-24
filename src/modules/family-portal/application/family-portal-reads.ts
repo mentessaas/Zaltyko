@@ -78,11 +78,14 @@ export interface FamilyUpcomingSession {
 
 export interface FamilyAttendanceEntry {
   recordId: string;
+  sessionId: string;
   className: string;
   locationName: string;
   timezone: string;
   sessionStartsAt: string;
   status: "present" | "absent" | "excused" | "late";
+  /** The family said it, not the club: the family can take it back. */
+  byFamily: boolean;
 }
 
 export interface FamilyAthleteSchedule extends FamilyAthleteHeader {
@@ -385,6 +388,8 @@ async function loadAttendance(
   const rows = await db
     .select({
       recordId: attendanceRecords.id,
+      sessionId: attendanceRecords.sessionId,
+      memberId: attendanceRecords.recordedByMemberId,
       status: attendanceRecords.status,
       sessionStartsAt: sessions.startsAt,
       className: classTemplates.name,
@@ -438,6 +443,8 @@ async function loadAttendance(
     )
     .map((row) => ({
       recordId: row.recordId,
+      sessionId: row.sessionId,
+      byFamily: row.memberId === null && row.status === "excused",
       className: row.className,
       locationName: row.locationName,
       timezone: row.timezone,

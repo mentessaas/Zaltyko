@@ -135,7 +135,7 @@ export async function POST(request: Request) {
     if (!linkLimit.success) return noStore(rateLimitExceededResponse(linkLimit));
 
     const result = await submitPublicTrialRequest(parsed.data);
-    await announceTrialRequest(result.requestId);
+    if (!result.replayed) await announceTrialRequest(result.requestId);
     return result.replayed
       ? noStore(apiSuccess({ received: true }))
       : received();

@@ -194,7 +194,8 @@ async function loadAttendanceWeeks(input: {
     ),
     recorded as (
       select
-        s.id as session_id,
+        -- A class counts when somebody of the club took its list, not when a family gave notice.
+        case when a.recorded_by_member_id is not null then s.id end as session_id,
         a.status::text as status,
         (s.starts_at at time zone l.timezone)::date as local_day
       from zaltyko.attendance_records a

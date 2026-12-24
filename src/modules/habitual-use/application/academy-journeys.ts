@@ -49,7 +49,7 @@ export async function loadAcademyJourneys(
       from zaltyko.sessions s
       where s.organization_id = o.id
         and exists (select 1 from zaltyko.attendance_records r
-          where r.organization_id = s.organization_id and r.session_id = s.id)
+          where r.organization_id = s.organization_id and r.session_id = s.id and r.recorded_by_member_id is not null)
     ) lists
     where o.status in ('trial', 'active')
       and (${since?.toISOString() ?? null}::timestamptz is null or o.created_at >= ${since?.toISOString() ?? null}::timestamptz)

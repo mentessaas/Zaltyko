@@ -111,7 +111,7 @@ async function attendanceWeekRows(chartScope: OwnerChartScope): Promise<Attendan
       count(*) filter (where attendance.status = 'late')::int as late,
       count(*) filter (where attendance.status = 'excused')::int as excused,
       count(*) filter (where attendance.status = 'absent')::int as absent,
-      count(distinct session.id)::int as sessions
+      (count(distinct session.id) filter (where attendance.recorded_by_member_id is not null))::int as sessions
     from zaltyko.attendance_records attendance
     join zaltyko.sessions session
       on session.organization_id = attendance.organization_id

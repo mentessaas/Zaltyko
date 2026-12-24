@@ -29,6 +29,7 @@ export const USER_NOTICES_COLUMNS = [
   "href",
   "id",
   "kind",
+  "location_id",
   "organization_id",
   "read_at",
   "title",
@@ -59,9 +60,14 @@ let known: { available: boolean; until: number } | null = null;
 export async function isUserNoticesAvailable(ttlMs = 30_000): Promise<boolean> {
   if (!isUserNoticesFlagOn()) return false;
   if (known && known.until > Date.now()) return known.available;
-  const available = await isUserNoticesStorageAvailable().catch(() => false);
-  known = { available, until: Date.now() + ttlMs };
-  return available;
+  try {
+    known = { available: await isUserNoticesStorageAvailable(), until: Date.now() + ttlMs };
+    return known.available;
+  } catch (error) {
+    // A database that did not answer says nothing about the table: ask again next time.
+    logger.error("user_notices.availability_failed", error instanceof Error ? error : undefined);
+    return false;
+  }
 }
 
 function unavailable() {
@@ -70,7 +76,8 @@ function unavailable() {
 
 /**
  * What this account may still see: its own notices, and those of a club only
- * while it belongs to it. Leaving a club takes them away on the next request.
+ * while it belongs to it and keeps the site they are about. Leaving takes them
+ * away on the next request.
  */
 function mayRead(userId: string): SQL {
   return sql`n.user_id=${userId}::uuid
@@ -78,7 +85,9 @@ function mayRead(userId: string): SQL {
     and (n.organization_id is null or exists (
       select 1 from zaltyko.organization_members m
       join zaltyko.organizations o on o.id=m.organization_id and o.status in ('trial','active')
-      where m.organization_id=n.organization_id and m.user_id=n.user_id and m.status='active'))`;
+      where m.organization_id=n.organization_id and m.user_id=n.user_id and m.status='active'
+        and (n.location_id is null or m.location_scope_mode='all' or exists (select 1 from zaltyko.member_location_scopes s
+          where s.organization_id=m.organization_id and s.member_id=m.id and s.location_id=n.location_id))))`;
 }
 
 export async function listUserNotices(userId: string): Promise<UserNotices> {
@@ -108,54 +117,85 @@ export async function listUserNotices(userId: string): Promise<UserNotices> {
 
 /** Another account's notice changes nothing, and is not told apart from one already read. */
 export async function markUserNoticesRead(userId: string, body: unknown): Promise<{ updated: number }> {
-  const { noticeIds } = markUserNoticesReadSchema.parse(body);
+  const { upTo } = markUserNoticesReadSchema.parse(body);
   if (!(await isUserNoticesAvailable())) throw unavailable();
   const updated = await query(db, sql`update zaltyko.user_notices set read_at=clock_timestamp()
     where user_id=${userId}::uuid and read_at is null
-      and id in (${sql.join(noticeIds.map((id) => sql`${id}::uuid`), sql`,`)})
+      and created_at <= (select newest.created_at from zaltyko.user_notices newest
+        where newest.id=${upTo}::uuid and newest.user_id=${userId}::uuid)
     returning id`);
   return { updated: updated.length };
 }
 
 export type Announcement = UserNoticeText & {
   organizationId: string | null;
+  /** The site it is about, when it is about one. */
+  locationId?: string | null;
   kind: UserNoticeKind;
   href: string;
   /** What makes this event itself: saying it twice leaves one notice. */
   event: readonly string[];
+  /**
+   * An event that keeps growing is still one notice. `renew` brings it back as
+   * new; `correct` only puts its words right, without asking for attention.
+   */
+  repeated?: "renew" | "correct";
   /** A query with one column, user_id. */
   to: SQL;
   /** Who did it does not need to be told. */
   except?: string | null;
 };
 
+const keyOf = (kind: UserNoticeKind, event: readonly string[]) =>
+  createHash("sha256").update(JSON.stringify([kind, ...event])).digest("hex");
+
 /**
  * Tells several accounts that something happened. It runs after the change is
- * saved and never fails it: repeating the change says it again and the key of
- * the event leaves one notice. It also drops what is too old for those people.
+ * saved and never fails it: the key of the event leaves one notice however many
+ * times it is said. It also drops what is too old in that club.
  */
 export async function announce(input: Announcement): Promise<number> {
   if (!(await isUserNoticesAvailable())) return 0;
-  const dedupeKey = createHash("sha256").update(JSON.stringify([input.kind, ...input.event])).digest("hex");
+  const conflict =
+    input.repeated === "renew"
+      ? sql`do update set title=excluded.title, body=excluded.body, href=excluded.href, created_at=clock_timestamp(), read_at=null`
+      : input.repeated === "correct"
+        ? sql`do update set title=excluded.title, body=excluded.body`
+        : sql`do nothing`;
   try {
     return await db.transaction(async (tx) => {
+      // The change is already saved: nobody waits long for the bell.
+      await tx.execute(sql`set local lock_timeout = '2s'`);
       const told = await query<{ user_id: string }>(tx, sql`
-        insert into zaltyko.user_notices (user_id, organization_id, kind, title, body, href, dedupe_key)
-        select t.user_id, ${input.organizationId}::uuid, ${input.kind}, ${input.title}, ${input.body}, ${input.href}, ${dedupeKey}
+        insert into zaltyko.user_notices (user_id, organization_id, location_id, kind, title, body, href, dedupe_key)
+        select t.user_id, ${input.organizationId}::uuid, ${input.locationId ?? null}::uuid, ${input.kind}, ${input.title}, ${input.body},
+          ${input.href}, ${keyOf(input.kind, input.event)}
         from (select distinct r.user_id from (${input.to}) r
               where r.user_id is not null and r.user_id is distinct from ${input.except ?? null}::uuid
               limit ${USER_NOTICE_RECIPIENT_LIMIT}) t
-        on conflict (user_id, dedupe_key) do nothing
+        on conflict (user_id, dedupe_key) ${conflict}
         returning user_id::text`);
       if (told.length > 0) {
         await tx.execute(sql`delete from zaltyko.user_notices
-          where user_id in (${sql.join(told.map(({ user_id }) => sql`${user_id}::uuid`), sql`,`)})
-            and created_at <= clock_timestamp() - make_interval(days => ${USER_NOTICE_DAYS})`);
+          where created_at <= clock_timestamp() - make_interval(days => ${USER_NOTICE_DAYS})
+            and (organization_id=${input.organizationId}::uuid
+              or user_id in (${sql.join(told.map(({ user_id }) => sql`${user_id}::uuid`), sql`,`)}))`);
       }
       return told.length;
     });
   } catch (error) {
     logger.error("user_notices.announce_failed", error instanceof Error ? error : undefined, { kind: input.kind });
     return 0;
+  }
+}
+
+/** What was said is no longer so, and nobody has to read it. */
+export async function takeBack(organizationId: string, kind: UserNoticeKind, event: readonly string[]): Promise<void> {
+  if (!(await isUserNoticesAvailable())) return;
+  try {
+    await db.execute(sql`delete from zaltyko.user_notices
+      where organization_id=${organizationId}::uuid and dedupe_key=${keyOf(kind, event)}`);
+  } catch (error) {
+    logger.error("user_notices.take_back_failed", error instanceof Error ? error : undefined, { kind });
   }
 }

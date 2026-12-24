@@ -81,7 +81,7 @@ export async function loadUsageWeeks(client: DatabaseClient, weekCount: number):
           union
           select a.organization_id
           from zaltyko.attendance_records a
-          where a.recorded_at >= b.from_at and a.recorded_at < b.to_at
+          where a.recorded_at >= b.from_at and a.recorded_at < b.to_at and a.recorded_by_member_id is not null
         ) x
         join zaltyko.organizations o
           on o.id = x.organization_id and o.status in ('trial', 'active')
@@ -96,7 +96,7 @@ export async function loadUsageWeeks(client: DatabaseClient, weekCount: number):
           and s.starts_at >= b.from_at and s.starts_at < b.to_at
           and exists (
             select 1 from zaltyko.attendance_records a
-            where a.organization_id = s.organization_id and a.session_id = s.id
+            where a.organization_id = s.organization_id and a.session_id = s.id and a.recorded_by_member_id is not null
           )
       )::int as sessions_with_attendance,
       (
@@ -167,7 +167,7 @@ export async function loadAcademyActivity(client: DatabaseClient): Promise<Acade
       from (
         select max(a.recorded_at) as ts
         from zaltyko.attendance_records a
-        where a.organization_id = o.id
+        where a.organization_id = o.id and a.recorded_by_member_id is not null
           and a.recorded_at > now() - make_interval(days => ${USAGE_ACTIVITY_LOOKBACK_DAYS})
         union all
         select ((max(ue.occurred_on) + 1)::timestamp at time zone ${zone}::text) - interval '1 second' as ts

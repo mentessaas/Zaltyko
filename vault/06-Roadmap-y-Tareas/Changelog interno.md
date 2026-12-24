@@ -7,10 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — «Hoy no va»: la familia avisa (apagado)
+
+- Detrás de `ZALTYKO_FAMILY_ABSENCE_ENABLED`. **Sin SQL**: es la marca «Avisó» de siempre, sin autora del equipo (`recorded_by_member_id` vacío).
+- Lo que dice una familia no cuenta como lista pasada en recordatorios, pendientes, primeros pasos ni cifras de uso. Quien añada una lectura nueva de «¿hay lista?» debe hacer lo mismo.
+- No se pregunta el motivo (sería un dato de salud) y la marca de la entrenadora manda. Detalle en `docs/producto/hoy-no-va.md`.
+
 ## 2026-12-24 — La campana del panel (apagada)
 
 - Fase 1 del plan aprobado por Elvis el 24-12-2026. Detrás de `ZALTYKO_USER_NOTICES_ENABLED` y de la candidata `20261224120000_user_notices_candidate.sql`, **sin aplicar en ningún entorno**.
-- Avisa al equipo de cuatro cosas: clase cancelada o cambiada, quién la da, solicitud de prueba nueva e invitación aceptada. No es un chat, no manda correos y ningún texto nombra a una gimnasta.
+- Avisa al equipo de clase cancelada o cambiada, quién la da, quién no viene, solicitud de prueba nueva e invitación aceptada. No es un chat, no manda correos y ningún texto nombra a una gimnasta.
 - El aviso es de la cuenta: al salir del club deja de verse, y al suprimir la cuenta o la academia se borra.
 - Falta: la campana de las familias y de la app móvil. Detalle en `docs/producto/campana.md`.
 

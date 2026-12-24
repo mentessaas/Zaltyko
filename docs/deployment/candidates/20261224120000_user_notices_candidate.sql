@@ -11,8 +11,8 @@ set local lock_timeout = '3s';
 
 do $user_notices_candidate_preflight$
 begin
-  if to_regclass('zaltyko.organizations') is null or to_regclass('auth.users') is null then
-    raise exception 'User notices candidate requires zaltyko.organizations and auth.users; inspect existing schema before promotion';
+  if to_regclass('zaltyko.organizations') is null or to_regclass('zaltyko.locations') is null or to_regclass('auth.users') is null then
+    raise exception 'User notices candidate requires zaltyko.organizations, zaltyko.locations and auth.users; inspect existing schema before promotion';
   end if;
   if to_regclass('zaltyko.user_notices') is not null then
     raise exception 'User notices candidate requires zaltyko.user_notices absent; inspect existing schema before promotion';
@@ -24,6 +24,8 @@ create table zaltyko.user_notices (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   organization_id uuid references zaltyko.organizations(id) on delete cascade,
+  -- The site it is about: whoever loses that site stops seeing it.
+  location_id uuid,
   kind text not null check (kind ~ '^[a-z][a-z_]{2,39}$'),
   title text not null check (length(btrim(title)) >= 1 and length(title) <= 140),
   body text not null check (length(btrim(body)) >= 1 and length(body) <= 2000),
@@ -32,12 +34,14 @@ create table zaltyko.user_notices (
   dedupe_key text not null check (dedupe_key ~ '^[0-9a-f]{64}$'),
   created_at timestamptz not null default now(),
   read_at timestamptz,
-  unique (user_id, dedupe_key)
+  unique (user_id, dedupe_key),
+  foreign key (organization_id, location_id) references zaltyko.locations(organization_id, id) on delete cascade,
+  check (location_id is null or organization_id is not null)
 );
 create index user_notices_user_created_idx
   on zaltyko.user_notices(user_id, created_at desc, id);
 create index user_notices_organization_idx
-  on zaltyko.user_notices(organization_id);
+  on zaltyko.user_notices(organization_id, location_id);
 
 alter table zaltyko.user_notices enable row level security;
 alter table zaltyko.user_notices force row level security;

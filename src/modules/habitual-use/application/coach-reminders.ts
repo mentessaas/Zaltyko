@@ -99,6 +99,8 @@ export async function loadCoachSessionCandidatePage(input: {
         and not exists (
           select 1 from zaltyko.attendance_records a
           where a.organization_id = s.organization_id and a.session_id = s.id
+            -- What a family said beforehand is not a list (docs/producto/hoy-no-va.md).
+            and a.recorded_by_member_id is not null
         )
         and extract(hour from (${at}::timestamptz at time zone l.timezone)) between 7 and 21`;
 
@@ -118,6 +120,8 @@ export async function loadCoachSessionCandidatePage(input: {
       exists (
         select 1 from zaltyko.attendance_records a
         where a.organization_id = s.organization_id and a.session_id = s.id
+            -- What a family said beforehand is not a list (docs/producto/hoy-no-va.md).
+            and a.recorded_by_member_id is not null
       ) as has_attendance,
       m.id as member_id,
       m.user_id,

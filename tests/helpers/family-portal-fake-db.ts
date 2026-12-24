@@ -403,6 +403,8 @@ function selectRows(
       .filter((row) => has(row.organizationId) && has(row.athleteId))
       .map((row) => ({
         recordId: row.recordId,
+        sessionId: row.recordId,
+        memberId: "member",
         status: row.status,
         sessionStartsAt: new Date(row.sessionStartsAt),
         className: classesById[row.classTemplateId].name,

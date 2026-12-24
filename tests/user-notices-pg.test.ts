@@ -109,7 +109,7 @@ describe.skipIf(!disposablePgEnabled)("The bell on disposable PostgreSQL", () =>
     if (disposablePgEnabled) for (const step of undo.reverse()) await step();
   });
 
-  it("whoever gives a class hears that it was cancelled, once, in the words of the families", async () => {
+  it("whoever gives a class hears that it was cancelled, once, in the words of the families but the reason", async () => {
     const tell = await cancel(await session(2, marta.profileId), northManager);
     await tell();
     await tell();
@@ -117,7 +117,9 @@ describe.skipIf(!disposablePgEnabled)("The bell on disposable PostgreSQL", () =>
     expect(unread).toBe(1);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ title: "Sesión cancelada: Base 3", isNew: true });
-    expect(notices[0]!.body).toContain("Pabellón cerrado");
+    // The reason is typed by hand and could name somebody: it stays with the families' notice.
+    expect(notices[0]!.body).toContain("Se cancela la sesión de Base 3");
+    expect(notices[0]!.body).not.toContain("Pabellón cerrado");
     expect(notices[0]!.href).toBe(`/owner/attendance?organizationId=${academy.organizationId}&locationId=${north}`);
     // Nobody else: not the other coach, not who did it, not the direction.
     for (const other of [ivan, northManager, owner]) expect(await titles(other.userId)).toEqual([]);
@@ -179,13 +181,43 @@ describe.skipIf(!disposablePgEnabled)("The bell on disposable PostgreSQL", () =>
     expect((await titles(owner.userId)).filter((title) => title === "Han aceptado tu invitación")).toHaveLength(1);
   });
 
-  it("nobody reads or marks what belongs to another account", async () => {
-    const [mine] = (await listUserNotices(marta.userId)).notices;
-    expect(await markUserNoticesRead(ivan.userId, { noticeIds: [mine!.id] })).toEqual({ updated: 0 });
-    const before = (await listUserNotices(marta.userId)).unread;
-    expect(await markUserNoticesRead(marta.userId, { noticeIds: [mine!.id] })).toEqual({ updated: 1 });
-    expect(await markUserNoticesRead(marta.userId, { noticeIds: [mine!.id] })).toEqual({ updated: 0 });
-    expect((await listUserNotices(marta.userId)).unread).toBe(before - 1);
+  it("a hundred requests are one notice, which comes back as new", async () => {
+    const link = await db.execute(sql`select token from zaltyko.admission_links where organization_id = ${academy.organizationId}::uuid`);
+    const mine = async () => (await listUserNotices(northManager.userId)).notices.filter(({ title }) => title === "Nueva solicitud de prueba");
+    await markUserNoticesRead(northManager.userId, { upTo: (await mine())[0]!.id });
+    expect((await mine())[0]!.isNew).toBe(false);
+    for (let index = 0; index < 3; index += 1) {
+      const { requestId } = await submitPublicTrialRequest({
+        linkToken: String(link.rows[0]!.token), submissionId: randomUUID(), locationId: north, contactName: "Rosa Molina",
+        contactEmail: `ci-bell-${index}@example.invalid`, contactPhone: null, athleteGivenName: "Vera", athleteBirthYear: null, message: null, privacyConsent: true,
+      } as Parameters<typeof submitPublicTrialRequest>[0]);
+      await announceTrialRequest(requestId);
+    }
+    expect(await mine()).toHaveLength(1);
+    expect((await mine())[0]!.isNew).toBe(true);
+  });
+
+  it("nobody reads what belongs to another account, and reading takes everything up to there", async () => {
+    // More than fit in the list: none of them may stay counted for ever.
+    await db.execute(sql`insert into zaltyko.user_notices (user_id, organization_id, kind, title, body, href, dedupe_key, created_at)
+      select ${marta.userId}::uuid, ${academy.organizationId}::uuid, 'team_joined', 'Antiguo', 'x', '/owner', encode(sha256(n::text::bytea), 'hex'), now() - interval '1 day'
+      from generate_series(1, 40) n`);
+    const { notices, unread } = await listUserNotices(marta.userId);
+    expect(notices).toHaveLength(30);
+    expect(unread).toBeGreaterThan(40);
+    expect(await markUserNoticesRead(ivan.userId, { upTo: notices[0]!.id })).toEqual({ updated: 0 });
+    expect((await listUserNotices(marta.userId)).unread).toBe(unread);
+    // One that arrives while she reads is still new.
+    expect(await markUserNoticesRead(marta.userId, { upTo: notices[1]!.id })).toEqual({ updated: unread - 1 });
+    expect((await listUserNotices(marta.userId)).unread).toBe(1);
+    expect(await markUserNoticesRead(marta.userId, { upTo: notices[0]!.id })).toEqual({ updated: 1 });
+  });
+
+  it("losing a site takes away what it is about", async () => {
+    expect(await titles(northManager.userId)).toContain("Nueva solicitud de prueba");
+    await db.execute(sql`update zaltyko.member_location_scopes set location_id = ${south}::uuid where member_id = ${northManager.memberId}::uuid`);
+    expect(await titles(northManager.userId)).toEqual([]);
+    await db.execute(sql`update zaltyko.member_location_scopes set location_id = ${north}::uuid where member_id = ${northManager.memberId}::uuid`);
   });
 
   it("leaving the club takes its notices away, and the old ones go by themselves", async () => {

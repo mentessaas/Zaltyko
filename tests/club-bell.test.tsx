@@ -44,8 +44,8 @@ describe("the bell", () => {
     expect(fresh!.textContent).toContain("Nuevo.");
     expect(old!.textContent).not.toContain("Nuevo.");
     expect(fresh!.getAttribute("href")).toBe("/owner/attendance?organizationId=o");
-    // Only what was new is marked, and the number goes; the mark stays while it is open.
-    expect(asked.filter(({ url }) => url.endsWith("/read"))).toEqual([{ url: "/api/v1/notices/read", body: { noticeIds: ["3"] } }]);
+    // Everything up to the newest is read, and the number goes; the mark stays while it is open.
+    expect(asked.filter(({ url }) => url.endsWith("/read"))).toEqual([{ url: "/api/v1/notices/read", body: { upTo: "3" } }]);
     expect(await screen.findByRole("button", { name: "Avisos", hidden: true })).toBeTruthy();
     expect(list.getAllByRole("link")[0]!.textContent).toContain("Nuevo.");
   });

@@ -829,6 +829,8 @@ export function demoFamilyHome(athleteId: string, now = new Date()): FamilyHome 
       ),
       attendance: lastLessons(gymnast, now).map((lesson) => ({
         recordId: lesson.id,
+        sessionId: lesson.id,
+        byFamily: false,
         ...place,
         sessionStartsAt: lesson.startsAt,
         status: markOf(gymnast, lesson),
@@ -849,6 +851,8 @@ export function demoFamilyHome(athleteId: string, now = new Date()): FamilyHome 
       },
     ],
     skills,
+    // It would be sent to nobody.
+    canTell: false,
     timezone: DEMO_TIMEZONE,
     missing: [],
   };

@@ -153,7 +153,7 @@ export const OPTIONAL_USER_NOTICES_EXPORT_TABLES = [
     table: "user_notices",
     category: "personal_notices",
     reason: "Notices belong to the account that received them and carry its shared Auth identifier; only this academy's count is included.",
-    columns: ["id", "user_id", "organization_id", "kind", "title", "body", "href", "dedupe_key", "created_at", "read_at"],
+    columns: ["id", "user_id", "organization_id", "location_id", "kind", "title", "body", "href", "dedupe_key", "created_at", "read_at"],
   },
 ] as const;
 

@@ -314,6 +314,7 @@ describe("inventario de derechos de datos frente al SQL", () => {
     expect(candidate.get("user_notices")!.foreignKeys).toEqual([
       { columns: ["user_id"], target: "auth.users", action: "cascade" },
       { columns: ["organization_id"], target: "zaltyko.organizations", action: "cascade" },
+      { columns: ["organization_id", "location_id"], target: "zaltyko.locations", action: "cascade" },
     ]);
     expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_USER_NOTICES_EXPORT_TABLES);
     expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => name === "user_notices")).toBe(false);

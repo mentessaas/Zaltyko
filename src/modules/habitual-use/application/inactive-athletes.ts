@@ -38,7 +38,7 @@ function inactiveAthleteIds(input: { organizationId: string; locationIds: string
           and s.starts_at < ${at}::timestamptz
           and exists (
             select 1 from zaltyko.attendance_records r
-            where r.organization_id = s.organization_id and r.session_id = s.id
+            where r.organization_id = s.organization_id and r.session_id = s.id and r.recorded_by_member_id is not null
           )
       )
       and not exists (

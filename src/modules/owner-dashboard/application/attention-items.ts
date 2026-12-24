@@ -88,6 +88,7 @@ export async function getOwnerAttentionItems(input: {
             select 1 from zaltyko.attendance_records a
             where a.organization_id = s.organization_id
               and a.session_id = s.id
+              and a.recorded_by_member_id is not null
           )
           and ${expectedAt(sql`(s.starts_at at time zone l.timezone)::date`)} > 0
       )

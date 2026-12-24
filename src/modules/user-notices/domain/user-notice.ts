@@ -28,6 +28,7 @@ export type UserNoticeKind =
   | "session_rescheduled"
   | "session_assigned"
   | "session_unassigned"
+  | "absence_told"
   | "trial_requested"
   | "team_joined";
 
@@ -45,7 +46,8 @@ export type UserNotice = {
 
 export type UserNotices = { unread: number; notices: UserNotice[] };
 
-export const markUserNoticesReadSchema = z.object({ noticeIds: z.array(z.guid()).min(1).max(USER_NOTICES_LIMIT) }).strict();
+/** Opening the bell reads everything up to the newest one shown, also what no longer fits in the list. */
+export const markUserNoticesReadSchema = z.object({ upTo: z.guid() }).strict();
 
 export type SessionFacts = {
   className: string;
@@ -63,6 +65,16 @@ export function sessionAssignmentText(kind: "session_assigned" | "session_unassi
         title: `Ya no te toca ${session.className}`.slice(0, 140),
         body: `${session.locationName}, ${when}. Ha cambiado quién da esta clase.`,
       };
+}
+
+/** Without names: the list has them, already marked. */
+export function absenceToldText(count: number, session: SessionFacts): UserNoticeText {
+  return {
+    title: `${count === 1 ? "Una gimnasta no va" : `${count} gimnastas no van`} a ${session.className}`.slice(0, 140),
+    body: `${session.locationName}, ${formatSessionWhen(session.startsAt, session.endsAt, session.timeZone)}. ${
+      count === 1 ? "Su familia lo ha avisado y ya sale" : "Sus familias lo han avisado y ya salen"
+    } como «Avisó» en la lista.`,
+  };
 }
 
 export function trialRequestedText(locationName: string): UserNoticeText {

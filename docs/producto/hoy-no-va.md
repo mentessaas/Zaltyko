@@ -1,0 +1,33 @@
+# "Hoy no va": the family gives notice
+
+Phase 1 of the plan Elvis approved on 24 December 2026. Off: it needs `ZALTYKO_FAMILY_ABSENCE_ENABLED=true` (and
+`ZALTYKO_FAMILY_ACCESS_ENABLED=true`, already on in production). **No SQL.**
+
+## What happens
+
+1. In `/familia`, under the name of the gymnast, one button: **Hoy no va** (or "Mañana no va", "El viernes no va"). Under
+   it, "Avisar de otro día" with every class of the next two weeks.
+2. Whoever gives that class finds her on the list as «Avisó», without doing anything. With the bell on
+   (`docs/producto/campana.md`) she also has one notice per class that says how many are not coming.
+3. "Al final sí va" takes it back.
+
+## Rules
+
+- **It is the mark a coach already writes**, `excused`, on the same row of `attendance_records`. `recorded_by_member_id`
+  is empty: that is what says it was the family.
+- **What a family says is not a list taken.** The reminder of a missing list, what the direction has pending, the first
+  steps of a club, who has not come for two weeks and the figures of use only count marks with a member. A new read
+  that asks "was the list taken?" has to do the same.
+- **The coach's mark wins.** Once somebody of the club marked her, the family can no longer change it from here.
+- **No reason is asked**: it would almost always be about her health.
+- Not for a class that is cancelled or over. Another family's gymnast, a tutor who may not see her and a class that is
+  not hers answer the same 404.
+- Both changes are kept in the audit log, as `attendance.family_told` and `attendance.family_withdrew`.
+
+## Where it is
+
+- `src/modules/attendance/application/family-absence.ts`, `POST /api/v1/family/absences`.
+- `src/components/club/family/FamilyAbsence.tsx`; what can be told, in `absenceDays` (`words.ts`).
+- Tests: `tests/family-screens.test.tsx` and `tests/family-absence-pg.test.ts` (disposable PostgreSQL).
+
+Not done yet: the button in the phone app and in the public demo.

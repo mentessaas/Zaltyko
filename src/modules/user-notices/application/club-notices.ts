@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { logger } from "@/lib/logger";
 import {
+  absenceToldText,
   clubHref,
   sessionAssignmentText,
   TEAM_JOINED_TEXT,
@@ -10,7 +11,7 @@ import {
   type SessionFacts,
 } from "@/modules/user-notices/domain/user-notice";
 
-import { announce, isUserNoticesAvailable } from "./user-notices";
+import { announce, isUserNoticesAvailable, takeBack } from "./user-notices";
 
 /**
  * What the staff of a club hears about. Every function runs after the change is
@@ -66,7 +67,8 @@ function managersOf(organizationId: string, locationId: string): SQL {
 
 /**
  * A class was cancelled or moved: whoever gives it hears about it, with the
- * very words its families read. The notice for them is already saved.
+ * words its families read. Without the reason: somebody types it, and it could
+ * name a gymnast in a text that stays here.
  */
 export async function announceSessionChange(input: {
   organizationId: string;
@@ -86,7 +88,8 @@ export async function announceSessionChange(input: {
       organizationId: input.organizationId,
       kind: notice.kind,
       title: notice.title,
-      body: notice.body,
+      body: notice.body.split("\nMotivo: ")[0]!,
+      locationId: notice.location_id,
       href: clubHref("/owner/attendance", input.organizationId, notice.location_id),
       event: [input.familyNoticeId],
       to: accountsOf(
@@ -123,6 +126,7 @@ export async function announceSessionCoaches(input: {
         organizationId: input.organizationId,
         kind,
         ...sessionAssignmentText(kind, session),
+        locationId: session.locationId,
         href: clubHref("/owner/attendance", input.organizationId, session.locationId),
         event: [input.sessionId, input.requestId],
         to: accountsOf(input.organizationId, sql.join(profiles.map((id) => sql`${id}::uuid`), sql`,`)),
@@ -132,7 +136,50 @@ export async function announceSessionCoaches(input: {
   });
 }
 
-/** A family asked for a trial class through the public page. */
+/**
+ * A family said that somebody will not come, or that she will after all.
+ * Whoever gives the class hears about it; with nobody assigned, who runs the
+ * site. One notice per class, which says how many.
+ */
+export async function announceAbsences(input: {
+  organizationId: string;
+  sessionId: string;
+  change: "told" | "withdrawn";
+}): Promise<void> {
+  await quietly("absence", async () => {
+    const { organizationId, sessionId } = input;
+    const session = await loadSession(organizationId, sessionId);
+    if (!session) return;
+    const result = await db.execute(sql`select count(*)::int as told from zaltyko.attendance_records
+      where organization_id=${organizationId}::uuid and session_id=${sessionId}::uuid
+        and status='excused' and recorded_by_member_id is null`);
+    const told = (result.rows[0] as { told: number }).told;
+    if (told === 0) return takeBack(organizationId, "absence_told", [sessionId]);
+    const coaches = accountsOf(
+      organizationId,
+      sql`select ss.staff_profile_id from zaltyko.session_staff ss
+        where ss.organization_id=${organizationId}::uuid and ss.session_id=${sessionId}::uuid`
+    );
+    await announce({
+      organizationId,
+      locationId: session.locationId,
+      kind: "absence_told",
+      ...absenceToldText(told, session),
+      href: `${clubHref("/owner/attendance", organizationId, session.locationId)}&sessionId=${sessionId}`,
+      event: [sessionId],
+      repeated: input.change === "told" ? "renew" : "correct",
+      to: sql`with coaches as (${coaches})
+        select user_id from coaches
+        union all select m.user_id from (${managersOf(organizationId, session.locationId)}) m where not exists (select 1 from coaches)`,
+    });
+  });
+}
+
+/**
+ * A family asked for a trial class through the public page. One notice per site
+ * that comes back as new: the page is public, and a hundred requests must not
+ * bury everything else.
+ */
 export async function announceTrialRequest(requestId: string): Promise<void> {
   await quietly("trial_request", async () => {
     const result = await db.execute(sql`select r.organization_id::text, r.location_id::text, l.name as location_name
@@ -145,8 +192,10 @@ export async function announceTrialRequest(requestId: string): Promise<void> {
       organizationId: row.organization_id,
       kind: "trial_requested",
       ...trialRequestedText(row.location_name),
+      locationId: row.location_id,
       href: clubHref("/owner/requests", row.organization_id, row.location_id),
-      event: [requestId],
+      event: [row.location_id],
+      repeated: "renew",
       to: managersOf(row.organization_id, row.location_id),
     });
   });

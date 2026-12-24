@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { getSessionCoaches, setSessionCoaches } from "@/modules/coach-assignment/application/coach-assignment-service";
 import { notifySessionSubstitution } from "@/modules/family-access/application/family-notices";
 import {
+  normalizeStaffProfileIds,
   sessionCoachesQuerySchema,
   setSessionCoachesCommandSchema,
 } from "@/modules/coach-assignment/domain/coach-assignment";
@@ -90,14 +91,17 @@ export async function PUT(request: Request, context: { params: Promise<{ session
         substitutionChangedAt: result.substitution.changedAt,
       });
     }
-    await announceSessionCoaches({
-      organizationId: body.data.organizationId,
-      actorUserId: user.id,
-      sessionId: result.sessionId,
-      before: body.data.expectedStaffProfileIds,
-      after: body.data.staffProfileIds,
-      requestId: body.data.clientRequestId,
-    });
+    // The service has just checked that `expected` is who had it. In a replay nobody checks it.
+    if (!result.replayed) {
+      await announceSessionCoaches({
+        organizationId: body.data.organizationId,
+        actorUserId: user.id,
+        sessionId: result.sessionId,
+        before: normalizeStaffProfileIds(body.data.expectedStaffProfileIds),
+        after: normalizeStaffProfileIds(body.data.staffProfileIds),
+        requestId: body.data.clientRequestId,
+      });
+    }
     return readResponse(result);
   } catch (error) {
     return coachAssignmentError(error);

@@ -38,13 +38,13 @@ export function ClubBell({ coach }: { coach: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const asked = useRef(0);
 
-  const ask = useCallback(async (): Promise<UserNotice[]> => {
+  const ask = useCallback(async (): Promise<UserNotices> => {
     asked.current = Date.now();
     const found = await clubRequest<UserNotices>(NOTICES);
     setUnread(found.unread);
     setNotices(found.notices);
     setError(null);
-    return found.notices;
+    return found;
   }, []);
 
   useEffect(() => {
@@ -60,14 +60,14 @@ export function ClubBell({ coach }: { coach: boolean }) {
   async function read() {
     setError(null);
     try {
-      const fresh = (await ask()).filter(({ isNew }) => isNew).map(({ id }) => id);
-      if (fresh.length === 0) return;
+      const { unread: fresh, notices: shown } = await ask();
+      if (fresh === 0 || !shown[0]) return;
       await clubRequest(`${NOTICES}/read`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ noticeIds: fresh }),
+        body: JSON.stringify({ upTo: shown[0].id }),
       });
-      setUnread((count) => Math.max(0, count - fresh.length));
+      setUnread(0);
     } catch (cause) {
       setError(errorText(cause));
     }
