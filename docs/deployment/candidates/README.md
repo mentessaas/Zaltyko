@@ -25,6 +25,7 @@ To undo it: `alter table zaltyko.groups drop column color, drop column leotard_c
 | Candidata | SHA-256 | Estado |
 |---|---|---|
 | `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | Aplicada en staging y en producción el 23-12-2026 (autorización de Elvis para cada una) |
+| `20261224120000_user_notices_candidate.sql` | `5d68b64bfb3f048cd85b3e698904b116cd4a602b1b5f84a4e55a70a93997d9c8` | Sin aplicar en ningún entorno. La campana (`docs/producto/campana.md`): una tabla nueva, sin tocar lo que hay |
 
 Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
 of the same academy, and its partial index (ADR-0033). No row changes and no new

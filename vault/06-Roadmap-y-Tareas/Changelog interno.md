@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — La campana del panel (apagada)
+
+- Fase 1 del plan aprobado por Elvis el 24-12-2026. Detrás de `ZALTYKO_USER_NOTICES_ENABLED` y de la candidata `20261224120000_user_notices_candidate.sql`, **sin aplicar en ningún entorno**.
+- Avisa al equipo de cuatro cosas: clase cancelada o cambiada, quién la da, solicitud de prueba nueva e invitación aceptada. No es un chat, no manda correos y ningún texto nombra a una gimnasta.
+- El aviso es de la cuenta: al salir del club deja de verse, y al suprimir la cuenta o la academia se borra.
+- Falta: la campana de las familias y de la app móvil. Detalle en `docs/producto/campana.md`.
+
 ## 2026-12-24 — El titular de la portada cambia con cada elemento
 
 - Pedido por Elvis, «sin dejar de lado el SEO». Cinco mensajes: qué es, la lista, las cuotas, el Excel y los niveles.

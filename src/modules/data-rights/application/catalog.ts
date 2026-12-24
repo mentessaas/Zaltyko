@@ -143,6 +143,20 @@ export const OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES = [
   },
 ] as const;
 
+/** The bell (docs/deployment/candidates/20261224120000_user_notices_candidate.sql,
+ * not applied in any environment). A notice belongs to the person it was sent
+ * to, not to the academy: it goes with the account when that is erased, and the
+ * academy's bundle says only how many there are.
+ */
+export const OPTIONAL_USER_NOTICES_EXPORT_TABLES = [
+  {
+    table: "user_notices",
+    category: "personal_notices",
+    reason: "Notices belong to the account that received them and carry its shared Auth identifier; only this academy's count is included.",
+    columns: ["id", "user_id", "organization_id", "kind", "title", "body", "href", "dedupe_key", "created_at", "read_at"],
+  },
+] as const;
+
 export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportExcludedTable & {
   columns: readonly string[];
   /**
@@ -156,6 +170,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_FAMILY_PAYMENT_SETUP_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES,
+  OPTIONAL_USER_NOTICES_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;

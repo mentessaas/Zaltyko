@@ -1,0 +1,80 @@
+import { z } from "zod";
+
+import { formatSessionWhen } from "@/modules/family-access/domain/family-access-contract";
+
+/**
+ * The bell: what one account has to know. Pure contract, without database.
+ *
+ * No text names a gymnast or a family. A notice says what happened and leads to
+ * the screen that checks who may see it, so a name never stays here after the
+ * person lost access or the gymnast was erased.
+ */
+
+/** Exact flag, off by default. */
+export const USER_NOTICES_FLAG = "ZALTYKO_USER_NOTICES_ENABLED";
+
+export function isUserNoticesFlagOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[USER_NOTICES_FLAG] === "true";
+}
+
+/** How long a notice is kept and shown. */
+export const USER_NOTICE_DAYS = 90;
+export const USER_NOTICES_LIMIT = 30;
+/** The people one event may reach: the staff of a club, never its families. */
+export const USER_NOTICE_RECIPIENT_LIMIT = 200;
+
+export type UserNoticeKind =
+  | "session_cancelled"
+  | "session_rescheduled"
+  | "session_assigned"
+  | "session_unassigned"
+  | "trial_requested"
+  | "team_joined";
+
+export type UserNoticeText = { title: string; body: string };
+
+export type UserNotice = {
+  id: string;
+  title: string;
+  body: string;
+  /** A path of this site. */
+  href: string;
+  createdAt: string;
+  isNew: boolean;
+};
+
+export type UserNotices = { unread: number; notices: UserNotice[] };
+
+export const markUserNoticesReadSchema = z.object({ noticeIds: z.array(z.guid()).min(1).max(USER_NOTICES_LIMIT) }).strict();
+
+export type SessionFacts = {
+  className: string;
+  locationName: string;
+  timeZone: string;
+  startsAt: Date;
+  endsAt: Date;
+};
+
+export function sessionAssignmentText(kind: "session_assigned" | "session_unassigned", session: SessionFacts): UserNoticeText {
+  const when = formatSessionWhen(session.startsAt, session.endsAt, session.timeZone);
+  return kind === "session_assigned"
+    ? { title: `Te toca ${session.className}`.slice(0, 140), body: `${session.locationName}, ${when}.` }
+    : {
+        title: `Ya no te toca ${session.className}`.slice(0, 140),
+        body: `${session.locationName}, ${when}. Ha cambiado quién da esta clase.`,
+      };
+}
+
+export function trialRequestedText(locationName: string): UserNoticeText {
+  return { title: "Nueva solicitud de prueba", body: `Ha llegado desde la página de ${locationName}. Cuanto antes contestes, mejor.`.slice(0, 2000) };
+}
+
+export const TEAM_JOINED_TEXT: UserNoticeText = {
+  title: "Han aceptado tu invitación",
+  body: "Ya puede entrar en Zaltyko con su cuenta. En Equipo ves quién es y qué sedes tiene.",
+};
+
+/** A path with the club it is about. */
+export function clubHref(path: "/owner/attendance" | "/owner/requests" | "/owner/staff", organizationId: string, locationId?: string): string {
+  return `${path}?${new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) })}`;
+}

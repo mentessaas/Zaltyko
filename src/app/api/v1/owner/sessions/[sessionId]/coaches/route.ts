@@ -7,6 +7,7 @@ import {
   sessionCoachesQuerySchema,
   setSessionCoachesCommandSchema,
 } from "@/modules/coach-assignment/domain/coach-assignment";
+import { announceSessionCoaches } from "@/modules/user-notices/application/club-notices";
 
 import {
   coachAssignmentError,
@@ -89,6 +90,14 @@ export async function PUT(request: Request, context: { params: Promise<{ session
         substitutionChangedAt: result.substitution.changedAt,
       });
     }
+    await announceSessionCoaches({
+      organizationId: body.data.organizationId,
+      actorUserId: user.id,
+      sessionId: result.sessionId,
+      before: body.data.expectedStaffProfileIds,
+      after: body.data.staffProfileIds,
+      requestId: body.data.clientRequestId,
+    });
     return readResponse(result);
   } catch (error) {
     return coachAssignmentError(error);
