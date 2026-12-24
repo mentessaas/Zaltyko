@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
+import { cn } from "@/lib/utils";
 import { COACH_HOME, planMinutes, type CoachPlan } from "@/modules/coach-account/domain/coach-account";
 
 import { ClubDialog } from "../ClubDialog";
@@ -14,7 +15,10 @@ import { PlanEditor, type PlanEditorProps } from "./PlanEditor";
 import { apparatusWord, kindWord, planLook, planSize } from "./words";
 
 /** A plan to read in the gym, on the phone or on paper. */
-export function PlanSheet({ plan, ...editor }: { plan: CoachPlan } & Omit<PlanEditorProps, "plan" | "onSaved" | "onCancel">) {
+export function PlanSheet({
+  plan,
+  ...editor
+}: { plan: CoachPlan } & Omit<PlanEditorProps, "plan" | "onSaved" | "onCancel">) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -74,36 +78,48 @@ export function PlanSheet({ plan, ...editor }: { plan: CoachPlan } & Omit<PlanEd
       </div>
 
       <ol className="mt-5 grid gap-3 lg:mt-7 print:gap-0">
-        {plan.blocks.map((block, index) => (
-          <li
-            key={index}
-            className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-4 rounded-[22px] bg-club-fill p-4 sm:p-5 lg:grid-cols-[96px_minmax(0,1fr)] print:break-inside-avoid print:rounded-none print:border-t print:border-black/30 print:bg-transparent print:px-0"
-          >
-            <p className="font-club-display text-[28px] font-bold leading-none lg:text-[36px]">
-              {block.durationMinutes ? (
-                <>
-                  {block.durationMinutes}
-                  <span className="block text-sm font-medium [font-family:inherit]">min</span>
-                </>
-              ) : (
-                index + 1
+        {plan.blocks.map((block, index) => {
+          const dress = block.apparatus ? planLook([block.apparatus]) : null;
+          return (
+            <li
+              key={index}
+              style={dress ? groupVars(dress) : undefined}
+              className={cn(
+                "relative isolate grid grid-cols-[64px_minmax(0,1fr)] items-start gap-4 overflow-clip rounded-[22px] p-4 sm:p-5 lg:grid-cols-[96px_minmax(0,1fr)] print:break-inside-avoid print:rounded-none print:border-t print:border-black/30 print:bg-transparent print:px-0 print:text-black",
+                dress ? "club-edge bg-group text-club-paper" : "bg-club-fill"
               )}
-            </p>
-            <div className="min-w-0">
-              <h2 className="font-semibold text-club-soft print:text-black">
-                {kindWord(block.kind)}
-                {block.apparatus ? `, ${apparatusWord(block.apparatus).toLowerCase()}` : ""}
-              </h2>
-              <p className="mt-1 whitespace-pre-line break-words text-xl leading-snug">{block.content}</p>
-              {block.catalogLink ? (
-                <p className="mt-1.5 text-club-soft">
-                  De la biblioteca: {block.catalogLink.name}
-                  {block.catalogLink.status === "withdrawn" ? " (ya no está)" : ""}
-                </p>
+            >
+              {dress ? (
+                <span className="print:hidden">
+                  <Cloth look={dress} />
+                </span>
               ) : null}
-            </div>
-          </li>
-        ))}
+              <p className="relative font-club-display text-[28px] font-bold leading-none lg:text-[36px]">
+                {block.durationMinutes ? (
+                  <>
+                    {block.durationMinutes}
+                    <span className="block text-sm font-medium [font-family:inherit]">min</span>
+                  </>
+                ) : (
+                  index + 1
+                )}
+              </p>
+              <div className="relative min-w-0">
+                <h2 className="text-[17px] font-semibold [font-family:inherit]">
+                  {kindWord(block.kind)}
+                  {block.apparatus ? `, ${apparatusWord(block.apparatus).toLowerCase()}` : ""}
+                </h2>
+                <p className="mt-1 whitespace-pre-line break-words text-xl leading-snug">{block.content}</p>
+                {block.catalogLink ? (
+                  <p className="mt-1.5">
+                    De la biblioteca: {block.catalogLink.name}
+                    {block.catalogLink.status === "withdrawn" ? " (ya no está)" : ""}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
       </ol>
       {plan.note ? (
         <section className="mt-7">
@@ -112,7 +128,10 @@ export function PlanSheet({ plan, ...editor }: { plan: CoachPlan } & Omit<PlanEd
         </section>
       ) : null}
       <p className="mt-9 print:hidden">
-        <Link href={COACH_HOME} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+        <Link
+          href={COACH_HOME}
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
           Volver a tus planes
         </Link>
       </p>

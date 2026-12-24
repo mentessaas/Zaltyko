@@ -17,14 +17,8 @@ import { PLAN_DISCIPLINES, type PlanDiscipline } from "@/modules/session-plans/d
 
 import { ClubButton } from "../controls";
 import { Leotard } from "../Leotard";
-import { webLook } from "../web/looks";
-import { disciplineWords } from "./words";
+import { disciplineLook, disciplineWords } from "./words";
 
-const DRESS: Record<PlanDiscipline, ReturnType<typeof webLook>> = {
-  gaf: webLook("frambuesa", "v"),
-  gam: { ...webLook("cielo", "band"), shape: "singlet" },
-  gr: webLook("violeta", "wave"),
-};
 const field = "min-h-[54px] w-full min-w-0 rounded-[14px] bg-club-fill px-3.5 text-lg font-medium";
 
 /** Three answers to begin, and the same ones to change them later. */
@@ -103,7 +97,7 @@ export function CoachAccountForm({ account, name = "" }: { account: CoachAccount
                   setDisciplines((all) => (event.target.checked ? [...all, value] : all.filter((one) => one !== value)))
                 }
               />
-              <Leotard look={DRESS[value]} className="w-12" />
+              <Leotard look={disciplineLook[value]} className="w-12" />
               {disciplineWords[value]}
             </label>
           ))}

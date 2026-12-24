@@ -38,6 +38,12 @@ export const disciplineWords: Record<PlanDiscipline, string> = {
   gr: "Rítmica",
 };
 
+export const disciplineLook: Record<PlanDiscipline, Leotard> = {
+  gaf: webLook("frambuesa", "v"),
+  gam: { ...webLook("cielo", "band"), shape: "singlet" },
+  gr: webLook("violeta", "wave"),
+};
+
 export const apparatusWord = (apparatus: string | null | undefined): string =>
   apparatus ? (planApparatusLabels[apparatus as PlanApparatus] ?? "") : "";
 export const kindWord = (kind: BlockKind): string => blockKindLabels[kind];

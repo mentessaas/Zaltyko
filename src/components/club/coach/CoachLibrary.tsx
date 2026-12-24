@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { formatCatalogGroup, formatCatalogValue } from "@/components/element-library/format";
 import type { CatalogApparatus, CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import { CATALOG_SEARCH_LIMIT_MAX } from "@/modules/element-library/domain/library-requests";
 import type {
   PersonCatalogResult,
   PersonElementCard,
@@ -60,7 +61,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
 
   useEffect(() => {
     const stop = new AbortController();
-    const query = new URLSearchParams({ discipline, apparatus, ...(asked.length > 1 ? { q: asked } : {}) });
+    const query = new URLSearchParams({ discipline, apparatus, limit: String(CATALOG_SEARCH_LIMIT_MAX), ...(asked.length > 1 ? { q: asked } : {}) });
     clubRequest<PersonCatalogResult>(`/api/v1/coach/library?${query}`, { signal: stop.signal })
       .then((result) => {
         setFound(result);
@@ -82,7 +83,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
     <div>
       <div
         style={groupVars(look)}
-        className="club-edge relative isolate grid gap-4 overflow-clip rounded-[26px] bg-group p-5 text-club-paper [--club-focus:var(--club-paper)] lg:rounded-[30px] lg:p-8"
+        className="club-edge relative isolate grid gap-4 overflow-clip rounded-[26px] bg-group p-5 text-club-paper [--club-focus:#ffffff] lg:rounded-[30px] lg:p-8"
       >
         <Cloth look={look} />
         <div className="relative flex flex-wrap items-center justify-between gap-3">

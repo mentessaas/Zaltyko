@@ -181,7 +181,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
   };
 
   return (
-    <form onSubmit={save} className="grid gap-2.5 lg:gap-3">
+    <form onSubmit={save} className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:gap-3">
       <div
         style={groupVars(look)}
         className="club-edge relative isolate grid gap-4 overflow-clip rounded-[26px] bg-group p-5 text-club-paper lg:rounded-[30px] lg:p-8"
@@ -201,7 +201,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
               setTitle(event.target.value);
             }}
             placeholder="Ponle un nombre"
-            className="w-full rounded-lg bg-transparent font-club-display text-[clamp(32px,5vw,56px)] font-bold leading-tight text-club-paper [--club-focus:var(--club-paper)] placeholder:text-club-paper/75"
+            className="w-full rounded-lg bg-transparent font-club-display text-[clamp(32px,5vw,56px)] font-bold leading-tight text-club-paper [--club-focus:#ffffff] placeholder:text-club-paper/75"
           />
         </label>
         <label className="relative">
@@ -215,7 +215,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
               setFocus(event.target.value);
             }}
             placeholder="¿Qué buscas hoy? (si quieres)"
-            className="min-h-11 w-full rounded-lg bg-transparent text-xl text-club-paper [--club-focus:var(--club-paper)] placeholder:text-club-paper/80"
+            className="min-h-11 w-full rounded-lg bg-transparent text-xl text-club-paper [--club-focus:#ffffff] placeholder:text-club-paper/80"
           />
         </label>
         {/* The class, as long as it is: each part takes its minutes. */}
@@ -238,7 +238,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
         </p>
       </div>
 
-      <ol className="grid gap-2.5 lg:gap-3">
+      <ol className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:gap-3">
         {parts.map((one, index) => {
           const dress = one.apparatus ? planLook([one.apparatus]) : null;
           if (open !== one.key) {
@@ -273,7 +273,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
             );
           }
           return (
-            <li key={one.key} className="grid gap-4 rounded-[26px] bg-club-fill p-4 sm:p-5">
+            <li key={one.key} className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-[26px] bg-club-fill p-4 sm:p-5">
               <Chips
                 label="Qué es"
                 options={BLOCK_KINDS.map((kind) => ({ value: kind, label: kindWord(kind) }))}
@@ -303,7 +303,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
                     value={one.minutes}
                     placeholder="–"
                     onChange={(event) => change(one.key, { minutes: event.target.value.replace(/\D/g, "").slice(0, 3) })}
-                    className="h-10 w-[72px] rounded-lg bg-transparent text-center"
+                    className="h-10 w-[72px] rounded-lg bg-transparent text-center text-[28px] font-bold [font-family:inherit]"
                   />
                   <span aria-hidden="true" className="text-sm font-medium [font-family:var(--font-club-body)]">
                     minutos
