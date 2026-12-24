@@ -5,7 +5,7 @@ import { Button, Dots, Line, Part, Words } from '@/components/club/controls';
 import { Cloth, Leotard } from '@/components/club/Leotard';
 import { Loading, Quiet, Screen, Trouble } from '@/components/club/Screen';
 import { useRecord } from '@/lib/api/queries';
-import { useCurrentClub } from '@/lib/auth/SessionProvider';
+import { useCurrentClub, useSession } from '@/lib/auth/SessionProvider';
 import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard as Look } from '@/lib/club-design';
 import type { AthleteRecord } from '@/lib/club/contracts';
 import { ageOf, joinNames, longDay, money, owedBy, scheduleText, whatsappHref } from '@/lib/club/facts';
@@ -19,17 +19,24 @@ const CAME = { present: 'Vino', late: 'Llegó tarde', excused: 'Avisó', absent:
 export default function RecordScreen() {
   const { athleteId } = useLocalSearchParams<{ athleteId: string }>();
   const seat = useCurrentClub();
+  const { siteId } = useSession();
   const record = useRecord({
     organizationId: seat.organizationId,
-    locationId: seat.wholeClub ? null : seat.sites[0]?.id,
+    locationId: siteId,
     athleteId,
   });
   const { data } = record;
   const retry = () => void record.refetch();
   return (
     <Screen inner onRefresh={retry}>
-      <Stack.Screen options={{ title: data?.athlete.name ?? '' }} />
-      {data ? <Record record={data} /> : record.isError ? <Trouble error={record.error} onRetry={retry} /> : <Loading />}
+      <Stack.Screen options={{ title: '' }} />
+      {data ? (
+        <Record record={data} />
+      ) : record.isError ? (
+        <Trouble error={record.error} onRetry={retry} />
+      ) : (
+        <Loading />
+      )}
     </Screen>
   );
 }
@@ -43,15 +50,33 @@ function Record({ record }: { record: AthleteRecord }) {
   const debts = (fees?.items ?? []).flatMap((item) => {
     const { hers, family: rest } = owedBy(item, athlete.athleteId);
     return [
-      ...(hers ? [{ key: `${item.familyId}-hers`, whose: 'Suya', ...hers }] : []),
-      ...(rest ? [{ key: `${item.familyId}-rest`, whose: rest.names.length ? `De ${joinNames(rest.names)}` : 'De su familia', ...rest }] : []),
+      ...(hers ? [{ key: `${item.familyId}-hers`, whose: 'Su cuota', ...hers }] : []),
+      ...(rest
+        ? [
+            {
+              key: `${item.familyId}-rest`,
+              whose: rest.names.length ? `De ${joinNames(rest.names)}` : 'De su familia',
+              ...rest,
+            },
+          ]
+        : []),
     ];
   });
-  const guardians = [...new Map((family ?? []).flatMap((one) => one.guardians).map((one) => [one.guardianId, one])).values()];
+  const guardians = [
+    ...new Map((family ?? []).flatMap((one) => one.guardians).map((one) => [one.guardianId, one])).values(),
+  ];
   return (
     <>
       <Cloth look={look} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 28, padding: 18 }}>
-        <View style={{ borderRadius: 22, borderCurve: 'continuous', paddingHorizontal: 13, paddingVertical: 11, backgroundColor: PAPER }}>
+        <View
+          style={{
+            borderRadius: 22,
+            borderCurve: 'continuous',
+            paddingHorizontal: 13,
+            paddingVertical: 11,
+            backgroundColor: PAPER,
+          }}
+        >
           <Leotard look={look} name={athlete.name} width={70} />
         </View>
         <View style={{ flex: 1, gap: 5 }}>
@@ -69,28 +94,6 @@ function Record({ record }: { record: AthleteRecord }) {
         </View>
       </Cloth>
 
-      {fees ? (
-        <Part title="Cuotas">
-          {debts.length ? (
-            debts.map(({ key, whose, amount, overdue, since }, index) => (
-              <Line key={key} first={!index}>
-                <View style={{ flex: 1 }}>
-                  <Words weight="semi" size={17}>
-                    {whose}
-                  </Words>
-                  <Words tone={overdue ? 'due' : 'soft'}>{overdue ? `Venció el ${longDay(since)}` : `Hasta el ${longDay(since)}`}</Words>
-                </View>
-                <Words weight="display" size={24} tone={overdue ? 'due' : 'ink'}>
-                  {amount}
-                </Words>
-              </Line>
-            ))
-          ) : (
-            <Words>No debe nada.</Words>
-          )}
-        </Part>
-      ) : null}
-
       {guardians.length ? (
         <Part title="Su familia">
           <View style={{ gap: 18 }}>
@@ -102,19 +105,64 @@ function Record({ record }: { record: AthleteRecord }) {
                     <Words weight="semi" size={17}>
                       {name}
                     </Words>
-                    <Words tone="soft">{[isPayer ? 'Paga las cuotas' : '', phone ?? email ?? 'Sin teléfono'].filter(Boolean).join(', ')}</Words>
+                    <Words tone="soft">
+                      {[isPayer ? 'Paga las cuotas' : '', phone ?? email ?? 'Sin teléfono'].filter(Boolean).join(', ')}
+                    </Words>
                   </View>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {phone ? (
-                      <Button tone="soft" title="Llamar" label={`Llamar a ${name}`} onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`)} />
+                      <Button
+                        tone="soft"
+                        title="Llamar"
+                        label={`Llamar a ${name}`}
+                        onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, '')}`)}
+                      />
                     ) : null}
-                    {chat ? <Button tone="soft" title="WhatsApp" label={`Escribir a ${name} por WhatsApp`} onPress={() => void Linking.openURL(chat)} /> : null}
-                    {!phone && email ? <Button tone="soft" title="Escribir" label={`Escribir a ${name}`} onPress={() => void Linking.openURL(`mailto:${email}`)} /> : null}
+                    {chat ? (
+                      <Button
+                        tone="soft"
+                        title="WhatsApp"
+                        label={`Escribir a ${name} por WhatsApp`}
+                        onPress={() => void Linking.openURL(chat)}
+                      />
+                    ) : null}
+                    {!phone && email ? (
+                      <Button
+                        tone="soft"
+                        title="Escribir"
+                        label={`Escribir a ${name}`}
+                        onPress={() => void Linking.openURL(`mailto:${email}`)}
+                      />
+                    ) : null}
                   </View>
                 </View>
               );
             })}
           </View>
+        </Part>
+      ) : null}
+
+      {fees ? (
+        <Part title="Cuotas">
+          {debts.length ? (
+            debts.map(({ key, whose, amount, overdue, since }, index) => (
+              <Line key={key} first={!index}>
+                <View style={{ flex: 1 }}>
+                  <Words weight="semi" size={17}>
+                    {whose}
+                  </Words>
+                  <Words tone={overdue ? 'due' : 'soft'}>
+                    {overdue ? `Venció el ${longDay(since)}` : `Hasta el ${longDay(since)}`}
+                  </Words>
+                </View>
+                <Words weight="display" size={24} tone={overdue ? 'due' : 'ink'}>
+                  {amount}
+                </Words>
+              </Line>
+            ))
+          ) : (
+            <Words>No debe nada.</Words>
+          )}
         </Part>
       ) : null}
 
@@ -141,7 +189,12 @@ function Record({ record }: { record: AthleteRecord }) {
         {total ? (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-              <Dots marks={attendance.recent.slice(0, 8).map(({ status }) => status).reverse()} />
+              <Dots
+                marks={attendance.recent
+                  .slice(0, 8)
+                  .map(({ status }) => status)
+                  .reverse()}
+              />
               <Words>
                 Ha venido a {counts.present + counts.late} de {total} en 3 meses
               </Words>

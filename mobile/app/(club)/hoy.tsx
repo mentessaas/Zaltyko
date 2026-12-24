@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ScrollView, View } from 'react-native';
 
 import { ClassBlock } from '@/components/club/ClassBlock';
-import { Button, Line, Part, Words } from '@/components/club/controls';
+import { Button, Line, Part, useAnnounce, Words } from '@/components/club/controls';
 import { Icon } from '@/components/club/Icon';
 import { Cloth, Leotard } from '@/components/club/Leotard';
 import { Landed, Notice, OtherReasons, Rack, SaveBar } from '@/components/club/RollCall';
@@ -37,8 +37,8 @@ function noticeText(notice: SaveNotice | undefined): string | null {
   switch (notice?.kind) {
     case 'waiting':
       return notice.signedOut
-        ? 'Tu sesión ha caducado. La lista está guardada en este móvil: vuelve a entrar y se enviará sola.'
-        : 'La lista está guardada en este móvil. Se enviará sola en cuanto haya conexión.';
+        ? 'Tu sesión ha caducado. Vuelve a entrar y se enviará sola.'
+        : 'Se enviará en cuanto abras Zaltyko con conexión.';
     case 'replaced':
       return 'Otra persona cambió esta lista mientras tanto. Hemos dejado lo último que se apuntó.';
     case 'noted':
@@ -79,12 +79,12 @@ export default function TodayScreen() {
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => {
-    // At each read, also when it says the same as before.
-    if (data) void planReminders(data.classes).catch(() => undefined);
-  }, [data, dataUpdatedAt]);
 
   const calls = useRollCalls({ userId, organizationId: seat.organizationId, classes: data?.classes ?? NONE, refresh });
+  useEffect(() => {
+    // At each read and after each list, also the ones that wait on this phone.
+    if (dataUpdatedAt) void planReminders(calls.classes).catch(() => undefined);
+  }, [calls.classes, dataUpdatedAt]);
   const zone = data?.timezone ?? 'Europe/Madrid';
   // What the phone kept says "today" of the day it was read.
   const dated = (item: ClubClass) => ({ ...item, today: classDay(item, now) === 'Hoy' });
@@ -114,11 +114,20 @@ export default function TodayScreen() {
   const ahead = current ? isFarAhead(current, now) : false;
   const marks = current ? calls.marksOf(current) : {};
   const mark = (id: string, value: AttendanceMark) => {
-    if (!current) return;
+    // What is being saved is not touched: it would be lost when the answer comes.
+    if (!current || calls.isSaving(current.id)) return;
     setTapped(id);
     calls.mark(current.id, id, value);
   };
-  const missing = classes.find((item) => item.id === data.pending?.missingListId && missesList(item, now));
+  const next = current ? nextAfter(today, current, now) : undefined;
+  // Not twice on the same screen: the open class, or the one that it offers after it.
+  const missing = classes.find(
+    (item) =>
+      item.id === data.pending?.missingListId &&
+      missesList(item, now) &&
+      item.id !== currentId &&
+      (taking || item.id !== next?.id)
+  );
 
   return (
     <Screen
@@ -160,11 +169,20 @@ export default function TodayScreen() {
         ) : undefined
       }
     >
-      <Title detail={`${longDate(now, zone)}, ${clock(now.toISOString(), zone)}`}>{dayTitle(today, now)}</Title>
-      {data.keptAt ? (
-        <Quiet text="Sin conexión. Puedes pasar lista igual: se guarda en este móvil y se envía sola." />
+      <Title
+        detail={
+          data.keptAt
+            ? 'Sin conexión. Puedes pasar lista igual: se guarda en este móvil.'
+            : taking
+              ? undefined
+              : `${longDate(now, zone)}, ${clock(now.toISOString(), zone)}`
+        }
+      >
+        {dayTitle(today, now)}
+      </Title>
+      {asked && !classes.some(({ id }) => id === asked) ? (
+        <Quiet text={data.keptAt ? 'Sin conexión no podemos abrir esa clase.' : 'Esa clase ya no está disponible.'} />
       ) : null}
-      {asked && !classes.some(({ id }) => id === asked) ? <Quiet text="Esa clase ya no está disponible." /> : null}
 
       {current ? (
         <Cloth key={current.id} look={current.look} style={{ borderRadius: 28, padding: 14, gap: 14 }}>
@@ -216,7 +234,7 @@ export default function TodayScreen() {
               now={now}
               notice={noticeText(calls.noticeOf(current))}
               waiting={calls.noticeOf(current)?.kind === 'waiting'}
-              next={nextAfter(today, current, now)}
+              next={next}
               onOpen={open}
               onEdit={() => setEditing(current.id)}
             />
@@ -232,19 +250,22 @@ export default function TodayScreen() {
       {today.length ? (
         <Part
           title={
-            today.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * 60) ? 'La tarde' : 'El día'
+            today.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * 60)
+              ? 'La tarde'
+              : 'El día'
           }
         >
           <View style={{ gap: 4 }}>
             {today.map((item) => {
               const late = missesList(item, now);
+              const unsent = calls.noticeOf(item)?.kind === 'waiting';
               return (
                 <ClassBlock
                   key={item.id}
                   look={item.look}
                   hour={clock(item.startsAt, item.timezone)}
                   name={item.name}
-                  flag={late ? classStatus(item, now) : undefined}
+                  flag={unsent ? 'Sin enviar' : late ? classStatus(item, now) : undefined}
                   detail={late ? '' : classStatus(item, now)}
                   worn={['saved', 'cancelled'].includes(classState(item, now))}
                   current={item.id === currentId}
@@ -276,6 +297,7 @@ interface DoneProps {
 
 /** How the class went, and which one comes next. */
 function Done({ item, now, notice, waiting, next, onOpen, onEdit }: DoneProps) {
+  useAnnounce(waiting ? 'Lista guardada en este móvil' : 'Lista guardada');
   const names = shortNames(item.gymnasts);
   // Nothing to press yet for a class that is still far away.
   const later = next ? isFarAhead(next, now) : false;
@@ -321,7 +343,17 @@ function Done({ item, now, notice, waiting, next, onOpen, onEdit }: DoneProps) {
   );
 }
 
-function Pending({ pending, missing, now, onOpen }: { pending: ClubPending; missing?: ClubClass; now: Date; onOpen: (item: ClubClass) => void }) {
+function Pending({
+  pending,
+  missing,
+  now,
+  onOpen,
+}: {
+  pending: ClubPending;
+  missing?: ClubClass;
+  now: Date;
+  onOpen: (item: ClubClass) => void;
+}) {
   const club = useClub();
   const router = useRouter();
   const owed = (pending.owed ?? []).filter(({ families }) => families > 0);
@@ -329,7 +361,16 @@ function Pending({ pending, missing, now, onOpen }: { pending: ClubPending; miss
   const { request } = pending;
   if (!missing && !families && !pending.requests) return null;
   const badge = (name: 'cobros' | 'gimnastas') => (
-    <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: club.fill }}>
+    <View
+      style={{
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: club.fill,
+      }}
+    >
       <Icon name={name} color={club.soft} />
     </View>
   );
@@ -369,9 +410,7 @@ function Pending({ pending, missing, now, onOpen }: { pending: ClubPending; miss
               <Words weight="semi" size={17}>
                 {request ? `${request.name} quiere probar` : `${pending.requests} quieren probar`}
               </Words>
-              <Words tone="soft">
-                {request ? `Lo pide ${request.askedBy}. ` : ''}Se contesta desde la web.
-              </Words>
+              <Words tone="soft">{request ? `Lo pide ${request.askedBy}. ` : ''}Se contesta desde la web.</Words>
             </View>
           </Line>
         ) : null}

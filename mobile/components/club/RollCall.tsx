@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown, useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, useReducedMotion, ZoomIn } from 'react-native-reanimated';
 
 import { type Leotard as Look, shortNames } from '@/lib/club-design';
 import type { AttendanceMark, ClubGymnast } from '@/lib/club/contracts';
 import { INK, mix, PAPER, useClub } from '@/lib/ui/theme';
 
-import { Button, Segmented, Words } from './controls';
+import { Button, Segmented, useAnnounce, Words } from './controls';
 import { Leotard } from './Leotard';
 
 const REASONS = [
@@ -82,7 +82,12 @@ export function Rack({ look, gymnasts, marks, ahead, disabled, tapped, onTap }: 
               {names.get(id)}
             </Words>
             {/* Its line is always there: nothing jumps under the thumb after a tap. */}
-            <Words size={13} weight="bold" tone={mark === 'absent' ? 'due' : 'ink'} style={{ minHeight: 16, lineHeight: 16 }}>
+            <Words
+              size={14}
+              weight="bold"
+              tone={mark === 'absent' ? 'due' : 'ink'}
+              style={{ minHeight: 17, lineHeight: 17 }}
+            >
               {mark !== 'present' ? REASON[mark] : trial ? 'Prueba' : ''}
             </Words>
           </Pressable>
@@ -92,7 +97,17 @@ export function Rack({ look, gymnasts, marks, ahead, disabled, tapped, onTap }: 
   );
 }
 
-function Reasons({ gymnast, name, mark, onMark }: { gymnast: ClubGymnast; name: string; mark: AttendanceMark; onMark: (mark: AttendanceMark) => void }) {
+function Reasons({
+  gymnast,
+  name,
+  mark,
+  onMark,
+}: {
+  gymnast: ClubGymnast;
+  name: string;
+  mark: AttendanceMark;
+  onMark: (mark: AttendanceMark) => void;
+}) {
   return (
     <View
       style={{
@@ -109,13 +124,29 @@ function Reasons({ gymnast, name, mark, onMark }: { gymnast: ClubGymnast; name: 
       <Words weight="semi" tone="paper">
         {name}
       </Words>
-      <Segmented onGroup label={`Motivo de ${gymnast.name}`} options={REASONS} value={mark === 'present' ? null : mark} onChange={onMark} />
+      <Segmented
+        onGroup
+        label={`Motivo de ${gymnast.name}`}
+        options={REASONS}
+        value={mark === 'present' ? null : mark}
+        onChange={onMark}
+      />
     </View>
   );
 }
 
 /** The ones who are not simply here, but the last one tapped: hers is in the bar, by the thumb. */
-export function OtherReasons({ gymnasts, marks, last, onMark }: { gymnasts: readonly ClubGymnast[]; marks: Marks; last: string | null; onMark: (id: string, mark: AttendanceMark) => void }) {
+export function OtherReasons({
+  gymnasts,
+  marks,
+  last,
+  onMark,
+}: {
+  gymnasts: readonly ClubGymnast[];
+  marks: Marks;
+  last: string | null;
+  onMark: (id: string, mark: AttendanceMark) => void;
+}) {
   const names = shortNames(gymnasts);
   const others = gymnasts.filter(({ id }) => id !== last && (marks[id] ?? 'present') !== 'present');
   if (!others.length) return null;
@@ -152,7 +183,21 @@ interface SaveBarProps {
 }
 
 /** Always over the menu: how many come, the reason of the last one, and saving. */
-export function SaveBar({ look, gymnasts, marks, last, onMark, onSave, onCancel, saving, saved, startsAt, unchanged, notice }: SaveBarProps) {
+export function SaveBar({
+  look,
+  gymnasts,
+  marks,
+  last,
+  onMark,
+  onSave,
+  onCancel,
+  saving,
+  saved,
+  startsAt,
+  unchanged,
+  notice,
+}: SaveBarProps) {
+  const club = useClub();
   const names = shortNames(gymnasts);
   const markOf = (id: string) => marks[id] ?? 'present';
   const noted = gymnasts.filter(({ id }) => markOf(id) !== 'present').length;
@@ -162,28 +207,47 @@ export function SaveBar({ look, gymnasts, marks, last, onMark, onSave, onCancel,
   const says = startsAt
     ? noted
       ? `${noted} ${noted === 1 ? 'ha avisado' : 'han avisado'}`
-      : `Empieza a las ${startsAt}. Toca a quien haya avisado`
-    : `${here} ${here === 1 ? 'viene' : 'vienen'}${out ? `, ${out} ${out === 1 ? 'falta' : 'faltan'}` : '. Toca a quien falte'}`;
+      : `Empieza a las ${startsAt}`
+    : `${here} ${here === 1 ? 'viene' : 'vienen'}${out ? `, ${out} ${out === 1 ? 'falta' : 'faltan'}` : ''}`;
   return (
     <View
       style={{
         marginHorizontal: 10,
         gap: 9,
-        borderRadius: 24,
+        borderRadius: 26,
         borderCurve: 'continuous',
-        padding: 10,
+        // Its own edge: under it there is cloth of the same colour.
+        borderWidth: 2,
+        borderColor: club.bg,
+        padding: 9,
         backgroundColor: look.color.base,
         boxShadow: '0 -6px 26px #0b0d2026',
       }}
     >
       {notice ? <Notice text={notice} /> : null}
-      {tapped ? (
-        <Animated.View entering={FadeInDown.duration(160)}>
-          <Reasons gymnast={tapped} name={names.get(tapped.id) ?? tapped.name} mark={markOf(tapped.id)} onMark={(mark) => onMark(tapped.id, mark)} />
-        </Animated.View>
-      ) : null}
+      {/* This line is always there: the bar does not grow under the thumb after the first tap. */}
+      <View style={{ minHeight: 50, justifyContent: 'center' }}>
+        {tapped ? (
+          <Animated.View key={tapped.id} entering={FadeIn.duration(140)}>
+            <Reasons
+              gymnast={tapped}
+              name={names.get(tapped.id) ?? tapped.name}
+              mark={markOf(tapped.id)}
+              onMark={(mark) => onMark(tapped.id, mark)}
+            />
+          </Animated.View>
+        ) : (
+          <Words tone="paper" style={{ paddingHorizontal: 6 }}>
+            {noted
+              ? 'Toca otra vez a quien sí ha venido.'
+              : startsAt
+                ? 'Toca a quien haya avisado.'
+                : 'Toca a quien falte.'}
+          </Words>
+        )}
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingLeft: 6 }}>
-        <Words tone="paper" weight="semi" accessibilityLiveRegion="polite" style={{ flex: 1, minWidth: 110 }}>
+        <Words tone="paper" size={18} weight="bold" accessibilityLiveRegion="polite" style={{ flex: 1, minWidth: 90 }}>
           {says}
         </Words>
         {onCancel ? <Button tone="ghostOnGroup" title="Cancelar" onPress={onCancel} disabled={saving} /> : null}
@@ -202,8 +266,12 @@ export function SaveBar({ look, gymnasts, marks, last, onMark, onSave, onCancel,
 }
 
 export function Notice({ text }: { text: string }) {
+  useAnnounce(text);
   return (
-    <View accessibilityLiveRegion="assertive" style={{ borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: PAPER }}>
+    <View
+      accessibilityLiveRegion="assertive"
+      style={{ borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: PAPER }}
+    >
       <Words weight="semi" style={{ color: INK }}>
         {text}
       </Words>
@@ -219,12 +287,27 @@ export function Landed({ look, gymnasts }: { look: Look; gymnasts: readonly Club
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, borderRadius: 20, borderCurve: 'continuous', padding: 13, backgroundColor: club.bg }}
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 7,
+        borderRadius: 20,
+        borderCurve: 'continuous',
+        padding: 13,
+        backgroundColor: club.bg,
+      }}
     >
       {gymnasts.map(({ id, name, mark }, index) => (
         <Animated.View
           key={id}
-          entering={calm ? undefined : ZoomIn.delay(Math.min(index * 45, 900)).springify().damping(10).stiffness(180)}
+          entering={
+            calm
+              ? undefined
+              : ZoomIn.delay(Math.min(index * 45, 900))
+                  .springify()
+                  .damping(10)
+                  .stiffness(180)
+          }
         >
           <Leotard look={look} name={name} empty={isOut(mark)} width={39} />
         </Animated.View>

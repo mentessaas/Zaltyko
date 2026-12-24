@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button, Line, Part, Words } from '@/components/club/controls';
 import { Cloth, Leotard } from '@/components/club/Leotard';
@@ -19,12 +20,15 @@ const ROLES: Record<string, string> = {
 
 /** Club: its groups with their leotards, who works in it and its plan. It changes on the web. */
 export default function ClubScreen() {
+  const router = useRouter();
   const seat = useCurrentClub();
   const home = useClubHome(seat.organizationId);
   const { data } = home;
   const retry = () => void home.refetch();
   if (!data) {
-    return <Screen onRefresh={retry}>{home.isError ? <Trouble error={home.error} onRetry={retry} /> : <Loading />}</Screen>;
+    return (
+      <Screen onRefresh={retry}>{home.isError ? <Trouble error={home.error} onRetry={retry} /> : <Loading />}</Screen>
+    );
   }
   const names = new Map(data.groups.map(({ groupId, name }) => [groupId, name]));
   const web = webUrl(`/owner/club?${new URLSearchParams({ organizationId: seat.organizationId }).toString()}`);
@@ -43,25 +47,46 @@ export default function ClubScreen() {
       {count ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9 }}>
           {data.groups.map(({ groupId, name, memberCount, look }) => (
-            <Cloth
+            <Pressable
               key={groupId}
-              look={look}
-              accessible
+              accessibilityRole="button"
               accessibilityLabel={`${name}, ${memberCount} ${memberCount === 1 ? 'gimnasta' : 'gimnastas'}`}
-              style={{ flexGrow: 1, flexBasis: '47%', minHeight: 150, justifyContent: 'space-between', gap: 12, borderRadius: 24, padding: 14 }}
+              accessibilityHint="Abre sus gimnastas"
+              onPress={() => router.navigate({ pathname: '/gimnastas', params: { groupId, at: String(Date.now()) } })}
+              style={({ pressed }) => ({ flexGrow: 1, flexBasis: '47%', transform: [{ scale: pressed ? 0.98 : 1 }] })}
             >
-              <View style={{ alignSelf: 'flex-start', borderRadius: 15, borderCurve: 'continuous', padding: 7, backgroundColor: PAPER }}>
-                <Leotard look={look} width={38} />
-              </View>
-              <View>
-                <Words weight="display" size={21} tone="paper">
-                  {name}
-                </Words>
-                <Words tone="paper">
-                  {memberCount} {memberCount === 1 ? 'gimnasta' : 'gimnastas'}
-                </Words>
-              </View>
-            </Cloth>
+              <Cloth
+                look={look}
+                style={{
+                  flex: 1,
+                  minHeight: 150,
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  borderRadius: 24,
+                  padding: 14,
+                }}
+              >
+                <View
+                  style={{
+                    alignSelf: 'flex-start',
+                    borderRadius: 15,
+                    borderCurve: 'continuous',
+                    padding: 7,
+                    backgroundColor: PAPER,
+                  }}
+                >
+                  <Leotard look={look} width={38} />
+                </View>
+                <View>
+                  <Words weight="display" size={21} tone="paper">
+                    {name}
+                  </Words>
+                  <Words tone="paper">
+                    {memberCount} {memberCount === 1 ? 'gimnasta' : 'gimnastas'}
+                  </Words>
+                </View>
+              </Cloth>
+            </Pressable>
           ))}
         </View>
       ) : (
@@ -76,11 +101,12 @@ export default function ClubScreen() {
                 <Line key={key} first={!index}>
                   <View style={{ flex: 1 }}>
                     <Words weight="semi" size={17}>
-                      {name || 'Sin nombre'}
-                      {you ? ' (tú)' : ''}
+                      {name ? `${name}${you ? ' (tú)' : ''}` : you ? 'Tú' : 'Sin nombre'}
                     </Words>
                     <Words tone="soft">
-                      {[role ? (ROLES[role] ?? '') : 'Todavía sin cuenta', groups.length ? joinNames(groups) : ''].filter(Boolean).join(', ')}
+                      {[role ? (ROLES[role] ?? '') : 'Todavía sin cuenta', groups.length ? joinNames(groups) : '']
+                        .filter(Boolean)
+                        .join(', ')}
                     </Words>
                   </View>
                 </Line>
@@ -91,7 +117,9 @@ export default function ClubScreen() {
       ) : null}
       <Quiet
         text="Los grupos, el equipo y el plan se cambian en la web."
-        action={<Button tone="ink" title="Abrir mi club en la web" onPress={() => void WebBrowser.openBrowserAsync(web)} />}
+        action={
+          <Button tone="ink" title="Abrir mi club en la web" onPress={() => void WebBrowser.openBrowserAsync(web)} />
+        }
       />
     </Screen>
   );

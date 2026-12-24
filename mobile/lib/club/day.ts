@@ -55,7 +55,8 @@ export function longDate(date: Date, timeZone: string): string {
 
 /** "Ayer", or the date of a class of another day. */
 export function classDay(item: ClubClass, now: Date): string {
-  const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: item.timezone }).format(date);
+  // Swedish writes YYYY-MM-DD on every phone; Canadian English does not since 2022.
+  const day = (date: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: item.timezone }).format(date);
   const away = Math.round((Date.parse(day(new Date(item.startsAt))) - Date.parse(day(now))) / 86_400_000);
   if (away === 0) return "Hoy";
   if (away === -1) return "Ayer";

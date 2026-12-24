@@ -105,7 +105,12 @@ function Screens() {
             headerShown: true,
             title: 'Tu cuenta',
             headerRight: () => (
-              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.back()} style={{ paddingHorizontal: 10 }}>
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => router.back()}
+                style={{ paddingHorizontal: 10 }}
+              >
                 <Words weight="semi">Cerrar</Words>
               </Pressable>
             ),

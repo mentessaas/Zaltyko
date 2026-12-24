@@ -2,7 +2,7 @@
 /** YYYY-MM-DD for `instant` in `timeZone` (falls back to UTC). */
 export function localIsoDate(instant: Date, timeZone: string): string {
   try {
-    return new Intl.DateTimeFormat("en-CA", {
+    return new Intl.DateTimeFormat("sv-SE", {
       timeZone,
       year: "numeric",
       month: "2-digit",

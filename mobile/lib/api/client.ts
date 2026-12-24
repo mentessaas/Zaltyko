@@ -1,3 +1,5 @@
+import type { AuthError, Session } from '@supabase/supabase-js';
+
 import { API_BASE, supabase } from '@/lib/auth/supabase';
 
 /** `offline`: it never arrived. `signed-out`: she has to come in again. */
@@ -13,9 +15,13 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
-export const isOffline = (error: unknown) => error instanceof ApiError && error.problem === 'offline';
+/** Nobody answered, or the server could not: what the phone keeps is still worth showing. */
+export const isNoAnswer = (error: unknown) =>
+  error instanceof ApiError && (error.problem === 'offline' || error.problem === 'busy');
 
-const TIMEOUT_MS = 20_000;
+const TIMEOUT_MS = { GET: 20_000, POST: 12_000 };
+/** Renewing an old session with no signal is tried again and again for half a minute: too long to look at. */
+const SESSION_MS = 6_000;
 const SAY = {
   offline: 'No hay conexión. Vuelve a intentarlo cuando la tengas.',
   'signed-out': 'Tu sesión ha caducado. Vuelve a entrar.',
@@ -23,9 +29,22 @@ const SAY = {
 } as const;
 const problem = (kind: keyof typeof SAY, status = 0) => new ApiError(kind, SAY[kind], status);
 
+/** Null when it takes longer; what was asked goes on by itself. */
+export async function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function send(method: 'GET' | 'POST', path: string, body: unknown, token: string) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS[method]);
   try {
     return await fetch(`${API_BASE.replace(/\/$/, '')}${path}`, {
       method,
@@ -45,7 +64,12 @@ async function send(method: 'GET' | 'POST', path: string, body: unknown, token: 
 }
 
 async function token(renew = false): Promise<string> {
-  const { data, error } = renew ? await supabase.auth.refreshSession() : await supabase.auth.getSession();
+  const asking: Promise<{ data: { session: Session | null }; error: AuthError | null }> = renew
+    ? supabase.auth.refreshSession()
+    : supabase.auth.getSession();
+  const answer = await within(asking, SESSION_MS);
+  if (!answer) throw problem('offline');
+  const { data, error } = answer;
   if (data.session) return data.session.access_token;
   // Without signal an old session cannot be renewed: that is not being signed out.
   throw problem(error && error.name === 'AuthRetryableFetchError' ? 'offline' : 'signed-out');

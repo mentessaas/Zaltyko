@@ -6,7 +6,8 @@ vi.mock('@/lib/auth/supabase', () => ({ supabase: { auth }, API_BASE: 'https://c
 import { apiGet, ApiError, apiPost } from './client';
 
 const session = (token: string) => ({ data: { session: { access_token: token } }, error: null });
-const answer = (status: number, body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
+const answer = (status: number, body: unknown) =>
+  new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
 const problemOf = async (work: Promise<unknown>) => {
   const error = await work.then(
     () => null,

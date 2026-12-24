@@ -1,10 +1,20 @@
+import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Words } from '@/components/club/controls';
+import { Button, useAnnounce, Words } from '@/components/club/controls';
 import { Mark } from '@/components/club/Icon';
 import { webUrl } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/SessionProvider';
@@ -23,6 +33,7 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useAnnounce(problem);
   const second = useRef<TextInput>(null);
   // While she writes, the button has to be in sight: the gymnast gives up her place.
   const [writing, setWriting] = useState(false);
@@ -47,10 +58,20 @@ export default function SignInScreen() {
       setBusy(false);
     }
   };
-  const field = { minHeight: 56, borderRadius: 16, paddingHorizontal: 16, fontFamily: font.text, fontSize: 17, color: INK, backgroundColor: '#fff' };
+  const field = {
+    minHeight: 56,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    fontFamily: font.text,
+    fontSize: 17,
+    color: INK,
+    backgroundColor: '#fff',
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: WALL }}>
+      {/* The wall is always yellow, also at night. */}
+      <StatusBar style="dark" />
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice">
           <Path d={WAVE} fill="#ffe28a" />
@@ -59,7 +80,14 @@ export default function SignInScreen() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 18, paddingTop: top + 12, paddingBottom: bottom + 16, paddingHorizontal: 20 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'space-between',
+            gap: 18,
+            paddingTop: top + 12,
+            paddingBottom: bottom + 16,
+            paddingHorizontal: 20,
+          }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Mark color={INK} size={38} />
@@ -68,13 +96,13 @@ export default function SignInScreen() {
             </Words>
           </View>
           {writing ? null : (
-          <Image
-            source={require('../assets/gimnasta/pirueta-violeta-quieta.webp')}
-            accessibilityIgnoresInvertColors
-            accessible={false}
-            resizeMode="contain"
-            style={{ flex: 1, minHeight: 170, maxHeight: 330, width: '100%' }}
-          />
+            <Image
+              source={require('../assets/gimnasta/pirueta-violeta-quieta.webp')}
+              accessibilityIgnoresInvertColors
+              accessible={false}
+              resizeMode="contain"
+              style={{ flex: 1, minHeight: 170, maxHeight: 330, width: '100%' }}
+            />
           )}
           <View style={{ gap: 12 }}>
             <Words accessibilityRole="header" weight="heavy" size={42} style={{ color: INK, lineHeight: 43 }}>
@@ -123,6 +151,11 @@ export default function SignInScreen() {
               <Quiet title="He olvidado la contraseña" path="/auth/forgot-password" />
               <Quiet title="Crear mi club" path="/auth/register?role=owner&origen=app" />
             </View>
+            {writing ? null : (
+              <Words size={15} style={{ color: INK }}>
+                ¿Te ha invitado tu club? Abre primero la invitación de tu correo.
+              </Words>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

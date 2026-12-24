@@ -8,7 +8,7 @@ import {
   setLockEnabled,
   recordActiveNow,
   secondsSinceLastActive,
-  canUseBiometrics,
+  canLock,
   authenticate,
   needsReauth,
 } from './index';
@@ -16,8 +16,7 @@ import {
 // vi.hoisted garantiza que los vi.fn() existan antes de que vi.mock
 // capture las referencias (vi.mock se eleva al tope del archivo).
 const mocks = vi.hoisted(() => ({
-  hasHardwareAsync: vi.fn(),
-  isEnrolledAsync: vi.fn(),
+  getEnrolledLevelAsync: vi.fn(),
   authenticateAsync: vi.fn(),
   getItemAsync: vi.fn(),
   setItemAsync: vi.fn(),
@@ -33,8 +32,8 @@ vi.mock('expo-secure-store', () => ({
 // como bajo `default` para que el namespace binding los encuentre.
 vi.mock('expo-local-authentication', () => {
   const ns = {
-    hasHardwareAsync: mocks.hasHardwareAsync,
-    isEnrolledAsync: mocks.isEnrolledAsync,
+    getEnrolledLevelAsync: mocks.getEnrolledLevelAsync,
+    SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
     authenticateAsync: mocks.authenticateAsync,
   };
   return { ...ns, default: ns };
@@ -76,10 +75,10 @@ describe('biometrics — flag de lock', () => {
     await expect(isLockEnabled()).resolves.toBe(false);
   });
 
-  it('isLockEnabled: si SecureStore lanza, devolvemos false en vez de romper la app', async () => {
+  it('isLockEnabled: si SecureStore lanza, el candado sigue puesto', async () => {
     mocks.getItemAsync.mockRejectedValueOnce(new Error('Keychain not available'));
 
-    await expect(isLockEnabled()).resolves.toBe(false);
+    await expect(isLockEnabled()).resolves.toBe(true);
   });
 
   it('setLockEnabled(true) persiste "1"; setLockEnabled(false) persiste "0"', async () => {
@@ -128,32 +127,18 @@ describe('biometrics — timestamp de última actividad', () => {
 });
 
 describe('biometrics — capacidad del dispositivo', () => {
-  it('canUseBiometrics: sin hardware devuelve false', async () => {
-    mocks.hasHardwareAsync.mockResolvedValueOnce(false);
-    mocks.isEnrolledAsync.mockResolvedValueOnce(true);
-
-    await expect(canUseBiometrics()).resolves.toBe(false);
-    expect(mocks.isEnrolledAsync).not.toHaveBeenCalled();
+  it('canLock: basta con el código del móvil; sin nada, no hay con qué cerrar', async () => {
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(1);
+    await expect(canLock()).resolves.toBe(true);
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(3);
+    await expect(canLock()).resolves.toBe(true);
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(0);
+    await expect(canLock()).resolves.toBe(false);
   });
 
-  it('canUseBiometrics: con hardware pero sin enrolment devuelve false', async () => {
-    mocks.hasHardwareAsync.mockResolvedValueOnce(true);
-    mocks.isEnrolledAsync.mockResolvedValueOnce(false);
-
-    await expect(canUseBiometrics()).resolves.toBe(false);
-  });
-
-  it('canUseBiometrics: con hardware y enrolment devuelve true', async () => {
-    mocks.hasHardwareAsync.mockResolvedValueOnce(true);
-    mocks.isEnrolledAsync.mockResolvedValueOnce(true);
-
-    await expect(canUseBiometrics()).resolves.toBe(true);
-  });
-
-  it('canUseBiometrics: si las llamadas nativas lanzan, devolvemos false en lugar de romper', async () => {
-    mocks.hasHardwareAsync.mockRejectedValueOnce(new Error('Native module crashed'));
-
-    await expect(canUseBiometrics()).resolves.toBe(false);
+  it('canLock: si la llamada nativa lanza, devolvemos false en lugar de romper', async () => {
+    mocks.getEnrolledLevelAsync.mockRejectedValueOnce(new Error('Native module crashed'));
+    await expect(canLock()).resolves.toBe(false);
   });
 });
 
@@ -166,9 +151,9 @@ describe('biometrics — authenticate', () => {
       expect.objectContaining({
         promptMessage: 'Desbloquear Zaltyko',
         cancelLabel: 'Cancelar',
-        fallbackLabel: 'Usar contraseña',
+        fallbackLabel: 'Usar el código',
         disableDeviceFallback: false,
-      }),
+      })
     );
   });
 
@@ -198,11 +183,11 @@ describe('biometrics — needsReauth (combinación)', () => {
     });
 
     await expect(needsReauth(30)).resolves.toBe(false);
-    expect(mocks.hasHardwareAsync).not.toHaveBeenCalled();
+    expect(mocks.getEnrolledLevelAsync).not.toHaveBeenCalled();
   });
 
   it('sin biometría disponible NO requiere reauth (fallback a sesión Supabase ya validada)', async () => {
-    mocks.hasHardwareAsync.mockResolvedValueOnce(false);
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(0);
 
     await expect(needsReauth(30)).resolves.toBe(false);
   });
@@ -213,8 +198,7 @@ describe('biometrics — needsReauth (combinación)', () => {
       return null;
     });
     // needsReauth exige pasar canUseBiometrics antes de chequear el timestamp.
-    mocks.hasHardwareAsync.mockResolvedValueOnce(true);
-    mocks.isEnrolledAsync.mockResolvedValueOnce(true);
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(3);
 
     await expect(needsReauth(30)).resolves.toBe(true);
   });
@@ -225,8 +209,7 @@ describe('biometrics — needsReauth (combinación)', () => {
       if (key === 'last_active_at') return (Date.now() - 10_000).toString(); // 10s
       return null;
     });
-    mocks.hasHardwareAsync.mockResolvedValueOnce(true);
-    mocks.isEnrolledAsync.mockResolvedValueOnce(true);
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(3);
 
     await expect(needsReauth(30)).resolves.toBe(false);
   });
@@ -237,8 +220,7 @@ describe('biometrics — needsReauth (combinación)', () => {
       if (key === 'last_active_at') return (Date.now() - 120_000).toString(); // 2 min
       return null;
     });
-    mocks.hasHardwareAsync.mockResolvedValueOnce(true);
-    mocks.isEnrolledAsync.mockResolvedValueOnce(true);
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(3);
 
     await expect(needsReauth(30)).resolves.toBe(true);
   });
@@ -251,12 +233,20 @@ describe('biometrics — needsReauth (combinación)', () => {
     });
     // mockResolvedValue (no _Once) porque hay dos invocaciones: una por
     // cada needsReauth() del test.
-    mocks.hasHardwareAsync.mockResolvedValue(true);
-    mocks.isEnrolledAsync.mockResolvedValue(true);
+    mocks.getEnrolledLevelAsync.mockResolvedValue(3);
 
     // Threshold 30s → todavía NO requiere auth.
     await expect(needsReauth(30)).resolves.toBe(false);
     // Threshold 5s → ya pasaron 8s, requiere auth.
     await expect(needsReauth(5)).resolves.toBe(true);
+  });
+
+  it('con el reloj del móvil atrasado a propósito también lo pide', async () => {
+    mocks.getItemAsync.mockImplementation(async (key: string) =>
+      key === 'last_active_at' ? (Date.now() + 3_600_000).toString() : '1'
+    );
+    mocks.getEnrolledLevelAsync.mockResolvedValueOnce(1);
+
+    await expect(needsReauth(30)).resolves.toBe(true);
   });
 });

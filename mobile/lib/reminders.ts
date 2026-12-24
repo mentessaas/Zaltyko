@@ -31,7 +31,9 @@ export async function cancelReminders(): Promise<void> {
 /** The classes of today whose list is still to be taken, with the hour to say it. */
 export const toRemind = (classes: readonly ClubClass[], now: Date) =>
   classes
-    .filter((item) => item.today && !item.cancelled && item.gymnasts.length > 0 && item.gymnasts.some(({ mark }) => !mark))
+    .filter(
+      (item) => item.today && !item.cancelled && item.gymnasts.length > 0 && item.gymnasts.some(({ mark }) => !mark)
+    )
     .map((item) => ({ item, at: new Date(Date.parse(item.startsAt) + AFTER_MS) }))
     .filter(({ at }) => at > now);
 

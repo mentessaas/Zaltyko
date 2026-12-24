@@ -25,10 +25,20 @@ The same rules as on the web (`hoy-y-pasar-lista.md`): everybody starts in, tap 
 
 - The whole list is kept on the phone before it is sent (`lib/attendance`). With no signal it says so and leaves by itself: every half
   minute while the app is open, and when it comes back. The marks of another account on the same phone are never sent.
-- With no signal the day is the last one that was read, up to a day and a half old (`lib/api/kept.ts`).
+- With no signal the day is the last one that was read, up to a day and a half old (`lib/api/kept.ts`). With little signal it is shown
+  after a second or so, and it changes when the answer comes. What waits leaves only with the app open: the words say so.
 - **The reminder** ("Avisarme si falta una lista", off until somebody turns it on) is of the phone itself: ten minutes into a class whose
   list nobody took. No server, no push service. It is planned again each time the day is read, so it can be late to know that somebody
   else took the list.
+
+## Signing in, the lock and leaving
+
+- The session lives in the Keychain / Keystore. With no signal an old one cannot be renewed: whoever used the phone last still gets in, with
+  what the phone keeps, and takes her lists.
+- **The lock** (face, finger or the code of the phone, on by default): after half a minute away, also if the app was closed in between. It covers
+  every screen, also the account and the list of open apps, and only she can turn it off.
+- Signing out, or a session that the server ends, takes away the session, what is kept and the reminders, also with no signal. Only the marks
+  still to be sent stay, for seven days, and only that account sends them.
 
 ## The same words
 
@@ -42,6 +52,7 @@ the copies:** change the web and run `npm run sync:club` in `mobile/`. A test fa
   not in the repository.
 - **iOS 27 closes an app that does not declare scenes.** SDK 57 does it with `enableSceneSupport` of `expo-build-properties` (`app.json`); SDK 58
   does it by itself.
+- Dates in `YYYY-MM-DD` are written with `sv-SE`: `en-CA` stopped doing it in newer phones.
 - `@xmldom/xmldom` has one fixed version for each branch: with 0.9 for all, `expo prebuild` fails.
 - Fonts: static files of Gabarito and Figtree (OFL), made from the ones of the web.
 
@@ -52,3 +63,5 @@ the copies:** change the web and run `npm run sync:club` in `mobile/`. A test fa
 - Privacy of minors: the labels of both stores, the privacy page, and erasing the account from the app (today it writes an e-mail to us, and the stores ask for more).
 - Links of zaltyko.com do not open the app: they would catch the sign-in ones too. It needs a list of addresses and the files on the web.
 - Real push notices for families need a register of phones on the server.
+- Android: walk through it in an emulator and on a phone (nothing has been seen running there yet), and hide it in the list of recent apps
+  (`FLAG_SECURE`).

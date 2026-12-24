@@ -15,14 +15,22 @@ export default function FamilyFeesScreen() {
   const { data } = read;
   const retry = () => void read.refetch();
   if (!data) {
-    return <Screen onRefresh={retry}>{read.isError ? <Trouble error={read.error} onRetry={retry} /> : <Loading />}</Screen>;
+    return (
+      <Screen onRefresh={retry}>{read.isError ? <Trouble error={read.error} onRetry={retry} /> : <Loading />}</Screen>
+    );
   }
   const { academies, owners } = data;
   const owed = totals(academies.flatMap(({ fees }) => fees));
   const any = academies.some(({ fees }) => fees.length);
   return (
     <Screen onRefresh={retry} refreshing={read.isRefetching}>
-      <Title detail={academies.length ? 'Se pagan en el club, no desde aquí.' : 'Solo las ve quien las paga. Si eres tú, dilo en el club para que te las enseñen.'}>
+      <Title
+        detail={
+          academies.length
+            ? 'Se pagan en el club, no desde aquí.'
+            : 'Solo las ve quien las paga. Si eres tú, dilo en el club para que te las enseñen.'
+        }
+      >
         {owed.length
           ? `Quedan ${owed.map(({ currency, cents }) => money(cents, currency)).join(' y ')} por pagar`
           : any
@@ -39,21 +47,37 @@ export default function FamilyFeesScreen() {
   );
 }
 
-function Academy({ academy, owners, named }: { academy: FamilyAcademyFees; owners: FamilyFees['owners']; named: boolean }) {
+function Academy({
+  academy,
+  owners,
+  named,
+}: {
+  academy: FamilyAcademyFees;
+  owners: FamilyFees['owners'];
+  named: boolean;
+}) {
   // The oldest one first: it is the one to pay before the others.
   const open = academy.fees.filter(({ pendingCents }) => pendingCents > 0).reverse();
   const paid = academy.fees.filter(({ pendingCents }) => pendingCents <= 0);
   const list = (fees: FamilyFee[]) => (
     <View>
       {fees.map((fee, index) => (
-        <Fee key={fee.invoiceId} fee={fee} first={!index} timezone={academy.timezone} owners={owners[fee.invoiceId] ?? []} />
+        <Fee
+          key={fee.invoiceId}
+          fee={fee}
+          first={!index}
+          timezone={academy.timezone}
+          owners={owners[fee.invoiceId] ?? []}
+        />
       ))}
     </View>
   );
   return (
     <>
       {open.length ? <Part title={named ? academy.organizationName : 'Por pagar'}>{list(open)}</Part> : null}
-      {paid.length ? <Part title={named && !open.length ? academy.organizationName : 'Pagadas'}>{list(paid)}</Part> : null}
+      {paid.length ? (
+        <Part title={named && !open.length ? academy.organizationName : 'Pagadas'}>{list(paid)}</Part>
+      ) : null}
     </>
   );
 }
@@ -72,7 +96,9 @@ function Fee({ fee, first, timezone, owners }: { fee: FamilyFee; first: boolean;
         </Words>
         <Words weight={late ? 'semi' : 'text'} tone={late ? 'due' : 'soft'}>
           {!open ? 'Pagada' : late ? `Venció el ${due}` : `Hasta el ${due}`}
-          {open && fee.paidCents > 0 ? `. Ya hay pagados ${money(fee.paidCents, fee.currency)} de ${money(fee.totalCents, fee.currency)}` : ''}
+          {open && fee.paidCents > 0
+            ? `. Ya hay pagados ${money(fee.paidCents, fee.currency)} de ${money(fee.totalCents, fee.currency)}`
+            : ''}
           {fee.refundedCents > 0 ? `. Te han devuelto ${money(fee.refundedCents, fee.currency)}` : ''}
         </Words>
       </View>

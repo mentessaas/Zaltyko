@@ -35,24 +35,43 @@ AppState.addEventListener('change', (state) => focusManager.setFocused(state ===
 /** While the next one is read the last one stays, but never the one of another club. */
 const sameClub =
   (organizationId: string) =>
-  <T,>(before: T | undefined, query?: { queryKey: readonly unknown[] }) =>
+  <T>(before: T | undefined, query?: { queryKey: readonly unknown[] }) =>
     query?.queryKey.includes(organizationId) ? before : undefined;
+
+/** A read that is also kept on the phone, under the same name in both places. */
+function kept<T extends object>(
+  key: readonly (string | null)[],
+  read: () => Promise<T>,
+  instead?: readonly (string | null)[]
+) {
+  return {
+    queryKey: key,
+    queryFn: () =>
+      readKeeping(key.join(':'), read, {
+        instead: instead?.join(':'),
+        late: (data) => void queryClient.setQueryData(key, data),
+        // Asked again on its own, the screen says why.
+        refused: () => void queryClient.resetQueries({ queryKey: key, exact: true }),
+      }),
+  };
+}
 
 /** The day of a club. `sessionId` brings a class of another day with it. */
 export const useToday = (userId: string, organizationId: string, sessionId?: string) =>
   useQuery({
-    queryKey: ['today', userId, organizationId, sessionId ?? null],
-    queryFn: () =>
-      readKeeping(`today:${userId}:${organizationId}:${sessionId ?? ''}`, () =>
-        apiGet<Today>('app/today', { organizationId, sessionId })
-      ),
+    ...kept(
+      ['today', userId, organizationId, sessionId ?? null],
+      () => apiGet<Today>('app/today', { organizationId, sessionId }),
+      ['today', userId, organizationId, null]
+    ),
     placeholderData: sameClub(organizationId),
   });
 
-export const useWeek = (userId: string, organizationId: string, date?: string) =>
+export const useWeek = (userId: string, organizationId: string, locationId: string | null, date?: string) =>
   useQuery({
-    queryKey: ['week', userId, organizationId, date ?? null],
-    queryFn: () => readKeeping(`week:${userId}:${organizationId}:${date ?? ''}`, () => apiGet<Week>('app/week', { organizationId, date })),
+    ...kept(['week', userId, organizationId, locationId ?? null, date ?? null], () =>
+      apiGet<Week>('app/week', { organizationId, locationId, date })
+    ),
     placeholderData: sameClub(organizationId),
   });
 
@@ -89,17 +108,8 @@ export const usePendingFees = (organizationId: string) =>
   });
 
 export const useFamilyHome = (userId: string, athleteId: string) =>
-  useQuery({
-    queryKey: ['family', userId, athleteId],
-    queryFn: () => readKeeping(`family:${userId}:${athleteId}`, () => apiGet<FamilyHome>('app/family', { athleteId })),
-  });
+  useQuery(kept(['family', userId, athleteId], () => apiGet<FamilyHome>('app/family', { athleteId })));
 export const useFamilyFees = (userId: string) =>
-  useQuery({
-    queryKey: ['family-fees', userId],
-    queryFn: () => readKeeping(`family-fees:${userId}`, () => apiGet<FamilyFees>('app/family/fees')),
-  });
-export const useFamilyNotices = (userId: string) =>
-  useQuery({
-    queryKey: ['family-notices', userId],
-    queryFn: () => readKeeping(`family-notices:${userId}`, () => apiGet<FamilyNotices>('app/family/notices')),
-  });
+  useQuery(kept(['family-fees', userId], () => apiGet<FamilyFees>('app/family/fees')));
+export const useFamilyNotices = (userId: string, enabled = true) =>
+  useQuery({ ...kept(['family-notices', userId], () => apiGet<FamilyNotices>('app/family/notices')), enabled });

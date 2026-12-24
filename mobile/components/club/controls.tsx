@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, type TextProps, View } from 'react-native';
+import { type ReactNode, useEffect } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, Text, type TextProps, View } from 'react-native';
 
 import type { AttendanceMark } from '@/lib/club/contracts';
 import { font, INK, PAPER, useClub } from '@/lib/ui/theme';
@@ -33,6 +33,13 @@ export function Words({ size = 16, weight = 'text', tone = 'ink', style, ...prop
   );
 }
 
+/** Says it aloud on iPhone, where a live region is not read. Android has `accessibilityLiveRegion`. */
+export function useAnnounce(text: string | null) {
+  useEffect(() => {
+    if (text && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
+
 interface ButtonProps {
   title: string;
   onPress: () => void;
@@ -45,7 +52,15 @@ interface ButtonProps {
   wide?: boolean;
 }
 
-export function Button({ title, onPress, tone = 'go', busy = false, disabled = false, label, wide = false }: ButtonProps) {
+export function Button({
+  title,
+  onPress,
+  tone = 'go',
+  busy = false,
+  disabled = false,
+  label,
+  wide = false,
+}: ButtonProps) {
   const club = useClub();
   const [back, front] = {
     go: [club.go, club.goInk],
@@ -119,13 +134,14 @@ export function Segmented<T extends string>({ label, options, value, onChange, o
             accessibilityState={{ selected: chosen }}
             accessibilityLabel={`${label}: ${option.label}`}
             onPress={() => onChange(option.value)}
-            style={{
+            style={({ pressed }) => ({
               minHeight: 44,
               justifyContent: 'center',
               borderRadius: 11,
               paddingHorizontal: 14,
               backgroundColor: chosen ? (onGroup ? PAPER : club.ink) : 'transparent',
-            }}
+              opacity: pressed ? 0.7 : 1,
+            })}
           >
             <Words
               size={15}

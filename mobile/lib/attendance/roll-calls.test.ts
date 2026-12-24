@@ -24,7 +24,7 @@ vi.mock('@/lib/api/client', async () => {
       super(message);
     }
   }
-  return { ApiError, apiPost: post, isOffline: (error: unknown) => error instanceof ApiError && error.problem === 'offline' };
+  return { ApiError, apiPost: post };
 });
 
 import { ApiError } from '@/lib/api/client';

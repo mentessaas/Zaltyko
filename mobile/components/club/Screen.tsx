@@ -43,6 +43,33 @@ export function TopBar() {
   );
 }
 
+/** Nothing is read behind the clock nor under the menu. Android does not blur it by itself. */
+export function Edges({ inner = false }: { inner?: boolean }) {
+  const club = useClub();
+  const { top, bottom } = useSafeAreaInsets();
+  return (
+    <>
+      {inner ? null : (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, backgroundColor: club.bg }}
+        />
+      )}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: Math.max(bottom, 10) + TAB_BAR / 2,
+          backgroundColor: club.bg,
+        }}
+      />
+    </>
+  );
+}
+
 interface ScreenProps {
   children: ReactNode;
   /** Pulling down reads it again. */
@@ -82,6 +109,7 @@ export function Screen({ children, onRefresh, refreshing = false, footer, inner 
         {inner ? null : <TopBar />}
         {children}
       </ScrollView>
+      <Edges inner={inner} />
       {footer ? (
         <View
           onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}

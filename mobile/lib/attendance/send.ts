@@ -23,7 +23,11 @@ export const sendBatch: SendBatch = async ({ academyId, sessionId, entries }) =>
     });
     return {
       kind: 'ok',
-      results: results.map(({ enrollmentId, outcome, recordedAt }) => ({ athleteId: enrollmentId, outcome, recordedAt })),
+      results: results.map(({ enrollmentId, outcome, recordedAt }) => ({
+        athleteId: enrollmentId,
+        outcome,
+        recordedAt,
+      })),
     };
   } catch (error) {
     if (!(error instanceof ApiError)) return { kind: 'retry' };

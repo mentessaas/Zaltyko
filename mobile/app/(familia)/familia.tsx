@@ -12,7 +12,19 @@ import type { Read } from '@/lib/api/kept';
 import { useWho } from '@/lib/auth/SessionProvider';
 import type { FamilyHome, FamilyLevel } from '@/lib/club/contracts';
 import { joinNames, money, scheduleText } from '@/lib/club/facts';
-import { agoName, dayName, dayOf, feeName, firstName, headline, hourOf, isLate, nextDays, shortDay, totals } from '@/lib/club/family-words';
+import {
+  agoName,
+  dayName,
+  dayOf,
+  feeName,
+  firstName,
+  headline,
+  hourOf,
+  isLate,
+  nextDays,
+  shortDay,
+  totals,
+} from '@/lib/club/family-words';
 import { capital } from '@/lib/club/week';
 import { PAPER, useClub } from '@/lib/ui/theme';
 
@@ -43,7 +55,13 @@ function Kid({ userId, athleteId, onChoose }: { userId: string; athleteId: strin
   const retry = () => void read.refetch();
   return (
     <Screen onRefresh={retry} refreshing={read.isRefetching}>
-      {read.data ? <Home home={read.data} onChoose={onChoose} /> : read.isError ? <Trouble error={read.error} onRetry={retry} /> : <Loading />}
+      {read.data ? (
+        <Home home={read.data} onChoose={onChoose} />
+      ) : read.isError ? (
+        <Trouble error={read.error} onRetry={retry} />
+      ) : (
+        <Loading />
+      )}
     </Screen>
   );
 }
@@ -77,10 +95,13 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
         }))
       )
   );
-  const cancelled = upcomingSessions.filter(({ status, endsAt }) => status === 'cancelled' && new Date(endsAt) > now).slice(0, 4);
+  const cancelled = upcomingSessions
+    .filter(({ status, endsAt }) => status === 'cancelled' && new Date(endsAt) > now)
+    .slice(0, 4);
   // The oldest one first: it is the one to pay before the others.
   const open = (fees?.fees.filter(({ pendingCents }) => pendingCents > 0) ?? []).reverse();
-  const diploma = (id: string) => void WebBrowser.openBrowserAsync(webUrl(`/familia/gimnastas/${athlete.athleteId}/diplomas/${id}`));
+  const diploma = (id: string) =>
+    void WebBrowser.openBrowserAsync(webUrl(`/familia/gimnastas/${athlete.athleteId}/diplomas/${id}`));
 
   return (
     <>
@@ -96,7 +117,13 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                   onPress={() => onChoose(kid.athleteId)}
-                  style={{ minHeight: 46, justifyContent: 'center', borderRadius: 14, paddingHorizontal: 16, backgroundColor: on ? PAPER : '#0a062033' }}
+                  style={{
+                    minHeight: 46,
+                    justifyContent: 'center',
+                    borderRadius: 14,
+                    paddingHorizontal: 16,
+                    backgroundColor: on ? PAPER : '#0a062033',
+                  }}
                 >
                   <Words weight="semi" style={{ color: on ? '#161a3a' : PAPER }}>
                     {firstName(kid.name)}
@@ -107,7 +134,16 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
             })}
           </View>
         ) : null}
-        <View style={{ alignSelf: 'flex-start', borderRadius: 23, borderCurve: 'continuous', paddingHorizontal: 15, paddingVertical: 13, backgroundColor: PAPER }}>
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            borderRadius: 23,
+            borderCurve: 'continuous',
+            paddingHorizontal: 15,
+            paddingVertical: 13,
+            backgroundColor: PAPER,
+          }}
+        >
           <Leotard look={look} name={athlete.displayName} width={78} />
         </View>
         <View style={{ gap: 8 }}>
@@ -120,7 +156,9 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
         </View>
       </Cloth>
 
-      {missing.length ? <Quiet text={`Ahora mismo no podemos enseñarte ${joinNames(missing.map((part) => PARTS[part]))}.`} /> : null}
+      {missing.length ? (
+        <Quiet text={`Ahora mismo no podemos enseñarte ${joinNames(missing.map((part) => PARTS[part]))}.`} />
+      ) : null}
 
       <Part title="Sus próximos días">
         <View style={{ flexDirection: 'row', gap: 5 }}>
@@ -131,7 +169,8 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
                 key={day.day}
                 accessible
                 accessibilityLabel={`${day.name} ${day.number}: ${
-                  day.sessions.map((session) => `${session.hour}${session.cancelled ? ' cancelada' : ''}`).join(', ') || 'no entrena'
+                  day.sessions.map((session) => `${session.hour}${session.cancelled ? ' cancelada' : ''}`).join(', ') ||
+                  'no entrena'
                 }`}
                 style={{
                   flex: 1,
@@ -146,19 +185,33 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
                   backgroundColor: trains ? look.color.base : club.fill,
                 }}
               >
-                <Words size={13} weight="semi" maxFontSizeMultiplier={1.2} style={{ color: trains ? PAPER : club.soft }}>
+                <Words
+                  size={14}
+                  weight="semi"
+                  maxFontSizeMultiplier={1.1}
+                  style={{ color: trains ? PAPER : club.soft }}
+                >
                   {capital(day.name)}
                 </Words>
-                <Words size={19} weight="display" maxFontSizeMultiplier={1.2} style={{ color: trains ? PAPER : club.ink }}>
+                <Words
+                  size={19}
+                  weight="display"
+                  maxFontSizeMultiplier={1.2}
+                  style={{ color: trains ? PAPER : club.ink }}
+                >
                   {day.number}
                 </Words>
                 {day.sessions.map((session) => (
                   <Words
                     key={session.id}
-                    size={13}
+                    size={14}
                     weight="bold"
-                    maxFontSizeMultiplier={1.1}
-                    style={{ color: trains ? PAPER : club.ink, textDecorationLine: session.cancelled ? 'line-through' : 'none' }}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1}
+                    style={{
+                      color: trains ? PAPER : club.ink,
+                      textDecorationLine: session.cancelled ? 'line-through' : 'none',
+                    }}
                   >
                     {session.hour}
                   </Words>
@@ -170,13 +223,22 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
         {usual ? <Words tone="soft">Su horario de siempre: {usual.toLowerCase()}.</Words> : null}
         {cancelled.map((session) => (
           <Words key={session.sessionId} weight="semi">
-            El {dayName(dayOf(session.startsAt, session.timezone))} no hay clase de las {hourOf(session.startsAt, session.timezone)}
+            El {dayName(dayOf(session.startsAt, session.timezone))} no hay clase de las{' '}
+            {hourOf(session.startsAt, session.timezone)}
           </Words>
         ))}
       </Part>
 
       {passed ? (
-        <View style={{ gap: 12, borderRadius: 24, borderCurve: 'continuous', padding: 18, backgroundColor: look.color.light }}>
+        <View
+          style={{
+            gap: 12,
+            borderRadius: 24,
+            borderCurve: 'continuous',
+            padding: 18,
+            backgroundColor: look.color.light,
+          }}
+        >
           <View>
             <Words weight="display" size={24} style={{ color: '#161a3a' }}>
               {name} ha superado {passed.levelName}
@@ -245,7 +307,10 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
               {attendance.slice(0, 5).map((entry) => (
                 <Line key={entry.recordId}>
                   <Words style={{ flex: 1 }}>{capital(dayName(dayOf(entry.sessionStartsAt, entry.timezone)))}</Words>
-                  <Words weight={entry.status === 'absent' ? 'semi' : 'text'} tone={entry.status === 'absent' ? 'due' : 'soft'}>
+                  <Words
+                    weight={entry.status === 'absent' ? 'semi' : 'text'}
+                    tone={entry.status === 'absent' ? 'due' : 'soft'}
+                  >
                     {CAME[entry.status]}
                   </Words>
                 </Line>
@@ -268,7 +333,11 @@ function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: strin
                     {template.name}
                   </Words>
                 ) : null}
-                {current ? <Level level={current} /> : <Words>{finished ? 'Ha superado todos los niveles.' : 'Todavía no trabaja ningún nivel.'}</Words>}
+                {current ? (
+                  <Level level={current} />
+                ) : (
+                  <Words>{finished ? 'Ha superado todos los niveles.' : 'Todavía no trabaja ningún nivel.'}</Words>
+                )}
               </View>
             );
           })}

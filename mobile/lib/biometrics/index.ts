@@ -15,7 +15,8 @@ export async function isLockEnabled(): Promise<boolean> {
     if (v === null) return true;
     return v === '1';
   } catch {
-    return false;
+    // Not being able to read it is no reason to leave the door open.
+    return true;
   }
 }
 
@@ -37,12 +38,10 @@ export async function secondsSinceLastActive(): Promise<number | null> {
   }
 }
 
-export async function canUseBiometrics(): Promise<boolean> {
+/** A face, a finger or at least a code: without any of them there is nothing to lock with. */
+export async function canLock(): Promise<boolean> {
   try {
-    const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    if (!hasHardware) return false;
-    const enrolled = await LocalAuthentication.isEnrolledAsync();
-    return enrolled;
+    return (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
   } catch {
     return false;
   }
@@ -62,14 +61,10 @@ export async function authenticate(reason: string): Promise<boolean> {
   }
 }
 
-// Combinado: si el lock está habilitado y han pasado >N segundos
-// desde la última vez que estuvo activa, requiere auth.
+/** On, possible, and she has been away for longer than this. */
 export async function needsReauth(thresholdSec = 30): Promise<boolean> {
-  const enabled = await isLockEnabled();
-  if (!enabled) return false;
-  const ok = await canUseBiometrics();
-  if (!ok) return false;
+  if (!(await isLockEnabled()) || !(await canLock())) return false;
   const since = await secondsSinceLastActive();
-  if (since === null) return true;
-  return since > thresholdSec;
+  // Before now: somebody has put the clock of the phone back.
+  return since === null || since < 0 || since > thresholdSec;
 }

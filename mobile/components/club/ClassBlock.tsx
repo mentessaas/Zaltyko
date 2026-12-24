@@ -22,7 +22,16 @@ interface ClassBlockProps {
 }
 
 /** A class of a day: its hour and, on its cloth, whose it is and how it goes. */
-export function ClassBlock({ look, hour, name, detail, flag, worn = false, current = false, onPress }: ClassBlockProps) {
+export function ClassBlock({
+  look,
+  hour,
+  name,
+  detail,
+  flag,
+  worn = false,
+  current = false,
+  onPress,
+}: ClassBlockProps) {
   const club = useClub();
   const tone = worn ? 'ink' : 'paper';
   return (
@@ -54,7 +63,14 @@ export function ClassBlock({ look, hour, name, detail, flag, worn = false, curre
         <Cloth
           look={look}
           worn={worn}
-          style={{ minHeight: 66, justifyContent: 'center', borderRadius: 16, paddingHorizontal: 15, paddingVertical: 9, gap: 2 }}
+          style={{
+            minHeight: 66,
+            justifyContent: 'center',
+            borderRadius: 16,
+            paddingHorizontal: 15,
+            paddingVertical: 9,
+            gap: 2,
+          }}
         >
           <Words weight="display" size={19} tone={tone} numberOfLines={1}>
             {name}

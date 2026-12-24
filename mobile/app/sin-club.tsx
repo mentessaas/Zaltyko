@@ -16,7 +16,17 @@ export default function NoClubScreen() {
   const trouble = state.status === 'trouble';
   const email = state.status === 'in' || state.status === 'trouble' ? state.who.email : null;
   return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: 16, paddingTop: top, paddingBottom: bottom, paddingHorizontal: 22, backgroundColor: club.bg }}>
+    <View
+      style={{
+        flex: 1,
+        justifyContent: 'center',
+        gap: 16,
+        paddingTop: top,
+        paddingBottom: bottom,
+        paddingHorizontal: 22,
+        backgroundColor: club.bg,
+      }}
+    >
       <Mark color={club.go} size={48} />
       <Words accessibilityRole="header" weight="display" size={33}>
         {trouble ? 'No hemos podido abrir tu club' : 'Todavía no estás en ningún club'}
@@ -29,7 +39,11 @@ export default function NoClubScreen() {
       <View style={{ gap: 8, paddingTop: 6 }}>
         <Button title="Volver a mirar" onPress={retry} />
         {trouble ? null : (
-          <Button tone="soft" title="Crear mi club en la web" onPress={() => void WebBrowser.openBrowserAsync(webUrl('/owner/setup'))} />
+          <Button
+            tone="soft"
+            title="Crear mi club en la web"
+            onPress={() => void WebBrowser.openBrowserAsync(webUrl('/owner/setup'))}
+          />
         )}
         <Button tone="ghost" title="Salir de la cuenta" onPress={() => void signOut()} />
       </View>

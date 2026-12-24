@@ -22,8 +22,11 @@ const mocks = vi.hoisted(() => ({
   usage: vi.fn(),
   calendar: vi.fn(),
   today: vi.fn(),
+  appDay: vi.fn(),
+  appWeek: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/db", () => ({
   db: new Proxy(
     {},
@@ -66,6 +69,10 @@ vi.mock("@/modules/scheduling/application/calendar-sessions", () => ({
 vi.mock("@/modules/attendance/application/owner-today-attendance", () => ({
   getOwnerTodayAttendance: mocks.today,
 }));
+// The app of the phones (/api/v1/app): what counts here is the scope that each read receives.
+vi.mock("@/modules/owner-dashboard/application/club-day", () => ({ getClubDay: mocks.appDay }));
+vi.mock("@/modules/owner-dashboard/application/club-pending", () => ({ getClubPending: async () => null }));
+vi.mock("@/modules/scheduling/application/club-week", () => ({ getClubWeek: mocks.appWeek }));
 vi.mock(
   "@/modules/saas-billing/application/organization-usage",
   async (importOriginal) => ({
@@ -134,6 +141,8 @@ beforeEach(() => {
     generatedAt: "2026-11-09T08:00:00.000Z",
     sessions: [],
   });
+  mocks.appDay.mockReset().mockResolvedValue([]);
+  mocks.appWeek.mockReset().mockResolvedValue([]);
   mocks.usage.mockReset().mockResolvedValue({
     readOnly: false,
     planCode: "growth",
@@ -261,6 +270,8 @@ const deniedCases: DeniedCase[] = [
   // Ajustes y descubrimiento
   { route: "owner/dashboard-layout/route.ts", method: "GET", area: "ajustes", load: () => import("@/app/api/v1/owner/dashboard-layout/route"), path: (t) => `/api/v1/owner/dashboard-layout${query({ organizationId: t.organizationId })}` },
   { route: "owner/product-discovery/route.ts", method: "GET", area: "ajustes", load: () => import("@/app/api/v1/owner/product-discovery/route"), path: (t) => `/api/v1/owner/product-discovery${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
+  // App móvil: el club (equipo y plan) es de la dirección
+  { route: "app/club/route.ts", method: "GET", area: "app", load: () => import("@/app/api/v1/app/club/route"), path: (t) => `/api/v1/app/club${query({ organizationId: t.organizationId })}` },
   // Agregado de toda la organización
   { route: "owner/dashboard/route.ts", method: "GET", area: "agregado", load: () => import("@/app/api/v1/owner/dashboard/route"), path: (t) => `/api/v1/owner/dashboard${query({ organization_id: t.organizationId, location_id: t.locationId })}` },
   { route: "capacity/heatmap/route.ts", method: "GET", area: "agregado", load: () => import("@/app/api/v1/capacity/heatmap/route"), path: (t) => `/api/v1/capacity/heatmap${query({ organization_id: t.organizationId, location_id: t.locationId })}` },
@@ -318,6 +329,8 @@ const loadSessionAttendance = () =>
 const loadPolicy = () => import("@/app/api/v1/owner/operational-policy/route");
 const loadCalendar = () => import("@/app/api/v1/owner/calendar/route");
 const loadToday = () => import("@/app/api/v1/owner/attendance/today/route");
+const loadAppToday = () => import("@/app/api/v1/app/today/route");
+const loadAppWeek = () => import("@/app/api/v1/app/week/route");
 
 describe("coach permitido solo en su sede", () => {
   it("lista sesiones para pasar lista en su sede", async () => {
@@ -561,6 +574,37 @@ describe("coach permitido solo en su sede", () => {
     expect(mocks.usage).not.toHaveBeenCalled();
   });
 
+  it("en la app lee el día y la semana con su asiento y solo de sus sedes", async () => {
+    const [today, week] = await Promise.all([
+      call(loadAppToday, "GET", `/api/v1/app/today${query({ organizationId: ids.orgA, sessionId: ids.sessionOtherSite })}`),
+      call(loadAppWeek, "GET", `/api/v1/app/week${query({ organizationId: ids.orgA })}`),
+    ]);
+
+    expect([today.status, week.status]).toEqual([200, 200]);
+    const [{ scope, sessionIds }] = mocks.appDay.mock.calls[0]!;
+    // La clase que se pide por su nombre no abre otra sede: la lectura la filtra con este alcance.
+    expect(sessionIds).toEqual([ids.sessionOtherSite]);
+    const [weekScope, , site] = mocks.appWeek.mock.calls[0]!;
+    for (const given of [scope, weekScope]) {
+      expect(given.member.role).toBe("coach");
+      expect(given.locations.map(({ id }: { id: string }) => id)).toEqual([ids.siteAssigned]);
+    }
+    expect(site).toBe(ids.siteAssigned);
+  });
+
+  it("en la app no lee otra sede ni otro club", async () => {
+    const answers = await Promise.all([
+      call(loadAppWeek, "GET", `/api/v1/app/week${query({ organizationId: ids.orgA, locationId: ids.siteOther })}`),
+      call(loadAppWeek, "GET", `/api/v1/app/week${query({ organizationId: ids.orgForeign })}`),
+      call(loadAppToday, "GET", `/api/v1/app/today${query({ organizationId: ids.orgForeign })}`),
+    ]);
+
+    // En su club, otra sede es un no; otro club responde como uno que no existe.
+    expect(answers.map(({ status }) => status)).toEqual([403, 404, 404]);
+    expect(mocks.appDay).not.toHaveBeenCalled();
+    expect(mocks.appWeek).not.toHaveBeenCalled();
+  });
+
   it("un coach sin sedes no lista sesiones ni lee la política", async () => {
     holder.userId = ids.coachNoSites;
 
@@ -680,6 +724,10 @@ const outsideOwnerSurface: Record<string, string> = {
   "POST admin/saas/webhooks/[eventId]/reconciliation/confirm/route.ts": "superadmin",
   "POST admin/saas/webhooks/[eventId]/reconciliation/preview/route.ts": "superadmin",
   "POST organizations/bootstrap/route.ts": "alta de la propia academia",
+  "GET app/session/route.ts": "la persona lee sus propios asientos y su acceso de familia",
+  "GET app/family/route.ts": "la familia lee a sus gimnastas (getFamilyHome comprueba el vínculo)",
+  "GET app/family/fees/route.ts": "la persona pagadora lee sus cuotas",
+  "GET app/family/notices/route.ts": "la familia lee sus propios avisos",
   "POST staff/invitations/accept/route.ts": "la persona invitada acepta su invitación",
   "POST staff/invitations/inspect/route.ts": "la persona invitada consulta su invitación",
   "POST family/invitations/accept/route.ts": "la familia invitada acepta su invitación al portal",
@@ -701,6 +749,9 @@ const coachAllowed = new Set([
   "GET owner/attendance/today/route.ts",
   "POST owner/attendance/sync/route.ts",
   "GET owner/operational-policy/route.ts",
+  // App móvil: su día y su semana, con el alcance de sus sedes (ejecutadas arriba).
+  "GET app/today/route.ts",
+  "GET app/week/route.ts",
   // Calendario: la entrenadora lee solo sus sesiones asignadas, de una sede
   // de su alcance (el servicio filtra por session_staff).
   "GET owner/calendar/route.ts",
@@ -808,6 +859,9 @@ describe("inventario de /api/v1", () => {
       // formulario anterior de esa página sigue pidiendo la de gestión
       // (tests/club-gymnasts-page.test.tsx).
       "src/app/owner/athletes/page.tsx",
+      // App móvil: una sola entrada para sus lecturas, y quién es cada persona.
+      "src/app/api/v1/app/read.ts",
+      "src/app/api/v1/app/session/route.ts",
       // P2 #17: única entrada de las rutas de objetivos y observaciones.
       "src/app/api/v1/owner/athlete-progress-http.ts",
       // Lista, ficha y buscador de gimnastas; las cuotas piden la de gestión.

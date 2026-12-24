@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDeferredValue, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dots, Words } from '@/components/club/controls';
 import { Icon } from '@/components/club/Icon';
 import { Leotard } from '@/components/club/Leotard';
-import { Loading, Quiet, Title, TopBar, Trouble } from '@/components/club/Screen';
+import { Edges, Loading, Quiet, Title, TopBar, Trouble } from '@/components/club/Screen';
+import { SitePicker } from '@/components/club/SitePicker';
 import { TAB_BAR } from '@/components/club/TabBar';
 import { useGymnasts } from '@/lib/api/queries';
-import { useCurrentClub } from '@/lib/auth/SessionProvider';
+import { useCurrentClub, useSession } from '@/lib/auth/SessionProvider';
 import type { Leotard as Look } from '@/lib/club-design';
 import type { AthleteListItem } from '@/lib/club/contracts';
 import { joinNames, lastMarks, money } from '@/lib/club/facts';
@@ -20,18 +21,29 @@ export default function GymnastsScreen() {
   const club = useClub();
   const router = useRouter();
   const seat = useCurrentClub();
+  const { siteId } = useSession();
   const { top, bottom } = useSafeAreaInsets();
   const [text, setText] = useState('');
-  const [groupId, setGroupId] = useState<string>();
+  // From the club: straight to that group.
+  const { groupId: asked, at } = useLocalSearchParams<{ groupId?: string; at?: string }>();
+  const [groupId, setGroupId] = useState(asked);
+  const [answered, setAnswered] = useState(at);
+  if (at !== answered) {
+    setAnswered(at);
+    setGroupId(asked);
+    setText('');
+  }
   const q = useDeferredValue(text.trim());
   const list = useGymnasts({
     organizationId: seat.organizationId,
-    locationId: seat.wholeClub ? null : seat.sites[0]?.id,
+    locationId: siteId,
     q,
     groupId,
   });
   const { data } = list;
-  const looks = new Map<string, Look>((data?.groups ?? []).flatMap(({ groupId: id, look }) => (look ? [[id, look] as const] : [])));
+  const looks = new Map<string, Look>(
+    (data?.groups ?? []).flatMap(({ groupId: id, look }) => (look ? [[id, look] as const] : []))
+  );
   const menu = Math.max(bottom, 10) + TAB_BAR;
 
   const chip = (id: string | undefined, name: string, count?: number, look?: Look) => {
@@ -43,7 +55,7 @@ export default function GymnastsScreen() {
         accessibilityState={{ selected: on }}
         accessibilityLabel={count === undefined ? name : `${name}, ${count}`}
         onPress={() => setGroupId(id)}
-        style={{
+        style={({ pressed }) => ({
           minHeight: 48,
           flexDirection: 'row',
           alignItems: 'center',
@@ -52,8 +64,8 @@ export default function GymnastsScreen() {
           borderCurve: 'continuous',
           paddingLeft: look ? 9 : 16,
           paddingRight: 16,
-          backgroundColor: on ? (look?.color.base ?? club.ink) : club.fill,
-        }}
+          backgroundColor: on ? (look?.color.base ?? club.ink) : pressed ? club.fill2 : club.fill,
+        })}
       >
         {look ? (
           <View style={{ borderRadius: 9, padding: 2, backgroundColor: on ? PAPER : 'transparent' }}>
@@ -73,69 +85,110 @@ export default function GymnastsScreen() {
   };
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: club.bg }}
-      data={data?.items ?? []}
-      keyExtractor={({ athleteId }) => athleteId}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      contentContainerStyle={{ paddingTop: top + 4, paddingHorizontal: 16, paddingBottom: menu + 24 }}
-      scrollIndicatorInsets={{ bottom: menu }}
-      refreshControl={<RefreshControl refreshing={false} onRefresh={() => void list.refetch()} tintColor={club.soft} />}
-      ListHeaderComponent={
-        <View style={{ gap: 18, paddingBottom: 12 }}>
-          <TopBar />
-          <View style={{ marginTop: 12 }}>
-            <Title>{data ? titleOf(data.total, q, groupId ? data.groups.find((group) => group.groupId === groupId)?.name : undefined) : 'Gimnastas'}</Title>
+    <View style={{ flex: 1, backgroundColor: club.bg }}>
+      <FlatList
+        style={{ flex: 1 }}
+        data={data?.items ?? []}
+        keyExtractor={({ athleteId }) => athleteId}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingTop: top + 4, paddingHorizontal: 16, paddingBottom: menu + 24 }}
+        scrollIndicatorInsets={{ bottom: menu }}
+        refreshControl={
+          <RefreshControl
+            refreshing={list.isRefetching && !list.isPlaceholderData}
+            onRefresh={() => void list.refetch()}
+            tintColor={club.soft}
+          />
+        }
+        ListHeaderComponent={
+          <View style={{ gap: 18, paddingBottom: 12 }}>
+            <TopBar />
+            <View style={{ marginTop: 12 }}>
+              <Title>
+                {data
+                  ? titleOf(
+                      data.total,
+                      q,
+                      groupId ? data.groups.find((group) => group.groupId === groupId)?.name : undefined
+                    )
+                  : 'Gimnastas'}
+              </Title>
+            </View>
+            <SitePicker />
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                borderRadius: 16,
+                borderCurve: 'continuous',
+                paddingLeft: 14,
+                backgroundColor: club.fill,
+              }}
+            >
+              <Icon name="buscar" color={club.soft} />
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                accessibilityLabel="Buscar una gimnasta"
+                placeholder={seat.sections.club ? 'Su nombre o el de su familia' : 'Su nombre'}
+                placeholderTextColor={club.soft}
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                returnKeyType="search"
+                maxFontSizeMultiplier={1.5}
+                style={{
+                  flex: 1,
+                  minHeight: 52,
+                  paddingHorizontal: 10,
+                  fontFamily: font.text,
+                  fontSize: 17,
+                  color: club.ink,
+                }}
+              />
+            </View>
+            {data?.groups.length ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginHorizontal: -16 }}
+                contentContainerStyle={{ gap: 7, paddingHorizontal: 16 }}
+              >
+                {chip(undefined, 'Todas')}
+                {data.groups.map((group) =>
+                  chip(group.groupId, group.name, group.memberCount, group.look ?? undefined)
+                )}
+                {data.withoutGroup ? chip('none', 'Sin grupo', data.withoutGroup) : null}
+              </ScrollView>
+            ) : null}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderCurve: 'continuous', paddingLeft: 14, backgroundColor: club.fill }}>
-            <Icon name="buscar" color={club.soft} />
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              accessibilityLabel="Buscar una gimnasta"
-              placeholder={seat.sections.club ? 'Su nombre o el de su familia' : 'Su nombre'}
-              placeholderTextColor={club.soft}
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-              returnKeyType="search"
-              maxFontSizeMultiplier={1.5}
-              style={{ flex: 1, minHeight: 52, paddingHorizontal: 10, fontFamily: font.text, fontSize: 17, color: club.ink }}
-            />
-          </View>
-          {data?.groups.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 16 }}>
-              {chip(undefined, 'Todas')}
-              {data.groups.map((group) => chip(group.groupId, group.name, group.memberCount, group.look ?? undefined))}
-              {data.withoutGroup ? chip('none', 'Sin grupo', data.withoutGroup) : null}
-            </ScrollView>
-          ) : null}
-        </View>
-      }
-      ListEmptyComponent={
-        list.isError ? (
-          <Trouble error={list.error} onRetry={() => void list.refetch()} />
-        ) : !data ? (
-          <Loading />
-        ) : (
-          <Quiet text={q ? `No hay nadie que se llame «${q}».` : 'Todavía no hay gimnastas aquí.'} />
-        )
-      }
-      renderItem={({ item }) => (
-        <Row
-          item={item}
-          look={item.groups.map(({ groupId: id }) => looks.get(id)).find(Boolean)}
-          onPress={() => router.push({ pathname: '/gimnastas/[athleteId]', params: { athleteId: item.athleteId } })}
-        />
-      )}
-      ListFooterComponent={
-        data && data.total > data.items.length ? (
-          <Words tone="soft" style={{ paddingTop: 16 }}>
-            Ves las {data.items.length} primeras de {data.total}. Escribe un nombre para encontrar a otra.
-          </Words>
-        ) : null
-      }
-    />
+        }
+        ListEmptyComponent={
+          list.isError ? (
+            <Trouble error={list.error} onRetry={() => void list.refetch()} />
+          ) : !data ? (
+            <Loading />
+          ) : (
+            <Quiet text={q ? `No hay nadie que se llame «${q}».` : 'Todavía no hay gimnastas aquí.'} />
+          )
+        }
+        renderItem={({ item }) => (
+          <Row
+            item={item}
+            look={item.groups.map(({ groupId: id }) => looks.get(id)).find(Boolean)}
+            onPress={() => router.push({ pathname: '/gimnastas/[athleteId]', params: { athleteId: item.athleteId } })}
+          />
+        )}
+        ListFooterComponent={
+          data && data.total > data.items.length ? (
+            <Words tone="soft" style={{ paddingTop: 16 }}>
+              Ves las {data.items.length} primeras de {data.total}. Escribe un nombre para encontrar a otra.
+            </Words>
+          ) : null
+        }
+      />
+      <Edges />
+    </View>
   );
 }
 
@@ -177,7 +230,16 @@ function Row({ item, look, onPress }: { item: AthleteListItem; look?: Look; onPr
       {look ? (
         <Leotard look={look} name={item.name} width={42} />
       ) : (
-        <View style={{ width: 42, height: 46, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: club.soft }} />
+        <View
+          style={{
+            width: 42,
+            height: 46,
+            borderRadius: 14,
+            borderWidth: 2,
+            borderStyle: 'dashed',
+            borderColor: club.soft,
+          }}
+        />
       )}
       <View style={{ flex: 1, gap: 1 }}>
         <Words weight="semi" size={17}>

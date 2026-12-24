@@ -153,7 +153,16 @@ export interface AthleteRecord {
     }[];
   }[];
   fees?: { items: FamilyPendingFees[] };
-  levels: { templateId: string; name: string; currentLevel: string | null; overallPercent: number; readyToPass: boolean; finished: boolean }[] | null;
+  levels:
+    | {
+        templateId: string;
+        name: string;
+        currentLevel: string | null;
+        overallPercent: number;
+        readyToPass: boolean;
+        finished: boolean;
+      }[]
+    | null;
 }
 
 /* Fees: GET /api/v1/owner/billing/pending-fees */
@@ -162,6 +171,7 @@ export interface PendingCharge {
   chargeId: string;
   athleteId: string | null;
   athleteName: string | null;
+  groupIds: string[];
   servicePeriodStart: string;
   dueAt: string;
   overdue: boolean;
@@ -182,7 +192,13 @@ export interface FamilyPendingFees {
 }
 export interface PendingFees {
   items: FamilyPendingFees[];
-  totals: { currency: string; families: number; overdueFamilies: number; outstandingCents: number; overdueCents: number }[];
+  totals: {
+    currency: string;
+    families: number;
+    overdueFamilies: number;
+    outstandingCents: number;
+    overdueCents: number;
+  }[];
   total: number;
   page: number;
   pageSize: number;
