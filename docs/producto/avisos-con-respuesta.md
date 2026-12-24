@@ -1,7 +1,7 @@
 # Notices that families answer
 
-Phase 1 of the plan Elvis approved on 24 December 2026. Off: it needs `ZALTYKO_FAMILY_ANSWERS_ENABLED=true`,
-`ZALTYKO_FAMILY_ACCESS_ENABLED=true` (already on in production) and the candidate
+Phase 1 of the plan Elvis approved on 24 December 2026. **On in staging and production since that day.** It needs
+`ZALTYKO_FAMILY_ANSWERS_ENABLED=true`, `ZALTYKO_FAMILY_ACCESS_ENABLED=true` and the candidate
 `docs/deployment/candidates/20261224130000_family_answers_candidate.sql`. Without all three, notices are what they were
 (`docs/producto/familias-acceso-y-avisos.md`).
 
@@ -46,10 +46,8 @@ date does not send five.
 - Tests: `tests/family-answers-pg.test.ts` (disposable PostgreSQL), `tests/club-notices.test.tsx`,
   `tests/family-screens.test.tsx`.
 
-## To switch it on, first in staging
+## To switch it off
 
-1. Publish the code with the flag off.
-2. Check the hash (`node scripts/candidates/verify-candidate-hashes.mjs`) and apply the candidate.
-3. Set the flag and publish again. To go back, remove the flag: the tables can stay.
+Remove the flag and publish again: the tables can stay.
 
 Not done yet: answering from the phone app, and the public demo.
