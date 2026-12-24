@@ -57,6 +57,7 @@ const CANDIDATES = {
   payment_reminders: "docs/deployment/candidates/20261114120500_payment_reminders_candidate.sql",
   family_access: "docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql",
   family_answers: "docs/deployment/candidates/20261224130000_family_answers_candidate.sql",
+  assistant: "docs/deployment/candidates/20261224150000_assistant_candidate.sql",
   element_library: "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
 } as const;
 /**

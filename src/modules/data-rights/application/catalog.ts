@@ -751,7 +751,7 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -934,6 +934,19 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
         name: "family_notice_athletes",
         expectedColumns: "organization_id notice_id athlete_id answer answered_by_guardian_id answered_at",
         orderBy: ["notice_id", "athlete_id"],
+      }),
+    ],
+  },
+  {
+    // The included assistant (candidate 20261224150000, not applied): one row per academy, without any text. What all the
+    // academies spend together is in zaltyko_domain_private.assistant_budget, which belongs to none of them.
+    module: "assistant",
+    tables: [
+      includedTable({
+        name: "assistant_settings",
+        expectedColumns:
+          "organization_id accepted_at accepted_by_member_id accepted_version suspended_at month uses cost_micros updated_at",
+        orderBy: ["organization_id"],
       }),
     ],
   },

@@ -801,6 +801,8 @@ const ACTIVATED_CANDIDATES = [
   "20261114121500_family_access_notices_candidate.sql",
   // Questions to the families and their answers (not applied yet).
   "20261224130000_family_answers_candidate.sql",
+  // The included assistant (not applied yet).
+  "20261224150000_assistant_candidate.sql",
   // Biblioteca de elementos (sin aplicar): exige niveles y guiones ya instalados
   // con su forma exacta; luego las notas de la academia.
   "20261119120000_element_library_candidate.sql",
@@ -1059,6 +1061,10 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
     values (${organizationId}::uuid, ${noticeId}::uuid, ${athleteId}::uuid, 'yes', ${guardianId}::uuid, now())
   `);
   await db.execute(sql`
+    insert into zaltyko.assistant_settings (organization_id, accepted_at, accepted_by_member_id, accepted_version, uses, cost_micros)
+    values (${organizationId}::uuid, now(), ${memberId}::uuid, '2026-12-24:bedrock-eu', 3, 9900)
+  `);
+  await db.execute(sql`
     insert into zaltyko.guardian_notification_preferences (organization_id, guardian_id, email_manual_notices)
     values (${organizationId}::uuid, ${guardianId}::uuid, false)
   `);
@@ -1100,7 +1106,7 @@ describeDisposablePg("academy export with the modules activated on 2026-11-12", 
       for (const table of [
         "academy_element_notes", "content_withdrawals", "content_notices", "catalog_elements", "catalog_element_editions",
         "athlete_level_passes", "athlete_skill_progress", "skill_elements", "skill_levels", "skill_templates",
-        "payment_reminders", "payment_reminder_settings",
+        "payment_reminders", "payment_reminder_settings", "assistant_settings",
         "family_notice_athletes", "family_notice_questions", "family_notice_recipients", "family_notices", "guardian_notification_preferences", "guardian_access_invitations",
         "admission_requests", "admission_links",
         "session_plan_objectives", "session_plan_blocks", "session_plans", "class_plan_templates",

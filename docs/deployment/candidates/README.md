@@ -27,6 +27,9 @@ To undo it: `alter table zaltyko.groups drop column color, drop column leotard_c
 | `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | Aplicada en staging y en producción el 23-12-2026 (autorización de Elvis para cada una) |
 | `20261224120000_user_notices_candidate.sql` | `50dfe466fde6238f5c6a95d3ee1d1a66723c75b40d09522cffaad6fd76745261` | Aplicada en staging y en producción el 24-12-2026 (autorización de Elvis). La campana (`docs/producto/campana.md`): una tabla nueva, sin tocar lo que hay |
 | `20261224130000_family_answers_candidate.sql` | `ff1ba34944950f740a3dc66f9c38abe9d2db0e18044c141177d9b7d9324556ee` | Aplicada en staging y en producción el 24-12-2026 (autorización de Elvis). Avisos con «Sí» o «No» (`docs/producto/avisos-con-respuesta.md`): dos tablas nuevas y dos comprobaciones de `family_notices` que ahora admiten más. Exige la de avisos de las familias |
+| `20261224120000_user_notices_candidate.sql` | `50dfe466fde6238f5c6a95d3ee1d1a66723c75b40d09522cffaad6fd76745261` | Sin aplicar en ningún entorno. La campana (`docs/producto/campana.md`): una tabla nueva, sin tocar lo que hay |
+| `20261224130000_family_answers_candidate.sql` | `ff1ba34944950f740a3dc66f9c38abe9d2db0e18044c141177d9b7d9324556ee` | Sin aplicar en ningún entorno. Avisos con «Sí» o «No» (`docs/producto/avisos-con-respuesta.md`): dos tablas nuevas y dos comprobaciones de `family_notices` que ahora admiten más. Exige la de avisos de las familias |
+| `20261224150000_assistant_candidate.sql` | `04ddf394c9aad0413b64565e7de7a2e506a8562b34001c72be43c1511e311bf6` | Sin aplicar en ningún entorno. El ayudante (`docs/producto/ayudante.md`): dos tablas nuevas, una de ellas en `zaltyko_domain_private`, sin tocar lo que hay |
 
 Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
 of the same academy, and its partial index (ADR-0033). No row changes and no new

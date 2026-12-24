@@ -202,6 +202,7 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   family_notice_questions: ["reminded_at"],
   family_notice_athletes: ["answer", "answered_by_guardian_id", "answered_at"],
   guardian_notification_preferences: [],
+  assistant_settings: ["accepted_at", "accepted_by_member_id", "accepted_version", "suspended_at"],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };
 
@@ -238,6 +239,7 @@ const INT4_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   payment_reminder_settings: ["min_interval_days", "auto_after_days", "version"],
   guardian_access_invitations: ["revision"],
   family_notice_recipients: ["email_attempts"],
+  assistant_settings: ["uses"],
   academy_element_notes: ["revision"],
 };
 
@@ -259,6 +261,7 @@ const INT8_DECIMAL_STRING_COLUMNS_BY_TABLE: Readonly<
     "outstanding_cents",
   ],
   payment_reminders: ["outstanding_cents"],
+  assistant_settings: ["cost_micros"],
 };
 
 const POSTGRES_BIGINT_MIN = BigInt("-9223372036854775808");

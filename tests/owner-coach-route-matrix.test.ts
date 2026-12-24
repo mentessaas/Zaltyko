@@ -665,6 +665,9 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/family-access/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "POST owner/family-notices/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "POST owner/family-notices/remind/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
+  // The assistant: turning it on and off is management. Its tools admit a coach, below.
+  "PUT owner/assistant/route.ts": { guard: "resolveOwnerScope" },
+  "DELETE owner/assistant/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/sessions/[sessionId]/change/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "PATCH owner/athletes/[athleteId]/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/billing/monthly-invoices/issue/route.ts": { guard: "resolveOwnerScope" },
@@ -754,6 +757,8 @@ const coachAllowed = new Set([
   "GET owner/attendance/today/route.ts",
   "POST owner/attendance/sync/route.ts",
   "GET owner/operational-policy/route.ts",
+  // The assistant: today's classes and the note of a gymnast of her site; the other tools refuse her.
+  "POST owner/assistant/[tool]/route.ts",
   // App móvil: su día y su semana, con el alcance de sus sedes (ejecutadas arriba).
   "GET app/today/route.ts",
   "GET app/week/route.ts",
@@ -879,6 +884,9 @@ describe("inventario de /api/v1", () => {
       // Niveles y progresión: única entrada de sus páginas (las rutas API
       // reutilizan la resolución de athlete-progress-http.ts).
       "src/app/owner/skills/_lib/skills-scope.ts",
+      // The assistant: today's classes and the note of a gymnast. Each tool says its surface (tests/assistant-pg.test.ts).
+      "src/modules/assistant/application/tools.ts",
+      "src/app/owner/ayudante/page.tsx",
     ]);
     const sourceFiles = (directory: string): string[] =>
       readdirSync(directory).flatMap((entry) => {

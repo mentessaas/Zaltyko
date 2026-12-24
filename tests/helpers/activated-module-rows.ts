@@ -95,6 +95,7 @@ const VALUES: Record<string, Record<string, unknown>> = {
   guardian_notification_preferences: { guardian_id: ACTIVATED_IDS.guardian, email_session_changes: true, email_manual_notices: false },
   family_notice_questions: { notice_id: ACTIVATED_IDS.notice, reminded_at: null },
   family_notice_athletes: { notice_id: ACTIVATED_IDS.notice, answer: "yes", answered_by_guardian_id: ACTIVATED_IDS.guardian },
+  assistant_settings: { accepted_version: "2026-12-24:bedrock-eu", suspended_at: null, month: "2026-12-01", uses: 3, cost_micros: "9900" },
   // Biblioteca de elementos (candidato 20261119120500, sin aplicar): nota de la academia.
   academy_element_notes: {
     id: id(50), catalog_element_id: ACTIVATED_IDS.catalogElement, note: "Synthetic coaching note", revision: 1,
