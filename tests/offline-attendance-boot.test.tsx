@@ -12,8 +12,10 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 import { OfflineAttendanceBoot } from "@/components/attendance/OfflineAttendanceBoot";
-import { getOfflineStore, LAST_USER_KEY } from "@/lib/offline-attendance/runtime";
+import { recordMark } from "@/lib/offline-attendance/queue";
+import { checkKeptLists, getOfflineStore, LAST_USER_KEY, syncPendingAttendance } from "@/lib/offline-attendance/runtime";
 import { saveSnapshot } from "@/lib/offline-attendance/snapshot";
+import { installDemoFetch } from "@/modules/demo/demo-guard";
 
 let answer: () => Response;
 const fetchMock = vi.fn(async () => answer());
@@ -48,10 +50,31 @@ it("also a page that was left open, when somebody comes back to it or the signal
   render(<OfflineAttendanceBoot />);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   expect(await lists()).toBe(1);
+  // Going to another tab and back does not ask every time; a minute later, yes.
   document.dispatchEvent(new Event("visibilitychange"));
+  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+  document.dispatchEvent(new Event("visibilitychange"));
+  later.mockRestore();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(await lists()).toBe(1);
   answer = no;
   window.dispatchEvent(new Event("online"));
   await waitFor(async () => expect(await lists()).toBe(0));
+});
+
+it("does not believe the public demo, whose answers look like the real ones", async () => {
+  const store = getOfflineStore();
+  await recordMark(store, { source: "owner", userId: "marta", academyId: "org", sessionId: "s1", athleteId: "e1", status: "present" });
+  const uninstall = installDemoFetch(window, { responders: [] });
+  // What the demo says to any list and to any mark.
+  expect((await window.fetch("/api/v1/owner/attendance/today?organizationId=org")).status).toBe(404);
+  expect((await window.fetch("/api/v1/owner/attendance/sync", { method: "POST" })).status).toBe(403);
+  await syncPendingAttendance();
+  await checkKeptLists();
+  expect(await lists()).toBe(1);
+  expect((await store.listQueued()).map(({ state }) => state)).toEqual(["pending"]);
+  uninstall();
+  answer = no;
+  await checkKeptLists();
+  expect(await lists()).toBe(0);
 });

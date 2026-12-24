@@ -95,6 +95,18 @@ describe("the list of a club she is no longer in", () => {
     expect((await getOfflineStore().getSnapshot(`${USER}:${STAYS}`))?.savedAt).toBe(SAVED);
   });
 
+  it("is not written back by an answer that was on its way", async () => {
+    let arrive: (answer: Response) => void = () => undefined;
+    answers[LOST] = () => new Promise((resolve) => (arrive = resolve));
+    const slow = refreshTodaySnapshot(LOST, "owner");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    answers[LOST] = problem(404, "not-found");
+    await checkKeptLists();
+    arrive(today(LOST)());
+    expect(await slow).toBeNull();
+    expect(await lists()).toEqual(WITHOUT_LOST);
+  });
+
   it("is not asked about when nobody has come in", async () => {
     session.userId = null;
     await checkKeptLists();

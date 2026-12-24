@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from 'react';
 
-import { apiGet, ApiError, isNotHers, within } from '@/lib/api/client';
+import { apiGet, ApiError, within } from '@/lib/api/client';
 import { forgetKept, readKeeping, sweepKept } from '@/lib/api/kept';
 import { queryClient } from '@/lib/api/queries';
 import { countPending, purgeExpiredQueue } from '@/lib/attendance/queue';
@@ -11,7 +11,7 @@ import type { AppSession, ClubSeat } from '@/lib/club/contracts';
 import { recordActiveNow } from '@/lib/biometrics';
 import { cancelReminders } from '@/lib/reminders';
 
-import { settleIn } from './seats';
+import { askAgainAfterNo, settleIn } from './seats';
 import { forgetSession, supabase } from './supabase';
 
 /** Who used this phone last: with no signal an old session cannot be renewed, and her lists are still hers. */
@@ -19,8 +19,6 @@ const WHO = 'zaltyko:who';
 const CHOICE = 'zaltyko:choice';
 /** How long the logo waits for an old session to be renewed. */
 const START_MS = 3_000;
-/** Longer than any request: the answer of the server, or that there is none. */
-const ANSWER_MS = 60_000;
 
 interface Who {
   id: string;
@@ -159,22 +157,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, [leave, start]);
 
-  // A no in any screen may be that she is not of that club any more: in which ones she is, is asked again.
   const who = state.status === 'in' ? state.who : null;
   useEffect(() => {
-    if (!who) return;
-    return queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated' || event.action.type !== 'error' || !isNotHers(event.action.error)) return;
-      readKeeping(`session:${who.id}`, () => apiGet<AppSession>('app/session'), { slowMs: ANSWER_MS }).then(
-        (session) => {
-          // With no answer what is on screen stays as it is.
-          if (!session.keptAt) renew(who, session);
-        },
-        (error: unknown) => {
-          if (error instanceof ApiError && error.problem === 'signed-out') void leave();
-        }
-      );
-    });
+    if (who) return askAgainAfterNo(who.id, (session) => renew(who, session), () => void leave());
   }, [leave, renew, who]);
 
   const value = useMemo<SessionValue>(() => {

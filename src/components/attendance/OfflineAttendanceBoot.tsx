@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { hasOfflineAttendanceData } from "@/lib/offline-attendance/sign-out";
 
 const RETRY_MS = 45_000;
+/** Ir y volver entre pestañas no pregunta cada vez: el límite del servidor es de toda la wifi. */
+const ASK_AGAIN_MS = 60_000;
 
 /**
  * Se queda vigilando en segundo plano, pero solo si en este móvil se guardó
@@ -30,11 +32,14 @@ export function OfflineAttendanceBoot() {
 
       const sync = () => void runtime.syncPendingAttendance();
       // Primero lo pendiente: el envío ya puede decir que no es de ese club.
-      const comeBack = () =>
+      let askedAt = 0;
+      const comeBack = () => {
+        askedAt = Date.now();
         void runtime
           .syncPendingAttendance()
           .then(runtime.checkKeptLists)
           .catch(() => undefined);
+      };
       // Caducidad al arrancar la app: no depende de abrir «Pasar lista».
       await runtime.expireStoredAttendance();
       comeBack();
@@ -42,7 +47,9 @@ export function OfflineAttendanceBoot() {
       window.addEventListener("online", comeBack);
       cleanups.push(() => window.removeEventListener("online", comeBack));
       const onVisible = () => {
-        if (document.visibilityState === "visible") comeBack();
+        if (document.visibilityState !== "visible") return;
+        if (Date.now() - askedAt > ASK_AGAIN_MS) comeBack();
+        else sync();
       };
       document.addEventListener("visibilitychange", onVisible);
       cleanups.push(() => document.removeEventListener("visibilitychange", onVisible));

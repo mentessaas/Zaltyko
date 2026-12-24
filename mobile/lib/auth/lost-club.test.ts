@@ -25,7 +25,7 @@ import { recordMark } from '@/lib/attendance/queue';
 import { markStore } from '@/lib/attendance/store';
 import type { AppSession } from '@/lib/club/contracts';
 
-import { settleIn } from './seats';
+import { askAgainAfterNo, settleIn } from './seats';
 
 const [LOST, STAYS] = ['0a000000-0000-4000-8000-000000000001', '0b000000-0000-4000-8000-000000000002'];
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -35,7 +35,10 @@ const session = (...ids: string[]) => ({ clubs: ids.map((organizationId) => ({ o
 
 /** What each club answers. */
 let answers: Record<string, () => Response | Promise<Response>>;
+/** In which ones the server says that she is. */
+let seats: () => Response | Promise<Response>;
 const fetched = vi.fn(async (url: string, init?: { body?: string }) => {
+  if (url.endsWith('app/session')) return seats();
   const asked = new URL(url).searchParams.get('organizationId') ?? JSON.parse(init?.body ?? '{}').organizationId;
   return answers[asked]!();
 });
@@ -55,6 +58,7 @@ beforeEach(async () => {
   queryClient.clear();
   phone.clear();
   answers = { [LOST]: day, [STAYS]: day };
+  seats = () => json(200, { data: session(LOST, STAYS) });
   // She works in two clubs, and is the mother of a gymnast.
   for (const club of [LOST, STAYS]) await Promise.all([today(club), week(club)]);
   phone.set('zaltyko:kept:family:u1:athlete', JSON.stringify({ savedAt: Date.now(), data: {} }));
@@ -121,6 +125,67 @@ describe('a club she is no longer in', () => {
     });
     await expect(refused).rejects.toThrow('No la encontramos.');
     expect(kept()).toEqual(['session:u1', ...OF_LOST, ...OF_STAYS].sort());
+  });
+});
+
+describe('after a no, in which clubs she is', () => {
+  const asks = (url: string) => fetched.mock.calls.filter(([asked]) => asked.endsWith(url)).length;
+  const watch = () => {
+    const [renew, signedOut] = [vi.fn(), vi.fn()];
+    const stop = askAgainAfterNo('u1', renew, signedOut);
+    return { renew, signedOut, stop };
+  };
+
+  it('is asked again, once, and the answer reaches the screen', async () => {
+    answers[LOST] = no(404, 'not-found');
+    seats = () => json(200, { data: session(STAYS) });
+    const { renew, stop } = watch();
+    await expect(today(LOST)).rejects.toThrow();
+    await vi.waitFor(() => expect(renew).toHaveBeenCalledWith(session(STAYS)));
+    expect(asks('app/session')).toBe(1);
+    stop();
+  });
+
+  it('changes nothing when there is no answer, and signs her out only when the server says so', async () => {
+    answers[LOST] = no(404, 'not-found');
+    seats = () => json(503, {});
+    const { renew, signedOut, stop } = watch();
+    await expect(today(LOST)).rejects.toThrow();
+    await vi.waitFor(() => expect(asks('app/session')).toBe(1));
+    seats = no(401, 'authentication-required');
+    await expect(today(LOST)).rejects.toThrow();
+    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledTimes(1));
+    expect(renew).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('is not asked when it was the signal, or the server, that failed', async () => {
+    const { stop } = watch();
+    // With nothing kept to show instead, the screen gets the error.
+    phone.clear();
+    answers[LOST] = () => json(500, {});
+    await expect(today(LOST)).rejects.toThrow();
+    answers[LOST] = () => Promise.reject(new TypeError('Network request failed'));
+    await expect(today(LOST)).rejects.toThrow();
+    expect(asks('app/session')).toBe(0);
+    stop();
+  });
+
+  it('keeps the day again when it was only one site that she lost', async () => {
+    seats = () => json(200, { data: session(LOST, STAYS) });
+    const { stop } = watch();
+    const { QueryObserver } = await import('@tanstack/react-query');
+    // Hoy is open behind Horario, as in the app.
+    const closeToday = new QueryObserver(queryClient, { ...todayRead('u1', LOST), staleTime: 60_000 }).subscribe(
+      () => undefined
+    );
+    answers[LOST] = no(403, 'location-scope-denied');
+    const refused = week(LOST, 'old-site');
+    await expect(refused).rejects.toThrow();
+    answers[LOST] = day;
+    await vi.waitFor(() => expect(kept()).toContain(`today:u1:${LOST}:`));
+    closeToday();
+    stop();
   });
 });
 

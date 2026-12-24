@@ -7,6 +7,7 @@
  */
 
 import { createClient } from "@/lib/supabase/client";
+import { isDemoAnswering } from "@/modules/demo/demo-guard";
 import { OFFLINE_ATTENDANCE_EVENT } from "./events";
 import { createIndexedDbStore, createMemoryStore, type OfflineStore } from "./store";
 import { countPending, flushQueue, type Batch, type FlushSummary, type SendResult } from "./queue";
@@ -212,6 +213,8 @@ function batchRequest(batch: Batch): { url: string; body: unknown; idKey: "athle
 }
 
 export async function sendBatch(batch: Batch): Promise<SendResult> {
+  // Las marcas de verdad esperan a salir de la demo.
+  if (isDemoAnswering()) return { kind: "retry" };
   try {
     const request = batchRequest(batch);
     const response = await fetch(request.url, {
@@ -268,8 +271,12 @@ export async function pendingAttendanceCount(): Promise<number> {
   return countPending(getOfflineStore(), userId);
 }
 
+/** Listas borradas hasta ahora: lo que se pidió antes de la última no se guarda. */
+let forgotten = 0;
+
 /** Borra la lista (con nombres) de un club en este navegador, y solo la suya. */
 async function forgetClubList(userId: string, academyId: string): Promise<void> {
+  forgotten += 1;
   try {
     await getOfflineStore().deleteSnapshot(snapshotKey(userId, academyId));
     notifyOfflineAttendanceChanged({ forgottenClub: academyId });
@@ -284,7 +291,7 @@ async function forgetClubList(userId: string, academyId: string): Promise<void> 
  * con la sesión caducada no borra nada.
  */
 async function readToday(academyId: string, source?: OfflineAttendanceSource): Promise<TodayPayload | null> {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  if ((typeof navigator !== "undefined" && navigator.onLine === false) || isDemoAnswering()) return null;
   try {
     const url =
       source === "owner"
@@ -316,8 +323,9 @@ export async function refreshTodaySnapshot(
   academyId: string,
   source?: OfflineAttendanceSource
 ): Promise<TodaySnapshot | null> {
+  const before = forgotten;
   const payload = await readToday(academyId, source);
-  if (!payload) return null;
+  if (!payload || before !== forgotten) return null;
   try {
     // Se descartan sesiones o estados con forma inesperada antes de guardarlos.
     const safe: TodayPayload = {
