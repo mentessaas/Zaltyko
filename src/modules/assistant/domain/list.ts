@@ -45,6 +45,8 @@ export type TidyList = {
   unread: string[];
   /** Names of the answer that are not in what she pasted, so they are not proposed. */
   dropped: number;
+  /** Lines that spoke of health: that part was taken out before sending them. */
+  health: number;
   /** Birth dates that were not on the line of the gymnast they came back with. */
   datesDropped: number;
 };
@@ -83,9 +85,13 @@ function importDate(value: string): string {
 
 const words = (value: string) => fold(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-export function prepareList(text: string): Masked {
+export type PreparedList = Masked & { health: number };
+export function prepareList(text: string): PreparedList {
   // Who wrote each message and when is noise, and the day of a message is not a birth date.
-  return mask(withoutHealth(plainText(cleanPastedText(withoutChatNoise(text)))), { dates: true, addresses: true });
+  const plain = plainText(cleanPastedText(withoutChatNoise(text)));
+  const healthy = withoutHealth(plain);
+  const before = plain.split("\n");
+  return { ...mask(healthy, { dates: true, addresses: true }), health: healthy.split("\n").filter((line, index) => line !== before[index]).length };
 }
 
 const listShape = { schema: listOutputSchema, maxTokens: 80 * LIST_MAX_ROWS };
@@ -102,7 +108,7 @@ export const photoRequest = (photo: string): ModelRequest<ListOutput> => ({ syst
  * it: it is left out and counted. A birth date is only believed on the same
  * line as the name, and once: a swapped one is worse than none.
  */
-export function tidyList(output: ListOutput, source: Masked | null): TidyList {
+export function tidyList(output: ListOutput, source: PreparedList | null): TidyList {
   const lines = source ? filled(source.text).map((text) => ({ text, words: new Set(words(text)) })) : null;
   const known = lines ? new Set(lines.flatMap((line) => [...line.words])) : null;
   const usedDates = new Set<string>();
@@ -142,6 +148,7 @@ export function tidyList(output: ListOutput, source: Masked | null): TidyList {
       .map((line) => cell(source!.restore(line.text), 90))
       .slice(0, 40),
     dropped,
+    health: source?.health ?? 0,
     datesDropped,
   };
 }

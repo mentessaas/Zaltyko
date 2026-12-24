@@ -38,6 +38,10 @@ without text held. These did not, and each has a test now:
 | The question buttons skipped the switch and the record | Same switch, one line each |
 | Photos needed no new acceptance; data could hide after the picture | Part of the version; nothing is allowed after its end |
 
+The same agent then checked the corrections and found three gaps in the new filter: links stuck to another sign, surnames in
+lower case, and ordinary lists that lost a group or a date. They are corrected too, with their cases in
+`tests/assistant-domain.test.ts`; that last correction has not been reviewed by a second pair of eyes.
+
 A browser run found one more: Chrome writes a colour profile in the photo it redraws, and the server refused it.
 
 ## Door 1: built and tested

@@ -1115,6 +1115,8 @@ describeDisposablePg("academy export with the modules activated on 2026-11-12", 
       ]) {
         await tx.execute(sql.raw(`drop table if exists zaltyko.${table}`));
       }
+      // The assistant's purse is of no academy, so it is not in their schema.
+      await tx.execute(sql`drop table if exists zaltyko_domain_private.assistant_budget`);
       await tx.execute(sql`grant select on table zaltyko.session_staff to authenticated`);
       await tx.execute(sql`alter table zaltyko.session_staff drop constraint if exists session_staff_profile_fk`);
       await tx.execute(sql`

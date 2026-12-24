@@ -124,9 +124,10 @@ export function TidyList({ place, photo }: { place: Place; photo: boolean }) {
             </table>
           </div>
           <Missing title={many(proposal.unread.length, "línea sin gimnasta", "líneas sin gimnasta")} items={proposal.unread} />
-          {proposal.dropped || proposal.datesDropped ? (
+          {proposal.dropped || proposal.datesDropped || proposal.health ? (
             <p role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
               {[
+                proposal.health ? `${many(proposal.health, "línea hablaba", "líneas hablaban")} de salud y eso no ha salido de aquí: mira que esté bien` : "",
                 proposal.dropped ? `${many(proposal.dropped, "nombre no estaba", "nombres no estaban")} en tu lista y no se ${proposal.dropped === 1 ? "ha" : "han"} puesto` : "",
                 proposal.datesDropped ? `${many(proposal.datesDropped, "fecha no quedaba clara", "fechas no quedaban claras")} y ${proposal.datesDropped === 1 ? "va vacía" : "van vacías"}` : "",
               ]

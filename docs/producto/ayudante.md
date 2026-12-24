@@ -34,7 +34,7 @@ checks as the application, and marks each one by what a careful person would wri
 | Model | Lists | Notices | Questions | Notes | Perfect cases | 200 uses |
 |---|---|---|---|---|---|---|
 | Haiku 5.5 (two passes) | 97 % | 96–100 % | 100 % | 96–97 % | 29 and 30 of 32 | 0.04 $ |
-| **Sonnet 5.5** (three passes) | 100 % | 100 % | 100 % | 100 % | 32 of 32, three times | 0.45 $ |
+| **Sonnet 5.5** (four passes) | 100 % | 100 % | 100 % | 100 % | 32 of 32, four times | 0.45 $ |
 | Opus 5.5 (one pass) | 100 % | 100 % | 86 % | 100 % | 31 of 32 | 0.70 $ |
 
 - Haiku wrote «todavía va por detrás de sus compañeras Carla y Julia» in the note of another girl. That is why it is not used.

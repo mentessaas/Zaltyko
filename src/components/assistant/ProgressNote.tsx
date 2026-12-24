@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ClubButton, Segmented } from "@/components/club/controls";
 import { fieldClass } from "@/components/club/schedule/fields";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
-import { mentionsHealth } from "@/modules/assistant/domain/minimise";
+import { maskName, mentionsHealth } from "@/modules/assistant/domain/minimise";
 import { BRIEF_MAX, newNumbers, type ProgressDraft } from "@/modules/assistant/domain/writing";
 import { OBSERVATION_BODY_MAX, observationVisibilityLabels, type ObservationVisibility } from "@/modules/athlete-progress/domain/athlete-progress";
 
@@ -26,7 +26,8 @@ export function ProgressNote({ place }: { place: Place }) {
   const [failed, setFailed] = useState("");
   const key = useRef<string | null>(null);
   const { proposal: draft, setProposal, busy, error, ask } = useProposal<ProgressDraft>("progress_note", place);
-  const health = mentionsHealth(brief);
+  // As the server looks at it: a girl can be called Asma.
+  const health = mentionsHealth(maskName(brief, kid?.title ?? "", "·"));
 
   if (!place.locationId) return <p>Elige arriba la sede donde entrena.</p>;
   if (!kid) {

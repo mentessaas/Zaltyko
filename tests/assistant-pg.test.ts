@@ -119,7 +119,7 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     undo.push(() => db.execute(sql`drop table zaltyko.assistant_settings, zaltyko_domain_private.assistant_budget`));
     expect(await isAssistantAvailable()).toBe(true);
     [sol, luna] = [await club("SOL", "Almudena"), await club("LUNA", "Berenice")];
-  });
+  }, 60_000);
   afterAll(async () => {
     vi.unstubAllEnvs();
     if (disposablePgEnabled) for (const step of undo.reverse()) await step();

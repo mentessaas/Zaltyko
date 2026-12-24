@@ -63,7 +63,7 @@ the person's own Claude; (3) the academy's own API key.
    retention mode `none`. Anthropic's own API has no European region: inference is `us` or `global`, and storage only `us`.
    It stays in the code as the other option, named by a variable, for invented data or a documented exception. An unknown
    name turns the assistant off.
-7. **The model is Claude Sonnet 5.5**, effort low. On 32 invented cases: Sonnet 96 of 96 in three passes, Haiku 5.5 59 of 64 in two. Opus 5.5,
+7. **The model is Claude Sonnet 5.5**, effort low. On 32 invented cases: Sonnet 128 of 128 in four passes, Haiku 5.5 59 of 64 in two. Opus 5.5,
    once: 31 of 32, at 1.6 times the cost of Sonnet. Haiku named two other girls in a note about one. A full month (200 uses) costs
    about 0.45 $ per club, plus 10 % in one region. Sonnet 5.6 is not on that Bedrock endpoint, and Opus 5.6 requires that
    texts are kept for review.

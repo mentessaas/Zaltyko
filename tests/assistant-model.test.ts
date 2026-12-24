@@ -86,6 +86,10 @@ describe("The one place that talks to the provider", () => {
     expect(calls).toHaveLength(1);
     expect(printed()).not.toContain(CANARY);
   });
+  it.each([502, 504])("a gateway that gave up (%i) may have been billed", async (status) => {
+    reply = () => new Response(CANARY, { status });
+    expect(await askModel(request)).toBeNull();
+  });
   it("no network is no answer", async () => {
     reply = () => Promise.reject(new TypeError(`fetch failed ${CANARY}`));
     expect(await askModel(request)).toBeNull();

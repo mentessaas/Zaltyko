@@ -83,8 +83,9 @@ export async function askModel<Output>(request: ModelRequest<Output>): Promise<M
     const text = message.content.findLast((block) => block.type === "text")?.text ?? "";
     return { output: read(request.schema, text), spent };
   } catch (error) {
-    // An answer with a status is a bill of nothing. Silence is not: it may have worked and nobody heard it.
-    if (error instanceof Anthropic.APIError && typeof error.status === "number") {
+    // An error of the provider is a bill of nothing. Silence is not, nor a gateway that got tired of waiting (502, 504):
+    // it may have worked and nobody heard it.
+    if (error instanceof Anthropic.APIError && typeof error.status === "number" && ![502, 504].includes(error.status)) {
       return { output: null, spent: { provider: provider.id, model, inputTokens: 0, outputTokens: 0, costMicros: 0, requestId: error.requestID ?? null }, refused: true };
     }
     return null;

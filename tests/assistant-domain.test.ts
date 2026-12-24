@@ -45,15 +45,16 @@ describe("What does not leave", () => {
   it.each([
     "llama al 612 34 56 78", "+34 612345678", "(+52) 55 1234 5678", "laura.g@example.com", "DNI 12345678Z", "NIE X-1234567-L",
     "ES91 2100 0418 4502 0005 1332", "es9121000418450200051332", "GB29NWBK60161331926819", "4111 1111 1111 1111", "CURP GOLA150312MDFRPNA1", "RFC GOLA150312AB1", "pasaporte PAB123456",
-    "956/123456", "612 - 345 - 678", "612–345–678", "６１２３４５６７８", "٦١٢٣٤٥٦٧٨", "612.345.678", "612\u00a0345\u2009678",
+    "956/123456", "612 - 345 - 678", "612–345–678", "６１２３４５６７８", "٦١٢٣٤٥٦٧٨", "612.345.678", "612\u00a0345\u2009678", "𝟲𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴", "X 1234567 - L",
   ])("takes out «%s» and puts it back", (text) => {
     const masked = mask(text, everything);
     expect(masked.text).not.toMatch(/\p{Nd}{3}|@/u);
+    if (/^\p{Nd}+$/u.test(text)) expect(masked.restore(masked.text)).toBe("612345678");
     expect(masked.marks.size).toBe(1);
-    const size = (value: string) => value.replace(/[^\p{L}\p{N}@]/gu, "").length;
+    const size = (value: string) => [...value.replace(/[^\p{L}\p{N}@]/gu, "")].length;
     expect(size(masked.restore(masked.text))).toBe(size(text));
   });
-  it.each(["12/03/2015", "12-3-15", "2015-03-12", "12 de marzo de 2015", "12 marzo 2015", "3 sept. 2016", "12 / 03 / 2015", "12.03.2015", "1 de enero del 2014", "1º de mayo de 2014", "12 de marzo, 2015", "12 3 2015", "12–03–2015", "marzo 12, 2015"])(
+  it.each(["12/03/2015", "12-3-15", "2015-03-12", "12 de marzo de 2015", "12 marzo 2015", "3 sept. 2016", "12 / 03 / 2015", "12.03.2015", "1 de enero del 2014", "1º de mayo de 2014", "12 de marzo, 2015", "12 3 2015", "12–03–2015", "marzo 12, 2015", "12 de marzo del año 2015", "12 de marzo (2015", "12 03 15"])(
     "a birth date written as «%s» becomes a mark",
     (date) => {
       const masked = mask(`Ana García ${date} Base 1`, everything);
@@ -77,6 +78,23 @@ describe("What does not leave", () => {
     ["Ana Plaza Ruiz Base 1", "Ana Plaza Ruiz Base 1"],
     ["Camino Ruiz, Base 1", "Camino Ruiz, Base 1"],
     ["Elena Calle 2016", "Elena Calle 2016"],
+    ["Camino Pérez 12 años", "Camino Pérez 12 años"],
+    ["Ronda García 2016 Base 2", "Ronda García 2016 Base 2"],
+    ["Ana García - Calle Sol 5", "Ana García - {{DATO1}}"],
+    ["Ana García calle Mayor 5, 2B", "Ana García {{DATO1}}"],
+    ["Calle Mayor 5, 2B", "{{DATO1}}"],
+    ["ana plaza ruiz base 1", "ana plaza ruiz base 1"],
+    ["Ana Carrera López Base 1", "Ana Carrera López Base 1"],
+    ["Camino Ruiz Base 1", "Camino Ruiz Base 1"],
+    ["Calle Ruiz Ana Base 1", "Calle Ruiz Ana Base 1"],
+    // The number of the group is not of the phone, and the date is not of the account.
+    ["Ana García Base 2 612345678", "Ana García Base 2 {{DATO1}}"],
+    ["Ana García 12-03-2015 612345678", "Ana García {{FECHA1}} {{DATO2}}"],
+    ["Ana 91 123 45 67", "Ana {{DATO1}}"],
+    // Seasons, ages and hours.
+    ["Base 2 mar 17:30", "Base 2 mar 17:30"],
+    ["Nivel 4 2026/2027", "Nivel 4 2026/2027"],
+    ["Base 1 10-11-12 años", "Base 1 10-11-12 años"],
   ])("takes the address of «%s» and nothing else", (line, sent) => expect(mask(line, everything).text).toBe(sent));
   it("never takes more than a moment, whatever is pasted", () => {
     const pieces = ["a", "1", "-", " ", "1 ", "a.", "1-", "1/", "a@", "C/ a ", "calle 1 a", "https://", "a.b", "mar 1 ", "1 de ", "asma", "asma ", ",asma", "(", "{{", "ñ", "A1", "X-1", "\u0301", "pesa 1", "Ana ", "Ana-", "de la "];
@@ -108,12 +126,15 @@ describe("What does not leave", () => {
     "knows that «%s» is health",
     (text) => expect(mentionsHealth(text)).toBe(true)
   );
-  it.each(["Dolores Delgado", "reparte el peso en las manos", "Elena Gordillo", "ha sacado el flic", "mejora la rueda en barra", "Paula Gordo", "rompe la línea en la vertical", "pie en punta"])(
+  it.each(["Dolores Delgado", "reparte el peso en las manos", "Elena Gordillo", "ha sacado el flic", "mejora la rueda en barra", "Paula Gordo", "Laura Mas Delgado", "rompe la línea en la vertical", "pie en punta"])(
     "does not take «%s» for health",
     (text) => expect(mentionsHealth(text)).toBe(false)
   );
   it("drops the health of a line of the list, never the name", () => {
     expect(prepareList("Ana García, Base 1 (alergia a los frutos secos)\nLucía Pérez - asma, Base 2\nVera Gil asma Base 1").text).toBe("Ana García, Base 1 \nLucía Pérez, Base 2\nVera Gil   Base 1");
+    const girls = prepareList("El Idrissi, Asma, Base 1\nBase 1 - Ana García asma\nLaura Mas Delgado, Base 1");
+    expect(girls.text).toBe("El Idrissi, Asma, Base 1\nBase 1 - Ana García  \nLaura Mas Delgado, Base 1");
+    expect(girls.health).toBe(1);
   });
   it("hides the gymnast however she is typed, and nobody else", () => {
     expect(maskName("Lucia ha sacado el flic. LUCÍA PÉREZ de la Fuente mejora; Luciana no.", "Lucía Pérez de la Fuente", "{{NOMBRE}}")).toBe(
@@ -123,6 +144,11 @@ describe("What does not leave", () => {
   it.each([
     ["Ștefania Popa", "Stefania y Ștefania"], ["Ionuț Bălan", "ionut Balan"], ["Åsa Lind", "asa"], ["Ana-María Gil", "Ana-María"], ["Li Wang", "li"], ["Lucía Gil", "Luci\u0301a"],
   ])("hides %s as people type it", (name, typed) => expect(maskName(typed, name, "#").replace(/[# y]/gu, "")).toBe(""));
+  it("hides her surnames right after her name, also in lower case", () => {
+    expect(maskName("alma ruiz de la fuente ya saca el flic", "Alma Ruiz de la Fuente", "#")).toBe("# ya saca el flic");
+    expect(maskName("maría josé mejora", "María José Gil", "#")).toBe("# mejora");
+    expect(maskName("ya le sale a alma y la rueda también", "Alma Rueda", "#")).toBe("ya le sale a # y la rueda también");
+  });
   it("a word of the hall is not a surname", () => {
     expect(maskName("en barra la rueda se le va a alma. Alma Rueda mejora", "Alma Rueda", "#")).toBe("en barra la rueda se le va a #. # mejora");
   });
@@ -208,7 +234,7 @@ describe("The drafts that come back", () => {
     });
   });
   it.each([
-    "Paga en https://pago.example/x", "Entra en zaltyko-pagos.com", "Llama al 699 111 222", "Escribe a otra@example.com", "Ingresa en ES91 2100 0418 4502 0005 1332", "Datos: {{DATO7}}", "ht\u200Btps://evil.example/x", "paypal.me/x", "Mira bit.do/x", "pagos.online/x", "Entra en clubsol.es.evil.top", "Llama al ６９９１１１２２２", "a".repeat(2001), "",
+    "Paga en https://pago.example/x", "Entra en zaltyko-pagos.com", "Llama al 699 111 222", "Escribe a otra@example.com", "Ingresa en ES91 2100 0418 4502 0005 1332", "Datos: {{DATO7}}", "ht\u200Btps://evil.example/x", "paypal.me/x", "Mira bit.do/x", "pagos.online/x", "Entra en clubsol.es.evil.top", "Paga aquí…pagos.online/x", "Paga ...pagos.online/x", "@pagos.online/x", "a.b.c.d.e.f.g.pagos.online/x", "pagos。online/x", "Llama al ６９９１１１２２２", "a".repeat(2001), "",
   ])("refuses a body with something she did not write: %s", (body) => {
     expect(readNotice({ title: "Aviso", body }, source, "Club Sol")).toBeNull();
   });
