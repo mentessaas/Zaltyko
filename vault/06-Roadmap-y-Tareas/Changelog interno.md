@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — Guías, calculadora y plantillas para clubes (rama `feat/seo-content`, sin publicar)
+
+- Fase 4, puntos 1 y 2, del plan de uso aprobado el 23-12. Vuelve `/blog` con 11 guías; `/recursos/categorias-2027` dice en qué compite cada gimnasta por año de nacimiento; `/recursos/kit-academias` se abre a Google con seis plantillas de Excel y Word.
+- De los seis artículos antiguos quedan dos, reescritos. Tres se retiran con 410 (cifras inventadas y funciones que no existen). El de la ficha federativa decía que la licencia va de septiembre a septiembre, y va de enero a diciembre: redirige a la guía del calendario.
+- Las reglas de edad salen de las normativas RFEG 2027 (`src/lib/rfeg/categories-2027.ts`, con página y fecha de lectura) y están escritas dos veces: en el código y en su prueba. El calendario es provisional: hay que releerlo.
+- Las plantillas se generan con `uv run scripts/club-kit/build.py`. La lista de gimnastas la lee nuestro importador tal cual, y hay una prueba que lo comprueba.
+- Prueba nueva: ninguna guía puede nombrar un elemento con nombre de gimnasta (ADR-0029, apartado 1.8) ni enlazar a páginas que no estén vivas.
+- Falta: el enlace en el pie de la web nueva (`src/components/club/web/WebFooter.tsx`, lo lleva el chat del rediseño), que una asesoría mire el permiso de fotos y el OK de Elvis para publicar. Los 10 textos para redes están en `docs/marketing/social-posts-2027-01.md`, sin publicar.
+
 ## 2026-12-24 — Avisos con «Sí» o «No» y a todo el club (apagado)
 
 - Pantalla nueva `/owner/avisos`: la dirección escribe a todo el club, a una sede, a un grupo o a una clase, y puede pedir un «Sí» o un «No» por gimnasta con un último día. Ve quién ha contestado, quién falta y a quién hay que decírselo en persona, y lo recuerda como mucho una vez al día.

@@ -1,106 +1,109 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { getPublicSiteUrl } from "@/lib/seo/site-url";
+
+import { GuideClose, KitDownloads, guideBreadcrumb } from "@/app/(site)/blog/GuidePieces";
+import { PublicPageHeader, PublicPageShell, PublicReadingColumn } from "@/app/(site)/mat/PublicPage";
+import { Schema } from "@/components/Schema";
 import { DirectoryMeasurement } from "@/components/directory/DirectoryMeasurement";
 import { SubscriptionForm } from "@/components/directory/SubscriptionForm";
-import { PublicPageHeader, PublicPageShell } from "@/app/(site)/mat/PublicPage";
-import { webWidth } from "@/components/club/web/WebFrame";
-import { StartButton, WebClose } from "@/components/club/web/WebPieces";
-import { isNewUiEnabled } from "@/lib/club-ui/flag";
-import { cn } from "@/lib/utils";
-
-const FILES = [
-  ["cuotas-pendientes.csv", "Plantilla de cuotas pendientes (CSV)"],
-  ["control-asistencia.csv", "Control de asistencia (CSV)"],
-  ["checklist-temporada.md", "Checklist de inicio de temporada"],
-  ["guia-gestion.md", "Guía para centralizar la gestión"],
-] as const;
 import { flag } from "@/lib/directory/contracts";
-export const metadata = {
-  alternates: {canonical: `${getPublicSiteUrl()}/recursos/kit-academias`},
-  // Campaign landing for directory outreach, outside the essential launch
-  // site and its sitemap: reachable by link, kept out of search results.
-  robots: {index: false, follow: true},
-  title: "Kit gratuito de organización de academias | Zaltyko",
-  description:
-    "Plantillas de cuotas y asistencia, checklist de temporada y guía de gestión para academias de gimnasia.",
+import { KIT_FILES, KIT_PATH } from "@/lib/seo/club-kit";
+import { getPublicSiteUrl } from "@/lib/seo/site-url";
+
+const TITLE = "Plantillas gratis para clubes de gimnasia";
+const DESCRIPTION =
+  "Excel de asistencia, cuotas y grupos, permiso de fotos en Word y lista de la temporada 2027. Se descargan sin registro y se editan a tu gusto.";
+const canonical = `${getPublicSiteUrl()}${KIT_PATH}`;
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: canonical,
+    siteName: "Zaltyko",
+    type: "website",
+    images: ["/og-image.png"],
+  },
 };
-export default async function Page({searchParams}:{searchParams:Promise<{directoryEntryId?:string}>}) {
-  const {directoryEntryId}=await searchParams;
-  const originEntryId=directoryEntryId && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(directoryEntryId) ? directoryEntryId : undefined;
-  if (isNewUiEnabled()) {
-    return (
-      <PublicPageShell>
-        <DirectoryMeasurement id="kit" kind="resource" originEntryId={originEntryId} />
-        <PublicPageHeader
-          titleId="kit-title"
-          size="title"
-          title="Plantillas para ordenar tu club"
-          lede="Gratis y sin registrarte. Los nombres de los ejemplos son inventados: pon los tuyos."
-        />
-        <section aria-labelledby="kit-title" className={cn(webWidth, "py-10 lg:py-16")}>
-          <ul className="max-w-[760px]">
-            {FILES.map(([file, label]) => (
-              <li key={file} className="border-t border-club-line last:border-b">
-                <a
-                  href={`/recursos/kit-academias/${file}`}
-                  data-directory-action="kit"
-                  download
-                  className="flex min-h-16 items-center justify-between gap-4 text-lg font-semibold underline-offset-4 hover:underline"
+
+const ENTRY_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": canonical,
+      url: canonical,
+      name: TITLE,
+      description: DESCRIPTION,
+      inLanguage: "es",
+      isPartOf: { "@id": `${getPublicSiteUrl()}/#website` },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: KIT_FILES.map(({ file, label }, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          name: label,
+          url: `${canonical}/${file}`,
+        })),
+      },
+    },
+    guideBreadcrumb(TITLE, canonical),
+  ],
+};
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ directoryEntryId?: string }> }) {
+  const { directoryEntryId } = await searchParams;
+  const originEntryId = directoryEntryId && ENTRY_ID.test(directoryEntryId) ? directoryEntryId : undefined;
+  return (
+    <PublicPageShell structuredData={<Schema json={structuredData} />}>
+      <DirectoryMeasurement id="kit" kind="resource" originEntryId={originEntryId} />
+      <PublicPageHeader
+        titleId="kit-title"
+        size="title"
+        back={{ href: "/blog", label: "Guías y plantillas" }}
+        title={TITLE}
+        lede="Sin registrarte. Los nombres de los ejemplos son inventados: pon los tuyos."
+      />
+      <PublicReadingColumn>
+        <KitDownloads files={KIT_FILES} />
+        <p className="mt-5 text-ramp-600">Las de Excel también se abren con Google Sheets. Las de Word, con Google Docs.</p>
+
+        <section aria-labelledby="kit-guides" className="mt-14 border-t border-chalk-line pt-6">
+          <h2 id="kit-guides" className="font-display text-2xl font-black uppercase leading-tight text-mat-night">
+            Cómo sacarles partido
+          </h2>
+          <ul className="mt-3">
+            {KIT_FILES.map(({ file, label, guide }) => (
+              <li key={file}>
+                <Link
+                  href={guide}
+                  className="inline-flex min-h-11 items-center font-semibold text-mat-night underline underline-offset-4"
                 >
-                  {label}
-                  <span className="text-[15px] font-medium text-club-soft">Descargar</span>
-                </a>
+                  Guía: {label.toLowerCase()}
+                </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-5 max-w-[60ch] text-club-soft">
-            Las dos primeras se abren con Excel o Google Sheets. Las otras son de texto: puedes imprimirlas.
-          </p>
-          {flag("communications") && <SubscriptionForm purpose="kit" />}
         </section>
-        <WebClose
-          id="kit-close"
-          title="¿Y si la lista se pasara sola?"
-          text="En Zaltyko todas empiezan como que vienen: tocas solo a quien falta."
-          actions={<StartButton origin="kit" />}
-          note="Gratis hasta 30 gimnastas. Sin tarjeta."
-        />
-      </PublicPageShell>
-    );
-  }
-  return (
-    <main className="mx-auto max-w-3xl space-y-7 px-4 py-12">
-      <DirectoryMeasurement id="kit" kind="resource" originEntryId={originEntryId} />
-      <h1 className="text-3xl font-bold">
-        Kit de organización de academias de gimnasia
-      </h1>
-      <p>
-        Descarga gratuita, sin contratar ni reclamar una ficha. Los ejemplos son
-        ficticios: sustituye las referencias por las de tu academia y protege
-        los datos de las familias.
-      </p>
-      <ul className="space-y-4">
-        {FILES.map(([file, label]) => (
-          <li key={file}>
-            <a
-              className="underline"
-              href={`/recursos/kit-academias/${file}`}
-              data-directory-action="kit"
-              download
-            >
-              {label}
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p>
-        Las plantillas CSV se abren en Excel o Google Sheets. Las guías son
-        archivos de texto; puedes guardarlas o imprimirlas.
-      </p>
-      {flag("communications") && <SubscriptionForm purpose="kit" />}
-      <Link href="/features" className="underline">
-        Ver funciones de gestión
-      </Link>
-    </main>
+
+        <section aria-labelledby="kit-before" className="mt-14 border-t border-chalk-line pt-6 text-lg text-ramp-600">
+          <h2 id="kit-before" className="font-display text-2xl font-black uppercase leading-tight text-mat-night">
+            Antes de llenarlas
+          </h2>
+          <ul className="mt-4 list-disc space-y-2 pl-6">
+            <li>Guarda cada archivo donde solo entre quien lo necesita. Llevan datos de menores.</li>
+            <li>No escribas motivos médicos, DNI ni datos bancarios.</li>
+            <li>El permiso de fotos es un modelo general: que lo mire tu asesoría antes de repartirlo.</li>
+          </ul>
+        </section>
+        {flag("communications") ? <SubscriptionForm purpose="kit" /> : null}
+      </PublicReadingColumn>
+      <GuideClose />
+    </PublicPageShell>
   );
 }

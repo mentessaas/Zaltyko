@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { ESSENTIAL_PUBLIC_ROUTES, isOutsideEssentialLaunch, isRetiredLaunchMarketing } from "@/lib/launch/essential-routes";
+import { BLOG_SLUGS } from "@/lib/seo/blog-slugs";
 import { helpArticles } from "@/lib/help/articles";
+
+import { loadBlogPost } from "@/lib/seo/blog";
 
 vi.mock("@/lib/seo/site-url", () => ({ getPublicSiteUrl: () => "https://zaltyko.com" }));
 import sitemap from "@/app/sitemap";
@@ -11,7 +14,9 @@ describe("essential launch sitemap", () => {
     const paths = entries.map(entry => new URL(entry.url).pathname);
     expect(paths).toEqual([
       "/", "/features", "/pricing", "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
+      "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",
       "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad",
+      ...BLOG_SLUGS.map(slug => `/blog/${slug}`),
       ...helpArticles.map(article => `/help/${article.slug}`),
       "/llms.txt",
       "/llms-full.txt",
@@ -28,7 +33,9 @@ describe("essential launch sitemap", () => {
 
   it("uses the real content revision rather than the request time", async () => {
     for (const entry of await sitemap()) {
-      expect(entry.lastModified).toEqual(new Date("2026-10-26T00:00:00Z"));
+      const slug = new URL(entry.url).pathname.match(/^\/blog\/(.+)$/)?.[1];
+      const revision = slug ? (await loadBlogPost("es", slug))!.dateModified : "2026-10-26";
+      expect(entry.lastModified, entry.url).toEqual(new Date(`${revision}T00:00:00Z`));
     }
   });
 });
