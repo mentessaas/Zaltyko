@@ -65,7 +65,7 @@ Producto: `docs/producto/biblioteca-de-elementos.md`. Orden y hashes: `docs/depl
 
 - Pendiente de autorización · Aplicar `20261105120000_canonical_team_access_candidate.sql` y activar `ZALTYKO_TEAM_ACCESS_ENABLED`.
 - P2 · Índice único `staff_profiles(organization_id, member_id)` en una migración propia, tras comprobar que no hay duplicados.
-- P2 · Baja y suspensión de miembros aceptados desde Equipo.
+- P2 · Baja de miembros aceptados: hecha en Club (24-12-2026, `docs/producto/quitar-acceso.md`), pendiente de fusionar. Falta cambiar el rol o las sedes de alguien.
 - P2 · Envío por correo cuando el correo aislado G4 esté activo (`teamInvitationDelivery()`).
 
 ## P0 vigente — apertura esencial España, 2026-10-26
