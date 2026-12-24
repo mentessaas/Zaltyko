@@ -497,7 +497,7 @@ def image_consent():
     for line in (
         "Quién las guarda: el club, con los datos de arriba. Solo las usa para lo que hayas marcado con un sí.",
         "Por qué puede hacerlo: porque nos das este permiso. No hay otro motivo.",
-        "Hasta cuándo: hasta que lo retires o, como tarde, hasta el [[fecha, por ejemplo el final de la temporada]].",
+        "Hasta cuándo: hasta que lo retires o, como tarde, hasta el [[31 de agosto de 2027, o el día que elijas]].",
         "Quién más las ve, según lo que marques: en el grupo, las demás familias; en la web, las redes y los carteles, cualquier persona; en la prensa, el medio que las reciba. También las empresas que usamos para guardarlas o enviarlas: [[nombres]].",
         "Fuera de la Unión Europea: [[qué empresa las guarda fuera y con qué garantía, o borra esta línea]].",
         "Cómo retirarlo: escribe a [[correo del club]] cuando quieras, sin dar motivos. Dejaremos de usarlas y las quitaremos de donde podamos. Lo publicado antes de que lo retires sigue siendo legal.",
