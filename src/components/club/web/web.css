@@ -161,6 +161,11 @@
   font-size: 1rem;
 }
 
+.club-web ::placeholder {
+  color: var(--club-soft);
+  opacity: 1;
+}
+
 .club-web form button[type="submit"] {
   min-height: 56px;
   border-radius: 14px;
@@ -193,6 +198,150 @@
 /* The notch of the drawn phone. */
 .club-web .web-device > [aria-hidden="true"].bg-mat-deep {
   display: none;
+}
+
+/*
+ * A page dressed from top to bottom (WebFrame with a `look`). The cards that
+ * were grey on white are white on the cloth; words that were grey are darker,
+ * to be read on every colour. Blue is lost on some of them: the main action is ink.
+ */
+.club-dressed {
+  position: relative;
+  isolation: isolate;
+  background: var(--group-light);
+  color: #161a3a;
+  --club-ink: #161a3a;
+  --club-soft: #33375c;
+  --club-bg: #ffffff;
+  --club-fill: #ffffff;
+  --club-fill-2: #ffffffa6;
+  --club-line: #161a3a2e;
+  --club-go: #161a3a;
+  --club-go-ink: #ffffff;
+  --club-focus: #161a3a;
+  --dress-cut: color-mix(in srgb, var(--group-light), #ffffff 38%);
+}
+
+.dark .club-dressed {
+  background: color-mix(in srgb, var(--group), #0b0d20 58%);
+  color: #f3f3fb;
+  --club-ink: #f3f3fb;
+  --club-soft: #d3d5ea;
+  --club-bg: #12142a;
+  --club-fill: #12142a;
+  --club-fill-2: #ffffff24;
+  --club-line: #ffffff33;
+  --club-go: #f3f3fb;
+  --club-go-ink: #12142a;
+  --club-focus: #f3f3fb;
+  --dress-cut: color-mix(in srgb, var(--group), #0b0d20 48%);
+}
+
+/*
+ * The menu lies on the cloth too, until it comes back on its own white. Not on
+ * the stories: their first screen keeps the light cloth at night.
+ */
+.dark .club-web:has(> .club-dressed):not(:has(.club-story)) > header:not(.bg-club-paper) {
+  color: #f3f3fb;
+  --club-focus: #f3f3fb;
+}
+
+.dark .club-web:has(> .club-dressed):not(:has(.club-story)) > header:not(.bg-club-paper) a[href^="/auth/register"] {
+  background: #ffffff;
+  color: #161a3a;
+}
+
+/* It fills the screen and stays there while the page goes by, up to where the page ends. */
+.club-dressed-cloth {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.club-dressed-cloth > div {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+}
+
+.club-dressed-cloth .club-cloth path {
+  fill: var(--dress-cut);
+}
+
+/* The heading is not a band of its own any more: it is where the cloth begins. */
+.club-dressed .club-web-hero {
+  background: none;
+  color: inherit;
+}
+
+.club-dressed .club-web-hero > .club-cloth {
+  display: none;
+}
+
+.club-dressed > :is(section, nav, article, div):is(.bg-white, .bg-background, .chalk-field, .mat-field) {
+  background: none;
+}
+
+/* On a white piece, what is chosen and what is written on keep their grey. */
+.club-dressed :is(.web-device, .bg-club-bg) {
+  --club-fill: #f1f1f7;
+  --club-fill-2: #e4e4ef;
+}
+
+.dark .club-dressed :is(.web-device, .bg-club-bg) {
+  --club-fill: #1f2242;
+  --club-fill-2: #2c3059;
+}
+
+/* What was ruled with lines on white is a piece of its own on the cloth. */
+.club-dressed li.bg-white {
+  border-radius: 18px;
+}
+
+.club-dressed article.border-t-\[3px\] {
+  border: 0;
+  border-radius: 22px;
+  padding: 22px;
+  background: var(--club-bg);
+}
+
+.club-dressed > section [role="region"] {
+  border-radius: 20px;
+}
+
+/* The steps of the levels, in the strong colour of the page. */
+.club-dressed ol > li.bg-mat {
+  background: var(--group);
+  color: #ffffff;
+}
+
+/* Written for the old blue band. */
+.club-web-hero [class*="text-white"]:not(a, button, a *, button *) {
+  color: inherit;
+}
+
+/* How every page ends: the same cloth, in its strong colour. */
+.club-dressed .club-web-close {
+  position: relative;
+  background: var(--group);
+  color: #ffffff;
+  --club-soft: #ffffff;
+  --club-focus: #ffffff;
+}
+
+.club-dressed .club-web-close a {
+  background: #0a062033;
+  color: #ffffff;
+}
+
+.club-dressed .club-web-close a:first-child {
+  background: #ffffff;
+  color: #161a3a;
+}
+
+.dark .club-dressed .club-web-close {
+  box-shadow: inset 0 0 0 1.5px #ffffff4d;
 }
 
 /*
@@ -463,4 +612,14 @@
   .club-turn-down {
     animation: none;
   }
+}
+
+/* The year she was born, as big as the question. */
+.club-web select.club-year {
+  min-height: 76px;
+  padding-inline: 6px;
+  background: #ffffff;
+  color: #161a3a;
+  font-size: clamp(34px, 9vw, 46px);
+  text-align-last: center;
 }

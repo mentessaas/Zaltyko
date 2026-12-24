@@ -10,6 +10,7 @@ import type { AthleteList, AthleteListItem } from "@/modules/owner-directory/app
 
 import { AttendanceDots } from "../attendance";
 import { ClubDialog } from "../ClubDialog";
+import { EmptyStage } from "../EmptyStage";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton, GroupChip } from "../controls";
 import { Leotard } from "../Leotard";
@@ -157,6 +158,8 @@ export function ClubGymnasts({ scope, initial, sites }: ClubGymnastsProps) {
   // Of the list on screen, not of the one on its way.
   const heading = waiting && failed ? "Gimnastas" : headingOf(list, filtersOf(new URLSearchParams(read.wanted)));
   const filtered = Boolean(q || groupId);
+  /** A club that has just begun: nothing to look for yet. */
+  const nobody = !waiting && !failed && !archived && !filtered && total === 0;
 
   return (
     <div
@@ -164,7 +167,7 @@ export function ClubGymnasts({ scope, initial, sites }: ClubGymnastsProps) {
     >
       <div className="min-w-0">
         <h1 aria-live="polite" className="mb-3.5 text-[31px] font-bold lg:mb-[22px] lg:text-[40px]">
-          {heading}
+          {nobody ? "Gimnastas" : heading}
         </h1>
 
         {sites.length > 1 ? (
@@ -182,7 +185,12 @@ export function ClubGymnasts({ scope, initial, sites }: ClubGymnastsProps) {
           </nav>
         ) : null}
 
-        <label className="flex items-center gap-2.5 rounded-2xl bg-club-fill px-4 text-club-soft focus-within:outline focus-within:outline-[3px] focus-within:outline-club-go">
+        <label
+          className={cn(
+            "flex items-center gap-2.5 rounded-2xl bg-club-fill px-4 text-club-soft focus-within:outline focus-within:outline-[3px] focus-within:outline-club-go",
+            nobody && "hidden"
+          )}
+        >
           <ClubIcon name="buscar" />
           <span className="sr-only">{scope.coach ? "Buscar gimnasta" : "Buscar gimnasta o familia"}</span>
           <input
@@ -529,23 +537,28 @@ function Empty({
   if (archived) return <p className="py-3 text-club-soft">No has archivado ninguna ficha.</p>;
   if (scope.coach) return <p className="py-3 text-club-soft">Todavía no hay gimnastas en los grupos de esta sede.</p>;
   return (
-    <div className="grid justify-items-start gap-3 py-3">
-      <p className="text-club-soft">Todavía no hay gimnastas. Empieza por un nombre o trae la lista entera.</p>
-      <div className="flex flex-wrap gap-2">
-        <AddGymnast
-          inWords
-          organizationId={scope.organizationId}
-          locationId={scope.locationId}
-          importHref={scope.canPlace ? importHref(scope.organizationId) : null}
-          seesMoney={scope.seesMoney}
-        />
-        {scope.canPlace ? (
-          <ClubButton asChild tone="soft">
-            <Link href={importHref(scope.organizationId)}>Traer la lista de Excel</Link>
-          </ClubButton>
-        ) : null}
-      </div>
-    </div>
+    <EmptyStage
+      of="gimnastas"
+      title="Aquí estarán tus gimnastas"
+      actions={
+        <>
+          <AddGymnast
+            inWords
+            organizationId={scope.organizationId}
+            locationId={scope.locationId}
+            importHref={scope.canPlace ? importHref(scope.organizationId) : null}
+            seesMoney={scope.seesMoney}
+          />
+          {scope.canPlace ? (
+            <ClubButton asChild tone="soft">
+              <Link href={importHref(scope.organizationId)}>Traer la lista de Excel</Link>
+            </ClubButton>
+          ) : null}
+        </>
+      }
+    >
+      <p>Todavía no hay ninguna. Empieza por un nombre o trae la lista entera.</p>
+    </EmptyStage>
   );
 }
 

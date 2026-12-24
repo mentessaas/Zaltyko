@@ -60,7 +60,7 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
 
   if (isNewUiEnabled()) {
     return (
-      <PublicPageShell>
+      <PublicPageShell look="contact-title">
         <ContactScreen reason={type} plan={selectedPlan} entry={directoryEntryId} />
       </PublicPageShell>
     );

@@ -106,7 +106,7 @@ export const metadata: Metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <PublicPageShell>
+    <PublicPageShell look="terms-title">
       <PublicPageHeader
         titleId="terms-title"
         size="title"

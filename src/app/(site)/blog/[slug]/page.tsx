@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PublicPageHeader, PublicPageShell, PublicReadingColumn } from "@/app/(site)/mat/PublicPage";
+import { GuideScreen } from "@/components/club/web/guides/GuideScreen";
+import { topicLook } from "@/components/club/web/looks";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { Schema } from "@/components/Schema";
 import { getBlogSlugs, loadBlogPost } from "@/lib/seo/blog";
 import { kitFile, type KitFile } from "@/lib/seo/club-kit";
@@ -78,6 +81,15 @@ export default async function BlogDetailPage({ params }: PageProps) {
       guideBreadcrumb(post.title, url),
     ],
   };
+
+  if (isNewUiEnabled()) {
+    return (
+      <PublicPageShell look={topicLook(post.category)} structuredData={<Schema json={structuredData} />}>
+        <GuideScreen post={post} checkedOn={longDate(post.dateModified)} related={related} downloads={downloads} />
+        <GuideClose />
+      </PublicPageShell>
+    );
+  }
 
   return (
     <PublicPageShell structuredData={<Schema json={structuredData} />}>

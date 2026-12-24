@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function StatusPage() {
   return (
-    <PublicPageShell>
+    <PublicPageShell look="status-title">
       <PublicPageHeader
         titleId="status-title"
         size="title"

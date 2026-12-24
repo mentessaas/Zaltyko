@@ -7,6 +7,8 @@ import {
   PublicPageShell,
   publicContainerClass,
 } from "@/app/(site)/mat/PublicPage";
+import { HelpGuideScreen } from "@/components/club/web/help/HelpGuideScreen";
+import { helpDress } from "@/components/club/web/help/HelpScreen";
 import { buttonVariants } from "@/components/ui/button";
 import { getHelpArticle, helpArticles } from "@/lib/help/articles";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
@@ -48,6 +50,19 @@ export default async function HelpArticlePage({ params }: HelpArticlePageProps) 
 
   if (!article) {
     notFound();
+  }
+
+  if (isNewUiEnabled()) {
+    const part = clubHelpCategories.findIndex(({ articles }) => articles.some((one) => one.slug === slug));
+    return (
+      <PublicPageShell look={helpDress(part).look}>
+        <HelpGuideScreen
+          article={article}
+          part={part}
+          siblings={clubHelpCategories[part]!.articles.filter((one) => one.slug !== slug)}
+        />
+      </PublicPageShell>
+    );
   }
 
   return (

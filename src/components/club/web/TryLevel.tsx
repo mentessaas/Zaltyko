@@ -16,7 +16,7 @@ export function TryLevel() {
   const list = useRef<HTMLUListElement>(null);
   const passed = done.length === ELEMENTS.length;
   return (
-    <div className="rounded-[28px] p-5 shadow-[0_0_0_1px_var(--club-line)] sm:p-7">
+    <div className="club rounded-[28px] p-5 shadow-[0_0_0_1px_var(--club-line)] sm:p-7">
       <p role="status" className="text-lg font-semibold">
         {passed
           ? "Alma tiene todo el nivel 1"

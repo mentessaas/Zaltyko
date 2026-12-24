@@ -75,10 +75,10 @@ export function FeaturesPage() {
         <h2 id="feature-more" className="text-[clamp(30px,4vw,48px)] font-bold">
           Y además
         </h2>
-        <dl className="mt-6 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {MORE.map(([name, text]) => (
-            <div key={name} className="border-t border-club-line py-5">
-              <dt className="font-club-display text-xl font-bold">{name}</dt>
+            <div key={name} className="rounded-[22px] bg-club-fill p-5 lg:p-6">
+              <dt className="font-club-display text-[22px] font-bold leading-tight">{name}</dt>
               <dd className="mt-1.5 text-club-soft">{text}</dd>
             </div>
           ))}
@@ -127,7 +127,7 @@ function Row({
 
 function RecordPiece() {
   return (
-    <div className="overflow-clip rounded-[28px] shadow-[0_0_0_1px_var(--club-line)]">
+    <div className="club overflow-clip rounded-[28px] shadow-[0_0_0_1px_var(--club-line)]">
       <div style={groupVars(BASE3)} className="relative isolate overflow-clip bg-group p-5 text-club-paper sm:p-6">
         <Cloth look={BASE3} />
         <div className="relative flex items-center gap-4">

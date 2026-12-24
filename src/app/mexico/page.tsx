@@ -36,7 +36,7 @@ export const metadata: Metadata = {
 
 export default function MexicoLandingPage(): JSX.Element {
   return (
-    <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
+    <PublicPageShell look="mexico" structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <LandingHero copy={c} piece={<PesoFeesPiece />} />
       {isNewUiEnabled() ? null : (
         <LandingStatement

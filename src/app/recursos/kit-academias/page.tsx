@@ -4,8 +4,10 @@ import Link from "next/link";
 import { GuideClose, KitDownloads, guideBreadcrumb } from "@/app/(site)/blog/GuidePieces";
 import { PublicPageHeader, PublicPageShell, PublicReadingColumn } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
+import { KitScreen } from "@/components/club/web/guides/KitScreen";
 import { DirectoryMeasurement } from "@/components/directory/DirectoryMeasurement";
 import { SubscriptionForm } from "@/components/directory/SubscriptionForm";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { flag } from "@/lib/directory/contracts";
 import { KIT_FILES, KIT_PATH } from "@/lib/seo/club-kit";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
@@ -59,6 +61,15 @@ const structuredData = {
 export default async function Page({ searchParams }: { searchParams: Promise<{ directoryEntryId?: string }> }) {
   const { directoryEntryId } = await searchParams;
   const originEntryId = directoryEntryId && ENTRY_ID.test(directoryEntryId) ? directoryEntryId : undefined;
+  if (isNewUiEnabled()) {
+    return (
+      <PublicPageShell look="kit-title" structuredData={<Schema json={structuredData} />}>
+        <DirectoryMeasurement id="kit" kind="resource" originEntryId={originEntryId} />
+        <KitScreen title={TITLE}>{flag("communications") ? <SubscriptionForm purpose="kit" /> : null}</KitScreen>
+        <GuideClose />
+      </PublicPageShell>
+    );
+  }
   return (
     <PublicPageShell structuredData={<Schema json={structuredData} />}>
       <DirectoryMeasurement id="kit" kind="resource" originEntryId={originEntryId} />

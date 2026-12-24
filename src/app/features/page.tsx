@@ -56,7 +56,7 @@ const featureSchema = {
 
 export default function FeaturesPage() {
   return (
-    <PublicPageShell structuredData={<Schema json={featureSchema} />}>
+    <PublicPageShell look="features-title" structuredData={<Schema json={featureSchema} />}>
       <PublicPageHeader
         titleId="features-title"
         title={
@@ -67,7 +67,7 @@ export default function FeaturesPage() {
         }
         lede="Gimnastas, clases, asistencia y cuotas en un solo sitio, con tu equipo dentro."
       >
-        {isNewUiEnabled() ? <StartButton origin="producto" onSunny /> : null}
+        {isNewUiEnabled() ? <StartButton origin="producto" /> : null}
       </PublicPageHeader>
       {isNewUiEnabled() ? <ClubFeaturesPage /> : <FeaturesSection />}
 

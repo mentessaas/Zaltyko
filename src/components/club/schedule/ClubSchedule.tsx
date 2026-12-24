@@ -12,6 +12,7 @@ import { addDays, isoWeekday, localDateOf } from "@/modules/scheduling/domain/ca
 import { ClassBlock } from "../ClassBlock";
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
+import { EmptyStage } from "../EmptyStage";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { clock, minutesOfDay } from "../today/day";
@@ -193,7 +194,7 @@ export function ClubSchedule(props: ClubScheduleProps) {
         </nav>
         {canCreate ? (
           <ClubButton
-            className="hidden lg:inline-flex"
+            className={cn("hidden", classes.length > 0 && "lg:inline-flex")}
             onClick={() => setSlot(newOn(days.includes(today) ? today : from))}
           >
             Crear una clase
@@ -220,8 +221,28 @@ export function ClubSchedule(props: ClubScheduleProps) {
         </nav>
       ) : null}
 
+      {classes.length === 0 ? (
+        <EmptyStage
+          of="horario"
+          title="Semana sin clases"
+          actions={
+            canCreate ? (
+              <ClubButton onClick={() => setSlot(newOn(days.includes(today) ? today : from))}>Crear una clase</ClubButton>
+            ) : null
+          }
+        >
+          <p>
+            {coach
+              ? "Aquí verás las tuyas cuando te pongan en una."
+              : canCreate
+                ? "Para crear una, di qué grupo, qué días y a qué hora."
+                : "Prueba con otra semana."}
+          </p>
+        </EmptyStage>
+      ) : null}
+
       {/* Phone: one day at a time. */}
-      <div className="lg:hidden">
+      <div className={cn("lg:hidden", classes.length === 0 && "hidden")}>
         <div role="group" aria-label="Día" className="flex gap-1">
           {days.map((date, index) => (
             <button
@@ -270,7 +291,7 @@ export function ClubSchedule(props: ClubScheduleProps) {
       </div>
 
       {/* Wide: the five days, and the weekend below. */}
-      <div className="hidden lg:block">
+      <div className={cn("hidden", classes.length > 0 && "lg:block")}>
         <div className="grid grid-cols-[46px_repeat(5,minmax(0,1fr))] gap-2">
           <div aria-hidden="true" className="relative mt-9 text-sm text-club-soft">
             {Array.from({ length: last - first + 1 }, (_, index) => (
@@ -368,15 +389,6 @@ export function ClubSchedule(props: ClubScheduleProps) {
           ))}
       </div>
 
-      {classes.length === 0 ? (
-        <p className="mt-5 text-club-soft">
-          {coach
-            ? "Esta semana no tienes clases asignadas."
-            : canCreate
-              ? "Esta semana no hay clases. Crea la primera: di qué grupo, qué días y a qué hora."
-              : "Esta semana no hay clases."}
-        </p>
-      ) : null}
       {coach ? null : (
         <p className="mt-6">
           <Link

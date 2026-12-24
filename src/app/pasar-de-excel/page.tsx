@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 
 export default function ExcelLandingPage(): JSX.Element {
   return (
-    <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
+    <PublicPageShell look="pasar-de-excel" structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <StoryProvider>
         <LandingHero copy={c} piece={<ImportPiece />} />
         <LandingStatement

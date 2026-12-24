@@ -4,6 +4,8 @@ import { ChevronRight } from "lucide-react";
 
 import { PublicPageHeader, PublicPageShell, publicContainerClass } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
+import { GuidesScreen } from "@/components/club/web/guides/GuidesScreen";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { BLOG_CATEGORIES, listBlogPosts } from "@/lib/seo/blog";
 import { KIT_PATH } from "@/lib/seo/club-kit";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
@@ -74,6 +76,15 @@ export default async function BlogIndexPage() {
       dateModified: post.dateModified,
     })),
   };
+
+  if (isNewUiEnabled()) {
+    return (
+      <PublicPageShell look="blog-title" structuredData={<Schema json={structuredData} />}>
+        <GuidesScreen title={TITLE} posts={posts} />
+        <GuideClose />
+      </PublicPageShell>
+    );
+  }
 
   return (
     <PublicPageShell structuredData={<Schema json={structuredData} />}>

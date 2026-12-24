@@ -108,7 +108,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicy() {
   return (
-    <PublicPageShell>
+    <PublicPageShell look="privacy-title">
       <PublicPageHeader
         titleId="privacy-title"
         size="title"
