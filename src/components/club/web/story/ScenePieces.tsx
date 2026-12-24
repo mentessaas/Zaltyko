@@ -232,7 +232,7 @@ export function LevelScene({ step }: PieceProps) {
           </b>
           <span className="mt-1.5 block text-lg leading-tight">Con su diploma</span>
         </span>
-        <span className="grid w-[132px] -rotate-6 justify-items-center gap-0.5 rounded-lg bg-white px-3 py-2.5 text-center text-[#161a3a] shadow-[0_0_0_4px_#b8f36b]">
+        <span className="grid w-[132px] -rotate-6 justify-items-center gap-0.5 rounded-lg bg-club-paper px-3 py-2.5 text-center text-club-paper-ink shadow-[0_0_0_4px_#b8f36b]">
           <span className="text-sm">Diploma</span>
           <Leotard look={BASE3} className="w-7" />
           <b className="font-club-display text-base leading-tight">Lucía Vega</b>

@@ -21,7 +21,7 @@ export function HomePrices({ saleNote }: { saleNote: string | null }) {
   const id = useId();
   const free = gymnasts <= (FREE!.athleteLimit ?? 0);
   return (
-    <section aria-labelledby="home-prices" id="precios" className={cn(webWidth, "scroll-mt-6 pb-14 lg:pb-24")}>
+    <section aria-labelledby="home-prices" id="precios" className={cn(webWidth, "scroll-mt-6 py-14 lg:py-24")}>
       <h2 id="home-prices" className="text-balance text-[clamp(34px,4.6vw,58px)] font-bold !leading-[1.02]">
         Gratis para empezar
       </h2>
@@ -48,7 +48,7 @@ export function HomePrices({ saleNote }: { saleNote: string | null }) {
             <p className="font-club-display text-[64px] font-extrabold leading-none tracking-[-0.03em]">0 €</p>
             <p className="mt-4 text-lg">Hasta {FREE!.athleteLimit} gimnastas y dos personas en el equipo.</p>
           </div>
-          <ClubButton asChild tone="soft" className="min-h-14 w-full bg-club-bg text-lg">
+          <ClubButton asChild className="min-h-14 w-full text-lg">
             <Link href="/auth/register?role=owner&origen=precios">Crear mi club</Link>
           </ClubButton>
         </Plan>
@@ -96,7 +96,7 @@ function Plan({
     <article
       className={cn(
         "grid content-between gap-7 rounded-[30px] p-6 transition-[transform,box-shadow] duration-300 motion-reduce:transition-none sm:p-9",
-        yours ? "shadow-[0_0_0_4px_var(--club-bg),0_0_0_8px_#c94600]" : "lg:scale-[0.965]",
+        yours ? "shadow-[0_0_0_4px_var(--group-light),0_0_0_8px_var(--club-ink)]" : "lg:scale-[0.965]",
         className
       )}
     >
@@ -104,7 +104,7 @@ function Plan({
         <h3 className="text-2xl font-bold">{name}</h3>
         <p
           role="status"
-          className={cn("font-semibold", yours && "rounded-full bg-[#ffd08a] px-4 py-1.5 text-[#161a3a]")}
+          className={cn("font-semibold", yours && "rounded-full bg-[var(--group-light)] px-4 py-1.5 text-[#161a3a]")}
         >
           {yours ? "Este es el tuyo" : ""}
         </p>

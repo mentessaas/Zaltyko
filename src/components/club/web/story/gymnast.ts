@@ -267,7 +267,7 @@ function paintCut(material: MeshToonMaterial, uniforms: Record<string, IUniform>
         if (uCut == 0) k = step(abs(x * .55 + y - .5), .13);
         else if (uCut == 1) k = step(abs(y - (.62 - abs(x) * 1.15)), .1);
         else if (uCut == 2) k = step(.3, abs(x)) * step(abs(x), .62);
-        else if (uCut == 3) { float a = atan(x, 1.05 - y); k = step(0., sin(a * 13.)); }
+        else if (uCut == 3) { float z = abs(fract(x * .9 + .5) - .5) * 2.; k = step(abs(y - .34 - z * .2), .085); }
         else if (uCut == 4) k = step(abs(y - .5 - sin(x * 6.) * .06), .1);
         else if (uCut == 5) k = step(0., x);
         else if (uCut == 6) k = max(step(abs(y - .34), .07), step(abs(y - .5), .03));

@@ -124,7 +124,7 @@ export function PlanSheet({
       {plan.note ? (
         <section className="mt-7">
           <h2 className="text-2xl font-bold">Notas</h2>
-          <p className="mt-2 max-w-[68ch] whitespace-pre-line break-words text-lg">{plan.note}</p>
+          <p className="mt-2 max-w-[56ch] whitespace-pre-line break-words text-lg">{plan.note}</p>
         </section>
       ) : null}
       <p className="mt-9 print:hidden">

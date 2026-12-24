@@ -56,7 +56,7 @@ export function AfternoonClock({ children }: { children: ReactNode }) {
     <div className="grid gap-x-16 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr]">
       {children}
       {/* On a phone the clock stays over the classes while they go by. */}
-      <div className="sticky top-0 z-10 -mx-4 bg-club-bg px-4 pb-2 pt-4 sm:-mx-7 sm:px-7 lg:static lg:m-0 lg:p-0">
+      <div className="sticky top-0 z-10 -mx-4 bg-[var(--dress-ground,var(--club-bg))] px-4 pb-2 pt-4 sm:-mx-7 sm:px-7 lg:static lg:m-0 lg:bg-transparent lg:p-0">
         <p className="float-left mr-4 font-club-display text-[56px] lg:float-none lg:mt-7 lg:text-[clamp(72px,9vw,120px)] font-extrabold tabular-nums leading-none tracking-[-0.04em]">
           {clock(now)}
         </p>

@@ -30,7 +30,11 @@ group in the fees and the family's screen. After a week nobody reads the name of
    club (Elvis, 24 Dec 2026: the inner pages were "todas blancas, sin alma"). Zaltyko blue is for the
    logo and the main action, `due` (red) for money owed and absences.
    - **Web:** `WebFrame look={…}`. The cloth reaches the footer and what is read lies on a `Sheet` or on
-     white tiles. The colour of each page is in `web/looks.ts`.
+     white tiles. The colour of each page is in `web/looks.ts`. A page with several parts, like the home
+     page, puts each in a `Room` with a leotard of its own.
+   - **A table on a phone** (`club-table`): a piece per row, with the name of each column beside its value.
+     Nothing that matters is left to the side.
+   - **Reading:** `max-w-[56ch]` is some 70 characters here. Tables and pictures take the whole sheet.
    - **Club, with data:** the leotards of the groups give the colour.
    - **Club, with nothing yet:** `EmptyStage`, never a grey sentence.
    - **Club, a screen not redrawn yet:** its `PageHeader` takes the cloth of its section by itself.

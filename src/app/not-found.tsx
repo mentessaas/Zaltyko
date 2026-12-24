@@ -27,7 +27,12 @@ export default function NotFound() {
   if (isNewUiEnabled()) {
     return (
       <ClubRoot>
-        <ClubTrouble title="No encontramos esta página" home={{ href: "/", label: "Ir al inicio" }}>
+        <ClubTrouble
+          page
+          title="No encontramos esta página"
+          home={{ href: "/", label: "Ir al inicio" }}
+          also={{ href: "/auth/login", label: "Entrar en mi club" }}
+        >
           Puede que el enlace sea antiguo o que ya no tengas acceso.
         </ClubTrouble>
       </ClubRoot>
