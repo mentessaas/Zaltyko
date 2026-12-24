@@ -361,6 +361,8 @@ test.describe("Isolated local Supabase Owner setup", () => {
     await expect(
       page.getByRole("heading", { name: "Crea tu cuenta" })
     ).toBeVisible();
+    // Every click below relies on instant scrolling (see playwright.config.ts).
+    await expect(page.locator("html")).toHaveCSS("scroll-behavior", "auto");
     // El runner local bloquea service workers para que la ruta Playwright
     // observe las solicitudes. Esta suite no valida el comportamiento del SW.
     expect(
