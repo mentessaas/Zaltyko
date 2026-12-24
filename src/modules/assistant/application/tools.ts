@@ -86,6 +86,8 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
     input: listInputSchema,
     prepare: (_context, { text }) => {
       const source = prepareList(text);
+      // Everything spoke of health: there is nothing to send, and she sees why.
+      if (!source.text.trim()) return { request: null, finish: () => tidyList({ rows: [] }, source) };
       return {
         request: listRequest(source),
         finish: (output: ListOutput | null) => (output ? tidyList(output, source) : null),
@@ -110,11 +112,10 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
   notice: tool({
     surface: "management",
     input: noticeInputSchema,
-    prepare: ({ scope }, { brief, healthChecked }) => {
-      if (mentionsHealth(brief) && !healthChecked) {
-        throw healthIn("Has escrito algo de salud. Si habla de una persona, quítalo; si es para todas, márcalo y sigue.");
-      }
-      const masked = mask(brief, { dates: false, addresses: false });
+    prepare: ({ scope }, { brief }) => {
+      if (mentionsHealth(brief)) throw healthIn("Quita lo que habla de salud. Si es para todas las familias, añádelo tú al final.");
+      // The day and the place of an event come back in the draft: here they are marks, as a birth date and a home would be.
+      const masked = mask(brief, { dates: true, addresses: true });
       const source = { ...masked, text: maskPhrase(masked.text, scope.organization.name, CLUB_MARK) };
       return {
         request: noticeRequest(source),

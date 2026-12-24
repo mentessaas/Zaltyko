@@ -22,7 +22,8 @@ A photo of a list is built too, with its own flag (`ZALTYKO_ASSISTANT_PHOTO_ENAB
 - **It saves and sends nothing.** Every proposal goes through the screen that already did it.
 - **Nothing that is stored leaves**, only what is typed there, without the phones, e-mails, addresses, documents and birth
   dates it recognises. Names that are typed do leave, except the gymnast's in a note.
-- **No health.** A note about an injury, weight or an illness is not sent.
+- **No health.** A notice, a note or a question that speaks of an injury, weight or an illness is refused, and that line of a
+  list stays here. It is a filter of words and misses some (`scripts/assistant-eval/health.ts`).
 - 200 uses, and 1 $, a month per club. Uses that failed count too. The question buttons use no model and do not count.
 - What it says can be wrong: the screen says so, points at numbers nobody gave and at lines that gave no gymnast.
 

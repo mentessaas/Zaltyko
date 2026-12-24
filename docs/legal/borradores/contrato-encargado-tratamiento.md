@@ -514,7 +514,7 @@ está y trata datos de academias, pasa a la tabla A.
 
 | Proveedor | Función | Riesgo |
 | --- | --- | --- |
-| Anthropic Ireland, Limited, con tratamiento en EE. UU. | El ayudante incluido (`src/modules/assistant`, ADR-0035): ordena listas, redacta avisos y notas y reconoce preguntas | **Apagado.** Recibe lo que el personal escribe en esa pantalla, sin los teléfonos, correos, direcciones, documentos ni fechas completas que se reconocen; los nombres escritos sí. Borra en un máximo de 30 días, o hasta 2 años si marca un texto como abuso, y no entrena con ellos. Transferencia con cláusulas contractuales tipo (módulo tres, de encargado a subencargado): **por validar**. Antes de encenderlo: EIPD y aviso a las academias. Sustituye a MiniMax, retirado el 24-12-2026. |
+| Anthropic Ireland, Limited, con tratamiento en EE. UU. | El ayudante incluido (`src/modules/assistant`, ADR-0035): ordena listas, redacta avisos y notas y reconoce preguntas | **Apagado.** Recibe lo que el personal escribe en esa pantalla, sin los teléfonos, correos, direcciones, documentos ni fechas completas que se reconocen; los nombres escritos sí. Borra en un máximo de 30 días, o hasta 2 años si marca un texto como abuso (7 la puntuación), y no entrena con ellos. Transferencia con cláusulas contractuales tipo (módulo tres, de encargado a subencargado): **por validar**. Antes de encenderlo: EIPD y aviso a las academias. Sustituye a MiniMax, retirado el 24-12-2026. |
 
 ### D. Proveedores de Zaltyko como responsable (no son subencargados de las academias)
 
