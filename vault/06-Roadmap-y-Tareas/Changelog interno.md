@@ -134,6 +134,14 @@ source:
 - `src/lib/supabase/middleware.ts` tenía `updateSession`, que nadie llamaba; lo sustituye `renewSession`. No decide permisos: cada página y API sigue comprobando quién es.
 - Las páginas públicas y quien no ha entrado no cambian. Sin SQL, variables ni cookies nuevas. Falta probarlo en un iPhone.
 
+## 2026-12-24 — «Crea tu gimnasta», página pública (rama `feat/my-gymnast`, sin fusionar)
+
+- Primer paso de «Mi gimnasta»: en `/crea-tu-gimnasta` una niña elige peinado, color de pelo, piel, gafas, lazo y maillot, ve a su gimnasta hacer un mortal, una rueda o una pirueta y guarda o comparte la imagen. Sin cuenta. Solo con `ZALTYKO_NEW_UI_ENABLED`.
+- Cuerpo, cara y pelo propios (`src/lib/gymnast-avatar/`, `scripts/gymnast-avatar/`) sobre el esqueleto y los movimientos que ya teníamos. No se elige el cuerpo.
+- Lo elegido se queda en el navegador. Solo salen tres palabras («empezada», «terminada», «guardada») a `/api/public/gimnasta`, que suma totales por día en Redis; se ven en `/super-admin/uso`. Sin SQL, variables ni cookies.
+- Revisión de seguridad y de accesibilidad pasadas y corregidas. De paso, para toda la app: el registro de errores ya no puede anotar el nombre del botón pulsado (`beforeSendSpan` y `enableInp: false`), porque algunos botones llevan el nombre de una gimnasta.
+- Entra en el mapa del sitio y en el pie. Falta probarla en un Android barato y en un iPhone. Detalle en `docs/producto/crea-tu-gimnasta.md`.
+
 ## 2026-12-23 — Doble clic en «Conectar Stripe» (rama `fix/connect-double-click`, sin fusionar)
 
 - Dos peticiones a la vez de la misma academia podían acabar en error para una de ellas: el guardado solo preveía el choque por academia y la tabla también tiene única la `acct_`. Ahora gana una y la otra recibe el mismo enlace.
