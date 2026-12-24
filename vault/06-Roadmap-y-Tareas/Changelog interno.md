@@ -15,6 +15,17 @@ source:
 - La revisión de seguridad encontró otra manera de entrar (dejar la cuenta sin contraseña y con la sesión abierta) y quedó cerrada con su prueba.
 - Sin SQL ni variables. Probado entero en local contra Supabase Auth y en el navegador. ADR-0037; es una de las condiciones de la ADR-0036.
 
+## 2026-12-24 — Repaso de toda la web, página a página
+
+- Elvis: `/impeccable` en toda la web. Medidas 55 páginas en móvil y ordenador, y 33 también de noche: contraste, tamaños, desbordes, títulos y texto.
+- **Portada:** de la mitad para abajo era blanca; ahora cada tramo lleva su maillot (`Room`).
+- **Móvil:** las tablas de las guías escondían las últimas columnas (en el calendario RFEG, la fecha límite de la licencia); ahora cada competición es una ficha. La calculadora salía cortada por la derecha.
+- **De noche:** no se leían el diploma de la portada, un botón de «Viste a tu grupo» ni las palabras de la página de España.
+- **Página perdida y de error:** ocupan toda la pantalla, con el logo y «Entrar en mi club».
+- **Legales:** índice al lado y los datos del titular sin caja dentro de caja. **Preguntas y ayuda:** se abre la primera y las demás enseñan la pregunta.
+- El corte «Rayos» del maillot pasa a ser «Zigzag»: los rayos recordaban a la bandera del sol naciente. Conserva su identificador `sun`, así que los grupos que lo llevan cambian solos.
+- Solo aspecto: los textos, los precios y los legales dicen lo mismo. **Sin SQL ni variables.**
+
 ## 2026-12-24 — La cuenta propia de la entrenadora, parte A (apagada)
 
 - Fase 2 del plan de comunidad. Una entrenadora se da de alta sin que la invite un club: nombre, qué entrena y zona. Desde el primer día tiene la biblioteca y sus planes de clase, para el móvil o en papel.

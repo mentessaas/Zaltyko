@@ -127,6 +127,17 @@
   pointer-events: none;
 }
 
+/* No word alone on the last line, and what is selected in our own ink. */
+.club :is(p, li, dd, summary) {
+  /* Only the style: the shorthand would also undo `truncate`. */
+  text-wrap-style: pretty;
+}
+
+.club ::selection {
+  background: var(--club-ink);
+  color: var(--club-bg);
+}
+
 /* A thin mark of the group: at night, in the light colour of its leotard. */
 .club-mark {
   --mark: var(--group);
@@ -399,7 +410,7 @@ body:has([data-offline-strip]) .club-top {
 }
 
 /* The button to press, the other one, and the one that deletes. */
-.club .club-panel :is(button, a)[class~="bg-z-brand-500"] {
+.club :is(.club-panel, .club-door) :is(button, a)[class~="bg-z-brand-500"] {
   min-height: 48px;
   border-radius: 14px;
   background: var(--club-go);

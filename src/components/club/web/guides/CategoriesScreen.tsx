@@ -32,6 +32,7 @@ export function CategoriesScreen({
         title={`¿En qué categoría compite en ${SEASON}?`}
         lede="Cuenta el año de nacimiento, no el día. No guardamos ni enviamos nada de lo que elijas."
         size="guide"
+        straight
       />
       <section aria-labelledby="calculator-title" className={`${webWidth} pb-6`}>
         <h2 id="calculator-title" className="sr-only">

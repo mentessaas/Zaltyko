@@ -68,7 +68,7 @@ export function AppHead({
         {right}
       </div>
       {sub && (
-        <small className="mt-1.5 block text-xs text-white/85">{sub}</small>
+        <small className="mt-1.5 block text-sm leading-snug text-white/85">{sub}</small>
       )}
     </div>
   );

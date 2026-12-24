@@ -10,69 +10,34 @@ const COLUMNS = [
   ["Parentesco", "Relación"],
 ] as const;
 
+/** A row per column of the sheet: on a phone, a sheet of eleven columns shows two. */
 export function ExcelColumns(): JSX.Element {
   return (
-    <div
-      role="region"
-      aria-label="Columnas que reconoce la importación"
-      tabIndex={0}
-      className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-mat"
-    >
-      <table className="min-w-full border-collapse bg-white text-left">
+    <div className="max-w-[760px] overflow-hidden rounded-[18px] bg-white">
+      <table className="w-full border-collapse text-left">
+        <caption className="sr-only">Columnas que reconoce la importación</caption>
         <thead>
-          <tr>
-            <th scope="col" className="bg-chalk px-3 py-2">
-              <span className="sr-only">Fila</span>
+          <tr className="text-sm text-ramp-600">
+            <th scope="col" className="w-12 bg-chalk px-3 py-2.5">
+              <span className="sr-only">Columna</span>
             </th>
-            {COLUMNS.map((_, index) => (
-              <th
-                key={index}
-                scope="col"
-                className="bg-chalk px-4 py-2 text-xs font-bold text-ramp-500"
-              >
-                {String.fromCharCode(65 + index)}
-              </th>
-            ))}
+            <th scope="col" className="bg-chalk px-3 py-2.5">Título</th>
+            <th scope="col" className="bg-chalk px-3 py-2.5">También vale</th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <th
-              scope="row"
-              className="whitespace-nowrap border-b border-chalk-line px-3 py-4 text-sm text-ramp-600"
-            >
-              Título
-            </th>
-            {COLUMNS.map(([title], index) => (
-              <td
-                key={index}
-                className="whitespace-nowrap border-b border-chalk-line px-4 py-4 font-bold"
-              >
+          {COLUMNS.map(([title, synonyms], index) => (
+            <tr key={title} className="border-t border-chalk-line align-baseline">
+              <td className="bg-chalk px-3 py-3 text-center text-sm font-bold text-ramp-500">
+                {String.fromCharCode(65 + index)}
+              </td>
+              <th scope="row" className="px-3 py-3 font-bold">
                 {title}
-                {index < 2 ? (
-                  <span className="mt-1 block text-[0.6875rem] font-extrabold uppercase text-mat">
-                    Obligatoria
-                  </span>
-                ) : null}
-              </td>
-            ))}
-          </tr>
-          <tr>
-            <th
-              scope="row"
-              className="whitespace-nowrap px-3 py-4 text-sm text-ramp-600"
-            >
-              También vale
-            </th>
-            {COLUMNS.map(([, synonyms], index) => (
-              <td
-                key={index}
-                className="whitespace-nowrap px-4 py-4 text-sm text-ramp-600"
-              >
-                {synonyms}
-              </td>
-            ))}
-          </tr>
+                {index < 2 ? <span className="block text-sm font-semibold text-mat">Obligatoria</span> : null}
+              </th>
+              <td className="px-3 py-3 text-ramp-600">{synonyms}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

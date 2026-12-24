@@ -120,7 +120,7 @@ export default function PrivacyPolicy() {
         </p>
       </PublicPageHeader>
 
-      <PublicReadingColumn>
+      <PublicReadingColumn parts={sections.map(({ title }) => title)}>
         <SellerIdentification />
 
         <PublicLegalSections sections={sections.map((section) => ({ title: section.title, paragraphs: section.content }))} />

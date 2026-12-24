@@ -44,7 +44,7 @@ function Dots({ options, value, onChoose }: {
           title={option.name}
           aria-pressed={option.id === value}
           onClick={() => onChoose(option.id)}
-          className={cn("aspect-square min-h-9 w-full rounded-full border-4 border-club-bg shadow-[0_0_0_1px_var(--club-soft)] [forced-color-adjust:none]", chosen)}
+          className={cn("relative aspect-square min-h-9 w-full rounded-full after:absolute after:-inset-[7px] after:content-[''] border-4 border-club-bg shadow-[0_0_0_1px_var(--club-soft)] [forced-color-adjust:none]", chosen)}
           style={{ background: option.value }}
         />
       ))}
