@@ -302,7 +302,7 @@
 }
 
 /* Written for the old blue band. */
-.club-web-hero [class*="text-white"] {
+.club-web-hero [class*="text-white"]:not(a, button, a *, button *) {
   color: inherit;
 }
 
