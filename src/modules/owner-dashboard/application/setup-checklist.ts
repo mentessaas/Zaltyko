@@ -80,7 +80,7 @@ export async function getOwnerSetupProgress(input: {
         select 1
         from zaltyko.attendance_records a
         join scoped_locations l on l.id = a.location_id
-        where a.organization_id = ${organizationId}::uuid
+        where a.organization_id = ${organizationId}::uuid and a.recorded_by_member_id is not null
       ) as has_attendance
   `);
 

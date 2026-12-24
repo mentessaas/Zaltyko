@@ -66,7 +66,7 @@ export const ANSWERS: Record<HelpFor, readonly Answer[]> = {
   familia: [
     {
       ask: "¿Cómo aviso de que hoy no va?",
-      say: "Desde aquí todavía no se puede. Díselo al club como siempre y aquí verás «Avisó» cuando lo apunten.",
+      say: "Si en Hoy ves el botón «Hoy no va», púlsalo: su entrenadora la encontrará ya marcada en la lista. Si no lo ves, díselo al club como siempre.",
     },
     {
       ask: "¿Cómo pago la cuota?",

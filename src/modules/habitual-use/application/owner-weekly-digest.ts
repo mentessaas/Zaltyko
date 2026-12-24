@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { getAppUrl } from "@/lib/env";
@@ -204,6 +205,7 @@ async function loadAttendanceWeeks(input: {
       where a.organization_id = ${input.organizationId}::uuid
         and s.starts_at >= ${weeks.previous.from}::date - interval '2 days'
         and s.starts_at < ${weeks.current.to}::date + interval '2 days'
+        and ${markedByClub("s")}
     )
     select
       period,

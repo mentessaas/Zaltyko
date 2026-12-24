@@ -20,6 +20,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { foreseeInvoices, monthsAround } from "@/modules/billing/application/monthly-invoice-service";
 import { transitionEnrollmentInTransaction } from "@/modules/enrollments/application/enrollment-service";
@@ -164,10 +165,7 @@ async function planClosing(
              ), '[]'::jsonb) as "notTaken"
       from (
         select session.status, session.starts_at, (session.starts_at at time zone location.timezone)::date as day,
-               exists (
-                 select 1 from zaltyko.attendance_records as record
-                 where record.organization_id = session.organization_id and record.session_id = session.id
-               ) as taken
+               ${markedByClub("session")} as taken
         from zaltyko.sessions as session
         join zaltyko.locations as location
           on location.organization_id = session.organization_id and location.id = session.location_id

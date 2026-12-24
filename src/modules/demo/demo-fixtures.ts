@@ -459,6 +459,8 @@ export function demoFamilyAthleteOverview(athlete: string, now = new Date()): Fa
     .filter((session) => session.cls.roster.includes(index) && sessionState(session, now) === "done")
     .map((session) => ({
       recordId: id(20_000 + session.cls.n * 100 + session.daysAgo),
+      sessionId: session.id,
+      byFamily: false,
       className: session.cls.name,
       locationName: LOCATION_NAME[session.cls.place],
       timezone: DEMO_TIMEZONE,

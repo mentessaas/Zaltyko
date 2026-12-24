@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import {
@@ -123,6 +124,7 @@ async function attendanceWeekRows(chartScope: OwnerChartScope): Promise<Attendan
     where attendance.organization_id = ${chartScope.organizationId}::uuid
       and attendance.location_id = any(${sqlUuidArray(chartScope.locationIds)})
       and session.starts_at >= (${from}::date - 2)::timestamp at time zone 'UTC'
+      and ${markedByClub("session")}
       and session.starts_at < (${to}::date + 3)::timestamp at time zone 'UTC'
       and (session.starts_at at time zone location.timezone)::date between ${from}::date and ${to}::date
     group by 1

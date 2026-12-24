@@ -14,7 +14,9 @@ import { ClubButton } from "../controls";
 import { joinNames, money, scheduleText } from "../gymnasts/facts";
 import { Cloth, groupVars, Leotard } from "../Leotard";
 import { Waiting } from "../Waiting";
+import { FamilyAbsence } from "./FamilyAbsence";
 import {
+  absenceDays,
   agoName,
   dayName,
   dayOf,
@@ -179,6 +181,8 @@ export function FamilyHome({ home, now }: { home: Home; now: Date }) {
           </div>
         </div>
       </header>
+
+      {home.canTell ? <FamilyAbsence athleteId={athlete.athleteId} name={first} days={absenceDays(overview, now)} /> : null}
 
       {missing.length ? (
         <p role="alert" className="mt-5 rounded-2xl bg-club-fill px-4 py-3 font-semibold">
