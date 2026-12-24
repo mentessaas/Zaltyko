@@ -73,7 +73,7 @@ Not code. None of these is done.
 
 | Id | What has to be true | Who |
 |---|---|---|
-| B1 | Impact assessment (EIPD) that covers the transfer of data about minors to the United States; Anthropic in the privacy policy, the processing contract with each club and `docs/privacy/regiones-de-datos.md`; its commercial terms, which include the processing agreement, accepted with Zaltyko's organization | Elvis and the lawyer |
+| B1 | Impact assessment (EIPD, draft in `docs/legal/borradores/evaluacion-impacto-ayudante.md`, not validated) that covers the transfer of data about minors to the United States; Anthropic in the privacy policy, the processing contract with each club and `docs/privacy/regiones-de-datos.md`; its commercial terms, which include the processing agreement, accepted with Zaltyko's organization | Elvis and the lawyer |
 | B2 | A rehearsed answer to a family that asks for erasure: Anthropic deletes within 30 days, up to 2 years if it flagged a text. The audit log has the request id to ask with | Elvis |
 | B3 | What withdrawing means is in the terms: what has left cannot be recalled | Lawyer |
 | B4 | The old AI routes answer 404 in production and no environment has their key. On 2026-12-24 production had none | After publishing |
@@ -93,6 +93,15 @@ Not code. None of these is done.
 | C7 (T) | Descriptions of tools change or carry text | L/H | Constants of the repository, with a snapshot test |
 | C8 (I) | A club's key leaks through an error, a log or the server's role | M/H | Two narrow functions on Vault; closed errors; fixed address; deleted when removed or when the club closes |
 | C9 (S, I) | Somebody inside sets their own key and reads the club's texts in their console | L/H | Only the owner, with her password; every owner is told |
+
+## Found while writing the impact assessment, not corrected yet
+
+Both have to be closed before real clubs use it (P11 and P12 of the draft).
+
+- A notice is sent with its dates and addresses, because an event has them. The screen, `docs/privacy/regiones-de-datos.md`
+  and the draft contract say that addresses and birth dates are taken out.
+- Health words leave at the beginning of a line of a list («Lesionada: Ana García»), kept so that a girl called Asma is not
+  lost, and in a notice once she ticks that it is for everybody.
 
 ## Accepted risks
 
