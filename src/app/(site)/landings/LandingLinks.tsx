@@ -1,5 +1,38 @@
 import Link from "next/link";
+import { KIT_PATH } from "@/lib/seo/club-kit";
 import { LANDINGS, type LandingSlug } from "./landing-copy";
+
+const CALCULATOR = { href: "/recursos/categorias-2027", label: "Calculadora de categorías 2027" };
+const TEMPLATES = { href: KIT_PATH, label: "Plantillas gratis" };
+const ALL = { href: "/blog", label: "Todas las guías" };
+
+/** The free guides that answer the same search as each landing. The RFEG ones only serve Spain. */
+const GUIDES: Record<LandingSlug, readonly { href: string; label: string }[]> = {
+  "gimnasia-artistica": [
+    { href: "/blog/niveles-base-rfeg-2027-artistica-femenina", label: "Niveles Base 2027, femenina" },
+    { href: "/blog/base-rfeg-2027-artistica-masculina", label: "Base 2027, masculina" },
+    CALCULATOR,
+    ALL,
+  ],
+  "gimnasia-ritmica": [
+    { href: "/blog/categorias-gimnasia-ritmica-2027", label: "Categorías de rítmica 2027" },
+    CALCULATOR,
+    TEMPLATES,
+    ALL,
+  ],
+  espana: [
+    { href: "/blog/calendario-rfeg-2027-licencias-inscripciones", label: "Calendario RFEG 2027" },
+    CALCULATOR,
+    TEMPLATES,
+    ALL,
+  ],
+  mexico: [TEMPLATES, ALL],
+  "pasar-de-excel": [
+    { href: "/blog/migrar-excel-software-academia-gimnasia", label: "Cómo limpiar tu Excel antes" },
+    TEMPLATES,
+    ALL,
+  ],
+};
 
 export function LandingLinks({
   current,
@@ -25,6 +58,18 @@ export function LandingLinks({
               </Link>
             )
           )}
+        </div>
+        <p className="floor-label mt-10 text-ramp-600">Guías y plantillas gratis</p>
+        <div className="mt-3 flex flex-wrap gap-x-8">
+          {GUIDES[current].map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              className="inline-flex min-h-11 items-center font-semibold text-mat-night underline underline-offset-4"
+            >
+              {label}
+            </Link>
+          ))}
         </div>
       </div>
     </nav>

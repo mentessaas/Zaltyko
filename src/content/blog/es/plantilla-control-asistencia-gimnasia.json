@@ -1,0 +1,56 @@
+{
+  "slug": "plantilla-control-asistencia-gimnasia",
+  "title": "Plantilla de control de asistencia para gimnasia (Excel)",
+  "description": "Excel gratis para pasar lista por grupos: marcas solo a quien falta, cuenta las faltas y señala a quien lleva varias clases seguidas sin venir.",
+  "datePublished": "2026-12-24",
+  "dateModified": "2026-12-24",
+  "author": "Equipo Zaltyko",
+  "excerpt": "Una hoja por grupo que cuenta sola las faltas y te avisa de quién se está yendo.",
+  "category": "El día a día del club",
+  "keywords": [
+    "plantilla control asistencia gimnasia",
+    "excel asistencia club deportivo",
+    "pasar lista gimnasia plantilla"
+  ],
+  "relatedPosts": [
+    "organizar-cobros-mensuales-academia-gimnasia",
+    "organizar-grupos-entrenadoras-club-gimnasia",
+    "migrar-excel-software-academia-gimnasia"
+  ],
+  "sources": [
+    {
+      "title": "BOE: Reglamento general de protección de datos (artículos 7, 9 y 13)",
+      "url": "https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807"
+    }
+  ],
+  "downloads": [
+    "control-asistencia.xlsx"
+  ],
+  "content": [
+    "Pasar lista sirve para tres cosas: saber quién está en el gimnasio ahora mismo, poder contestar a una familia y ver a tiempo quién está dejando de venir. La tercera te da tiempo a hablar con la familia antes de que se vaya.",
+    "La plantilla se descarga arriba, se abre con Excel o Google Sheets y no pide registro.",
+    "## Cómo se usa",
+    "1. Haz una copia por grupo y ponle su nombre.",
+    "2. Escribe las gimnastas una vez y las fechas de entrenamiento del mes.",
+    "3. En cada clase marca **solo a quien no ha venido**. La celda vacía de una fecha pasada cuenta como que vino.",
+    "4. Mira la columna de seguidas: se pone en rojo cuando alguien lleva tres clases sin venir.",
+    "| Marca | Significa |",
+    "| (vacío) | Ha venido |",
+    "| F | No ha venido y nadie ha dicho nada |",
+    "| A | No ha venido y han avisado |",
+    "| T | Ha llegado tarde |",
+    "Separar «falta» de «avisó» cambia lo que haces después: a quien avisa no hay que llamarla.",
+    "## No escribas por qué ha faltado",
+    "«Fiebre», «lesión de tobillo» o «ansiedad» son datos de salud, y la ley los protege más que los demás. En una hoja que ve todo el equipo no pintan nada. Pon una A. Si una lesión cambia el entrenamiento, díselo a su entrenadora en persona.",
+    "## Qué hacer con lo que ves",
+    "- **Tres clases seguidas sin venir:** un mensaje corto a la familia ese mismo día. «Hola, hemos echado de menos a Alma estas clases. ¿Va todo bien?»",
+    "- **Muchas faltas el mismo día de la semana:** quizá el horario le cae mal. Ofrece otro grupo antes de que lo deje.",
+    "- **Medio grupo falta los viernes:** el problema es la clase, no las gimnastas.",
+    "- **Final de mes:** compara con el anterior. Diez minutos.",
+    "## Una rutina que aguanta",
+    "La lista se pasa **al empezar**, no al terminar. En cuanto se deja para luego, alguien la rellena de memoria. Decide quién la pasa cuando falta la entrenadora titular y ponlo por escrito.",
+    "## Cuándo se queda corta",
+    "Con uno o dos grupos, una hoja va bien. Empieza a fallar cuando varias personas tocan el archivo a la vez, cuando alguien trabaja sobre una copia vieja o cuando quieres pasar lista con el móvil en la pista.",
+    "En Zaltyko la lista se pasa desde el móvil, las sesiones salen solas del horario y cada entrenadora ve las de sus sedes. Es gratis hasta 30 gimnastas y dos personas en el equipo."
+  ]
+}

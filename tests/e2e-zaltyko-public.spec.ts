@@ -123,10 +123,14 @@ test.describe("Zaltyko public site smoke", () => {
     expect(sitemapText).toContain("/pricing");
     expect(sitemapText).toContain("/faq");
     expect(sitemapText).toContain("/help/crear-cuenta");
-    // El sitemap no debe anunciar superficies retiradas: el blog y las
-    // disciplinas fuera de foco responden 410, y los clústeres de artística
-    // y rítmica redirigen permanente a /features.
-    expect(sitemapText).not.toContain("/blog");
+    // Guías y plantillas para clubes, abiertas el 24-12-2026.
+    expect(sitemapText).toContain("/blog/niveles-base-rfeg-2027-artistica-femenina");
+    expect(sitemapText).toContain("/recursos/categorias-2027");
+    expect(sitemapText).toContain("/recursos/kit-academias");
+    // El sitemap no debe anunciar superficies retiradas: los artículos
+    // retirados y las disciplinas fuera de foco responden 410, y los clústeres
+    // de artística y rítmica redirigen permanente a /features.
+    expect(sitemapText).not.toContain("/blog/cuanto-cuesta-gestionar-academia-gimnasia");
     expect(sitemapText).not.toContain("/es/trampolin/espana");
     expect(sitemapText).not.toContain("/en/acrobatic-gymnastics/spain");
     expect(sitemapText).not.toContain("/es/gimnasia-artistica/espana");
@@ -140,15 +144,19 @@ test.describe("Zaltyko public site smoke", () => {
   test("priority public pages expose a description and self-canonical URL", async ({
     page,
   }) => {
-    // Solo páginas vivas del sitemap: /blog se retiró con 410 y los clústeres
-    // por disciplina redirigen a /features, así que aquí solo entran páginas
-    // 200 con descripción y canonical propios.
+    // Solo páginas vivas del sitemap: los clústeres por disciplina redirigen a
+    // /features, así que aquí solo entran páginas 200 con descripción y
+    // canonical propios.
     const paths = [
       "/",
       "/features",
       "/pricing",
       "/faq",
       "/ayuda",
+      "/blog",
+      "/blog/niveles-base-rfeg-2027-artistica-femenina",
+      "/recursos/categorias-2027",
+      "/recursos/kit-academias",
     ];
 
     for (const path of paths) {
@@ -304,12 +312,12 @@ test.describe("Zaltyko public site smoke", () => {
     request,
   }) => {
     // Contrato de retirada del lanzamiento (src/lib/launch/essential-routes.ts):
-    // el blog y las disciplinas fuera de foco (trampolín, acrobática) no tienen
-    // página equivalente y responden 410 Gone; los clústeres que /features sí
+    // los artículos retirados y las disciplinas fuera de foco (trampolín,
+    // acrobática) no tienen página equivalente y responden 410 Gone; los clústeres que /features sí
     // cubre (artística, rítmica) redirigen permanente a esa página.
     const goneRoutes = [
-      "/blog",
-      "/blog/migrar-excel-software-academia-gimnasia",
+      "/blog/cuanto-cuesta-gestionar-academia-gimnasia",
+      "/blog/errores-comunes-elegir-software-academia",
       "/es/trampolin/espana",
       "/en/acrobatic-gymnastics/spain",
     ];

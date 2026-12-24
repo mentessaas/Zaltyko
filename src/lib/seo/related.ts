@@ -27,22 +27,6 @@ export async function loadComparisonsSafe(
 }
 
 /**
- * Resuelve enlaces cruzados para un blog post: lee relatedPosts +
- * relatedComparativas, descarta slugs que no resuelven, y devuelve los
- * objetos cargados listos para renderizar.
- */
-export async function loadBlogCrossLinks(post: BlogPost): Promise<{
-  posts: BlogPost[];
-  comparisons: ComparisonContent[];
-}> {
-  const [posts, comparisons] = await Promise.all([
-    loadBlogPostsSafe(post.relatedPosts ?? []),
-    loadComparisonsSafe(post.relatedComparativas ?? []),
-  ]);
-  return { posts, comparisons };
-}
-
-/**
  * Resuelve enlaces cruzados para una comparativa: lee relatedPosts +
  * relatedComparativas, descarta slugs que no resuelven.
  */

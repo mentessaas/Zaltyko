@@ -20,8 +20,9 @@ describe("non-indexable public pages", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
   });
 
-  it("/recursos/kit-academias is noindex but keeps its links followable", () => {
-    expect(kitMetadata.robots).toEqual({ index: false, follow: true });
+  // Open to search since 24-12-2026 (approved usage plan, phase 4).
+  it("/recursos/kit-academias is indexable, with its own canonical", () => {
+    expect(kitMetadata.robots).toBeUndefined();
     expect(kitMetadata.alternates).toEqual({ canonical: "https://zaltyko.com/recursos/kit-academias" });
   });
 });
