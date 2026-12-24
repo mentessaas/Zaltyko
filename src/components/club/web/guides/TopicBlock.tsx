@@ -18,7 +18,7 @@ export function GuideTile({ card, look }: { card: GuideCard; look: LeotardLook }
     <li className="min-w-0">
       <Link
         href={card.href}
-        className="group flex h-full flex-col rounded-[20px] bg-white p-2.5 text-[#161a3a] transition-transform duration-150 hover:-translate-y-1 active:scale-[0.98] motion-reduce:transform-none"
+        className="group flex h-full flex-col rounded-[20px] bg-club-paper p-2.5 text-club-paper-ink transition-transform duration-150 hover:-translate-y-1 active:scale-[0.98] motion-reduce:transform-none"
       >
         <GuideArt id={card.art} look={look} />
         <span className="block px-2 pb-2 pt-3.5">

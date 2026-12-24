@@ -90,7 +90,7 @@ const Month = () => (
 );
 
 const Photo = ({ look }: { look: LeotardLook }) => (
-  <div className="relative mx-auto grid h-full w-[132px] place-items-center rounded-xl bg-white p-2 pb-5 shadow-[0_6px_18px_-8px_#161a3a66]">
+  <div className="relative mx-auto grid h-full w-[132px] place-items-center rounded-xl bg-club-paper p-2 pb-5 shadow-[0_6px_18px_-8px_#161a3a66]">
     <span className="grid h-full w-full place-items-center rounded-md bg-[color-mix(in_srgb,var(--group-light),#ffffff_30%)]">
       <Leotard look={look} className="w-9" />
     </span>
@@ -169,7 +169,7 @@ const GROUPS = [webLook("frambuesa", "v"), webLook("cielo", "band"), webLook("vi
 const Groups = () => (
   <div className="flex h-full items-center justify-center gap-2.5">
     {GROUPS.map((look) => (
-      <span key={look.color.id} className="grid h-[84px] w-[62px] place-items-center rounded-2xl bg-white">
+      <span key={look.color.id} className="grid h-[84px] w-[62px] place-items-center rounded-2xl bg-club-paper">
         <Leotard look={look} className="w-11" />
       </span>
     ))}
@@ -186,7 +186,7 @@ const FromExcel = ({ look }: { look: LeotardLook }) => (
     <svg viewBox="0 0 24 24" className="h-7 w-7">
       <path d="M3 12h17M13 5l7 7-7 7" fill="none" stroke={ink} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
-    <span className="grid h-[84px] w-[68px] place-items-center rounded-2xl bg-white">
+    <span className="grid h-[84px] w-[68px] place-items-center rounded-2xl bg-club-paper">
       <Leotard look={look} className="w-12" />
     </span>
   </div>
@@ -194,10 +194,10 @@ const FromExcel = ({ look }: { look: LeotardLook }) => (
 
 const Year = ({ look }: { look: LeotardLook }) => (
   <div className="flex h-full items-center justify-center gap-3">
-    <span className="grid h-[84px] place-items-center rounded-2xl bg-white px-5 font-club-display text-[44px] font-bold leading-none text-[#161a3a]">
+    <span className="grid h-[84px] place-items-center rounded-2xl bg-club-paper px-5 font-club-display text-[44px] font-bold leading-none text-club-paper-ink">
       2017
     </span>
-    <span className="grid h-[84px] w-[68px] place-items-center rounded-2xl bg-white">
+    <span className="grid h-[84px] w-[68px] place-items-center rounded-2xl bg-club-paper">
       <Leotard look={look} className="w-12" />
     </span>
   </div>

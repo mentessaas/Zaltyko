@@ -33,7 +33,7 @@ export function ContactScreen({ reason, plan, entry }: { reason?: string; plan?:
             <h2 className="text-[28px] font-bold !leading-tight">¿Prefieres tu propio correo?</h2>
             <a
               href="mailto:hola@zaltyko.com"
-              className="mt-5 inline-flex min-h-14 items-center rounded-[14px] bg-white px-5 text-lg font-bold text-[#161a3a]"
+              className="mt-5 inline-flex min-h-14 items-center rounded-[14px] bg-club-paper px-5 text-lg font-bold text-club-paper-ink"
             >
               hola@zaltyko.com
             </a>

@@ -57,7 +57,7 @@ export function KitScreen({ title, children }: { title: string; children?: React
                       data-directory-action="kit"
                       download
                       aria-label={`Descargar en ${format}: ${label}`}
-                      className="inline-flex min-h-[52px] items-center gap-2 rounded-[14px] bg-white px-5 text-lg font-bold text-[#161a3a] transition-transform duration-100 active:scale-[0.96]"
+                      className="inline-flex min-h-[52px] items-center gap-2 rounded-[14px] bg-club-paper px-5 text-lg font-bold text-club-paper-ink transition-transform duration-100 active:scale-[0.96]"
                     >
                       <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-none stroke-current" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
                         <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />

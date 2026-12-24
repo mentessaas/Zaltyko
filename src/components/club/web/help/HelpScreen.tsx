@@ -58,7 +58,7 @@ export function HelpScreen({
                     <h3 className="text-[30px] font-bold !leading-none">{category.title}</h3>
                     <p className="mt-2 text-lg leading-snug">{category.description}</p>
                   </div>
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-[#161a3a]">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-club-paper text-club-paper-ink">
                     <ClubIcon name={icon} className="h-7 w-7" />
                   </span>
                 </div>
@@ -67,7 +67,7 @@ export function HelpScreen({
                     <li key={article.slug}>
                       <Link
                         href={`/help/${article.slug}`}
-                        className="flex min-h-[58px] items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-lg font-semibold leading-snug text-[#161a3a] transition-transform duration-100 active:scale-[0.98]"
+                        className="flex min-h-[58px] items-center justify-between gap-3 rounded-2xl bg-club-paper px-4 py-3 text-lg font-semibold leading-snug text-club-paper-ink transition-transform duration-100 active:scale-[0.98]"
                       >
                         {article.title}
                         <ClubIcon name="siguiente" className="-rotate-90" />

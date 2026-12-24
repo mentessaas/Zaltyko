@@ -26,13 +26,13 @@ export function DownloadCard({ file, label, format, about }: KitFile) {
       href={`${KIT_PATH}/${file}`}
       data-directory-action="kit"
       download
-      className="group flex min-h-14 items-center gap-3 rounded-2xl bg-white p-3.5 text-[#161a3a] transition-transform duration-150 active:scale-[0.98] motion-reduce:transform-none"
+      className="group flex min-h-14 items-center gap-3 rounded-2xl bg-club-paper p-3.5 text-club-paper-ink transition-transform duration-150 active:scale-[0.98] motion-reduce:transform-none"
     >
       <span
         aria-hidden="true"
         className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--group-light),#ffffff_40%)]"
       >
-        <svg viewBox="0 0 24 24" className="h-6 w-6 fill-none stroke-[#161a3a]" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 24 24" className="h-6 w-6 fill-none stroke-club-paper-ink" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
         </svg>
       </span>
@@ -105,7 +105,7 @@ export function GuideScreen({
         clip={CLIPS[post.slug]}
         beside={
           WITHOUT_HER.includes(post.slug) ? (
-            <GuideArt id={post.slug} look={look} className="h-[190px] w-full max-w-[420px] rounded-[26px] bg-white p-6 lg:h-[250px] lg:justify-self-center" />
+            <GuideArt id={post.slug} look={look} className="h-[190px] w-full max-w-[420px] rounded-[26px] bg-club-paper p-6 lg:h-[250px] lg:justify-self-center" />
           ) : undefined
         }
       />

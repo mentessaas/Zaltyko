@@ -232,6 +232,17 @@
   --dress-cut: color-mix(in srgb, var(--group), #0b0d20 48%);
 }
 
+/* The menu lies on the cloth too, until it comes back on its own white. */
+.dark .club-web:has(> .club-dressed) > header:not(.fixed) {
+  color: #f3f3fb;
+  --club-focus: #f3f3fb;
+}
+
+.dark .club-web:has(> .club-dressed) > header:not(.fixed) a[href^="/auth/register"] {
+  background: #ffffff;
+  color: #161a3a;
+}
+
 /* It fills the screen and stays there while the page goes by, up to where the page ends. */
 .club-dressed-cloth {
   position: absolute;

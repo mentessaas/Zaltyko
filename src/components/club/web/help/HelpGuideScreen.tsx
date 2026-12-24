@@ -46,7 +46,7 @@ export function HelpGuideScreen({
               {article.steps.map((step, index) => (
                 <li
                   key={step}
-                  className="flex min-h-[132px] flex-col gap-3 rounded-[20px] bg-white p-5 text-[#161a3a] lg:min-h-[168px] lg:p-6"
+                  className="flex min-h-[132px] flex-col gap-3 rounded-[20px] bg-club-paper p-5 text-club-paper-ink lg:min-h-[168px] lg:p-6"
                 >
                   <span className="font-club-display text-[44px] font-bold leading-none text-[var(--group)]">
                     <span className="sr-only">Paso </span>

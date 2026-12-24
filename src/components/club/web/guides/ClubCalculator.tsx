@@ -56,7 +56,7 @@ function Apparatus({ name }: { name: string }) {
   ) : null;
 }
 
-const tile = "rounded-[18px] bg-white p-4 text-[#161a3a]";
+const tile = "rounded-[18px] bg-club-paper p-4 text-club-paper-ink";
 const small = "mt-1 block text-[15px] leading-snug text-[#5a5f80]";
 
 function Category({ name, apparatus, byList, note }: AgeCategory) {
@@ -81,7 +81,7 @@ export function ClubCalculator() {
   const look = LOOKS[discipline];
   const step = (by: number) => setYear((now) => Math.min(Math.max(now + by, OLDEST), YOUNGEST));
   const round =
-    "grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-[#161a3a] transition-transform duration-100 active:scale-90 aria-disabled:opacity-40";
+    "grid h-14 w-14 shrink-0 place-items-center rounded-full bg-club-paper text-club-paper-ink transition-transform duration-100 active:scale-90 aria-disabled:opacity-40";
 
   return (
     <div>
@@ -97,11 +97,11 @@ export function ClubCalculator() {
               style={groupVars(LOOKS[id])}
               className={cn(
                 "relative isolate flex min-h-[76px] items-center gap-3 overflow-clip rounded-[20px] p-3 text-left text-lg font-bold leading-tight transition-transform duration-100 active:scale-[0.97]",
-                chosen ? "bg-group text-white" : "bg-white text-[#161a3a]"
+                chosen ? "bg-group text-white" : "bg-club-paper text-club-paper-ink"
               )}
             >
               {chosen ? <Cloth look={LOOKS[id]} /> : null}
-              <span className={cn("relative rounded-xl px-1.5 py-1", chosen && "bg-white")}>
+              <span className={cn("relative rounded-xl px-1.5 py-1", chosen && "bg-club-paper")}>
                 <Leotard look={LOOKS[id]} className="w-9" />
               </span>
               <span className="relative">{label}</span>
