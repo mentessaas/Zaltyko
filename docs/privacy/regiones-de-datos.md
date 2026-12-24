@@ -33,7 +33,26 @@ Un proyecto de PostHog vive en una sola región. Una clave de un proyecto de EE.
 
 ## 2. Proveedores de IA
 
-### Hallazgos
+> **Actualizado el 24-12-2026.** El hallazgo de noviembre («no hay ningún proveedor de IA en el código») era incompleto: sí
+> estaba MiniMax (`src/lib/ai`, `src/app/api/ai`), sin clave en producción. Ese código se ha retirado. Ahora existe el
+> ayudante incluido (ADR-0035), **apagado en todos los entornos**:
+>
+> - **Proveedor: Anthropic, en EE. UU.** Lo eligió Elvis el 24-12-2026 frente a Claude en Amazon Bedrock (Estocolmo). Es la
+>   **excepción documentada** a la regla de esta página, que pide un proveedor en la UE: la API propia de Anthropic no tiene
+>   región europea ([documentación](https://platform.claude.com/docs/en/manage-claude/data-residency)).
+> - **Dónde y cuánto:** cada petición se fija en EE. UU. (`inference_geo: "us"`). Borra los textos en un máximo de 30 días, o
+>   hasta 2 años si sus sistemas marcan alguno como abuso
+>   ([plazos](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)). No entrena con ellos.
+> - **Con qué base sale de la UE:** para un cliente en España contrata Anthropic Ireland, Limited; su
+>   [acuerdo de tratamiento](https://www.anthropic.com/legal/data-processing-addendum) va incluido en las
+>   [condiciones comerciales](https://www.anthropic.com/legal/commercial-terms) y aplica las cláusulas contractuales tipo de la
+>   UE (módulos dos y tres). Leído el 24-12-2026; **falta que lo valide el abogado**.
+> - **Salida prevista:** Bedrock en Estocolmo sigue en el código, con otra variable, por si el abogado o un club dicen que no.
+> - **Qué sale:** lo que se escribe en esa pantalla, sin teléfonos, correos, direcciones, documentos ni fechas completas. Los
+>   nombres de una lista pegada sí salen. Ningún dato guardado sale.
+> - **Antes de encenderlo con clubs reales:** la lista B1 a B6 de `docs/security/ai-assistant-threat-model.md`.
+
+### Hallazgos de noviembre
 
 - **No hay ningún proveedor de IA en el código.** `git grep` no encuentra SDK, endpoint, clave ni dependencia de OpenAI, Anthropic, Google Gemini/Vertex, Azure OpenAI, AWS Bedrock, Mistral, Groq, OpenRouter ni del paquete `ai` / `@ai-sdk` en `src/`, `middleware.ts`, `supabase/functions`, `package.json` ni `.env.example`. Las coincidencias de «cohere» son la palabra «coherente».
 - `llms-full.txt` (`src/app/llms-full.txt/route.ts`) dice que «IA» no forma parte de esta versión, y el código lo confirma.

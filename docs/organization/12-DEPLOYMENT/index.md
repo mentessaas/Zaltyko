@@ -48,8 +48,8 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 # Email (Brevo)
 BREVO_API_KEY=...
 
-# AI (MiniMax)
-MINIMAX_API_KEY=...
+# AI: the included assistant, off by default (docs/producto/ayudante.md)
+ZALTYKO_ASSISTANT_ENABLED=false
 
 # Vercel KV
 KV_REST_API_URL=https://xxx.kv.vercel-storage.com

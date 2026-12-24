@@ -19,7 +19,7 @@ SaaS platform for managing sports academies (gymnastics, dance, parkour). Multi-
 | **shadcn/ui** | UI component library |
 | **Zod** | Input validation |
 | **PostHog** | Analytics |
-| **MiniMax (AI)** | AI features (attendance, billing, communication) |
+| **Claude (Anthropic, United States)** | The included assistant, off (ADR-0035) |
 | **Brevo** | Transactional emails |
 | **Twilio WhatsApp** | WhatsApp notifications |
 | **Vercel KV** | Rate limiting (Redis) |
@@ -47,7 +47,6 @@ src/
 ├── lib/                  # Utilities & services (~120 files)
 │   ├── authz/           # Authorization (withTenant, permissions)
 │   ├── stripe/          # Stripe integration
-│   ├── ai/              # AI services (MiniMax)
 │   ├── notifications/   # Email, push, WhatsApp
 │   ├── reports/         # Report generators
 │   └── dashboard/       # Dashboard metrics

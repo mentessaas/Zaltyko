@@ -16,6 +16,15 @@ source:
 - **Entrar y crear cuenta en el móvil:** la tela rodea el formulario; antes solo se veía en ordenador.
 - Solo aspecto: ni textos legales, ni permisos, ni datos. **Sin SQL ni variables.**
 
+## 2026-12-24 — El ayudante incluido, y fuera la IA antigua (apagado)
+
+- Puerta 1 del plan de IA del 23-12: pregunta por el club, redacta avisos, ordena listas y pasa a limpio la nota de una gimnasta. Pantalla nueva `/owner/ayudante`. **Propone y no guarda, envía ni cobra nada.**
+- Detrás de `ZALTYKO_ASSISTANT_ENABLED`, de la clave del proveedor y de la candidata `20261224160000_assistant_candidate.sql`, aplicada solo en staging el 24-12 con el sí de Elvis. **En producción, nada.** La foto tiene su propio interruptor. No se ha creado ni usado ninguna clave de API.
+- La academia la decide la sesión, nunca la IA. Ningún dato guardado sale: solo lo que se escribe allí, sin teléfonos, correos, direcciones, documentos ni fechas de nacimiento. La entrenadora no ve cuotas y las familias no entran.
+- Proveedor: Anthropic, en EE. UU. (lo elige Elvis el 24-12, frente a Amazon en Estocolmo). **Falta** la EIPD con esa transferencia y los textos legales antes de encenderlo con clubs reales.
+- Retirados `src/app/api/ai`, `src/lib/ai` y la burbuja de chat del `/dashboard` antiguo (MiniMax). Producción no tenía su clave: la burbuja solo respondía frases fijas.
+- Decisiones en la ADR-0035 (también el diseño de las puertas 2 y 3, sin construir), riesgos en `docs/security/ai-assistant-threat-model.md`, uso en `docs/producto/ayudante.md`.
+
 ## 2026-12-24 — Quitar el acceso a alguien del equipo, y devolverlo
 
 - Hasta hoy nadie podía: una entrenadora que se iba seguía entrando. En Club, «Quitar acceso» junto a cada persona y «Devolver acceso» debajo del equipo. **Sin SQL.**
@@ -611,7 +620,6 @@ Vault: actualizado este `Changelog interno.md`; no cambian `Decisiones.md` (la d
 
 **Pruebas.** `tests/skill-levels-*` (dominio y cálculos, contrato del candidato, rutas, interfaz y PostgreSQL desechable) y los contratos de derechos de datos y de la matriz del entrenador.
 
-
 ## 2026-11-14 — /owner/calendar: calendario de clases por día, semana y mes
 
 **Contexto.** Elvis pidió ver en un calendario las clases que tocan. Hasta hoy solo había clases recurrentes (`/owner/classes`), «Hoy» y la asistencia.
@@ -748,8 +756,6 @@ No se ejecutó nada en local.
 **Pruebas.** Tests nuevos del hook y del lockfile real en `tests/pnpm-security-hook.test.ts`. Resultado en la CI de cada PR; nada ejecutado en local.
 
 **Sin resolver (seguimiento).** `glob` 13 y `minimatch` 10 (solo se corrigen en 14 y 11, saltos mayores; los usan herramientas de build, lint y Expo CLI, no el runtime), `deepmerge` 4.3.1 (sin parche publicado) y `zod` 3 en la app móvil (solo se corrige en 4). Detalle en la descripción de las PR y en `auditorias/2026-11-11/dependencias-p0-2-anexo.md` (fuera del repo).
-
-
 
 ## 2026-11-11 — Importar gimnastas desde Excel o CSV con vista previa (O4)
 
@@ -915,7 +921,6 @@ No se ejecutó nada en local.
 
 **Siguiente paso.** Llevar el commit a la PR 234 a través de la sesión que escribe en ella, y obtener la CI remota y la revisión de Elvis. Tras publicar en entregas, comprobar por HTTP el 410 de `/api/checkout` y `/api/docs` y el 404 de `/integraciones`. Pendientes fuera de alcance: `tests/audit/public-claims.spec.ts`, que ya estaba obsoleto y no corre en CI; `/api/rate-limit-test` y `api/dev/session` (plan #23). Sin SQL, Live, producción, ensayo ni proveedores.
 
-
 ## 2026-10-27 — APT mirror-file en runners de navegadores
 
 CI40417855338: Chromium/Firefox y5146 unitarias PASS(3skip); WebKit cancelado al límite30min durante instalación, sin ejecutar E2E. Logs muestran mirror+file:/etc/apt/apt-mirrors.txt y descargas Azure; el helper previo no contemplaba esa indirection y no imprimió cambio. Se añade reescritura acotada del archivo de mirrors y descubrimiento de fuentes .list/.sources, sin modificar firmas/suites/componentes/repositorios ajenos. Regresión de mirror-file con metadata, comentarios, lookalikes e idempotencia pendiente de CI remota; no pruebas/build locales. Sin despliegues, producción ni ensayo. Monitor9a0 cerrado por fallo terminal; nuevo candidato requerirá todos los gates y revisión externa.
@@ -1066,7 +1071,6 @@ Revisión estática encontró que `/auth/register` sin role=owner seguía ofreci
   current-mvp-candidate-readiness.md,production-domain-gap-proposal.md,
   desired-canonical-domain-inventory.json y delivery-474369ea-scope-operation.json.
   Inventario basado en snapshot aprobado, sin fingir historia ni datos de clientes.
-
 
 ## 2026-10-25 — Intake y regularización pasan PostgreSQL; origen sintético pendiente
 
@@ -3266,8 +3270,6 @@ No cambian `Decisiones.md`, `Pricing.md`, `Mensajes aprobados.md`,
 `Backlog priorizado.md` — los hallazgos W5 y R6 se trackean como
 tareas de seguimiento, no como decisión de producto.
 
-
-
 ## 2026-09-08 — Post-merge de PR2: cron `vercel.json` automatizado + re-auditoría geo-technical
 
 **vercel.json cron automatizado (`1fe295d6`)**. La entrada
@@ -4813,8 +4815,6 @@ Vault: actualizados este `Changelog interno.md` y `Backlog priorizado.md`
 No cambian `Decisiones.md`, `Pricing.md` ni `Mensajes aprobados.md`
 porque no hubo decisión de negocio, pricing o copy comercial.
 
-
-
 ## 2026-09-04 — ZAL-1091: disposición `blocked` persistida y verificada
 
 - Tras recuperar el acceso al control-plane, se persistió `ZAL-1091 → blocked`
@@ -4856,7 +4856,6 @@ Vault: actualizado este `Changelog interno.md`; `Decisiones.md` y
 
 Vault: actualizados `Changelog interno.md`, `Decisiones.md` y `Backlog priorizado.md`.
 
-
 ## 2026-09-04 — ZAL-984: QA peer verification de ZAL-336 con veredicto adverso
 
 - La suite Playwright dedicada se ejecutó contra Next local y PostgreSQL sintético local con `E2E_MOCK_AUTH=1`. El primer escenario no pudo observar la captura UTM en `sessionStorage`; los otros tres no se ejecutaron por el modo serial.
@@ -4866,7 +4865,6 @@ Vault: actualizados `Changelog interno.md`, `Decisiones.md` y `Backlog priorizad
 - Veredicto: **FAIL local / follow-up requerido**, no bloqueado por falta de evidencia. Owner: Engineering Lead. Acción exacta: resolver CSP–Next dev en el harness/política local y conectar el seam mock de forma segura en cliente/servidor/middleware, luego repetir los cuatro escenarios y los negativos. No se tocó producción, Auth remoto, dominios, secretos, datos reales, Stripe live, pricing ni publicaciones.
 
 Vault: actualizado `Backlog priorizado.md` y este `Changelog interno.md`; no cambian `Decisiones.md`, `Pricing.md` ni `Mensajes aprobados.md` porque no hubo decisión de negocio, pricing o publicación.
-
 
 ## 2026-09-04 — ZAL-1110: SEO fail-closed de academias terminales
 
@@ -4902,7 +4900,6 @@ Vault: actualizado `Backlog priorizado.md` y este `Changelog interno.md`; no cam
 
 Vault: actualizada esta entrada; no cambian pricing, mensajes aprobados ni
 decisiones de negocio.
-
 
 ## 2026-09-04 — Engineering Lead: ZAL-800 elimina la regresión de apiKey en la UI de WhatsApp
 
@@ -4996,7 +4993,6 @@ a2e9c409 merge: integrar origin/main para ancestro comun del PR
 
 Vault: actualizada la nota operativa de changelog; no cambian las notas de
 decisiones, pricing, mensajes aprobados ni backlog priorizado.
-
 
 ## 2026-09-04 — ZAL-575 Tier A: contraste WCAG AA corregido (Mobile Developer)
 
@@ -5482,7 +5478,6 @@ Mapa completo de la lógica de negocio implementada contrastada con Pricing v3.0
 
 Vault: actualizada esta entrada de `Changelog interno.md`.
 
-
 # 2026-08-25 — Ox Alpha: fixes de la caza de bugs (26 de 35 hallazgos, Oleadas 1-4)
 
 Aplicados los fixes del informe `informe ox alpha/caza-bugs.html`. Commiteados por oleadas en `zal770-recovered`. Resumen: 3/3 críticos (cross-tenant con test de regresión, inyección HTML en emails, cron daily-alerts), 7/9 altos (status published en eventos, IDOR empleo/marketplace, reembolsos parciales en ledger refunds, advisory lock anti-doble-pago, migración de índices únicos APLICADA a producción vía `db:migrate:reviewed --only` con 0 duplicados previos verificados, open redirect backslash, ventanas de recordatorios con catch-up), 8/11 medios (guards terminales de cargos, dedupe email respaldado por índice único + TTL pending, lowercase unsubscribe PENDIENTE en WIP ajeno, clamps paginación, rate limit GETs públicos, class-reminders honesto, Vitest sin mobile/node_modules, customPermissions), 8/12 bajos (timingSafe, exp JWT, allowlist trampoline/parkour, fraud_hold en clusters, enum ISO moneda, TOCTOU límites con lock, trigger asistencia corregido, uniqueIndex recibos).
@@ -5491,7 +5486,6 @@ Pendientes documentados (9): reestructuras transaccionales de pagos (13/15/20 �
 **Migración aplicada a producción:** `20260825120000_charges_receipts_uniqueness.sql` (anti-doble-cargo + recibos únicos; 0 duplicados previos verificados).
 
 Vault: actualizada esta entrada de `Changelog interno.md`.
-
 
 # 2026-08-25 — P&S revisión periódica de bloqueadores (ZAL-920/946/928 + hardening) — sin acción externa
 
@@ -6406,7 +6400,6 @@ Evidencia exclusivamente local/worktree; no equivale a producción, proveedor ex
 
 Vault: actualizado este Changelog. No se tocaron producción, secretos, datos reales, Stripe live, migraciones remotas, pricing ni publicaciones.
 
-
 ## 2026-08-16 — ZAL-118: seed local de `codeRepoPaths` revalidado; smoke HTTP bloqueado por runtime anterior
 
 - Se revalidó la configuración operativa en la base PostgreSQL embebida local de Paperclip y se ejecutó un `UPDATE` transaccional/idempotente únicamente para los dos proyectos de código:
@@ -6472,7 +6465,6 @@ Vault: actualizado este Changelog. No cambian Decisiones ni Backlog: el cambio e
 - Evidencia local/worktree y Paperclip; el test focal de este heartbeat no pudo arrancar por `Unknown system error -11`. El comentario de cierre conserva la evidencia literal de QA previa y la separación de riesgos.
 
 Vault: actualizado este Changelog. `Decisiones.md` y `Backlog priorizado.md` no cambian: es una disposición administrativa del board y no una nueva decisión de producto, pricing o producción.
-
 
 ## 2026-08-16 — Content: ZAL-605 QA independiente de ZAL-604 (FAIL de verificación ejecutable)
 
@@ -12840,7 +12832,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - **Estado:** proveedor Brevo validado; entrega de recuperación a una cuenta existente y finalización del restablecimiento siguen pendientes. No se abrió el correo ni se usó ningún enlace.
 - Evidencia detallada: [`auditoria-2026-10-05/auth-email-delivery.md`](../../auditoria-2026-10-05/auth-email-delivery.md) y [`docs/auth/google-and-password-recovery.md`](../../docs/auth/google-and-password-recovery.md).
 
-
 ## 2026-10-05 — Validación focal de acceso, onboarding y Stripe Test
 
 - Producción sigue en READY en dpl_EtTisvbmfBSiUyuiWsyvZMXG85nD, commit 12814441. El alias /login redirige al acceso canónico; el enlace de recuperación es visible y la ruta responde HTTP 200.
@@ -12852,13 +12843,11 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Lectura de ledgers, no escritura: producción 54 filas aplicacionales/53 nativas; staging 45/70. Se conserva el bloqueo a cualquier repair o migración hasta conciliar hashes y efectos. Los advisories de Supabase muestran la advertencia HIBP y avisos de rendimiento ya documentados; no se hicieron cambios de policy ni índices.
 - **Sin cambios de código, cuentas Auth, cobros ni flags en producción.** Sí se corrigió la clasificación de trial de una academia con evidencia; no se enviaron correos.
 
-
 ## Confirmación CI y cuentas sintéticas — 2026-10-05
 
 - CI de main, ejecución 37251614461 sobre 12814441, terminó SUCCESS en los 12 jobs: lint/typecheck, seguridad/SBOM, móvil, RLS, unitarias, build, readiness de credenciales E2E, integridad de migraciones, E2E autenticado, Lighthouse, smoke y E2E público.
 - Staging contiene siete cuentas sintéticas con login habilitado: un admin, un atleta, un coach, dos owners, un parent y un super_admin. Solo se consultó el conteo por rol; no se leyeron correos ni credenciales.
 - La CI verde confirma sus escenarios automatizados, pero no reemplaza el recorrido manual de Checkout anual con un owner en staging ni el callback final Google.
-
 
 ## 2026-10-05 — Revisión de permisos de calendarios oficiales
 
@@ -12868,7 +12857,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Decisión: no activar importadores ni publicar eventos de esas fuentes hasta registrar permiso escrito. Priorizar eventos enviados directamente por organizadores.
 - Informe: [`fuentes-directorio-permisos.md`](../../../../Zaltyko/auditoria-2026-10-05/fuentes-directorio-permisos.md).
 
-
 ## 2026-10-05 — Procedencia de los ledgers de migración
 
 - Comparación de solo lectura: ledger aplicacional producción 54/54 checksums alineados con el checkout; staging 44/45, con hash distinto para `20260805120000_academies_status_semantics.sql`. El hash de staging no coincide con ninguno de los seis commits disponibles para ese archivo en este checkout.
@@ -12876,7 +12864,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - No se modificaron bases, ledgers ni archivos SQL. Mantener bloqueadas las reparaciones hasta recuperar procedencia y comparar estructura/efectos.
 - Evidencia: [`migration-ledger-reconciliation.md`](../../../../Zaltyko/auditoria-2026-10-05/migration-ledger-reconciliation.md).
 - Verificación estructural adicional: columnas, constraints, índices y trigger de `academies_status_semantics` coinciden actualmente entre producción y staging. Se confirmó un trial activo/no caducado con `status='active'` y se corrigió únicamente esa clasificación a `trial`. La consulta posterior da cero incoherencias bajo ese criterio; el trigger actualizó `status_updated_at`. No se modificaron pagos/suscripciones ni se resolvió el hash distinto de staging.
-
 
 ## 2026-10-05 — Añadir E2E autenticado para Checkout anual de Stripe Test
 
@@ -12937,7 +12924,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - **Precaución de definición:** PRD deja abierta fecha de alta y gracia de pausa. Se publica el criterio provisional de primer estado `active` efectivo (fallback a `starts_on` sin historial); si hay pausa en el período, `retentionRate=null` en vez de tratarla como alta o baja.
 - **Validación local:** PostgreSQL efímero, resultado sintético no vacío, matriz mensual y sin nombres de atleta; typecheck/ESLint y runner de owner dashboard pasan.
 - **Pendiente:** decidir alta/gracia antes de usar como KPI; no se construye endpoint individual de riesgo hasta revisión RGPD/permisos. UI, carga y E2E autenticado siguen pendientes.
-
 
 ## 2026-10-05 — Cierre de anual Test y revalidación de acceso
 
@@ -13512,7 +13498,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Se añadieron contratos estáticos para estas rutas. Solo se ejecutó `git diff --check`; no se ejecutaron pruebas, instalaciones ni builds locales. El CI remoto del nuevo SHA aún está pendiente.
 - Las sesiones QA A/B no están presentes en el runtime actual (`shortRun`, `shortHttp` y `shortRefreshAuth` ausentes); no se generaron credenciales ni se hizo una nueva prueba autenticada. La caducidad y el impago siguen `NO VERIFICADO` en esta ejecución. Sin cambios de datos, migraciones, deployment, Stripe Live ni producción.
 
-
 ## 2026-10-25 — Remediación de advisories de dependencias en PR #236
 
 - Evidencia de partida: CI `40173405349` en SHA `07f81ef5e9777b4324cf6d4fcfd5817878adbe0a`. Unitarias, lint/tipos, RLS, integridad de migraciones, build remoto, móvil y GitGuardian pasaron; `Dependency Security & SBOM` falló con 14 rutas vulnerables (3 críticas, 4 altas, 4 moderadas, 3 bajas). E2E sintético de Firefox/WebKit aún estaba en curso; el autenticado se omitió por el gate de credenciales.
@@ -13526,7 +13511,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Motivo y límite de la próxima corrida: el log WebKit reporta 240.224 s de CPU/build y timeout de 240.000 ms, con páginas generadas y stack Supabase efímero limpiado. Se añadió rama remota explícita de 360 s (seis minutos) usando el límite aprobado; setup, builds locales y timeout local permanecen en 240 s. `git diff --check` y revisión del diff pasan; no se ejecutó nada localmente. Pendiente enviar una única CI remota.
 - CI `40178355617` sobre `230f8171b025dcb1958c27aa70d72f32fb758b5a`: la aserción de `tests/e2e-local-runner-safety.test.ts` conservaba el contrato anterior de 240 s y falló; no es una falla del nuevo límite. El build, unitarias y navegadores seguían en curso al cierre de esta nota. Se actualizó la aserción estática local; sin tests/build locales ni nuevo push.
 
-
 ## 2026-10-25 — Compatibilidad de dependencia de navegador
 
 - Hallazgo: chromium-bidi 17.0.2 publicado conserva error.errors de Zod 3; el override Zod 4 necesita adaptar esa lectura.
@@ -13534,7 +13518,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Fuente: docs/qa/mvp-integration-provenance-2026-10-25.md, manifiesto/tarball npm de chromium-bidi 17.0.2.
 - Importancia: una version parcheada en lockfile no acredita compatibilidad runtime.
 - Siguiente paso: validacion remota congelada antes de publicar; no probado localmente.
-
 
 ## 2026-10-25 — Cobertura HTTP de permisos SaaS
 
@@ -13544,7 +13527,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Importancia: prueba sesion real y contrato de ruta, no mocks de autenticacion.
 - Siguiente paso: ejecucion remota pendiente. No modifica fixtures sandbox ni demuestra validacion del candidato en sandbox.
 
-
 ## 2026-10-25 — Aislamiento de preview de entregas
 
 - Hallazgo: el preflight heredado requiere las banderas del ensayo short-paid.
@@ -13552,7 +13534,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Fuente: preview-build-preflight.cjs y tests/delivery-preview-preflight.test.ts; docs/qa/delivery-preview-inherited-env-review-2026-10-25.md.
 - Importancia: no propagar configuracion del ensayo a entregas nuevas ni aceptar produccion por herencia.
 - Siguiente paso: gates remotos/revision y overrides runtime/build explicitos antes de crear preview; no desplegado.
-
 
 ## 2026-10-25 — Cierre de evidencia y hueco de ficha Owner
 
@@ -13562,7 +13543,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Evidencia remota: CI40197832794 SUCCESS completo para b270d9f2. CI40199478736 para91eb0c21 acredita unitarias, tipos, build, Chromium y Firefox; WebKit pendiente al corte. No prueba sandbox ni produccion.
 - Siguiente paso: integrar edicion con permisos y reintentos, completar prueba PG emision manual, verificar remotamente y validar preview diferenciada; ensayo congelado intacto.
 
-
 ## 2026-10-25 — Prueba PG de emision mensual manual
 
 - Hallazgo: la suite PG cubria registro de pagos, pero no emision mensual nueva sobre el ledger real desechable.
@@ -13570,7 +13550,6 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Fuente: tests/billing-ledger-postgres.integration.test.ts; el runner verify-sandbox-schema-replay.sh ya selecciona este archivo.
 - Importancia: codigo de pruebas preparado no equivale a ejecucion ni validacion en sandbox. No hay escrituras en fixtures protegidas.
 - Siguiente paso: ejecutar el replay y las suites solo en GitHub Linux desechable tras integrar el candidato; no se ejecutaron tests/builds/servicios en Mac.
-
 
 ## 2026-10-25 — Ficha canonica y bloqueo de configuracion de entrega
 
@@ -13614,13 +13593,11 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Cambio operativo preparado: manifiesto de42 IDs/tipos/alcances de variables preview, sin valores y applied=false. Ninguna variable sensible movida.
 - Siguiente paso: completar navegadores y revisar asociacion familiar vertical en implementacion separada Backend/Owner. No cambios productivos ni builds locales.
 
-
 ## 2026-10-25 — Familias y configuración de entrega, corte sin publicación
 
 - Asociación de familia desde la ficha de grupo, sin exigir inscripción previa en clase; tutor adulto y pagador, alcance de sede y replay verificable. Confirmación explícita de cambio de pagador exigida también por servidor y conservando fingerprints legacy. Suite PostgreSQL nueva integrada al runner aislado. Implementación pendiente de CI y comprobación sandbox; no confundir revisión estática con ejecución.
 - Revisión detectó pérdida de comando ambiguo al desmontar el panel mensual; corrección de persistencia exacta en curso. No se publica con ese hallazgo abierto.
 - Vercel:42 alcances sandbox movidos/restaurados sin leer/reemplazar valores; los42 ID/tipos/scopes se confirmaron restaurados. El intento directo78c6 resolvió todas las claves, pero preflight bloqueó NODE_EXTRA_CA_CERTS no vacío. No hubo Next ni preview READY. Ensayo y producción intactos. Evidencia: docs/qa/delivery-preview-inherited-env-review-2026-10-25.md.
-
 
 ## 2026-10-25 — Entrega familiar preparada para CI remota
 
@@ -13629,13 +13606,11 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Panel de resolución mensual persiste/relee cuerpo exacto y clave antes del envío; recuperación manual tras remount sin autoenvío, cercas de ámbito y rechazo de almacenamiento inválido. Revisión independiente estática de ese panel sin P1/P2; no equivale a test ejecutado.
 - Nueve casos PG de familia añadidos al runner desechable y excluidos del gate unitario ordinario salvo flagPG. Cubren concurrencia, rollback15tablas, ámbito/replay, confirmación y solapamientos. Pendientes CI remota, replayPG y sandbox; no hubo test/build/servicio local, SQL remoto nuevo ni cambio en el ensayo.
 
-
 ## 2026-10-25 — Correcciones por evidencia de CI familiar
 
 - ReplayPG40207666295:13PASS previos y9FAIL de la nueva suite por fixture con4grupos enFree3. Fixture corregida a3grupos; ambas gimnastasB comparten el tercero y A mantiene dos para probar deduplicación. Se añade precondición explícita uso3/3/0/readOnlyfalse. No se modifica ningún límite del producto.
 - Typecheck remoto del18e4f0fe detectó import omitido memberLocationScopes y ampliación accidental del literal method en el objeto de validación de sessionStorage. Se añade el import y anotación Omit<PendingResolutionCommand,...>; no hay cast que eluda validación. Nueva ejecución pendiente.
 - Primer dispatch40207633011 fue rechazado antes de instalación/PG por SHA esperado incorrecto; ya había terminado cuando se intentó cancelar. No cuenta como prueba. Segundo dispatch usó SHAexacto18e4f0fea3e0f6eb44d01432e07d1a947e5fe721.
-
 
 ## 2026-10-25 — Paginación de pagos manuales preparada para CI
 
@@ -13643,12 +13618,10 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Owner muestra Cargar más, retiene selección/importe y permite reintentar la lectura. Cambio de props/academia/sede/página aborta la solicitud e invalida respuesta/finally antiguos; evita mezclar cargos entre ámbitos. No cambia POST ni registro de dinero.
 - Revisión independiente estática sinP1/P2; root revisó el nuevo PGreal de251cargos,6páginas,desempates y señuelos de otra sede/academia. Incluye rechazo de cursor con alcance distinto. Unitarios/UI/ruta yPG añadidos pero no ejecutados localmente. Pendientes CI yPGremotos, sandbox y publicación. No datos del ensayo ni producción modificados.
 
-
 ## 2026-10-25 — Segundo replay: corrección exclusiva de fixtures
 
 - PG40208221416:20PASS/3FAIL; fallos localizados en arrays SQL de la fixture251cargos (42846) y dos comandos de familia enviados desde sedeA para gimnastasB/C. Se corrigen ARRAYtipado y sedeB correspondiente, conservando snapshots/rechazos/concurrencia. No se modifica producción, datos del ensayo ni guardsdelproducto.
 - Build y lint/tipos del59da53f5 pasan; unitarios/navegadores pendientes al registrar. Las correcciones necesitan nueva ejecución remota, no se ejecutaron localmente.
-
 
 ## 2026-10-25 — Diagnóstico unitario y contactos de tutores
 
@@ -13656,12 +13629,10 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Contactos de tutores preparados como entrega vertical: GET/PATCH all-sites, optimistic version con microsegundos, replay por actor y clave, datos anteriores conservados y verificación invalidada al cambiar destino. No envíos ni Auth/proveedores nuevos. Cinco casos PG adicionales integrados en CI desechable y excluidos del gate unitario ordinario. Revisión estática detectó ajustes de replay y privacidad que se corrigen antes del commit; sin alegar PASS ni sandbox/publicación.
 - Producción y preview del ensayo conservadas; no build/test/servicio local. Impago terminal pendiente del próximo intento natural, sin forzarlo.
 
-
 ## 2026-10-25 — Replay de contactos detecta protección de eventos
 
 - PG40209662912 del a004af54:24PASS/4FAIL. Capacidad, ledger251cargos y familia pasan; contactos bloqueados por payloadguardianId restringido. La corrección retira ese campo redundante del payload y lo valida por aggregateId antes del replay; actor/fingerprint siguen obligatorios. No se relaja assertAnalyticsSafePayload ni SQL/permisos. Nuevo replay pendiente.
 - El hash del runner actualizado no modifica el snapshot SQL. La edición de contacto mantiene seis microsegundos y limpia verificación al cambiar destino. Se retiraron hashes directos adicionales de email/teléfono; commandFingerprint conserva función de idempotencia y no se presenta como anonimización de datos.
-
 
 ## 2026-10-25 — Asistencia sin truncamiento silencioso, pendiente de CI
 
@@ -13669,17 +13640,14 @@ Modelo separado, reclamación manual, administración, importación revisada, fi
 - Unitariosa004af54:4986PASS/12FAIL/3omitidas. Fallos identificados en nuevos testscontactos y selectorfecha mensual; email demasiado largo de la fixture medía253 y se corrige a255 sin cambiar límite254. El build/lint/tipos sí pasan, pero no se publica con fallos unitarios/PG.
 - Contactos añadePGaislamiento academia/sede y replay bajo sololectura, con snapshot15sinmutación rechazada. Sin cambios enSQL remoto, producción ni ensayo.
 
-
 ## 2026-10-25 — Historial inmutable conservado también en fixture
 
 - PG40210746095:31PASS/2FAIL. Capacidad, ledger, familia y contactos pasan; sesiones fallaron en finally al borrar organización, cuyo cascade chocó con historial de entitlement append-only. Se retira cleanupSQL por fila y se deja limpieza a destrucción completa de la base desechable del runner. No se altera trigger/política ni se da por validado el cuerpo105sesiones aún.
 - Lint/tipos remotos y gatesestáticos/SQL del06f7cb48 PASS; CIunit/build/navegadores pendientes al corte. Sin pruebas/build locales, datos del ensayo ni producción.
 
-
 ### Corrección de los tres unitarios restantes del06f7cb48
 
 Job121221283687 terminó5008PASS/3FAIL/3omitidas (647archivosPASS/1FAIL/1omitido). Dos expectativas del test de contactos no coincidían con la interfaz: mayúscula de «Se muestran...» y botón que correctamente no se renderiza ante GETinválido. El tercer caso intentaba simular sessionStoragebloqueado espiando la instancia Storage, que jsdom trata como almacenamiento con propiedades nombradas; no interceptó setItem y permitió el PATCH de la fixture. Se espía Storage.prototype.setItem para comprobar realmente que el producto no envía nada cuando falla persistencia. No se cambia producto ni se retiran los asserts de fetchúnico/marcadorvacío. Cambios pendientes de nuevaCI, sin pruebas locales.
-
 
 ### 2026-10-25 — candidato be8 y triage de fixture sintético
 
@@ -13690,14 +13658,12 @@ Job121221283687 terminó5008PASS/3FAIL/3omitidas (647archivosPASS/1FAIL/1omitido
 
 - Cierre be8: CI40211452403 FAILURE soloWebKit/gateagregado. POSTmembershipaceptado/UUIDválido, texto esperado ausente15s en spec489; no fuebuildtimeout(169772,824ms). Chromium/Firefox y5011unitariasPASS/3omitidas. Se investiga antes de publicar; no se degradaelgate.
 
-
 ### 2026-10-25 — siguiente entrega y fallo estático de aislamiento
 
 - Hallazgo: GET del perfil de gimnasta autoriza sedes con la unión de familiares; un hermano enA puede abrir lectura de un target sin anclaA. Fuente: owner-athlete-profile.ts, revisión estática de0504. No se afirma exposición de datos reales. Se bloquea publicación y se prepara exigir anclaPROPIA paraGET, manteniendo unión para proteger PATCH de identidad compartida.
 - Huecos MVP: archivo normal de ficha imposible bajo límite (RESOURCE_NOT_OVER_LIMIT), y falta corrección del nombre del tutor. Agentes implementan módulos/rutas/componentes separados, sin escrituras concurrentes sobre los mismos archivos. No se han ejecutado todavía ni aplicado a sandbox.
 - Ficha sin grupo: modelo de sede ya se expresa mediante relaciones; requiere alta y primera asignación explícitas y auditar consumidores familiares, sin grupos ficticios ni relajación de permisos parciales. Permanece pendiente.
 - Corte0504: replayPG40213810321 y GitGuardian121230335867 SUCCESS. CI40213750248 pendiente deWebKit; candidato no publicable por el hallazgo aunque CI pase. Sin builds/pruebas locales, SQL remoto, cambios en ensayo o efectos productivos.
-
 
 ### 2026-10-25 — integración de regresiones nativas pendiente de ejecución
 
@@ -13709,7 +13675,6 @@ runner actualizado sin cambiar la base SQL. Archivo Owner conserva historial y
 saldos y no levanta el bloqueo de otras escrituras. No pruebas/builds locales,
 consultas al ensayo, migraciones remotas ni despliegues en esta ronda.
 
-
 ### 2026-10-25 — lote de perfiles/archivo preparado para CI remota
 
 Revisiones estáticas independientes de archivo y coordinación del perfil tutor
@@ -13719,28 +13684,23 @@ sintético ampliado con tutor persistido/recarga y archivo final con preservaci�
 del ledger y asistencia. Fecha familiar usa hoy civil de la sede desechable,
 cuota conserva mes siguiente. No ejecutado todavía; sin builds ni tests en Mac.
 
-
 ## 2026-10-25 — Validación remota del lote 576db57c
 
 Replay nativo remoto40217881995 SUCCESS para ocho suites, reconstrucción vacía y aislamiento. Build remoto40217622706 SUCCESS, pero unitarias8FAIL/5060PASS/3omitidas y Chromium falla por selector ambiguo. Se preparan correcciones de pruebas sin desactivar guards; no despliegue de esta entrega ni producción. Intake separado todavía en implementación, no validado. Ningún test/build/servicio local.
-
 
 ## 2026-10-25 — Intake y fechas de regularización en preparación
 
 Alta sin grupo: servicio/rutas/bandeja Owner y pruebas nuevas preparadas. Revisión encontró carrera de doble submit durante preflight; corrección requerida antes de integrar. Se añaden suites PostgreSQL completamente sintéticas de intake y preservación de fechas del archivo por regularización; la suite antigua que depende de fixtures reales NO se ejecuta. El runner remoto pasa de ocho a diez suites; el manifiesto actualiza su hash y corrige el hash obsoleto del fixture de aislamiento sin cambiar su SQL. Sin SQL remoto/migraciones/despliegue/producción ni builds/tests locales. Pendiente evidencia por commit.
 
-
 ## 2026-10-25 — Origen en harness sintético
 
 CI1e66: capturaPNG confirma rechazo de hasSameOrigin en PATCH de perfil. Runner usa navegador127.0.0.1 y Next sin hostname explícito; código upstreamNext15.5.12 construye Request URL a partir del hostname del servidor o fallback. Se fija --hostname al hostname loopback de BASE_URL únicamente en E2E_LOCAL_SUPABASE y se observa Origin real en test sin inyectarlo. Guard CSRF de producto intacto. Hipótesis/corrección pendiente de próximoCI; no afirmar resuelto en runtime ni producción. Unit restante corrige expectativa de whitespace preservando el orden de locks.
-
 
 La revisión del manifiesto detectó además que el hash registrado del fixture SQL de aislamiento no correspondía a los bytes versionados en HEAD (idénticos al archivo actual). Se corrige solo ese metadato a51480aba756d3c1b581da0c28e1ac3bcfee024e3ba2eef038982bbb09f23b06c; el SQL y sus aserciones no cambian. Se conserva la evidencia de replay anterior sin afirmar que el metadato antiguo fuera correcto.
 
 ## 2026-10-25 — Callback de confirmación caducado y alta real de entregas
 
 Logs Auth del sandbox aeeootdmuiqkfeernskw a22:50:59UTC acreditan422 flow_state_expired en intercambio PKCE, tras confirmación auténtica del correo a22:50:57UTC. Se distingue esta caducidad del fallo genérico, conserva next sanitizado y muestra instrucción persistente de login/recuperación. No se amplían plazos ni se acepta sesión sin intercambio válido. Pruebas nuevas cubren caducidad, destino externo, error distinto y éxito; ejecución exclusivamente CI remota pendiente. La cuenta humana de entregas accede por contraseña y creó academia0242c134-872b-45ca-a2bf-c64ece52a15b mediante UI; no se usaron fixtures del ensayo. Preview aún474369ea; corrección no desplegada. Fuente docs/qa/delivery-email-callback-2026-10-25.md. Sin builds/tests locales ni cambios del ensayo.
-
 
 ## 2026-10-26 — GitGuardian PR234 clasificado y reevaluado
 
@@ -13750,16 +13710,13 @@ Re-run exclusivamente GitGuardian mediante GitHub: check121324341418 SUCCESS,72 
 
 Sin builds/tests/servicios locales, deployments, consultas al ensayo ni cambios de producción. Corrección del callback aún no publicada en delivery. Captura /private/tmp/zaltyko-gitguardian-pass-20261026.png. Evidencia GitHub https://github.com/mentessaas/Zaltyko/runs/121324341418 . Esta nota local no se empuja para conservar el HEAD ya validado y evitar reejecutar toda la CI por documentación.
 
-
 ### 2026-10-26 — Preview de entregas aprobada y publicada
 
 HEAD aac0c5e33 aprobado por elvisvaldes; PR234 abierta sin merge. Delivery alias apunta a dpl_8Noeoyp1AMAYu6XKowh8vYbw27uu READY.14 checks previos,225 pruebas,tipos,300 páginas,653 trazas/cero faltantes;health200 DB64,91ms. Dashboard QA autenticado releído:1 gimnasta,1 grupo,1 asistencia,1 pago manual sintético35EUR;capacidad1/10. Aviso visual callback no comprobado porque la sesión activa redirige al dashboard;sin nuevos correos. Health Score/retención pendientes.42 scopes temporales restaurados y verificados;readback env vacío no se presenta como evidencia. Producción y ensayo no tocados;sin builds locales. Evidencia externa: auditoria-2026-10-25/delivery-aac-deployment-20261026.json.
 
-
 ### 2026-10-26 — Controles posteriores de entrega
 
 Navegación Owner solo lectura: dashboard/grupo2gimnastas y1grupo;inscripciones1activa;1asistencia/35EUR conservados. Cuotas sin familia/pagador/vencimiento no permite emitir. No se modificaron incorporaciones posteriores del usuario. Outbox sin filtro por organización y cierre global de insights impiden invocación segura con ensayo congelado: no se llamó ni activócron. Pendiente solución acotada yCIremota. Evidencia externa: delivery-post-release-checks-20261026.md. Sin código,despliegue,producción ni builds locales.
-
 
 ## 2026-10-26 — Alcance de apertura pública esencial
 
@@ -13773,7 +13730,6 @@ Navegación Owner solo lectura: dashboard/grupo2gimnastas y1grupo;inscripciones1
 
 **Siguiente paso:** CI remota completa del nuevo commit, revisión externa vigente y comprobación en delivery con academias separadas; después controles productivos y comerciales. No equivale a un lanzamiento ni a validar producción. Se conserva el ensayo natural sin consultas ni escrituras en esta ronda.
 
-
 ## 2026-11-24 — Plantillas RFEG Base 2026, fase D
 
 Se corrigió el contenido de fase D: 262 hechos para GAF Base 1–10 y 274 para GAM Base 1–5, organizados por aparato y página. La copia crea un elemento por hecho y muestra la cita de documento y página; se enlazan cinco hechos con coincidencia FIG exacta (`fx_turn_1_one_foot_low_leg` en dos fichas, `mfx_handstand_hold` en dos y `mph_double_scissor_fwd` en una). «Seta» queda bajo `pommel_horse` con la nota de aparato de iniciación. El límite por nivel y por envío de evaluación pasa de 40 a 64 para admitir las 60 entradas de GAM Base 2; el máximo de 400 marcas por envío y de 300 elementos por plantilla no cambia. La ficha GAF Base 9–10 solo expresa mínimos de RC FIG, sin enumerar los elementos que pueden cumplirlos; se mantiene explícito como límite de la fuente. La bandera `ZALTYKO_FEDERATION_LEVEL_TEMPLATES_ENABLED` sigue apagada y la candidata `20261124134300_skill_template_federation_source_candidate.sql` no se aplicó. FMG queda fuera; RFEG 2027 espera su PDF. URL oficial no confirmada.
@@ -13782,11 +13738,9 @@ Prueba focal de datos: PASS (3/3), incluyendo páginas, claves de biblioteca com
 
 No se ejecutaron pruebas, instalaciones, servicios ni builds locales. Revisión estática y git diff --check sin errores. Nuevas pruebas cubren scope/denegaciones, resumen no disponible, navegación sin módulos avanzados, rutas retiradas y ausencia de crons; ejecución pendiente de CI remota. No hay migraciones ni cambios de credenciales.
 
-
 ## 2026-10-26 — Preparación del futuro autónomo sin afirmar un alta inexistente
 
 Declaración humana: Elvis Valdes Inerarte, futuro autónomo en España, alta todavía pendiente; hola@zaltyko.com oficial. Perfil único con NIF/domicilio vacíos y verificaciones independientes pendientes. Términos y privacidad muestran futuro titular y contratación aún cerrada; se retiran plazos comerciales heredados no acreditados. Servicio y acciones Owner bloquean Checkout Live antes de efectos mientras falte cierre; test, Portal y eventos conservados. Pruebas nuevas de rechazo sin reservas/proveedor y condiciones independientes; solo ejecución remota pendiente. Sin migraciones, cambios de credenciales, consultas al ensayo, despliegues ni builds/tests locales. Guía docs/deployment/spain-seller-activation-2026-10-26.md y Pricing/Decisiones/Backlog actualizados.
-
 
 ## 2026-10-26 — Preview esencial c0b705ef publicada
 
@@ -13800,11 +13754,9 @@ Revisión externa y CI exactas aprobadas. Entregas ahora dpl_9C1oMxrJiGSRWpNDVQS
 - CI f95da2ee: PostgreSQL y build PASS; unitarias5131PASS/9fallos/3omitidas. Los nueve fallos pertenecen al editor por cola de mock no consumida en el nuevo caso de sede limitada. Se reinicia fetch entre casos y no se encola una respuesta cuando no debe existir consulta; se conservan las aserciones. Pendiente nueva CI remota.
 - El E2E sintético remoto amplía el recorrido real: alta con familia vacía → grupo → completar responsable por UI. Comprueba HTTP201, body con familia original y SQL con un vínculo/pagador/responsable. Pendiente ejecución en los tres navegadores.
 
-
 ## 2026-10-26 — Cuota existente con diagnóstico preciso
 
 Hallazgo en delivery1536f814: emisión QA35EUR correcta, pero PERIOD_ALREADY_INVOICED no tenía etiqueta y mostraba un supuesto dato de inscripción incorrecto. Se traducen los dos motivos de factura existente/anulada y el encabezado pasa a Revisa el estado de la cuota; no cambian canIssue, idempotencia, API, SQL ni emisión. Verificación alojada previa: pago parcial10EUR/saldo25 persistido tras recarga; exceso25,01 rechazado por formulario; segundo pago25 liquida; resumen3cobros70EUR con histórico35. No se presenta como snapshot SQL alojado ni prueba HTTP del rechazo. Corrección de textos pendiente CI remota/revisión; sin pruebas ni builds locales.
-
 
 ## 2026-10-26 — Validación alojada e09 y enlace de directorio residual
 
@@ -13812,13 +13764,11 @@ Delivery e09: asistencia guardada/releída, dashboard30gimnastas/3grupos/1asiste
 
 El formulario público aún renderiza Buscar academias públicas aunque discovery está apagado. Se condiciona el bloque a la bandera explícita y se añaden regresiones de render real con bandera false/true; sin cambiar consentimiento, API, SQL ni auth. CI remota del parche pendiente; e09 publicado intacto. Segundo registro QA preparado, requiere contraseña y aceptación humanas. Evidencia docs/qa/delivery-authenticated-e09f8acc-2026-10-26.md; cero builds/tests locales.
 
-
 ## 2026-10-27 — Preview aprobada 31e18a87 y QA B actual
 
 Revisión elvisvaldes APPROVED sobre31e18a87 a06:29:23UTC; CI40426105055 y controles fuente/operacional/GitGuardian SUCCESS, tres navegadores sintéticos PASS. Publicado solo alias de entregas a dpl_7XoNyXJW2vPQkFQPzk6Ph3HCABms READY. Instalación congelada/preflight/226pruebas/tipos/Next271672ms bajo360s/artefacto653trazados sin faltantes PASS; health DB104,24ms.42ámbitos de variables restaurados/releídos, sin actualizar valores. API de metadatos devuelve env vacío: aserción auxiliar de nombres no disponible; preflight remoto efectivo sí PASS, sin repetir deployment.
 
 QA B sesión existente: lectura propia y vacío correctos; academia/sede A denegadas403/404; API sin sesión401. Una clase sintética acotada a una sesión creada y releída por UI/API, contador0→1; inscripciones la ofrece, sin candidatos propios; cuotas vacías sin cargos. Sin cuentas, facturas, pagos, SQL manual, proveedores ni nuevas sesiones administrativas. Pendiente cambiar sesión a QA A para repetir dirección inversa y recorrido poblado en este mismo artefacto; pruebas e09 no sustituyen runtime31e. Ensayo/producción no consultados ni alterados, sin builds/tests/instalaciones locales. Evidencia fuera del checkout auditorias/2026-10-27/delivery-31e18a87-validation.md. Nota posterior al despliegue queda sin commit para conservar el SHA aprobado.
-
 
 ## 2026-10-27 — Salida de sesión visible en Owner
 
@@ -13853,7 +13803,6 @@ resuelve `expo/package.json`; su instalación congelada se bloquea por desajuste
 entre overrides y `mobile/pnpm-lock.yaml`. El barrido web global se detuvo tras
 17 minutos sin resumen final. No se modificaron lockfiles. No se encendieron
 banderas ni se tocaron servicios remotos.
-
 
 ## 2026-11-25 — Validador geométrico de animaciones
 

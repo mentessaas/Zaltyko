@@ -49,23 +49,6 @@ src/lib/stripe/
 └── metadata-utils.ts   # Metadata helpers
 ```
 
-## AI (`ai/`)
-
-```
-src/lib/ai/
-├── client.ts            # MiniMax client
-├── orchestrator.ts      # AI orchestrator singleton
-├── types.ts             # Type definitions
-├── prompts/
-│   ├── attendance.ts    # Attendance prompts
-│   ├── billing.ts       # Billing prompts
-│   └── communication.ts # Communication prompts
-└── services/
-    ├── attendance-ai.ts # Attendance AI
-    ├── billing-ai.ts    # Billing AI
-    └── communication-ai.ts # Communication AI
-```
-
 ## Billing (`billing/`)
 
 ```

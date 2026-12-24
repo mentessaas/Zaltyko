@@ -131,15 +131,14 @@ export const POST = withTenant(async (request: Request) => {
 |--------|----------|-------------|
 | GET | `/api/dashboard/kpi-trends` | Series temporales reales para los sparklines de KPIs (`?academyId=&days=`). Ver [DASHBOARD_KPI_SPARKLINES.md](./DASHBOARD_KPI_SPARKLINES.md) |
 
-## AI Endpoints (Auth Protected)
+## The included assistant (owner session; off by default)
+
+It proposes and saves nothing. See [producto/ayudante.md](./producto/ayudante.md).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/ai/attendance/analyze-risk` | Analyze attendance risk |
-| GET | `/api/ai/attendance/predict-absence` | Predict absence |
-| POST | `/api/ai/billing/generate-reminder` | Generate payment reminder |
-| POST | `/api/ai/billing/predict-delinquency` | Predict delinquency |
-| POST | `/api/ai/communication/chat` | Chat with AI |
+| POST | `/api/v1/owner/assistant/{list,photo,notice,question,progress_note}` | One use, `?organizationId=&locationId=` (an id or `todas`) |
+| PUT, DELETE | `/api/v1/owner/assistant` | The owner turns it on; owner or administration turn it off |
 
 ## Webhooks
 

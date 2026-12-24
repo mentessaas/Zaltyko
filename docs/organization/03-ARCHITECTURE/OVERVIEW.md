@@ -11,7 +11,7 @@ User → Vercel CDN → Next.js App Router
                           ↓
               ┌──────────┼──────────┐
               ↓          ↓          ↓
-          Stripe      MiniMax      Brevo
+          Stripe      Claude       Brevo
          (Payments)   (AI)      (Email)
 ```
 
@@ -48,7 +48,7 @@ export const POST = withTenant(async (request: Request) => {
 |---------|----------|---------|
 | Auth | `lib/authz.ts` | Tenant resolution, permissions |
 | Billing | `lib/stripe/` | Stripe integration, webhooks |
-| AI | `lib/ai/` | Attendance prediction, billing alerts |
+| AI | `modules/assistant/` | The included assistant, off (ADR-0035) |
 | Notifications | `lib/notifications/` | Email, push, WhatsApp |
 | Reports | `lib/reports/` | Attendance, financial, progress |
 | Dashboard | `lib/dashboard.ts` | Aggregated metrics |
