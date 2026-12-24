@@ -7,7 +7,6 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-<<<<<<< HEAD
 ## 2026-12-24 — Quitar el acceso a alguien del equipo, y devolverlo
 
 - Hasta hoy nadie podía: una entrenadora que se iba seguía entrando. En Club, «Quitar acceso» junto a cada persona y «Devolver acceso» debajo del equipo. **Sin SQL.**
@@ -15,7 +14,7 @@ source:
 - Se le niega en la siguiente petición, también en el móvil: se ha comprobado en web, app y base de datos. Una prueba nueva falla si alguien añade una lectura del equipo que no pida acceso activo.
 - Deja de salir en sus clases por venir y se dice antes de confirmar cuántas se quedan sin nadie. Al devolverle el acceso, las clases no vuelven solas. **Por confirmar con Elvis.**
 - La pantalla está detrás de `ZALTYKO_NEW_UI_ENABLED`, que en producción ya está encendido: al publicar se ve. Detalle en `docs/producto/quitar-acceso.md`.
-=======
+
 ## 2026-12-24 — Guías, calculadora y plantillas para clubes (rama `feat/seo-content`, sin publicar)
 
 - Fase 4, puntos 1 y 2, del plan de uso aprobado el 23-12. Vuelve `/blog` con 11 guías; `/recursos/categorias-2027` dice en qué compite cada gimnasta por año de nacimiento; `/recursos/kit-academias` se abre a Google con seis plantillas de Excel y Word.
@@ -24,7 +23,6 @@ source:
 - Las plantillas se generan con `uv run scripts/club-kit/build.py`. La lista de gimnastas la lee nuestro importador tal cual, y hay una prueba que lo comprueba.
 - Prueba nueva: ninguna guía puede nombrar un elemento con nombre de gimnasta (ADR-0029, apartado 1.8) ni enlazar a páginas que no estén vivas.
 - Falta: el enlace en el pie de la web nueva (`src/components/club/web/WebFooter.tsx`, lo lleva el chat del rediseño), que una asesoría mire el permiso de fotos y el OK de Elvis para publicar. Los 10 textos para redes están en `docs/marketing/social-posts-2027-01.md`, sin publicar.
->>>>>>> origin/main
 
 ## 2026-12-24 — Los avisos, encendidos
 
