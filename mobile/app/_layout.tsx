@@ -5,7 +5,7 @@ import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Pressable, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -104,16 +104,20 @@ function Screens() {
             presentation: 'modal',
             headerShown: true,
             title: 'Tu cuenta',
-            headerRight: () => (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={12}
-                onPress={() => router.back()}
-                style={{ paddingHorizontal: 10 }}
-              >
-                <Words weight="semi">Cerrar</Words>
-              </Pressable>
-            ),
+            // Android has its arrow; on iPhone a sheet has nothing to press.
+            headerRight:
+              Platform.OS === 'ios'
+                ? () => (
+                    <Pressable
+                      accessibilityRole="button"
+                      hitSlop={12}
+                      onPress={() => router.back()}
+                      style={{ paddingHorizontal: 10 }}
+                    >
+                      <Words weight="semi">Cerrar</Words>
+                    </Pressable>
+                  )
+                : undefined,
           }}
         />
       </Stack.Protected>
