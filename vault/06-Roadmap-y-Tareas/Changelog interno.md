@@ -19,7 +19,7 @@ source:
 ## 2026-12-24 — El ayudante filtra mejor la salud, y borrador de su evaluación de impacto (apagado)
 
 - Los avisos ya no envían direcciones ni fechas completas, como decía la pantalla. Lo que habla de salud se rechaza; en una lista, esa línea entera no sale.
-- Medido con 200 textos inventados: antes se escapaban al menos 94; ahora, 17. No los reconoce todos.
+- Medido a ciegas con textos inventados: antes se escapaba casi la mitad; ahora, uno de cada ocho (52 de 400). No los reconoce todos.
 - Borrador de la EIPD para el abogado en `docs/legal/borradores/evaluacion-impacto-ayudante.md`, **sin validar**. No encender con clubs reales hasta cerrar su apartado 9.
 
 ## 2026-12-24 — Quitar el acceso a alguien del equipo, y devolverlo

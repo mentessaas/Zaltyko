@@ -79,6 +79,11 @@ export function WriteNotice({ place, sendFrom }: { place: Place; /** The screen 
               Mira esto, que no me lo habías dicho: <b>{doubtful.join(", ")}</b>
             </p>
           ) : null}
+          {draft.check?.length ? (
+            <p role="status" className="rounded-2xl bg-club-fill px-4 py-3">
+              Comprueba que esto está, y en su sitio: <b>{draft.check.join(" · ")}</b>
+            </p>
+          ) : null}
           <CopyAndGo
             text={`${draft.title}\n\n${draft.body}`}
             href={`${sendFrom}?${new URLSearchParams({ organizationId: place.organizationId })}`}

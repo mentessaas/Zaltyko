@@ -142,7 +142,7 @@ export function tidyList(output: ListOutput, source: PreparedList | null): TidyL
     table: table.length ? ["Nombre\tApellidos\tFecha de nacimiento\tGrupo", ...table].join("\n") : "",
     rows: table.length,
     unread: [
-      ...(source?.held ?? []).map((line) => cell(line, 90)),
+      ...(source?.held ?? []).map((line) => cell(line, 1_000)),
       ...(lines ?? [])
         .filter((line) => !usedLines.has(line.text) && /\p{L}{2}/u.test(line.text.replace(/\{\{[^}]*\}\}/gu, "")))
         .map((line) => cell(source!.restore(line.text), 90)),

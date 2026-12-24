@@ -75,13 +75,24 @@ function clean(value: string, max: number, options: { lines: boolean }): string 
   return text && text.length <= max && marksIn(text).length === 0 ? text : null;
 }
 
-export type NoticeDraft = { title: string; body: string };
+export type NoticeDraft = {
+  title: string;
+  body: string;
+  /** Days, places or phones she gave that the draft left out or put in another order. */
+  check?: string[];
+};
 export function readNotice(output: NoticeOutput, source: Masked, clubName: string): NoticeDraft | null {
   const put = (value: string) => source.restore(value).replaceAll(CLUB_MARK, clubName);
   const title = clean(put(output.title), NOTICE_TITLE_MAX, { lines: false });
   const body = clean(put(output.body), NOTICE_BODY_MAX, { lines: true });
   if (!title || !body || bringsContacts(`${output.title}\n${output.body}`, source.text)) return null;
-  return { title, body };
+  const given = marksIn(source.text).filter((mark) => source.marks.has(mark));
+  const said = [...new Set(marksIn(`${output.title}\n${output.body}`))].filter((mark) => source.marks.has(mark));
+  const missing = given.filter((mark) => !said.includes(mark));
+  const kept = given.filter((mark) => said.includes(mark));
+  const moved = kept.filter((mark, index) => said[index] !== mark);
+  const check = [...new Set([...missing, ...moved])].map((mark) => source.restore(mark));
+  return { title, body, ...(check.length ? { check } : {}) };
 }
 
 export type ProgressDraft = { body: string };

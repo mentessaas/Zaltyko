@@ -70,7 +70,7 @@ Zaltyko puede ser responsable propio de su registro de uso y de la seguridad. **
 | Función | Quién puede | Qué sale hacia Anthropic | Qué vuelve |
 |---|---|---|---|
 | Ordenar una lista | Dueña y administración con todas las sedes | El texto pegado: nombres, apellidos, grupos y lo que haya escrito alrededor. Contactos, documentos y fechas completas, cambiados por marcas | Una tabla para revisar y llevar al alta de siempre |
-| Escribir un aviso | Dueña, administración y responsable | Lo que escribe, con el nombre del club, teléfonos, correos, documentos, direcciones y fechas completas ocultos; Zaltyko los repone. **Los nombres de personas salen tal cual** | Título y texto para corregir |
+| Escribir un aviso | Dueña, administración y responsable | Lo que escribe, con el nombre del club, los teléfonos, correos, documentos, direcciones y fechas completas que se reconocen ocultos; Zaltyko los repone. **Los nombres de personas salen tal cual** | Título y texto para corregir |
 | Nota de una gimnasta | También entrenadoras | Lo que escribe, con el nombre de esa gimnasta oculto. **Si nombra a otra persona, ese nombre sale** | Un texto para corregir. Nace visible solo para el equipo |
 | Preguntar | También entrenadoras, con menos preguntas | Solo la frase escrita, **con los nombres que lleve**. Los botones no usan IA | Cuál de las preguntas permitidas es. Los datos los busca Zaltyko y no salen |
 
@@ -174,17 +174,18 @@ cumplidas las medidas pendientes que se citan.
 | R9 | No se puede retirar lo ya enviado | Alta × limitado = **alto** | Plazo de 30 días, salvo lo marcado como abuso; identificador en el registro, salvo si la llamada se corta; y botón de apagado | P1, P5 | Baja × limitado = **medio** |
 | R10 | Alguien del equipo mira o usa lo que no le toca | Baja × significativo = **alto** | Permisos por función: las entrenadoras no ven cuotas y las familias no entran. Límite de uso y registro de cada petición | — | Improbable × significativo = **medio** |
 
-**Cuánto se escapa (R3).** Medido el 24-12-2026 con 200 textos inventados que hablan de salud, escritos por una IA que no
-conocía el filtro (`scripts/assistant-eval/health.ts`):
+**Cuánto se escapa (R3).** Medido el 24-12-2026 con textos inventados que hablan de salud, escritos por una IA que no conocía
+el filtro (`scripts/assistant-eval/health.ts`). Cada tanda tiene 100 líneas de lista y 100 avisos, notas o preguntas:
 
-| | Listas (100) | Avisos, notas y preguntas (100) |
+| | Listas | Avisos, notas y preguntas |
 |---|---|---|
-| Filtro publicado ese día | Al menos 43 salían enteras | 51 no se reconocían |
-| **Filtro corregido** | **6** | **11** |
+| Filtro anterior, tanda A | Al menos 43 de 100 salían enteras | 51 de 100 no se reconocían |
+| **Filtro corregido, tanda A** | **6 de 100** | **11 de 100** |
+| **Filtro corregido, tanda B** | **10 de 100** | **25 de 100** |
 
-No frenó por error ninguno de los 200 textos sin salud de esa tanda. Con otra tanda, buscada para ser difícil, el filtro corregido
-a medias dejó pasar 21 de 80. Después se añadieron las palabras que faltaban, así que esos textos ya no sirven para medir. **Son
-textos inventados: con textos reales puede ser distinto.**
+Es decir, el filtro corregido **dejó pasar 52 de 400**, alrededor de uno de cada ocho, y las notas y preguntas son lo más
+débil. Frenó por error 1 de 400 textos sin salud. Después se añadieron las palabras que faltaban y, en las listas, cualquier
+parte del cuerpo; esa última mejora no se ha medido a ciegas. **Son textos inventados: con textos reales puede ser distinto.**
 
 **Por qué R3 no baja más.** Las medidas reducen la probabilidad, no el daño si ocurre, y un filtro de palabras no permite decir
 que sea «improbable». Pasaría a «medio» si el abogado valora el impacto como «limitado», porque el texto solo llega a un
@@ -210,6 +211,7 @@ más, y no ha habido auditoría externa.**
 | P10 | Fijar cuánto se conserva el registro de uso | Abogado | [ ] |
 | P11 | Quitar también de los avisos las direcciones y las fechas completas, como dice la pantalla | Zaltyko | [x] |
 | P12 | Cerrar los dos caminos de la salud que se encontraron (hecho) y repetir la medición con textos de un club de verdad, sin enviarlos a ninguna IA | Zaltyko, con un club | [ ] |
+| P16 | Decidir si las notas de una gimnasta y la pregunta escrita se encienden, porque ahí el filtro de salud falla más | Abogado y Elvis | [ ] |
 | P13 | Decidir si la declaración de haber informado a las familias se pide en todas las funciones. La pantalla ya pide no poner nombres en avisos y preguntas | Abogado | [ ] |
 | P14 | Un espacio y una clave de Anthropic solo para producción, con límite de gasto, y ensayar una vez cada forma de apagarlo | Elvis | [ ] |
 | P15 | Confirmar que ningún entorno conserva una clave de la IA antigua. Sus rutas ya responden 404 en producción (24-12-2026) | Zaltyko | [ ] |

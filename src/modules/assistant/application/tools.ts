@@ -86,6 +86,8 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
     input: listInputSchema,
     prepare: (_context, { text }) => {
       const source = prepareList(text);
+      // Everything spoke of health: there is nothing to send, and she sees why.
+      if (!source.text.trim()) return { request: null, finish: () => tidyList({ rows: [] }, source) };
       return {
         request: listRequest(source),
         finish: (output: ListOutput | null) => (output ? tidyList(output, source) : null),
