@@ -92,6 +92,7 @@ describe("what she writes in her profile", () => {
       { club_answer: "yes" }, { organizationId: CLUB }, { athleteId: ENTRY },
       // Only a club says it, and only by answering.
       { place: "Confirmado por el club en marzo de 2025" }, { title: "Trabajo CONFIRMADO  por Zaltyko" },
+      { place: "Confirmado\u200b por el club" },
     ]) {
       expect(saveCoachEntrySchema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
     }

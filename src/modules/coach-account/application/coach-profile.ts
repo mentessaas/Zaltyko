@@ -11,10 +11,10 @@ import {
   changedElsewhere,
   deleteCoachAccount,
   isCoachAccountAvailable,
-  isPersonSuspended,
   requireCoachAccount,
   rows,
   stopped,
+  suspendedAmong,
   unavailable,
   UUID,
 } from "@/modules/coach-account/application/coach-account";
@@ -109,14 +109,15 @@ type ClubFacts = {
 
 /**
  * Where she coaches or did, and since when: from the club's own records, never
- * from what she writes. The day she left is the one in the audit log. Only a
+ * from what she writes. The day she left, or the last time she came back, is
+ * the one in the audit log: the time she was out is not asked about. Only a
  * club that is open, has a name for her and has somebody else to answer. Under
  * another name than the one Zaltyko checked, it is not checked.
  */
 const clubFacts = (of: SQL): SQL => sql`
   select o.id::text as club_id, m.id::text as member_id, m.user_id::text, btrim(left(btrim(o.name), 200)) as name, her.name as person,
     exists (select 1 from zaltyko.club_checks c where c.organization_id=o.id and c.checked_name=o.name) as checked,
-    to_char(m.created_at at time zone 'UTC', 'YYYY-MM') as started_on,
+    to_char(coalesce(back.at, m.created_at) at time zone 'UTC', 'YYYY-MM') as started_on,
     case when m.status='suspended' then to_char(gone.at at time zone 'UTC', 'YYYY-MM') end as ended_on
   from zaltyko.organization_members m
   join zaltyko.organizations o on o.id=m.organization_id and o.status in ('trial','active')
@@ -125,6 +126,8 @@ const clubFacts = (of: SQL): SQL => sql`
     where s.organization_id=m.organization_id and s.member_id=m.id order by s.created_at, s.id limit 1) her on her.name<>''
   left join lateral (select max(a.created_at) as at from zaltyko.audit_log a
     where a.organization_id=m.organization_id and a.target_id=m.id and a.action='team.member_suspend') gone on true
+  left join lateral (select max(a.created_at) as at from zaltyko.audit_log a
+    where a.organization_id=m.organization_id and a.target_id=m.id and a.action='team.member_restore') back on true
   where m.role='coach' and (m.status='active' or (m.status='suspended' and gone.at is not null))
     and exists (select 1 from zaltyko.organization_members boss where boss.organization_id=o.id
       and boss.role='owner' and boss.status='active' and boss.user_id is distinct from m.user_id)
@@ -151,14 +154,16 @@ type EntryRow = {
 
 /**
  * `left_on`: a "yes" from while she was in ends the first time she left after
- * it. Coming back is something else, which nobody has said yes to.
+ * it. Coming back is something else, which nobody has said yes to. Whoever was
+ * leaving at the very moment of the answer left just before it on the clock.
  */
 const ENTRIES = sql`select e.id::text, e.kind, e.title, e.place, e.started_on, e.ended_on, e.organization_id::text, e.club_answer,
     to_char(e.answered_at at time zone 'UTC', 'YYYY-MM') as answered_on, e.confirmed_name, e.revision,
     case when e.club_answer='yes' and e.ended_on is null then
-      (select to_char(min(a.created_at) at time zone 'UTC', 'YYYY-MM') from zaltyko.organization_members m
-        join zaltyko.audit_log a on a.organization_id=m.organization_id and a.target_id=m.id
-          and a.action='team.member_suspend' and a.created_at>=e.answered_at
+      (select to_char(coalesce(min(a.created_at) filter (where a.created_at>=e.answered_at),
+          max(a.created_at) filter (where m.status='suspended')) at time zone 'UTC', 'YYYY-MM')
+        from zaltyko.organization_members m
+        join zaltyko.audit_log a on a.organization_id=m.organization_id and a.target_id=m.id and a.action='team.member_suspend'
         where m.organization_id=e.organization_id and m.user_id=e.user_id) end as left_on
   from zaltyko.coach_profile_entries e`;
 
@@ -267,15 +272,19 @@ export async function saveCoachEntry(userId: string, entryId: string | null, inp
 }
 
 /** Her whole space. The clubs that had not answered yet have nothing to answer any more. */
-export async function leaveCoachSpace(userId: string): Promise<{ deleted: true }> {
+export const leaveCoachSpace = (userId: string): Promise<{ deleted: true }> =>
+  withoutQuestions(userId, () => deleteCoachAccount(userId));
+
+/** Runs what takes her space away, and then stops the bell of the clubs she had asked. */
+export async function withoutQuestions<T>(userId: string, leave: () => Promise<T>): Promise<T> {
   const asked = (await isCoachProfileAvailable())
     ? await rows<{ id: string }>(
         db,
         sql`select organization_id::text as id from zaltyko.coach_profile_entries
           where user_id=${userId}::uuid and club_answer='waiting' and organization_id is not null`
-      )
+      ).catch(() => [])
     : [];
-  const left = await deleteCoachAccount(userId);
+  const left = await leave();
   for (const { id } of asked) await withdrawJobQuestion({ organizationId: id, userId });
   return left;
 }
@@ -395,9 +404,9 @@ export async function listJobQuestions(input: { organizationId: string; userId: 
       db,
       sql`${waiting(input.organizationId, input.userId)} order by e.asked_at, e.id limit 50`
     );
-    if (!found.length || (await isPersonSuspended(input.userId))) return [];
-    const barred = await Promise.all(found.map(({ user_id }) => isPersonSuspended(user_id)));
-    return found.filter((_, index) => !barred[index]).map(({ id, person, started_on, ended_on }) => ({
+    const barred = await suspendedAmong([input.userId, ...found.map(({ user_id }) => user_id)]);
+    if (barred.has(input.userId)) return [];
+    return found.filter(({ user_id }) => !barred.has(user_id)).map(({ id, person, started_on, ended_on }) => ({
       id,
       name: person,
       startedOn: started_on,
@@ -421,8 +430,13 @@ export async function answerJobQuestion(
   const missing = () => notFound("Esa pregunta ya no está. Puede que la haya retirado.");
   if (!UUID.test(entryId)) throw missing();
   if (!(await isCoachProfileAvailable())) throw unavailable();
-  if (await isPersonSuspended(userId)) throw stopped();
   const { organizationId, answer } = seen;
+  const [asker] = await rows<{ user_id: string }>(
+    db,
+    sql`select user_id::text from zaltyko.coach_profile_entries where id=${entryId}::uuid and organization_id=${organizationId}::uuid`
+  );
+  const barred = await suspendedAmong([userId, ...(asker ? [asker.user_id] : [])]);
+  if (barred.has(userId)) throw stopped();
   const { owner, ...answered } = await db.transaction(async (tx) => {
     await assertRunsClub(tx, organizationId, userId, true);
     // Zaltyko cannot take the check away in the middle of a "yes".
@@ -436,7 +450,7 @@ export async function answerJobQuestion(
     if (stored.club_answer === answer) return { answer, replayed: true, owner: stored.owner };
     if (stored.club_answer !== "waiting") throw conflict("ALREADY_ANSWERED", "Ya estaba contestada.");
     const [question] = await rows<WaitingRow>(tx, sql`${waiting(organizationId, userId)} and e.id=${entryId}::uuid`);
-    if (!question || (await isPersonSuspended(stored.owner))) throw missing();
+    if (!question || barred.has(stored.owner)) throw missing();
     if (question.started_on !== seen.startedOn || question.ended_on !== seen.endedOn) {
       throw conflict("VERSION_CONFLICT", "Las fechas han cambiado mientras lo mirabas. Míralo otra vez antes de contestar.");
     }
@@ -464,27 +478,39 @@ export async function answerJobQuestion(
 /* Zaltyko                                                                   */
 /* ------------------------------------------------------------------------ */
 
-/** The clubs that Zaltyko has checked and keep that name, for its own panel. Null without the feature. */
-export async function listCheckedClubs(): Promise<Set<string> | null> {
+/** The clubs that Zaltyko has checked and the name they had, for its own panel. Null without the feature. */
+export async function listCheckedClubs(): Promise<Map<string, string> | null> {
   if (!(await isCoachProfileAvailable())) return null;
   // unbounded-read-ok: one row per club that Zaltyko checked by hand.
-  const found = await rows<{ id: string }>(db, sql`select c.organization_id::text as id from zaltyko.club_checks c
-    join zaltyko.organizations o on o.id=c.organization_id and o.name=c.checked_name`);
-  return new Set(found.map(({ id }) => id));
+  const found = await rows<{ id: string; name: string }>(
+    db,
+    sql`select organization_id::text as id, checked_name as name from zaltyko.club_checks`
+  );
+  return new Map(found.map(({ id, name }) => [id, name]));
 }
 
-/** Taking the check away also takes back what that club said yes to: it was not who it said. */
-export async function setClubChecked(input: { organizationId: string; checked: boolean; actorUserId: string }): Promise<void> {
+/**
+ * `name` is the one that was looked at: a club that changes it meanwhile is not
+ * that one. Taking the check away also takes back what the club said yes to.
+ */
+export async function setClubChecked(input: {
+  organizationId: string;
+  checked: boolean;
+  name: string;
+  actorUserId: string;
+}): Promise<void> {
   if (!(await isCoachProfileAvailable())) throw unavailable();
-  const { organizationId, checked, actorUserId } = input;
+  const { organizationId, checked, name, actorUserId } = input;
   const waitingFor = await db.transaction(async (tx) => {
-    const [club] = await rows(tx, sql`select 1 from zaltyko.organizations where id=${organizationId}::uuid for no key update`);
+    const [club] = await rows<{ name: string }>(tx, sql`select name from zaltyko.organizations where id=${organizationId}::uuid for no key update`);
     if (!club) throw notFound("No encontramos ese club.");
+    if (checked && club.name !== name) {
+      throw conflict("VERSION_CONFLICT", `Ahora se llama «${club.name}». Recarga la página y vuelve a mirarlo.`);
+    }
     const changed = await rows(
       tx,
       checked
-        ? sql`insert into zaltyko.club_checks (organization_id, checked_name)
-            select id, name from zaltyko.organizations where id=${organizationId}::uuid
+        ? sql`insert into zaltyko.club_checks (organization_id, checked_name) values (${organizationId}::uuid, ${name})
             on conflict (organization_id) do update set checked_name=excluded.checked_name, checked_at=clock_timestamp()
               where club_checks.checked_name<>excluded.checked_name
             returning organization_id`

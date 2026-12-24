@@ -146,7 +146,7 @@ export function Curriculum({
           ))}
           <p className="border-t border-club-line pt-4 text-[15px] text-club-soft">
             {entries.some(({ club }) => club)
-              ? `«Confirmado por el club» lo contestó en Zaltyko quien dirige ese club. Lo demás lo ha escrito ${account.displayName}.`
+              ? `Lo que va sobre morado lo contestó en Zaltyko quien dirige ese club. Lo demás lo ha escrito ${account.displayName}.`
               : `Escrito por ${account.displayName} en Zaltyko.`}
           </p>
         </div>

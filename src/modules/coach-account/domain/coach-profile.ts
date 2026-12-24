@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { coachLine } from "@/modules/coach-account/domain/coach-account";
+import { paperLine } from "@/modules/coach-account/domain/coach-account";
 
 /**
  * What a coach tells about herself, and the jobs a club says yes to (ADR-0036,
@@ -15,13 +15,7 @@ export const COACH_ENTRIES_MAX = 100;
 /** The times she may ask the same club in thirty days, also if she deletes the question. */
 export const CLUB_QUESTIONS_MAX = 3;
 
-/** Only a club says that, and only by answering. */
-const CLAIM = /confirmad[oa]s?\s+por/iu;
-const hers = (empty: string) =>
-  coachLine(ENTRY_TEXT_MAX, empty, `Hasta ${ENTRY_TEXT_MAX} letras`).refine(
-    (value) => !CLAIM.test(value),
-    "«Confirmado por» solo lo puede decir un club cuando se lo preguntas"
-  );
+const hers = (empty: string) => paperLine(ENTRY_TEXT_MAX, empty, `Hasta ${ENTRY_TEXT_MAX} letras`);
 
 /** `2019` or `2019-03`. */
 const WHEN = /^(19[4-9]\d|20\d{2})(-(0[1-9]|1[0-2]))?$/;

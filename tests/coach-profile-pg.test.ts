@@ -98,7 +98,7 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
       await db.execute(sql`insert into zaltyko.audit_log (organization_id, action, target_type, target_id, created_at)
         values (${organizationId}::uuid, 'team.member_suspend', 'organization_member', ${memberId}::uuid, ${day}::timestamptz)`);
     };
-    if (checked) await setClubChecked({ organizationId, checked, actorUserId: owner.userId });
+    if (checked) await setClubChecked({ organizationId, checked, name: `CI group classes ${label}`, actorUserId: owner.userId });
     return { ...academy, owner, coach, leaves, name: `CI group classes ${label}` };
   }
   const since = { startedOn: "2026-03", endedOn: null };
@@ -212,6 +212,24 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
     expect((await getCoachProfile(marta.userId)).entries).toMatchObject([{ ...until, club: { answer: "yes", here: false } }]);
   });
 
+  it("whoever came back is asked about since then, and whoever leaves while they answer has left", async () => {
+    const { organizationId, owner, coach, leaves } = await club("BACK");
+    const back = await coach("Lola", "2023-01-10T10:00:00Z");
+    await leaves(back, "2023-03-10T10:00:00Z");
+    await db.execute(sql`update zaltyko.organization_members set status='active' where id=${back.memberId}::uuid`);
+    await db.execute(sql`insert into zaltyko.audit_log (organization_id, action, target_type, target_id, created_at)
+      values (${organizationId}::uuid, 'team.member_restore', 'organization_member', ${back.memberId}::uuid, '2026-02-01T10:00:00Z')`);
+    // Not "since 2023": she was out for three years.
+    const { id } = await askClub(back.userId, { clubId: organizationId });
+    const now = { startedOn: "2026-02", endedOn: null };
+    expect(await questions(organizationId, owner)).toMatchObject([now]);
+    await answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...now });
+    // The log says when that change began: a moment before the yes.
+    await leaves(back, "2026-12-01T10:00:00Z");
+    await db.execute(sql`update zaltyko.coach_profile_entries set answered_at='2026-12-01T10:00:01Z' where id=${id}::uuid`);
+    expect((await getCoachProfile(back.userId)).entries).toMatchObject([{ startedOn: "2026-02", endedOn: "2026-12", club: { here: false } }]);
+  });
+
   it("after a no she may ask again a few times, and deleting the question does not start the count again", async () => {
     const { organizationId, owner, coach } = await club("NO");
     const marta = await coach("Marta");
@@ -233,7 +251,7 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
   });
 
   it("only a club that Zaltyko checked, and never one of somebody else or one's own", async () => {
-    const { organizationId, owner, coach } = await club("UNCHECKED", false);
+    const { organizationId, owner, coach, name } = await club("UNCHECKED", false);
     const marta = await coach("Marta");
     expect((await getCoachProfile(marta.userId)).clubs).toMatchObject([{ checked: false }]);
     await expect(askClub(marta.userId, { clubId: organizationId })).rejects.toEqual(refused("CLUB_NOT_CHECKED"));
@@ -245,13 +263,13 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
     expect((await getCoachProfile(owner.userId)).clubs).toEqual([]);
     await expect(askClub(owner.userId, { clubId: organizationId })).rejects.toEqual(refused("NOT_FOUND"));
 
-    await setClubChecked({ organizationId, checked: true, actorUserId: owner.userId });
+    await setClubChecked({ organizationId, checked: true, name, actorUserId: owner.userId });
     const { id } = await askClub(marta.userId, { clubId: organizationId });
     await answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...since });
     // It was not who it said: what it said yes to goes too.
-    await setClubChecked({ organizationId, checked: false, actorUserId: owner.userId });
+    await setClubChecked({ organizationId, checked: false, name, actorUserId: owner.userId });
     expect((await getCoachProfile(marta.userId)).entries).toMatchObject([{ club: { answer: "no" } }]);
-    await setClubChecked({ organizationId, checked: false, actorUserId: owner.userId });
+    await setClubChecked({ organizationId, checked: false, name, actorUserId: owner.userId });
     expect(await audits(organizationId)).toEqual(["club.checked", "coach_job.asked", "coach_job.confirmed", "club.check_withdrawn"]);
   });
 
@@ -263,10 +281,12 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
     await rename("Un club famoso");
     expect(await questions(organizationId, owner)).toEqual([]);
     await expect(answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...since })).rejects.toEqual(refused("NOT_FOUND"));
-    expect((await listCheckedClubs())!.has(organizationId)).toBe(false);
-    // Looked at again, with the name it has now.
-    await setClubChecked({ organizationId, checked: true, actorUserId: owner.userId });
-    expect((await listCheckedClubs())!.has(organizationId)).toBe(true);
+    // Zaltyko still sees that it was checked, and as what: that is how the check can be taken away.
+    expect((await listCheckedClubs())!.get(organizationId)).toBe(name);
+    // The name that was looked at, not the one it has when the button is pressed.
+    await expect(setClubChecked({ organizationId, checked: true, name, actorUserId: owner.userId })).rejects.toEqual(refused("VERSION_CONFLICT"));
+    await setClubChecked({ organizationId, checked: true, name: "Un club famoso", actorUserId: owner.userId });
+    expect((await listCheckedClubs())!.get(organizationId)).toBe("Un club famoso");
     await answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...since });
     await rename(name);
     expect((await getCoachProfile(marta.userId)).entries).toMatchObject([{ title: "Un club famoso", club: { confirmedName: "Marta Gil" } }]);

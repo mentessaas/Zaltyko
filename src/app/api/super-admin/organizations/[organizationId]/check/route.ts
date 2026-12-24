@@ -7,7 +7,7 @@ import { setClubChecked } from "@/modules/coach-account/application/coach-profil
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 const paramsSchema = z.object({ organizationId: z.guid() });
-const bodySchema = z.object({ checked: z.boolean() }).strict();
+const bodySchema = z.object({ checked: z.boolean(), name: z.string().min(1).max(500) }).strict();
 
 /** Zaltyko has looked at who is behind a club (ADR-0036). Only then may it say yes to the job of a coach. */
 export const PUT = withSuperAdmin(async (request, context) => {
@@ -16,7 +16,7 @@ export const PUT = withSuperAdmin(async (request, context) => {
   if (!params.success || !body.success) return apiError("VALIDATION_ERROR", "Recarga la página y vuelve a intentarlo.", 400);
   try {
     await setClubChecked({ ...params.data, ...body.data, actorUserId: context.userId });
-    return apiSuccess(body.data);
+    return apiSuccess({ checked: body.data.checked });
   } catch (error) {
     if (error instanceof OperationalError) return apiError(error.code, error.message, error.status);
     logger.error("Club check failed", error);

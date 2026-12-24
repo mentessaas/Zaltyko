@@ -82,12 +82,13 @@ There is no way back from a club to her account, because the plan of a club may 
   the count is in the audit log of the club, so deleting the question does not start it again.
 - A confirmation keeps the name of the club, the months and the name the club had for her, also if the club goes away.
   The club cannot take it back; she can delete it at any time. If she was in when it was given, the first time she
-  leaves puts the end by itself; coming back later is another job, that nobody has said yes to.
+  leaves puts the end by itself; coming back later is another job, that nobody has said yes to, and the question about
+  it starts the day she came back.
 - On her curriculum the confirmation has a mark of its own and, when she shows another name, the one the club said.
   Her own texts cannot say "confirmado por".
 - **Only a club that Zaltyko has checked** may be asked. `club_checks` has one row per checked club, set by the super
-  admin in `/super-admin/fundadores`, with the name it had: a club that changes its name has to be checked again before
-  it can answer. Taking the check away also takes back what that club confirmed.
+  admin in `/super-admin/fundadores`, with the name that was looked at: a club that changes its name has to be checked again
+  before it can answer, and the panel says so. Taking the check away also takes back what that club confirmed.
 - **Private by default.** Showing it to clubs or to everybody is a second switch,
   `ZALTYKO_COACH_PROFILE_SHARING_ENABLED`, which waits for the legal text.
 - **No files are uploaded.** The certificate about sexual offences is asked for and kept by each club

@@ -43,11 +43,11 @@ export const COACH_PLANS_MAX = 300;
 export const NO_GYMNAST_NAMES = "No pongas nombres de gimnastas: esto es tuyo, no del club.";
 
 const CONTROL = /[\u0000-\u001f\u007f]/u;
-/** One line of text of hers, without double spaces. */
+/** One line of text of hers, without double spaces nor what cannot be seen. */
 export const coachLine = (max: number, empty: string, long: string) =>
   z
     .string()
-    .transform((value) => value.normalize("NFC").replace(/\s+/gu, " ").trim())
+    .transform((value) => value.normalize("NFC").replace(/\p{Cf}/gu, "").replace(/\s+/gu, " ").trim())
     .pipe(
       z
         .string()
@@ -56,11 +56,19 @@ export const coachLine = (max: number, empty: string, long: string) =>
         .refine((value) => !CONTROL.test(value), "Hay caracteres que no valen")
     );
 
+/** What goes on her curriculum. Only a club says that, and only by answering (ADR-0036). */
+const CLAIM = /confirmad[oa]s?\s+por/iu;
+export const paperLine = (max: number, empty: string, long: string) =>
+  coachLine(max, empty, long).refine(
+    (value) => !CLAIM.test(value),
+    "«Confirmado por» solo lo puede decir un club cuando se lo preguntas"
+  );
+
 const COUNTRIES = new Set(COUNTRY_OPTIONS.map(({ code }) => code));
 
 export const coachAccountSchema = z
   .object({
-    displayName: coachLine(COACH_NAME_MAX, "Escribe tu nombre", `El nombre admite hasta ${COACH_NAME_MAX} letras`),
+    displayName: paperLine(COACH_NAME_MAX, "Escribe tu nombre", `El nombre admite hasta ${COACH_NAME_MAX} letras`),
     disciplines: z
       .array(z.enum(PLAN_DISCIPLINES))
       .min(1, "Elige al menos una")
@@ -71,7 +79,7 @@ export const coachAccountSchema = z
     countryCode: z.string().refine((code) => COUNTRIES.has(code), "Elige tu país"),
     zone: z.preprocess(
       (value) => (typeof value === "string" && value.trim() === "" ? null : value),
-      coachLine(COACH_ZONE_MAX, "Escribe tu zona", `La zona admite hasta ${COACH_ZONE_MAX} letras`).nullable()
+      paperLine(COACH_ZONE_MAX, "Escribe tu zona", `La zona admite hasta ${COACH_ZONE_MAX} letras`).nullable()
     ),
     /** Null to open the account; the revision she saw to change it. */
     expectedRevision: z.number().int().positive().nullable(),

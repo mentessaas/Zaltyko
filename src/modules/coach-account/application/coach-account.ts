@@ -112,21 +112,29 @@ export function unavailable(): OperationalError {
   return new OperationalError("FEATURE_NOT_AVAILABLE", "Tu cuenta no está disponible ahora mismo. Inténtalo más tarde.", 503);
 }
 
-/** Stopped by the super admin, which only marks her old profile and does not end her session. */
-export async function isPersonSuspended(userId: string): Promise<boolean> {
+/**
+ * Who of these was stopped by the super admin, which only marks the old profile
+ * and does not end a session. Never inside a transaction: it takes another
+ * connection, and it may ask for a table that is not there.
+ */
+export async function suspendedAmong(userIds: readonly string[]): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
   try {
-    const [profile] = await rows<{ stopped: boolean }>(
+    const found = await rows<{ user_id: string }>(
       db,
-      sql`select (is_suspended or not can_login) as stopped from public.profiles where user_id=${userId}::uuid limit 1`
+      sql`select user_id::text from public.profiles where (is_suspended or not can_login)
+        and user_id in (${sql.join(userIds.map((id) => sql`${id}::uuid`), sql`,`)})`
     );
-    return profile?.stopped === true;
+    return new Set(found.map(({ user_id }) => user_id));
   } catch (error) {
     // A database without the old tables has nobody stopped there. Anything else is not an answer.
     const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-    if (["42P01", "42703"].includes(String(code ?? cause?.code))) return false;
+    if (["42P01", "42703"].includes(String(code ?? cause?.code))) return new Set();
     throw error;
   }
 }
+
+const isPersonSuspended = async (userId: string): Promise<boolean> => (await suspendedAmong([userId])).has(userId);
 
 /** Before anything else, and outside any transaction: the feature is there and nobody has stopped this person. */
 export async function assertCoachAccountAvailable(userId: string): Promise<void> {

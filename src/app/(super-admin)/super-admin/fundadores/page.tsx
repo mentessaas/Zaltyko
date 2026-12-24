@@ -98,7 +98,9 @@ export default async function FounderPlansPage() {
                 </p>
               </div>
               <FounderPlanForm organizationId={organization.id} organizationName={organization.name} />
-              {checked ? <ClubCheck organizationId={organization.id} checked={checked.has(organization.id)} /> : null}
+              {checked ? (
+                <ClubCheck organizationId={organization.id} name={organization.name} checkedName={checked.get(organization.id) ?? null} />
+              ) : null}
             </li>
           ))}
         </ul>
