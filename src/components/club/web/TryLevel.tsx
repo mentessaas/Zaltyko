@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ const ELEMENTS = ["Rueda lateral", "Vertical contra la pared", "Puente desde el 
 /** The elements of a level: with the last one, she moves up. */
 export function TryLevel() {
   const [done, setDone] = useState<readonly string[]>(ELEMENTS.slice(0, 2));
+  const list = useRef<HTMLUListElement>(null);
   const passed = done.length === ELEMENTS.length;
   return (
     <div className="rounded-[28px] p-5 shadow-[0_0_0_1px_var(--club-line)] sm:p-7">
@@ -21,7 +22,7 @@ export function TryLevel() {
           ? "Alma tiene todo el nivel 1"
           : `A Alma le ${ELEMENTS.length - done.length === 1 ? "falta 1 elemento" : `faltan ${ELEMENTS.length - done.length} elementos`}`}
       </p>
-      <ul className="mt-3">
+      <ul ref={list} className="mt-3">
         {ELEMENTS.map((element) => {
           const has = done.includes(element);
           return (
@@ -65,7 +66,15 @@ export function TryLevel() {
                 <b className="block font-club-display text-2xl font-bold leading-tight">Pasa al nivel 2</b>
                 Su diploma, listo para imprimir
               </p>
-              <ClubButton tone="ghost" className="text-club-paper" onClick={() => setDone(ELEMENTS.slice(0, 2))}>
+              <ClubButton
+                tone="ghost"
+                className="text-club-paper"
+                onClick={() => {
+                  // This button goes away with the diploma.
+                  list.current?.querySelector("button")?.focus();
+                  setDone(ELEMENTS.slice(0, 2));
+                }}
+              >
                 Otra vez
               </ClubButton>
             </div>

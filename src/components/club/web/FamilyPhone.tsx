@@ -76,13 +76,16 @@ export function FamilyPhone() {
       <div className="overflow-clip rounded-[38px] border-[8px] border-[#161a3a] bg-club-bg">
         <div style={groupVars(MINI)} className="relative isolate overflow-clip bg-group p-5 text-club-paper">
           <Cloth look={MINI} />
-          <div key={tab} className="club-turn relative flex min-h-[150px] items-center gap-4">
-            <span className="shrink-0 rounded-[18px] bg-club-paper p-2.5">
-              <Leotard look={MINI} name="Lucía Vega" className="w-14" />
-            </span>
-            <div aria-live="polite">
-              <p className="font-club-display text-[26px] font-bold leading-[1.05]">{title}</p>
-              <p className="mt-2 leading-snug">{detail}</p>
+          {/* It stays while its words change: that is what gets read aloud. */}
+          <div aria-live="polite" className="relative">
+            <div key={tab} className="club-turn flex min-h-[150px] items-center gap-4">
+              <span className="shrink-0 rounded-[18px] bg-club-paper p-2.5">
+                <Leotard look={MINI} name="Lucía Vega" className="w-14" />
+              </span>
+              <div>
+                <p className="font-club-display text-[26px] font-bold leading-[1.05]">{title}</p>
+                <p className="mt-2 leading-snug">{detail}</p>
+              </div>
             </div>
           </div>
         </div>

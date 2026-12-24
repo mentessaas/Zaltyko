@@ -247,6 +247,19 @@
   display: none;
 }
 
+@media (min-width: 1024px) {
+  .club-story-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .club-story-page > .club-story-gymnast {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    height: 420px;
+  }
+}
+
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 500px) {
   .club-story {
     /* The stage, and nine tenths of a screen for each scene. */

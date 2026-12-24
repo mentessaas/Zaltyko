@@ -17,6 +17,7 @@ import {
   Quaternion,
   RedFormat,
   Scene,
+  SkinnedMesh,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -103,6 +104,16 @@ async function loadBody() {
 
   return {
     scene,
+    /** Every renderer leaves a mark on what it has drawn: without this, none of them would ever go. */
+    rest() {
+      tones.dispose();
+      scene.traverse((item) => {
+        if (item instanceof SkinnedMesh) item.skeleton.dispose();
+        if (!(item instanceof Mesh)) return;
+        item.geometry.dispose();
+        item.material.dispose();
+      });
+    },
     pose(turn: Turn, at: number) {
       const clip = clips[turn.clip];
       for (const [name, bone] of Object.entries(bones)) bone.quaternion.copy(rest[name]!);
@@ -149,14 +160,30 @@ function slowInTheAir(clip: Clip) {
 }
 
 let body: ReturnType<typeof loadBody> | null = null;
+let living = 0;
 
-/** Draws only when it is asked to: nothing runs while nothing changes. */
-export async function createGymnast(canvas: HTMLCanvasElement): Promise<Gymnast> {
+/**
+ * Draws only when it is asked to: nothing runs while nothing changes. The canvas
+ * is hers and goes with her: a browser only keeps a few of them alive.
+ */
+export async function createGymnast(place: HTMLElement): Promise<Gymnast> {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "display:block;width:100%;height:100%";
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.autoClear = false;
   body ??= loadBody();
   body.catch(() => (body = null));
-  const { scene, pose } = await body;
+  const leave = () => {
+    canvas.remove();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  };
+  const { scene, pose, rest } = await body.catch((error) => {
+    leave();
+    throw error;
+  });
+  living += 1;
+  place.append(canvas);
 
   const camera = new PerspectiveCamera(26, FULL.width / FULL.height, 0.1, 60);
   const away = (Math.max(HIGH / 2, LONG / 2 / camera.aspect) / Math.tan((camera.fov * Math.PI) / 360)) * 1.25;
@@ -207,7 +234,11 @@ export async function createGymnast(canvas: HTMLCanvasElement): Promise<Gymnast>
       pose(coming.turn, coming.at);
       renderer.render(scene, camera);
     },
-    dispose: () => renderer.dispose(),
+    dispose() {
+      leave();
+      living -= 1;
+      if (!living) rest();
+    },
   };
 }
 

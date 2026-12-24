@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 import { BLEED, type Gymnast, OPENING, type Turn } from "./gymnast-types";
 import { turnByHand } from "./hands";
+import { useAsked } from "./useAsked";
 
 /** A whole element, at the pace of the previous pictures. */
 const LASTS = 3200;
@@ -13,7 +14,7 @@ const bleed = `-${BLEED * 100}%`;
 const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
 
 interface PerformerProps {
-  /** The same object while nothing changes: with another one she changes clothes and does it again. */
+  /** With another one she changes clothes and does it again. */
   turn: Turn;
   /** She begins in the air and lands as the page goes by. Without it, she does her element when she is seen. */
   withScroll?: boolean;
@@ -27,16 +28,16 @@ interface PerformerProps {
 /** A gymnast anywhere on a page. She can be turned with the finger. */
 export function Performer({ turn, withScroll = false, action, children, className }: PerformerProps) {
   const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const place = useRef<HTMLDivElement>(null);
   const wearing = useRef(turn);
   const perform = useRef<() => void>(() => {});
   const [alive, setAlive] = useState(false);
+  const moving = useAsked("(prefers-reduced-motion: no-preference)");
 
   useEffect(() => {
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (saving || (calm && withScroll)) return;
-    const [hers, picture] = [box.current!, canvas.current!];
+    if (saving || !moving) return;
+    const [hers, picture] = [box.current!, place.current!];
     const yaw = { hover: 0, drag: 0, shown: 0 };
     let gymnast: Gymnast | null = null;
     let gone = false;
@@ -73,7 +74,7 @@ export function Performer({ turn, withScroll = false, action, children, classNam
     };
     perform.current = () => {
       // Changing clothes in the middle does not start it again.
-      if (!calm && performance.now() - began > LASTS) {
+      if (performance.now() - began > LASTS) {
         began = performance.now();
         if (withScroll) goal = 1;
       }
@@ -106,10 +107,12 @@ export function Performer({ turn, withScroll = false, action, children, classNam
     );
     near.observe(hers);
     const lost = () => {
+      gymnast?.dispose();
       gymnast = null;
       setAlive(false);
     };
-    picture.addEventListener("webglcontextlost", lost);
+    // It does not bubble: it is heard on its way down.
+    picture.addEventListener("webglcontextlost", lost, true);
     const letGo = turnByHand(hers, hers, yaw, wake);
     const watch = new ResizeObserver(wake);
     watch.observe(hers);
@@ -122,12 +125,14 @@ export function Performer({ turn, withScroll = false, action, children, classNam
       letGo();
       window.removeEventListener("scroll", read);
       window.removeEventListener("load", bring);
-      picture.removeEventListener("webglcontextlost", lost);
+      picture.removeEventListener("webglcontextlost", lost, true);
       gymnast?.dispose();
+      setAlive(false);
     };
-  }, [withScroll]);
+  }, [moving, withScroll]);
   useEffect(() => {
-    if (wearing.current === turn) return;
+    // By what it says: a page that is painted again sends another object with the same clothes.
+    if (JSON.stringify(wearing.current) === JSON.stringify(turn)) return;
     wearing.current = turn;
     perform.current();
   }, [turn]);
@@ -138,8 +143,9 @@ export function Performer({ turn, withScroll = false, action, children, classNam
         <div aria-hidden="true" className={cn("grid h-full place-items-center", alive && "invisible")}>
           {children}
         </div>
-        <canvas
-          ref={canvas}
+        <div
+          ref={place}
+          data-gymnast
           aria-hidden="true"
           className={cn("pointer-events-none absolute", !alive && "invisible")}
           style={{ left: bleed, top: bleed, width: `${(1 + 2 * BLEED) * 100}%`, height: `${(1 + 2 * BLEED) * 100}%` }}

@@ -11,6 +11,7 @@ import { webWidth } from "../WebFrame";
 import { StartButton } from "../WebPieces";
 import { BLEED, type Gymnast, OPENING } from "./gymnast-types";
 import { turnByHand } from "./hands";
+import { useAsked } from "./useAsked";
 import { stillOf, turnOf, type Who } from "./who";
 
 /** A gymnast with her element and her leotard, what the scene says and the piece of the app that does it. */
@@ -53,21 +54,14 @@ const bleed = `-${BLEED * 100}%`;
 export function Story({ label, scenes, origin, note }: StoryProps) {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const place = useRef<HTMLDivElement>(null);
   const spin = useRef<() => void>(() => {});
   const goTo = useRef<(scene: number) => void>(() => {});
   // Until it moves, every piece is finished: that is what search engines and the still version show.
   const [now, setNow] = useState<{ scene: number; step: number } | null>(null);
   const [alive, setAlive] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const pinned = useAsked(PINNED);
 
-  useEffect(() => {
-    const asked = window.matchMedia(PINNED);
-    const answer = () => setPinned(asked.matches);
-    answer();
-    asked.addEventListener("change", answer);
-    return () => asked.removeEventListener("change", answer);
-  }, []);
   useEffect(() => {
     if (!pinned) return;
     const turns = scenes.map(turnOf);
@@ -75,7 +69,7 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
     const opening = OPENING[scenes[0]!.clip];
     const LAST = scenes.length - 1;
     const END = LAST + PLAY;
-    const [story, floor, picture] = [section.current!, stage.current!, canvas.current!];
+    const [story, floor, picture] = [section.current!, stage.current!, place.current!];
     const hers = picture.parentElement!;
     const layers = [...floor.querySelectorAll<HTMLElement>("[data-scene]")];
     const walls = layers.map((layer) => layer.querySelector<HTMLElement>("[data-wall]")!);
@@ -102,7 +96,8 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
         height: frame.height,
         scene: Math.max(1, (story.offsetHeight - frame.height) / END),
         x: box.left - frame.left,
-        y: box.top - frame.top,
+        // Where she ends: under the menu she is lower, but the curtain comes later.
+        y: hers.offsetTop + picture.offsetTop,
         wide: box.width,
       };
       read();
@@ -201,10 +196,12 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
       }
     };
     const lost = () => {
+      gymnast?.dispose();
       gymnast = null;
       setAlive(false);
     };
-    picture.addEventListener("webglcontextlost", lost);
+    // It does not bubble: it is heard on its way down.
+    picture.addEventListener("webglcontextlost", lost, true);
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (!saving) {
       if (document.readyState === "complete") void bring();
@@ -217,7 +214,7 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
       window.removeEventListener("scroll", read);
       window.removeEventListener("load", bring);
       letGo();
-      picture.removeEventListener("webglcontextlost", lost);
+      picture.removeEventListener("webglcontextlost", lost, true);
       gymnast?.dispose();
       for (const item of [...layers, ...walls]) item.style.clipPath = "";
       for (const cloth of cloths) cloth.style.transform = "";
@@ -278,8 +275,9 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
 
         <div className={cn(webWidth, "club-story-page club-story-live pointer-events-none")}>
           <div className="club-story-gymnast pointer-events-auto cursor-grab touch-pan-y active:cursor-grabbing">
-            <canvas
-              ref={canvas}
+            <div
+              ref={place}
+              data-gymnast
               aria-hidden="true"
               className={cn("pointer-events-none absolute", !alive && "invisible")}
               style={{

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from "node:fs";
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -40,6 +40,14 @@ const user = userEvent.setup();
 /** Whether the visitor accepts movement. */
 const moves = (yes: boolean) =>
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("no-preference") ? yes : !yes, addEventListener: () => {}, removeEventListener: () => {} }));
+/** Everything is on the screen. */
+class Seen {
+  constructor(private tell: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.tell([{ isIntersecting: true }]);
+  }
+  disconnect() {}
+}
 const draw = vi.hoisted(() => vi.fn());
 vi.mock("@/components/club/web/story/gymnast", () => ({ createGymnast: async () => ({ draw, dispose: () => {} }) }));
 beforeEach(() => {
@@ -75,8 +83,12 @@ describe("the public home, redesigned", () => {
     expect(main.getByText("Hasta 30 gimnastas y dos personas en el equipo.")).toBeTruthy();
   });
 
-  it("tells the whole story, already finished, without movement or scripts", () => {
+  it("tells the whole story, already finished, without movement or scripts", async () => {
+    draw.mockClear();
+    vi.stubGlobal("IntersectionObserver", Seen);
     const { container } = render(<HomePage />);
+    // She comes in several steps: long enough for all of them.
+    await act(() => new Promise((ok) => setTimeout(ok, 50)));
     const story = container.querySelector(".club-story")!;
     expect([...story.querySelectorAll("img")].every((image) => /-quieta\.webp$/.test(image.getAttribute("src")!))).toBe(true);
     for (const done of ["Lista guardada", "Pagada", "Pasa al nivel 2"]) expect(story.textContent).toContain(done);
@@ -152,6 +164,33 @@ describe("the pieces that can be tried", () => {
     await user.type(screen.getByLabelText("Nombre del grupo"), "Las Panteras");
     expect(container.querySelector("section")!.style.getPropertyValue("--group")).toBe("#d11a57");
     expect(screen.getByText("Las Panteras")).toBeTruthy();
+  });
+
+  it("puts the leotard on the gymnast, who does her element again", async () => {
+    moves(true);
+    vi.stubGlobal("IntersectionObserver", Seen);
+    draw.mockClear();
+    render(<DressGroup />);
+    await waitFor(() => expect(draw).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Frambuesa" }));
+    await user.click(screen.getByRole("button", { name: "Mortal" }));
+    await waitFor(() => expect(draw.mock.calls.at(-1)![0]).toMatchObject({ clip: "mortal", base: "#d11a57" }));
+  });
+
+  it("does not start her again when only the price changes", async () => {
+    moves(true);
+    vi.stubGlobal("IntersectionObserver", Seen);
+    draw.mockClear();
+    render(<PricingPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ver el mortal" })).toBeTruthy());
+    await act(() => new Promise((ok) => setTimeout(ok, 300)));
+    const before = draw.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Al año" }));
+    await act(() => new Promise((ok) => setTimeout(ok, 200)));
+    expect(draw.mock.calls.length).toBe(before);
+    await user.click(screen.getByRole("button", { name: "Ver el mortal" }));
+    await act(() => new Promise((ok) => setTimeout(ok, 200)));
+    expect(draw.mock.calls.length).toBeGreaterThan(before);
   });
 
   it("says who is training at the hour somebody chooses", () => {
