@@ -104,7 +104,7 @@ export function WebHeader() {
         </button>
       </nav>
       {open ? (
-        <div id="web-menu" className="mx-3 rounded-[22px] bg-club-paper p-3 shadow-[0_16px_50px_#0b0d2040] md:hidden">
+        <div id="web-menu" className="mx-3 rounded-[22px] bg-club-paper p-3 text-club-paper-ink shadow-[0_16px_50px_#0b0d2040] md:hidden">
           <ul>
             {[...LINKS, { href: "/auth/login", label: "Entrar" }].map(({ href, label }) => (
               <li key={href}>

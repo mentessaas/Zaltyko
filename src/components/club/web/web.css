@@ -233,12 +233,12 @@
 }
 
 /* The menu lies on the cloth too, until it comes back on its own white. */
-.dark .club-web:has(> .club-dressed) > header:not(.fixed) {
+.dark .club-web:has(> .club-dressed) > header:not(.bg-club-paper) {
   color: #f3f3fb;
   --club-focus: #f3f3fb;
 }
 
-.dark .club-web:has(> .club-dressed) > header:not(.fixed) a[href^="/auth/register"] {
+.dark .club-web:has(> .club-dressed) > header:not(.bg-club-paper) a[href^="/auth/register"] {
   background: #ffffff;
   color: #161a3a;
 }
