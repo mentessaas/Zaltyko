@@ -94,14 +94,6 @@ export default defineConfig({
     ...(isPublicReadOnlyRun || isLocalSupabaseRun
       ? { serviceWorkers: "block" as const }
       : {}),
-    // globals.css scrolls smoothly unless reduced motion is requested. Playwright
-    // treats scrolling as instant: it reads the button's position, presses, and
-    // checks the target only on pointerdown. While the page still glides, the
-    // release lands outside the button and the click is lost without any error
-    // (WebKit on busy runners). Reduced motion makes every scroll instant.
-    ...(isLocalSupabaseRun
-      ? { contextOptions: { reducedMotion: "reduce" as const } }
-      : {}),
     navigationTimeout: 60_000,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",

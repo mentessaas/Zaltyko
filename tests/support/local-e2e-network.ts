@@ -145,6 +145,22 @@ export type LocalNetworkGuardReport = {
   expectedBlockedTelemetryRequests: string[];
 };
 
+/**
+ * globals.css scrolls smoothly, and Playwright treats every scroll as instant:
+ * it reads the button's position, presses, and checks the target only on
+ * pointerdown. While the page still glides, the release lands outside the
+ * button and the click is lost without any error (WebKit on busy runners).
+ * Only scrolling changes: emulating reduced motion would also give every element
+ * a 0.01 ms transition, so sizes read right after a resize would be stale.
+ */
+export async function forceInstantScrolling(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("html { scroll-behavior: auto !important; }");
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
+}
+
 export async function installLocalE2ENetworkGuard(
   context: BrowserContext,
   input: { baseUrl: string; supabaseUrl: string }
