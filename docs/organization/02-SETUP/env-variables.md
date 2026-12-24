@@ -32,10 +32,11 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 BREVO_API_KEY=your-brevo-api-key
 ```
 
-### AI (MiniMax)
+### AI (the included assistant, off by default; see `docs/producto/ayudante.md`)
 ```env
-MINIMAX_API_KEY=your-minimax-api-key
-MINIMAX_BASE_URL=https://api.minimax.io/v1/text/chatcompletion_v2
+ZALTYKO_ASSISTANT_ENABLED=false
+ZALTYKO_ASSISTANT_PROVIDER=bedrock-eu
+AWS_BEARER_TOKEN_BEDROCK=
 ```
 
 ### Vercel KV (Rate Limiting)
@@ -72,6 +73,3 @@ RATE_LIMIT_TEST_SECRET=dev-secret
 1. Create account at brevo.com
 2. Get API key from Settings > SMTP & API
 
-### MiniMax
-1. Create account at minimax.chat
-2. Get API key from Dashboard

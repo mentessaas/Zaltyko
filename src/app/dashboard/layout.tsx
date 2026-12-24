@@ -10,7 +10,6 @@ import { Sidebar } from "@/components/dashboard/Sidebar";
 import { RealtimeNotificationsProvider } from "@/components/providers/RealtimeNotificationsProvider";
 import { logger } from "@/lib/logger";
 import { DashboardSkipLink } from "@/components/dashboard/DashboardSkipLink";
-import { ChatWidgetWrapper } from "@/components/chat/ChatWidgetWrapper";
 import { GlobalTopNav } from "@/components/navigation/GlobalTopNav";
 import { LegacyWorkspaceRedirect } from "@/components/navigation/LegacyWorkspaceRedirect";
 import { resolveUserHome } from "@/lib/auth/resolve-user-home";
@@ -167,7 +166,6 @@ export default async function DashboardLayout({
         <main id="main-content" className="min-w-0 flex-1" tabIndex={-1}>
           <div className="mx-auto max-w-7xl px-4 py-4 pb-24 sm:px-6 sm:py-6 sm:pb-24 lg:px-8 lg:py-8 lg:pb-8">
             <RealtimeNotificationsProvider userId={profile.userId} tenantId={profile.tenantId} />
-            <ChatWidgetWrapper />
             {children}
           </div>
         </main>
