@@ -3,6 +3,7 @@ import { PublicPageShell } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { MEXICO } from "@/app/(site)/landings/landing-copy";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { LandingHero } from "@/app/(site)/landings/LandingHero";
 import {
   LandingStatement,
@@ -37,18 +38,20 @@ export default function MexicoLandingPage(): JSX.Element {
   return (
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <LandingHero copy={c} piece={<PesoFeesPiece />} />
-      <LandingStatement
-        id="mexico-hours"
-        tone="chalk"
-        ghost="MX"
-        title={
-          <>
-            De Tijuana a Cancún, <TapeBlue>cada sede a su hora.</TapeBlue>
-          </>
-        }
-        body="Cada sede tiene su zona horaria. Las sesiones y los vencimientos de las cuotas usan la hora local de la sede."
-        piece={<TimezonePiece country="MX" />}
-      />
+      {isNewUiEnabled() ? null : (
+        <LandingStatement
+          id="mexico-hours"
+          tone="chalk"
+          ghost="MX"
+          title={
+            <>
+              De Tijuana a Cancún, <TapeBlue>cada sede a su hora.</TapeBlue>
+            </>
+          }
+          body="Cada sede tiene su zona horaria. Las sesiones y los vencimientos de las cuotas usan la hora local de la sede."
+          piece={<TimezonePiece country="MX" />}
+        />
+      )}
       <LandingStatement
         id="mexico-today"
         tone="white"

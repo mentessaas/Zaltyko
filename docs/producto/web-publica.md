@@ -15,20 +15,35 @@ home shows the panel as it is inside, so both change at once. Visual rules: `doc
 
 ## The home
 
-The approved prototype: what it is, a list to try, the afternoon in the colours of each group, the pasted Excel, what comes after the class, prices and
-questions. On a phone it is less than half as long as the previous one.
+A story, then the list to try, dressing a group, the afternoon with its clock, what a family sees, prices and questions.
 
-- **The gymnast** does three elements (pirouette, cartwheel and salto), with five gymnasts in the leotards of five groups, as in the prototype: `TURNS` in
-  `HomeHero.tsx`. Each is an animated picture (`public/gimnasta/`, about 300 KB) rendered from the prototype's 3D with one camera, so that she keeps her size
-  and her floor; it plays once and rests. They come one at a time, after the page has loaded, and never with "less movement" or "save data": then there is
-  only the still one (6 KB). A button stops them (WCAG 2.2.2). No 3D code travels.
-- **The words change with her** (`SAYS`), four seconds each (chosen by Elvis on 23 December): she finishes and the next one comes. That is why each text has nine words or so. The first is the only `h1`, "El software de tu academia de gimnasia", and it never stops being
-  it; while another message is shown, that sentence stays above in small. All of them are in the page from the server, one over the other: nothing moves,
-  and search engines and screen readers have every one. The title and the description of the page do not change. Every message has to be true today and
-  fit in three lines on a phone.
-- On a computer she is as tall as fits beside the words: no part of her, in any moment, may touch them.
+- **The story** (`story/Story.tsx`, asked for by Elvis on 24 December: "que las pantallas pasen según voy bajando, como si fuera modo historia"). The stage stays
+  while the page goes by, and the scroll is the clock: in each scene the gymnast does her element, a piece of the app gets done step by step
+  (`ScenePieces.tsx`), and a curtain in the colours of the next group brings the next one. Nothing runs on its own, so there is no stop button. The bar at the
+  bottom shows the scenes and goes to any of them.
+- **The gymnast** (`story/gymnast.ts`) is the 3D body of the prototype (CC0, 280 KB) with our own motion data (`public/gimnasta/movimientos.json`) and draws only when
+  something changes. `three` and the body come after the page has loaded, never with "save data"; the page knows her only through `gymnast-types.ts`. She can
+  be turned with the finger or with a button. Until she comes, or if 3D fails, there is a still picture of the same moment (`*-quieta.webp`, 5 to 9 KB).
+- **Without movement, without scripts or on a very low screen** the same scenes come one under another, with every piece finished. It is decided in CSS
+  (`web.css`, the same question as `PINNED` in `Story.tsx`), so that nothing jumps.
+- **For search engines:** the first scene is the only `h1`, the others are `h2`, and all of it is in the page from the server.
+- Every message has to be true today and fit in three lines on a phone. There she is as tall as fits over the highest title of the story (`--room`), so she never
+  covers a word: short texts and pieces leave her more room.
+- One gymnast per colour (`who.ts`), with skins that can be seen on every wall. A clip that begins in the air begins when she lands.
+- The menu comes back over the page on the way up (`WebHeader.tsx`).
+- **Dressing a group** (`DressGroup.tsx`) is the picker of the app (`LeotardPicker`) with the gymnast wearing the result.
+- **The afternoon** (`AfternoonClock.tsx`): the hour goes by with the page until somebody takes the clock.
 - **The list** (`TryList.tsx`) works as the one inside: everybody starts in, tap who is missing, save. It saves nothing.
 - Every name and amount is invented. No testimonials and no figures of clubs.
+
+## The other pages
+
+- **Artistic, rhythmic, Spain, Mexico and Excel** open with a story of their own (`story/LandingStory.tsx`, pieces in `LandingPieces.tsx`); the piece to try that
+  they had is right after, with the long text, and what the story tells is not told again below. **Rhythmic only does the cartwheel**: the salto and the pirouette in the air are not rhythmic.
+- **Product, prices, help, questions and the kit** have her beside the title (`story/Performer.tsx`): she begins in the air and lands as the page goes by.
+  Product can be tried piece by piece: `TryList`, `TryWeek`, `TryFees`, `TryLevel` and `FamilyPhone`.
+- Guides and legal texts stay quiet: only the cloth behind the title drifts.
+- A new colour or element needs its still picture: a test looks for every one that the pages name.
 
 ## What it may say
 

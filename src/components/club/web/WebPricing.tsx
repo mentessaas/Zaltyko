@@ -42,12 +42,13 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
         id="pricing-title"
         look={pageLook("pricing-title")}
         title="Empieza gratis. Paga cuando el club crezca."
-        lede="Prueba Club 30 días sin tarjeta. Al acabar no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí. Si tienes más de 30 gimnastas, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran."
+        lede="Prueba Club 30 días sin tarjeta."
+        straight
       >
         {saleNote ? <p className="font-semibold">{saleNote}</p> : null}
       </WebHero>
 
-      <section aria-label="Planes" className={cn(webWidth, "py-12 lg:py-20")}>
+      <section aria-label="Planes" className={cn(webWidth, "py-7 lg:py-20")}>
         <Segmented<Interval>
           label="Cada cuánto se paga"
           options={[
@@ -141,6 +142,10 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
             );
           })}
         </ul>
+        <p className="mt-6 max-w-[80ch] text-lg">
+          Al acabar los 30 días no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí. Si tienes más de 30
+          gimnastas, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran.
+        </p>
         <p className="mt-4 max-w-[80ch] text-club-soft">
           Precios finales, con IVA, para Península y Baleares. La primera sede va incluida; cada sede más cuesta{" "}
           {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.month)} al mes o {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.year)} al año.

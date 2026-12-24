@@ -12,7 +12,7 @@ import { LandingClose } from "@/app/(site)/landings/LandingClose";
 import { RhythmicLevelPiece } from "@/app/(site)/landings/RhythmicLevelPiece";
 import { ApparatusWall } from "@/app/(site)/landings/ApparatusWall";
 import { FeesPiece } from "@/app/(site)/mat/story/FeesPiece";
-import { OwedPiece } from "@/components/club/web/pieces";
+import { TryFees } from "@/components/club/web/TryFees";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
 
@@ -38,30 +38,38 @@ export default function RhythmicLandingPage(): JSX.Element {
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <StoryProvider>
         <LandingHero copy={c} piece={<RhythmicLevelPiece />} />
-        <LandingStatement
-          id="rhythmic-apparatus"
-          tone="mat"
-          ghost="CINTA"
-          title={
-            <>
-              Tú escribes <Tape>cada nivel.</Tape>
-            </>
-          }
-          body="En rítmica no hay biblioteca cargada: escribes los elementos de cada nivel con tus palabras, los repartes por aparato y marcas cuáles son obligatorios. Cada gimnasta lleva su progreso y, al completar el nivel, su diploma."
-        >
-          <ApparatusWall />
-        </LandingStatement>
+        {isNewUiEnabled() ? null : (
+          <LandingStatement
+            id="rhythmic-apparatus"
+            tone="mat"
+            ghost="CINTA"
+            title={
+              <>
+                Tú escribes <Tape>cada nivel.</Tape>
+              </>
+            }
+            body="En rítmica no hay biblioteca cargada: escribes los elementos de cada nivel con tus palabras, los repartes por aparato y marcas cuáles son obligatorios. Cada gimnasta lleva su progreso y, al completar el nivel, su diploma."
+          >
+            <ApparatusWall />
+          </LandingStatement>
+        )}
         <LandingStatement
           id="rhythmic-fees"
           tone="chalk"
           flip
           title={
             <>
-              Cuotas al día, <Tape>sin libreta.</Tape>
+              {isNewUiEnabled() ? (
+                "Prueba a apuntar un pago"
+              ) : (
+                <>
+                  Cuotas al día, <Tape>sin libreta.</Tape>
+                </>
+              )}
             </>
           }
           body="Emites las cuotas mensuales de cada familia y registras los pagos que recibes: ves al momento qué está pendiente y qué está pagado."
-          piece={isNewUiEnabled() ? <OwedPiece /> : <FeesPiece />}
+          piece={isNewUiEnabled() ? <TryFees /> : <FeesPiece />}
         />
         <LandingFacts facts={c.facts} />
         <LandingFaq faqs={faqs} />

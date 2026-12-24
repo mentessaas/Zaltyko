@@ -61,18 +61,20 @@ export default function ExcelLandingPage(): JSX.Element {
         >
           <ExcelColumns />
         </LandingStatement>
-        <LandingStatement
-          id="excel-steps"
-          tone="mat"
-          title={
-            <>
-              Cuatro pasos <Tape>y está dentro.</Tape>
-            </>
-          }
-          body="Lo haces desde la cuenta de la propiedad o de la administración."
-        >
-          <ImportSteps fromStart={newUi} />
-        </LandingStatement>
+        {newUi ? null : (
+          <LandingStatement
+            id="excel-steps"
+            tone="mat"
+            title={
+              <>
+                Cuatro pasos <Tape>y está dentro.</Tape>
+              </>
+            }
+            body="Lo haces desde la cuenta de la propiedad o de la administración."
+          >
+            <ImportSteps fromStart={newUi} />
+          </LandingStatement>
+        )}
         <LandingFacts facts={c.facts} />
         <LandingFaq faqs={faqs} />
         <LandingLinks current={c.slug} />

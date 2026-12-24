@@ -82,7 +82,7 @@ export function RhythmicLevelPiece(): JSX.Element {
           sub="Ejemplo con datos ficticios · elementos escritos por la academia"
         />
         <div className="overflow-x-auto bg-white px-3 py-3">
-          <div className="flex w-max gap-2">
+          <div className="flex flex-wrap gap-2">
             {APPARATUS.map((item) => {
               const size = ELEMENTS.filter(
                 (element) => element.apparatus === item

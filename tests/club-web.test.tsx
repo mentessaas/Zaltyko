@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,10 +14,22 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ 
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
 
 import FaqPage from "@/app/(site)/faq/page";
+import { ARTISTIC, EXCEL, MEXICO, RHYTHMIC, SPAIN } from "@/app/(site)/landings/landing-copy";
 import SpainPage from "@/app/espana/page";
+import ArtisticPage from "@/app/gimnasia-artistica/page";
+import RhythmicPage from "@/app/gimnasia-ritmica/page";
+import MexicoPage from "@/app/mexico/page";
 import HomePage, { metadata as homeMetadata } from "@/app/page";
+import ExcelPage from "@/app/pasar-de-excel/page";
 import PricingPage from "@/app/pricing/page";
+import { AfternoonClock } from "@/components/club/web/AfternoonClock";
+import { DressGroup } from "@/components/club/web/DressGroup";
+import { HomePrices } from "@/components/club/web/HomePrices";
+import { OPENING } from "@/components/club/web/story/gymnast-types";
+import { TryFees } from "@/components/club/web/TryFees";
+import { TryLevel } from "@/components/club/web/TryLevel";
 import { TryList } from "@/components/club/web/TryList";
+import { TryWeek } from "@/components/club/web/TryWeek";
 import { NEW_UI_FLAG } from "@/lib/club-ui/flag";
 import { helpArticles } from "@/lib/help/articles";
 import { clubHelpCategories, clubHelpFaqs } from "@/lib/help/club-articles";
@@ -26,9 +38,24 @@ import { homeStructuredData } from "@/lib/launch/home-structured-data";
 import { CLUB_FAQS, CLUB_SALE_NOTE, publicFaqs } from "@/lib/launch/public-faqs";
 
 const user = userEvent.setup();
+/** Whether the visitor accepts movement. */
+const moves = (yes: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("no-preference") ? yes : !yes, addEventListener: () => {}, removeEventListener: () => {} }));
+/** Everything is on the screen. */
+class Seen {
+  constructor(private tell: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe() {
+    this.tell([{ isIntersecting: true }]);
+  }
+  disconnect() {}
+}
+const draw = vi.hoisted(() => vi.fn());
+vi.mock("@/components/club/web/story/gymnast", () => ({ createGymnast: async () => ({ draw, dispose: () => {} }) }));
 beforeEach(() => {
   vi.stubEnv(NEW_UI_FLAG, "true");
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+  moves(false);
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
 });
 afterEach(() => {
   cleanup();
@@ -57,50 +84,68 @@ describe("the public home, redesigned", () => {
     expect(main.getByText("Hasta 30 gimnastas y dos personas en el equipo.")).toBeTruthy();
   });
 
-  it("shows a still picture to who asks for less movement", () => {
+  it("tells the whole story, already finished, without movement or scripts", async () => {
+    draw.mockClear();
+    vi.stubGlobal("IntersectionObserver", Seen);
     const { container } = render(<HomePage />);
-    expect(container.querySelector("img")!.getAttribute("src")).toMatch(/-quieta\.webp$/);
-    expect(screen.queryByRole("button", { name: "Parar los movimientos" })).toBeNull();
+    // She comes in several steps: long enough for all of them.
+    await act(() => new Promise((ok) => setTimeout(ok, 50)));
+    const story = container.querySelector(".club-story")!;
+    expect([...story.querySelectorAll("img")].every((image) => /-quieta\.webp$/.test(image.getAttribute("src")!))).toBe(true);
+    for (const done of ["Lista guardada", "Pagada", "Pasa al nivel 2"]) expect(story.textContent).toContain(done);
+    expect(screen.queryByRole("button", { name: "Gírala" })).toBeNull();
+    expect(draw).not.toHaveBeenCalled();
   });
 
   it("has one heading and every message in the page that search engines get", () => {
     const html = renderToStaticMarkup(<HomePage />);
     expect(html.match(/<h1[^>]*>([^<]*)<\/h1>/g)?.map((item) => item.replace(/<[^>]*>/g, ""))).toEqual(["El software de tu academia de gimnasia"]);
     for (const message of ["Pasa lista en tres toques", "Quién debe, cuánto y desde cuándo", "Tu Excel, convertido en club", "Sabes quién puede subir de nivel"]) {
-      expect(html).toContain(`>${message}</p>`);
+      expect(html).toContain(`>${message}</h2>`);
     }
     expect(String(homeMetadata.title ?? "")).not.toMatch(/tres toques/);
   });
 
-  it("shows another element each time, with her own leotard, until somebody stops it", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => (asked.push(url), { ok: true, blob: async () => new Blob([url]) })));
-    let made = 0;
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => `blob:${++made}`, revokeObjectURL: () => {} }));
-    HTMLImageElement.prototype.decode = async () => {};
+  it("goes from one scene to the next with the scroll, and back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    moves(true);
+    draw.mockClear();
+    // A stage of 1000 and a story of five scenes: 1000 of scroll each.
+    let scrolled = 0;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(5700);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return (this.className.includes("club-story relative") ? { top: -scrolled, width: 1000, height: 5700 } : { top: 0, left: 0, width: 1000, height: 1000 }) as DOMRect;
+    });
     const { container } = render(<HomePage />);
-    const picture = () => container.querySelector("#main-content img")!.getAttribute("src");
-    const wall = () => container.querySelector<HTMLElement>('[aria-labelledby="hero-title"]')!.style.getPropertyValue("--group-light");
-    const walls: string[] = [];
-    for (let turn = 1; turn <= 6; turn += 1) {
-      await act(() => vi.advanceTimersByTimeAsync(turn === 1 ? 50 : 4000));
-      expect(picture()).toBe(`blob:${turn}`);
-      walls.push(wall());
-    }
-    expect(asked.map((url) => url.replace(/.*\/(\w+)-.*/, "$1"))).toEqual(["pirueta", "rueda", "mortal", "pirueta", "mortal"]);
-    expect(new Set(walls.slice(0, 5)).size).toBe(5);
-    expect(walls[5]).toBe(walls[0]);
-    // The words go with her: one message at a time, and the heading of the page is always the same one.
-    const shown = () => [...container.querySelectorAll('[aria-labelledby="hero-title"] .grid > div')].filter((item) => !item.className.includes("opacity-0"));
-    expect(shown().map((item) => item.querySelector("h1, .font-club-display")!.textContent)).toEqual(["El software de tu academia de gimnasia"]);
-    fireEvent.click(screen.getByRole("button", { name: "Parar los movimientos" }));
-    await act(() => vi.advanceTimersByTimeAsync(20_000));
-    expect(picture()).toBe("blob:6");
-    fireEvent.click(screen.getByRole("button", { name: "Seguir con los movimientos" }));
-    await act(() => vi.advanceTimersByTimeAsync(50));
-    expect(picture()).toBe("blob:7");
+    const to = async (where: number) => {
+      scrolled = where;
+      fireEvent.scroll(window);
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      return draw.mock.calls.at(-1)!;
+    };
+    const current = () => container.querySelector('.club-story [aria-current="step"]')!.textContent;
+    const piece = (id: string) => container.querySelector(`[data-scene="${id}"] .club-story-piece`)!.textContent;
+
+    const [first, at] = await to(0);
+    expect(first).toMatchObject({ clip: "pirueta", base: "#6a3bd6" });
+    expect(at).toBeCloseTo(OPENING.pirueta);
+    expect(current()).toBe("Inicio");
+    expect(piece("lista")).toContain("6 vienen");
+
+    // The curtain is half way: the next one waits under it.
+    const [, , , coming] = await to(850);
+    expect(coming).toMatchObject({ turn: { clip: "rueda" }, at: 0 });
+
+    const [second] = await to(1690);
+    expect(second).toMatchObject({ clip: "rueda", base: "#c94600" });
+    expect(current()).toBe("La lista");
+    expect(piece("lista")).toContain("Lista guardada");
+    await to(4700);
+    expect(current()).toBe("Los niveles");
+    await to(1100);
+    expect(current()).toBe("La lista");
+    expect(piece("lista")).toContain("6 vienen");
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -109,6 +154,107 @@ describe("the public home, redesigned", () => {
     const said = homeStructuredData({ description: "", url: "" }).faqPage.mainEntity;
     const seen = [...container.querySelectorAll("#main-content details")].map((item) => [item.querySelector("summary")!.textContent, item.querySelector("p")!.textContent]);
     expect(seen).toEqual(said.map(({ name, acceptedAnswer }) => [name, acceptedAnswer.text]));
+  });
+});
+
+describe("the pieces that can be tried", () => {
+  it("dresses a group, and shows it with its name in the timetable", async () => {
+    const { container } = render(<DressGroup />);
+    await user.click(screen.getByRole("button", { name: "Frambuesa" }));
+    await user.clear(screen.getByLabelText("Nombre del grupo"));
+    await user.type(screen.getByLabelText("Nombre del grupo"), "Las Panteras");
+    expect(container.querySelector("section")!.style.getPropertyValue("--group")).toBe("#d11a57");
+    expect(screen.getByText("Las Panteras")).toBeTruthy();
+  });
+
+  it("puts the leotard on the gymnast, who does her element again", async () => {
+    moves(true);
+    vi.stubGlobal("IntersectionObserver", Seen);
+    draw.mockClear();
+    render(<DressGroup />);
+    await waitFor(() => expect(draw).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Frambuesa" }));
+    await user.click(screen.getByRole("button", { name: "Mortal" }));
+    await waitFor(() => expect(draw.mock.calls.at(-1)![0]).toMatchObject({ clip: "mortal", base: "#d11a57" }));
+  });
+
+  it("does not start her again when only the price changes", async () => {
+    moves(true);
+    vi.stubGlobal("IntersectionObserver", Seen);
+    draw.mockClear();
+    render(<PricingPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ver el mortal" })).toBeTruthy());
+    await act(() => new Promise((ok) => setTimeout(ok, 300)));
+    const before = draw.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Al año" }));
+    await act(() => new Promise((ok) => setTimeout(ok, 200)));
+    expect(draw.mock.calls.length).toBe(before);
+    await user.click(screen.getByRole("button", { name: "Ver el mortal" }));
+    await act(() => new Promise((ok) => setTimeout(ok, 200)));
+    expect(draw.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("says who is training at the hour somebody chooses", () => {
+    render(<AfternoonClock>Tarde</AfternoonClock>);
+    const clock = screen.getByLabelText("Mueve la hora");
+    fireEvent.change(clock, { target: { value: String(17 * 60 + 50) } });
+    expect(screen.getByText("3 grupos en el tapiz")).toBeTruthy();
+    fireEvent.change(clock, { target: { value: String(19 * 60 + 5) } });
+    expect(screen.getByText("1 grupo en el tapiz")).toBeTruthy();
+    expect(clock.getAttribute("aria-valuetext")).toBe("19:05");
+  });
+
+  it("points at the plan that fits, with the limit of the catalog", () => {
+    render(<HomePrices saleNote={null} />);
+    const yours = () => screen.getByText("Este es el tuyo").closest("article")!.querySelector("h3")!.textContent;
+    const slider = screen.getByLabelText("¿Cuántas gimnastas tenéis?");
+    fireEvent.change(slider, { target: { value: "30" } });
+    expect(yours()).toBe("Gratis");
+    fireEvent.change(slider, { target: { value: "31" } });
+    expect(yours()).toBe("Club");
+  });
+
+  it("takes a payment off what is owed, and puts it back", async () => {
+    render(<TryFees />);
+    expect(screen.getByRole("status").textContent).toBe("Falta por pagar173 €");
+    await user.click(screen.getByRole("button", { name: /^Ha pagado\s*, Pilar Vidal$/ }));
+    expect(screen.getByRole("status").textContent).toBe("Falta por pagar83 €");
+    await user.click(screen.getByRole("button", { name: /^Deshacer\s*, el pago de Pilar Vidal$/ }));
+    expect(screen.getByRole("status").textContent).toBe("Falta por pagar173 €");
+  });
+
+  it("moves her up when she has every element", async () => {
+    render(<TryLevel />);
+    expect(screen.queryByText("Pasa al nivel 2")).toBeNull();
+    for (const name of ["Puente desde el suelo", "Rondada"]) await user.click(screen.getByRole("button", { name }));
+    expect(screen.getByText("Pasa al nivel 2")).toBeTruthy();
+  });
+
+  it("changes who gives a class for one day or for all of them", async () => {
+    render(<TryWeek />);
+    const given = () => screen.getAllByRole("button", { name: /^Base 3/ }).map((item) => item.textContent!.replace(/.*, /, ""));
+    await user.click(screen.getByRole("button", { name: "Iván" }));
+    expect(given()).toEqual(["Marta", "Iván", "Marta"]);
+    await user.click(screen.getByRole("button", { name: "Siempre" }));
+    await user.click(screen.getByRole("button", { name: "Nerea" }));
+    expect(given()).toEqual(["Nerea", "Nerea", "Nerea"]);
+  });
+});
+
+describe("the landing pages, as stories", () => {
+  it("each have one heading, their own scenes and the full text for search engines", () => {
+    for (const [Page, copy] of [[ArtisticPage, ARTISTIC], [RhythmicPage, RHYTHMIC], [SpainPage, SPAIN], [MexicoPage, MEXICO], [ExcelPage, EXCEL]] as const) {
+      const html = renderToStaticMarkup(<Page />);
+      expect(html.match(/<h1/g), copy.slug).toHaveLength(1);
+      expect(html.match(/data-scene=/g)!.length, copy.slug).toBeGreaterThanOrEqual(3);
+      expect(html, copy.slug).toContain(copy.lead);
+      for (const picture of html.match(/\/gimnasta\/[\w-]+\.webp/g)!) expect(existsSync(`public${picture}`), picture).toBe(true);
+    }
+  });
+
+  it("show only the element that rhythmic gymnasts do too", () => {
+    const html = renderToStaticMarkup(<RhythmicPage />);
+    expect(new Set(html.match(/\/gimnasta\/\w+/g))).toEqual(new Set(["/gimnasta/rueda"]));
   });
 });
 

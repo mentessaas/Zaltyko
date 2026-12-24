@@ -204,3 +204,273 @@
 .club-web .web-device > [aria-hidden="true"].bg-mat-deep {
   display: none;
 }
+
+/*
+ * The story of the home. One scene under another by default: without scripts,
+ * or for who asks for less movement. With both, a stage that stays while the
+ * page goes by, with the scenes on top of each other; the script draws the
+ * curtain between them.
+ */
+.club-story-wall {
+  position: relative;
+  overflow: clip;
+}
+
+.club-story-page {
+  position: relative;
+  display: grid;
+  gap: 24px;
+  padding-block: 84px 40px;
+}
+
+.club-story-page > .club-story-gymnast {
+  width: auto;
+  height: 270px;
+  max-width: none;
+  margin-inline: auto;
+  aspect-ratio: 776 / 656;
+}
+
+.club-story-title {
+  max-width: 620px;
+  font-size: clamp(38px, min(6.2vw, 9.4vh), 84px);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+}
+
+.club-story-piece {
+  margin-top: 16px;
+  max-width: 470px;
+}
+
+.club-story-live {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .club-story-page {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .club-story-page > .club-story-gymnast {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    height: 420px;
+  }
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 500px) {
+  .club-story {
+    /* The stage, and nine tenths of a screen for each scene. */
+    height: calc(100svh + (var(--scenes) - 0.3) * 90svh);
+  }
+
+  .club-story-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+  }
+
+  .club-story-scene,
+  .club-story-wall {
+    position: absolute;
+    inset: 0;
+  }
+
+  .club-story-scene:not(:first-child) {
+    clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%);
+  }
+
+  .club-story-page {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding-block: 0;
+  }
+
+  .club-story-page > * {
+    position: absolute;
+  }
+
+  .club-story-words {
+    inset-inline: 16px;
+    bottom: 124px;
+  }
+
+  /* Under the menu at first, and in its place when it has gone. */
+  .club-story-page > .club-story-gymnast {
+    top: 12px;
+    left: 50%;
+    height: clamp(110px, var(--room, calc(100svh - 450px)), min(560px, calc((100vw - 32px) * 0.845)));
+    margin: 0;
+    transform: translate(-50%, calc((1 - var(--menu-gone, 0)) * 56px));
+  }
+
+  /* Over every scene, so that they never leave. */
+  .club-story-actions {
+    z-index: 2;
+    inset-inline: 16px;
+    bottom: 54px;
+  }
+
+  @media (max-width: 639px) {
+    .club-story-actions {
+      flex-wrap: nowrap;
+    }
+
+    .club-story-actions > a {
+      flex: 1 1 auto;
+      padding-inline: 10px;
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+  }
+
+  .club-story-live {
+    z-index: 1;
+  }
+
+  .club-story-rail {
+    display: flex;
+    gap: 6px;
+    inset-inline: 16px;
+    bottom: 4px;
+  }
+
+  .club-story-spin {
+    top: 74px;
+    left: 16px;
+  }
+
+  @media (max-width: 1023px) and (max-height: 610px) {
+    .club-story-piece {
+      display: none;
+    }
+
+    .club-story-page > .club-story-gymnast {
+      height: clamp(110px, var(--room, calc(100svh - 300px)), calc((100vw - 32px) * 0.845));
+    }
+  }
+
+  @media (min-width: 640px) {
+    .club-story-words,
+    .club-story-actions,
+    .club-story-rail {
+      inset-inline: 28px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .club-story-words {
+      right: auto;
+      bottom: 164px;
+      width: 620px;
+    }
+
+    .club-story-actions {
+      right: auto;
+      bottom: 88px;
+    }
+
+    /* As tall as fits between the words and the edge of the screen: in the air her arms reach both sides of the picture. */
+    .club-story-page > .club-story-gymnast {
+      top: auto;
+      right: min(0px, calc((1240px - 100vw) / 2));
+      bottom: 112px;
+      left: auto;
+      height: min(76%, 700px, calc(100svh - 184px), calc((100vw - max(28px, 50vw - 592px) - 590px) * 0.845));
+      transform: none;
+    }
+
+    .club-story-rail {
+      gap: 14px;
+      bottom: 14px;
+    }
+
+    .club-story-spin {
+      top: auto;
+      right: 28px;
+      bottom: 76px;
+      left: auto;
+    }
+  }
+}
+
+/* Where a finger has just touched. */
+.club-tap {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: #161a3a;
+  opacity: 0;
+  pointer-events: none;
+  animation: club-tap 0.5s ease-out;
+}
+
+@keyframes club-tap {
+  from {
+    opacity: 0.35;
+    transform: scale(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .club-tap {
+    animation: none;
+  }
+}
+
+/* What comes when something is chosen. */
+.club-turn {
+  animation: club-turn 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.club-turn-down {
+  animation: club-turn-down 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes club-turn-down {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes club-turn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The cloth of a wall drifts as the page goes by. The story moves its own. */
+@supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .club-web section > .club-cloth {
+      animation: club-drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes club-drift {
+  from {
+    transform: translateY(-7%) scale(1.18);
+  }
+
+  to {
+    transform: translateY(7%) scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .club-turn,
+  .club-turn-down {
+    animation: none;
+  }
+}
