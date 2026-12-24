@@ -953,7 +953,7 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
     ],
   },
   {
-    // The included assistant (candidate 20261224150000, not applied): one row per academy, without any text. What all the
+    // The included assistant (candidate 20261224160000, not applied): one row per academy, without any text. What all the
     // academies spend together is in zaltyko_domain_private.assistant_budget, which belongs to none of them.
     module: "assistant",
     tables: [

@@ -115,7 +115,7 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
       undo.push(() => db.execute(sql`drop table zaltyko.athlete_observations, zaltyko.athlete_objective_status_history, zaltyko.athlete_objectives`));
     }
     expect(await isAssistantAvailable()).toBe(false);
-    await candidate("20261224150000_assistant_candidate.sql");
+    await candidate("20261224160000_assistant_candidate.sql");
     undo.push(() => db.execute(sql`drop table zaltyko.assistant_settings, zaltyko_domain_private.assistant_budget`));
     expect(await isAssistantAvailable()).toBe(true);
     [sol, luna] = [await club("SOL", "Almudena"), await club("LUNA", "Berenice")];

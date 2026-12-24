@@ -10,7 +10,7 @@ source:
 ## 2026-12-24 — El ayudante incluido, y fuera la IA antigua (apagado)
 
 - Puerta 1 del plan de IA del 23-12: pregunta por el club, redacta avisos, ordena listas y pasa a limpio la nota de una gimnasta. Pantalla nueva `/owner/ayudante`. **Propone y no guarda, envía ni cobra nada.**
-- Detrás de `ZALTYKO_ASSISTANT_ENABLED`, de la clave del proveedor y de la candidata `20261224150000_assistant_candidate.sql`, **sin aplicar en ningún entorno**. La foto tiene su propio interruptor. No se ha creado ni usado ninguna clave de API.
+- Detrás de `ZALTYKO_ASSISTANT_ENABLED`, de la clave del proveedor y de la candidata `20261224160000_assistant_candidate.sql`, aplicada solo en staging el 24-12 con el sí de Elvis. **En producción, nada.** La foto tiene su propio interruptor. No se ha creado ni usado ninguna clave de API.
 - La academia la decide la sesión, nunca la IA. Ningún dato guardado sale: solo lo que se escribe allí, sin teléfonos, correos, direcciones, documentos ni fechas de nacimiento. La entrenadora no ve cuotas y las familias no entran.
 - Proveedor: Anthropic, en EE. UU. (lo elige Elvis el 24-12, frente a Amazon en Estocolmo). **Falta** la EIPD con esa transferencia y los textos legales antes de encenderlo con clubs reales.
 - Retirados `src/app/api/ai`, `src/lib/ai` y la burbuja de chat del `/dashboard` antiguo (MiniMax). Producción no tenía su clave: la burbuja solo respondía frases fijas.

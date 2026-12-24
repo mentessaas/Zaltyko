@@ -4,17 +4,24 @@
  * the same requests and checks the application uses.
  *
  *   pnpm exec tsx scripts/assistant-eval/run.ts [--models a,b] [--out file.json]
+ *   pnpm exec tsx scripts/assistant-eval/run.ts --real
  *
  * It asks through the Claude CLI of whoever runs it (`claude -p`), so it needs
  * no API key. The CLI adds some tokens of its own to each request: they are
  * measured with an empty one and taken away. It never reads a database.
+ *
+ * With --real it asks exactly as the application does (`askModel`): its model,
+ * its provider and the key of the environment. See ./staging-key.sh.
  */
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { parseArgs } from "node:util";
 
-import type { ModelRequest } from "@/modules/assistant/domain/assistant";
+import Anthropic from "@anthropic-ai/sdk";
+
+import { ASSISTANT_MODEL, askModel } from "@/modules/assistant/application/model";
+import { assistantProvider, PROVIDERS, type ModelRequest } from "@/modules/assistant/domain/assistant";
 import { listRequest, prepareList, tidyList, type ListOutput } from "@/modules/assistant/domain/list";
 import { fold, mask, maskName } from "@/modules/assistant/domain/minimise";
 import { questionRequest, questionsFor, type QuestionOutput } from "@/modules/assistant/domain/questions";
@@ -38,9 +45,23 @@ const SHAPES: Record<Case["kind"], string> = {
   note: '{"body":"…"}',
 };
 
-const { values } = parseArgs({ options: { models: { type: "string", default: "claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5" }, out: { type: "string" } } });
+const { values } = parseArgs({ options: { models: { type: "string", default: "claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5" }, out: { type: "string" }, real: { type: "boolean", default: false } } });
 
 type Reply = { text: string; input: number; output: number; ms: number };
+
+/** `askModel` never says why it failed, so a bad key or an empty account is found here first. */
+async function checkKey() {
+  const provider = assistantProvider();
+  if (!provider) throw new Error("There is no key for the assistant's provider in the environment.");
+  const { baseURL, prefix, geo } = PROVIDERS[provider.id];
+  const message = await new Anthropic({ apiKey: provider.apiKey, authToken: null, baseURL, maxRetries: 0, timeout: 30_000 }).messages.create({
+    model: `${prefix}${ASSISTANT_MODEL.id}`,
+    max_tokens: 16,
+    ...(geo ? { inference_geo: geo } : {}),
+    messages: [{ role: "user", content: "Say hello." }],
+  });
+  console.log(`${provider.id} answers with ${message.model}, in: ${message.usage.inference_geo ?? "the region of its address"}\n`);
+}
 
 function ask(model: string, system: string, text: string): Promise<Reply> {
   return new Promise((done, fail) => {
@@ -138,16 +159,24 @@ function prepare(item: Case): { request: ModelRequest<unknown>; check: (output: 
 }
 
 async function main() {
-  const models = values.models.split(",");
+  if (values.real) await checkKey();
+  const models = values.real ? [ASSISTANT_MODEL.id] : values.models.split(",");
   const report: Array<{ model: string; kind: string; name: string } & Check & { input: number; output: number; ms: number }> = [];
   const own = new Map<string, number>();
-  await Promise.all(models.map(async (model) => own.set(model, (await ask(model, ".", ".")).input)));
+  if (!values.real) await Promise.all(models.map(async (model) => own.set(model, (await ask(model, ".", ".")).input)));
   const queue = models.flatMap((model) => CASES.map((item) => ({ model, item })));
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const { model, item } = next;
         const { request, check } = prepare(item);
+        if (values.real) {
+          const started = Date.now();
+          const answer = await askModel(request);
+          const result = answer?.output ? check(answer.output) : { score: 0, wrong: [answer?.refused ? "refused by the provider" : answer ? "no valid answer" : "no answer"], shown: "" };
+          report.push({ model, kind: item.kind, name: item.name, ...result, input: answer?.spent.inputTokens ?? 0, output: answer?.spent.outputTokens ?? 0, ms: Date.now() - started });
+          continue;
+        }
         const shape = `\n\nAnswer only with one line of JSON, with nothing before or after it: ${SHAPES[item.kind]}`;
         const reply = await ask(model, request.system + shape, request.text).catch((error: Error) => ({ text: error.message, input: 0, output: 0, ms: 0 }));
         let result: Check;
@@ -168,7 +197,8 @@ async function main() {
     const rows = report.filter((row) => row.model === model);
     const [input, output] = PRICES[model] ?? [NaN, NaN];
     const by = (kind: string) => `${Math.round(100 * average(rows.filter((row) => row.kind === kind).map((row) => row.score)))} %`;
-    const each = average(rows.map((row) => (row.input * input + row.output * output) / 1e6));
+    // Staying in one country costs 10 % more (application/model.ts).
+    const each = average(rows.map((row) => ((row.input * input + row.output * output) * (values.real ? 1.1 : 1)) / 1e6));
     console.log(
       [model, by("list"), by("notice"), by("question"), by("note"), `${rows.filter((row) => row.score === 1).length}/${rows.length}`, (200 * each).toFixed(2), (average(rows.map((row) => row.ms)) / 1000).toFixed(1)].join(" | ")
     );
@@ -179,4 +209,7 @@ async function main() {
   if (values.out) writeFileSync(values.out, JSON.stringify(report, null, 2));
 }
 
-void main();
+main().catch((error: Error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

@@ -108,7 +108,7 @@ export const REVIEWED_DISPOSITION_OPTIONAL_INCLUDED_MODULES: readonly (readonly 
   ["guardian_access_invitations", "family_notices", "family_notice_recipients", "guardian_notification_preferences"],
   // What a club asks its families and what they answer (candidate 20261224130000, not applied).
   ["family_notice_questions", "family_notice_athletes"],
-  // The included assistant: who accepted it and how much it is used (candidate 20261224150000, not applied).
+  // The included assistant: who accepted it and how much it is used (candidate 20261224160000, not applied).
   ["assistant_settings"],
   // Biblioteca de elementos: notas de la academia (candidato 20261119120500, sin aplicar).
   ["academy_element_notes"],

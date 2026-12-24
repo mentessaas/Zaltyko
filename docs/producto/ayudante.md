@@ -2,7 +2,7 @@
 
 Phase "IA" of the plan Elvis approved on 23 December 2026, door 1. Off: it needs `ZALTYKO_ASSISTANT_ENABLED=true`,
 `ZALTYKO_NEW_UI_ENABLED=true`, the key of its provider and the candidate
-`docs/deployment/candidates/20261224150000_assistant_candidate.sql`. Without all four, `/owner/ayudante` answers 404 and its
+`docs/deployment/candidates/20261224160000_assistant_candidate.sql`. Without all four, `/owner/ayudante` answers 404 and its
 routes 503. Decisions: ADR-0035. Risks: `docs/security/ai-assistant-threat-model.md`.
 
 ## What it does
@@ -41,7 +41,8 @@ checks as the application, and marks each one by what a careful person would wri
 - Opus failed one question because it added a sentence before the JSON, which structured outputs would prevent.
 - **Limits of this measure.** It ran with the Claude CLI and a request in words for the shape, not with the API and its
   structured outputs, because there is no key yet. Costs come from the tokens it reported, at list prices. The photo has not
-  been measured. Repeat it with the real provider before turning the assistant on.
+  been measured. `bash scripts/assistant-eval/staging-key.sh` repeats it with the real provider: it asks for the key
+  without showing it, runs the 32 cases through the code of the application and stores the key in staging.
 
 An early pass found a real error: the day of a WhatsApp message came back as a birth date. Chat stamps are now removed first.
 
@@ -56,7 +57,8 @@ An early pass found a real error: the day of a WhatsApp message came back as a b
 
 ## To turn it on, first in staging and with invented data
 
-1. The list "Before turning it on with real clubs" of the threat model. Staging with invented data only needs the key.
+1. The list "Before turning it on with real clubs" of the threat model. Staging with invented data only needs the key
+   (`scripts/assistant-eval/staging-key.sh`). The SQL and the flag are in staging since 2026-12-24.
 2. Publish the code with the flag off.
 3. Check the hash (`node scripts/candidates/verify-candidate-hashes.mjs`) and apply the candidate.
 4. Set the key and the flag, and publish again. To go back, remove the flag: the tables can stay.

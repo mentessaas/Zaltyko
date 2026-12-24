@@ -802,7 +802,7 @@ const ACTIVATED_CANDIDATES = [
   // Questions to the families and their answers (not applied yet).
   "20261224130000_family_answers_candidate.sql",
   // The included assistant (not applied yet).
-  "20261224150000_assistant_candidate.sql",
+  "20261224160000_assistant_candidate.sql",
   // Biblioteca de elementos (sin aplicar): exige niveles y guiones ya instalados
   // con su forma exacta; luego las notas de la academia.
   "20261119120000_element_library_candidate.sql",

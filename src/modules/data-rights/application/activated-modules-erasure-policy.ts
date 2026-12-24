@@ -171,7 +171,7 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   // when a guardian is deleted the answer stays, without who gave it.
   policy("family_notice_questions", "family_answers", "values", "not_linked", "not_linked", "not_linked"),
   policy("family_notice_athletes", "family_answers", "values", "cascade_delete", "not_linked", "not_linked"),
-  // The included assistant (candidate 20261224150000, not applied): that it was accepted stays when who accepted leaves.
+  // The included assistant (candidate 20261224160000, not applied): that it was accepted stays when who accepted leaves.
   policy("assistant_settings", "assistant", "values", "not_linked", "set_null", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
   // sin aplicar). No cuelga de ninguna gimnasta. Dar de baja a una integrante

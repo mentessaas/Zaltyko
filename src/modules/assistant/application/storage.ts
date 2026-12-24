@@ -27,7 +27,7 @@ import {
  * What the assistant writes down: who accepted it, how much is used, and one
  * line before and one after every call. Never a text, a name or the id of a
  * gymnast. Needs the candidate
- * docs/deployment/candidates/20261224150000_assistant_candidate.sql, which
+ * docs/deployment/candidates/20261224160000_assistant_candidate.sql, which
  * waits for Elvis's authorization.
  */
 export const ASSISTANT_STORAGE = {
