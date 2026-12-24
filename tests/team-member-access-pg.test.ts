@@ -435,7 +435,12 @@ describe.skipIf(!disposablePgEnabled)("taking the access of somebody of the team
     await db.execute(sql`insert into auth.users (id, email, email_confirmed_at) values (${invited}::uuid, ${`ci-${invited}@example.invalid`}, now())`);
     await db.execute(sql`insert into auth.identities (provider_id, user_id, identity_data, provider)
       values (${invited}, ${invited}::uuid, ${JSON.stringify({ email: `ci-${invited}@example.invalid` })}::jsonb, 'email')`);
-    await expect(acceptCanonicalTeamInvitation({ userId: invited, token: token!, idempotencyKey: key() })).rejects.toMatchObject({ status: 404 });
+    const accept = () => acceptCanonicalTeamInvitation({ userId: invited, token: token!, idempotencyKey: key() });
+    await expect(accept()).rejects.toMatchObject({ status: 404 });
+    // Nor does it work again when she comes back: that person needs a new one.
+    await c.giveBack(nora.memberId);
+    await expect(accept()).rejects.toMatchObject({ status: 404 });
+    expect((await c.preview(nora.memberId)).invitations).toBe(0);
   });
 
   it("shows in Club who can be taken off, and who was, apart from the team", async () => {

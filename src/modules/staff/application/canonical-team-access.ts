@@ -5,6 +5,7 @@ import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { isRetryableDbConflict, retryableDbConflictError } from "@/modules/shared/infrastructure/retryable-db-conflict";
 import { appendAuditEntry, assertIdempotencyPayload, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import {
   canChangeMemberAccess, canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
@@ -112,6 +113,8 @@ export async function teamTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<
     });
   } catch (error) {
     if (error instanceof OperationalError) throw error;
+    // Undone as a whole: another change of the same rows got in the way.
+    if (isRetryableDbConflict(error)) throw retryableDbConflictError("Otra persona estaba cambiando lo mismo a la vez. Vuelve a intentarlo.");
     throw unavailable();
   }
 }
@@ -162,12 +165,8 @@ function assertCanManage(authority: TeamInviterAuthority, invitation: { role: "m
 
 /** The current inviter must still be allowed to grant exactly this access. */
 async function assertInviter(tx: Tx, row: InvitationRow, locationIds: string[]): Promise<void> {
-  if (!(await inviterStillCan(tx, row, locationIds, true))) throw invalidInvitation();
-}
-
-async function inviterStillCan(tx: Tx, row: InvitationRow, locationIds: string[], lock: boolean): Promise<boolean> {
-  const authority = await memberAuthority(tx, { organizationId: row.organization_id, memberId: row.invited_by_member_id }, lock);
-  return authority !== null && canManageTeamInvitation(authority, { role: row.role, locationIds, existingProfile: row.staff_profile_id !== null });
+  const authority = await memberAuthority(tx, { organizationId: row.organization_id, memberId: row.invited_by_member_id }, true);
+  if (!authority || !canManageTeamInvitation(authority, { role: row.role, locationIds, existingProfile: row.staff_profile_id !== null })) throw invalidInvitation();
 }
 
 export async function assertPlanWritable(tx: Tx, organizationId: string, forInvitee = false): Promise<void> {
@@ -393,12 +392,8 @@ export async function listCanonicalTeamAccess(input: OwnerInput): Promise<TeamAc
     const invitationDtos: TeamInvitation[] = [];
     for (const { id } of invitations.rows) {
       const row = await readInvitation(tx, input.organizationId, id);
-      const locationIds = await invitationLocationIds(tx, row);
-      if (!canManageTeamInvitation(authority, { role: row.role, locationIds, existingProfile: row.staff_profile_id !== null })) continue;
-      const dto = await invitationDto(tx, row);
-      // The link of somebody who lost her access is refused like an expired one: it needs a new one too.
-      invitationDtos.push(dto.status === "pending" && !dto.expired
-        ? { ...dto, expired: !(await inviterStillCan(tx, row, locationIds, false)) } : dto);
+      if (!canManageTeamInvitation(authority, { role: row.role, locationIds: await invitationLocationIds(tx, row), existingProfile: row.staff_profile_id !== null })) continue;
+      invitationDtos.push(await invitationDto(tx, row));
     }
     // unbounded-read-ok: active team profiles of one academy, for the invitation form.
     // A manager never sees nor links existing profiles (they carry no site).

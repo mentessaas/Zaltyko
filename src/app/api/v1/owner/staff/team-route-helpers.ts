@@ -38,7 +38,9 @@ export async function withTeamUser(request: Request, work: (userId: string) => P
     if (!user) return teamNoStore(apiError("AUTHENTICATION_REQUIRED", "Inicia sesión para continuar.", 401));
     // Separate counters per route: managing the panel never spends the budget
     // for opening or accepting links, and vice versa.
-    const pathname = new URL(request.url).pathname;
+    // One counter per route, not per person or invitation: guessing numbers
+    // does not start a new one.
+    const pathname = new URL(request.url).pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/giu, "id");
     const limit = await rateLimit({ identifier: `team-access:${pathname}:${user.id}`, ...getLimitForRoute(pathname) });
     if (!limit.success) return teamNoStore(rateLimitExceededResponse(limit));
     if (options.invitationLink) {

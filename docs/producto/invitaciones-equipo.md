@@ -112,7 +112,7 @@ Fuente de las dos primeras casillas: comprobación del 12-11-2026 en el Supabase
 2. **Bloqueo por plan en solo lectura.** Se bloquea también la aceptación, con un mensaje neutro que no habla del plan. Revocar sigue permitido.
 3. **Vínculo con la ficha sin correo.** Es explícito (se elige la ficha o se escribe el nombre), nunca por correo ni por nombre. ¿Añadimos correo a las fichas del equipo?
 4. **Índice único `staff_profiles(organization_id, member_id)`.** Garantizaría en base de datos una ficha por miembro. Hoy lo garantiza la aplicación con bloqueos. Es una migración sobre una tabla ya aplicada, aparte de este candidato.
-5. **Sin baja de miembros.** Revocar una invitación no da de baja a quien ya aceptó. La baja y la suspensión de miembros son otra pieza.
+5. **Baja de miembros.** Revocar una invitación no da de baja a quien ya aceptó. *Resuelto el 24-12-2026: en Club se puede quitar el acceso y devolverlo (`quitar-acceso.md`, en inglés). Quien lo perdió no vuelve por invitación: al abrir un enlace nuevo se le dice que pida que se lo devuelvan. Los enlaces que mandó y nadie ha usado caducan en ese momento.*
 6. **Correo (G4).** Mientras siga apagado, el enlace se comparte a mano. Al activarlo, ¿se envía siempre por correo o se mantiene la opción de copiar el enlace?
 7. **Caducidad.** Se mantienen los 7 días del precedente de la fase 1.
 8. **Aplicar el candidato** y activar `ZALTYKO_TEAM_ACCESS_ENABLED`: solo con autorización expresa y después de la casilla de activación. *Resuelto el 12-11-2026: aplicado y activado con autorización de Elvis.*

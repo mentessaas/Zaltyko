@@ -176,9 +176,23 @@ async function changeAccess(
 
 /** Allowed in a read-only academy too: it only takes something away. */
 export function takeMemberAccess(input: ChangeInput): Promise<TeamMemberAccessResult> {
-  return changeAccess(input, "member_suspend", async (tx, { staffProfileIds }) => {
+  return changeAccess(input, "member_suspend", async (tx, { id, staffProfileIds }) => {
+    // The links she sent expire for good: they would work again the day she came back. "Enlace nuevo" gives another.
+    const links = await tx.execute(sql`update zaltyko.organization_member_invitations
+      set expires_at = clock_timestamp(), updated_at = clock_timestamp()
+      where organization_id = ${input.organizationId}::uuid and invited_by_member_id = ${id}::uuid
+        and status = 'pending' and expires_at > clock_timestamp() returning id::text`);
     const { classes, sessions, uncovered, sessionIds } = await leaveFutureClasses(tx, { organizationId: input.organizationId, staffProfileIds });
-    return { sessions, uncovered, trace: { staffProfileIds, classTemplateIds: classes.map(({ id }) => id), sessionIds } };
+    return {
+      sessions,
+      uncovered,
+      trace: {
+        staffProfileIds,
+        classTemplateIds: classes.map((item) => item.id),
+        sessionIds,
+        invitationIds: links.rows.map((row) => row.id),
+      },
+    };
   });
 }
 

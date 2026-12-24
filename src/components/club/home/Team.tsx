@@ -104,7 +104,7 @@ export function Team({
               {person.accessChange === "take" ? (
                 <ClubButton
                   tone="ghost"
-                  className="text-club-soft"
+                  className="font-medium text-club-soft"
                   aria-label={`Quitar acceso a ${person.name || "esta persona"}`}
                   onClick={() => change(person)}
                 >

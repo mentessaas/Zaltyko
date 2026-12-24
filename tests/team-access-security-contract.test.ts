@@ -304,6 +304,16 @@ describe("Team access real HTTP guards with synthetic session and service bounda
     }
   }
 
+  it("counts what is asked about different people together: another number is not another budget", async () => {
+    const asked = async (id: string) => {
+      mocks.limit.mockClear();
+      await preview(request(`/owner/staff/members/${id}/access?organizationId=${organizationId}`, "GET"), { params: Promise.resolve({ id }) });
+      return mocks.limit.mock.calls[0]![0].identifier as string;
+    };
+    expect(await asked(herId)).toBe(await asked(otherLocationId));
+    expect(await asked(herId)).toContain(userId);
+  });
+
   it("counts each route separately and limits opening/accepting links also per network origin", async () => {
     await inspect(request("/staff/invitations/inspect", "POST", { token }));
     await accept(request("/staff/invitations/accept", "POST", { token }, { "idempotency-key": key }));

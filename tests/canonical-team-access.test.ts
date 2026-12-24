@@ -27,6 +27,14 @@ describe("canonical team access fail-closed boundary", () => {
     expect(String(failure)).not.toContain("private");
   });
 
+  it("asks to repeat when another change got in the way, instead of saying that it is not available", async () => {
+    vi.stubEnv("ZALTYKO_TEAM_ACCESS_ENABLED", "true");
+    for (const code of ["40P01", "40001", "55P03"]) {
+      mocks.transaction.mockRejectedValue(Object.assign(new Error("Failed query"), { cause: { code } }));
+      await expect(listCanonicalTeamAccess({ organizationId, actor })).rejects.toMatchObject({ status: 409, code: "CONCURRENCY_RETRY" });
+    }
+  });
+
   it("denies an actor whose canonical Owner-all row is missing", async () => {
     vi.stubEnv("ZALTYKO_TEAM_ACCESS_ENABLED", "true");
     mocks.execute.mockResolvedValue({ rows: [] });
