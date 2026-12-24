@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — La cuenta propia de la entrenadora, parte A (apagada)
+
+- Fase 2 del plan de comunidad. Una entrenadora se da de alta sin que la invite un club: nombre, qué entrena y zona. Desde el primer día tiene la biblioteca y sus planes de clase, para el móvil o en papel.
+- Es suya: sin gimnastas, sin club y se la puede llevar o borrar. Quien ya está en un club la abre desde su menú y sigue entrando donde siempre.
+- Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224170000_coach_accounts_candidate.sql`, **sin aplicar**. Antes de encenderla hay tres cosas pendientes: ADR-0036, «Before switching it on». Detalle en `docs/producto/cuenta-de-entrenadora.md`.
+
 ## 2026-12-24 — Las páginas de dentro, con el color de la portada
 
 - Elvis: «se ven todas blancas, sin alma». La portada y la demo tenían la tela del maillot; de la cabecera para abajo, lo demás era blanco. La guía de diseño lo pedía así («fondo blanco»): regla cambiada en `docs/design/club-ui.md`.

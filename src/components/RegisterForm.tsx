@@ -51,11 +51,17 @@ const LEGAL_CONSENT_PROOF = "signup:register-form-v1";
 
 export function RegisterForm({
   ownerEntry = false,
+  coachEntry = false,
+  coachAccounts = false,
   ownerConsentPolicyVersion = null,
   directoryDiscoveryEnabled = false,
   directoryClaimsEnabled = false,
 }: {
   ownerEntry?: boolean;
+  /** A coach opens an account of her own (ADR-0036). The server decides what comes next. */
+  coachEntry?: boolean;
+  /** Whether that account can be opened: the other door is shown. */
+  coachAccounts?: boolean;
   ownerConsentPolicyVersion?: string | null;
   directoryDiscoveryEnabled?: boolean;
   directoryClaimsEnabled?: boolean;
@@ -67,11 +73,11 @@ export function RegisterForm({
   const directoryNext = isHydrated
     ? new URLSearchParams(window.location.search).get("next")
     : null;
-  const directoryRegistration = !ownerEntry && Boolean(
+  const directoryRegistration = !ownerEntry && !coachEntry && Boolean(
     directoryNext && /^\/(academias|events|directorio)\//.test(directoryNext) &&
     !directoryNext.includes('\\')
   );
-  const [role, setRole] = useState<RegisterRole>("owner");
+  const [role, setRole] = useState<RegisterRole>(coachEntry ? "coach" : "owner");
   const ownerConsentPolicyUnavailable =
     !directoryRegistration && role === "owner" && !ownerConsentPolicyVersion;
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -261,6 +267,11 @@ export function RegisterForm({
           return;
         }
 
+        if (coachEntry) {
+          router.push("/auth/redirect");
+          return;
+        }
+
         const profileResponse = await fetch("/api/onboarding/profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -398,17 +409,30 @@ export function RegisterForm({
 
   return (
     <AuthPageShell
-      title="Crea tu cuenta"
-      description={ownerEntry
+      title={coachEntry ? "Tu cuenta de entrenadora" : "Crea tu cuenta"}
+      description={coachEntry
+        ? "Es gratis y es tuya: tus planes se quedan contigo aunque cambies de club."
+        : ownerEntry
         ? "Primero crearás tu cuenta personal; después, configurarás tu academia."
         : "Crea tu acceso personal y elige cómo quieres usar Zaltyko."}
-      brief={ownerEntry ? "Primero, tu cuenta. Después, tu club." : undefined}
+      brief={coachEntry ? "Gratis y tuya, aunque cambies de club." : ownerEntry ? "Primero, tu cuenta. Después, tu club." : undefined}
       footer={
         <>
           ¿Ya tienes cuenta?{" "}
           <Link href={directoryRegistration ? `/auth/login?next=${encodeURIComponent(directoryNext!)}` : "/auth/login"} className="font-semibold text-zaltyko-primary hover:underline">
             Inicia sesión
           </Link>
+          {coachEntry || coachAccounts ? (
+            <span className="mt-2 block">
+              {coachEntry ? "¿Diriges un club? " : "¿Entrenas y no diriges un club? "}
+              <Link
+                href={coachEntry ? "/auth/register" : "/auth/register?role=coach"}
+                className="font-semibold text-zaltyko-primary hover:underline"
+              >
+                {coachEntry ? "Crea tu club" : "Abre tu cuenta de entrenadora"}
+              </Link>
+            </span>
+          ) : null}
         </>
       }
       sideTitle={ownerEntry ? "Empieza por tu academia" : "Una cuenta, varios vínculos"}
@@ -429,13 +453,13 @@ export function RegisterForm({
     >
       <form onSubmit={handleRegister} className="space-y-4">
         <div className="space-y-2">
-          {!directoryRegistration && !ownerEntry && <Label>Tipo de cuenta</Label>}
+          {!directoryRegistration && !ownerEntry && !coachEntry && <Label>Tipo de cuenta</Label>}
           {ownerEntry && !newUi && (
             <p className="rounded-lg border border-zaltyko-teal/30 bg-zaltyko-teal/5 px-3 py-2 text-sm font-semibold text-foreground">
               Cuenta de dirección de academia
             </p>
           )}
-          {!ownerEntry && <div style={directoryRegistration ? { display: "none" } : undefined} className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de cuenta">
+          {!ownerEntry && !coachEntry && <div style={directoryRegistration ? { display: "none" } : undefined} className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de cuenta">
             {ROLE_OPTIONS.map((option, index) => (
               <button
                 key={option.value}

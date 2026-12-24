@@ -46,6 +46,8 @@ vi.mock("@/db/zaltyko-schema", () => ({
   },
 }));
 
+// The menu of the club asks whether a coach may have a space of her own.
+vi.mock("@/modules/coach-account/application/coach-account", () => ({ isCoachAccountAvailable: async () => false }));
 vi.mock("@/lib/auth/legacy-academy-access", () => ({
   findLegacyAcademyMemberships,
 }));

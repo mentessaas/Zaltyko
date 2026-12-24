@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { RegisterForm } from "@/components/RegisterForm";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
+import { isCoachAccountAvailable } from "@/modules/coach-account/application/coach-account";
 import { getOwnerSignupConsentPolicyVersion } from "@/modules/organizations/application/owner-signup-consent";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +21,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function Register() {
+export default async function Register({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const coachAccounts = isNewUiEnabled() && (await isCoachAccountAvailable());
+  // A key each: going from one door to the other starts the form again.
+  if (coachAccounts && (await searchParams).role === "coach") return <RegisterForm key="coach" coachEntry />;
   let ownerConsentPolicyVersion: string | null = null;
   try {
     ownerConsentPolicyVersion = await getOwnerSignupConsentPolicyVersion();
@@ -31,7 +36,9 @@ export default async function Register() {
 
   return (
     <RegisterForm
+      key="owner"
       ownerEntry
+      coachAccounts={coachAccounts}
       ownerConsentPolicyVersion={ownerConsentPolicyVersion}
       directoryDiscoveryEnabled={false}
       directoryClaimsEnabled={false}
