@@ -161,6 +161,11 @@
   font-size: 1rem;
 }
 
+.club-web ::placeholder {
+  color: var(--club-soft);
+  opacity: 1;
+}
+
 .club-web form button[type="submit"] {
   min-height: 56px;
   border-radius: 14px;
