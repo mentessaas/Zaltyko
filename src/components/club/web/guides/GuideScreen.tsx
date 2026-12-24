@@ -6,10 +6,11 @@ import { KIT_PATH, type KitFile } from "@/lib/seo/club-kit";
 import { Cloth, groupVars } from "../../Leotard";
 import { topicLook } from "../looks";
 import type { ClipName } from "../story/gymnast-types";
+import { PartsNav } from "../PartsNav";
 import { Sheet, webWidth } from "../WebFrame";
 import { WebHero } from "../WebPieces";
 import { GuideArt } from "./GuideArt";
-import { GuideText, partId, partsOf } from "./GuideText";
+import { GuideText, partsOf } from "./GuideText";
 import { GuideTile } from "./TopicBlock";
 
 /** In rhythmic she only does the wheel, and the boys' levels are not hers to show. */
@@ -126,31 +127,15 @@ export function GuideScreen({
             </section>
           ) : null}
           {parts.length > 2 ? (
-            <Sheet className="hidden p-6 lg:block">
-              <nav aria-labelledby="parts-title">
-                <h2 id="parts-title" className="text-xl font-bold">
-                  En esta guía
-                </h2>
-                <ol className="mt-2">
-                  {parts.map((part) => (
-                    <li key={part}>
-                      <a
-                        href={`#${partId(part)}`}
-                        className="flex min-h-11 items-center border-t border-club-line py-2 font-medium leading-snug underline-offset-4 hover:underline"
-                      >
-                        {part}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            </Sheet>
+            <PartsNav title="En esta guía" parts={parts} />
           ) : null}
         </aside>
         <Sheet className="px-5 py-8 sm:p-10 lg:p-14">
-          <article aria-labelledby="guide-title" className="max-w-[56ch]">
+          <article aria-labelledby="guide-title">
             <GuideText content={post.content} />
-            <SourcesNote sources={post.sources} checkedOn={checkedOn} />
+            <div className="max-w-[56ch]">
+              <SourcesNote sources={post.sources} checkedOn={checkedOn} />
+            </div>
           </article>
         </Sheet>
       </div>

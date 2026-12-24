@@ -674,6 +674,10 @@
   background: none;
 }
 
+.club-web #titular > p {
+  background: var(--club-fill);
+}
+
 .club-web #titular > :is(h2, p),
 .club-web #titular dl > div {
   margin-inline: 0;

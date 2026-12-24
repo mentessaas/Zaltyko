@@ -8,7 +8,9 @@ import { DisclosureAccordion } from "@/components/ui/disclosure-accordion";
 import { SkipLink } from "@/components/ui/skip-link";
 import type { Leotard } from "@/lib/club-ui/design";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { partId } from "@/components/club/web/guides/GuideText";
 import { pageLook } from "@/components/club/web/looks";
+import { PartsNav } from "@/components/club/web/PartsNav";
 import { Sheet, WebFrame, webWidth } from "@/components/club/web/WebFrame";
 import { WebClose, WebFaqList, WebHero } from "@/components/club/web/WebPieces";
 import { cn } from "@/lib/utils";
@@ -227,13 +229,18 @@ export function PublicFaqList({ idPrefix, items, className }: PublicFaqListProps
    El texto llega tal cual desde cada página.
    ───────────────────────────────────────────────────────────────────────── */
 
-export function PublicReadingColumn({ children }: { children: ReactNode }) {
+export function PublicReadingColumn({ children, parts }: { children: ReactNode; parts?: readonly string[] }) {
   if (isNewUiEnabled()) {
     return (
-      <div className={cn(webWidth, "pb-14 lg:pb-20")}>
+      <div className={cn(webWidth, "pb-14 lg:pb-20", parts && "grid items-start gap-4 lg:grid-cols-[auto_minmax(0,380px)] lg:justify-between")}>
         <Sheet className="px-5 py-8 sm:w-fit sm:p-10 lg:p-14">
-          <div className="max-w-[56ch]">{children}</div>
+          <div className="max-w-full sm:w-[56ch]">{children}</div>
         </Sheet>
+        {parts ? (
+          <div className="lg:sticky lg:top-6">
+            <PartsNav title="En esta página" parts={parts} />
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -255,7 +262,10 @@ export function PublicLegalSections({
     <div className="mt-12 border-t-[3px] border-mat-night">
       {sections.map((section) => (
         <article key={section.title} className="border-b border-chalk-line py-8">
-          <h2 className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night">
+          <h2
+            id={partId(section.title)}
+            className="scroll-mt-24 font-display text-xl font-extrabold uppercase leading-tight text-mat-night"
+          >
             {section.title}
           </h2>
           <div className="mt-4 space-y-4 text-base leading-[1.75] text-ramp-600">

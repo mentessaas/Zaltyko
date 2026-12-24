@@ -106,7 +106,7 @@ const Heading = ({ id, children }: { id?: string; children: ReactNode }) => (
 export function GuideText({ content }: { content: readonly string[] }) {
   let part = "";
   return (
-    <div className="text-lg leading-relaxed text-club-soft marker:text-[var(--group)] [&>:is(p,ul,ol)]:max-w-[58ch]">
+    <div className="text-lg leading-relaxed text-club-soft marker:text-[var(--group)] [&>:not([role=region])]:max-w-[58ch]">
       {parseBlocks(content).map((block, index) => {
         switch (block.type) {
           case "h2":

@@ -118,7 +118,7 @@ export default function TermsOfServicePage() {
         </p>
       </PublicPageHeader>
 
-      <PublicReadingColumn>
+      <PublicReadingColumn parts={sections.map(({ title }) => title)}>
         <SellerIdentification />
 
         <PublicLegalSections sections={sections} />
