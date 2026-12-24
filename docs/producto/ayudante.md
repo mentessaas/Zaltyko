@@ -39,10 +39,9 @@ checks as the application, and marks each one by what a careful person would wri
 
 - Haiku wrote «todavía va por detrás de sus compañeras Carla y Julia» in the note of another girl. That is why it is not used.
 - Opus failed one question because it added a sentence before the JSON, which structured outputs would prevent.
-- **Limits of this measure.** It ran with the Claude CLI and a request in words for the shape, not with the API and its
-  structured outputs, because there is no key yet. Costs come from the tokens it reported, at list prices. The photo has not
-  been measured. `bash scripts/assistant-eval/staging-key.sh` repeats it with the real provider: it asks for the key
-  without showing it, runs the 32 cases through the code of the application and stores the key in staging.
+- **With the real provider** (2026-12-24, Anthropic's API in the United States, structured outputs, one pass): Sonnet 5.5 got
+  32 of 32, 0.48 $ per 200 uses and 1.8 seconds per answer. The table above ran with the Claude CLI and a request in words
+  for the shape. Repeat it with `bash scripts/assistant-eval/staging-key.sh`. The photo has not been measured.
 
 An early pass found a real error: the day of a WhatsApp message came back as a birth date. Chat stamps are now removed first.
 
