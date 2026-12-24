@@ -10,6 +10,7 @@ import type { ClubPending } from "@/modules/owner-dashboard/application/club-pen
 
 import { AddToPhone } from "../AddToPhone";
 import { ClubIcon } from "../ClubIcon";
+import { EmptyStage } from "../EmptyStage";
 import { ClubButton } from "../controls";
 import { Leotard } from "../Leotard";
 import type { ProgressTools } from "../progress/ProgressDialog";
@@ -169,22 +170,27 @@ export function ClubToday({
           />
         </div>
       ) : (
-        <div className="grid justify-items-start gap-4 rounded-[26px] bg-club-fill p-6 lg:rounded-[30px] lg:p-10">
-          <p className="text-lg">
+        <EmptyStage
+          of="hoy"
+          title={setup ? (setup.step === "lista" ? "Trae a tus gimnastas" : "¿Cuándo entrena cada grupo?") : "Hoy se descansa"}
+          actions={
+            <ClubButton asChild>
+              {setup ? (
+                <Link href={setup.href}>{setup.step === "lista" ? "Pegar mi lista" : "Poner el horario"}</Link>
+              ) : (
+                <Link href={links.schedule}>Ver el horario</Link>
+              )}
+            </ClubButton>
+          }
+        >
+          <p>
             {setup
               ? setup.step === "lista"
                 ? "Pega tu lista de gimnastas y aquí tendrás la primera lista para pasar."
                 : "Pon los días y las horas de tus grupos y aquí tendrás la primera lista para pasar."
               : "El día que haya clase, aquí podrás pasar lista."}
           </p>
-          <ClubButton asChild>
-            {setup ? (
-              <Link href={setup.href}>{setup.step === "lista" ? "Pegar mi lista" : "Poner el horario"}</Link>
-            ) : (
-              <Link href={links.schedule}>Ver el horario</Link>
-            )}
-          </ClubButton>
-        </div>
+        </EmptyStage>
       )}
 
       {today.length ? <DayBoard classes={today} now={now} currentId={current?.id} onOpen={open} /> : null}

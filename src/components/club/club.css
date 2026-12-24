@@ -80,6 +80,29 @@
   fill: color-mix(in srgb, var(--group-light), #ffffff 38%);
 }
 
+/* The door on a phone: there is no room for the rack beside it, so the cloth is all around the form. */
+@media (max-width: 1023px) {
+  .club-door-cloth {
+    background: var(--group-light);
+  }
+
+  html:not(.dark) .club-door-cloth {
+    --club-soft: #33375c;
+  }
+
+  .club-door-cloth > div > .club-cloth path {
+    fill: color-mix(in srgb, var(--group-light), #ffffff 38%);
+  }
+
+  .dark .club-door-cloth {
+    background: color-mix(in srgb, var(--group), #0b0d20 58%);
+  }
+
+  .dark .club-door-cloth > div > .club-cloth path {
+    fill: color-mix(in srgb, var(--group), #0b0d20 48%);
+  }
+}
+
 /* A class that is over or already has its list: same cloth, light on the eye. */
 .club-worn {
   background: color-mix(in srgb, var(--group) 14%, var(--club-bg));
@@ -336,6 +359,39 @@ body:has([data-offline-strip]) .club-top {
 
 .club .club-panel :is(h2, h3) {
   line-height: 1.15;
+}
+
+/* The heading lies on the cloth of its section, by day and at night the same one, as in EmptyStage. */
+.club .club-panel [data-page-header] {
+  --club-bg: #ffffff;
+  --club-fill: #ffffff;
+  --club-fill-2: #ffffffb8;
+  --club-go: #161a3a;
+  --club-go-ink: #ffffff;
+  --club-ink: #161a3a;
+  --club-line: #161a3a2e;
+  --club-soft: #33375c;
+  border-radius: 26px;
+  background: linear-gradient(
+    118deg,
+    var(--group-light) 0 46%,
+    color-mix(in srgb, var(--group-light), #ffffff 38%) 46% 72%,
+    var(--group-light) 72%
+  );
+  color: var(--club-ink);
+  padding: 26px 22px;
+}
+
+@media (min-width: 1024px) {
+  .club .club-panel [data-page-header] {
+    border-radius: 30px;
+    padding: 40px;
+  }
+
+  .club .club-panel [data-page-header] h1 {
+    font-size: clamp(40px, 4vw, 54px);
+    line-height: 1;
+  }
 }
 
 .club .club-panel .text-sm {

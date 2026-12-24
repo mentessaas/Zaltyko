@@ -6,6 +6,7 @@ import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
 import type { HomeGroup } from "@/modules/owner-dashboard/application/club-home";
 
+import { EmptyStage } from "../EmptyStage";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton, LeotardPicker } from "../controls";
 import { Cloth, groupVars, Leotard } from "../Leotard";
@@ -95,13 +96,13 @@ export function Wardrobe({
 
   if (!current) {
     return (
-      <section aria-label="Maillots de los grupos" className="grid justify-items-start gap-3">
-        <h2 className="text-2xl font-bold">Los maillots del club</h2>
-        <p className="text-club-soft">
-          Todavía no hay grupos. Al crear el primero le damos un maillot para reconocerlo.
-        </p>
-        {onAdd ? <ClubButton onClick={onAdd}>Crear un grupo</ClubButton> : null}
-      </section>
+      <EmptyStage
+        of="club"
+        title="Viste a tu primer grupo"
+        actions={onAdd ? <ClubButton onClick={onAdd}>Crear un grupo</ClubButton> : null}
+      >
+        <p>Todavía no hay grupos. Al crear el primero le damos un maillot para reconocerlo.</p>
+      </EmptyStage>
     );
   }
   const look = lookOf(current);

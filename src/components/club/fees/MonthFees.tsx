@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
+import { EmptyStage } from "../EmptyStage";
 import { ClubButton } from "../controls";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
@@ -324,32 +325,34 @@ export function MonthFees(props: MonthFeesProps) {
           </ul>
         </>
       ) : (
-        <div className="rounded-[24px] bg-club-fill p-5 lg:p-7">
-          <h2 className="text-[24px] font-bold">
-            {!prepared
+        <EmptyStage
+          of="cobros"
+          title={
+            !prepared
               ? `Todavía no hay cuotas de ${name} que preparar`
               : month.held.length
                 ? `Las demás cuotas de ${name} ya están preparadas`
-                : `Las cuotas de ${name} están preparadas`}
-          </h2>
-          <p className="mt-1.5 max-w-[60ch] text-club-soft">
-            {prepared
-              ? "En Cobros ves quién debe y apuntas quién ha pagado."
-              : "Salen de lo que paga cada grupo y de quién está en sus clases."}
-          </p>
-          <p className="mt-4">
+                : `Las cuotas de ${name} están preparadas`
+          }
+          actions={
             <ClubButton asChild>
               <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
                 {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
               </Link>
             </ClubButton>
+          }
+        >
+          <p>
+            {prepared
+              ? "En Cobros ves quién debe y apuntas quién ha pagado."
+              : "Salen de lo que paga cada grupo y de quién está en sus clases."}
           </p>
           {error ? (
-            <p role="alert" className="mt-4 font-semibold text-club-due">
+            <p role="alert" className="mt-4 font-semibold">
               {error}
             </p>
           ) : null}
-        </div>
+        </EmptyStage>
       )}
 
       <Held {...props} at={at} detail={`${to({})}&vista=detalle`} />

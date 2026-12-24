@@ -51,14 +51,20 @@ export function EntryShell({
         "min-h-dvh text-base [overflow-wrap:anywhere] lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
       )}
     >
-      <main className="flex min-h-dvh flex-col px-5 pb-10 pt-3 sm:px-10 lg:px-16 lg:py-8">
+      <main
+        style={groupVars(look)}
+        className="club-door-cloth relative isolate flex min-h-dvh flex-col px-4 pb-8 pt-3 sm:px-10 lg:px-16 lg:py-8"
+      >
+        <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-clip lg:hidden">
+          <Cloth look={look} />
+        </div>
         <div className="flex items-center justify-between gap-4">
           <Link
             href="/"
             aria-label="Zaltyko, inicio"
             className="flex min-h-12 items-center gap-2.5 font-club-display text-[19px] font-bold"
           >
-            <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
+            <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 lg:text-club-go" />
             Zaltyko
           </Link>
           <Link
@@ -71,7 +77,9 @@ export function EntryShell({
         <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col py-8 lg:justify-center">
           <h1 className="break-words text-[31px] font-bold lg:text-[40px]">{title}</h1>
           {description ? <div className="mt-3 text-lg leading-snug text-club-soft">{description}</div> : null}
-          <div className="club-old club-door mt-7">{children}</div>
+          <div className="club-old club-door mt-7 max-lg:rounded-[26px] max-lg:bg-club-bg max-lg:p-5 max-lg:text-club-ink">
+            {children}
+          </div>
           {footer ? <div className="club-old club-door mt-7">{footer}</div> : null}
         </div>
       </main>
