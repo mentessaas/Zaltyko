@@ -44,7 +44,7 @@
 }
 
 /* The old sheet keeps the tiles of a blue mat white at night; here there is no blue mat. */
-.dark .club-web :is(.mat-field, .mat-field-deep) .bg-white {
+.dark .club-web :is(.mat-field, .mat-field-deep) :is(.bg-white, .bg-white.text-mat-night) {
   background: var(--club-bg);
   color: var(--club-ink);
 }
