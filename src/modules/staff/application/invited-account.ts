@@ -74,8 +74,8 @@ export async function readInvitedAccount(tx: TransactionClient, userId: string):
 
 /**
  * Whoever opened an account before the link existed may not be its mailbox's
- * owner, and still has the password or a session. `issuedAt` is when this link was made: a
- * link sent again is a new one. In doubt, she is asked.
+ * owner, and still has the password or a session. `issuedAt` is when this link
+ * was made: a link sent again is a new one. In doubt, she is asked.
  */
 export function needsMailboxProof(account: InvitedAccount, issuedAt: Date | string): boolean {
   if (account.onlyOAuth) return false;

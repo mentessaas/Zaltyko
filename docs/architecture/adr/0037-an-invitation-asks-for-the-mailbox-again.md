@@ -71,8 +71,9 @@ The club never learns any of this: neither the list of the team, nor the audit, 
 ### 4. If the emails do not go out
 
 Nobody gets in without the proof: there is no other way and support has none. The invitation is not used up. She reads that the email could not be sent
-and that her invitation is still good; if it expires, the club sends another. Supabase sends these emails with its own SMTP, so the key of Brevo that
-fails today for the notices does not stop them. Who cannot wait can be invited at another email.
+and that her invitation is still good; if it expires, the club sends another. Supabase sends these emails through Brevo's SMTP with a key of
+its own, not the one that fails today for the notices, and on 2026-12-23 they were arriving. If the whole account of Brevo stops, these stop too. Who
+cannot wait can be invited at another email.
 
 ### 5. Without telling whether an account exists
 
