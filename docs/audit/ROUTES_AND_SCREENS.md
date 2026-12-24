@@ -288,18 +288,6 @@ Inventario congelado desde el filesystem del snapshot. Se enumeran los 167 archi
 </details>
 
 <details>
-<summary>/api/ai (6)</summary>
-
-- `src/app/api/ai/attendance/analyze-risk/route.ts`
-- `src/app/api/ai/attendance/predict-absence/route.ts`
-- `src/app/api/ai/billing/generate-reminder/route.ts`
-- `src/app/api/ai/billing/predict-delinquency/route.ts`
-- `src/app/api/ai/communication/chat/route.ts`
-- `src/app/api/ai/communication/generate-progress-update/route.ts`
-
-</details>
-
-<details>
 <summary>/api/alerts (4)</summary>
 
 - `src/app/api/alerts/attendance/route.ts`

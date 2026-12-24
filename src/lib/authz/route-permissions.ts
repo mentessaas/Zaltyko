@@ -186,20 +186,6 @@ const ROUTE_PERMISSIONS: Array<{ prefix: string; permissions: MethodPermissions 
     permissions: { GET: "classes:read" },
   },
   {
-    // Las predicciones usan historial sensible de atletas y no deben quedar
-    // disponibles para cualquier miembro autenticado de la academia.
-    prefix: "/api/ai/attendance",
-    permissions: { GET: "athletes:read", POST: "athletes:read" },
-  },
-  {
-    prefix: "/api/ai/communication",
-    permissions: { GET: "communications:read", POST: "communications:read" },
-  },
-  {
-    prefix: "/api/ai/billing",
-    permissions: { GET: "billing:read", POST: "billing:read" },
-  },
-  {
     prefix: "/api/alerts/payments",
     permissions: { GET: "billing:read" },
   },

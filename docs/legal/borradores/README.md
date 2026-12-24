@@ -40,8 +40,8 @@ Los datos personales del titular aparecen como marcadores:
    (documentos, fotos) ni las tablas del esquema anterior, y no hay supresión
    automática de una academia. El contrato de encargo lo dice tal cual.
 5. **Proveedores condicionales con transferencia fuera del EEE**: PostHog usa
-   un host de EE. UU. si no se configura otro; el asistente de IA usa MiniMax si
-   existe la clave. Hay que confirmar qué está activo en producción.
+   un host de EE. UU. si no se configura otro. El asistente de MiniMax se retiró el
+   24-12-2026; el ayudante nuevo (ADR-0035) está apagado y tiene su propia lista. Hay que confirmar qué está activo en producción.
 6. **Los Términos ofrecen el DPA solo «a petición»**: el art. 28.3 RGPD exige
    que el contrato exista antes del tratamiento.
 
@@ -55,7 +55,7 @@ Supabase, Stripe ni a los contratos de los proveedores. No se ha verificado:
 - la región de Upstash, Sentry, Brevo, Hostinger, n8n y FacturaDirecta, ni el
   mecanismo de transferencia de cada proveedor (DPF o cláusulas tipo);
 - qué variables opcionales están activas en producción (PostHog, Vercel
-  Analytics, Speed Insights, Twilio, MiniMax, Stripe Connect, módulos de
+  Analytics, Speed Insights, Twilio, Stripe Connect, módulos de
   directorio, eventos, empleo y marketplace);
 - si las rutas `/app/[academyId]/…` (documentos y licencias, esquema anterior)
   están accesibles en producción y si contienen datos reales;
@@ -98,7 +98,8 @@ Supabase, Stripe ni a los contratos de los proveedores. No se ha verificado:
 - [ ] Revisar en Vercel las variables opcionales activas y actualizar el
       Anexo III (apartados B y C).
 - [ ] Si PostHog está activo, configurar el host de la UE.
-- [ ] No activar MiniMax con datos reales sin análisis de transferencia.
+- [ ] Ayudante de IA (ADR-0035): añadir Anthropic (EE. UU.) a los subencargados, y hacer
+      la EIPD con la transferencia a EE. UU., antes de encenderlo con clubs reales.
 
 ### Cambios técnicos necesarios antes de publicar los textos
 

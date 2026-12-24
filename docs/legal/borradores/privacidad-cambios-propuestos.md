@@ -257,7 +257,7 @@ código (`package.json`, `.env.example`, `src/lib/email/email-service.ts`,
 `src/lib/rate-limit.ts`, `instrumentation*.ts`, `src/lib/analytics.ts`) y del
 contexto de facturación (n8n, FacturaDirecta). Faltan Vercel, Upstash, Sentry,
 Hostinger y los proveedores de facturación. Los proveedores condicionales
-(Twilio, MiniMax, Stripe Connect) solo deben añadirse si se activan; ver el
+(Twilio, el ayudante de IA, Stripe Connect) solo deben añadirse si se activan; ver el
 Anexo III del contrato de encargo.
 
 ---

@@ -77,12 +77,10 @@ export const POST = withTenant(async (request: Request) => {
 | `GET /api/charges` | List charges |
 | `POST /api/discounts` | Create discount |
 
-### AI (Protected)
+### Included assistant (off by default)
 | Endpoint | Description |
 |----------|-------------|
-| `POST /api/ai/attendance/analyze-risk` | Risk analysis |
-| `POST /api/ai/billing/generate-reminder` | Generate reminder |
-| `POST /api/ai/communication/chat` | AI chat |
+| `POST /api/v1/owner/assistant/{tool}` | A proposal the person confirms elsewhere |
 
 ### Public (No Auth)
 | Endpoint | Description |
