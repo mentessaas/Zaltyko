@@ -75,8 +75,12 @@ export function ProgressNote({ place }: { place: Place }) {
           className="underline"
           disabled={busy || saving}
           onClick={() => {
+            // Nothing of one girl goes to the next: neither the words nor who may read them.
             setKid(null);
+            setBrief("");
             setProposal(null);
+            setVisibility("team");
+            key.current = null;
           }}
         >
           Es otra

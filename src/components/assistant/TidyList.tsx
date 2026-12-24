@@ -39,6 +39,7 @@ export function TidyList({ place, photo }: { place: Place; photo: boolean }) {
           value={source}
           onChange={(value) => {
             setSource(value);
+            setPicture(null);
             setProposal(null);
           }}
           className="mb-4"

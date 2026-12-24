@@ -21,6 +21,25 @@ cost set apart for one call. It cannot read, write or send anything. The danger 
 | A cap that parallel calls could jump | The most a call can cost is set apart, with the purse locked, before calling |
 | Photo with everything else | Its own flag; not to be turned on with door 1 |
 
+## What the second review found in the code, already corrected
+
+The `security-reviewer` agent read the finished branch on 2026-12-24. Tenant isolation, roles, "it only proposes" and errors
+without text held. These did not, and each has a test now:
+
+| Found | Now |
+|---|---|
+| A pasted text could hang the server for 29 seconds, before acceptance and caps | Every pattern has limits; 12,000 hostile letters are measured |
+| «Base 2», and «Abril 12/03/2015» on the next line, became an invented birth date | No pattern crosses a line |
+| Usual ways of writing a phone, a date, an address or a passport were not recognised | Wider patterns, one way of writing digits and dashes first, and a screen that does not promise more |
+| The name of the club in a notice, and names with hyphens or accents, went out | Hidden however they are typed |
+| Health in questions and in the middle of a line | Refused, or taken out |
+| A link with an invisible letter, or an unusual ending, passed | Cleaned before looking; any domain counts; compared whole |
+| 52 failures of one club emptied the purse of all | 1 $ per academy; an error of the provider costs nothing |
+| The question buttons skipped the switch and the record | Same switch, one line each |
+| Photos needed no new acceptance; data could hide after the picture | Part of the version; nothing is allowed after its end |
+
+A browser run found one more: Chrome writes a colour profile in the photo it redraws, and the server refused it.
+
 ## Door 1: built and tested
 
 Tests: `pg` is `tests/assistant-pg.test.ts` (disposable PostgreSQL, two academies), `routes`, `model` and `domain` are the
@@ -32,7 +51,8 @@ other `tests/assistant-*.test.ts`.
 | A2 (E) | Role, site or acceptance is lost between the check and the call | M/H | All read again with the rows locked before sending, and again before showing. If something changed, nothing is shown | `pg` |
 | A3 (R) | A call that never ends leaves no trace | M/M | First line inside the reservation. No line, no call | `pg` |
 | A4 (D) | The limiter lets calls through when Redis is down | M/M | Key per person and academy without `:tenant:`; closed when the counter fails | `routes` |
-| A5 (D) | Parallel calls jump the cap; free sign-ups empty the purse of who pays | H/M | Purse locked first and charged for the worst case; a separate purse for clubs that do not pay; no retries; no lock while the model answers | `pg` |
+| A5 (D) | Parallel calls jump the cap; free sign-ups empty the purse of who pays; one club empties everybody's | H/M | Purse locked first and charged for the worst case; a separate purse for clubs that do not pay; 1 $ per academy; no retries; no lock while the model answers | `pg` |
+| A15 (D) | A text chosen to hang a pattern | H/H | Limited repetitions, 1,000 letters per line, 12,000 in all | `domain` |
 | A6 (I) | The new table escapes export, erasure or access rules | M/M | Classified in `data-rights`; RLS forced, no grants; the purses live in the private schema | `pg`, data-rights suites |
 | A7 (I) | Team-only notes reach a family | M/H | Nothing stored is sent. A note is born `team`; showing it to the family is another choice | `pg` |
 | A8 (I) | Typed text carries contacts, names or health | H/H | Marks for contacts, identity numbers, dates and addresses; the gymnast's name hidden; health refused in notes and asked in notices | `domain`, `pg` |
@@ -72,7 +92,7 @@ Not code. None of these is done.
 
 ## Accepted risks
 
-- Names in a pasted list are sent.
+- Names in a pasted list are sent, and also a name typed in a notice or a question.
 - The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through.
 - A name of another gymnast that the coach types in a note is sent. The prompt says not to repeat it.
 - A call in flight cannot be recalled.

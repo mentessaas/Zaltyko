@@ -32,12 +32,12 @@ the person's own Claude; (3) the academy's own API key.
 4. **It proposes, a person confirms.** No tool sends, charges, saves or deletes. What it proposes is sent or saved with the
    route that already did it, which authorizes again.
 5. **The least about minors.** See decision 2.4.
-6. **Off until the owner accepts**, with the text on the screen, its date and its provider. Another text, provider or region
-   is another acceptance. The owner, or an administrator with every site, turns it off at once.
+6. **Off until the owner accepts**, with the text on the screen, its date, its provider and whether photos go. Any of them
+   changing is another acceptance. The owner, or an administrator with every site, turns it off at once.
 7. **Two lines in the audit log per use**, before and after, with the tool, the model, tokens, cost, outcome and the
    provider's request id. Never a text or a name. If the first line cannot be written, nothing is sent.
-8. **Caps and stops.** 200 uses per academy and month; a monthly purse for clubs that pay (20 $) and another for those that do
-   not (10 $), set apart before each call for the most it can cost; ten uses a minute per person. Four stops: the flag, the
+8. **Caps and stops.** 200 uses and 1 $ per academy and month; a monthly purse for clubs that pay (20 $) and another for those
+   that do not (10 $). The most a call can cost is set apart before it, and given back after; ten uses a minute per person. Four stops: the flag, the
    key and its limit at the provider, `suspended_at` for one academy, and the owner's own switch.
 
 ### 2. Door 1, the included assistant
@@ -51,7 +51,8 @@ the person's own Claude; (3) the academy's own API key.
    - phones, e-mails, bank accounts, identity numbers and, in lists and notes, addresses and full dates become marks that the
      server puts back;
    - the club's name and the gymnast's are never sent in a notice or a note;
-   - a note that speaks of health, weight or an injury is refused, and a notice asks first;
+   - a note or a question that speaks of health, weight or an injury is refused, a notice asks first, and a list loses that
+     piece of the line;
    - **nothing that is stored goes with it**: neither objectives nor what others wrote about her. This also closes the door
      to orders hidden in a stored note.
    - Names in a pasted list do go: reading them is the job. The person confirms the legal basis before, not only on saving.
@@ -62,9 +63,9 @@ the person's own Claude; (3) the academy's own API key.
    retention mode `none`. Anthropic's own API has no European region: inference is `us` or `global`, and storage only `us`.
    It stays in the code as the other option, named by a variable, for invented data or a documented exception. An unknown
    name turns the assistant off.
-7. **The model is Claude Sonnet 5.5**, effort low. On 32 invented cases, twice: Sonnet 64 of 64 and Haiku 5.5 59 of 64. Opus 5.5,
+7. **The model is Claude Sonnet 5.5**, effort low. On 32 invented cases: Sonnet 96 of 96 in three passes, Haiku 5.5 59 of 64 in two. Opus 5.5,
    once: 31 of 32, at 1.6 times the cost of Sonnet. Haiku named two other girls in a note about one. A full month (200 uses) costs
-   about 0.43 $ per club, plus 10 % in one region. Sonnet 5.6 is not on that Bedrock endpoint, and Opus 5.6 requires that
+   about 0.45 $ per club, plus 10 % in one region. Sonnet 5.6 is not on that Bedrock endpoint, and Opus 5.6 requires that
    texts are kept for review.
 8. **The photo waits.** It cannot be cleaned on the server: only its metadata can. The browser redraws it, she covers what is
    not a name or a group, and the server takes only a plain JPEG. It has its own flag and needs its own assessment.
@@ -112,9 +113,11 @@ Opens when door 1 works with real clubs **and** Anthropic has answered whether w
   (`@anthropic-ai/bedrock-sdk`): it is a decision for before the switch, not now.
 - Today a notice and a list are copied by hand to the screen that sends or saves them, because those screens belong to
   another ongoing change. The button inside them is the next step.
-- The masks know shapes, not meanings. A phone written in words, a nickname or an unusual word for an illness can go through.
+- The masks know shapes, not meanings. A phone written in words, a nickname or an unusual word for an illness can go through,
+  and so does the name of a gymnast typed in a notice. The screen says so before the owner accepts.
 - If the provider is down, everything still works by hand.
-- A use that fails still counts, and what it could have cost stays charged.
+- A use that fails still counts. If the provider answered with an error, it costs nothing; if nobody answered, what it could
+  have cost stays charged.
 
 ## Alternatives not taken
 

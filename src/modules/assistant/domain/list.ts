@@ -3,7 +3,7 @@ import { z } from "zod";
 import { cleanPastedText, withoutChatNoise } from "@/modules/athlete-import/domain/pasted-athletes";
 
 import type { ModelRequest } from "./assistant";
-import { fold, mask, marksIn, withoutHealth, type Masked } from "./minimise";
+import { fold, mask, marksIn, plainText, withoutHealth, type Masked } from "./minimise";
 
 /**
  * A messy list, tidied. The model only sorts what is written into name,
@@ -25,7 +25,8 @@ export const listInputSchema = z
       .trim()
       .min(3)
       .max(LIST_MAX_CHARS)
-      .refine((text) => filled(text).length <= LIST_MAX_ROWS),
+      // As the import: a line this long is not a gymnast.
+      .refine((text) => filled(text).length <= LIST_MAX_ROWS && filled(text).every((line) => line.length <= 1_000)),
     legalBasisConfirmed: legalBasisSchema,
   })
   .strict();
@@ -73,16 +74,18 @@ const cell = (value: string | null, max: number) =>
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 /** «3 de marzo de 2015» as the import reads it: 3/3/2015. Anything else goes as she wrote it and the import says what it thinks. */
 function importDate(value: string): string {
-  const spoken = /^(\d{1,2})[^\p{L}\d]*(?:de\s+)?(\p{L}{3})\p{L}*[^\d]*(\d{2,4})$/iu.exec(value);
-  const month = spoken ? MONTHS.indexOf(fold(spoken[2]!).replace("set", "sep")) + 1 : 0;
-  return spoken && month > 0 ? `${spoken[1]}/${month}/${spoken[3]}` : value.replace(/\s/gu, "");
+  const numbers = value.match(/\d+/gu) ?? [];
+  const word = fold(value).match(/[a-z]{3,}/gu)?.find((part) => MONTHS.includes(part.slice(0, 3).replace("set", "sep")));
+  const month = word ? MONTHS.indexOf(word.slice(0, 3).replace("set", "sep")) + 1 : 0;
+  if (month > 0 && numbers.length === 2) return `${numbers[0]}/${month}/${numbers[1]}`;
+  return /^\d+ \d+ \d+$/u.test(value) ? value.replaceAll(" ", "/") : value.replaceAll(" ", "");
 }
 
 const words = (value: string) => fold(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 export function prepareList(text: string): Masked {
   // Who wrote each message and when is noise, and the day of a message is not a birth date.
-  return mask(withoutHealth(cleanPastedText(withoutChatNoise(text))), { dates: true, addresses: true });
+  return mask(withoutHealth(plainText(cleanPastedText(withoutChatNoise(text)))), { dates: true, addresses: true });
 }
 
 const listShape = { schema: listOutputSchema, maxTokens: 80 * LIST_MAX_ROWS };

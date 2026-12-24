@@ -125,7 +125,7 @@ function prepare(item: Case): { request: ModelRequest<unknown>; check: (output: 
       };
     case "note": {
       const source = mask(item.brief, { dates: true, addresses: true });
-      const sent = maskName(source.text, [item.gymnast], NAME_MARK);
+      const sent = maskName(source.text, item.gymnast, NAME_MARK);
       return {
         request: progressNoteRequest(sent),
         check: (output) => {

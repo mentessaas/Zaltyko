@@ -39,13 +39,14 @@ export const isAssistantPhotoOn = (env: Env = process.env): boolean =>
 
 /** The words of the screen the owner accepts. Another text is another acceptance: change both at once. */
 const TERMS_DATE = "2026-12-24";
-/** With who gets the texts: another provider or region has to be accepted again. */
+/** With who gets the texts, and whether photos go too: any of them changing has to be accepted again. */
 export function assistantTerms(env: Env = process.env): string {
-  return `${TERMS_DATE}:${assistantProvider(env)?.id ?? "none"}`;
+  return `${TERMS_DATE}:${assistantProvider(env)?.id ?? "none"}${isAssistantPhotoOn(env) ? "+photo" : ""}`;
 }
 
-/** Per academy and month. */
+/** Per academy and month. The money, 1 $, is over twice what 200 uses cost: it stops one club from emptying the purse of all. */
 export const ASSISTANT_MONTHLY_USES = 200;
+export const ASSISTANT_ACADEMY_COST_MICROS = 1_000_000;
 /**
  * All academies together and per month, in millionths of a dollar. Signing up
  * is free, so clubs that do not pay have a purse of their own: a crowd of them

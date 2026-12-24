@@ -14,10 +14,11 @@ import {
   type ModelRequest,
 } from "../domain/assistant";
 import { listInputSchema, listRequest, photoRequest, prepareList, tidyList, type ListOutput } from "../domain/list";
-import { mask, maskName, mentionsHealth } from "../domain/minimise";
+import { mask, maskName, maskPhrase, mentionsHealth } from "../domain/minimise";
 import { isPlainJpeg, photoInputSchema } from "../domain/photo";
 import { questionInputSchema, questionRequest, questionsFor, type QuestionId, type QuestionOutput } from "../domain/questions";
 import {
+  CLUB_MARK,
   NAME_MARK,
   noticeInputSchema,
   noticeRequest,
@@ -30,7 +31,7 @@ import {
 } from "../domain/writing";
 import { answerQuestion } from "./answers";
 import { askModel, worstCost } from "./model";
-import { finishUse, recordRefusal, reserveUse } from "./storage";
+import { finishUse, recordButton, recordRefusal, reserveUse } from "./storage";
 
 /**
  * The closed list of what the assistant can do (ADR-0035). Every tool gets the
@@ -113,7 +114,8 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
       if (mentionsHealth(brief) && !healthChecked) {
         throw healthIn("Has escrito algo de salud. Si habla de una persona, quítalo; si es para todas, márcalo y sigue.");
       }
-      const source = mask(brief, { dates: false, addresses: false });
+      const masked = mask(brief, { dates: false, addresses: false });
+      const source = { ...masked, text: maskPhrase(masked.text, scope.organization.name, CLUB_MARK) };
       return {
         request: noticeRequest(source),
         finish: (output: NoticeOutput | null) => (output ? readNotice(output, source, scope.organization.name) : null),
@@ -132,6 +134,7 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
         return (allowed as string[]).includes(id ?? "") ? answerQuestion(id as QuestionId, context.scope, context.now) : null;
       };
       if ("id" in input) return { request: null, finish: (_output: QuestionOutput | null, context) => answer(input.id, context) };
+      if (mentionsHealth(input.text)) throw healthIn("Quita lo que habla de salud: para contestar no hace falta.");
       return {
         request: questionRequest(input.text, allowed),
         finish: (output: QuestionOutput | null, context: Context) => answer(output?.id, context),
@@ -152,13 +155,13 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
       if (!canWrite) {
         throw new OperationalError("INVALID_STATE_TRANSITION", "La gimnasta está archivada: sus notas son de solo lectura.", 409);
       }
-      if (mentionsHealth(brief)) throw healthIn("Quita lo que habla de salud, de su peso o de una lesión: eso no va en esta nota.");
       const source = mask(brief, { dates: true, addresses: true });
       // Nothing that is stored goes with it: neither her objectives nor what others wrote about her.
-      const sent = maskName(source.text, [athlete.name], NAME_MARK);
+      const sent = maskPhrase(maskName(source.text, athlete.name, NAME_MARK), scope.organization.name, CLUB_MARK);
+      if (mentionsHealth(sent)) throw healthIn("Quita lo que habla de salud, de su peso o de una lesión: eso no va en esta nota.");
       return {
         request: progressNoteRequest(sent),
-        finish: (output: ProgressNoteOutput | null) => (output ? readProgressNote(output, { sent, restore: source.restore }, athlete.name.split(" ")[0]!) : null),
+        finish: (output: ProgressNoteOutput | null) => (output ? readProgressNote(output, { sent, restore: (said) => source.restore(said).replaceAll(CLUB_MARK, scope.organization.name) }, athlete.name.split(" ")[0]!) : null),
       };
     },
   }),
@@ -213,8 +216,8 @@ export async function runAssistant(command: {
     await recordRefusal(scope, userId, name, "role");
     throw REFUSED.role;
   }
-  if (!locationId && (scope.member.role === "coach" || name === "progress_note")) {
-    // Otherwise the first site of the list would be chosen for her.
+  if (!locationId && definition.surface === "coach_operations" && (name === "progress_note" || !scope.canViewOrganizationAggregate)) {
+    // Otherwise the first of her sites would be chosen for her, in silence.
     throw new OperationalError("INVALID_RELATION", "Elige la sede.", 400);
   }
 
@@ -235,17 +238,20 @@ export async function runAssistant(command: {
       await recordRefusal(scope, userId, name, "role");
       throw REFUSED.role;
     }
+    // Written, and allowed, before it is shown.
+    const reason = await recordButton(scope, userId, name);
+    if (reason) throw REFUSED[reason as keyof typeof REFUSED];
     return { outcome: "proposed", proposal };
   }
 
-  const reserved = await reserveUse({ scope, userId, tool: name, worstMicros: worstCost(request), now });
+  const reserved = await reserveUse({ scope, userId, tool: name, worstMicros: worstCost(request) });
   if (!reserved.ok) throw REFUSED[reserved.reason as keyof typeof REFUSED];
 
   const answer = await askModel(request);
   let outcome: AssistantOutcome = "model_failed";
   let proposal: unknown = null;
   try {
-    if (answer) {
+    if (answer && !answer.refused) {
       // Who she was a few seconds ago is not enough to read or to show anything.
       const current = await whoAsks();
       if (!sameAccess(scope, current)) outcome = "withdrawn";

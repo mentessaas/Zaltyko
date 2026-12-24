@@ -19,7 +19,12 @@ export const ASSISTANT_MODEL = { id: "claude-sonnet-5-5", input: 2, output: 10 }
 /** Bedrock's single-region endpoints cost 10 % more. Whole numbers, so 3,300 is not 3,300.0000000001. */
 const REGIONAL_PERCENT = 110;
 
-export type ModelAnswer<Output> = { output: Output | null; spent: Spent };
+export type ModelAnswer<Output> = {
+  output: Output | null;
+  spent: Spent;
+  /** The provider said no before working: nothing was charged. */
+  refused?: true;
+};
 
 const cost = (inputTokens: number, outputTokens: number) =>
   Math.ceil(((inputTokens * ASSISTANT_MODEL.input + outputTokens * ASSISTANT_MODEL.output) * REGIONAL_PERCENT) / 100);
@@ -77,7 +82,11 @@ export async function askModel<Output>(request: ModelRequest<Output>): Promise<M
     if (message.stop_reason !== "end_turn") return { output: null, spent };
     const text = message.content.findLast((block) => block.type === "text")?.text ?? "";
     return { output: read(request.schema, text), spent };
-  } catch {
+  } catch (error) {
+    // An answer with a status is a bill of nothing. Silence is not: it may have worked and nobody heard it.
+    if (error instanceof Anthropic.APIError && typeof error.status === "number") {
+      return { output: null, spent: { provider: provider.id, model, inputTokens: 0, outputTokens: 0, costMicros: 0, requestId: error.requestID ?? null }, refused: true };
+    }
     return null;
   }
 }

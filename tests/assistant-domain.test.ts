@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { assistantProvider, isAssistantOn, isAssistantPhotoOn, mayUseTool, PROVIDERS } from "@/modules/assistant/domain/assistant";
+import { assistantProvider, assistantTerms, isAssistantOn, isAssistantPhotoOn, mayUseTool, PROVIDERS } from "@/modules/assistant/domain/assistant";
 import { listInputSchema, prepareList, tidyList } from "@/modules/assistant/domain/list";
-import { bringsContacts, mask, maskName, mentionsHealth, withoutHealth } from "@/modules/assistant/domain/minimise";
+import { bringsContacts, mask, maskName, maskPhrase, mentionsHealth, withoutHealth } from "@/modules/assistant/domain/minimise";
 import { isPlainJpeg } from "@/modules/assistant/domain/photo";
 import { questionsFor } from "@/modules/assistant/domain/questions";
 import { newNumbers, readNotice, readProgressNote } from "@/modules/assistant/domain/writing";
@@ -19,6 +19,10 @@ describe("The switch of the assistant", () => {
     expect(isAssistantOn({ ...on, ZALTYKO_ASSISTANT_PROVIDER: "constructor" })).toBe(false);
     expect(isAssistantOn(on)).toBe(true);
     expect(isAssistantPhotoOn(on)).toBe(false);
+  });
+  it("another provider, or photos, have to be accepted again", () => {
+    const versions = [on, { ...on, ZALTYKO_ASSISTANT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" }, { ...on, ZALTYKO_ASSISTANT_PHOTO_ENABLED: "true" }].map((env) => assistantTerms(env));
+    expect(new Set(versions).size).toBe(3);
   });
   it("stays in Europe unless the other one is named, and one key never serves for the other", () => {
     expect(assistantProvider(on)?.id).toBe("bedrock-eu");
@@ -40,22 +44,57 @@ describe("The switch of the assistant", () => {
 describe("What does not leave", () => {
   it.each([
     "llama al 612 34 56 78", "+34 612345678", "(+52) 55 1234 5678", "laura.g@example.com", "DNI 12345678Z", "NIE X-1234567-L",
-    "ES91 2100 0418 4502 0005 1332", "CURP GOLA150312MDFRPNA1",
+    "ES91 2100 0418 4502 0005 1332", "es9121000418450200051332", "GB29NWBK60161331926819", "4111 1111 1111 1111", "CURP GOLA150312MDFRPNA1", "RFC GOLA150312AB1", "pasaporte PAB123456",
+    "956/123456", "612 - 345 - 678", "612–345–678", "６１２３４５６７８", "٦١٢٣٤٥٦٧٨", "612.345.678", "612\u00a0345\u2009678",
   ])("takes out «%s» and puts it back", (text) => {
     const masked = mask(text, everything);
-    expect(masked.text).not.toMatch(/\d{3}|@/u);
-    expect(masked.restore(masked.text).replace(/\s/gu, "")).toBe(text.replace(/\s/gu, ""));
+    expect(masked.text).not.toMatch(/\p{Nd}{3}|@/u);
+    expect(masked.marks.size).toBe(1);
+    const size = (value: string) => value.replace(/[^\p{L}\p{N}@]/gu, "").length;
+    expect(size(masked.restore(masked.text))).toBe(size(text));
   });
-  it.each(["12/03/2015", "12-3-15", "2015-03-12", "12 de marzo de 2015", "12 marzo 2015", "3 sept. 2016", "12 / 03 / 2015", "12.03.2015", "1 de enero del 2014"])(
+  it.each(["12/03/2015", "12-3-15", "2015-03-12", "12 de marzo de 2015", "12 marzo 2015", "3 sept. 2016", "12 / 03 / 2015", "12.03.2015", "1 de enero del 2014", "1º de mayo de 2014", "12 de marzo, 2015", "12 3 2015", "12–03–2015", "marzo 12, 2015"])(
     "a birth date written as «%s» becomes a mark",
     (date) => {
       const masked = mask(`Ana García ${date} Base 1`, everything);
       expect(masked.text).toBe("Ana García {{FECHA1}} Base 1");
     }
   );
-  it("takes the address and leaves the group after it", () => {
-    expect(mask("Ana García, C/ Mayor 5, 2ºB, 29600 Marbella, Base 1", everything).text).toBe("Ana García, {{DATO1}}, Base 1");
+  it("a group on one line and a girl called Abril or Mar on the next are not a date", () => {
+    const list = prepareList("Ana García, Base 2\nAbril 12/03/2015\nMar 4 Nivel 3\nMar 05/06/2016");
+    expect(list.text).toBe("Ana García, Base 2\nAbril {{FECHA1}}\nMar 4 Nivel 3\nMar {{FECHA2}}");
+    expect(list.restore("{{FECHA1}}")).toBe("12/03/2015");
+    expect(mask("Base 2 Abril 12/03/2015", everything).text).toBe("Base 2 Abril {{FECHA1}}");
   });
+  it.each([
+    ["Ana García, C/ Mayor 5, 2ºB, 29600 Marbella, Base 1", "Ana García, {{DATO1}}, Base 1"],
+    ["Ana García, C/ 8 de Marzo 4, Base 1", "Ana García, {{DATO1}}, Base 1"],
+    ["Ana García, Rambla Nova 12, Base 1", "Ana García, {{DATO1}}, Base 1"],
+    ["Ana García, C. Mayor 5, Base 1", "Ana García, {{DATO1}}, Base 1"],
+    ["Ana García, Carrer del Pi, 7, Base 1", "Ana García, {{DATO1}}, Base 1"],
+    ["Ana vive en la calle Sol s/n", "Ana vive en la {{DATO1}}"],
+    // Names of people that are also streets.
+    ["Ana Plaza Ruiz Base 1", "Ana Plaza Ruiz Base 1"],
+    ["Camino Ruiz, Base 1", "Camino Ruiz, Base 1"],
+    ["Elena Calle 2016", "Elena Calle 2016"],
+  ])("takes the address of «%s» and nothing else", (line, sent) => expect(mask(line, everything).text).toBe(sent));
+  it("never takes more than a moment, whatever is pasted", () => {
+    const pieces = ["a", "1", "-", " ", "1 ", "a.", "1-", "1/", "a@", "C/ a ", "calle 1 a", "https://", "a.b", "mar 1 ", "1 de ", "asma", "asma ", ",asma", "(", "{{", "ñ", "A1", "X-1", "\u0301", "pesa 1", "Ana ", "Ana-", "de la "];
+    const worst = [...pieces, "Ana " + "-".repeat(1_000) + "1".repeat(1_000)].map((piece) => piece.repeat(12_000).slice(0, 12_000));
+    for (const text of worst) {
+      const started = performance.now();
+      const list = prepareList(text.replace(/.{900}/gu, "$&\n"));
+      for (const value of [text, list.text]) {
+        mask(value, everything);
+        mask(value, { dates: false, addresses: false });
+        mentionsHealth(value);
+        withoutHealth(value);
+        maskPhrase(maskName(value, "Ana María de la Fuente", "{{NOMBRE}}"), "Club Ana Aurora", "{{CLUB}}");
+        bringsContacts(value, value);
+      }
+      expect(performance.now() - started, text.slice(0, 20)).toBeLessThan(1_500);
+    }
+  }, 60_000);
   it("leaves the day of an event in a notice", () => {
     expect(mask("Exhibición el 20/12/2026 en la calle Mayor", { dates: false, addresses: false }).text).toContain("20/12/2026");
   });
@@ -65,21 +104,30 @@ describe("What does not leave", () => {
     expect(masked.text.match(/\{\{/gu)).toHaveLength(1);
     expect(masked.restore("{{FECHA9}}")).toBe("{{FECHA9}}");
   });
-  it.each(["le duele el tobillo", "tiene una lesión", "asma", "es alérgica al látex", "pesa 34 kilos", "ha engordado", "esguince de muñeca", "tiene que bajar de peso", "TDAH"])(
+  it.each(["le duele el tobillo", "tiene una lesión", "asma", "es alérgica al látex", "pesa 34 kilos", "ha engordado", "esguince de muñeca", "tiene que bajar de peso", "TDAH", "se lesionó ayer", "tiene el brazo roto", "se ha roto la muñeca", "la operaron en mayo", "está gorda", "vino con fiebre", "asma\u0301tica"])(
     "knows that «%s» is health",
     (text) => expect(mentionsHealth(text)).toBe(true)
   );
-  it.each(["Dolores Delgado", "reparte el peso en las manos", "Elena Gordillo", "ha sacado el flic", "mejora la rueda en barra"])(
+  it.each(["Dolores Delgado", "reparte el peso en las manos", "Elena Gordillo", "ha sacado el flic", "mejora la rueda en barra", "Paula Gordo", "rompe la línea en la vertical", "pie en punta"])(
     "does not take «%s» for health",
     (text) => expect(mentionsHealth(text)).toBe(false)
   );
   it("drops the health of a line of the list, never the name", () => {
-    expect(withoutHealth("Ana García, Base 1 (alergia a los frutos secos)\nLucía Pérez - asma, Base 2")).toBe("Ana García, Base 1 \nLucía Pérez , Base 2");
+    expect(prepareList("Ana García, Base 1 (alergia a los frutos secos)\nLucía Pérez - asma, Base 2\nVera Gil asma Base 1").text).toBe("Ana García, Base 1 \nLucía Pérez, Base 2\nVera Gil   Base 1");
   });
   it("hides the gymnast however she is typed, and nobody else", () => {
-    expect(maskName("Lucia ha sacado el flic. LUCÍA PÉREZ mejora; Luciana no.", ["Lucía Pérez de la Fuente"], "{{NOMBRE}}")).toBe(
+    expect(maskName("Lucia ha sacado el flic. LUCÍA PÉREZ de la Fuente mejora; Luciana no.", "Lucía Pérez de la Fuente", "{{NOMBRE}}")).toBe(
       "{{NOMBRE}} ha sacado el flic. {{NOMBRE}} mejora; Luciana no."
     );
+  });
+  it.each([
+    ["Ștefania Popa", "Stefania y Ștefania"], ["Ionuț Bălan", "ionut Balan"], ["Åsa Lind", "asa"], ["Ana-María Gil", "Ana-María"], ["Li Wang", "li"], ["Lucía Gil", "Luci\u0301a"],
+  ])("hides %s as people type it", (name, typed) => expect(maskName(typed, name, "#").replace(/[# y]/gu, "")).toBe(""));
+  it("a word of the hall is not a surname", () => {
+    expect(maskName("en barra la rueda se le va a alma. Alma Rueda mejora", "Alma Rueda", "#")).toBe("en barra la rueda se le va a #. # mejora");
+  });
+  it("hides the club however it is typed", () => {
+    expect(maskPhrase("el CLUB  gimnasia áurea cierra el lunes. Club Gimnasia Marbella no", "Club Gimnasia Aurea", "#")).toBe("el # cierra el lunes. Club Gimnasia Marbella no");
   });
 });
 
@@ -141,6 +189,8 @@ describe("The photo", () => {
   it.each([
     ["with the place where it was taken", jpeg(jfif, segment(0xe1, [0x45, 0x78, 0x69, 0x66]), frame(10, 10))],
     ["with another picture inside", jpeg(jfif, segment(0xe2, ascii("MPF\0xxxxxxxxxxxx")), frame(10, 10))],
+    ["with something after its end", Uint8Array.from([...jpeg(jfif, frame(10, 10)), ...jpeg(jfif, frame(10, 10))])],
+    ["with the place hidden in the picture", Uint8Array.from([0xff, 0xd8, ...frame(10, 10), 0xff, 0xda, 0, 2, 1, 0xff, 0xe1, 0, 4, 1, 1, 0xff, 0xd9])],
     ["with a comment", jpeg(segment(0xfe, [65]), frame(10, 10))],
     ["too big inside", jpeg(jfif, frame(30_000, 30_000))],
     ["that is a PNG", Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])],
@@ -158,12 +208,14 @@ describe("The drafts that come back", () => {
     });
   });
   it.each([
-    "Paga en https://pago.example/x", "Entra en zaltyko-pagos.com", "Llama al 699 111 222", "Escribe a otra@example.com", "Ingresa en ES91 2100 0418 4502 0005 1332", "Datos: {{DATO7}}", "a".repeat(2001), "",
+    "Paga en https://pago.example/x", "Entra en zaltyko-pagos.com", "Llama al 699 111 222", "Escribe a otra@example.com", "Ingresa en ES91 2100 0418 4502 0005 1332", "Datos: {{DATO7}}", "ht\u200Btps://evil.example/x", "paypal.me/x", "Mira bit.do/x", "pagos.online/x", "Entra en clubsol.es.evil.top", "Llama al ６９９１１１２２２", "a".repeat(2001), "",
   ])("refuses a body with something she did not write: %s", (body) => {
     expect(readNotice({ title: "Aviso", body }, source, "Club Sol")).toBeNull();
   });
   it("lets her own link through", () => {
-    expect(bringsContacts("Apúntate en clubsol.es/navidad.", "enlace clubsol.es/navidad")).toBe(false);
+    expect(bringsContacts("Apúntate en clubsol.es/navidad.", "enlace https://www.clubsol.es/navidad")).toBe(false);
+    expect(bringsContacts("Apúntate en sol.es.", "enlace clubsol.es")).toBe(true);
+    expect(bringsContacts("A las 11.30, con el maillot. El 12.01 no hay clase.", "")).toBe(false);
   });
   it("takes out what cannot be seen", () => {
     expect(readNotice({ title: "Avi\u202Eso", body: "Hola\u200B, familias" }, source, "Sol")).toEqual({ title: "Aviso", body: "Hola, familias" });

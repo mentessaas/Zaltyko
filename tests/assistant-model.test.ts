@@ -79,7 +79,10 @@ describe("The one place that talks to the provider", () => {
   });
   it.each([400, 401, 429, 500, 529])("an error %i that repeats her text ends here, and is not tried again", async (status) => {
     reply = () => Response.json({ type: "error", error: { type: "x", message: `bad: ${CANARY}` } }, { status });
-    expect(await askModel(request)).toBeNull();
+    const answer = await askModel(request);
+    // It answered, so it charged nothing: a wrong key must not empty the purse.
+    expect(answer).toMatchObject({ output: null, refused: true, spent: { costMicros: 0 } });
+    expect(JSON.stringify(answer)).not.toContain(CANARY);
     expect(calls).toHaveLength(1);
     expect(printed()).not.toContain(CANARY);
   });

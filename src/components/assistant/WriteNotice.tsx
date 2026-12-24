@@ -43,6 +43,7 @@ export function WriteNotice({ place, sendFrom }: { place: Place; /** The screen 
             className={`${fieldClass} resize-y py-3 leading-relaxed`}
           />
         </label>
+        <p className="mt-2 text-club-soft">Es para todas las familias: no pongas el nombre de ninguna gimnasta.</p>
         {health ? (
           <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl bg-club-fill p-4">
             <input

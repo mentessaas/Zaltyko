@@ -67,6 +67,7 @@ export default async function AssistantPage({
       locationId={scope.selectedLocationId}
     >
       <Assistant
+        key={scope.organization.id}
         organizationId={scope.organization.id}
         sites={scope.locations.map(({ id, name }) => ({ id, name }))}
         siteId={scope.selectedLocationId}

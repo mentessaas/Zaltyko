@@ -31,8 +31,8 @@ create table zaltyko.assistant_settings (
   organization_id uuid primary key references zaltyko.organizations(id) on delete cascade,
   accepted_at timestamptz,
   accepted_by_member_id uuid,
-  -- The date of the text and who gets what is written: «2026-12-24:bedrock-eu».
-  accepted_version text check (accepted_version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}:[a-z-]{3,20}$'),
+  -- The date of the text, who gets what is written and whether photos go too: «2026-12-24:bedrock-eu+photo».
+  accepted_version text check (accepted_version ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}:[a-z+-]{3,30}$'),
   suspended_at timestamptz,
   month date not null default date_trunc('month', now() at time zone 'UTC')::date check (extract(day from month) = 1),
   uses integer not null default 0 check (uses >= 0),

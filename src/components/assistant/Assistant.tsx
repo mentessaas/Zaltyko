@@ -87,8 +87,12 @@ export function Assistant(props: AssistantProps) {
             <h2 className="mt-8 text-2xl font-bold">Qué sale de Zaltyko</h2>
             <ul className="mt-3 grid list-disc gap-2 pl-5">
               <li>Solo lo que escribas o pegues en esta pantalla. {WHERE[terms.provider]}</li>
-              <li>Antes de salir quitamos teléfonos, correos, direcciones, documentos y fechas de nacimiento.</li>
-              <li>Los nombres de una lista sí salen: sin leerlos no se puede ordenar.</li>
+              <li>
+                Antes de salir quitamos los teléfonos, correos, direcciones, documentos y fechas de nacimiento que reconocemos. Alguno
+                puede escaparse: si no hace falta, no lo pegues.
+              </li>
+              <li>Los nombres que escribas sí salen: sin leerlos no se puede ordenar una lista.</li>
+              {tools.includes("photo") ? <li>De una foto sale la foto entera, menos lo que tú tapes.</li> : null}
               <li>De tus datos guardados no sale ninguno. No escribas sobre salud ni lesiones.</li>
             </ul>
             <p className="mt-5 text-club-soft">

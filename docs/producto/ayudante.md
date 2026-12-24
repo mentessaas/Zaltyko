@@ -20,20 +20,21 @@ A photo of a list is built too, with its own flag (`ZALTYKO_ASSISTANT_PHOTO_ENAB
 
 - **The owner turns it on** for the academy, after reading what leaves and who gets it. Owner or administration turn it off.
 - **It saves and sends nothing.** Every proposal goes through the screen that already did it.
-- **Nothing that is stored leaves**, only what is typed there, without phones, e-mails, addresses, documents or birth dates.
+- **Nothing that is stored leaves**, only what is typed there, without the phones, e-mails, addresses, documents and birth
+  dates it recognises. Names that are typed do leave, except the gymnast's in a note.
 - **No health.** A note about an injury, weight or an illness is not sent.
-- 200 uses a month per club. Uses that failed count too.
+- 200 uses, and 1 $, a month per club. Uses that failed count too. The question buttons use no model and do not count.
 - What it says can be wrong: the screen says so, points at numbers nobody gave and at lines that gave no gymnast.
 
 ## Which model, and why
 
 `scripts/assistant-eval` sends 32 invented cases (12 lists, 7 notices, 7 questions, 6 notes) through the same requests and
-checks as the application, and marks each one by what a careful person would write. Two passes on 2026-12-24:
+checks as the application, and marks each one by what a careful person would write. Measured on 2026-12-24:
 
 | Model | Lists | Notices | Questions | Notes | Perfect cases | 200 uses |
 |---|---|---|---|---|---|---|
-| Haiku 5.5 | 97 % | 96–100 % | 100 % | 96–97 % | 29 and 30 of 32 | 0.04 $ |
-| **Sonnet 5.5** | 100 % | 100 % | 100 % | 100 % | 32 and 32 of 32 | 0.43 $ |
+| Haiku 5.5 (two passes) | 97 % | 96–100 % | 100 % | 96–97 % | 29 and 30 of 32 | 0.04 $ |
+| **Sonnet 5.5** (three passes) | 100 % | 100 % | 100 % | 100 % | 32 of 32, three times | 0.45 $ |
 | Opus 5.5 (one pass) | 100 % | 100 % | 86 % | 100 % | 31 of 32 | 0.70 $ |
 
 - Haiku wrote «todavía va por detrás de sus compañeras Carla y Julia» in the note of another girl. That is why it is not used.

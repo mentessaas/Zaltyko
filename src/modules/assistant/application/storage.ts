@@ -10,6 +10,7 @@ import { resolveEffectiveOrganizationEntitlement } from "@/modules/saas-billing/
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import {
+  ASSISTANT_ACADEMY_COST_MICROS,
   ASSISTANT_BUDGET_MICROS,
   ASSISTANT_MONTHLY_USES,
   ASSISTANT_TOOLS,
@@ -126,6 +127,21 @@ export async function recordRefusal(scope: OwnerScope, userId: string, tool: Ass
   );
 }
 
+/** A question of the buttons: no model and no cost, but the same switch and the same record. */
+export async function recordButton(scope: OwnerScope, userId: string, tool: AssistantTool): Promise<AssistantRefusal | null> {
+  const who = { organizationId: scope.organization.id, userId };
+  return transaction(async (tx) => {
+    const settings = await readSettings(tx, who.organizationId, thisMonth(new Date()), false);
+    const reason = !settings?.accepted ? "not_accepted" : settings.suspended ? "suspended" : null;
+    await audit(tx, who, reason ? "assistant.refused" : "assistant.finished", {
+      useId: randomUUID(),
+      tool,
+      ...(reason ? { reason } : { outcome: "proposed" as const, costMicros: 0 }),
+    });
+    return reason;
+  });
+}
+
 const thisMonth = (now: Date) => `${now.toISOString().slice(0, 7)}-01`;
 
 type SettingsRow = {
@@ -133,12 +149,13 @@ type SettingsRow = {
   suspended: boolean;
   same_month: boolean;
   uses: number;
+  cost_micros: string | number;
 };
 
 const readSettings = async (client: DatabaseClient, organizationId: string, month: string, lock: boolean) =>
   (
     await client.execute(sql`select accepted_at is not null and accepted_version = ${assistantTerms()} as accepted,
-        suspended_at is not null as suspended, month = ${month}::date as same_month, uses
+        suspended_at is not null as suspended, month = ${month}::date as same_month, uses, cost_micros
       from zaltyko.assistant_settings where organization_id = ${organizationId}::uuid ${lock ? sql`for update` : sql``}`)
   ).rows[0] as SettingsRow | undefined;
 
@@ -175,11 +192,12 @@ export async function reserveUse(input: {
   userId: string;
   tool: AssistantTool;
   worstMicros: number;
-  now: Date;
 }): Promise<{ ok: true; reservation: Reservation } | { ok: false; reason: AssistantRefusal }> {
   const { scope, userId, tool, worstMicros } = input;
   const organizationId = scope.organization.id;
-  const month = thisMonth(input.now);
+  // The clock of now, not of when she pressed: at midnight of the last day a late request must not bring back the old month.
+  const now = new Date();
+  const month = thisMonth(now);
   const who = { organizationId, userId };
   return transaction(async (tx) => {
     const useId = randomUUID();
@@ -187,7 +205,7 @@ export async function reserveUse(input: {
       await audit(tx, who, "assistant.refused", { useId, tool, reason });
       return { ok: false as const, reason };
     };
-    const { source } = await resolveEffectiveOrganizationEntitlement(tx, organizationId, input.now);
+    const { source } = await resolveEffectiveOrganizationEntitlement(tx, organizationId, now);
     const pool: AssistantPool = source === "stripe_subscription" || source === "contract" ? "paid" : "free";
     await tx.execute(sql`insert into zaltyko_domain_private.assistant_budget (month, pool) values (${month}::date, ${pool}) on conflict do nothing`);
     const spent = Number(
@@ -214,13 +232,14 @@ export async function reserveUse(input: {
     if (seat.role !== scope.member.role || seat.mode !== scope.member.locationScopeMode || !seat.has_site) return refuse("access_changed");
 
     const uses = settings.same_month ? Number(settings.uses) : 0;
-    if (uses >= ASSISTANT_MONTHLY_USES) return refuse("academy_cap");
+    const cost = settings.same_month ? Number(settings.cost_micros) : 0;
+    if (uses >= ASSISTANT_MONTHLY_USES || cost + worstMicros > ASSISTANT_ACADEMY_COST_MICROS) return refuse("academy_cap");
     if (spent + worstMicros > ASSISTANT_BUDGET_MICROS[pool]) return refuse("budget");
 
     await tx.execute(sql`update zaltyko_domain_private.assistant_budget set cost_micros = cost_micros + ${worstMicros}
       where month = ${month}::date and pool = ${pool}`);
     await tx.execute(sql`update zaltyko.assistant_settings
-      set month = ${month}::date, uses = ${uses + 1}, cost_micros = ${settings.same_month ? sql`cost_micros` : sql`0`}, updated_at = now()
+      set month = ${month}::date, uses = ${uses + 1}, cost_micros = ${cost + worstMicros}, updated_at = now()
       where organization_id = ${organizationId}::uuid`);
     // Before the text leaves: if this line cannot be written, nothing is sent.
     await audit(tx, who, "assistant.requested", { useId, tool, costMicros: worstMicros });
@@ -245,7 +264,7 @@ export async function finishUse(reservation: Reservation, outcome: AssistantOutc
     const cost = spent ? Math.min(spent.costMicros, worstMicros) : worstMicros;
     await tx.execute(sql`update zaltyko_domain_private.assistant_budget set cost_micros = greatest(cost_micros - ${worstMicros - cost}, 0)
       where month = ${month}::date and pool = ${pool}`);
-    await tx.execute(sql`update zaltyko.assistant_settings set cost_micros = cost_micros + ${cost}, updated_at = now()
+    await tx.execute(sql`update zaltyko.assistant_settings set cost_micros = greatest(cost_micros - ${worstMicros - cost}, 0), updated_at = now()
       where organization_id = ${organizationId}::uuid and month = ${month}::date`);
     const settings = await readSettings(tx, organizationId, month, false);
     const stillAccepted = settings?.accepted === true && !settings.suspended;

@@ -29,8 +29,7 @@ export function isPlainJpeg(bytes: Uint8Array): boolean {
   while (offset + 4 <= bytes.length) {
     if (bytes[offset] !== 0xff) return false;
     const marker = bytes[offset + 1]!;
-    // Start of the picture itself: every segment before it was allowed.
-    if (marker === 0xda) return true;
+    if (marker === 0xda) return endsWithThePicture(bytes, offset);
     // APP1 to APP15 (Exif, XMP, IPTC, maker notes, more pictures) and comments. APP0 is JFIF, and the colour profile
     // that browsers write in APP2 is the only other one that says nothing.
     const isColour = marker === 0xe2 && String.fromCharCode(...bytes.subarray(offset + 4, offset + 16)) === "ICC_PROFILE\0";
@@ -43,6 +42,17 @@ export function isPlainJpeg(bytes: Uint8Array): boolean {
       if (offset + 9 > bytes.length || Math.max(side(5), side(7)) > PHOTO_MAX_SIDE) return false;
     }
     offset += 2 + length;
+  }
+  return false;
+}
+
+/** Inside the picture only its own marks (a stuffed zero, a restart), and nothing after its end: no second photo, no data. */
+function endsWithThePicture(bytes: Uint8Array, start: number): boolean {
+  let at = start + 2 + ((bytes[start + 2]! << 8) | bytes[start + 3]!);
+  while (at + 1 < bytes.length) {
+    if (bytes[at] !== 0xff) at += 1;
+    else if (bytes[at + 1] === 0x00 || (bytes[at + 1]! >= 0xd0 && bytes[at + 1]! <= 0xd7)) at += 2;
+    else return bytes[at + 1] === 0xd9 && at + 2 === bytes.length;
   }
   return false;
 }

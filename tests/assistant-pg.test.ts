@@ -18,7 +18,9 @@ vi.mock("@/modules/assistant/application/model", async (original) => ({
   askModel: async (request: ModelRequest<unknown>) => {
     provider.sent.push(request);
     const output = await provider.answer(request);
-    if (output === "down") return null;
+    if (output === "silence") return null;
+    const free = { provider: "bedrock-eu", model: "anthropic.claude-sonnet-5-5", inputTokens: 0, outputTokens: 0, costMicros: 0, requestId: null };
+    if (output === "error") return { output: null, spent: free, refused: true };
     const parsed = request.schema.safeParse(output);
     return {
       output: parsed.success ? parsed.data : null,
@@ -30,7 +32,7 @@ vi.mock("@/modules/assistant/application/model", async (original) => ({
 import { db } from "@/db";
 import { acceptAssistant, getAssistantStatus, isAssistantAvailable, withdrawAssistant } from "@/modules/assistant/application/storage";
 import { runAssistant } from "@/modules/assistant/application/tools";
-import { ASSISTANT_BUDGET_MICROS, ASSISTANT_MONTHLY_USES, ASSISTANT_TOOLS, assistantTerms, type AssistantTool } from "@/modules/assistant/domain/assistant";
+import { ASSISTANT_ACADEMY_COST_MICROS, ASSISTANT_BUDGET_MICROS, ASSISTANT_MONTHLY_USES, ASSISTANT_TOOLS, assistantTerms, type AssistantTool } from "@/modules/assistant/domain/assistant";
 import type { Answer } from "@/modules/assistant/domain/questions";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -254,19 +256,25 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
   it("health does not leave, and it is written down", async () => {
     await expect(ask(sol.coach, sol, "progress_note", { athleteId: sol.kid, brief: "tiene una lesión en el tobillo" })).rejects.toMatchObject({ status: 422 });
     expect(await last(sol)).toMatchObject({ metadata: { reason: "health_data" } });
+    await expect(ask(sol.owner, sol, "question", { text: "viene Ana, la que tiene asma?" })).rejects.toMatchObject({ status: 422 });
     await expect(ask(sol.owner, sol, "notice", { brief: "traed el certificado médico" })).rejects.toMatchObject({ status: 422 });
     expect(provider.sent).toHaveLength(0);
     await ask(sol.owner, sol, "notice", { brief: "traed el certificado médico", healthChecked: true });
     expect(provider.sent).toHaveLength(1);
   });
 
-  it("a coach says which site; it is never chosen for her", async () => {
+  it("who does not see the whole club says which site; it is never chosen for her", async () => {
     await expect(ask(sol.coach, sol, "question", { id: "today" }, null)).rejects.toMatchObject({ status: 400 });
+    const partial = await sol.member("manager", sol.site);
+    await expect(ask(partial, sol, "question", { id: "today" }, null)).rejects.toMatchObject({ status: 400 });
+    await expect(ask(partial, sol, "question", { id: "today" })).resolves.toMatchObject({ outcome: "proposed" });
   });
 
   it("writes one line before and one after, without a word of what was said", async () => {
     const before = (await lines(sol)).length;
-    await ask(sol.owner, sol, "notice", { brief: "CANARIO el lunes no hay clase" });
+    await ask(sol.owner, sol, "notice", { brief: "CANARIO el lunes no hay clase en CI Group Classes SOL" });
+    // Nor does the provider learn which club it is.
+    expect(provider.sent[0]!.text).toContain("no hay clase en {{CLUB}}");
     const [asked, done] = (await lines(sol)).slice(before);
     expect(asked).toMatchObject({ action: "assistant.requested", actor: sol.owner.userId, metadata: { tool: "notice" } });
     expect(done).toMatchObject({
@@ -309,13 +317,34 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     await acceptAssistant(await scopeOf(sol.owner, sol), sol.owner.userId, assistantTerms());
   });
 
-  it("a call that fails says so and stays charged", async () => {
+  it("silence stays charged, an error of the provider does not, and both are written down", async () => {
     const spent = await purse();
-    provider.answer = async () => "down";
+    provider.answer = async () => "silence";
     await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 503 });
     const { metadata } = await last(sol);
     expect(metadata).toMatchObject({ outcome: "model_failed" });
+    expect(metadata.costMicros).toBeGreaterThan(0);
     expect((await purse()) - spent).toBe(metadata.costMicros);
+    provider.answer = async () => "error";
+    await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 503 });
+    expect(await last(sol)).toMatchObject({ metadata: { outcome: "model_failed", costMicros: 0 } });
+    expect((await purse()) - spent).toBe(metadata.costMicros);
+  });
+
+  it("one academy cannot empty the purse of the others", async () => {
+    const before = await purse();
+    await settings(sol, sql`uses = 0, cost_micros = 0`);
+    provider.answer = async () => "silence";
+    const long = { text: Array.from({ length: 140 }, (_, index) => `Ana García ${"abcdefghij"[index % 10]}`).join("\n"), legalBasisConfirmed: true };
+    let refused = 0;
+    for (let turn = 0; turn < 12 && !refused; turn += 1) {
+      const error = (await ask(sol.owner, sol, "list", long).catch((cause) => cause)) as { status: number };
+      if (error.status === 409) refused += 1;
+    }
+    expect(refused).toBe(1);
+    expect(await last(sol)).toMatchObject({ metadata: { reason: "academy_cap" } });
+    expect((await purse()) - before).toBeLessThanOrEqual(ASSISTANT_ACADEMY_COST_MICROS);
+    await settings(sol, sql`uses = 0, cost_micros = 0`);
   });
 
   it("stops at the cap of the academy, and starts again with the month", async () => {
@@ -325,13 +354,29 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     await settings(sol, sql`month = (month - interval '1 month')::date`);
     await ask(sol.owner, sol, "notice");
     expect((await getAssistantStatus(sol.organizationId)).uses).toBe(1);
+    // A request that began the month before is counted in the month it is sent.
+    await runAssistant({ tool: "notice", userId: sol.owner.userId, organizationId: sol.organizationId, locationId: null, input: inputFor("notice", sol.kid), now: new Date("2020-01-31T22:59:00Z") });
+    expect((await getAssistantStatus(sol.organizationId)).uses).toBe(2);
   });
 
   it("Zaltyko can stop one academy", async () => {
     await settings(sol, sql`suspended_at = now()`);
     await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 409 });
     expect(await last(sol)).toMatchObject({ metadata: { reason: "suspended" } });
+    await expect(ask(sol.owner, sol, "question", { id: "today" })).rejects.toMatchObject({ status: 409 });
     await settings(sol, sql`suspended_at = null`);
+    expect(provider.sent).toHaveLength(0);
+  });
+
+  it("the buttons use no model, but follow the same switch and leave a line", async () => {
+    const before = await getAssistantStatus(sol.organizationId);
+    await ask(sol.coach, sol, "question", { id: "today" });
+    expect(await last(sol)).toMatchObject({ action: "assistant.finished", actor: sol.coach.userId, metadata: { tool: "question", costMicros: 0 } });
+    expect(await getAssistantStatus(sol.organizationId)).toEqual(before);
+    await withdrawAssistant(await scopeOf(sol.owner, sol), sol.owner.userId);
+    await expect(ask(sol.owner, sol, "question", { id: "today" })).rejects.toMatchObject({ status: 409 });
+    expect(await last(sol)).toMatchObject({ action: "assistant.refused", metadata: { reason: "not_accepted" } });
+    await acceptAssistant(await scopeOf(sol.owner, sol), sol.owner.userId, assistantTerms());
     expect(provider.sent).toHaveLength(0);
   });
 

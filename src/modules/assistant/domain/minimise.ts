@@ -5,43 +5,100 @@
  * It recognises shapes, not meanings. Names stay (reading them is the job of
  * the list) and so does anything written in a way nobody expected: that is why
  * the academy accepts first and the screen says what not to write.
+ *
+ * Every repetition here has a limit, and none can be read in two ways: whoever
+ * signs up can paste 12,000 letters chosen to hang a pattern
+ * (tests/assistant-domain.test.ts measures it).
  */
 
-const EMAIL = /[^\s,;<>()[\]]+@[^\s,;<>()[\]]+/gu;
-const IBAN = /\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]{4}){3,7}(?:[\s-]?[A-Z0-9]{1,3})?\b/gu;
-const ID_CARD = /\b(?:[XYZ][\s-]?\d{7}|\d{1,2}(?:\.?\d{3}){2})[\s-]?[A-Z]\b/giu;
-/** Mexico: CURP holds name, birth date and sex. */
-const CURP = /\b[A-Z]{4}\d{6}[HMX][A-Z]{5}[A-Z0-9]\d\b/giu;
+/** Characters nobody sees: they hide orders in a text, or turn a link around. */
+export const withoutInvisible = (value: string): string =>
+  value.replace(/[\p{Cf}\u115F\u1160\u3164\uFFA0]|[\u{E0000}-\u{E007F}]/gu, "");
+
+/** One way of writing digits, spaces and dashes, so «６１２–３４５» is a phone too. Letters stay as they are: «Mª» is not «Ma». */
+export function plainText(value: string): string {
+  return withoutInvisible(value)
+    .normalize("NFC")
+    .replace(/[\uFF01-\uFF5E]/gu, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0))
+    .replace(/\p{Nd}/gu, (digit) => (/[0-9]/u.test(digit) ? digit : asciiDigit(digit)))
+    .replace(/[\p{Pd}\u2212]/gu, "-")
+    .replace(/[^\S\t\r\n]/gu, " ");
+}
+/** The ten digits of every script are together and in order. */
+function asciiDigit(digit: string): string {
+  const code = digit.codePointAt(0)!;
+  let zero = code;
+  while (code - zero < 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero -= 1;
+  return String((code - zero) % 10);
+}
+
+export const fold = (value: string): string => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es");
+
+const EMAIL = /[^\s,;:<>()[\]@]{1,64}@[^\s,;<>()[\]@]{1,190}/gu;
+/** Cards and accounts. A telephone has at most fifteen digits. */
+const LONG_NUMBER = /(?:\b[A-Z]{2})?\d(?:[ .-]?\d){15,33}/giu;
+const IBAN = /\b[A-Z]{2}\d{2}(?=[A-Z0-9]{0,29}\d)[A-Z0-9]{11,30}\b/giu;
+/** DNI, NIE, passports, and the Mexican RFC and CURP, which hold the birth date. */
+const ID_CARD =
+  /\b(?:[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3,8}|[XYZ][ -]?\d{7}[ -]?[A-Z]|\d{1,2}(?:\.?\d{3}){2}[ -]?[A-Z]|[A-Z]{1,3}\d{6,9}[A-Z]?)\b/giu;
 const MONTH =
   "(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:t(?:iembre)?)?|set(?:iembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)";
+const YEAR = "(?:\\d{4}|\\d{2})(?!\\d)(?![/.-]\\d)";
 const FULL_DATE = new RegExp(
   [
-    String.raw`(?<!\d)\d{1,2}\s?[/.\-]\s?\d{1,2}\s?[/.\-]\s?(?:\d{4}|\d{2})(?!\d)`,
-    String.raw`(?<!\d)\d{4}[/.\-]\d{1,2}[/.\-]\d{1,2}(?!\d)`,
-    String.raw`(?<!\d)\d{1,2}[\s/.\-]*(?:de\s+)?${MONTH}\.?[\s/.\-]*(?:del?\s+)?(?:\d{4}|\d{2})(?!\d)`,
+    `(?<!\\d)\\d{1,2} ?[/.-] ?\\d{1,2} ?[/.-] ?${YEAR}`,
+    `(?<!\\d)\\d{4} ?[/.-] ?\\d{1,2} ?[/.-] ?\\d{1,2}(?!\\d)`,
+    `(?<!\\d)\\d{1,2} \\d{1,2} (?:19|20)\\d{2}(?!\\d)`,
+    `(?<!\\d)\\d{1,2}(?:º|ª|er|ro)?[ /.-]{0,3}(?:de )?${MONTH}\\.?,?[ /.-]{0,3}(?:del? )?${YEAR}`,
+    `(?<!\\p{L})${MONTH}\\.? \\d{1,2}(?:,|, | | de | del )(?:19|20)\\d{2}(?!\\d)`,
   ].join("|"),
   "giu"
 );
-const PHONE = /(?<![\d{])\+?\(?\d(?:[\s().-]{0,2}\d){7,14}(?!\d)/gu;
-/** From the kind of street up to the next comma, and past it while a number follows: «C/ Mayor, 5, 29600 Marbella». */
-const ADDRESS =
-  /(?<!\p{L})(?:c\/|calle|avda\.?|avenida|av\.|plaza|pza\.?|paseo|p\.º|camino|carretera|ctra\.?|urb\.?|urbanizaci[oó]n|colonia|col\.)\s*\p{L}[^\t\n;|,]*(?:,\s*(?:n\.?º?\s*)?\d[^\t\n;|,]*)*/giu;
+const PHONE = /\+?\(?\d(?:[ ()./-]{0,3}\d){7,14}(?!\d)/gu;
+/**
+ * A kind of street and a number. Calle, Plaza, Camino or Ronda are also names
+ * of people, so those only count at the beginning of a piece of the line.
+ */
+const NUMBER = "(?:,? ?(?:n\\.?[ºo]?\\.? ?)?\\d{1,4}(?!\\d)|,? s/n)[^\\t\\n;|,{]{0,20}(?:, ?\\d[^\\t\\n;|,{]{0,40}){0,3}";
+const ADDRESS = new RegExp(
+  [
+    `(?<!\\p{L})(?:c/|avda\\.?|avenida|carrer|ctra\\.?|carretera|pza\\.?|urb\\.) ?[\\p{L}\\d][^\\t\\n;|,{]{0,60}?${NUMBER}`,
+    `(?:(?<=^|[\\t\\n;|,(-] {0,3})|(?<= en (?:la |el )?))(?:c\\.|calle|plaza|paseo|camino|ronda|rambla|traves[ií]a|pasaje|glorieta|urbanizaci[oó]n|colonia|col\\.) ?[\\p{L}\\d][^\\t\\n;|,{]{0,60}?${NUMBER}`,
+  ].join("|"),
+  "gimu"
+);
 
 /**
  * Special category data (GDPR art. 9) and what is never said about a gymnast's
  * body. Surnames such as Delgado or Dolores, and «reparte el peso en las
  * manos», are not health.
  */
-const HEALTH_WORDS =
-  "al[eé]rgi\\p{L}*|intoleran(?:cia|te)\\p{L}*|cel[ií]ac[oa]s?|asma|asm[aá]tic[oa]|diab[eé]t\\p{L}*|epil[eé]p\\p{L}*|lesi[oó]n|lesiones|lesionad[oa]|esguinces?|fractur\\p{L}*|escayol\\p{L}*|tendinitis|lumbalgia|escoliosis|cirug[ií]a|operad[oa]|medicaci[oó]n|medicamentos?|m[eé]dic[oa]s?|enferm\\p{L}*|diagn[oó]stic\\p{L}*|tdah|autis(?:mo|ta)|asperger|discapacidad|ansiedad|depresi\\p{L}*|anor[eé]xi\\p{L}*|bul[ií]mi\\p{L}*|embaraz\\p{L}*|psic[oó]log\\p{L}*|terapia|fisio(?:terap\\p{L}*)?|dolor|dolorid[oa]|le\\s+duelen?|menstruaci[oó]n|la\\s+regla|sobrepeso|(?:baj|sub|perd|pierd|gan|control)\\p{L}*\\s+(?:de\\s+|el\\s+|su\\s+)?peso|pesa\\s+\\d+|\\d+\\s*(?:kilos?|kg)|adelgaz\\p{L}*|engord\\p{L}*|gordit[oa]|dieta";
-const HEALTH = new RegExp(`(?<!\\p{L})(?:${HEALTH_WORDS})(?!\\p{L})`, "iu");
-/** The same, with the piece of a line it is in: «, asma», «(alergia al látex)». Never the first piece, which is the name. */
-const HEALTH_PIECE = new RegExp(`[,;\\t(|–-][^,;\\t()|\\n]*(?<!\\p{L})(?:${HEALTH_WORDS})(?!\\p{L})[^,;\\t()|\\n]*\\)?`, "giu");
+const HEALTH_WORDS = [
+  "al[eé]rgi\\p{L}{1,4}|intoleran(?:cia|te)s?|cel[ií]ac[oa]s?|asma|asm[aá]tic[oa]s?|diab[eé]t\\p{L}{1,4}|epil[eé]p\\p{L}{1,4}|convulsi\\p{L}{1,5}",
+  "lesi[oó]n\\p{L}{0,5}|esguinces?|fractur\\p{L}{1,5}|escayol\\p{L}{1,4}|vendaj\\p{L}{1,2}|vendad[oa]|muletas?|tendinitis|lumbalgia|escoliosis|contractura|torcedura",
+  "(?:brazo|pierna|muñeca|tobillo|dedo|pie|hueso|codo|clav[ií]cula|costilla|rodilla|mano)s? (?:rot|part|fastidiad|tocad|inflamad)[ií]?d?[oa]s?",
+  "(?:se|le|la|lo) (?:han? )?(?:rot|romp|torc|part)\\p{L}{1,4} (?:el|la|un|una) (?:brazo|pierna|muñeca|tobillo|dedo|pie|codo|clav[ií]cula|costilla|rodilla|mano)",
+  "cirug[ií]a|operad[oa]s?|(?:la|lo|le) (?:han )?oper\\p{L}{2,5}|medicaci[oó]n|medicamentos?|m[eé]dic[oa]s?|hospital\\p{L}{0,8}|urgencias|antibi[oó]tic\\p{L}{1,2}",
+  "enferm\\p{L}{1,6}|fiebre|gripe|covid|v[oó]mit\\p{L}{1,4}|maread[oa]|mareos?|diagn[oó]stic\\p{L}{1,4}|tdah|hiperactiv\\p{L}{1,5}|autis(?:mo|ta)|asperger|s[ií]ndrome|discapacidad",
+  "ansiedad|depresi\\p{L}{1,3}|anor[eé]xi\\p{L}{1,3}|bul[ií]mi\\p{L}{1,3}|embaraz\\p{L}{1,3}|psic[oó]log\\p{L}{1,3}|psiquiatr\\p{L}{1,2}|terapia|fisio(?:terap\\p{L}{1,4})?",
+  "dolor|dolorid[oa]|le duelen?|menstruaci[oó]n|la regla|sobrepeso|(?:baj|sub|perd|pierd|gan|control)\\p{L}{1,4} (?:de |el |su )?peso|pesa \\d{1,3}|\\d{1,3} ?(?:kilos?|kg)",
+  "adelgaz\\p{L}{1,4}|engord\\p{L}{1,4}|gordit[oa]|(?:est[aá]|muy|m[aá]s|algo|poco) (?:gord|flac|delgad)[oa]|dieta",
+].join("|");
+const HEALTH = new RegExp(`(?<!\\p{L})(?:${HEALTH_WORDS})(?!\\p{L})`, "giu");
+export const mentionsHealth = (text: string): boolean => plainText(text).search(HEALTH) >= 0;
 
-export const mentionsHealth = (text: string): boolean => HEALTH.test(text);
-export const withoutHealth = (text: string): string => text.replace(HEALTH_PIECE, "");
-
-const SECRETS = [EMAIL, IBAN, CURP, ID_CARD] as const;
+/** In a list: the piece of the line that speaks of health goes, and in the first piece, which has the name, only the words. */
+export function withoutHealth(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const [first = "", ...rest] = line.split(/(?=[,;\t(|]| - )/u);
+      const start = first.search(/\p{L}/u);
+      const name = first.replace(HEALTH, (word, ...groups) => (Number(groups.at(-2)) > start ? " " : word));
+      return [name, ...rest.filter((piece) => piece.search(HEALTH) < 0)].join("");
+    })
+    .join("\n");
+}
 
 export type Masked = {
   text: string;
@@ -51,24 +108,25 @@ export type Masked = {
   marks: ReadonlySet<string>;
 };
 
-const MARK = /\{\{([A-Z]+\d+)\}\}/gu;
+const MARK = /\{\{([A-Z]{1,10}\d{0,5})\}\}/gu;
 export const marksIn = (text: string): string[] => [...text.matchAll(MARK)].map((match) => match[0]);
 
 /** Contacts and identity numbers become marks. Also full dates and addresses where they are of a child, not of an event. */
 export function mask(source: string, options: { dates: boolean; addresses: boolean }): Masked {
   const kept = new Map<string, string>();
-  const put = (letter: string) => (value: string) => {
-    const mark = `{{${letter}${kept.size + 1}}}`;
+  const put = (letters: string) => (value: string) => {
+    const mark = `{{${letters}${kept.size + 1}}}`;
     kept.set(mark, value.trim());
-    return `${/^\s/u.test(value) ? " " : ""}${mark}${/\s$/u.test(value) ? " " : ""}`;
+    return `${value.startsWith(" ") ? " " : ""}${mark}${value.endsWith(" ") ? " " : ""}`;
   };
   // Marks and tags are ours: nobody types one to read what it hides or to close the block of her text.
-  let text = withoutInvisible(source).replace(/[{}<>]/gu, " ");
-  for (const pattern of SECRETS) text = text.replace(pattern, put("DATO"));
-  // Before the phones: «12 03 2015» has eight digits too.
+  let text = plainText(source).replace(/[{}<>]/gu, " ");
+  text = text.replace(EMAIL, put("DATO")).replace(LONG_NUMBER, put("DATO")).replace(IBAN, put("DATO"));
+  // Before the numbers: «12/03/2015» has eight digits too. The day of an event stays.
   if (options.dates) text = text.replace(FULL_DATE, put("FECHA"));
-  text = text.replace(PHONE, put("DATO"));
+  text = text.replace(ID_CARD, put("DATO"));
   if (options.addresses) text = text.replace(ADDRESS, put("DATO"));
+  text = text.replace(PHONE, (value) => (value.trim().replace(FULL_DATE, "") === "" ? value : put("DATO")(value)));
   return {
     text,
     marks: new Set(kept.keys()),
@@ -76,41 +134,59 @@ export function mask(source: string, options: { dates: boolean; addresses: boole
   };
 }
 
-/** The gymnast's own name, whole or in part, becomes a mark. Short words (de, la) stay. */
-export function maskName(text: string, names: readonly string[], mark: string): string {
-  const words = [...new Set(names.flatMap((name) => name.split(/\s+/u)).filter((word) => word.length > 2))].sort(
-    (left, right) => right.length - left.length
-  );
-  if (words.length === 0) return text;
-  const pattern = words.map((word) => foldable(word)).join("|");
-  return text
-    .replace(new RegExp(`(?<!\\p{L})(?:${pattern})(?!\\p{L})`, "giu"), mark)
-    .replace(new RegExp(`${escape(mark)}(?:\\s+(?:de|del|la|las|los|y)?\\s*${escape(mark)})+`, "gu"), mark);
+const PARTICLES = new Set(["de", "del", "la", "las", "el", "los", "y", "da", "do", "dos", "di", "van", "von"]);
+const parts = (name: string) => (plainText(name).match(/[\p{L}\p{M}]+/gu) ?? []).map(fold).filter((part) => part.length > 1 && !PARTICLES.has(part));
+
+/**
+ * The gymnast's own name becomes a mark. Her first name always; the rest when
+ * it is written as a name, because «la rueda se le va» is not Alma Rueda.
+ */
+export function maskName(text: string, name: string, mark: string): string {
+  const [given, ...others] = parts(name);
+  if (!given) return text;
+  const rest = new Set(others);
+  const marked = text.replace(/\{\{[^}]{1,20}\}\}|[\p{L}\p{M}]+/gu, (word) => {
+    const plain = fold(word);
+    return plain === given || (rest.has(plain) && /^\p{Lu}/u.test(word.normalize("NFC"))) ? mark : word;
+  });
+  // «Alma Ruiz de la Fuente» is one person, also when only her first name has a capital.
+  const pieces = marked.split(mark);
+  return pieces.reduce((said, piece, index) => {
+    if (index === 0) return piece;
+    const between = pieces[index - 1]!;
+    return index > 1 && /^[ -](?:(?:de|del|la|las|los|y) ){0,3}$/iu.test(between) ? said.slice(0, said.length - between.length) + piece : said + mark + piece;
+  }, "");
 }
 
-const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-const SAME: Readonly<Record<string, string>> = {
-  a: "[aáàäâã]", e: "[eéèëê]", i: "[iíìïî]", o: "[oóòöôõ]", u: "[uúùüû]", n: "[nñ]", c: "[cç]",
-};
-/** «Lucia» also finds «Lucía», as people type. */
-function foldable(word: string): string {
-  return [...fold(word)].map((letter) => SAME[letter] ?? escape(letter)).join("");
+/** The whole name of the club, however it is typed. */
+export function maskPhrase(text: string, phrase: string, mark: string): string {
+  const words = plainText(phrase).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  if (words.join("").length < 4) return text;
+  const pattern = words.map(fold).join("[^\\p{L}\\p{N}]{1,3}");
+  // Compared without accents, and with the same length so the places are the same.
+  const plain = [...text].map((letter) => fold(letter)[0] ?? " ");
+  const letters = [...text];
+  let said = "";
+  let from = 0;
+  for (const match of plain.join("").matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, "gu"))) {
+    // Every place of `plain` is one letter of the basic plane, so the index of the match is the index of the letter.
+    said += letters.slice(from, match.index).join("") + mark;
+    from = match.index + match[0].length;
+  }
+  return said + letters.slice(from).join("");
 }
 
-export const fold = (value: string): string => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("es");
+const LINK = /(?:https?:\/\/|www\.)[^\s]{1,300}|(?<![\p{L}\p{N}@.-])[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){0,4}\.\p{L}{2,24}(?:[/?#][^\s]{0,300})?/giu;
+const links = (text: string) =>
+  [...text.normalize("NFKC").toLowerCase().matchAll(LINK)].map((match) => match[0].replace(/^https?:\/\//u, "").replace(/^www\./u, "").replace(/[.,;:!?)/]+$/u, ""));
 
-/** Characters nobody sees: they hide orders in a text, or turn a link around. */
-export const withoutInvisible = (value: string): string => value.replace(/[\p{Cf}\u115F\u1160\u3164\uFFA0]|[\u{E0000}-\u{E007F}]/gu, "");
-
-const LINK = /(?:https?:\/\/|www\.)[^\s]+|\b[a-z0-9-]+\.(?:com|es|net|org|io|app|mx|info|link|ly)\b[^\s]*/giu;
 /**
  * A link, a phone, an e-mail or an account number the person did not write is
- * not proposed to her: `source` is what was sent, where hers are marks.
+ * not proposed to her: `source` is what was sent, where hers are marks. A link
+ * is compared whole, so «sol.es» is not «clubsol.es».
  */
 export function bringsContacts(output: string, source: string): boolean {
-  const known = source.toLowerCase();
-  return (
-    [...output.matchAll(LINK)].some((match) => !known.includes(match[0].toLowerCase().replace(/[.,;:)]+$/u, ""))) ||
-    mask(output.replace(MARK, " "), { dates: false, addresses: false }).marks.size > 0
-  );
+  const said = withoutInvisible(output);
+  const known = new Set(links(source));
+  return links(said).some((link) => !known.has(link)) || mask(said.normalize("NFKC").replace(MARK, " "), { dates: false, addresses: false }).marks.size > 0;
 }
