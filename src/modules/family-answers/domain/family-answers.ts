@@ -8,9 +8,7 @@ import { z } from "zod";
 /** Exact flag, off by default. It also needs ZALTYKO_FAMILY_ACCESS_ENABLED. */
 export const FAMILY_ANSWERS_FLAG = "ZALTYKO_FAMILY_ANSWERS_ENABLED";
 
-export function isFamilyAnswersFlagOn(
-  env: NodeJS.ProcessEnv = process.env
-): boolean {
+export function isFamilyAnswersFlagOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[FAMILY_ANSWERS_FLAG] === "true";
 }
 
@@ -75,9 +73,7 @@ export function levelsPassedText(names: readonly string[]): {
   title: string;
   body: string;
 } {
-  const which = new Intl.ListFormat("es", { type: "conjunction" }).format(
-    names
-  );
+  const which = new Intl.ListFormat("es", { type: "conjunction" }).format(names);
   return names.length === 1
     ? {
         title: `Nivel superado: ${which}`.slice(0, 140),
@@ -89,12 +85,7 @@ export function levelsPassedText(names: readonly string[]): {
       };
 }
 
-export function canRemind(input: {
-  closesAt: Date;
-  remindedAt: Date | null;
-  createdAt: Date;
-  now: Date;
-}): boolean {
+export function canRemind(input: { closesAt: Date; remindedAt: Date | null; createdAt: Date; now: Date }): boolean {
   const last = input.remindedAt ?? input.createdAt;
   return (
     input.closesAt.getTime() - input.now.getTime() >= TIME_TO_ANSWER_MS &&

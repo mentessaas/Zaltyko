@@ -43,17 +43,8 @@ export default async function OwnerNoticesPage({
     scope = await resolveOwnerScope({ userId: user.id, ...query.data });
   } catch (error) {
     if (error instanceof OperationalError) {
-      if (error.code === "FORBIDDEN" && !query.data.organizationId)
-        redirect("/owner/setup");
-      if (
-        [
-          "FORBIDDEN",
-          "LOCATION_SCOPE_DENIED",
-          "INVALID_RELATION",
-          "NOT_FOUND",
-        ].includes(error.code)
-      )
-        notFound();
+      if (error.code === "FORBIDDEN" && !query.data.organizationId) redirect("/owner/setup");
+      if (["FORBIDDEN", "LOCATION_SCOPE_DENIED", "INVALID_RELATION", "NOT_FOUND"].includes(error.code)) notFound();
     }
     throw error;
   }
