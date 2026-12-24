@@ -1,8 +1,9 @@
 # The bell: what an account has to know
 
-Phase 1 of the plan Elvis approved on 24 December 2026. Off: it needs `ZALTYKO_USER_NOTICES_ENABLED=true` and the
-candidate `docs/deployment/candidates/20261224120000_user_notices_candidate.sql`. Without both there is no bell,
-no request and nothing is written.
+Phase 1 of the plan Elvis approved on 24 December 2026. **On in staging and production since that day** (Elvis: "Sí,
+enciéndelos"). It needs `ZALTYKO_USER_NOTICES_ENABLED=true` and the candidate
+`docs/deployment/candidates/20261224120000_user_notices_candidate.sql`. Without both there is no bell, no request and
+nothing is written.
 
 ## What each person sees
 
@@ -43,11 +44,9 @@ no request and nothing is written.
 - `GET /api/v1/notices` and `POST /api/v1/notices/read`. `src/components/club/ClubBell.tsx` in the header.
 - Tests: `tests/club-bell.test.tsx` and `tests/user-notices-pg.test.ts` (disposable PostgreSQL).
 
-## To switch it on, first in staging
+## To switch it off
 
-1. Publish the code with the flag off.
-2. Check the hash (`node scripts/candidates/verify-candidate-hashes.mjs`) and apply the candidate.
-3. Set the flag and publish again. To go back, remove the flag: the table can stay.
+Remove the flag and publish again: the table can stay.
 
 Not done yet: the bell of the family portal and of the phone app, and telling coaches when the timetable of a whole
 class changes.

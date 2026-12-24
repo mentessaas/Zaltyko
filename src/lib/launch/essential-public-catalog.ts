@@ -106,8 +106,8 @@ export const IMPLEMENTED_HIGHLIGHTS = [
   {
     id: "familias",
     title: "Las familias, con su propio acceso",
-    featureName: "Portal de familias de solo consulta en el plan Club: horario, avisos, niveles y cuotas",
-    text: "Con el plan Club das acceso a cada familia a su portal. Allí consulta el horario y las próximas sesiones de sus gimnastas, los avisos de la academia, sus niveles y diplomas y el estado de sus cuotas. Es solo de consulta: no cambia nada ni ve a otras familias.",
+    featureName: "Portal de familias en el plan Club: horario, avisos, niveles y cuotas",
+    text: "Con el plan Club das acceso a cada familia a su portal. Allí consulta el horario y las próximas sesiones de sus gimnastas, los avisos de la academia, sus niveles y diplomas y el estado de sus cuotas. También avisa de que un día no va y contesta «Sí» o «No» a lo que preguntas. No cambia nada más ni ve a otras familias.",
     evidence: {
       route: "/familia y /owner/familias",
       files: [
@@ -116,7 +116,10 @@ export const IMPLEMENTED_HIGHLIGHTS = [
         "src/components/family-portal/FamilyPortalShell.tsx",
         "src/components/family-portal/FamilyFeesView.tsx",
         "src/components/family-portal/FamilySkillsSection.tsx",
+        "src/components/club/family/FamilyAbsence.tsx",
+        "src/components/club/family/FamilyQuestion.tsx",
         "docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql",
+        "docs/deployment/candidates/20261224130000_family_answers_candidate.sql",
       ],
     },
   },
