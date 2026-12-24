@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const sentry = vi.hoisted(() => ({ init: vi.fn(), captureRouterTransitionStart: vi.fn() }));
+const sentry = vi.hoisted(() => ({ init: vi.fn(), captureRouterTransitionStart: vi.fn(), browserTracingIntegration: vi.fn() }));
 vi.mock("@sentry/nextjs", () => sentry);
 
 function browser(path: string) {

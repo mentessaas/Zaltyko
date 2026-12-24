@@ -6,6 +6,7 @@ export const ESSENTIAL_PUBLIC_ROUTES = [
   "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
   // Guides and templates for clubs (24-12-2026). Each article is in blog-slugs.ts.
   "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",
+  "/crea-tu-gimnasta",
   "/faq", "/contact", "/ayuda",
   "/terminos", "/politica-privacidad",
 ] as const;

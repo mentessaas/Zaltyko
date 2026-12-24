@@ -76,6 +76,25 @@ function beforeSend<T extends object>(event: T, hint?: { attachments?: unknown[]
   return sanitizeSentryEvent(event);
 }
 
+/**
+ * Spans that the browser SDK sends on their own never pass by the two callbacks
+ * above, and carry the label of the pressed button and the address of the page.
+ * Always give one back: for the SDK, nothing means sending the original.
+ */
+function beforeSendSpan(span: object) {
+  const input = record(span);
+  const parent = input.parent_span_id;
+  return {
+    trace_id: String(input.trace_id),
+    span_id: String(input.span_id),
+    ...(typeof parent === "string" && /^[a-f0-9]{16}$/i.test(parent) ? { parent_span_id: parent } : {}),
+    start_timestamp: Number(input.start_timestamp),
+    ...(typeof input.timestamp === "number" ? { timestamp: input.timestamp } : {}),
+    description: "[Filtered span]",
+    data: {},
+  };
+}
+
 export const sentryPrivacyOptions = {
   sendDefaultPii: false,
   enableLogs: false,
@@ -83,4 +102,5 @@ export const sentryPrivacyOptions = {
   beforeBreadcrumb: () => null,
   beforeSend,
   beforeSendTransaction: beforeSend,
+  beforeSendSpan,
 };
