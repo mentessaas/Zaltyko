@@ -263,6 +263,8 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+  /* A short page ends before the cloth does. */
+  overflow: clip;
 }
 
 .club-dressed-cloth > div {
