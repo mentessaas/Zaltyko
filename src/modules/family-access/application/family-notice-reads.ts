@@ -1,5 +1,4 @@
-import { sql, type SQL } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 import {
   familyPreferencesSchema,
@@ -8,39 +7,15 @@ import {
   type FamilyNoticeKind,
 } from "@/modules/family-access/domain/family-access-contract";
 import { familyAccessTransaction, iso, rows } from "@/modules/family-access/application/family-access-shared";
+import { familyOwnsGuardian } from "@/modules/family-access/application/family-notice-reads-guard";
+import { readFamilyQuestions } from "@/modules/family-answers/application/family-answers";
+import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
+import type { FamilyQuestion } from "@/modules/family-answers/domain/family-answers";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
+export { familyOwnsGuardian };
+
 const FAMILY_NOTICES_LIMIT = 50;
-
-type Ref = AnyPgColumn | SQL;
-
-/**
- * Guarda SQL de los avisos del portal, ligada a la cuenta de la sesión: el
- * tutor `guardianRef` es de esta cuenta, está activo, su academia está en
- * prueba o activa y conserva un vínculo activo, con permiso de ver gimnastas
- * vigente, con una familia activa. Si la academia le quita ese permiso, deja
- * de ver los avisos en la siguiente petición. Toda
- * lectura o escritura de avisos del lado de la familia la lleva, así que una
- * cuenta nunca alcanza avisos, lecturas ni preferencias de otro tutor.
- */
-export function familyOwnsGuardian(input: { userId: string; organizationRef: Ref; guardianRef: Ref }): SQL {
-  return sql`exists (
-    select 1
-    from zaltyko.guardians fa_g
-    join zaltyko.organizations fa_o on fa_o.id = fa_g.organization_id
-    where fa_g.auth_user_id = ${input.userId}::uuid
-      and fa_g.is_active
-      and fa_o.status in ('trial', 'active')
-      and fa_g.organization_id = ${input.organizationRef}
-      and fa_g.id = ${input.guardianRef}
-      and exists (
-        select 1 from zaltyko.family_guardians fa_fg
-        join zaltyko.families fa_f on fa_f.organization_id = fa_fg.organization_id and fa_f.id = fa_fg.family_id
-        where fa_fg.organization_id = fa_g.organization_id and fa_fg.guardian_id = fa_g.id
-          and fa_fg.is_active and fa_f.is_active and fa_fg.can_view_athletes
-      )
-  )`;
-}
 
 export type FamilyNoticeItem = {
   id: string;
@@ -49,6 +24,10 @@ export type FamilyNoticeItem = {
   body: string;
   createdAt: string;
   readAt: string | null;
+  /** What it asks, with her gymnasts. Null when it only tells. */
+  question?: FamilyQuestion | null;
+  /** Who it is about, when it is about somebody: a level passed. */
+  names?: string[];
 };
 
 export type FamilyNoticesAcademy = {
@@ -82,6 +61,9 @@ export async function listFamilyNotices(input: { userId: string }): Promise<Fami
       where ${familyOwnsGuardian({ userId: input.userId, organizationRef: sql`r.organization_id`, guardianRef: sql`r.guardian_id` })}
       order by n.created_at desc, n.id
       limit ${FAMILY_NOTICES_LIMIT}`);
+    const questions = (await areFamilyAnswersAvailable(tx))
+      ? await readFamilyQuestions(tx, { userId: input.userId, noticeIds: notices.map(({ id }) => id) })
+      : null;
     return academies.map((academy) => ({
       organizationId: academy.organization_id,
       organizationName: academy.organization_name,
@@ -99,6 +81,7 @@ export async function listFamilyNotices(input: { userId: string }): Promise<Fami
           body: notice.body,
           createdAt: iso(notice.created_at),
           readAt: notice.read_at ? iso(notice.read_at) : null,
+          ...(questions ? { question: questions.get(notice.id)?.question ?? null, names: questions.get(notice.id)?.names ?? [] } : {}),
         })),
     }));
   });

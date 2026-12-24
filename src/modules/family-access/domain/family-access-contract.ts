@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { questionSchema } from "@/modules/family-answers/domain/family-answers";
+
 /**
  * Familias: alta en el portal por invitación y avisos de sesión.
  *
@@ -56,9 +58,12 @@ export const manualNoticeCommandSchema = z
     target: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("class"), classTemplateId: familyUuidSchema }).strict(),
       z.object({ kind: z.literal("group"), groupId: familyUuidSchema }).strict(),
+      // Everybody who trains at the site.
+      z.object({ kind: z.literal("site") }).strict(),
     ]),
     title: noticeTitleSchema,
     body: noticeBodySchema,
+    question: questionSchema.nullable().optional(),
   })
   .strict();
 export type ManualNoticeCommand = z.infer<typeof manualNoticeCommandSchema>;
@@ -162,13 +167,14 @@ export function guardianPortalActions(status: GuardianPortalStatus, hasEmail: bo
 // Avisos
 // ---------------------------------------------------------------------------
 
-export type FamilyNoticeKind = "session_cancelled" | "session_rescheduled" | "session_substitution" | "manual";
+export type FamilyNoticeKind = "session_cancelled" | "session_rescheduled" | "session_substitution" | "manual" | "level_passed";
 
 export const FAMILY_NOTICE_KIND_LABELS: Record<FamilyNoticeKind, string> = {
   session_cancelled: "Sesión cancelada",
   session_rescheduled: "Cambio de horario",
   session_substitution: "Cambio de entrenadora",
   manual: "Aviso de la academia",
+  level_passed: "Nivel superado",
 };
 
 export function formatSessionWhen(startsAt: Date, endsAt: Date, timeZone: string): string {
@@ -183,7 +189,7 @@ export function formatSessionWhen(startsAt: Date, endsAt: Date, timeZone: string
  * varias familias a la vez.
  */
 export function sessionNoticeText(input: {
-  kind: Exclude<FamilyNoticeKind, "manual">;
+  kind: Exclude<FamilyNoticeKind, "manual" | "level_passed">;
   className: string;
   locationName: string;
   timeZone: string;
@@ -256,18 +262,29 @@ export function familyInvitationEmail(input: { academyName: string; url: string;
  * sesión lleva el título (clase y tipo de cambio, sin nombres); en los avisos
  * manuales, un asunto genérico, porque el título lo escribe la academia.
  */
-export function familyNoticeEmail(input: { academyName: string; kind: FamilyNoticeKind; title: string; body: string; portalUrl: string }) {
-  const subject = (input.kind === "manual" ? `${input.academyName}: tienes un aviso nuevo` : `${input.academyName}: ${input.title}`).slice(0, 160);
+export function familyNoticeEmail(input: {
+  academyName: string;
+  kind: FamilyNoticeKind;
+  title: string;
+  body: string;
+  portalUrl: string;
+  /** What the notice asks: the last day to answer, and whether this is the second time. */
+  question?: { lastDay: string; reminder: boolean } | null;
+}) {
+  const news = input.question?.reminder ? "falta tu respuesta" : input.question ? "te pregunta algo" : "tienes un aviso nuevo";
+  const subject = (input.kind === "manual" ? `${input.academyName}: ${news}` : `${input.academyName}: ${input.title}`).slice(0, 160);
+  const ask = input.question ? `Contesta «Sí» o «No» en el portal. Tienes hasta el ${input.question.lastDay}.` : null;
   const heading = input.kind === "manual" ? `<p style="margin:0 0 12px"><strong>${escapeHtml(input.title)}</strong></p>` : "";
   const footer = "Puedes desactivar estos correos en Avisos, dentro del portal de familias.";
-  const text = `${input.kind === "manual" ? `${input.title}\n\n` : ""}${input.body}\n\nVer el aviso en el portal: ${input.portalUrl}\n\n${footer}`;
-  const html = `${heading}${paragraphs(input.body)}<p style="margin:0 0 12px"><a href="${escapeHtml(input.portalUrl)}">Ver el aviso en el portal</a></p><p style="margin:0;color:#5b6475;font-size:13px">${escapeHtml(footer)}</p>`;
+  const link = input.question ? "Contestar en el portal" : "Ver el aviso en el portal";
+  const text = `${input.kind === "manual" ? `${input.title}\n\n` : ""}${input.body}${ask ? `\n\n${ask}` : ""}\n\n${link}: ${input.portalUrl}\n\n${footer}`;
+  const html = `${heading}${paragraphs(input.body)}${ask ? paragraphs(ask) : ""}<p style="margin:0 0 12px"><a href="${escapeHtml(input.portalUrl)}">${link}</a></p><p style="margin:0;color:#5b6475;font-size:13px">${escapeHtml(footer)}</p>`;
   return { subject, text, html };
 }
 
 /** Preferencia que decide el correo de un aviso. El aviso del portal se guarda siempre. */
 export function noticeEmailAllowed(kind: FamilyNoticeKind, preferences: { emailSessionChanges: boolean; emailManualNotices: boolean }): boolean {
-  return kind === "manual" ? preferences.emailManualNotices : preferences.emailSessionChanges;
+  return kind === "manual" || kind === "level_passed" ? preferences.emailManualNotices : preferences.emailSessionChanges;
 }
 
 // ---------------------------------------------------------------------------
