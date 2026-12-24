@@ -7,6 +7,7 @@ import {
   isRetiredLaunchMarketing,
   retiredMarketingOutcome,
 } from "@/lib/launch/essential-routes";
+import { BLOG_SLUGS } from "@/lib/seo/blog-slugs";
 import { LEGACY_PUBLIC_REDIRECTS } from "@/lib/launch/legacy-public-redirects.mjs";
 
 vi.mock("@/lib/seo/site-url", () => ({ getPublicSiteUrl: () => "https://zaltyko.com" }));
@@ -39,9 +40,16 @@ const RETIRED_MARKETING: ReadonlyArray<[path: string, status: 301 | 410, locatio
   ["/comparativas/zaltyko-vs-excel", 301, "/features"],
   ["/sobre-nosotros", 301, "/"],
   ["/es/sobre-nosotros", 301, "/"],
-  ["/blog", 410],
+  ["/blog/cuanto-cuesta-gestionar-academia-gimnasia", 410],
+  ["/blog/errores-comunes-elegir-software-academia", 410],
+  ["/blog/elegir-gimnasia-artistica-femenina-masculina-academia", 410],
+  ["/es/blog/errores-comunes-elegir-software-academia", 410],
+  ["/blog/ficha-federativa-rfeg-gestion", 301, "/blog/calendario-rfeg-2027-licencias-inscripciones"],
+  ["/es/blog/ficha-federativa-rfeg-gestion", 301, "/blog/calendario-rfeg-2027-licencias-inscripciones"],
   ["/blog/migrar-excel", 410],
   ["/es/blog/migrar-excel", 410],
+  ["/es/blog", 301, "/blog"],
+  ["/en/blog/migrar-excel-software-academia-gimnasia", 301, "/blog/migrar-excel-software-academia-gimnasia"],
 ];
 
 describe("retired marketing pages", () => {
@@ -53,9 +61,13 @@ describe("retired marketing pages", () => {
   it("redirects only to live, non-retired pages (no chains)", () => {
     for (const [, status, location] of RETIRED_MARKETING) {
       if (status !== 301) continue;
-      expect(ESSENTIAL_PUBLIC_ROUTES).toContain(location);
+      expect([...ESSENTIAL_PUBLIC_ROUTES, ...BLOG_SLUGS.map(slug => `/blog/${slug}`)]).toContain(location);
       expect(retiredMarketingOutcome(location!)).toBeNull();
     }
+  });
+
+  it.each(["/blog", "/blog/", "/blog/feed.xml", ...BLOG_SLUGS.map(slug => `/blog/${slug}`)])("serves %s", path => {
+    expect(retiredMarketingOutcome(path)).toBeNull();
   });
 
   it.each(["/", "/features", "/pricing", "/ayuda", "/modulesx", "/blogger", "/gimnasia-ritmica-x"])(

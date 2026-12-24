@@ -44,6 +44,7 @@ La primera sede está incluida en Club; cada sede adicional cuesta 20 €/mes o 
 Prueba Club durante 30 días, sin tarjeta. México todavía no tiene precio publicado.
 
 Rutas: /, /features, /pricing, /faq, /ayuda, /auth/register?role=owner.
+Guías y plantillas gratis para clubes: /blog. Calculadora de categorías RFEG 2027 por año de nacimiento: /recursos/categorias-2027. Plantillas: /recursos/kit-academias.
 Condiciones: /terminos. Privacidad: /politica-privacidad.
 Contacto: hola@zaltyko.com.
 `;

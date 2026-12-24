@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { Leotard as ClubLeotard } from "@/lib/club-ui/design";
+import type { GymnastLook } from "@/lib/gymnast-avatar/look";
+import { getClubAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { getAthleteSkills } from "@/modules/skill-levels/application/skill-level-service";
@@ -53,6 +55,8 @@ export type AthleteRecord = {
     /** Only for owner and admin; null when the class has no fee yet. */
     fee?: { name: string; amountCents: number; currency: string } | null;
   }>;
+  /** The gymnast she made, only while her family shows it to the club. */
+  avatar?: GymnastLook;
   /** Last 90 days. */
   attendance: {
     days: number;
@@ -246,7 +250,7 @@ export async function getAthleteRecord(
   const counts: Record<AttendanceStatus, number> = { present: 0, late: 0, absent: 0, excused: 0 };
   for (const mark of attendance) counts[mark.status] += 1;
   const trainsAt = [...new Set([...groups, ...classes].map((item) => item.locationId))];
-  const [family, fees, levels, looks] = await Promise.all([
+  const [family, fees, levels, looks, avatar] = await Promise.all([
     access.canSeeFamily ? readFamily(access, input.athleteId) : null,
     access.canSeeMoney
       ? familyIdsOf(access, input.athleteId).then((familyIds) =>
@@ -259,12 +263,14 @@ export async function getAthleteRecord(
       actor: { userId: input.userId, memberId: scope.member.id },
     }),
     getAcademyLooks(access.organizationId),
+    getClubAvatar({ organizationId: access.organizationId, athleteId: input.athleteId }),
   ]);
   return {
     athlete: access.isCoach ? athlete : { ...athlete, dateOfBirth },
     groups: groups.map((group) => ({ ...group, look: looks.get(group.groupId) ?? null })),
     classes,
     attendance: { days: ATTENDANCE_DAYS, counts, recent: attendance.slice(0, 20) },
+    ...(avatar ? { avatar } : {}),
     ...(family ? { family } : {}),
     ...(fees ? { fees: { items: fees.items, totals: fees.totals } } : {}),
     levels,

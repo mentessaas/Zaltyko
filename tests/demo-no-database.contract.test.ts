@@ -45,6 +45,9 @@ const ALLOWED_RUNTIME_IMPORTS: readonly RegExp[] = [
   // The redesigned screens: their switch, the leotards and the levels, all pure.
   /^@\/lib\/club-ui\/(?:flag|new-ui|design)$/,
   /^@\/modules\/skill-levels\/domain\/(?:skill-levels|starter-templates)$/,
+  // The 3D gymnast of a girl: what can be chosen and its switch, both pure.
+  /^@\/lib\/gymnast-avatar\/look$/,
+  /^@\/modules\/gymnast-avatar\/domain\/gymnast-avatar$/,
   // Canal de medición público que ya usa /pricing: sin datos personales.
   /^@\/lib\/growth\/client$/,
 ];

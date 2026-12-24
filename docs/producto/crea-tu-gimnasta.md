@@ -27,7 +27,7 @@ The error log (Sentry) does not learn it either: the browser SDK could send the 
 | `src/lib/gymnast-avatar/{head,hair,gymnast}.ts` | Her face and glasses, eight hairstyles, the scene, the poses and the still pictures. three.js, loaded only on this page |
 | `src/lib/gymnast-avatar/card.ts` | The picture to share, 1080 x 1350 |
 | `public/gimnasta/cuerpo.bin` | Her body and skeleton, made by `scripts/gymnast-avatar/build-body.ts`. Run it again after changing the script |
-| `src/components/club/gymnast/` | The page: `useGymnast` keeps her alive, `MakeGymnast` is what is seen |
+| `src/components/club/gymnast/` | `MakeGymnast` is this page. `useGymnast`, `GymnastStage`, `LookOptions` and `ShareCard` are shared with the profile of each girl ([mi-gimnasta.md](mi-gimnasta.md)) |
 
 The movements are the ones of the home (`public/gimnasta/movimientos.json`). With less movement asked for, she stands still and only moves when an element is pressed. Without WebGL the page says so.
 

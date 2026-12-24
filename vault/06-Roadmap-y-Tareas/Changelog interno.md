@@ -7,6 +7,7 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+<<<<<<< HEAD
 ## 2026-12-24 — Quitar el acceso a alguien del equipo, y devolverlo
 
 - Hasta hoy nadie podía: una entrenadora que se iba seguía entrando. En Club, «Quitar acceso» junto a cada persona y «Devolver acceso» debajo del equipo. **Sin SQL.**
@@ -14,6 +15,16 @@ source:
 - Se le niega en la siguiente petición, también en el móvil: se ha comprobado en web, app y base de datos. Una prueba nueva falla si alguien añade una lectura del equipo que no pida acceso activo.
 - Deja de salir en sus clases por venir y se dice antes de confirmar cuántas se quedan sin nadie. Al devolverle el acceso, las clases no vuelven solas. **Por confirmar con Elvis.**
 - La pantalla está detrás de `ZALTYKO_NEW_UI_ENABLED`, que en producción ya está encendido: al publicar se ve. Detalle en `docs/producto/quitar-acceso.md`.
+=======
+## 2026-12-24 — Guías, calculadora y plantillas para clubes (rama `feat/seo-content`, sin publicar)
+
+- Fase 4, puntos 1 y 2, del plan de uso aprobado el 23-12. Vuelve `/blog` con 11 guías; `/recursos/categorias-2027` dice en qué compite cada gimnasta por año de nacimiento; `/recursos/kit-academias` se abre a Google con seis plantillas de Excel y Word.
+- De los seis artículos antiguos quedan dos, reescritos. Tres se retiran con 410 (cifras inventadas y funciones que no existen). El de la ficha federativa decía que la licencia va de septiembre a septiembre, y va de enero a diciembre: redirige a la guía del calendario.
+- Las reglas de edad salen de las normativas RFEG 2027 (`src/lib/rfeg/categories-2027.ts`, con página y fecha de lectura) y están escritas dos veces: en el código y en su prueba. El calendario es provisional: hay que releerlo.
+- Las plantillas se generan con `uv run scripts/club-kit/build.py`. La lista de gimnastas la lee nuestro importador tal cual, y hay una prueba que lo comprueba.
+- Prueba nueva: ninguna guía puede nombrar un elemento con nombre de gimnasta (ADR-0029, apartado 1.8) ni enlazar a páginas que no estén vivas.
+- Falta: el enlace en el pie de la web nueva (`src/components/club/web/WebFooter.tsx`, lo lleva el chat del rediseño), que una asesoría mire el permiso de fotos y el OK de Elvis para publicar. Los 10 textos para redes están en `docs/marketing/social-posts-2027-01.md`, sin publicar.
+>>>>>>> origin/main
 
 ## 2026-12-24 — Los avisos, encendidos
 
@@ -133,6 +144,13 @@ source:
 - Solo se borra la sesión si Supabase la da por terminada; un rechazo pasajero (demasiadas peticiones, sin respuesta) la deja como estaba. En las cargas de fondo no se vuelve a guardar, para no deshacer un cierre de sesión.
 - `src/lib/supabase/middleware.ts` tenía `updateSession`, que nadie llamaba; lo sustituye `renewSession`. No decide permisos: cada página y API sigue comprobando quién es.
 - Las páginas públicas y quien no ha entrado no cambian. Sin SQL, variables ni cookies nuevas. Falta probarlo en un iPhone.
+
+## 2026-12-24 — La gimnasta de cada niña, en su perfil (rama `feat/gymnast-in-profile`, sin fusionar, apagada)
+
+- Decisión de Elvis en el chat: se guarda en la cuenta de la familia. Arriba en el perfil de la niña sale su gimnasta con el maillot de su grupo, y en `/familia/gimnastas/[id]/su-gimnasta` se crea, se cambia y se borra. El club solo la ve en su ficha si los padres lo activan.
+- Candidata `20261224150000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **Aplicada y encendida solo en staging** el 24-12-2026, con permiso de Elvis; en producción, ni la tabla ni el interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`. Recorrido allí con una familia inventada: crear, guardar, enseñarla al club, retirarla y 404 con otra niña.
+- `PUT` y `DELETE /api/v1/family/gymnasts/[athleteId]/avatar`: el permiso se comprueba en la misma sentencia que escribe. La exportación de una academia solo cuenta las filas.
+- Falta el abogado, el móvil real, los chicos, la app y las entrenadoras. Detalle en `docs/producto/mi-gimnasta.md`.
 
 ## 2026-12-24 — «Crea tu gimnasta», página pública (rama `feat/my-gymnast`, sin fusionar)
 

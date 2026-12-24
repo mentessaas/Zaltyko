@@ -13,7 +13,8 @@ export async function GET(request: Request) {
   return appRead(request, query, async (userId, { athleteId }) => {
     const now = new Date();
     const access = await resolveFamilyPortalAccess({ userId });
-    const home = await getFamilyHome({ userId, access, athleteId, now });
+    // The app does not paint her 3D gymnast yet, and it keeps on the phone whatever it is sent.
+    const { avatar: _avatar, ...home } = await getFamilyHome({ userId, access, athleteId, now });
     await recordFamilyPortalView({ organizationId: home.overview.organizationId, userId });
     return { ...home, readAt: now.toISOString() };
   });

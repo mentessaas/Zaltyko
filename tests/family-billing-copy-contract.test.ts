@@ -37,7 +37,7 @@ describe("family billing copy contract", () => {
 
   it("separates general automation advice from Zaltyko's current capability", () => {
     expect(billingGuide.content.join(" ")).toContain(
-      "En Zaltyko, el cobro familiar automático aún no está disponible y la academia registra manualmente los pagos recibidos."
+      "Zaltyko no cobra a las familias: apuntas tú los pagos que recibes."
     );
     expect(billingGuide.content.join(" ")).not.toContain(
       "El software de gestión cubre todo esto."

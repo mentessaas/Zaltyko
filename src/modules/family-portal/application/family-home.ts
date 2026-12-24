@@ -11,6 +11,8 @@ import { logger } from "@/lib/logger";
 import { isFamilyAbsenceOn } from "@/modules/attendance/application/family-absence";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
 import { listFamilyNotices, type FamilyNoticeItem } from "@/modules/family-access/application/family-notice-reads";
+import { getFamilyAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
+import type { FamilyAvatar } from "@/modules/gymnast-avatar/domain/gymnast-avatar";
 import type { FamilyPortalAccess } from "@/modules/family-portal/domain/family-portal-access";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
@@ -43,6 +45,8 @@ export interface FamilyHome {
   /** Null while she is in no group. She still has a leotard. */
   groupName: string | null;
   look: Leotard;
+  /** The gymnast she made. Null while that is not offered. */
+  avatar: FamilyAvatar | null;
   /** Null when this account does not pay for the family. */
   fees: FamilyAcademyFees | null;
   /** Whose each fee is, when the account may see her. */
@@ -142,9 +146,10 @@ export async function getFamilyHome(input: {
       missing.push(part);
       return otherwise;
     });
-  const [group, looks, fees, notices, skills] = await Promise.all([
+  const [group, looks, avatar, fees, notices, skills] = await Promise.all([
     readGroup({ userId, organizationId, athleteId, now }),
     getAcademyLooks(organizationId),
+    getFamilyAvatar({ userId, athleteId, now }),
     orMissing("fees", getFamilyFees({ userId, now }), []),
     orMissing(
       "notices",
@@ -174,6 +179,7 @@ export async function getFamilyHome(input: {
     overview,
     groupName: group?.name ?? null,
     look: looks.get(known) ?? resolveLeotards([{ id: known }]).get(known)!,
+    avatar,
     fees: own,
     feeOwners,
     notices: ofAcademy(notices)?.notices ?? [],

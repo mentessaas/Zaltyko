@@ -20,6 +20,7 @@ import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHre
 import { GroupPicker } from "./GroupPicker";
 import { MoveGroup } from "./MoveGroup";
 
+const HerGymnast = dynamic(() => import("../gymnast/HerGymnast").then((module) => module.HerGymnast));
 const ProgressDialog = dynamic(() => import("../progress/ProgressDialog").then((module) => module.ProgressDialog));
 
 export interface RecordScope {
@@ -134,13 +135,19 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
         <div style={cloth} className={cn(onCloth, "relative -mt-[68px] overflow-clip bg-group px-4 pb-5 pt-[76px]")}>
           {look ? <Cloth look={look} /> : null}
           <div className="relative flex items-center gap-4">
-            <span className="shrink-0 rounded-[22px] bg-club-paper px-3 py-2.5 text-club-paper-ink">
-              {look ? (
+            {look && record?.avatar ? (
+              <HerGymnast look={record.avatar} leotard={look} name={name} className="h-[158px] w-[112px]">
                 <Leotard look={look} name={name} className="w-[74px]" />
-              ) : (
-                <ClubIcon name="gimnastas" className="h-[74px] w-[74px]" />
-              )}
-            </span>
+              </HerGymnast>
+            ) : (
+              <span className="shrink-0 rounded-[22px] bg-club-paper px-3 py-2.5 text-club-paper-ink">
+                {look ? (
+                  <Leotard look={look} name={name} className="w-[74px]" />
+                ) : (
+                  <ClubIcon name="gimnastas" className="h-[74px] w-[74px]" />
+                )}
+              </span>
+            )}
             <div className="min-w-0">
               <h2 ref={title} tabIndex={-1} className="break-words text-[30px] font-bold outline-none">
                 {name || (error ? "Ficha no disponible" : "Abriendo la ficha…")}

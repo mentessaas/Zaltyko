@@ -12,7 +12,7 @@ function escapeXml(value: string): string {
 
 export async function GET() {
   const baseUrl = getPublicSiteUrl();
-  const posts = await listBlogPosts("es");
+  const posts = (await listBlogPosts("es")).sort((a, b) => b.dateModified.localeCompare(a.dateModified));
 
   const items = posts
     .map((p) => {
@@ -31,9 +31,9 @@ export async function GET() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Blog de Zaltyko</title>
+    <title>Guías y plantillas para clubes de gimnasia | Zaltyko</title>
     <link>${baseUrl}/blog</link>
-    <description>Guías prácticas para academias de gimnasia que están digitalizando su gestión.</description>
+    <description>Normativa RFEG con su fuente, plantillas y organización del día a día de un club de gimnasia.</description>
     <language>es-ES</language>
     <atom:link href="${baseUrl}/blog/feed.xml" rel="self" type="application/rss+xml" />
 ${items}
