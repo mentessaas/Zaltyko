@@ -173,7 +173,7 @@ export function ProfileScreen({ profile, supportHref }: { profile: CoachProfile;
           >
             <p>
               {dropping === "yes"
-                ? "Se borra también que el club lo confirmó: para tenerlo otra vez habría que volver a preguntar. En el club no cambia nada."
+                ? "Se borra también que el club lo confirmó. Si después has vuelto a ese club, por esta etapa ya no se le podrá preguntar."
                 : dropping === "waiting"
                   ? "Quien dirige el club deja de verla. Puedes volver a preguntar más adelante."
                   : "En el club no cambia nada."}

@@ -225,9 +225,29 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
     expect(await questions(organizationId, owner)).toMatchObject([now]);
     await answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...now });
     // The log says when that change began: a moment before the yes.
-    await leaves(back, "2026-12-01T10:00:00Z");
-    await db.execute(sql`update zaltyko.coach_profile_entries set answered_at='2026-12-01T10:00:01Z' where id=${id}::uuid`);
-    expect((await getCoachProfile(back.userId)).entries).toMatchObject([{ startedOn: "2026-02", endedOn: "2026-12", club: { here: false } }]);
+    await leaves(back, "2026-05-01T10:00:00Z");
+    await db.execute(sql`update zaltyko.coach_profile_entries set answered_at='2026-05-01T10:00:01Z' where id=${id}::uuid`);
+    const first = { startedOn: "2026-02", endedOn: "2026-05", club: { answer: "yes", here: false } };
+    expect((await getCoachProfile(back.userId)).entries).toMatchObject([first]);
+
+    // Back once more: that is another job, and the first one stays.
+    await db.execute(sql`update zaltyko.organization_members set status='active' where id=${back.memberId}::uuid`);
+    await db.execute(sql`insert into zaltyko.audit_log (organization_id, action, target_type, target_id, created_at)
+      values (${organizationId}::uuid, 'team.member_restore', 'organization_member', ${back.memberId}::uuid, '2026-08-01T10:00:00Z')`);
+    const again = { startedOn: "2026-08", endedOn: null };
+    expect((await getCoachProfile(back.userId)).clubs).toMatchObject([again]);
+    const second = await askClub(back.userId, { clubId: organizationId });
+    expect(second.id).not.toBe(id);
+    expect((await getCoachProfile(back.userId)).clubs).toEqual([]);
+    await answerJobQuestion(owner.userId, second.id, { organizationId, answer: "yes", ...again });
+    expect(await askClub(back.userId, { clubId: organizationId })).toEqual({ id: second.id, replayed: true });
+    expect((await getCoachProfile(back.userId)).entries).toMatchObject([{ ...again, club: { answer: "yes" } }, first]);
+    // Taking the check away takes both back.
+    await setClubChecked({ organizationId, checked: false, name: "", actorUserId: owner.userId });
+    expect((await getCoachProfile(back.userId)).entries.map(({ club: asked }) => asked?.answer)).toEqual(["no", "no"]);
+    // And asking again is about the time she is in, whichever of the two it was.
+    await setClubChecked({ organizationId, checked: true, name: "CI group classes BACK", actorUserId: owner.userId });
+    expect((await askClub(back.userId, { clubId: organizationId })).id).toBe(second.id);
   });
 
   it("after a no she may ask again a few times, and deleting the question does not start the count again", async () => {

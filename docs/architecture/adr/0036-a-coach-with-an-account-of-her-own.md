@@ -83,7 +83,8 @@ There is no way back from a club to her account, because the plan of a club may 
 - A confirmation keeps the name of the club, the months and the name the club had for her, also if the club goes away.
   The club cannot take it back; she can delete it at any time. If she was in when it was given, the first time she
   leaves puts the end by itself; coming back later is another job, that nobody has said yes to, and the question about
-  it starts the day she came back.
+  it starts the day she came back. Both may be confirmed, each one as its own entry; a time that is over and was
+  deleted cannot be asked about once she is back.
 - On her curriculum the confirmation has a mark of its own and, when she shows another name, the one the club said.
   Her own texts cannot say "confirmado por".
 - **Only a club that Zaltyko has checked** may be asked. `club_checks` has one row per checked club, set by the super

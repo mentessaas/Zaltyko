@@ -153,17 +153,18 @@ type EntryRow = {
 };
 
 /**
- * `left_on`: a "yes" from while she was in ends the first time she left after
- * it. Coming back is something else, which nobody has said yes to. Whoever was
- * leaving at the very moment of the answer left just before it on the clock.
+ * `left_on`: a "yes" from while she was in ends the first time she left since
+ * that stay began. It is counted from there and not from the answer, for whoever
+ * was leaving at that very moment. Coming back is another job.
  */
 const ENTRIES = sql`select e.id::text, e.kind, e.title, e.place, e.started_on, e.ended_on, e.organization_id::text, e.club_answer,
     to_char(e.answered_at at time zone 'UTC', 'YYYY-MM') as answered_on, e.confirmed_name, e.revision,
     case when e.club_answer='yes' and e.ended_on is null then
-      (select to_char(coalesce(min(a.created_at) filter (where a.created_at>=e.answered_at),
-          max(a.created_at) filter (where m.status='suspended')) at time zone 'UTC', 'YYYY-MM')
-        from zaltyko.organization_members m
+      (select to_char(min(a.created_at) at time zone 'UTC', 'YYYY-MM') from zaltyko.organization_members m
         join zaltyko.audit_log a on a.organization_id=m.organization_id and a.target_id=m.id and a.action='team.member_suspend'
+          and a.created_at > coalesce((select max(back.created_at) from zaltyko.audit_log back
+            where back.organization_id=m.organization_id and back.target_id=m.id and back.action='team.member_restore'
+              and back.created_at<=e.answered_at), m.created_at)
         where m.organization_id=e.organization_id and m.user_id=e.user_id) end as left_on
   from zaltyko.coach_profile_entries e`;
 
@@ -178,19 +179,27 @@ export async function getCoachProfile(userId: string): Promise<CoachProfile> {
     rows<ClubFacts>(db, sql`${clubFacts(sql`m.user_id=${userId}::uuid`)} order by m.created_at desc limit 50`),
   ]);
   const now = new Map(clubs.map((club) => [club.club_id, club]));
-  const asked = new Set(entries.map(({ organization_id }) => organization_id));
+  // A "yes" is for the time it was said about: whoever came back later may ask about the new one.
+  const asked = new Set(
+    entries
+      .filter((row) => row.club_answer !== "yes" || row.started_on === now.get(row.organization_id ?? "")?.started_on)
+      .map(({ organization_id }) => organization_id)
+  );
   return {
     entries: entries
       .map((row): CoachEntry => {
         const place = row.organization_id ? now.get(row.organization_id) : undefined;
         // What was said yes to stays as it was said; what is still a question goes with the club's records of today.
-        const endedOn = row.club_answer === "yes" ? (row.ended_on ?? row.left_on) : place ? place.ended_on : row.ended_on;
+        const [startedOn, endedOn] =
+          row.club_answer === "yes" || !place
+            ? [row.started_on, row.ended_on ?? row.left_on]
+            : [place.started_on, place.ended_on];
         return {
           id: row.id,
           kind: row.kind,
           title: row.title,
           place: row.place,
-          startedOn: row.started_on,
+          startedOn,
           endedOn,
           club: row.club_answer
             ? {
@@ -325,7 +334,9 @@ export async function askClub(userId: string, input: unknown): Promise<{ id: str
     const [before] = await rows<{ id: string; club_answer: ClubAnswer }>(
       tx,
       sql`select id::text, club_answer from zaltyko.coach_profile_entries
-        where user_id=${userId}::uuid and organization_id=${clubId}::uuid for update`
+        where user_id=${userId}::uuid and organization_id=${clubId}::uuid
+          and (club_answer<>'yes' or started_on=${place.started_on})
+        order by (club_answer='yes') desc, (started_on=${place.started_on}) desc limit 1 for update`
     );
     if (before && before.club_answer !== "no") return { id: before.id, replayed: true, memberId: place.member_id };
     if (!place.checked) {

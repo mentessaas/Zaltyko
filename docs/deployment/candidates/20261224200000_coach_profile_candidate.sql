@@ -56,12 +56,13 @@ create table zaltyko.coach_profile_entries (
     and left(ended_on, least(length(started_on), length(ended_on))) >= left(started_on, least(length(started_on), length(ended_on))))),
   check (organization_id is null or club_answer is not null),
   check ((club_answer is null) = (asked_at is null)),
+  check (club_answer is null or started_on is not null),
   check (confirmed_name is null or club_answer = 'yes'),
   check ((answered_at is not null) = coalesce(club_answer in ('yes','no'), false))
 );
--- One question per club and person at a time.
+-- Each time she has been in a club is one job, told apart by when it began.
 create unique index coach_profile_entries_club_uq
-  on zaltyko.coach_profile_entries(user_id, organization_id) where organization_id is not null;
+  on zaltyko.coach_profile_entries(user_id, organization_id, started_on) where organization_id is not null;
 create index coach_profile_entries_organization_idx
   on zaltyko.coach_profile_entries(organization_id) where organization_id is not null;
 
