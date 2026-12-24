@@ -20,6 +20,7 @@ const SECTIONS: Array<{ title: string; links: Array<{ label: string; href: strin
     title: "Ayuda",
     links: [
       { label: "Centro de ayuda", href: "/ayuda" },
+      { label: "Guías y plantillas", href: "/blog" },
       { label: "Preguntas", href: "/faq" },
       { label: "Escríbenos", href: "/contact" },
     ],

@@ -6,9 +6,10 @@ import Navbar from "@/app/(site)/Navbar";
 import Footer from "@/app/(site)/Footer";
 import { DisclosureAccordion } from "@/components/ui/disclosure-accordion";
 import { SkipLink } from "@/components/ui/skip-link";
+import type { Leotard } from "@/lib/club-ui/design";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { pageLook } from "@/components/club/web/looks";
-import { WebFrame } from "@/components/club/web/WebFrame";
+import { Sheet, WebFrame, webWidth } from "@/components/club/web/WebFrame";
 import { WebClose, WebFaqList, WebHero } from "@/components/club/web/WebPieces";
 import { cn } from "@/lib/utils";
 
@@ -39,8 +40,23 @@ export const publicContainerClass = "mx-auto max-w-7xl px-6 sm:px-10 lg:px-14";
  * Barra pública, contenido principal y pie, iguales en todas las páginas.
  * `structuredData` (JSON-LD) se pinta tras el pie, donde ya estaba.
  */
-export function PublicPageShell({ children, structuredData }: { children: ReactNode; structuredData?: ReactNode }) {
-  if (isNewUiEnabled()) return <WebFrame structuredData={structuredData}>{children}</WebFrame>;
+export function PublicPageShell({
+  children,
+  structuredData,
+  look,
+}: {
+  children: ReactNode;
+  structuredData?: ReactNode;
+  /** In the redesign the whole page wears this leotard: itself, or the id of its title (looks.ts). */
+  look?: string | Leotard;
+}) {
+  if (isNewUiEnabled()) {
+    return (
+      <WebFrame structuredData={structuredData} look={typeof look === "string" ? pageLook(look) : look}>
+        {children}
+      </WebFrame>
+    );
+  }
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <SkipLink href="#main-content">Saltar al contenido principal</SkipLink>
@@ -212,6 +228,15 @@ export function PublicFaqList({ idPrefix, items, className }: PublicFaqListProps
    ───────────────────────────────────────────────────────────────────────── */
 
 export function PublicReadingColumn({ children }: { children: ReactNode }) {
+  if (isNewUiEnabled()) {
+    return (
+      <div className={cn(webWidth, "pb-14 lg:pb-20")}>
+        <Sheet className="px-5 py-8 sm:p-10 lg:p-14">
+          <div className="max-w-[72ch]">{children}</div>
+        </Sheet>
+      </div>
+    );
+  }
   return (
     <div className="bg-white">
       <div className={cn(publicContainerClass, "py-14 lg:py-20")}>

@@ -46,7 +46,8 @@ export function ClubDialog({ open, onClose, keep = false, label, children, class
         if (event.target === box.current && !keep) onClose();
       }}
       className={cn(
-        "w-[min(560px,calc(100%-24px))] overflow-auto rounded-[26px] bg-club-bg p-0 text-club-ink shadow-[0_0_0_1px_var(--club-line),0_20px_60px_#0b0d2050] backdrop:bg-[#0a0620]/60",
+        // `club`: it keeps its own colours when it opens from a piece that lies on a cloth.
+        "club w-[min(560px,calc(100%-24px))] [--club-focus:var(--club-go)] overflow-auto rounded-[26px] bg-club-bg p-0 text-club-ink shadow-[0_0_0_1px_var(--club-line),0_20px_60px_#0b0d2050] backdrop:bg-[#0a0620]/60",
         className
       )}
     >

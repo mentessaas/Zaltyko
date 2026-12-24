@@ -3,9 +3,11 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
 import { GuideTable } from "@/app/(site)/blog/BlogContent";
-import { GuideClose, Sources, guideBreadcrumb } from "@/app/(site)/blog/GuidePieces";
+import { GuideClose, Sources, guideBreadcrumb, longDate } from "@/app/(site)/blog/GuidePieces";
 import { PublicPageHeader, PublicPageShell, PublicReadingColumn } from "@/app/(site)/mat/PublicPage";
 import { Schema } from "@/components/Schema";
+import { CategoriesScreen } from "@/components/club/web/guides/CategoriesScreen";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { CHECKED_ON, DISCIPLINES, SEASON, yearsLabel } from "@/lib/rfeg/categories-2027";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
@@ -54,6 +56,14 @@ const structuredData = {
 };
 
 export default function CategoriesPage() {
+  if (isNewUiEnabled()) {
+    return (
+      <PublicPageShell look="categories-title" structuredData={<Schema json={structuredData} />}>
+        <CategoriesScreen sources={SOURCES} checkedOn={longDate(CHECKED_ON)} yearsOf={yearsLabel} />
+        <GuideClose />
+      </PublicPageShell>
+    );
+  }
   return (
     <PublicPageShell structuredData={<Schema json={structuredData} />}>
       <PublicPageHeader

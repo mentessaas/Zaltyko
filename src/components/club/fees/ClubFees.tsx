@@ -13,6 +13,7 @@ import type { FamilyPendingFees, PendingFees } from "@/modules/owner-directory/a
 import type { ReminderSkipReason } from "@/modules/payment-reminders/domain/reminder-policy";
 
 import { ClubIcon } from "../ClubIcon";
+import { EmptyStage } from "../EmptyStage";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton, Segmented } from "../controls";
 import { groupVars, Leotard } from "../Leotard";
@@ -194,7 +195,20 @@ export function ClubFees(props: ClubFeesProps) {
         </nav>
       ) : null}
 
-      {!billed.length && !readOnly ? (
+      {!billed.length && !left.length && !readOnly && !filters.paid ? (
+        <EmptyStage
+          of="cobros"
+          title="Prepáralas de una vez"
+          className="mb-5"
+          actions={
+            <ClubButton asChild>
+              <Link href={`/owner/monthly-invoices?${invoices}`}>Preparar las cuotas de {nameOf}</Link>
+            </ClubButton>
+          }
+        >
+          <p>Salen de lo que paga cada grupo y de quién está en sus clases. Aquí verás quién debe y desde cuándo.</p>
+        </EmptyStage>
+      ) : !billed.length && !readOnly ? (
         <p className="mb-5">
           <ClubButton asChild tone={left.length ? "soft" : "go"}>
             <Link href={`/owner/monthly-invoices?${invoices}`}>Preparar las cuotas de {nameOf}</Link>

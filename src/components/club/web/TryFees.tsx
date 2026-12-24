@@ -19,7 +19,7 @@ export function TryFees() {
   const [paid, setPaid] = useState<readonly string[]>([]);
   const left = OWED.filter(({ who }) => !paid.includes(who)).reduce((sum, { owes }) => sum + owes, 0);
   return (
-    <div className="rounded-[28px] p-5 shadow-[0_0_0_1px_var(--club-line)] sm:p-7">
+    <div className="club rounded-[28px] p-5 shadow-[0_0_0_1px_var(--club-line)] sm:p-7">
       <p role="status" className="flex flex-wrap items-baseline justify-between gap-x-4">
         <span className="text-lg font-semibold">{left ? "Falta por pagar" : "No debe nadie"}</span>
         <b className="font-club-display text-[52px] font-extrabold tabular-nums leading-none tracking-[-0.03em]">

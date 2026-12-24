@@ -133,7 +133,7 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
                   planCode={(club ? "starter" : plan.code) as CommercialPlanSlug}
                   className={cn(
                     "mt-auto inline-flex min-h-14 w-full items-center justify-center rounded-[14px] px-6 text-lg font-bold",
-                    club ? "bg-white text-[#161a3a]" : "bg-club-go text-club-go-ink"
+                    club ? "bg-club-paper text-club-paper-ink" : "bg-club-go text-club-go-ink"
                   )}
                 >
                   {club ? "Probar 30 días sin tarjeta" : "Crear mi club gratis"}

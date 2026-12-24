@@ -12,6 +12,11 @@ import {
   tapeButtonClass,
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
+import { Schema } from "@/components/Schema";
+import { QuestionsBand } from "@/components/club/web/help/HelpScreen";
+import { pageLook } from "@/components/club/web/looks";
+import { WebHero } from "@/components/club/web/WebPieces";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { publicFaqs } from "@/lib/launch/public-faqs";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { cn } from "@/lib/utils";
@@ -54,7 +59,57 @@ const faqSchema = {
   ),
 };
 
+const faqLede = (
+  <>
+    Resolvemos las dudas más comunes. ¿No encuentras tu respuesta?{" "}
+    <Link href="/contact" className="font-semibold underline decoration-2 underline-offset-4 hover:decoration-[3px]">
+      Contacta con nosotros
+    </Link>
+  </>
+);
+
+const faqClose = (
+  <PublicPageClose
+    titleId="faq-close-title"
+    title="Empieza hoy con tu academia"
+    text="Crea tu cuenta gratis en unos minutos, sin tarjeta. Si te queda alguna duda, escríbenos."
+    actions={
+      <>
+        <Link href="/auth/register?role=owner" className={tapeButtonClass}>
+          {registerLabel()}
+          <ArrowRight aria-hidden />
+        </Link>
+        <Link href="/contact" className={tapeOutlineButtonClass}>
+          Contactar
+        </Link>
+      </>
+    }
+  />
+);
+
 export default function FaqPage() {
+  if (isNewUiEnabled()) {
+    return (
+      <PublicPageShell look="faq-page-title" structuredData={<Schema json={faqSchema} />}>
+        <WebHero
+          id="faq-page-title"
+          look={pageLook("faq-page-title")}
+          title="Preguntas frecuentes"
+          lede={faqLede}
+        />
+        {categories.map((category, index) => (
+          <QuestionsBand
+            key={category.title}
+            id={`faq-category-${index}`}
+            title={category.title}
+            idPrefix={`faq-${index}`}
+            items={category.questions.map((item) => ({ question: item.q, answer: item.a }))}
+          />
+        ))}
+        {faqClose}
+      </PublicPageShell>
+    );
+  }
   return (
     <PublicPageShell
       structuredData={
@@ -67,14 +122,7 @@ export default function FaqPage() {
       <PublicPageHeader
         titleId="faq-page-title"
         title="Preguntas Frecuentes"
-        lede={
-          <>
-            Resolvemos las dudas más comunes. ¿No encuentras tu respuesta?{" "}
-            <Link href="/contact" className="font-semibold underline decoration-2 underline-offset-4 hover:decoration-[3px]">
-              Contacta con nosotros
-            </Link>
-          </>
-        }
+        lede={faqLede}
       />
 
       {/* Categorías: titular a la izquierda y preguntas en lista reglada, como
@@ -100,22 +148,7 @@ export default function FaqPage() {
         </section>
       ))}
 
-      <PublicPageClose
-        titleId="faq-close-title"
-        title="Empieza hoy con tu academia"
-        text="Crea tu cuenta gratis en unos minutos, sin tarjeta. Si te queda alguna duda, escríbenos."
-        actions={
-          <>
-            <Link href="/auth/register?role=owner" className={tapeButtonClass}>
-              {registerLabel()}
-              <ArrowRight aria-hidden />
-            </Link>
-            <Link href="/contact" className={tapeOutlineButtonClass}>
-              Contactar
-            </Link>
-          </>
-        }
-      />
+      {faqClose}
     </PublicPageShell>
   );
 }

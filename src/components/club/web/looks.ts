@@ -15,10 +15,15 @@ export const webLook = (color: ColorId, cut: CutId): Leotard => ({
 const PAGE_LOOKS: Record<string, Leotard> = {
   "features-title": webLook("cielo", "band"),
   "pricing-title": webLook("esmeralda", "diag"),
+  "blog-title": webLook("violeta", "wave"),
+  "categories-title": webLook("cielo", "band"),
   "help-title": webLook("turquesa", "wave"),
   "help-article-title": webLook("turquesa", "wave"),
   "contact-title": webLook("mandarina", "sun"),
   "kit-title": webLook("mandarina", "sun"),
+  "terms-title": webLook("cielo", "band"),
+  "privacy-title": webLook("cielo", "band"),
+  "status-title": webLook("turquesa", "wave"),
   "faq-page-title": webLook("frambuesa", "v"),
   "gimnasia-artistica": webLook("frambuesa", "v"),
   "gimnasia-ritmica": webLook("violeta", "wave"),
@@ -26,6 +31,16 @@ const PAGE_LOOKS: Record<string, Leotard> = {
   mexico: webLook("esmeralda", "diag"),
   "pasar-de-excel": webLook("mandarina", "side"),
 };
+
+/** Each kind of guide has its colour, as each group of a club: on the list, on its page and on what follows it. */
+const TOPIC_LOOKS: Record<string, Leotard> = {
+  "Para usar ahora": webLook("cielo", "band"),
+  "Normativa 2027": webLook("frambuesa", "v"),
+  "Menores y papeles": webLook("turquesa", "wave"),
+  "El día a día del club": webLook("esmeralda", "diag"),
+};
+
+export const topicLook = (topic: string): Leotard => TOPIC_LOOKS[topic] ?? webLook("violeta", "wave");
 
 export const pageLook = (id: string): Leotard => PAGE_LOOKS[id] ?? webLook("violeta", "wave");
 

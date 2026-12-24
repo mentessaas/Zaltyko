@@ -7,6 +7,7 @@ import { isUserNoticesAvailable } from "@/modules/user-notices/application/user-
 import { ClubFrame } from "./ClubFrame";
 import { ClubNav } from "./ClubNav";
 import { clubScope } from "./ClubRoot";
+import { PanelCloth } from "./PanelCloth";
 
 interface ClubShellProps {
   children: ReactNode;
@@ -49,7 +50,9 @@ export async function ClubShell({
     return (
       <div className={clubScope}>
         {nav}
-        <div className="club-old club-panel">{children}</div>
+        <PanelCloth capabilities={capabilities} organizationId={organizationId}>
+          {children}
+        </PanelCloth>
       </div>
     );
   }

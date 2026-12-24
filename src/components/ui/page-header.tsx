@@ -25,7 +25,7 @@ interface PageHeaderProps {
  */
 export function PageHeader({ breadcrumbs, title, description, actions, icon, className }: PageHeaderProps) {
   return (
-    <header className={cn("border-b-[3px] border-mat-night pb-5", className)}>
+    <header data-page-header className={cn("border-b-[3px] border-mat-night pb-5", className)}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label="Migas de pan" className="mb-3">
           <ol className="floor-label flex flex-wrap items-center gap-2 text-ramp-500">

@@ -26,8 +26,15 @@ group in the fees and the family's screen. After a week nobody reads the name of
 
 1. **One thing to do per screen.** One `go` button. Everything else is `soft` or `ghost`.
 2. **The title answers the question.** "Faltan 376 € por cobrar", not "Cobros".
-3. **White ground, colour only from the groups.** Zaltyko blue is for the logo and the main action.
-   `due` (red) is for money owed and absences. No decorative colour.
+3. **The cloth is the ground, white is for the pieces.** No page is left blank, on the web or in the
+   club (Elvis, 24 Dec 2026: the inner pages were "todas blancas, sin alma"). Zaltyko blue is for the
+   logo and the main action, `due` (red) for money owed and absences.
+   - **Web:** `WebFrame look={…}`. The cloth reaches the footer and what is read lies on a `Sheet` or on
+     white tiles. The colour of each page is in `web/looks.ts`.
+   - **Club, with data:** the leotards of the groups give the colour.
+   - **Club, with nothing yet:** `EmptyStage`, never a grey sentence.
+   - **Club, a screen not redrawn yet:** its `PageHeader` takes the cloth of its section by itself.
+   - **The door on a phone:** the cloth goes all around the form.
 4. **What is over steps back.** A finished class or a saved list uses `worn`.
 5. **Never invent a fact.** No history is "Sin listas en los últimos 3 meses" (perhaps nobody took them), never "8 de 8" or "al día". Classes that nobody took the list of are
    "Sin listas todavía".
@@ -50,6 +57,9 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | `RollCall` | Attendance. Everyone starts in, tap who is missing. It records nothing until save. Notices and the last reasons live in the save bar: above it, a phone hides them |
 | `AttendanceDots` | The last classes of one gymnast |
 | `ClassBlock` | A class on the day or on the week (`wrap`: the whole name on narrow blocks) |
+| `EmptyStage` | A part of the club with nothing in it: cloth, a gymnast and the one thing to do now |
+| `PanelCloth` | The colour of the section for the headings of the screens not redrawn yet |
+| `Sheet` | The white paper of a web page that lies on the cloth |
 | `ClubNotice` | What was just saved, above the menu. It never moves the page |
 | `club-edge`, `club-mark` | A surface or a thin mark of a group that must be seen at night too |
 | `GroupChip` | Filtering a list by group |

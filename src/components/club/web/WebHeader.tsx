@@ -54,7 +54,7 @@ export function WebHeader() {
       className={cn(
         "inset-x-0 top-0 z-30 text-[#161a3a] [--club-focus:#161a3a]",
         back || open ? "fixed" : "absolute",
-        back && "club-turn-down bg-white shadow-[0_10px_34px_-18px_#0b0d2070]"
+        back && "club-turn-down bg-club-paper shadow-[0_10px_34px_-18px_#0b0d2070]"
       )}
     >
       <nav
@@ -104,7 +104,7 @@ export function WebHeader() {
         </button>
       </nav>
       {open ? (
-        <div id="web-menu" className="mx-3 rounded-[22px] bg-white p-3 shadow-[0_16px_50px_#0b0d2040] md:hidden">
+        <div id="web-menu" className="mx-3 rounded-[22px] bg-club-paper p-3 text-club-paper-ink shadow-[0_16px_50px_#0b0d2040] md:hidden">
           <ul>
             {[...LINKS, { href: "/auth/login", label: "Entrar" }].map(({ href, label }) => (
               <li key={href}>

@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — Las páginas de dentro, con el color de la portada
+
+- Elvis: «se ven todas blancas, sin alma». La portada y la demo tenían la tela del maillot; de la cabecera para abajo, lo demás era blanco. La guía de diseño lo pedía así («fondo blanco»): regla cambiada en `docs/design/club-ui.md`.
+- **Web:** blog y guías, calculadora 2027, kit, ayuda, preguntas, contacto, precios, producto, deportes, países, legales y estado. La tela llega hasta el pie y lo que se lee va en piezas blancas. Cada página tiene su color y cada tema del blog el suyo.
+- **Club recién creado:** Hoy, Gimnastas, Horario, Cobros, Cuotas del mes y Club ya no son una frase gris: tela, gimnasta y el botón que toca. También la familia sin gimnasta y la página final de la demo.
+- **Pantallas del panel sin rehacer** (Grupos, Inscripciones, Solicitudes, Clases, Ajustes, Equipo, Plan…): la cabecera lleva la tela de su apartado.
+- **Entrar y crear cuenta en el móvil:** la tela rodea el formulario; antes solo se veía en ordenador.
+- Solo aspecto: ni textos legales, ni permisos, ni datos. **Sin SQL ni variables.**
+
 ## 2026-12-24 — El ayudante incluido, y fuera la IA antigua (apagado)
 
 - Puerta 1 del plan de IA del 23-12: pregunta por el club, redacta avisos, ordena listas y pasa a limpio la nota de una gimnasta. Pantalla nueva `/owner/ayudante`. **Propone y no guarda, envía ni cobra nada.**

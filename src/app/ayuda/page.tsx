@@ -12,6 +12,8 @@ import {
   tapeOutlineButtonClass,
 } from "@/app/(site)/mat/PublicPage";
 import { helpCategories } from "@/lib/help/articles";
+import { Schema } from "@/components/Schema";
+import { HelpScreen } from "@/components/club/web/help/HelpScreen";
 import { clubHelpCategories, clubHelpFaqs } from "@/lib/help/club-articles";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
@@ -70,7 +72,35 @@ const faqSchema = {
   })),
 };
 
+const helpClose = (
+  <PublicPageClose
+    titleId="help-close-title"
+    title="¿No encontraste lo que buscabas?"
+    text="Describe tu consulta sin incluir contraseñas ni datos sensibles de menores."
+    actions={
+      <>
+        <Link href="/contact" className={tapeButtonClass}>
+          <MessageCircle aria-hidden />
+          Contactar soporte
+        </Link>
+        <a href="mailto:hola@zaltyko.com" className={tapeOutlineButtonClass}>
+          <Mail aria-hidden />
+          hola@zaltyko.com
+        </a>
+      </>
+    }
+  />
+);
+
 export default function HelpPage() {
+  if (newUi) {
+    return (
+      <PublicPageShell look="help-title" structuredData={<Schema json={faqSchema} />}>
+        <HelpScreen categories={clubHelpCategories} faqs={clubHelpFaqs} />
+        {helpClose}
+      </PublicPageShell>
+    );
+  }
   return (
     <PublicPageShell
       structuredData={
@@ -142,23 +172,7 @@ export default function HelpPage() {
         </div>
       </section>
 
-      <PublicPageClose
-        titleId="help-close-title"
-        title="¿No encontraste lo que buscabas?"
-        text="Describe tu consulta sin incluir contraseñas ni datos sensibles de menores."
-        actions={
-          <>
-            <Link href="/contact" className={tapeButtonClass}>
-              <MessageCircle aria-hidden />
-              Contactar soporte
-            </Link>
-            <a href="mailto:hola@zaltyko.com" className={tapeOutlineButtonClass}>
-              <Mail aria-hidden />
-              hola@zaltyko.com
-            </a>
-          </>
-        }
-      />
+      {helpClose}
     </PublicPageShell>
   );
 }
