@@ -29,8 +29,8 @@ const WAVE = LEOTARD_CUTS[2].path;
 export default function SignInScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const { signIn } = useSession();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // What is typed stays in the phone's own fields: giving it back at each letter loses some on a slow phone.
+  const typed = useRef({ email: '', password: '' });
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useAnnounce(problem);
@@ -47,6 +47,7 @@ export default function SignInScreen() {
   }, []);
   const enter = async () => {
     if (busy) return;
+    const { email, password } = typed.current;
     if (!email.trim() || !password) return setProblem('Escribe tu correo y tu contraseña.');
     setBusy(true);
     setProblem(null);
@@ -109,8 +110,9 @@ export default function SignInScreen() {
               Entra en tu club
             </Words>
             <TextInput
-              value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                typed.current.email = text;
+              }}
               accessibilityLabel="Tu correo"
               placeholder="Tu correo"
               placeholderTextColor="#5a5f80"
@@ -121,14 +123,18 @@ export default function SignInScreen() {
               textContentType="username"
               returnKeyType="next"
               submitBehavior="submit"
-              onSubmitEditing={() => second.current?.focus()}
+              onSubmitEditing={({ nativeEvent }) => {
+                typed.current.email = nativeEvent.text;
+                second.current?.focus();
+              }}
               maxFontSizeMultiplier={1.5}
               style={field}
             />
             <TextInput
               ref={second}
-              value={password}
-              onChangeText={setPassword}
+              onChangeText={(text) => {
+                typed.current.password = text;
+              }}
               accessibilityLabel="Tu contraseña"
               placeholder="Tu contraseña"
               placeholderTextColor="#5a5f80"
@@ -137,7 +143,11 @@ export default function SignInScreen() {
               autoComplete="current-password"
               textContentType="password"
               returnKeyType="go"
-              onSubmitEditing={() => void enter()}
+              onSubmitEditing={({ nativeEvent }) => {
+                // On Android it can arrive before the last letter does.
+                typed.current.password = nativeEvent.text;
+                void enter();
+              }}
               maxFontSizeMultiplier={1.5}
               style={field}
             />

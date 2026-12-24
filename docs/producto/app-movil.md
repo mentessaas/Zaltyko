@@ -5,7 +5,8 @@ like the redesigned web on a phone (`docs/design/club-ui.md`) and says the same 
 
 ## Status
 
-- Built and walked through in the iPhone simulator with Xcode. **Not in any store and not on a real phone.**
+- Walked through with the three profiles in the iPhone simulator (iPhone 18 Pro, iOS 27) and in the Android emulator (Pixel 8, Android 16).
+  **Not in any store and not on a real phone.**
 - It needs `ZALTYKO_BEARER_API_ENABLED` on the server. It is off in production: with it off, the app signs in and finds nothing.
 - Nothing is sold in it: the plan of the club, creating a club and writing payments down open the web (rules of Apple and Google).
 
@@ -29,7 +30,8 @@ The same rules as on the web (`hoy-y-pasar-lista.md`): everybody starts in, tap 
   after a second or so, and it changes when the answer comes. What waits leaves only with the app open: the words say so.
 - **The reminder** ("Avisarme si falta una lista", off until somebody turns it on) is of the phone itself: ten minutes into a class whose
   list nobody took. No server, no push service. It is planned again each time the day is read, so it can be late to know that somebody
-  else took the list.
+  else took the list. From Android 14 on, being on time is one more permission ("Alarmas y recordatorios"): without it Android can
+  hold the reminder up to an hour, so the app explains it when somebody turns it on.
 
 ## Signing in, the lock and leaving
 
@@ -53,6 +55,11 @@ the copies:** change the web and run `npm run sync:club` in `mobile/`. A test fa
 - **iOS 27 closes an app that does not declare scenes.** SDK 57 does it with `enableSceneSupport` of `expo-build-properties` (`app.json`); SDK 58
   does it by itself.
 - Dates in `YYYY-MM-DD` are written with `sv-SE`: `en-CA` stopped doing it in newer phones.
+- Android: SDK 36, build tools 36.0.0, NDK 27.1.12297006, CMake 3.22.1 and JDK 17. `npx expo prebuild -p android`, `ANDROID_HOME` set, and
+  `./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` in `android/`. With an emulator, `adb reverse` ports 8083, 3206 and the
+  one of the sign-in; it is lost when `adb` starts again, and then the app says, rightly, that there is no signal.
+- `plugins/hide-in-recents.js`: from Android 13 the list of recent apps has no picture of the app. Screenshots still work.
+- Fields without `value`: on a slow phone, giving the text back at each letter loses the ones typed meanwhile.
 - `@xmldom/xmldom` has one fixed version for each branch: with 0.9 for all, `expo prebuild` fails.
 - Fonts: static files of Gabarito and Figtree (OFL), made from the ones of the web.
 
@@ -63,5 +70,3 @@ the copies:** change the web and run `npm run sync:club` in `mobile/`. A test fa
 - Privacy of minors: the labels of both stores, the privacy page, and erasing the account from the app (today it writes an e-mail to us, and the stores ask for more).
 - Links of zaltyko.com do not open the app: they would catch the sign-in ones too. It needs a list of addresses and the files on the web.
 - Real push notices for families need a register of phones on the server.
-- Android: walk through it in an emulator and on a phone (nothing has been seen running there yet), and hide it in the list of recent apps
-  (`FLAG_SECURE`).
