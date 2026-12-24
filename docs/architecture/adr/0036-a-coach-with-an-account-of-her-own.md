@@ -113,4 +113,7 @@ before sharing, a report button, takedown, `noindex` and an address that can be 
   public repository, so the limits per person protect the service, not a secret.
 - She can erase her space herself. Her login and her clubs stay.
 - A coach account costs almost nothing: text in two tables. It is free, as Elvis decided.
-- Deleting the account in the app (phase 0) will delete all of this by cascade.
+- Deleting the account in the app (phase 0) will delete all of this by cascade, `suspended_at` included: that
+  change has to refuse, or remember, an account that Zaltyko stopped.
+- Whoever the super admin suspends (`profiles.is_suspended`) cannot use this space either: that mark does not end
+  the session, so every call asks for it.

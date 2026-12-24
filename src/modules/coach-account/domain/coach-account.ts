@@ -19,11 +19,11 @@ import { COUNTRY_OPTIONS } from "@/modules/organizations/domain/country-catalog"
  * group or class in it, and nothing here gives a permission in a club.
  */
 
-/** Exact flag, off by default. */
+/** Exact flag, off by default. Her pages only exist in the redesign, so without it there is no such account either. */
 export const COACH_ACCOUNT_FLAG = "ZALTYKO_COACH_ACCOUNT_ENABLED";
 
 export function isCoachAccountFlagOn(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[COACH_ACCOUNT_FLAG] === "true";
+  return env[COACH_ACCOUNT_FLAG] === "true" && env.ZALTYKO_NEW_UI_ENABLED === "true";
 }
 
 export const COACH_HOME = "/entrenadora";

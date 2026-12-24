@@ -287,6 +287,8 @@ function isFamilyPortalPath(pathname: string) {
 
 /** The space of a coach without a club (ADR-0036): hers alone, never cached. */
 function isCoachSpacePath(pathname: string) {
+  // Off, it is a page that does not exist, like any other.
+  if (process.env.ZALTYKO_COACH_ACCOUNT_ENABLED !== "true") return false;
   return pathname === "/entrenadora" || pathname.startsWith("/entrenadora/");
 }
 

@@ -12,7 +12,7 @@ import { assertCoachAccountAvailable, requireCoachAccount } from "./coach-accoun
 
 /** The library, for whoever has an open account. The words of the gym are the ones of her country. */
 async function countryOf(userId: string): Promise<string> {
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   return (await requireCoachAccount(db, userId)).countryCode;
 }
 

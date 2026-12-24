@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   user: null as null | { id: string },
   limited: false,
+  available: true,
   keys: [] as string[],
   list: vi.fn(),
   save: vi.fn(),
@@ -21,22 +22,23 @@ vi.mock("@/lib/rate-limit", () => ({
   rateLimitExceededResponse: () => new Response(null, { status: 429 }),
 }));
 vi.mock("@/modules/coach-account/application/coach-account", () => ({
+  isCoachAccountAvailable: async () => mocks.available,
   listCoachPlans: mocks.list,
   saveCoachPlan: mocks.save,
 }));
 
 import { GET, POST } from "@/app/api/v1/coach/plans/route";
 import { PlanEditor } from "@/components/club/coach/PlanEditor";
-import { coachAccountSchema, COACH_TERMS_VERSION, planMinutes, saveCoachPlanSchema } from "@/modules/coach-account/domain/coach-account";
+import { coachAccountSchema, COACH_TERMS_VERSION, isCoachAccountFlagOn, planMinutes, saveCoachPlanSchema } from "@/modules/coach-account/domain/coach-account";
 
 const URL_ = "https://zaltyko.com/api/v1/coach/plans";
 const post = (origin = "https://zaltyko.com") =>
   new Request(URL_, { method: "POST", headers: { origin, "content-type": "application/json" }, body: "{}" });
 
 beforeEach(() => {
-  vi.stubEnv("ZALTYKO_COACH_ACCOUNT_ENABLED", "true");
   mocks.user = { id: "11111111-1111-4111-8111-111111111111" };
   mocks.limited = false;
+  mocks.available = true;
   mocks.keys = [];
   mocks.list.mockReset().mockResolvedValue([]);
   mocks.save.mockReset().mockResolvedValue({ id: "a", revision: 1, replayed: false });
@@ -50,8 +52,14 @@ afterEach(() => {
 });
 
 describe("the only door of the routes of a coach", () => {
-  it("does not exist with the switch off, and says nothing else", async () => {
-    vi.stubEnv("ZALTYKO_COACH_ACCOUNT_ENABLED", "false");
+  it("needs its own switch and the redesign, which is where its pages are", () => {
+    const on = { ZALTYKO_COACH_ACCOUNT_ENABLED: "true", ZALTYKO_NEW_UI_ENABLED: "true" } as unknown as NodeJS.ProcessEnv;
+    expect(isCoachAccountFlagOn(on)).toBe(true);
+    for (const off of Object.keys(on)) expect(isCoachAccountFlagOn({ ...on, [off]: "false" })).toBe(false);
+  });
+
+  it("does not exist without the feature, and says nothing else", async () => {
+    mocks.available = false;
     expect((await GET(new Request(URL_))).status).toBe(404);
     expect(mocks.list).not.toHaveBeenCalled();
   });
@@ -108,51 +116,84 @@ describe("what she writes", () => {
 });
 
 describe("the plan editor", () => {
-  const open = (onSaved = vi.fn()) => {
-    render(<PlanEditor plan={null} disciplines={["gaf"]} library={["artistic_female"]} animations={false} onSaved={onSaved} />);
+  const start = (onSaved = vi.fn(), disciplines: ("gaf" | "gr")[] = ["gaf"]) => {
+    render(<PlanEditor plan={null} disciplines={disciplines} library={["artistic_female"]} animations={false} onSaved={onSaved} />);
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Martes" } });
     return onSaved;
   };
+  // A closed part begins with its minutes; the chips of the open one do not.
+  const openPart = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`minutos.*${name.source}`) }));
+  const write = (text: string) => fireEvent.change(screen.getByLabelText("Qué se hace"), { target: { value: text } });
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
 
   it("starts with the parts of a class, says how long it is and does not invent what is done", () => {
-    open();
+    start();
     expect(screen.getByText("4 partes, 90 minutos")).toBeTruthy();
-    for (const box of screen.getAllByLabelText("Qué se hace")) expect((box as HTMLTextAreaElement).value).toBe("");
-    // She coaches one discipline: there is nothing to choose.
-    expect(screen.queryByLabelText("Disciplina")).toBeNull();
+    expect(screen.getAllByText("Toca para escribir qué se hace")).toHaveLength(4);
+    // Closed, there is no form to fill in.
+    expect(screen.queryByLabelText("Qué se hace")).toBeNull();
     expect(screen.getByText(/No pongas nombres de gimnastas/)).toBeTruthy();
   });
 
-  it("does not save a part without words, and says which one", () => {
+  it("does not save a part without words, and opens it", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
-    open();
-    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Martes" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
+    start();
+    save();
     expect(screen.getByRole("alert").textContent).toMatch(/Escribe qué se hace/);
-    expect(document.activeElement).toBe(screen.getAllByLabelText("Qué se hace")[0]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Qué se hace")));
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("changes the minutes in steps, also down to none", () => {
+    start();
+    openPart(/Calentamiento/);
+    fireEvent.click(screen.getByRole("button", { name: "Poner 5 minutos más" }));
+    expect(screen.getByText("4 partes, 95 minutos")).toBeTruthy();
+    for (let tap = 0; tap < 5; tap += 1) fireEvent.click(screen.getByRole("button", { name: "Quitar 5 minutos" }));
+    expect((screen.getByLabelText("Minutos") as HTMLInputElement).value).toBe("");
+    expect(screen.getByText("4 partes, 75 minutos")).toBeTruthy();
+  });
+
   it("saves in order, with the same key if it has to repeat", async () => {
-    const sent: { clientRequestId: string; blocks: { kind: string; content: string }[] }[] = [];
+    const sent: { clientRequestId: string; blocks: Record<string, unknown>[] }[] = [];
     let answer: () => Response = () => new Response(JSON.stringify({ message: "x" }), { status: 503 });
     vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
       sent.push(JSON.parse(String(init.body)));
       return answer();
     }));
-    const saved = open();
-    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Martes" } });
+    const saved = start();
+    openPart(/Vuelta a la calma/);
     fireEvent.click(screen.getByRole("button", { name: "Quitar la parte 4" }));
+    openPart(/Preparación física/);
     fireEvent.click(screen.getByRole("button", { name: "Quitar la parte 3" }));
+    openPart(/Calentamiento/);
+    write("Movilidad");
+    openPart(/Técnica/);
+    write("Salidas");
+    fireEvent.click(within(screen.getByRole("group", { name: "Aparato" })).getByRole("button", { name: "Barra de equilibrio" }));
     fireEvent.click(screen.getByRole("button", { name: "Subir la parte 2" }));
-    screen.getAllByLabelText("Qué se hace").forEach((box, index) => fireEvent.change(box, { target: { value: `Parte ${index}` } }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
+    save();
     await waitFor(() => expect(screen.getByRole("alert").textContent).not.toBe(""));
     answer = () => new Response(JSON.stringify({ data: { id: "plan-1", revision: 1 } }), { status: 201 });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
+    save();
     await waitFor(() => expect(saved).toHaveBeenCalledWith("plan-1"));
     expect(sent[0]!.clientRequestId).toBe(sent[1]!.clientRequestId);
-    expect(sent[1]!.blocks.map(({ kind, content }) => [kind, content])).toEqual([["technique", "Parte 0"], ["warmup", "Parte 1"]]);
+    expect(sent[1]!.blocks).toMatchObject([
+      { kind: "technique", content: "Salidas", discipline: "gaf", apparatus: "beam", durationMinutes: 45 },
+      { kind: "warmup", content: "Movilidad", discipline: null, apparatus: null, durationMinutes: 15 },
+    ]);
+  });
+
+  it("with two disciplines the apparatus says which one, and a second tap takes it away", () => {
+    start(vi.fn(), ["gaf", "gr"]);
+    openPart(/Técnica/);
+    const hoop = within(screen.getByRole("group", { name: "Aparato, rítmica" })).getByRole("button", { name: "Aro" });
+    fireEvent.click(hoop);
+    expect(hoop.getAttribute("aria-pressed")).toBe("true");
+    // Rhythmic has no elements in the library yet: nothing is offered that is not there.
+    fireEvent.click(hoop);
+    expect(hoop.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("puts an element of the library in a part of that apparatus", async () => {
@@ -161,14 +202,15 @@ describe("the plan editor", () => {
       new Response(JSON.stringify({ data: String(url).includes("library?") ? { edition: null, elements: [element], truncated: false }
         : { ...element, discipline: "artistic_female", description: null, localVocabulary: null, edition: { code: "x" }, attribution: "Fuente" } }))
     ));
-    open();
+    start();
+    openPart(/Técnica/);
     expect(screen.queryByRole("button", { name: "Elegir de la biblioteca" })).toBeNull();
-    fireEvent.change(screen.getAllByLabelText("Aparato")[1]!, { target: { value: "beam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Barra de equilibrio" }));
     fireEvent.click(screen.getByRole("button", { name: "Elegir de la biblioteca" }));
     const dialog = screen.getByRole("dialog", { name: "Elegir de la biblioteca" });
     fireEvent.click(await within(dialog).findByRole("button", { name: /Elemento/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Ponerlo en el plan" }));
     expect(screen.getByText("De la biblioteca: Elemento")).toBeTruthy();
-    expect((screen.getAllByLabelText("Qué se hace")[1] as HTMLTextAreaElement).value).toBe("Elemento");
+    expect((screen.getByLabelText("Qué se hace") as HTMLTextAreaElement).value).toBe("Elemento");
   });
 });

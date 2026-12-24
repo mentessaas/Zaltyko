@@ -93,7 +93,7 @@ export function CoachAccountForm({ account, name = "" }: { account: CoachAccount
           {PLAN_DISCIPLINES.map((value) => (
             <label
               key={value}
-              className="grid cursor-pointer content-start justify-items-center gap-2 rounded-2xl bg-club-fill px-1.5 py-3.5 text-center text-[15px] font-semibold leading-tight has-[:checked]:shadow-[inset_0_0_0_3px_var(--club-ink)] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-club-go"
+              className="grid cursor-pointer content-start justify-items-center gap-2 rounded-2xl bg-club-fill px-0.5 py-3.5 [overflow-wrap:normal] text-center text-[15px] font-semibold leading-tight has-[:checked]:shadow-[inset_0_0_0_3px_var(--club-ink)] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-club-go"
             >
               <input
                 type="checkbox"

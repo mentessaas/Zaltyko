@@ -9,6 +9,7 @@ vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
 import {
+  deleteCoachAccount,
   deleteCoachPlan,
   findCoachEntry,
   getCoachPlan,
@@ -59,6 +60,7 @@ describe.skipIf(!disposablePgEnabled)("The account of a coach on disposable Post
   beforeAll(async () => {
     assertDisposablePostgres();
     vi.stubEnv("ZALTYKO_COACH_ACCOUNT_ENABLED", "true");
+    vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "true");
     if (!(await isCoachAccountStorageAvailable())) {
       await db.execute(sql.raw(readFileSync(resolve(process.cwd(), CANDIDATE), "utf8")));
       installed = true;
@@ -152,6 +154,31 @@ describe.skipIf(!disposablePgEnabled)("The account of a coach on disposable Post
       await expect(attempt()).rejects.toEqual(refused("COACH_ACCOUNT_SUSPENDED"));
     }
     await expect(saveCoachAccount(stopped, answers({ expectedRevision: 1 }))).rejects.toEqual(refused("COACH_ACCOUNT_SUSPENDED"));
+  });
+
+  it("whoever the super admin suspended cannot use it, nor open it by knowing the address", async () => {
+    const barred = await person();
+    const hasProfiles = (await db.execute(sql`select to_regclass('public.profiles') is not null as present`)).rows[0]!.present;
+    if (!hasProfiles) return;
+    await db.execute(sql`insert into public.profiles (id, user_id, tenant_id, name, role, is_suspended)
+      values (gen_random_uuid(), ${barred}::uuid, gen_random_uuid(), 'Parada', 'coach', true)`);
+    expect(await findCoachEntry(barred)).toEqual({ state: "suspended" });
+    await expect(saveCoachAccount(barred, answers())).rejects.toEqual(refused("COACH_ACCOUNT_SUSPENDED"));
+    await expect(listCoachPlans(barred)).rejects.toEqual(refused("COACH_ACCOUNT_SUSPENDED"));
+    await db.execute(sql`delete from public.profiles where user_id=${barred}::uuid`);
+  });
+
+  it("she takes everything away herself, and a stopped one cannot, to begin again clean", async () => {
+    const leaving = await person();
+    await saveCoachAccount(leaving, answers());
+    await saveCoachPlan(leaving, null, plan());
+    await deleteCoachAccount(leaving);
+    expect(await findCoachEntry(leaving)).toEqual({ state: "none" });
+    await saveCoachAccount(leaving, answers());
+    expect(await listCoachPlans(leaving)).toEqual([]);
+    await db.execute(sql`update zaltyko.coach_accounts set suspended_at=now() where user_id=${leaving}::uuid`);
+    await expect(deleteCoachAccount(leaving)).rejects.toEqual(refused("COACH_ACCOUNT_SUSPENDED"));
+    expect((await saveCoachAccount(leaving, answers()).catch((error: { code: string }) => error.code))).toBe("COACH_ACCOUNT_SUSPENDED");
   });
 
   it("goes with the person: nothing is left", async () => {

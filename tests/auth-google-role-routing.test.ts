@@ -18,6 +18,7 @@ vi.mock(
   () => ({
     findCanonicalOwnerEntry: findCanonicalOwnerEntryMock,
     findCanonicalCoachOrFamilyEntry: vi.fn().mockResolvedValue(null),
+    managesAnyClub: async () => false,
   })
 );
 

@@ -35,8 +35,8 @@ export function CoachLibraryScreen({
   }
   return (
     <>
-      <h1 className="mb-3.5 text-[31px] font-bold lg:mb-[22px] lg:text-[40px]">Biblioteca de elementos</h1>
-      <CoachLibrary disciplines={disciplines} animations={animations} />
+      <p className="mb-2.5 font-semibold text-club-soft">Biblioteca de elementos</p>
+      <CoachLibrary as="h1" disciplines={disciplines} animations={animations} />
     </>
   );
 }

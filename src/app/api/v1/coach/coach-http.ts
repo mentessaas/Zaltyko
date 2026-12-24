@@ -5,7 +5,7 @@ import { apiError } from "@/lib/api-response";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { logger } from "@/lib/logger";
 import { rateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
-import { isCoachAccountFlagOn } from "@/modules/coach-account/domain/coach-account";
+import { isCoachAccountAvailable } from "@/modules/coach-account/application/coach-account";
 import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -34,7 +34,7 @@ export function noStore<T extends NextResponse>(response: T): T {
 }
 
 /**
- * The only door of these routes: flag, origin of a write, session, limit, and
+ * The only door of these routes: flag and tables, origin of a write, session, limit, and
  * nothing kept in a cache. The service asks for her account, which has to be
  * open, before it reads or writes anything. No route takes the id of a person.
  */
@@ -43,7 +43,7 @@ export async function withCoach(
   bucket: keyof typeof LIMITS,
   work: (userId: string) => Promise<NextResponse>
 ): Promise<NextResponse> {
-  if (!isCoachAccountFlagOn()) return noStore(apiError("NOT_FOUND", "Esta página no existe.", 404));
+  if (!(await isCoachAccountAvailable())) return noStore(apiError("NOT_FOUND", "Esta página no existe.", 404));
   try {
     if (bucket === "write" && !hasSameOrigin(request)) {
       return noStore(apiError("INVALID_ORIGIN", "La petición debe proceder de la misma web.", 403));

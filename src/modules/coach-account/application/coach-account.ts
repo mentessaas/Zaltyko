@@ -1,6 +1,7 @@
-import { sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { profiles } from "@/db/schema";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import {
@@ -109,8 +110,31 @@ function unavailable(): OperationalError {
   return new OperationalError("FEATURE_NOT_AVAILABLE", "Tu cuenta no está disponible ahora mismo. Inténtalo más tarde.", 503);
 }
 
-export async function assertCoachAccountAvailable(): Promise<void> {
+/** Stopped by the super admin, which only marks her old profile and does not end her session. */
+async function isPersonSuspended(userId: string): Promise<boolean> {
+  try {
+    const [profile] = await db
+      .select({ suspended: profiles.isSuspended, canLogin: profiles.canLogin })
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .limit(1);
+    return Boolean(profile && (profile.suspended || !profile.canLogin));
+  } catch (error) {
+    // A database without the old tables has nobody stopped there. Anything else is not an answer.
+    const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
+    if (["42P01", "42703"].includes(String(code ?? cause?.code))) return false;
+    throw error;
+  }
+}
+
+/** Before anything else, and outside any transaction: the feature is there and nobody has stopped this person. */
+export async function assertCoachAccountAvailable(userId: string): Promise<void> {
   if (!(await isCoachAccountAvailable())) throw unavailable();
+  if (await isPersonSuspended(userId)) throw stopped();
+}
+
+function stopped(): OperationalError {
+  return new OperationalError("COACH_ACCOUNT_SUSPENDED", "Tu espacio está parado. Escríbenos y lo miramos.", 403);
 }
 
 function planNotFound(): OperationalError {
@@ -164,6 +188,7 @@ export type CoachEntry = { state: "none" } | { state: "suspended" } | { state: "
 export async function findCoachEntry(userId: string): Promise<CoachEntry> {
   if (!(await isCoachAccountAvailable())) return { state: "none" };
   try {
+    if (await isPersonSuspended(userId)) return { state: "suspended" };
     const found = await readAccount(db, userId);
     if (!found) return { state: "none" };
     const { suspended, ...account } = found;
@@ -179,15 +204,13 @@ export async function requireCoachAccount(client: DatabaseClient, userId: string
   const found = await readAccount(client, userId, forUpdate);
   if (!found) throw new OperationalError("COACH_ACCOUNT_REQUIRED", "Todavía no tienes tu espacio de entrenadora.", 403);
   const { suspended, ...account } = found;
-  if (suspended) {
-    throw new OperationalError("COACH_ACCOUNT_SUSPENDED", "Tu espacio está parado. Escríbenos y lo miramos.", 403);
-  }
+  if (suspended) throw stopped();
   return account;
 }
 
 export async function saveCoachAccount(userId: string, input: unknown): Promise<CoachAccount> {
   const account = coachAccountSchema.parse(input);
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   const disciplines = sql.raw(`array[${account.disciplines.map((one) => `'${one}'`).join(",")}]::text[]`);
   if (account.expectedRevision === null) {
     if (account.acceptedTerms !== COACH_TERMS_VERSION) {
@@ -218,7 +241,7 @@ export async function saveCoachAccount(userId: string, input: unknown): Promise<
 
 /** Her space and all her plans, for good. Her way in and her clubs stay as they are. A stopped one is not hers to erase alone. */
 export async function deleteCoachAccount(userId: string): Promise<{ deleted: true }> {
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   await requireCoachAccount(db, userId);
   await db.execute(sql`delete from zaltyko.coach_accounts where user_id=${userId}::uuid and suspended_at is null`);
   return { deleted: true };
@@ -241,7 +264,7 @@ type PlanRow = {
 const iso = (value: Date | string) => new Date(value).toISOString();
 
 export async function listCoachPlans(userId: string): Promise<CoachPlanSummary[]> {
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   await requireCoachAccount(db, userId);
   const plans = await rows<PlanRow>(
     db,
@@ -273,7 +296,7 @@ async function readPlan(client: DatabaseClient, userId: string, planId: string, 
 }
 
 export async function getCoachPlan(userId: string, planId: string): Promise<CoachPlan> {
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   await requireCoachAccount(db, userId);
   const row = await readPlan(db, userId, planId);
   if (!row) throw planNotFound();
@@ -328,7 +351,7 @@ export type SavedCoachPlan = { id: string; revision: number; replayed: boolean }
 export async function saveCoachPlan(userId: string, planId: string | null, input: unknown): Promise<SavedCoachPlan> {
   const plan = saveCoachPlanSchema.parse(input);
   if ((planId === null) !== (plan.expectedRevision === null)) throw planNotFound();
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   return db.transaction(async (tx) => {
     // Her row is the lock: two phones cannot pass the limit or write the same plan twice.
     await requireCoachAccount(tx, userId, true);
@@ -369,7 +392,7 @@ export async function saveCoachPlan(userId: string, planId: string | null, input
 
 /** For good: it is hers, and nobody else uses it. Deleting it twice is the same as once. */
 export async function deleteCoachPlan(userId: string, planId: string): Promise<{ deleted: true }> {
-  await assertCoachAccountAvailable();
+  await assertCoachAccountAvailable(userId);
   if (!UUID.test(planId)) throw planNotFound();
   await requireCoachAccount(db, userId);
   await db.execute(sql`delete from zaltyko.coach_plans where id=${planId}::uuid and user_id=${userId}::uuid`);

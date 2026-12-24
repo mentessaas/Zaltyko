@@ -43,11 +43,13 @@ export async function resolveUserEntry(
   // interpretar initial_role, que solo sirve para continuar altas nuevas.
   let canonicalMembership = null;
   let coachOrFamily = null;
+  let managesClub = false;
   try {
-    const { findCanonicalCoachOrFamilyEntry, findCanonicalOwnerEntry } =
+    const { findCanonicalCoachOrFamilyEntry, findCanonicalOwnerEntry, managesAnyClub } =
       await import("@/modules/organizations/application/resolve-canonical-owner-entry");
     canonicalMembership = await findCanonicalOwnerEntry(user.id);
     if (!canonicalMembership) coachOrFamily = await findCanonicalCoachOrFamilyEntry(user.id);
+    if (!canonicalMembership && !coachOrFamily) managesClub = await managesAnyClub(user.id);
   } catch (error) {
     if (!isMissingCanonicalOwnerSchema(error)) throw error;
   }
@@ -79,8 +81,10 @@ export async function resolveUserEntry(
   const { findCoachEntry, isCoachAccountAvailable } = await import(
     "@/modules/coach-account/application/coach-account"
   );
-  const coach = await findCoachEntry(user.id);
-  if (coach.state !== "none" || (requestedInitialRole === "coach" && (await isCoachAccountAvailable()))) {
+  // Whoever is opening a club, or has one that is closed, goes on as always.
+  const coach =
+    initialRoleOverride === "owner" || managesClub ? ({ state: "none" } as const) : await findCoachEntry(user.id);
+  if (coach.state !== "none" || (!managesClub && requestedInitialRole === "coach" && (await isCoachAccountAvailable()))) {
     return {
       destination: "global_dashboard" as const,
       redirectUrl: coach.state === "none" ? COACH_START : COACH_HOME,

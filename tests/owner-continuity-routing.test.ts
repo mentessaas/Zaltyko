@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   ensureGlobalProfile: vi.fn(),
   findCanonicalOwnerEntry: vi.fn(),
   findCanonicalCoachOrFamilyEntry: vi.fn(),
+  managesAnyClub: vi.fn(),
   findCoachEntry: vi.fn(),
   coachAccounts: vi.fn(),
 }));
@@ -26,6 +27,7 @@ vi.mock(
   () => ({
     findCanonicalOwnerEntry: mocks.findCanonicalOwnerEntry,
     findCanonicalCoachOrFamilyEntry: mocks.findCanonicalCoachOrFamilyEntry,
+    managesAnyClub: mocks.managesAnyClub,
   })
 );
 
@@ -42,6 +44,7 @@ beforeEach(() => {
   mocks.ensureGlobalProfile.mockResolvedValue({ id: "profile-1" });
   mocks.findCanonicalOwnerEntry.mockResolvedValue(null);
   mocks.findCanonicalCoachOrFamilyEntry.mockResolvedValue(null);
+  mocks.managesAnyClub.mockResolvedValue(false);
   mocks.findCoachEntry.mockResolvedValue({ state: "none" });
   mocks.coachAccounts.mockResolvedValue(false);
 });
@@ -65,6 +68,14 @@ describe("a coach with an account of her own (ADR-0036)", () => {
     expect((await resolveUserEntry(user)).redirectUrl).toBe("/owner?organizationId=org-1");
     mocks.findCanonicalCoachOrFamilyEntry.mockResolvedValueOnce({ profileRole: "parent", redirectUrl: "/familia", reason: "canonical-guardian" });
     expect((await resolveUserEntry(user)).redirectUrl).toBe("/familia");
+  });
+
+  it("does not hide a closed club she directs, nor stop her from opening one", async () => {
+    mocks.resolveUserHome.mockResolvedValue(home);
+    mocks.findCoachEntry.mockResolvedValue(account);
+    expect((await resolveUserEntry(user, "owner")).redirectUrl).toBe("/owner/setup");
+    mocks.managesAnyClub.mockResolvedValue(true);
+    expect((await resolveUserEntry(user)).redirectUrl).not.toContain("/entrenadora");
   });
 
   it("whoever registers as a coach is asked the three questions, and a link writes nothing by itself", async () => {

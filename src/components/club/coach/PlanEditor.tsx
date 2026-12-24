@@ -64,6 +64,11 @@ const START: ReadonlyArray<[BlockKind, string]> = [
   ["cooldown", "10"],
 ];
 
+const longer = (minutes: string, by: number) => {
+  const next = Math.min(Math.max((Number(minutes) || 0) + by, 0), BLOCK_DURATION_MAX);
+  return next ? String(next) : "";
+};
+
 let keys = 0;
 const part = (kind: BlockKind, minutes: string, discipline: PlanDiscipline | null): Part => ({
   key: ++keys,
@@ -92,15 +97,16 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
           minutes: block.durationMinutes ? String(block.durationMinutes) : "",
           element: block.catalogLink ? { id: block.catalogLink.id, name: block.catalogLink.name } : null,
         }))
-      : START.map(([kind, minutes]) => part(kind, minutes, only))
+      : START.map(([kind, minutes]) => part(kind, minutes, null))
   );
+  /** One part open at a time: the rest of the class stays in sight. */
+  const [open, setOpen] = useState<number | null>(null);
   const [picking, setPicking] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState<number | null>(null);
   // The same key until it is saved: a second tap does not write a second plan.
   const [requestId] = useState(() => crypto.randomUUID());
-  const form = useRef<HTMLFormElement>(null);
   const dirty = useRef(false);
   const alert = useRef<HTMLParagraphElement>(null);
 
@@ -135,8 +141,9 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
     const empty = parts.find(({ content }) => !content.trim());
     if (empty) {
       setMissing(empty.key);
+      setOpen(empty.key);
       setError("Escribe qué se hace en cada parte, o quita la que sobre.");
-      document.getElementById(`${id}-${empty.key}`)?.focus();
+      requestAnimationFrame(() => document.getElementById(`${id}-${empty.key}`)?.focus());
       return;
     }
     setSaving(true);
@@ -158,7 +165,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
               discipline: one.discipline,
               apparatus: one.apparatus,
               content: one.content,
-              durationMinutes: one.minutes ? Number(one.minutes) : null,
+              durationMinutes: Math.min(Number(one.minutes), BLOCK_DURATION_MAX) || null,
               catalogElementId: one.element?.id ?? null,
             })),
           }),
@@ -174,149 +181,154 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
   };
 
   return (
-    <form ref={form} onSubmit={save} onChange={() => (dirty.current = true)} className="grid gap-3 lg:gap-4">
+    <form onSubmit={save} className="grid gap-2.5 lg:gap-3">
       <div
         style={groupVars(look)}
-        className="club-edge relative isolate grid gap-3 overflow-clip rounded-[26px] bg-group p-5 text-club-paper lg:rounded-[30px] lg:p-8"
+        className="club-edge relative isolate grid gap-4 overflow-clip rounded-[26px] bg-group p-5 text-club-paper lg:rounded-[30px] lg:p-8"
       >
         <Cloth look={look} />
-        <h1 className="relative text-[31px] font-bold leading-none lg:text-[44px]">{plan ? "Cambiar el plan" : "Nuevo plan"}</h1>
-        <div className="relative grid gap-3 lg:grid-cols-2">
-          <label className="grid gap-1.5 font-semibold">
-            Nombre
-            <input
-              required
-              maxLength={COACH_PLAN_TITLE_MAX}
-              value={title}
-              autoFocus={!plan}
-              autoComplete="off"
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Martes de barra"
-              className="min-h-[54px] w-full rounded-[14px] bg-club-paper px-3.5 text-lg font-semibold text-club-paper-ink placeholder:font-medium placeholder:text-club-paper-ink/60"
-            />
-          </label>
-          <label className="grid gap-1.5 font-semibold">
-            Qué buscas hoy (si quieres)
-            <input
-              maxLength={PLAN_FOCUS_MAX}
-              value={focus}
-              autoComplete="off"
-              onChange={(event) => setFocus(event.target.value)}
-              className="min-h-[54px] w-full rounded-[14px] bg-club-paper px-3.5 text-lg text-club-paper-ink"
-            />
-          </label>
+        <h1 className="sr-only">{plan ? "Cambiar el plan" : "Nuevo plan"}</h1>
+        <label className="relative">
+          <span className="sr-only">Nombre</span>
+          <input
+            required
+            maxLength={COACH_PLAN_TITLE_MAX}
+            value={title}
+            autoFocus={!plan}
+            autoComplete="off"
+            onChange={(event) => {
+              dirty.current = true;
+              setTitle(event.target.value);
+            }}
+            placeholder="Ponle un nombre"
+            className="w-full rounded-lg bg-transparent font-club-display text-[clamp(32px,5vw,56px)] font-bold leading-tight text-club-paper [--club-focus:var(--club-paper)] placeholder:text-club-paper/75"
+          />
+        </label>
+        <label className="relative">
+          <span className="sr-only">Qué buscas hoy</span>
+          <input
+            maxLength={PLAN_FOCUS_MAX}
+            value={focus}
+            autoComplete="off"
+            onChange={(event) => {
+              dirty.current = true;
+              setFocus(event.target.value);
+            }}
+            placeholder="¿Qué buscas hoy? (si quieres)"
+            className="min-h-11 w-full rounded-lg bg-transparent text-xl text-club-paper [--club-focus:var(--club-paper)] placeholder:text-club-paper/80"
+          />
+        </label>
+        {/* The class, as long as it is: each part takes its minutes. */}
+        <div aria-hidden="true" className="relative flex h-12 gap-1">
+          {parts.map((one) => (
+            <span
+              key={one.key}
+              style={{ flexGrow: Math.max(Number(one.minutes) || 5, 5) }}
+              className={cn(
+                "grid min-w-[26px] basis-0 place-items-center rounded-xl bg-club-paper font-club-display text-lg font-bold text-club-paper-ink transition-[flex-grow]",
+                open !== null && open !== one.key && "opacity-70"
+              )}
+            >
+              {one.minutes || "–"}
+            </span>
+          ))}
         </div>
         <p role="status" className="relative font-semibold">
           {planSize(parts.length, minutes)}
         </p>
       </div>
 
-      <ol className="grid gap-3 lg:gap-4">
+      <ol className="grid gap-2.5 lg:gap-3">
         {parts.map((one, index) => {
-          const canPick = library.length > 0 && Boolean(blockCatalogTarget(one));
+          const dress = one.apparatus ? planLook([one.apparatus]) : null;
+          if (open !== one.key) {
+            return (
+              <li key={one.key}>
+                <button
+                  type="button"
+                  aria-expanded={false}
+                  onClick={() => setOpen(one.key)}
+                  style={dress ? groupVars(dress) : undefined}
+                  className={cn(
+                    "relative isolate flex min-h-[84px] w-full items-center gap-4 overflow-clip rounded-[22px] p-4 text-left [--club-focus-offset:3px]",
+                    dress ? "club-edge bg-group text-club-paper" : "bg-club-fill hover:bg-club-fill-2"
+                  )}
+                >
+                  {dress ? <Cloth look={dress} /> : null}
+                  <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-club-paper font-club-display text-2xl font-bold text-club-paper-ink">
+                    {one.minutes || "–"}
+                    <span className="sr-only"> minutos</span>
+                  </span>
+                  <span className="relative min-w-0 flex-1">
+                    <b className="block text-lg font-semibold leading-tight">
+                      {kindWord(one.kind)}
+                      {one.apparatus ? `, ${apparatusWord(one.apparatus).toLowerCase()}` : ""}
+                    </b>
+                    <span className={cn("line-clamp-2 block", !dress && "text-club-soft")}>
+                      {one.content.trim() || "Toca para escribir qué se hace"}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          }
           return (
-            <li key={one.key} className="grid gap-3 rounded-[26px] p-4 shadow-[inset_0_0_0_1px_var(--club-line)] sm:p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="mr-auto text-xl font-bold">
-                  {index + 1}. {kindWord(one.kind)}
-                </h2>
-                <PartButton label={`Subir la parte ${index + 1}`} disabled={!index} onClick={() => move(index, -1)} icon="anterior" />
-                <PartButton
-                  label={`Bajar la parte ${index + 1}`}
-                  disabled={index === parts.length - 1}
-                  onClick={() => move(index, 1)}
-                  icon="siguiente"
-                />
-                <PartButton
-                  label={`Quitar la parte ${index + 1}`}
-                  onClick={() => {
-                    dirty.current = true;
-                    setParts((all) => all.filter(({ key }) => key !== one.key));
-                  }}
-                  icon="cerrar"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                <label className="grid gap-1 text-[15px] text-club-soft">
-                  Qué es
-                  <select
-                    value={one.kind}
-                    onChange={(event) => change(one.key, { kind: event.target.value as BlockKind })}
-                    className={cn(field, "text-club-ink")}
-                  >
-                    {BLOCK_KINDS.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {kindWord(kind)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-[15px] text-club-soft">
-                  Minutos
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={BLOCK_DURATION_MAX}
-                    value={one.minutes}
-                    onChange={(event) => change(one.key, { minutes: event.target.value })}
-                    className={cn(field, "text-club-ink")}
-                  />
-                </label>
-                {only ? null : (
-                  <label className="grid gap-1 text-[15px] text-club-soft">
-                    Disciplina
-                    <select
-                      value={one.discipline ?? ""}
-                      onChange={(event) =>
-                        change(one.key, {
-                          discipline: (event.target.value || null) as PlanDiscipline | null,
-                          apparatus: null,
-                          element: null,
-                        })
-                      }
-                      className={cn(field, "text-club-ink")}
-                    >
-                      <option value="">Cualquiera</option>
-                      {disciplines.map((value) => (
-                        <option key={value} value={value}>
-                          {disciplineWords[value]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <label className={cn("grid gap-1 text-[15px] text-club-soft", only && "col-span-2")}>
-                  Aparato
-                  <select
-                    value={one.apparatus ?? ""}
-                    disabled={!one.discipline}
-                    onChange={(event) =>
-                      change(one.key, { apparatus: (event.target.value || null) as PlanApparatus | null, element: null })
-                    }
-                    className={cn(field, "text-club-ink disabled:opacity-60")}
-                  >
-                    <option value="">Ninguno</option>
-                    {(one.discipline ? PLAN_APPARATUS_BY_DISCIPLINE[one.discipline] : []).map((value) => (
-                      <option key={value} value={value}>
-                        {apparatusWord(value)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label className="grid gap-1 text-[15px] text-club-soft">
-                Qué se hace
+            <li key={one.key} className="grid gap-4 rounded-[26px] bg-club-fill p-4 sm:p-5">
+              <Chips
+                label="Qué es"
+                options={BLOCK_KINDS.map((kind) => ({ value: kind, label: kindWord(kind) }))}
+                value={one.kind}
+                onChange={(kind) => change(one.key, { kind })}
+              />
+              <label>
+                <span className="sr-only">Qué se hace</span>
                 <textarea
                   id={`${id}-${one.key}`}
                   rows={2}
                   maxLength={BLOCK_CONTENT_MAX}
                   value={one.content}
+                  placeholder="¿Qué se hace?"
                   aria-invalid={missing === one.key && !one.content.trim() ? true : undefined}
                   onChange={(event) => change(one.key, { content: event.target.value })}
-                  className={cn(field, "py-3 text-lg text-club-ink [field-sizing:content] aria-[invalid=true]:shadow-[inset_0_0_0_2px_var(--club-due)]")}
+                  className="w-full rounded-[18px] bg-club-bg px-4 py-3.5 text-xl leading-snug [field-sizing:content] placeholder:text-club-soft aria-[invalid=true]:shadow-[inset_0_0_0_2px_var(--club-due)]"
                 />
               </label>
+              <div role="group" aria-label={`Minutos: ${one.minutes || "sin poner"}`} className="flex items-center gap-2">
+                <Step label="Quitar 5 minutos" sign="−" onClick={() => change(one.key, { minutes: longer(one.minutes, -5) })} />
+                <label className="grid min-w-[92px] justify-items-center font-club-display text-[28px] font-bold leading-none">
+                  <input
+                    aria-label="Minutos"
+                    type="text"
+                    inputMode="numeric"
+                    value={one.minutes}
+                    placeholder="–"
+                    onChange={(event) => change(one.key, { minutes: event.target.value.replace(/\D/g, "").slice(0, 3) })}
+                    className="h-10 w-[72px] rounded-lg bg-transparent text-center"
+                  />
+                  <span aria-hidden="true" className="text-sm font-medium [font-family:var(--font-club-body)]">
+                    minutos
+                  </span>
+                </label>
+                <Step label="Poner 5 minutos más" sign="+" onClick={() => change(one.key, { minutes: longer(one.minutes, 5) })} />
+              </div>
+              {disciplines.map((discipline) => (
+                <Chips
+                  key={discipline}
+                  label={only ? "Aparato" : `Aparato, ${disciplineWords[discipline].toLowerCase()}`}
+                  shown={!only}
+                  options={PLAN_APPARATUS_BY_DISCIPLINE[discipline].map((value) => ({ value, label: apparatusWord(value) }))}
+                  value={one.discipline === discipline ? one.apparatus : null}
+                  // The same tap that puts it takes it away.
+                  onChange={(value) =>
+                    change(
+                      one.key,
+                      one.discipline === discipline && one.apparatus === value
+                        ? { discipline: null, apparatus: null, element: null }
+                        : { discipline, apparatus: value as PlanApparatus, element: null }
+                    )
+                  }
+                />
+              ))}
               {one.element ? (
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-semibold">De la biblioteca: {one.element.name}</span>
@@ -328,26 +340,53 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
                     Quitarlo
                   </button>
                 </p>
-              ) : canPick ? (
-                <ClubButton tone="soft" className="justify-self-start" onClick={() => setPicking(one.key)}>
+              ) : library.length > 0 && blockCatalogTarget(one) ? (
+                <ClubButton className="justify-self-start" onClick={() => setPicking(one.key)}>
                   Elegir de la biblioteca
                 </ClubButton>
               ) : null}
+              <div className="flex flex-wrap items-center gap-1 border-t border-club-line pt-3">
+                <PartButton label={`Subir la parte ${index + 1}`} disabled={!index} onClick={() => move(index, -1)} icon="anterior" />
+                <PartButton
+                  label={`Bajar la parte ${index + 1}`}
+                  disabled={index === parts.length - 1}
+                  onClick={() => move(index, 1)}
+                  icon="siguiente"
+                />
+                <button
+                  type="button"
+                  aria-label={`Quitar la parte ${index + 1}`}
+                  onClick={() => {
+                    dirty.current = true;
+                    setOpen(null);
+                    setParts((all) => all.filter(({ key }) => key !== one.key));
+                  }}
+                  className="min-h-11 px-3 font-semibold underline underline-offset-4"
+                >
+                  Quitar
+                </button>
+                <ClubButton tone="ghost" className="ml-auto" onClick={() => setOpen(null)}>
+                  Listo
+                </ClubButton>
+              </div>
             </li>
           );
         })}
       </ol>
       {parts.length < BLOCKS_MAX ? (
-        <ClubButton
-          tone="soft"
-          className="w-full"
+        <button
+          type="button"
           onClick={() => {
             dirty.current = true;
-            setParts((all) => [...all, part("technique", "", only)]);
+            const next = part("technique", "", null);
+            setParts((all) => [...all, next]);
+            setOpen(next.key);
           }}
+          className="flex min-h-[64px] items-center justify-center gap-2 rounded-[22px] border-2 border-dashed border-club-line font-semibold hover:bg-club-fill"
         >
-          Añadir otra parte
-        </ClubButton>
+          <ClubIcon name="mas" />
+          Otra parte
+        </button>
       ) : null}
 
       <label className="grid gap-1.5 font-semibold">
@@ -386,8 +425,7 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
       >
         {target && chosen ? (
           <div className="p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">{apparatusWord(chosen.apparatus)}</h2>
+            <div className="mb-3 flex justify-end">
               <ClubButton tone="soft" onClick={() => setPicking(null)}>
                 Cerrar
               </ClubButton>
@@ -418,6 +456,57 @@ export function PlanEditor({ plan, disciplines, library, animations, onSaved, on
   );
 }
 
+/** Short words to choose one, without a list to open. */
+function Chips<T extends string>({
+  label,
+  shown = false,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  shown?: boolean;
+  options: readonly { value: T; label: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label}>
+      {shown ? (
+        <p aria-hidden="true" className="mb-1.5 text-[15px] text-club-soft">
+          {label}
+        </p>
+      ) : null}
+      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={option.value === value}
+            onClick={() => onChange(option.value)}
+            className="min-h-11 shrink-0 rounded-[14px] bg-club-bg px-3.5 font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Step({ label, sign, onClick }: { label: string; sign: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="grid h-14 w-14 place-items-center rounded-full bg-club-bg font-club-display text-[28px] font-bold leading-none"
+    >
+      {sign}
+    </button>
+  );
+}
+
 function PartButton({
   label,
   icon,
@@ -425,7 +514,7 @@ function PartButton({
   onClick,
 }: {
   label: string;
-  icon: "anterior" | "siguiente" | "cerrar";
+  icon: "anterior" | "siguiente";
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -435,7 +524,7 @@ function PartButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid h-11 w-11 place-items-center rounded-full bg-club-fill hover:bg-club-fill-2 disabled:opacity-40"
+      className="grid h-11 w-11 place-items-center rounded-full bg-club-bg disabled:opacity-40"
     >
       <ClubIcon name={icon} />
     </button>

@@ -11,11 +11,14 @@ import type {
   PersonElementSummary,
 } from "@/modules/element-library/application/person-reads";
 import { ElementAnimation } from "@/modules/element-library/animation/ElementAnimation";
+import { toSessionPlanApparatus } from "@/modules/shared/domain/discipline-keys";
 import { SKILL_APPARATUS_BY_DISCIPLINE, skillApparatusLabels } from "@/modules/skill-levels/domain/skill-levels";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton, Segmented } from "../controls";
+import { Cloth, groupVars } from "../Leotard";
+import { planLook } from "./words";
 
 const DISCIPLINE: Partial<Record<CatalogDiscipline, string>> = {
   artistic_female: "Femenina",
@@ -29,17 +32,20 @@ export interface CoachLibraryProps {
   /** Where to start; with `fixed` she cannot leave it: it is the apparatus of a part of her plan. */
   start?: { discipline: CatalogDiscipline; apparatus: CatalogApparatus };
   fixed?: boolean;
+  /** The title of the page, or of a dialog. */
+  as?: "h1" | "h2";
   /** What to do with an element she has opened. */
   action?: (element: PersonElementSummary) => ReactNode;
 }
 
 /** The library of elements, without a club: find one, read it and see how it moves. */
-export function CoachLibrary({ disciplines, animations, start, fixed = false, action }: CoachLibraryProps) {
+export function CoachLibrary({ disciplines, animations, start, fixed = false, as: Title = "h2", action }: CoachLibraryProps) {
   const id = useId();
   const [discipline, setDiscipline] = useState(start?.discipline ?? disciplines[0]!);
   const [apparatus, setApparatus] = useState<CatalogApparatus>(
     start?.apparatus ?? (SKILL_APPARATUS_BY_DISCIPLINE[discipline][0] as CatalogApparatus)
   );
+  const look = planLook([toSessionPlanApparatus(apparatus) ?? apparatus]);
   const [text, setText] = useState("");
   const [asked, setAsked] = useState("");
   const [found, setFound] = useState<PersonCatalogResult | null>(null);
@@ -74,18 +80,25 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, ac
 
   return (
     <div>
-      <div className="grid gap-3">
-        {fixed || disciplines.length < 2 ? null : (
-          <Segmented
-            label="Disciplina"
-            options={disciplines.map((value) => ({ value, label: DISCIPLINE[value] ?? value }))}
-            value={discipline}
-            onChange={change}
-            className="justify-self-start"
-          />
-        )}
+      <div
+        style={groupVars(look)}
+        className="club-edge relative isolate grid gap-4 overflow-clip rounded-[26px] bg-group p-5 text-club-paper [--club-focus:var(--club-paper)] lg:rounded-[30px] lg:p-8"
+      >
+        <Cloth look={look} />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <Title className="text-[clamp(30px,5vw,52px)] font-bold leading-none">{skillApparatusLabels[apparatus]}</Title>
+          {fixed || disciplines.length < 2 ? null : (
+            <Segmented
+              onGroup
+              label="Disciplina"
+              options={disciplines.map((value) => ({ value, label: DISCIPLINE[value] ?? value }))}
+              value={discipline}
+              onChange={change}
+            />
+          )}
+        </div>
         {fixed ? null : (
-          <div role="group" aria-label="Aparato" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+          <div role="group" aria-label="Aparato" className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
             {(SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[]).map((one) => (
               <button
                 key={one}
@@ -95,14 +108,14 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, ac
                   setApparatus(one);
                   setFound(null);
                 }}
-                className="min-h-11 shrink-0 rounded-[14px] bg-club-fill px-4 font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+                className="min-h-11 shrink-0 rounded-[14px] bg-black/20 px-4 font-semibold aria-pressed:bg-club-paper aria-pressed:text-club-paper-ink"
               >
                 {skillApparatusLabels[one]}
               </button>
             ))}
           </div>
         )}
-        <label className="flex items-center gap-2.5 rounded-2xl bg-club-fill px-4 text-club-soft focus-within:outline focus-within:outline-[3px] focus-within:outline-club-go">
+        <label className="relative flex items-center gap-2.5 rounded-2xl bg-club-paper px-4 text-club-paper-ink focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-club-paper">
           <ClubIcon name="buscar" />
           <span className="sr-only">Buscar un elemento</span>
           <input
@@ -112,7 +125,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, ac
             autoComplete="off"
             onChange={(event) => setText(event.target.value)}
             placeholder="Busca por su nombre"
-            className="min-h-[54px] min-w-0 flex-1 bg-transparent text-club-ink outline-none [--club-focus:transparent] placeholder:text-club-soft"
+            className="min-h-[54px] min-w-0 flex-1 bg-transparent text-club-paper-ink outline-none [--club-focus:transparent] placeholder:text-club-paper-ink/70"
           />
         </label>
       </div>
