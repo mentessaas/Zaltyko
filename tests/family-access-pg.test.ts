@@ -331,7 +331,7 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
 
     await expect(inspectFamilyInvitation({ userId: intruder, token })).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
     await expect(acceptFamilyInvitation({ userId: intruder, token })).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
-    expect(await inspectFamilyInvitation({ userId: userAna, token })).toEqual({ academyName: "CI familias A", grantViewAthletes: true });
+    expect(await inspectFamilyInvitation({ userId: userAna, token })).toEqual({ academyName: "CI familias A", grantViewAthletes: true, mailboxProofRequired: false });
     expect(await acceptFamilyInvitation({ userId: userAna, token })).toEqual({ academyName: "CI familias A", replayed: false });
     expect(await acceptFamilyInvitation({ userId: userAna, token })).toEqual({ academyName: "CI familias A", replayed: true });
 
@@ -347,6 +347,31 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
     const audit = await db.execute(sql`select action from zaltyko.audit_log where organization_id = ${a.organizationId}::uuid
       and action like 'family_access.%' order by created_at`);
     expect((audit.rows as Array<{ action: string }>).map((row) => row.action)).toEqual(["family_access.invitation_invite", "family_access.invitation_accept"]);
+  });
+
+  it("una cuenta con contraseña anterior a la invitación no ve a la gimnasta hasta demostrar otra vez el correo", async () => {
+    // Alguien se registró con su correo y una contraseña propia, y el buzón lo confirmó.
+    const email = `ci-fam-mia-${randomUUID()}@example.invalid`;
+    const mia = await family(a.organizationId, "Mia", "Madre Mia", email);
+    const userId = await authUser(email);
+    await db.execute(sql`update auth.users set encrypted_password = '$2a$10$synthetic-hash-of-somebody-else',
+      created_at = now() - interval '30 days' where id = ${userId}::uuid`);
+    const prove = (of: string, at: Date) => db.execute(sql`update auth.users
+      set raw_app_meta_data = ${JSON.stringify({ mailbox_proof: { email: of, at: at.toISOString() } })}::jsonb where id = ${userId}::uuid`);
+    const invited = await runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "invite", guardianId: mia.guardianId, grantViewAthletes: true } });
+    const token = tokenOf(invited.link);
+
+    expect(await inspectFamilyInvitation({ userId, token })).toMatchObject({ mailboxProofRequired: true });
+    await expect(acceptFamilyInvitation({ userId, token })).rejects.toMatchObject({ code: "MAILBOX_PROOF_REQUIRED", status: 403 });
+    await prove(email, new Date(Date.now() - 3_600_000));
+    await expect(acceptFamilyInvitation({ userId, token })).rejects.toMatchObject({ code: "MAILBOX_PROOF_REQUIRED" });
+    const untouched = await db.execute(sql`select g.auth_user_id, i.status from zaltyko.guardians g
+      join zaltyko.guardian_access_invitations i on i.guardian_id = g.id where g.id = ${mia.guardianId}::uuid`);
+    expect(untouched.rows).toEqual([{ auth_user_id: null, status: "pending" }]);
+
+    await prove(email, new Date());
+    expect(await inspectFamilyInvitation({ userId, token })).toMatchObject({ mailboxProofRequired: false });
+    expect(await acceptFamilyInvitation({ userId, token })).toMatchObject({ replayed: false });
   });
 
   it("el correo que falta se añade desde la sede de la gimnasta, con la misma comprobación que en Grupos", async () => {
