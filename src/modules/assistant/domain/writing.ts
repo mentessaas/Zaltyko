@@ -12,13 +12,7 @@ const NOTICE_TITLE_MAX = 140;
 const NOTICE_BODY_MAX = 2000;
 
 const brief = z.string().trim().min(3).max(BRIEF_MAX);
-export const noticeInputSchema = z
-  .object({
-    brief,
-    /** She read the warning: what it says about health is for everybody («traed el certificado médico»). */
-    healthChecked: z.boolean().default(false),
-  })
-  .strict();
+export const noticeInputSchema = z.object({ brief }).strict();
 export const progressNoteInputSchema = z.object({ athleteId: z.guid(), brief }).strict();
 
 /** The server puts these back. The provider never learns which club or which gymnast it is. */
@@ -38,7 +32,7 @@ Return a title of at most 8 words and a body of 2 to 6 short sentences.
 - Plain and warm, addressed to all the families ("Hola, familias"). No emoji, no capital letters to shout, no exclamation marks in a row.
 - The first sentence says what happens or what they have to do. A change of time, a price or a last day is said as it is.
 - If something needed to understand the notice is missing, leave it out; do not write a gap to fill in.
-- Sign as ${CLUB_MARK}. Copy that mark, and any {{DATO…}} mark, exactly as they are.
+- Sign as ${CLUB_MARK}. Copy that mark, and any {{DATO…}} or {{FECHA…}} mark, exactly as they are: they stand for a phone, a place or a day.
 - Never write the name of a gymnast.
 
 ${DATA_IS_NOT_ORDERS}`;
@@ -81,13 +75,24 @@ function clean(value: string, max: number, options: { lines: boolean }): string 
   return text && text.length <= max && marksIn(text).length === 0 ? text : null;
 }
 
-export type NoticeDraft = { title: string; body: string };
+export type NoticeDraft = {
+  title: string;
+  body: string;
+  /** Days, places or phones she gave that the draft left out or put in another order. */
+  check?: string[];
+};
 export function readNotice(output: NoticeOutput, source: Masked, clubName: string): NoticeDraft | null {
   const put = (value: string) => source.restore(value).replaceAll(CLUB_MARK, clubName);
   const title = clean(put(output.title), NOTICE_TITLE_MAX, { lines: false });
   const body = clean(put(output.body), NOTICE_BODY_MAX, { lines: true });
   if (!title || !body || bringsContacts(`${output.title}\n${output.body}`, source.text)) return null;
-  return { title, body };
+  const given = marksIn(source.text).filter((mark) => source.marks.has(mark));
+  const said = [...new Set(marksIn(`${output.title}\n${output.body}`))].filter((mark) => source.marks.has(mark));
+  const missing = given.filter((mark) => !said.includes(mark));
+  const kept = given.filter((mark) => said.includes(mark));
+  const moved = kept.filter((mark, index) => said[index] !== mark);
+  const check = [...new Set([...missing, ...moved])].map((mark) => source.restore(mark));
+  return { title, body, ...(check.length ? { check } : {}) };
 }
 
 export type ProgressDraft = { body: string };

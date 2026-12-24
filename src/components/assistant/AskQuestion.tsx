@@ -40,7 +40,7 @@ export function AskQuestion({ place, questions }: { place: Place; questions: Arr
         }}
       >
         <label className="grid gap-1.5 font-semibold">
-          O dilo con tus palabras
+          O dilo con tus palabras, sin nombres
           <input value={text} maxLength={300} onChange={(event) => setText(event.target.value)} className={fieldClass} />
         </label>
         <ClubButton type="submit" disabled={busy || text.trim().length < 3}>

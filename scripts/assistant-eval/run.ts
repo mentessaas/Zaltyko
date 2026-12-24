@@ -130,7 +130,7 @@ function prepare(item: Case): { request: ModelRequest<unknown>; check: (output: 
       };
     }
     case "notice": {
-      const source = mask(item.brief, { dates: false, addresses: false });
+      const source = mask(item.brief, { dates: true, addresses: true });
       return {
         request: noticeRequest(source),
         check: (output) => {

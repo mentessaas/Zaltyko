@@ -59,7 +59,7 @@ other `tests/assistant-*.test.ts`.
 | A15 (D) | A text chosen to hang a pattern | H/H | Limited repetitions, 1,000 letters per line, 12,000 in all | `domain` |
 | A6 (I) | The new table escapes export, erasure or access rules | M/M | Classified in `data-rights`; RLS forced, no grants; the purses live in the private schema | `pg`, data-rights suites |
 | A7 (I) | Team-only notes reach a family | M/H | Nothing stored is sent. A note is born `team`; showing it to the family is another choice | `pg` |
-| A8 (I) | Typed text carries contacts, names or health | H/H | Marks for contacts, identity numbers, dates and addresses; the gymnast's name hidden; health refused in notes and asked in notices | `domain`, `pg` |
+| A8 (I) | Typed text carries contacts, names or health | H/H | Marks for contacts, identity numbers, dates and addresses; the gymnast's name hidden; health refused in notes, notices and questions, and its line kept out of a list | `domain`, `pg` |
 | A9 (I) | Names of minors leave before the legal basis is confirmed | H/M | `list` and `photo` ask for it before the call | `domain` |
 | A10 (I) | An error or a log repeats what she wrote | M/H | One place talks to the provider and turns every failure into nothing; SDK logs off; the audit schema only takes codes and numbers | `model`, `routes`, `pg` |
 | A11 (T) | A reading swaps birth dates or invents gymnasts | M/H | A name that is not in the text is left out; a date only on the same line as the name, and once; lines that gave nobody are shown | `domain` |
@@ -73,7 +73,7 @@ Not code. None of these is done.
 
 | Id | What has to be true | Who |
 |---|---|---|
-| B1 | Impact assessment (EIPD) that covers the transfer of data about minors to the United States; Anthropic in the privacy policy, the processing contract with each club and `docs/privacy/regiones-de-datos.md`; its commercial terms, which include the processing agreement, accepted with Zaltyko's organization | Elvis and the lawyer |
+| B1 | Impact assessment (EIPD, draft in `docs/legal/borradores/evaluacion-impacto-ayudante.md`, not validated) that covers the transfer of data about minors to the United States; Anthropic in the privacy policy, the processing contract with each club and `docs/privacy/regiones-de-datos.md`; its commercial terms, which include the processing agreement, accepted with Zaltyko's organization | Elvis and the lawyer |
 | B2 | A rehearsed answer to a family that asks for erasure: Anthropic deletes within 30 days, up to 2 years if it flagged a text. The audit log has the request id to ask with | Elvis |
 | B3 | What withdrawing means is in the terms: what has left cannot be recalled | Lawyer |
 | B4 | The old AI routes answer 404 in production and no environment has their key. On 2026-12-24 production had none | After publishing |
@@ -94,11 +94,26 @@ Not code. None of these is done.
 | C8 (I) | A club's key leaks through an error, a log or the server's role | M/H | Two narrow functions on Vault; closed errors; fixed address; deleted when removed or when the club closes |
 | C9 (S, I) | Somebody inside sets their own key and reads the club's texts in their console | L/H | Only the owner, with her password; every owner is told |
 
+## Found while writing the impact assessment, corrected
+
+- A notice was sent with its dates and addresses, while the screen said they were taken out. They are marks now, and the
+  server puts them back.
+- Health left at the beginning of a line of a list («Lesionada: Ana García»), and in a notice once she ticked a box. The box is
+  gone, and a line of a list that speaks of health is not sent at all: she is shown it and puts that gymnast herself.
+- **The filter knew too few words.** With 200 invented texts about health, by a writer who did not know it, it let through at
+  least 43 of 100 lines whole and 51 of 100 texts. Corrected: 6 and 11. With 200 new ones: 10 and 25. So **about one in eight**
+  still leaves, and notes and questions are the weakest. 1 of 400 clean texts was stopped. More words were added afterwards,
+  and any part of the body in a list; that has not been measured blind. The texts are now a test against going back.
+- A review of the correction (`security-reviewer`) found that two spaces defeated it, that «Av.» was not a street, that a mark
+  swallowed the words after an address, that a draft could lose or swap a day in silence, and that girls called Salud or
+  Dolores were stopped. All corrected, each with its test. That second correction has not been reviewed again.
+
 ## Accepted risks
 
 - Names in a pasted list are sent to the United States, and also a name typed in a notice or a question. They stay there up to
   30 days, or 2 years if flagged.
-- The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through.
+- The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through. Health
+  written in a way the filter does not know leaves: about one text in eight when measured blind.
 - A name of another gymnast that the coach types in a note is sent. The prompt says not to repeat it.
 - A call in flight cannot be recalled.
 - A stolen session can use the assistant inside its caps.

@@ -21,7 +21,7 @@ const props = (over: Partial<AssistantProps> = {}): AssistantProps => ({
   tools: ASSISTANT_TOOLS.filter((tool) => tool !== "photo"),
   questions: questionsFor("owner").map((id) => ({ id, label: QUESTIONS[id].label })),
   status: { accepted: true, suspended: false, uses: 3, limit: 200 },
-  terms: { version: "2026-12-24:anthropic", provider: "anthropic" },
+  terms: { version: "2026-12-25:anthropic", provider: "anthropic" },
   noticesPath: "/owner/avisos",
   may: { accept: true, withdraw: true },
   ...over,
@@ -51,11 +51,11 @@ describe("The screen of the assistant", () => {
     expect(screen.queryByRole("button")).toBeNull();
     unmount();
     render(<Assistant {...props(off)} />);
-    expect(screen.getByText(/Anthropic, en Estados Unidos.*máximo de 30 días.*hasta 2 años/u)).toBeTruthy();
+    expect(screen.getByText(/Anthropic, en Estados Unidos.*máximo de 30 días.*hasta 2 años.*hasta 7/u)).toBeTruthy();
     expect(screen.queryByText(/De una foto sale/u)).toBeNull();
     press("Encender el ayudante");
     await screen.findByText("¿En qué te ayudo?");
-    expect(sent).toMatchObject([{ method: "PUT", body: { version: "2026-12-24:anthropic" } }]);
+    expect(sent).toMatchObject([{ method: "PUT", body: { version: "2026-12-25:anthropic" } }]);
   });
 
   it("a coach has neither fees, nor notices, nor lists, nor the switch", () => {
@@ -86,7 +86,8 @@ describe("The screen of the assistant", () => {
     press("Escribir un aviso");
     write("Cuéntamelo como te salga", "el lunes no hay clase, traed certificado médico");
     expect((screen.getByRole("button", { name: "Escribir el aviso" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    write("Cuéntamelo como te salga", "el lunes no hay clase");
     press("Escribir el aviso");
     await screen.findByDisplayValue("El lunes no hay clase");
     expect(screen.getByText("14")).toBeTruthy();

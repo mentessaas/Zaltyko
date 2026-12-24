@@ -25,6 +25,12 @@ source:
 - Retirados `src/app/api/ai`, `src/lib/ai` y la burbuja de chat del `/dashboard` antiguo (MiniMax). Producción no tenía su clave: la burbuja solo respondía frases fijas.
 - Decisiones en la ADR-0035 (también el diseño de las puertas 2 y 3, sin construir), riesgos en `docs/security/ai-assistant-threat-model.md`, uso en `docs/producto/ayudante.md`.
 
+## 2026-12-24 — El ayudante filtra mejor la salud, y borrador de su evaluación de impacto (apagado)
+
+- Los avisos ya no envían direcciones ni fechas completas, como decía la pantalla. Lo que habla de salud se rechaza; en una lista, esa línea entera no sale.
+- Medido a ciegas con textos inventados: antes se escapaba casi la mitad; ahora, uno de cada ocho (52 de 400). No los reconoce todos.
+- Borrador de la EIPD para el abogado en `docs/legal/borradores/evaluacion-impacto-ayudante.md`, **sin validar**. No encender con clubs reales hasta cerrar su apartado 9.
+
 ## 2026-12-24 — Quitar el acceso a alguien del equipo, y devolverlo
 
 - Hasta hoy nadie podía: una entrenadora que se iba seguía entrando. En Club, «Quitar acceso» junto a cada persona y «Devolver acceso» debajo del equipo. **Sin SQL.**

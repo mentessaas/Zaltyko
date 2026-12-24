@@ -259,8 +259,17 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     await expect(ask(sol.owner, sol, "question", { text: "viene Ana, la que tiene asma?" })).rejects.toMatchObject({ status: 422 });
     await expect(ask(sol.owner, sol, "notice", { brief: "traed el certificado médico" })).rejects.toMatchObject({ status: 422 });
     expect(provider.sent).toHaveLength(0);
-    await ask(sol.owner, sol, "notice", { brief: "traed el certificado médico", healthChecked: true });
-    expect(provider.sent).toHaveLength(1);
+    // Nobody can tick it away.
+    await expect(ask(sol.owner, sol, "notice", { brief: "traed el certificado médico", healthChecked: true })).rejects.toThrow();
+    expect(provider.sent).toHaveLength(0);
+  });
+
+  it("a notice leaves without addresses and full dates, and comes back with them", async () => {
+    provider.answer = async () => ({ title: "Exhibición", body: "Hola, familias. Es el {{FECHA1}} en la {{DATO2}}. {{CLUB}}" });
+    const { proposal } = await ask(sol.owner, sol, "notice", { brief: "exhibicion el 20/12/2026 en la calle Mayor 5" });
+    const sent = JSON.stringify(provider.sent);
+    expect(sent).not.toMatch(/20\/12\/2026|Mayor 5/u);
+    expect((proposal as { body: string }).body).toContain("el 20/12/2026 en la calle Mayor 5");
   });
 
   it("who does not see the whole club says which site; it is never chosen for her", async () => {
