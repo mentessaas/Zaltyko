@@ -56,8 +56,6 @@ function readKept(): { look: GymnastLook; leotard: LeotardLook } | null {
 }
 
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
-/** The drawing of the wall, as `.club-sunny > .club-cloth` paints it. */
-const pale = "[&_path]:fill-[color-mix(in_srgb,var(--group-light),#fff_38%)]";
 const chosen = "aria-pressed:shadow-[0_0_0_3px_var(--club-ink)] [--club-focus-offset:5px]";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -233,11 +231,12 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
 
   return (
     <div style={groupVars(leotard)}>
-      <section aria-labelledby="crea-title" className="club-sunny relative isolate overflow-clip">
-        {/* On a phone the wall goes on behind her, so its drawing begins there. */}
-        <div className={cn("hidden lg:contents", pale)}>
-          <Cloth look={leotard} />
-        </div>
+      {/* On a phone the wall goes on behind her, so its drawing begins there. */}
+      <section
+        aria-labelledby="crea-title"
+        className="club-sunny relative isolate overflow-clip max-lg:[&>.club-cloth]:hidden"
+      >
+        <Cloth look={leotard} />
         <div className={cn(webWidth, "relative pb-4 pt-24 sm:pt-28 lg:pb-7")}>
           <h1 id="crea-title" className="max-w-[18ch] text-balance text-[clamp(40px,6vw,76px)] font-bold !leading-[0.98]">
             {title}
@@ -248,10 +247,8 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
 
       <div className={cn(webWidth, "grid gap-7 pb-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-10 lg:pt-8")}>
         <div className={cn("top-0 z-10 -mx-4 sm:-mx-7 lg:sticky lg:top-6 lg:mx-0", !card && "sticky")}>
-          <div className="club-sunny relative isolate h-[min(52svh,460px)] overflow-clip rounded-b-[28px] lg:h-[min(80svh,720px)] lg:rounded-[28px]">
-            <div className={cn("absolute inset-0 [mask-image:linear-gradient(transparent,#000_34%)] lg:[mask-image:none]", pale)}>
-              <Cloth look={leotard} />
-            </div>
+          <div className="club-sunny relative isolate h-[min(52svh,460px)] overflow-clip rounded-b-[28px] max-lg:[&>.club-cloth]:[mask-image:linear-gradient(transparent,#000_34%)] lg:h-[min(80svh,720px)] lg:rounded-[28px]">
+            <Cloth look={leotard} />
             <div ref={place} className="absolute inset-x-0 bottom-[58px] top-2 cursor-grab active:cursor-grabbing" />
             {here ? null : (
               <p role="status" className="absolute inset-0 grid place-items-center px-8 text-center text-lg font-semibold">
