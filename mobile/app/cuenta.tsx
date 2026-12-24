@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { type ReactNode, useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Part, Words } from '@/components/club/controls';
@@ -9,8 +9,8 @@ import { webUrl } from '@/lib/api/client';
 import { queryClient } from '@/lib/api/queries';
 import { useSession, useWho } from '@/lib/auth/SessionProvider';
 import { authenticate, canLock, isLockEnabled, setLockEnabled } from '@/lib/biometrics';
-import { remindersOn, turnReminders } from '@/lib/reminders';
-import { useClub } from '@/lib/ui/theme';
+import { askToBeOnTime, openOnTimeSettings, remindersOn, turnReminders } from '@/lib/reminders';
+import { PAPER, useClub } from '@/lib/ui/theme';
 
 /** The account: which club, what the phone does, and leaving. */
 export default function AccountScreen() {
@@ -106,8 +106,22 @@ export default function AccountScreen() {
             onChange={(on) => {
               setReminders(on);
               void turnReminders(on).then((done) => {
-                // Reading the day again is what plans them.
-                if (done) return void queryClient.invalidateQueries({ queryKey: ['today'] });
+                if (done) {
+                  // Reading the day again is what plans them.
+                  void queryClient.invalidateQueries({ queryKey: ['today'] });
+                  if (!on || !askToBeOnTime) return;
+                  return Alert.alert(
+                    'Para que llegue a su hora',
+                    'Android pide un permiso más: «Alarmas y recordatorios». Busca Zaltyko en la lista y actívalo. Sin él, el aviso puede llegar hasta una hora tarde.',
+                    [
+                      { text: 'Ahora no', style: 'cancel' },
+                      {
+                        text: 'Abrir el permiso',
+                        onPress: () => void openOnTimeSettings().catch(() => Linking.openSettings()),
+                      },
+                    ]
+                  );
+                }
                 setReminders(false);
                 Alert.alert('El móvil no deja avisarte', 'Permite los avisos de Zaltyko en los ajustes del móvil.', [
                   { text: 'Ahora no', style: 'cancel' },
@@ -155,20 +169,35 @@ function Choice({
   onChange,
 }: {
   title: string;
-  detail: ReactNode;
+  detail: string;
   value: boolean;
   onChange: (on: boolean) => void;
 }) {
   const club = useClub();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 }}>
+    // The whole line answers, not only the switch.
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={title}
+      accessibilityHint={detail}
+      onPress={() => onChange(!value)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60 }}
+    >
       <View style={{ flex: 1 }}>
         <Words weight="semi" size={17}>
           {title}
         </Words>
         <Words tone="soft">{detail}</Words>
       </View>
-      <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ true: club.go }} />
-    </View>
+      <Switch
+        accessible={false}
+        importantForAccessibility="no"
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: club.go }}
+        thumbColor={Platform.OS === 'android' ? PAPER : undefined}
+      />
+    </Pressable>
   );
 }

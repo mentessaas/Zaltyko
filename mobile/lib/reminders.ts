@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { Linking, Platform } from 'react-native';
 
 import type { ClubClass } from '@/lib/club/contracts';
 
@@ -9,12 +10,27 @@ import type { ClubClass } from '@/lib/club/contracts';
  */
 const KEY = 'zaltyko:reminders';
 const AFTER_MS = 10 * 60_000;
+/** What Android calls it in the settings of the phone. */
+const CHANNEL = 'listas';
 
 export const remindersOn = async () => (await AsyncStorage.getItem(KEY).catch(() => null)) === '1';
+
+/**
+ * From Android 14 on, being on time is one more permission, in the settings of
+ * the phone. Without it the reminder can come up to an hour late: no use.
+ */
+export const askToBeOnTime = Platform.OS === 'android' && Number(Platform.Version) >= 34;
+export const openOnTimeSettings = () => Linking.sendIntent('android.settings.REQUEST_SCHEDULE_EXACT_ALARM');
 
 /** False when the phone does not let it. */
 export async function turnReminders(on: boolean): Promise<boolean> {
   if (on) {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL, {
+        name: 'Listas sin pasar',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    }
     const { granted } = await Notifications.requestPermissionsAsync();
     if (!granted) return false;
     await AsyncStorage.setItem(KEY, '1');
@@ -50,7 +66,7 @@ export async function planReminders(classes: readonly ClubClass[], now = new Dat
         body: 'Toca a quien no ha venido y guarda. Son tres toques.',
         data: { sessionId: item.id },
       },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL },
     });
   }
 }
