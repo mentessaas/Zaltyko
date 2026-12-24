@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club-ui/request";
 import type { TeamPerson } from "@/modules/owner-dashboard/application/club-home";
@@ -43,24 +43,32 @@ export function MemberAccess({ organizationId, person, readOnly, onClose, onSave
   const taking = person.accessChange === "take";
   const name = person.name || "esta persona";
   const [facts, setFacts] = useState<TeamMemberAccess | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const key = useRef(commandKey("club-access"));
   const url = `/api/v1/owner/staff/members/${person.key}/access`;
   const query = `?${new URLSearchParams({ organizationId })}`;
 
-  const read = useCallback(async () => {
+  useEffect(() => {
+    const controller = new AbortController();
+    clubRequest<TeamMemberAccess>(`${url}${query}`, { signal: controller.signal })
+      .then((seen) => {
+        setFacts(seen);
+        setBusy(false);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setFacts(null);
+        setError(errorText(cause));
+        setBusy(false);
+      });
+    return () => controller.abort();
+  }, [url, query, attempt]);
+  const readAgain = () => {
     setBusy(true);
-    try {
-      setFacts(await clubRequest<TeamMemberAccess>(`${url}${query}`));
-    } catch (cause) {
-      setFacts(null);
-      setError(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
-  }, [url, query]);
-  useEffect(() => void read(), [read]);
+    setAttempt((value) => value + 1);
+  };
 
   async function confirm() {
     if (busy || !facts) return;
@@ -86,13 +94,12 @@ export function MemberAccess({ organizationId, person, readOnly, onClose, onSave
       }
     } catch (cause) {
       setError(errorText(cause));
-      setBusy(false);
       onFailed();
-      // Refused: something has changed, so what she reads is read again. Otherwise it may be done, and the same key says so.
-      if (cause instanceof ClubRequestError && cause.answered) {
-        key.current = commandKey("club-access");
-        await read();
-      }
+      // No answer: it may be done, and the same key says so.
+      if (!(cause instanceof ClubRequestError && cause.answered)) return setBusy(false);
+      // Refused: something has changed, so it is read again before asking for anything else.
+      key.current = commandKey("club-access");
+      readAgain();
     }
   }
 
@@ -149,7 +156,7 @@ export function MemberAccess({ organizationId, person, readOnly, onClose, onSave
             tone="soft"
             onClick={() => {
               setError("");
-              void read();
+              readAgain();
             }}
           >
             Volver a intentarlo

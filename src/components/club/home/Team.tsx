@@ -143,7 +143,9 @@ export function Team({
               className="flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-club-line py-2.5 first:border-0"
             >
               <p className="min-w-0 flex-1">
-                <b className="block break-words text-[17px] font-semibold leading-snug">{person.name || "Sin nombre"}</b>
+                <b className="block break-words text-[17px] font-semibold leading-snug">
+                  {person.name || "Sin nombre"}
+                </b>
                 <span className="block text-[15px]">Ya no puede entrar</span>
               </p>
               {person.accessChange === "give" && !readOnly ? (

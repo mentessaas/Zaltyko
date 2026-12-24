@@ -75,10 +75,23 @@ async function readMember(
     where member.organization_id = ${organizationId}::uuid and member.id = ${memberId}::uuid
   `);
   const row = result.rows[0] as
-    | { id: string; role: TeamMemberRole; status: TeamMemberStatus; mode: string; changed: string; sites: string[]; profiles: string[]; name: string }
+    | {
+        id: string;
+        role: TeamMemberRole;
+        status: TeamMemberStatus;
+        mode: string;
+        changed: string;
+        sites: string[];
+        profiles: string[];
+        name: string;
+      }
     | undefined;
   if (row?.id === input.actor.memberId) {
-    throw new OperationalError("FORBIDDEN", "No puedes quitarte el acceso a ti. Pídeselo a otra persona de la dirección.", 403);
+    throw new OperationalError(
+      "FORBIDDEN",
+      "No puedes quitarte el acceso a ti. Pídeselo a otra persona de la dirección.",
+      403
+    );
   }
   const allowed =
     row &&
@@ -99,7 +112,9 @@ async function readMember(
     );
   }
   const { id, name, role, status, mode, changed, sites, profiles } = row;
-  const version = `v1_${createHash("sha256").update(JSON.stringify([organizationId, id, role, status, mode, sites, changed])).digest("hex")}`;
+  const version = `v1_${createHash("sha256")
+    .update(JSON.stringify([organizationId, id, role, status, mode, sites, changed]))
+    .digest("hex")}`;
   return { id, name, role, status, version, staffProfileIds: profiles };
 }
 
@@ -126,11 +141,15 @@ async function changeAccess(
   input: ChangeInput,
   operation: "member_suspend" | "member_restore",
   /** What only this one checks and does, before the state changes. */
-  apply: (tx: TransactionClient, member: Member) => Promise<{ sessions: number; uncovered: number; trace: Record<string, unknown> }>
+  apply: (
+    tx: TransactionClient,
+    member: Member
+  ) => Promise<{ sessions: number; uncovered: number; trace: Record<string, unknown> }>
 ): Promise<TeamMemberAccessResult> {
   const memberId = teamInvitationIdSchema.parse(input.memberId);
   const version = teamMemberVersionSchema.parse(input.version);
-  const [from, to] = operation === "member_suspend" ? (["active", "suspended"] as const) : (["suspended", "active"] as const);
+  const [from, to] =
+    operation === "member_suspend" ? (["active", "suspended"] as const) : (["suspended", "active"] as const);
   const command = ownerCommand(input, operation, { memberId, version });
   const auditKey = `team_member_${createHash("sha256").update(`${input.actor.userId}:${command.key}`).digest("hex")}`;
   const { organizationId } = input;
@@ -139,21 +158,40 @@ async function changeAccess(
     // Its entry in the audit is also the receipt: an answer that was lost is given again, and nothing is done twice.
     const prior = await tx.execute(sql`select after from zaltyko.audit_log
       where organization_id = ${organizationId}::uuid and idempotency_key = ${auditKey}`);
-    const receipt = prior.rows[0]?.after as (Omit<TeamMemberAccessResult, "id" | "replayed"> & { operation: string; requestHash: string }) | undefined;
+    const receipt = prior.rows[0]?.after as
+      (Omit<TeamMemberAccessResult, "id" | "replayed"> & { operation: string; requestHash: string }) | undefined;
     if (receipt) {
       assertIdempotencyPayload({ ...receipt }, { operation, requestHash: command.hash });
-      return { id: memberId, status: receipt.status, sessions: receipt.sessions, uncovered: receipt.uncovered, replayed: true };
+      return {
+        id: memberId,
+        status: receipt.status,
+        sessions: receipt.sessions,
+        uncovered: receipt.uncovered,
+        replayed: true,
+      };
     }
 
     const member = await readMember(tx, input, authority, true);
     if (member.status !== from && member.status !== to) {
-      throw new OperationalError("INVALID_STATE_TRANSITION", "Esa cuenta ya no existe. Si vuelve al equipo, invítala.", 409);
+      throw new OperationalError(
+        "INVALID_STATE_TRANSITION",
+        "Esa cuenta ya no existe. Si vuelve al equipo, invítala.",
+        409
+      );
     }
     if (member.version !== version) {
-      throw new OperationalError("VERSION_CONFLICT", "Su acceso ha cambiado mientras lo mirabas. Míralo otra vez antes de seguir.", 409);
+      throw new OperationalError(
+        "VERSION_CONFLICT",
+        "Su acceso ha cambiado mientras lo mirabas. Míralo otra vez antes de seguir.",
+        409
+      );
     }
     if (member.status === to) {
-      throw new OperationalError("INVALID_STATE_TRANSITION", to === "active" ? "Ya tiene acceso." : "Ya no tenía acceso.", 409);
+      throw new OperationalError(
+        "INVALID_STATE_TRANSITION",
+        to === "active" ? "Ya tiene acceso." : "Ya no tenía acceso.",
+        409
+      );
     }
     const { sessions, uncovered, trace } = await apply(tx, member);
     await tx.execute(sql`update zaltyko.organization_members set status = ${to}, updated_at = clock_timestamp()
@@ -182,7 +220,10 @@ export function takeMemberAccess(input: ChangeInput): Promise<TeamMemberAccessRe
       set expires_at = clock_timestamp(), updated_at = clock_timestamp()
       where organization_id = ${input.organizationId}::uuid and invited_by_member_id = ${id}::uuid
         and status = 'pending' and expires_at > clock_timestamp() returning id::text`);
-    const { classes, sessions, uncovered, sessionIds } = await leaveFutureClasses(tx, { organizationId: input.organizationId, staffProfileIds });
+    const { classes, sessions, uncovered, sessionIds } = await leaveFutureClasses(tx, {
+      organizationId: input.organizationId,
+      staffProfileIds,
+    });
     return {
       sessions,
       uncovered,

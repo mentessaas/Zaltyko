@@ -68,7 +68,10 @@ export async function getFutureClasses(client: DatabaseClient, input: Input): Pr
  * name. The caller holds the row of the academy (`lockCommand`), the first lock
  * of the order in transactions.ts, and records who did it.
  */
-export async function leaveFutureClasses(tx: TransactionClient, input: Input): Promise<FutureClasses & { sessionIds: string[] }> {
+export async function leaveFutureClasses(
+  tx: TransactionClient,
+  input: Input
+): Promise<FutureClasses & { sessionIds: string[] }> {
   const { organizationId, staffProfileIds } = input;
   if (!staffProfileIds.length || !(await isCoachAssignmentStorageAvailable(tx))) return { ...NONE, sessionIds: [] };
   const profiles = sqlUuidArray(staffProfileIds);
