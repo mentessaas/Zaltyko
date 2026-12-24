@@ -1,16 +1,6 @@
-// Lock biométrico para la app. Si el usuario lo ha habilitado, el
-// flag (default true), al volver del background tras >30s pide Face ID
-// o huella antes de mostrar contenido.
-//
-// Por qué >30s y no cada vez que se vuelve al foreground: cambiar de
-// app para mirar una notificación no debería forzar re-auth. Umbral
-// corto = fricción innecesaria; umbral largo = seguridad floja. 30s
-// es el sweet spot habitual para apps bancarias.
-//
-// Por qué NO bloqueamos también al iniciar la app: el login con
-// Supabase ya requiere email+password y persiste sesión en SecureStore.
-// Bloquear otra vez al cold start añade fricción sin valor — el
-// atacante ya necesitaría acceso al SecureStore.
+// The lock of the app: face, finger or the code of the phone, on by default.
+// It asks after half a minute away, also when the app was closed in between.
+// Less would be a nuisance (looking at a message), more would be careless.
 
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -21,11 +11,12 @@ const LAST_ACTIVE_KEY = 'last_active_at';
 export async function isLockEnabled(): Promise<boolean> {
   try {
     const v = await SecureStore.getItemAsync(ENABLED_KEY);
-    // Default ON: el usuario debe ir a Perfil para desactivarlo.
+    // On until she turns it off in her account.
     if (v === null) return true;
     return v === '1';
   } catch {
-    return false;
+    // Not being able to read it is no reason to leave the door open.
+    return true;
   }
 }
 
@@ -47,12 +38,10 @@ export async function secondsSinceLastActive(): Promise<number | null> {
   }
 }
 
-export async function canUseBiometrics(): Promise<boolean> {
+/** A face, a finger or at least a code: without any of them there is nothing to lock with. */
+export async function canLock(): Promise<boolean> {
   try {
-    const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    if (!hasHardware) return false;
-    const enrolled = await LocalAuthentication.isEnrolledAsync();
-    return enrolled;
+    return (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
   } catch {
     return false;
   }
@@ -63,7 +52,7 @@ export async function authenticate(reason: string): Promise<boolean> {
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage: reason,
       cancelLabel: 'Cancelar',
-      fallbackLabel: 'Usar contraseña',
+      fallbackLabel: 'Usar el código',
       disableDeviceFallback: false,
     });
     return result.success;
@@ -72,14 +61,10 @@ export async function authenticate(reason: string): Promise<boolean> {
   }
 }
 
-// Combinado: si el lock está habilitado y han pasado >N segundos
-// desde la última vez que estuvo activa, requiere auth.
+/** On, possible, and she has been away for longer than this. */
 export async function needsReauth(thresholdSec = 30): Promise<boolean> {
-  const enabled = await isLockEnabled();
-  if (!enabled) return false;
-  const ok = await canUseBiometrics();
-  if (!ok) return false;
+  if (!(await isLockEnabled()) || !(await canLock())) return false;
   const since = await secondsSinceLastActive();
-  if (since === null) return true;
-  return since > thresholdSec;
+  // Before now: somebody has put the clock of the phone back.
+  return since === null || since < 0 || since > thresholdSec;
 }

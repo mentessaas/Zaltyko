@@ -16,16 +16,17 @@ import { secureStoreAdapter } from './secure-store';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
-const apiBaseUrl =
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://zaltyko.com';
+const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://zaltyko.com';
 
 if (!supabaseUrl || !supabaseAnonKey) {
   // No throw para no romper el bundling; el cliente falla al primer uso
   // con un mensaje claro. Ver .env.example para configurar.
-  console.warn(
-    '[supabase] EXPO_PUBLIC_SUPABASE_URL o EXPO_PUBLIC_SUPABASE_ANON_KEY faltan. Auth no funcionará.'
-  );
+  console.warn('[supabase] EXPO_PUBLIC_SUPABASE_URL o EXPO_PUBLIC_SUPABASE_ANON_KEY faltan. Auth no funcionará.');
 }
+
+const SESSION_KEY = 'zaltyko-session';
+/** Signing out with no signal leaves the session on the phone by itself: this takes it away. */
+export const forgetSession = () => secureStoreAdapter.removeItem(SESSION_KEY);
 
 export const supabase: SupabaseClient = createClient(
   supabaseUrl || 'https://invalid.supabase.co',
@@ -33,6 +34,7 @@ export const supabase: SupabaseClient = createClient(
   {
     auth: {
       storage: secureStoreAdapter,
+      storageKey: SESSION_KEY,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,

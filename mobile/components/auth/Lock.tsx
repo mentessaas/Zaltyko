@@ -1,0 +1,129 @@
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
+
+import { Button, Words } from '@/components/club/controls';
+import { Icon, Mark } from '@/components/club/Icon';
+import { useSession } from '@/lib/auth/SessionProvider';
+import { authenticate, needsReauth, recordActiveNow } from '@/lib/biometrics';
+import { useClub } from '@/lib/ui/theme';
+
+/** Half a minute away and it asks for her face or her finger again: it has names of minors. */
+const AWAY_SECONDS = 30;
+
+/**
+ * `covered`: only the mark, while it is decided and in the list of open apps.
+ * `locked`: it asks for her face, her finger or the code of the phone.
+ */
+type Door = 'open' | 'covered' | 'locked';
+
+export function Lock({ children }: { children: ReactNode }) {
+  const { state, signOut } = useSession();
+  const inside = state.status === 'in';
+  const [door, setDoor] = useState<Door>('covered');
+  const asking = useRef(false);
+  const locked = useRef(false);
+
+  const unlock = useCallback(async () => {
+    if (asking.current) return;
+    asking.current = true;
+    if (await authenticate('Entra en Zaltyko')) {
+      locked.current = false;
+      await recordActiveNow().catch(() => undefined);
+      setDoor('open');
+    }
+    asking.current = false;
+  }, []);
+
+  useEffect(() => {
+    if (!inside) return;
+    const look = async () => {
+      if (asking.current) return;
+      if (!locked.current && !(await needsReauth(AWAY_SECONDS))) return setDoor('open');
+      locked.current = true;
+      setDoor('locked');
+      await unlock();
+    };
+    void look();
+    const changes = AppState.addEventListener('change', (next) => {
+      if (next === 'active') return void look();
+      // Asking for her face makes the app inactive for a moment: that is not leaving.
+      if (asking.current || locked.current) return;
+      setDoor('covered');
+      // Never while it is locked: closing the app and opening it again would be a way in.
+      if (next === 'background') void recordActiveNow().catch(() => undefined);
+    });
+    return () => {
+      changes.remove();
+      locked.current = false;
+      setDoor('covered');
+    };
+  }, [inside, unlock]);
+
+  const shut = inside && door !== 'open';
+  const cover = shut ? (
+    <Cover locked={door === 'locked'} onOpen={() => void unlock()} onLeave={() => void signOut()} />
+  ) : null;
+  return (
+    <View style={{ flex: 1 }}>
+      {/* What was being written stays there, out of sight and out of reach. */}
+      <View
+        style={{ flex: 1 }}
+        pointerEvents={shut ? 'none' : 'auto'}
+        accessibilityElementsHidden={shut}
+        importantForAccessibility={shut ? 'no-hide-descendants' : 'auto'}
+      >
+        {children}
+      </View>
+      {/* On iPhone a screen on top of another one (the account) is outside this view: only a window over all of them covers it. */}
+      {cover && Platform.OS === 'ios' ? <FullWindowOverlay>{cover}</FullWindowOverlay> : cover}
+    </View>
+  );
+}
+
+function Cover({ locked, onOpen, onLeave }: { locked: boolean; onOpen: () => void; onLeave: () => void }) {
+  const club = useClub();
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <View
+      accessibilityViewIsModal
+      style={{
+        position: 'absolute',
+        inset: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16,
+        padding: 28,
+        backgroundColor: club.bg,
+      }}
+    >
+      {locked ? (
+        <>
+          <Icon name="candado" size={54} color={club.go} />
+          <Words accessibilityRole="header" weight="display" size={28} style={{ textAlign: 'center' }}>
+            Zaltyko está cerrada
+          </Words>
+          <Words tone="soft" style={{ textAlign: 'center' }}>
+            Ábrela con tu cara, tu huella o el código del móvil.
+          </Words>
+          <View>
+            <Button title="Abrir" onPress={onOpen} />
+          </View>
+          <View>
+            <Button
+              tone="ghost"
+              title="Salir de la cuenta"
+              busy={leaving}
+              onPress={() => {
+                setLeaving(true);
+                onLeave();
+              }}
+            />
+          </View>
+        </>
+      ) : (
+        <Mark color={club.go} size={96} />
+      )}
+    </View>
+  );
+}

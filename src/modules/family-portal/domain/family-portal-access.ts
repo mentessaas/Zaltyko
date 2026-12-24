@@ -1,5 +1,9 @@
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
+import { localIsoDate } from "./local-date";
+
+export { localIsoDate };
+
 /**
  * Family portal authorization (P2 #16).
  *
@@ -94,20 +98,6 @@ export interface VisibleFamilyAthlete {
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** YYYY-MM-DD for `instant` in `timeZone` (falls back to UTC). */
-export function localIsoDate(instant: Date, timeZone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(instant);
-  } catch {
-    return instant.toISOString().slice(0, 10);
-  }
-}
 
 export function isOpenOn(
   period: { startsOn: string; endsOn: string | null },

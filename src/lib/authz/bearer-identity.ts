@@ -18,6 +18,14 @@ export const BEARER_API_ENV_FLAG = "ZALTYKO_BEARER_API_ENABLED";
  * screen that needs it.
  */
 const APP_ROUTES = [
+  // What the pages of the web read on the server: only reads
+  "app/club",
+  "app/family",
+  "app/family/fees",
+  "app/family/notices",
+  "app/session",
+  "app/today",
+  "app/week",
   // Today and taking attendance
   "owner/attendance/sessions",
   "owner/attendance/sync",
