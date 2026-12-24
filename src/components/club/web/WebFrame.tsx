@@ -48,7 +48,7 @@ export function WebFrame({
 
 /** A white piece on the cloth. It is `.club` again, so that everything in it has its usual colours. */
 export function Sheet({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("club club-sheet min-w-0 rounded-[26px] lg:rounded-[30px]", className)}>{children}</div>;
+  return <div className={cn("club min-w-0 rounded-[26px] lg:rounded-[30px]", className)}>{children}</div>;
 }
 
 export const webWidth = "mx-auto w-full max-w-[1240px] px-4 sm:px-7";

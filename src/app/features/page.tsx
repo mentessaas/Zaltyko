@@ -67,7 +67,7 @@ export default function FeaturesPage() {
         }
         lede="Gimnastas, clases, asistencia y cuotas en un solo sitio, con tu equipo dentro."
       >
-        {isNewUiEnabled() ? <StartButton origin="producto" onSunny /> : null}
+        {isNewUiEnabled() ? <StartButton origin="producto" /> : null}
       </PublicPageHeader>
       {isNewUiEnabled() ? <ClubFeaturesPage /> : <FeaturesSection />}
 

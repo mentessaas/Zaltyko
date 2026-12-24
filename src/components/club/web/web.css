@@ -232,13 +232,16 @@
   --dress-cut: color-mix(in srgb, var(--group), #0b0d20 48%);
 }
 
-/* The menu lies on the cloth too, until it comes back on its own white. */
-.dark .club-web:has(> .club-dressed) > header:not(.bg-club-paper) {
+/*
+ * The menu lies on the cloth too, until it comes back on its own white. Not on
+ * the stories: their first screen keeps the light cloth at night.
+ */
+.dark .club-web:has(> .club-dressed):not(:has(.club-story)) > header:not(.bg-club-paper) {
   color: #f3f3fb;
   --club-focus: #f3f3fb;
 }
 
-.dark .club-web:has(> .club-dressed) > header:not(.bg-club-paper) a[href^="/auth/register"] {
+.dark .club-web:has(> .club-dressed):not(:has(.club-story)) > header:not(.bg-club-paper) a[href^="/auth/register"] {
   background: #ffffff;
   color: #161a3a;
 }
@@ -275,8 +278,15 @@
   background: none;
 }
 
-.club-sheet {
-  position: relative;
+/* On a white piece, what is chosen and what is written on keep their grey. */
+.club-dressed :is(.web-device, .bg-club-bg) {
+  --club-fill: #f1f1f7;
+  --club-fill-2: #e4e4ef;
+}
+
+.dark .club-dressed :is(.web-device, .bg-club-bg) {
+  --club-fill: #1f2242;
+  --club-fill-2: #2c3059;
 }
 
 /* What was ruled with lines on white is a piece of its own on the cloth. */
@@ -311,12 +321,12 @@
   position: relative;
   background: var(--group);
   color: #ffffff;
-  --club-soft: #ffffffe0;
+  --club-soft: #ffffff;
   --club-focus: #ffffff;
 }
 
 .club-dressed .club-web-close a {
-  background: #ffffff26;
+  background: #0a062033;
   color: #ffffff;
 }
 

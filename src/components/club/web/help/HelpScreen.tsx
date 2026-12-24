@@ -35,6 +35,7 @@ export function HelpScreen({
         look={pageLook("help-title")}
         title="¿En qué te ayudamos?"
         lede="Guías de cuatro pasos. Y si no está lo tuyo, nos escribes."
+        straight
       />
       <section aria-labelledby="help-categories-title" className={`${webWidth} pb-14 lg:pb-20`}>
         <h2 id="help-categories-title" className="sr-only">

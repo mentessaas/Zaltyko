@@ -198,7 +198,7 @@ export function ClubFees(props: ClubFeesProps) {
       {!billed.length && !left.length && !readOnly && !filters.paid ? (
         <EmptyStage
           of="cobros"
-          title={`Las cuotas de ${nameOf}, de una vez`}
+          title="Prepáralas de una vez"
           className="mb-5"
           actions={
             <ClubButton asChild>

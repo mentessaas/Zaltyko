@@ -224,7 +224,7 @@ export function ClubSchedule(props: ClubScheduleProps) {
       {classes.length === 0 ? (
         <EmptyStage
           of="horario"
-          title={coach ? "Esta semana no entrenas" : "Una semana por llenar"}
+          title="Semana sin clases"
           actions={
             canCreate ? (
               <ClubButton onClick={() => setSlot(newOn(days.includes(today) ? today : from))}>Crear una clase</ClubButton>
@@ -233,10 +233,10 @@ export function ClubSchedule(props: ClubScheduleProps) {
         >
           <p>
             {coach
-              ? "Esta semana no tienes clases asignadas."
+              ? "Aquí verás las tuyas cuando te pongan en una."
               : canCreate
-                ? "Esta semana no hay clases. Crea la primera: di qué grupo, qué días y a qué hora."
-                : "Esta semana no hay clases."}
+                ? "Para crear una, di qué grupo, qué días y a qué hora."
+                : "Prueba con otra semana."}
           </p>
         </EmptyStage>
       ) : null}
