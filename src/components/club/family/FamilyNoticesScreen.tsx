@@ -36,7 +36,7 @@ export function FamilyNoticesScreen({ user, academies }: FamilyNoticesScreenProp
                 body: notice.body,
                 readAt: notice.readAt,
                 when: `${agoName(notice.createdAt, timezone, now)}, ${hourOf(notice.createdAt, timezone)}`,
-                question: asked(notice.question, timezone),
+                question: asked(notice.question),
               })),
             }))}
           />

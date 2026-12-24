@@ -15,7 +15,9 @@ Phase 1 of the plan Elvis approved on 24 December 2026. Off: it needs `ZALTYKO_F
    the e-mail again to those who can still answer.
 4. Whoever has no account in the portal is listed apart: "Sin acceso al portal: díselo tú".
 
-A level passed is told too, with the name of the gymnast only for who may see her.
+A level passed is told too, with the name of the gymnast only for who may see her. The levels of one day are one notice
+("Niveles superados: Base 3 y Base 4") and one e-mail, half an hour after the first: a coach who brings a gymnast up to
+date does not send five.
 
 ## Rules
 
@@ -23,8 +25,13 @@ A level passed is told too, with the name of the gymnast only for who may see he
 - **The answer belongs to the gymnast.** Two parents give one, and the last one counts. Who gave it is kept.
 - **Only adults who may see her** are asked and may answer; anything else answers 404. The names of the others are never
   shown to a family.
-- **At most one reminder a day**, and none in the first 20 hours.
+- **At most one reminder a day**, and none in the first 20 hours. It goes to whoever can answer today: not to who turned
+  those e-mails off, and also to who accepted the invitation after the notice was sent.
 - **Quiet hours**: an e-mail that can wait does not leave between 22:00 and 8:00 of the site. A cancelled class does.
+  Before it leaves in the morning it is checked again: if she answered, may no longer see the gymnast, or the question
+  has closed, it stays. From 22:00, today is no longer accepted as the last day.
+- The last day is read with the calendar of the site that asks, also when the club is in another time zone.
+- "Enviado a 12 personas" counts who has an account to read it, not who is on the list.
 - A notice to a whole site cannot name anybody: the form says so next to the text.
 - Paying is not part of it: "¿viene a la competición?" is a question, the fee of the competition is phase 4.
 

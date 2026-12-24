@@ -213,5 +213,5 @@ export function noticeTitle({ kind, title, names = [] }: { kind: string; title: 
 }
 
 /** A question with its last day in words. */
-export const asked = <Q extends { closesAt: string }>(question: Q | null | undefined, timeZone: string) =>
-  question ? { ...question, until: dayName(dayOf(question.closesAt, timeZone)) } : null;
+export const asked = <Q extends { closesAt: string; timezone: string }>(question: Q | null | undefined) =>
+  question ? { ...question, until: dayName(dayOf(question.closesAt, question.timezone)) } : null;

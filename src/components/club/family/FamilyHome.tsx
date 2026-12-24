@@ -198,7 +198,7 @@ export function FamilyHome({ home, now }: { home: Home; now: Date }) {
             <div key={notice.id} className="rounded-[22px] border-2 border-club-ink p-5">
               <h2 className="break-words text-xl font-bold">{notice.title}</h2>
               <p className="mt-1 whitespace-pre-line break-words">{notice.body}</p>
-              <FamilyQuestion noticeId={notice.id} title={notice.title} question={asked(notice.question, timezone)!} />
+              <FamilyQuestion noticeId={notice.id} title={notice.title} question={asked(notice.question)!} />
             </div>
           ))}
         </section>

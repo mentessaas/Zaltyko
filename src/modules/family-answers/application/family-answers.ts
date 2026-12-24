@@ -14,6 +14,7 @@ import {
   canRemind,
   QUESTION_MAX_DAYS,
   remindSchema,
+  TIME_TO_ANSWER_MS,
   type ClubQuestion,
   type FamilyAnswer,
   type FamilyQuestion,
@@ -32,6 +33,9 @@ export function questionClosesAt(lastDay: string, timezone: string, now = new Da
   const closesAt = zonedWallTimeToUtc(lastDay, "23:59", timezone);
   if (!closesAt || closesAt <= now) {
     throw new OperationalError("INVALID_DATE_RANGE", "El último día para contestar tiene que ser hoy o más adelante.", 422);
+  }
+  if (closesAt.getTime() - now.getTime() < TIME_TO_ANSWER_MS) {
+    throw new OperationalError("INVALID_DATE_RANGE", "Hoy ya no les da tiempo a contestar. Pon un último día a partir de mañana.", 422);
   }
   if (closesAt.getTime() - now.getTime() > (QUESTION_MAX_DAYS + 1) * 86_400_000) {
     throw new OperationalError("INVALID_DATE_RANGE", `Pon un último día dentro de los próximos ${QUESTION_MAX_DAYS} días.`, 422);
@@ -86,9 +90,11 @@ export async function readFamilyQuestions(
   if (input.noticeIds.length === 0) return new Map();
   const now = input.now ?? new Date();
   const found = await rows<{
-    notice_id: string; athlete_id: string; given_name: string; answer: FamilyAnswer | null; closes_at: string | Date | null;
-  }>(tx, sql`select a.notice_id::text, a.athlete_id::text, p.given_name, a.answer, q.closes_at
+    notice_id: string; athlete_id: string; given_name: string; answer: FamilyAnswer | null; closes_at: string | Date | null; timezone: string;
+  }>(tx, sql`select a.notice_id::text, a.athlete_id::text, p.given_name, a.answer, q.closes_at, l.timezone
     from zaltyko.family_notice_athletes a
+    join zaltyko.family_notices n on n.organization_id=a.organization_id and n.id=a.notice_id
+    join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
     join zaltyko.athletes ath on ath.organization_id=a.organization_id and ath.id=a.athlete_id
     join zaltyko.people p on p.organization_id=ath.organization_id and p.id=ath.person_id
     left join zaltyko.family_notice_questions q on q.organization_id=a.organization_id and q.notice_id=a.notice_id
@@ -98,7 +104,9 @@ export async function readFamilyQuestions(
   const byNotice = new Map<string, { question: FamilyQuestion | null; names: string[] }>();
   for (const row of found) {
     const entry = byNotice.get(row.notice_id) ?? {
-      question: row.closes_at ? { closesAt: iso(row.closes_at), open: new Date(row.closes_at) > now, kids: [] } : null,
+      question: row.closes_at
+        ? { closesAt: iso(row.closes_at), timezone: row.timezone, open: new Date(row.closes_at) > now, kids: [] }
+        : null,
       names: [],
     };
     entry.names.push(row.given_name);
@@ -117,22 +125,27 @@ export async function readClubQuestions(
   const now = input.now ?? new Date();
   const found = await rows<{
     notice_id: string; athlete_id: string; name: string; answer: FamilyAnswer | null; reachable: boolean;
-    closes_at: string | Date; reminded_at: string | Date | null; created_at: string | Date;
+    closes_at: string | Date; reminded_at: string | Date | null; created_at: string | Date; timezone: string;
   }>(tx, sql`select a.notice_id::text, a.athlete_id::text, btrim(p.given_name || ' ' || p.family_name) as name, a.answer,
-      q.closes_at, q.reminded_at, q.created_at,
+      q.closes_at, q.reminded_at, q.created_at, l.timezone,
       exists (select 1 from ${askedAbout(sql`a`)} join zaltyko.guardians g on g.organization_id=r.organization_id and g.id=r.guardian_id
         and g.is_active and g.auth_user_id is not null) as reachable
     from zaltyko.family_notice_questions q
+    join zaltyko.family_notices n on n.organization_id=q.organization_id and n.id=q.notice_id
+    join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
     join zaltyko.family_notice_athletes a on a.organization_id=q.organization_id and a.notice_id=q.notice_id
     join zaltyko.athletes ath on ath.organization_id=a.organization_id and ath.id=a.athlete_id
     join zaltyko.people p on p.organization_id=ath.organization_id and p.id=ath.person_id
     where q.organization_id=${input.organizationId}::uuid and q.notice_id in (${uuids(input.noticeIds)})
+      -- Whoever left the club without answering is not missing any more.
+      and (ath.is_active or a.answer is not null)
     order by p.given_name, p.family_name, a.athlete_id`);
   const byNotice = new Map<string, ClubQuestion>();
   for (const row of found) {
     const [closesAt, remindedAt, createdAt] = [new Date(row.closes_at), row.reminded_at ? new Date(row.reminded_at) : null, new Date(row.created_at)];
     const question = byNotice.get(row.notice_id) ?? {
       closesAt: closesAt.toISOString(),
+      timezone: row.timezone,
       open: closesAt > now,
       remindedAt: remindedAt?.toISOString() ?? null,
       canRemind: canRemind({ closesAt, remindedAt, createdAt, now }),
@@ -151,7 +164,28 @@ function askedAbout(athlete: SQL): SQL {
     join zaltyko.families f on f.organization_id=fg.organization_id and f.id=fg.family_id and f.is_active
     join zaltyko.family_members fm on fm.organization_id=f.organization_id and fm.family_id=f.id
       and fm.starts_on <= current_date and (fm.ends_on is null or fm.ends_on >= current_date)
-      and r.organization_id=${athlete}.organization_id and r.notice_id=${athlete}.notice_id and fm.athlete_id=${athlete}.athlete_id`;
+      and r.organization_id=${athlete}.organization_id and r.notice_id=${athlete}.notice_id and fm.athlete_id=${athlete}.athlete_id
+    join zaltyko.athletes who on who.organization_id=fm.organization_id and who.id=fm.athlete_id and who.is_active`;
+}
+
+/**
+ * For `c`, a recipient whose e-mail goes out now: it may have waited a whole
+ * night, and the notice may no longer be hers to read or have anything to ask.
+ */
+export function recheckRecipient(at: SQL): SQL {
+  const hers = (only: SQL) => sql`exists (select 1 from zaltyko.family_notice_athletes a
+    cross join lateral (select r.id from ${askedAbout(sql`a`)}) seen
+    where a.organization_id=c.organization_id and a.notice_id=c.notice_id and seen.id=c.id ${only})`;
+  return sql`case when exists (select 1 from zaltyko.family_notice_athletes a where a.organization_id=c.organization_id and a.notice_id=c.notice_id)
+      then ${hers(sql``)}
+      else exists (select 1 from zaltyko.family_guardians fg
+        join zaltyko.families f on f.organization_id=fg.organization_id and f.id=fg.family_id and f.is_active
+        where fg.organization_id=c.organization_id and fg.guardian_id=c.guardian_id and fg.is_active and fg.can_view_athletes)
+      end as may_read,
+    ${hers(sql`and a.answer is null`)} as unanswered,
+    coalesce((select p.email_manual_notices from zaltyko.guardian_notification_preferences p
+      where p.organization_id=c.organization_id and p.guardian_id=c.guardian_id), true) as wants,
+    coalesce(q.closes_at <= ${at}, false) as closed`;
 }
 
 /**
@@ -183,11 +217,14 @@ export async function remindQuestion(input: { actor: OperationalActor; command: 
       where organization_id=${command.organizationId}::uuid and notice_id=${command.noticeId}::uuid`);
     const people = await rows<{ id: string }>(tx, sql`update zaltyko.family_notice_recipients target
       set email_status='pending', email_attempts=0, email_attempted_at=null
-      where target.organization_id=${command.organizationId}::uuid and target.notice_id=${command.noticeId}::uuid
-        and target.email_status in ('pending', 'sent', 'failed')
-        and exists (select 1 from zaltyko.family_notice_athletes a
-          where a.organization_id=target.organization_id and a.notice_id=target.notice_id and a.answer is null
-            and exists (select 1 from ${askedAbout(sql`a`)} where r.id=target.id))
+      where target.organization_id=${command.organizationId}::uuid and target.id in (
+        select seen.id from zaltyko.family_notice_athletes a
+        cross join lateral (select r.id, r.guardian_id from ${askedAbout(sql`a`)}) seen
+        -- As it is today: she may have accepted her invitation, or said no to these e-mails, after the notice.
+        join zaltyko.guardians g on g.organization_id=a.organization_id and g.id=seen.guardian_id and g.is_active and g.auth_user_id is not null
+        left join zaltyko.guardian_notification_preferences p on p.organization_id=a.organization_id and p.guardian_id=seen.guardian_id
+        where a.organization_id=${command.organizationId}::uuid and a.notice_id=${command.noticeId}::uuid and a.answer is null
+          and coalesce(p.email_manual_notices, true))
       returning target.id::text`);
     await appendAuditEntry(tx, {
       organizationId: command.organizationId,

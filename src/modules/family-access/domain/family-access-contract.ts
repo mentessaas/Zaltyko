@@ -24,7 +24,7 @@ export const FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES = 10;
 /** Máximo de invitaciones de una invitación masiva. */
 export const FAMILY_BULK_INVITATION_LIMIT = 200;
 /** Máximo de familias destinatarias de un aviso. */
-export const FAMILY_NOTICE_RECIPIENT_LIMIT = 500;
+export const FAMILY_NOTICE_RECIPIENT_LIMIT = 2_000;
 
 export const familyUuidSchema = z.guid();
 export const familyTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/u);
