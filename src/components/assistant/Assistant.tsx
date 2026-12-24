@@ -32,7 +32,8 @@ export interface AssistantProps {
 /** Who gets the texts and what they do with them, in the words the owner accepts (assistantTerms). */
 const WHERE: Readonly<Record<ProviderId, string>> = {
   "bedrock-eu": "Los textos van a Amazon Web Services, en Estocolmo (Suecia), que usa el modelo Claude, de Anthropic. No los guarda ni los usa para entrenar.",
-  anthropic: "Los textos van a Anthropic, en Estados Unidos, que hace el modelo Claude. Los borra antes de 30 días y no los usa para entrenar.",
+  anthropic:
+    "Los textos van a Anthropic, en Estados Unidos, que hace el modelo Claude. No los usa para entrenar y los borra en un máximo de 30 días; si su sistema marca alguno como abuso, puede guardarlo hasta 2 años.",
 };
 
 const TASKS = [

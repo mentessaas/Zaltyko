@@ -98,8 +98,8 @@ Supabase, Stripe ni a los contratos de los proveedores. No se ha verificado:
 - [ ] Revisar en Vercel las variables opcionales activas y actualizar el
       Anexo III (apartados B y C).
 - [ ] Si PostHog está activo, configurar el host de la UE.
-- [ ] Ayudante de IA (ADR-0035): añadir Amazon Web Services (Estocolmo) y Anthropic a los
-      subencargados, y hacer la EIPD, antes de encenderlo con clubs reales.
+- [ ] Ayudante de IA (ADR-0035): añadir Anthropic (EE. UU.) a los subencargados, y hacer
+      la EIPD con la transferencia a EE. UU., antes de encenderlo con clubs reales.
 
 ### Cambios técnicos necesarios antes de publicar los textos
 

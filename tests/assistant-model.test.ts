@@ -28,7 +28,8 @@ beforeEach(() => {
   });
   for (const level of ["error", "warn", "log"] as const) vi.spyOn(console, level).mockImplementation(() => undefined);
   vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "");
-  vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "aws-key");
+  vi.stubEnv("ANTHROPIC_API_KEY", "a-key");
+  vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "");
   // What a server could have in its environment and must not decide anything here.
   vi.stubEnv("ANTHROPIC_BASE_URL", "https://evil.example");
   vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "another-session");
@@ -41,30 +42,33 @@ afterEach(() => {
 });
 
 describe("The one place that talks to the provider", () => {
-  it("goes to Stockholm, with its own key, without tools and with a fixed shape", async () => {
+  it("goes to Anthropic and stays in the United States, with its own key, without tools and with a fixed shape", async () => {
     const answer = await askModel(request);
     expect(answer).toEqual({
       output: { id: "today" },
-      spent: { provider: "bedrock-eu", model: "anthropic.claude-sonnet-5-5", inputTokens: 1000, outputTokens: 100, costMicros: 3300, requestId: "req_1" },
+      spent: { provider: "anthropic", model: "claude-sonnet-5-5", inputTokens: 1000, outputTokens: 100, costMicros: 3300, requestId: "req_1" },
     });
     const [{ url, headers, body }] = calls as [(typeof calls)[number]];
-    expect(url).toBe("https://bedrock-mantle.eu-north-1.api.aws/anthropic/v1/messages");
-    expect(headers.get("authorization")).toBe("Bearer aws-key");
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    expect(headers.get("authorization")).toBe("Bearer a-key");
     expect(JSON.stringify([...headers])).not.toContain("another-session");
+    expect(body.inference_geo).toBe("us");
     expect(body).not.toHaveProperty("tools");
     expect(body).not.toHaveProperty("metadata");
     expect(body.output_config).toMatchObject({ effort: "low", format: { type: "json_schema" } });
     // The shape is stored apart by the provider: it never has a word of hers.
     expect(JSON.stringify(body.output_config)).not.toContain(CANARY);
   });
-  it("goes to the other one only when it is named, with its key", async () => {
-    vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "anthropic");
+  it("goes to Stockholm only when it is named, with its key", async () => {
+    vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "bedrock-eu");
     expect(await askModel(request)).toBeNull();
     expect(calls).toHaveLength(0);
-    vi.stubEnv("ANTHROPIC_API_KEY", "a-key");
+    vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "aws-key");
     await askModel(request);
-    expect(calls[0]!.url).toBe("https://api.anthropic.com/v1/messages");
-    expect(calls[0]!.body.model).toBe("claude-sonnet-5-5");
+    expect(calls[0]!.url).toBe("https://bedrock-mantle.eu-north-1.api.aws/anthropic/v1/messages");
+    expect(calls[0]!.headers.get("authorization")).toBe("Bearer aws-key");
+    expect(calls[0]!.body.model).toBe("anthropic.claude-sonnet-5-5");
+    expect(calls[0]!.body).not.toHaveProperty("inference_geo");
   });
   it.each([
     ["a refusal", () => message({ stop_reason: "refusal", content: [] })],

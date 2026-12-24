@@ -14,18 +14,18 @@ export const ASSISTANT_PHOTO_FLAG = "ZALTYKO_ASSISTANT_PHOTO_ENABLED";
 /** Which door to Claude. Both addresses are in the code: an environment variable never decides where data goes. */
 export const ASSISTANT_PROVIDER_ENV = "ZALTYKO_ASSISTANT_PROVIDER";
 export const PROVIDERS = {
-  /** Amazon Bedrock in Stockholm, where our functions run. In retention mode "none" it stores no text (ADR-0035). */
-  "bedrock-eu": { baseURL: "https://bedrock-mantle.eu-north-1.api.aws/anthropic", keyEnv: "AWS_BEARER_TOKEN_BEDROCK", prefix: "anthropic." },
-  /** Anthropic's own API: no European region. Only with a documented exception, or with invented data. */
-  anthropic: { baseURL: "https://api.anthropic.com", keyEnv: "ANTHROPIC_API_KEY", prefix: "" },
+  /** Anthropic's own API, chosen by Elvis on 2026-12-24 (ADR-0035). Kept inside the United States: by default it could answer from anywhere. */
+  anthropic: { baseURL: "https://api.anthropic.com", keyEnv: "ANTHROPIC_API_KEY", prefix: "", geo: "us" },
+  /** The way out if the transfer to the United States cannot be: Amazon Bedrock in Stockholm. The address already says where. */
+  "bedrock-eu": { baseURL: "https://bedrock-mantle.eu-north-1.api.aws/anthropic", keyEnv: "AWS_BEARER_TOKEN_BEDROCK", prefix: "anthropic.", geo: null },
 } as const;
 export type ProviderId = keyof typeof PROVIDERS;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The European one unless somebody names the other. An unknown name is no provider. */
+/** Anthropic unless somebody names the other. An unknown name is no provider. */
 export function assistantProvider(env: Env = process.env): { id: ProviderId; apiKey: string } | null {
-  const id = env[ASSISTANT_PROVIDER_ENV] || "bedrock-eu";
+  const id = env[ASSISTANT_PROVIDER_ENV] || "anthropic";
   if (!Object.hasOwn(PROVIDERS, id)) return null;
   const apiKey = env[PROVIDERS[id as ProviderId].keyEnv];
   return apiKey ? { id: id as ProviderId, apiKey } : null;

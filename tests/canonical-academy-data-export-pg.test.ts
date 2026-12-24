@@ -1062,7 +1062,7 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
   `);
   await db.execute(sql`
     insert into zaltyko.assistant_settings (organization_id, accepted_at, accepted_by_member_id, accepted_version, uses, cost_micros)
-    values (${organizationId}::uuid, now(), ${memberId}::uuid, '2026-12-24:bedrock-eu', 3, 9900)
+    values (${organizationId}::uuid, now(), ${memberId}::uuid, '2026-12-24:anthropic', 3, 9900)
   `);
   await db.execute(sql`
     insert into zaltyko.guardian_notification_preferences (organization_id, guardian_id, email_manual_notices)

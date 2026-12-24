@@ -13,7 +13,7 @@ cost set apart for one call. It cannot read, write or send anything. The danger 
 
 | Before | Now |
 |---|---|
-| Anthropic's own API | Claude on Amazon Bedrock in Stockholm, retention mode `none`. The other one has to be named |
+| Anthropic's own API, in any country | The review advised Amazon Bedrock in Stockholm, which can keep nothing. **Elvis chose Anthropic on 2026-12-24.** Calls are pinned to the United States, and Bedrock stays as the way out |
 | `progress_note` sent objectives and shareable observations | It sends only what the coach types |
 | `notice` sent the club's name | A mark, put back by the server |
 | `question` always asked the model | Buttons answer without it; the model only reads a typed question |
@@ -73,11 +73,11 @@ Not code. None of these is done.
 
 | Id | What has to be true | Who |
 |---|---|---|
-| B1 | AWS account; retention mode `none` set and checked for Claude Sonnet 5.5 in `eu-north-1`; processing agreement; impact assessment (EIPD); provider in the privacy policy, the processing contract and `docs/privacy/regiones-de-datos.md` | Elvis and the lawyer |
-| B2 | A rehearsed answer to a family that asks for erasure, with the request id of the audit log | Elvis |
+| B1 | Impact assessment (EIPD) that covers the transfer of data about minors to the United States; Anthropic in the privacy policy, the processing contract with each club and `docs/privacy/regiones-de-datos.md`; its commercial terms, which include the processing agreement, accepted with Zaltyko's organization | Elvis and the lawyer |
+| B2 | A rehearsed answer to a family that asks for erasure: Anthropic deletes within 30 days, up to 2 years if it flagged a text. The audit log has the request id to ask with | Elvis |
 | B3 | What withdrawing means is in the terms: what has left cannot be recalled | Lawyer |
 | B4 | The old AI routes answer 404 in production and no environment has their key. On 2026-12-24 production had none | After publishing |
-| B5 | One key per environment, only for this model, with a spending alert at the provider; each of the four stops rehearsed once | Elvis |
+| B5 | One workspace of the Anthropic console per environment, each with its key and its spending limit, only for this; each of the four stops rehearsed once | Elvis |
 | B6 | For the photo: its own assessment. Faces, phones and dates can be in it and only a person can cover them | Elvis and the lawyer |
 
 ## Doors 2 and 3: what their design must include
@@ -96,7 +96,8 @@ Not code. None of these is done.
 
 ## Accepted risks
 
-- Names in a pasted list are sent, and also a name typed in a notice or a question.
+- Names in a pasted list are sent to the United States, and also a name typed in a notice or a question. They stay there up to
+  30 days, or 2 years if flagged.
 - The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through.
 - A name of another gymnast that the coach types in a note is sent. The prompt says not to repeat it.
 - A call in flight cannot be recalled.

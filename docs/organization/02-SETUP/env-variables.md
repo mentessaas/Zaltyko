@@ -35,8 +35,8 @@ BREVO_API_KEY=your-brevo-api-key
 ### AI (the included assistant, off by default; see `docs/producto/ayudante.md`)
 ```env
 ZALTYKO_ASSISTANT_ENABLED=false
-ZALTYKO_ASSISTANT_PROVIDER=bedrock-eu
-AWS_BEARER_TOKEN_BEDROCK=
+ZALTYKO_ASSISTANT_PROVIDER=anthropic
+ANTHROPIC_API_KEY=
 ```
 
 ### Vercel KV (Rate Limiting)

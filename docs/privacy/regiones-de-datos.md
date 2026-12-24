@@ -37,13 +37,17 @@ Un proyecto de PostHog vive en una sola región. Una clave de un proyecto de EE.
 > estaba MiniMax (`src/lib/ai`, `src/app/api/ai`), sin clave en producción. Ese código se ha retirado. Ahora existe el
 > ayudante incluido (ADR-0035), **apagado en todos los entornos**:
 >
-> - **Proveedor por defecto:** Amazon Bedrock en Estocolmo (`eu-north-1`), con el modelo Claude de Anthropic. Con el modo de
->   retención `none`, Amazon no guarda los textos ni los comparte con Anthropic, salvo contenido que sus sistemas marquen como
->   posible abuso sexual infantil ([documentación](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html),
->   leída el 24-12-2026). El modo se configura en la cuenta: **falta crearla y comprobarlo**.
-> - **Alternativa:** la API propia de Anthropic no tiene región en la UE: procesa en EE. UU. o en cualquier región y guarda en
->   EE. UU. ([documentación](https://platform.claude.com/docs/en/manage-claude/data-residency)). Solo con datos inventados o
->   con una excepción documentada.
+> - **Proveedor: Anthropic, en EE. UU.** Lo eligió Elvis el 24-12-2026 frente a Claude en Amazon Bedrock (Estocolmo). Es la
+>   **excepción documentada** a la regla de esta página, que pide un proveedor en la UE: la API propia de Anthropic no tiene
+>   región europea ([documentación](https://platform.claude.com/docs/en/manage-claude/data-residency)).
+> - **Dónde y cuánto:** cada petición se fija en EE. UU. (`inference_geo: "us"`). Borra los textos en un máximo de 30 días, o
+>   hasta 2 años si sus sistemas marcan alguno como abuso
+>   ([plazos](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)). No entrena con ellos.
+> - **Con qué base sale de la UE:** para un cliente en España contrata Anthropic Ireland, Limited; su
+>   [acuerdo de tratamiento](https://www.anthropic.com/legal/data-processing-addendum) va incluido en las
+>   [condiciones comerciales](https://www.anthropic.com/legal/commercial-terms) y aplica las cláusulas contractuales tipo de la
+>   UE (módulos dos y tres). Leído el 24-12-2026; **falta que lo valide el abogado**.
+> - **Salida prevista:** Bedrock en Estocolmo sigue en el código, con otra variable, por si el abogado o un club dicen que no.
 > - **Qué sale:** lo que se escribe en esa pantalla, sin teléfonos, correos, direcciones, documentos ni fechas completas. Los
 >   nombres de una lista pegada sí salen. Ningún dato guardado sale.
 > - **Antes de encenderlo con clubs reales:** la lista B1 a B6 de `docs/security/ai-assistant-threat-model.md`.

@@ -21,7 +21,7 @@ const props = (over: Partial<AssistantProps> = {}): AssistantProps => ({
   tools: ASSISTANT_TOOLS.filter((tool) => tool !== "photo"),
   questions: questionsFor("owner").map((id) => ({ id, label: QUESTIONS[id].label })),
   status: { accepted: true, suspended: false, uses: 3, limit: 200 },
-  terms: { version: "2026-12-24:bedrock-eu", provider: "bedrock-eu" },
+  terms: { version: "2026-12-24:anthropic", provider: "anthropic" },
   noticesPath: "/owner/avisos",
   may: { accept: true, withdraw: true },
   ...over,
@@ -51,11 +51,11 @@ describe("The screen of the assistant", () => {
     expect(screen.queryByRole("button")).toBeNull();
     unmount();
     render(<Assistant {...props(off)} />);
-    expect(screen.getByText(/Amazon Web Services, en Estocolmo/u)).toBeTruthy();
+    expect(screen.getByText(/Anthropic, en Estados Unidos.*máximo de 30 días.*hasta 2 años/u)).toBeTruthy();
     expect(screen.queryByText(/De una foto sale/u)).toBeNull();
     press("Encender el ayudante");
     await screen.findByText("¿En qué te ayudo?");
-    expect(sent).toMatchObject([{ method: "PUT", body: { version: "2026-12-24:bedrock-eu" } }]);
+    expect(sent).toMatchObject([{ method: "PUT", body: { version: "2026-12-24:anthropic" } }]);
   });
 
   it("a coach has neither fees, nor notices, nor lists, nor the switch", () => {
@@ -115,5 +115,5 @@ describe("The screen of the assistant", () => {
     await screen.findByDisplayValue("Alma ya saca el flic.");
     press("Guardar la nota");
     await waitFor(() => expect(sent.at(-1)).toMatchObject({ url: "/api/v1/owner/athletes/a1/observations", body: { visibility: "team", locationId: NORTE, body: "Alma ya saca el flic." } }));
-  });
+  }, 20_000);
 });

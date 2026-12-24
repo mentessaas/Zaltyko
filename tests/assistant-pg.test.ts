@@ -19,12 +19,12 @@ vi.mock("@/modules/assistant/application/model", async (original) => ({
     provider.sent.push(request);
     const output = await provider.answer(request);
     if (output === "silence") return null;
-    const free = { provider: "bedrock-eu", model: "anthropic.claude-sonnet-5-5", inputTokens: 0, outputTokens: 0, costMicros: 0, requestId: null };
+    const free = { provider: "anthropic", model: "claude-sonnet-5-5", inputTokens: 0, outputTokens: 0, costMicros: 0, requestId: null };
     if (output === "error") return { output: null, spent: free, refused: true };
     const parsed = request.schema.safeParse(output);
     return {
       output: parsed.success ? parsed.data : null,
-      spent: { provider: "bedrock-eu", model: "anthropic.claude-haiku-5-5", inputTokens: 900, outputTokens: 100, costMicros: 154, requestId: "req_test" },
+      spent: { provider: "anthropic", model: "claude-sonnet-5-5", inputTokens: 900, outputTokens: 100, costMicros: 154, requestId: "req_test" },
     };
   },
 }));
@@ -109,7 +109,7 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     vi.stubEnv("ZALTYKO_ASSISTANT_ENABLED", "true");
     vi.stubEnv("ZALTYKO_ASSISTANT_PHOTO_ENABLED", "true");
     vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "");
-    vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "never-used-by-tests");
+    vi.stubEnv("ANTHROPIC_API_KEY", "never-used-by-tests");
     if (!(await exists("zaltyko.athlete_observations"))) {
       await candidate("20261111120000_athlete_progress_candidate.sql");
       undo.push(() => db.execute(sql`drop table zaltyko.athlete_observations, zaltyko.athlete_objective_status_history, zaltyko.athlete_objectives`));
@@ -133,16 +133,16 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 409 });
     expect(await last(sol)).toMatchObject({ action: "assistant.refused", metadata: { reason: "not_accepted", tool: "notice" } });
     await expect(acceptAssistant(await scopeOf(sol.admin, sol), sol.admin.userId, assistantTerms())).rejects.toMatchObject({ status: 403 });
-    await expect(acceptAssistant(await scopeOf(sol.owner, sol), sol.owner.userId, "2020-01-01:bedrock-eu")).rejects.toMatchObject({ status: 409 });
+    await expect(acceptAssistant(await scopeOf(sol.owner, sol), sol.owner.userId, "2020-01-01:anthropic")).rejects.toMatchObject({ status: 409 });
     for (const where of [sol, luna]) await acceptAssistant(await scopeOf(where.owner, where), where.owner.userId, assistantTerms());
     expect(await getAssistantStatus(sol.organizationId)).toEqual({ accepted: true, suspended: false, uses: 0, limit: ASSISTANT_MONTHLY_USES });
     // Accepting an older text is not accepting this one.
-    await settings(sol, sql`accepted_version = '2026-01-01:bedrock-eu'`);
+    await settings(sol, sql`accepted_version = '2026-01-01:anthropic'`);
     await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 409 });
     await settings(sol, sql`accepted_version = ${assistantTerms()}`);
-    // Nor is accepting Stockholm accepting the United States.
-    vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "anthropic");
-    vi.stubEnv("ANTHROPIC_API_KEY", "never-used-by-tests");
+    // Nor is accepting one provider accepting the other.
+    vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "bedrock-eu");
+    vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "never-used-by-tests");
     await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 409 });
     vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "");
     expect(provider.sent).toHaveLength(0);
@@ -279,7 +279,7 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     expect(asked).toMatchObject({ action: "assistant.requested", actor: sol.owner.userId, metadata: { tool: "notice" } });
     expect(done).toMatchObject({
       action: "assistant.finished", request_id: "req_test",
-      metadata: { useId: asked!.metadata.useId, outcome: "proposed", provider: "bedrock-eu", inputTokens: 900, outputTokens: 100, costMicros: 154 },
+      metadata: { useId: asked!.metadata.useId, outcome: "proposed", provider: "anthropic", inputTokens: 900, outputTokens: 100, costMicros: 154 },
     });
     expect(JSON.stringify(await lines(sol))).not.toMatch(/CANARIO|Almudena|SECRETO|lesión/u);
   });

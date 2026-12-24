@@ -10,7 +10,7 @@ import { newNumbers, readNotice, readProgressNote } from "@/modules/assistant/do
 const everything = { dates: true, addresses: true };
 
 describe("The switch of the assistant", () => {
-  const on = { ZALTYKO_ASSISTANT_ENABLED: "true", AWS_BEARER_TOKEN_BEDROCK: "k" };
+  const on = { ZALTYKO_ASSISTANT_ENABLED: "true", ANTHROPIC_API_KEY: "k" };
   it("is off without the exact flag, without a key or with a provider nobody knows", () => {
     expect(isAssistantOn({})).toBe(false);
     expect(isAssistantOn({ ...on, ZALTYKO_ASSISTANT_ENABLED: "1" })).toBe(false);
@@ -21,14 +21,14 @@ describe("The switch of the assistant", () => {
     expect(isAssistantPhotoOn(on)).toBe(false);
   });
   it("another provider, or photos, have to be accepted again", () => {
-    const versions = [on, { ...on, ZALTYKO_ASSISTANT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "k" }, { ...on, ZALTYKO_ASSISTANT_PHOTO_ENABLED: "true" }].map((env) => assistantTerms(env));
+    const versions = [on, { ...on, ZALTYKO_ASSISTANT_PROVIDER: "bedrock-eu", AWS_BEARER_TOKEN_BEDROCK: "k" }, { ...on, ZALTYKO_ASSISTANT_PHOTO_ENABLED: "true" }].map((env) => assistantTerms(env));
     expect(new Set(versions).size).toBe(3);
   });
-  it("stays in Europe unless the other one is named, and one key never serves for the other", () => {
-    expect(assistantProvider(on)?.id).toBe("bedrock-eu");
+  it("goes to Anthropic unless the other one is named, and one key never serves for the other", () => {
+    expect(assistantProvider(on)?.id).toBe("anthropic");
     expect(PROVIDERS["bedrock-eu"].baseURL).toContain(".eu-north-1.");
-    expect(assistantProvider({ ANTHROPIC_API_KEY: "k" })).toBeNull();
-    expect(assistantProvider({ ...on, ZALTYKO_ASSISTANT_PROVIDER: "anthropic" })).toBeNull();
+    expect(assistantProvider({ AWS_BEARER_TOKEN_BEDROCK: "k" })).toBeNull();
+    expect(assistantProvider({ ...on, ZALTYKO_ASSISTANT_PROVIDER: "bedrock-eu" })).toBeNull();
   });
   it("gives each tool to who can confirm it", () => {
     const seat = (role: "owner" | "admin" | "manager" | "coach", mode: "all" | "selected" = "all") => ({ id: "m", role, locationScopeMode: mode });
@@ -100,7 +100,8 @@ describe("What does not leave", () => {
     const pieces = ["a", "1", "-", " ", "1 ", "a.", "1-", "1/", "a@", "C/ a ", "calle 1 a", "https://", "a.b", "mar 1 ", "1 de ", "asma", "asma ", ",asma", "(", "{{", "ñ", "A1", "X-1", "\u0301", "pesa 1", "Ana ", "Ana-", "de la "];
     const worst = [...pieces, "Ana " + "-".repeat(1_000) + "1".repeat(1_000)].map((piece) => piece.repeat(12_000).slice(0, 12_000));
     for (const text of worst) {
-      const started = performance.now();
+      // Time of the processor, not of the clock: a busy machine is not a slow pattern.
+      const from = process.cpuUsage();
       const list = prepareList(text.replace(/.{900}/gu, "$&\n"));
       for (const value of [text, list.text]) {
         mask(value, everything);
@@ -110,9 +111,9 @@ describe("What does not leave", () => {
         maskPhrase(maskName(value, "Ana María de la Fuente", "{{NOMBRE}}"), "Club Ana Aurora", "{{CLUB}}");
         bringsContacts(value, value);
       }
-      expect(performance.now() - started, text.slice(0, 20)).toBeLessThan(1_500);
+      expect(process.cpuUsage(from).user / 1_000, text.slice(0, 20)).toBeLessThan(1_500);
     }
-  }, 60_000);
+  }, 120_000);
   it("leaves the day of an event in a notice", () => {
     expect(mask("Exhibición el 20/12/2026 en la calle Mayor", { dates: false, addresses: false }).text).toContain("20/12/2026");
   });

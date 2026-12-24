@@ -16,7 +16,7 @@ import type { Spent } from "./storage";
  * named other gymnasts in a note. Dollars per million tokens = millionths per token.
  */
 export const ASSISTANT_MODEL = { id: "claude-sonnet-5-5", input: 2, output: 10 } as const;
-/** Bedrock's single-region endpoints cost 10 % more. Whole numbers, so 3,300 is not 3,300.0000000001. */
+/** Staying in one country or region costs 10 % more in both. Whole numbers, so 3,300 is not 3,300.0000000001. */
 const REGIONAL_PERCENT = 110;
 
 export type ModelAnswer<Output> = {
@@ -39,7 +39,7 @@ const TIMEOUT_MS = 45_000;
 export async function askModel<Output>(request: ModelRequest<Output>): Promise<ModelAnswer<Output> | null> {
   const provider = assistantProvider();
   if (!provider) return null;
-  const { baseURL, prefix } = PROVIDERS[provider.id];
+  const { baseURL, prefix, geo } = PROVIDERS[provider.id];
   const model = `${prefix}${ASSISTANT_MODEL.id}`;
   try {
     const client = new Anthropic({
@@ -54,6 +54,7 @@ export async function askModel<Output>(request: ModelRequest<Output>): Promise<M
     const message = await client.messages.create({
       model,
       max_tokens: request.maxTokens,
+      ...(geo ? { inference_geo: geo } : {}),
       system: request.system,
       output_config: { effort: "low", format: zodOutputFormat(request.schema) },
       messages: [

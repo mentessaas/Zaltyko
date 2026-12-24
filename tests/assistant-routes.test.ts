@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("ZALTYKO_ASSISTANT_ENABLED", "true");
   vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "");
-  vi.stubEnv("AWS_BEARER_TOKEN_BEDROCK", "k");
+  vi.stubEnv("ANTHROPIC_API_KEY", "k");
   mocks.user.mockResolvedValue({ id: USER });
   mocks.scope.mockResolvedValue(scope);
   mocks.limit.mockResolvedValue({ success: true });

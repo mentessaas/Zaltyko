@@ -59,14 +59,19 @@ the person's own Claude; (3) the academy's own API key.
 5. **What comes back is not believed.** A gymnast whose name is not in the text is left out. A birth date is kept only on the
    same line as the name, and once. A link, phone, e-mail or account that she did not write stops the draft. Numbers nobody
    gave are pointed out. It is shown as plain text in fields she can edit.
-6. **The provider is Claude on Amazon Bedrock, in Stockholm**, with the standard Anthropic SDK pointed at a fixed address, in
-   retention mode `none`. Anthropic's own API has no European region: inference is `us` or `global`, and storage only `us`.
-   It stays in the code as the other option, named by a variable, for invented data or a documented exception. An unknown
-   name turns the assistant off.
+6. **The provider is Anthropic, in the United States.** Elvis chose it on 2026-12-24, shown it against Claude on Amazon Bedrock
+   in Stockholm. Anthropic's own API has no European region, so this is an international transfer of data about minors, and it
+   is the documented exception that `docs/privacy/regiones-de-datos.md` asks for:
+   - every call is pinned to the United States (`inference_geo: "us"`, 10 % dearer): by default it could run in any country;
+   - texts are deleted within 30 days, or up to 2 years if its systems flag one as abuse, and are not used for training;
+   - for a customer in Spain the contract is with Anthropic Ireland, its commercial terms include the processing agreement,
+     and the transfer rests on the EU standard contractual clauses (modules two and three).
+   Bedrock stays in the code as the way out if the lawyer or a club says no: one variable, and every owner accepts again. An
+   unknown name turns the assistant off.
 7. **The model is Claude Sonnet 5.5**, effort low. On 32 invented cases: Sonnet 128 of 128 in four passes, Haiku 5.5 59 of 64 in two. Opus 5.5,
    once: 31 of 32, at 1.6 times the cost of Sonnet. Haiku named two other girls in a note about one. A full month (200 uses) costs
-   about 0.45 $ per club, plus 10 % in one region. Sonnet 5.6 is not on that Bedrock endpoint, and Opus 5.6 requires that
-   texts are kept for review.
+   about 0.45 $ per club, plus 10 % for staying in one country. Sonnet 5.6 costs the same and has not been measured. Opus 5.6
+   requires that texts are kept 30 days for review.
 8. **The photo waits.** It cannot be cleaned on the server: only its metadata can. The browser redraws it, she covers what is
    not a name or a group, and the server takes only a plain JPEG. It has its own flag and needs its own assessment.
 9. **Storage**: `zaltyko.assistant_settings` (one row per academy) and `zaltyko_domain_private.assistant_budget` (the purses,
@@ -106,11 +111,9 @@ Opens when door 1 works with real clubs **and** Anthropic has answered whether w
 ## Consequences
 
 - With the flag off nothing changes, except that the old chat bubble and its six routes are gone.
-- Turning it on for real clubs needs, outside the code: an AWS account with the retention mode `none` checked for this model,
-  its data processing agreement, the impact assessment, and the provider in the legal texts and the list of subprocessors
-  (threat model, B1 to B5).
-- The key of Bedrock is a long-lived token, which AWS recommends only to explore. Signing with a role needs one more package
-  (`@anthropic-ai/bedrock-sdk`): it is a decision for before the switch, not now.
+- Turning it on for real clubs needs, outside the code: the impact assessment with the transfer to the United States, and
+  Anthropic in the legal texts and the list of subprocessors (threat model, B1 to B5).
+- What a family asks to erase may still be at Anthropic for up to 30 days. The audit log keeps the request id of each call.
 - Today a notice and a list are copied by hand to the screen that sends or saves them, because those screens belong to
   another ongoing change. The button inside them is the next step.
 - The masks know shapes, not meanings. A phone written in words, a nickname or an unusual word for an illness can go through,
