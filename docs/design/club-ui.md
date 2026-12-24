@@ -65,7 +65,7 @@ A late gymnast is here; an excused one is not.
 `src/lib/club-ui/design.ts` holds colours, cuts and outlines. Tests keep these in step with it:
 
 - `src/components/club/club.css`, which paints them on the web (`bg-club-*`, `text-club-*`, `bg-group`).
-- `mobile/lib/club-design.ts`, an exact copy for the app: `cp src/lib/club-ui/design.ts mobile/lib/club-design.ts`.
+- `mobile/lib/club-design.ts`, an exact copy for the app: `npm run sync:club` in `mobile/`. The app is in `docs/producto/app-movil.md`.
 
 White text on every base colour and marked row, ink on every light colour and worn class, and `due` on an
 empty place pass WCAG AA in light and dark; the same tests check it with every leotard.
