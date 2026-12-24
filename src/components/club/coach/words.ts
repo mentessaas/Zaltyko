@@ -1,4 +1,5 @@
 import type { Leotard } from "@/lib/club-ui/design";
+import type { EntryKind } from "@/modules/coach-account/domain/coach-profile";
 import {
   blockKindLabels,
   planApparatusLabels,
@@ -54,3 +55,70 @@ export function planSize(blocks: number, minutes: number | null): string {
   const parts = blocks === 1 ? "1 parte" : `${blocks} partes`;
   return minutes ? `${parts}, ${minutes} minutos` : parts;
 }
+
+/** What each part of her profile is called and asks. Each one has its colour, as each group of a club. */
+export const ENTRY_WORDS: Record<
+  EntryKind,
+  {
+    title: string;
+    /** On her curriculum, which somebody else reads. */
+    onPaper: string;
+    empty: string;
+    add: string;
+    change: string;
+    what: string;
+    whatExample: string;
+    where: string;
+    whereExample: string;
+    look: Leotard;
+  }
+> = {
+  job: {
+    title: "Dónde has entrenado",
+    onPaper: "Experiencia",
+    empty: "Clubes, escuelas y colegios, también los que no usan Zaltyko.",
+    add: "Añadir un trabajo",
+    change: "Cambiar el trabajo",
+    what: "Qué hacías",
+    whatExample: "Por ejemplo, Entrenadora de base",
+    where: "En qué club o escuela",
+    whereExample: "Por ejemplo, Club Rítmica Alameda",
+    look: webLook("violeta", "wave"),
+  },
+  qualification: {
+    title: "Titulaciones",
+    onPaper: "Titulaciones",
+    empty: "La de técnico deportivo, la de tu federación, la de la universidad.",
+    add: "Añadir una titulación",
+    change: "Cambiar la titulación",
+    what: "Qué titulación tienes",
+    whatExample: "Por ejemplo, Técnico deportivo, nivel 1",
+    where: "Quién te la dio",
+    whereExample: "Por ejemplo, Federación Andaluza de Gimnasia",
+    look: webLook("esmeralda", "diag"),
+  },
+  course: {
+    title: "Cursos",
+    onPaper: "Cursos",
+    empty: "Lo que has ido aprendiendo después: jueceo, primeros auxilios, un aparato nuevo.",
+    add: "Añadir un curso",
+    change: "Cambiar el curso",
+    what: "De qué era el curso",
+    whatExample: "Por ejemplo, Iniciación al jueceo",
+    where: "Quién lo daba",
+    whereExample: "Por ejemplo, Real Federación Española de Gimnasia",
+    look: webLook("cielo", "band"),
+  },
+  event: {
+    title: "Competiciones y eventos",
+    onPaper: "Competiciones y eventos",
+    empty: "Donde has llevado a un equipo o has echado una mano organizando.",
+    add: "Añadir una competición o evento",
+    change: "Cambiar la competición o evento",
+    what: "Qué fue",
+    whatExample: "Por ejemplo, Campeonato de Andalucía de conjuntos",
+    where: "Dónde",
+    whereExample: "Por ejemplo, Córdoba",
+    look: webLook("mandarina", "side"),
+  },
+};

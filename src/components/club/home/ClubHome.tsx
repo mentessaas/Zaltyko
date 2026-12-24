@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
+import type { JobQuestion } from "@/modules/coach-account/domain/coach-profile";
 import type { ClubHome as Home, ClubPart } from "@/modules/owner-dashboard/application/club-home";
 
 import { ClubDialog } from "../ClubDialog";
@@ -13,6 +14,7 @@ import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { joinNames } from "../gymnasts/facts";
 import { AcademyForm } from "./AcademyForm";
+import { JobQuestions } from "./JobQuestions";
 import { NewGroup } from "./NewGroup";
 import { Team } from "./Team";
 import { Wardrobe } from "./Wardrobe";
@@ -26,6 +28,8 @@ export interface ClubHomeProps {
   inviting?: boolean;
   /** Writing to the families from their own screen. */
   canWrite?: boolean;
+  /** Coaches who ask whether their job here is true: only for who runs the club. */
+  questions?: JobQuestion[];
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -35,7 +39,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, canWrite = false }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, canWrite = false, questions = [] }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -81,6 +85,8 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, c
       <ClubNotice ref={status} onClose={() => setSaid("")}>
         {said}
       </ClubNotice>
+
+      <JobQuestions organizationId={organizationId} questions={questions} onSaved={saved} onFailed={refresh} />
 
       {missing.length ? (
         <div role="alert" className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -119,7 +119,8 @@ describe("what she writes", () => {
   it("asks for a name, a discipline and a country, and nothing about gymnasts", () => {
     const good = { displayName: "  Marta   Ruiz ", disciplines: ["gr", "gaf"], countryCode: "ES", zone: "", expectedRevision: null };
     expect(coachAccountSchema.parse(good)).toMatchObject({ displayName: "Marta Ruiz", disciplines: ["gaf", "gr"], zone: null });
-    for (const bad of [{ displayName: " " }, { disciplines: [] }, { disciplines: ["gaf", "gaf"] }, { countryCode: "XX" }, { athletes: [] }]) {
+    for (const bad of [{ displayName: " " }, { disciplines: [] }, { disciplines: ["gaf", "gaf"] }, { countryCode: "XX" }, { athletes: [] },
+      { zone: "Confirmada por el club" }, { displayName: "Marta, confirmada por su club" }]) {
       expect(coachAccountSchema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
     }
     expect(saveCoachPlanSchema.safeParse({ clientRequestId: crypto.randomUUID(), expectedRevision: null, title: "A", athleteId: "x" }).success).toBe(false);

@@ -30,7 +30,8 @@ export type UserNoticeKind =
   | "session_unassigned"
   | "absence_told"
   | "trial_requested"
-  | "team_joined";
+  | "team_joined"
+  | "job_asked";
 
 export type UserNoticeText = { title: string; body: string };
 
@@ -86,7 +87,13 @@ export const TEAM_JOINED_TEXT: UserNoticeText = {
   body: "Ya puede entrar en Zaltyko con su cuenta. En Equipo ves quién es y qué sedes tiene.",
 };
 
+/** Without her name: the page of the club says it, to who may answer. */
+export const JOB_ASKED_TEXT: UserNoticeText = {
+  title: "Te piden confirmar un trabajo",
+  body: "Alguien de tu equipo quiere poner tu club en su currículum. Dile si es verdad en Club.",
+};
+
 /** A path with the club it is about. */
-export function clubHref(path: "/owner/attendance" | "/owner/requests" | "/owner/staff", organizationId: string, locationId?: string): string {
+export function clubHref(path: "/owner/attendance" | "/owner/club" | "/owner/requests" | "/owner/staff", organizationId: string, locationId?: string): string {
   return `${path}?${new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) })}`;
 }
