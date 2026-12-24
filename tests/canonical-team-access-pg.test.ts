@@ -297,7 +297,7 @@ describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1")("canonical team acce
     const created = await invite(f, who); const waiting = await invite(f, unconfirmed);
     const before = await snapshot(f.organizationId);
     const inspection = await inspectCanonicalTeamInvitation({ userId: who.userId, token: created.token! });
-    expect(inspection).toEqual({ organization: { id: f.organizationId, name: "Club sintético de equipo" }, role: "coach", locations: created.invitation.requestedLocations, joinable: true });
+    expect(inspection).toEqual({ organization: { id: f.organizationId, name: "Club sintético de equipo" }, role: "coach", locations: created.invitation.requestedLocations, joinable: true, mailboxProofRequired: false });
     expect(JSON.stringify(inspection)).not.toContain(who.email); expect(JSON.stringify(inspection)).not.toContain(who.userId);
     for (const attempt of [{ userId: other.userId, token: created.token! }, { userId: unconfirmed.userId, token: waiting.token! }, { userId: who.userId, token: "a".repeat(43) }]) {
       await expect(inspectCanonicalTeamInvitation(attempt)).rejects.toMatchObject({ status: 404, message: expect.stringMatching(GENERIC_INVALID) });
