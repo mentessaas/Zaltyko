@@ -33,7 +33,7 @@ export interface AssistantProps {
 const WHERE: Readonly<Record<ProviderId, string>> = {
   "bedrock-eu": "Los textos van a Amazon Web Services, en Estocolmo (Suecia), que usa el modelo Claude, de Anthropic. No los guarda ni los usa para entrenar.",
   anthropic:
-    "Los textos van a Anthropic, en Estados Unidos, que hace el modelo Claude. No los usa para entrenar y los borra en un máximo de 30 días; si su sistema marca alguno como abuso, puede guardarlo hasta 2 años.",
+    "Los textos van a Anthropic, en Estados Unidos, que hace el modelo Claude. No los usa para entrenar y los borra en un máximo de 30 días. Si su sistema marca alguno como abuso, puede guardarlo hasta 2 años, y la puntuación que le ponga, hasta 7.",
 };
 
 const TASKS = [
@@ -92,9 +92,9 @@ export function Assistant(props: AssistantProps) {
                 Antes de salir quitamos los teléfonos, correos, direcciones, documentos y fechas de nacimiento que reconocemos. Alguno
                 puede escaparse: si no hace falta, no lo pegues.
               </li>
-              <li>Los nombres que escribas sí salen: sin leerlos no se puede ordenar una lista.</li>
+              <li>Los nombres que escribas sí salen: sin leerlos no se puede ordenar una lista. En una pregunta o un aviso no hacen falta.</li>
               {tools.includes("photo") ? <li>De una foto sale la foto entera, menos lo que tú tapes.</li> : null}
-              <li>De tus datos guardados no sale ninguno. No escribas sobre salud ni lesiones.</li>
+              <li>De tus datos guardados no sale ninguno. No escribas sobre salud ni lesiones: tenemos un filtro, pero no lo reconoce todo.</li>
             </ul>
             <p className="mt-5 text-club-soft">
               Al encenderlo, nos encargas ese trabajo en nombre del club, para todo tu equipo. Puedes apagarlo cuando quieras. Lo que ya

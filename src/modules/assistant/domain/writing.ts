@@ -12,13 +12,7 @@ const NOTICE_TITLE_MAX = 140;
 const NOTICE_BODY_MAX = 2000;
 
 const brief = z.string().trim().min(3).max(BRIEF_MAX);
-export const noticeInputSchema = z
-  .object({
-    brief,
-    /** She read the warning: what it says about health is for everybody («traed el certificado médico»). */
-    healthChecked: z.boolean().default(false),
-  })
-  .strict();
+export const noticeInputSchema = z.object({ brief }).strict();
 export const progressNoteInputSchema = z.object({ athleteId: z.guid(), brief }).strict();
 
 /** The server puts these back. The provider never learns which club or which gymnast it is. */
@@ -38,7 +32,7 @@ Return a title of at most 8 words and a body of 2 to 6 short sentences.
 - Plain and warm, addressed to all the families ("Hola, familias"). No emoji, no capital letters to shout, no exclamation marks in a row.
 - The first sentence says what happens or what they have to do. A change of time, a price or a last day is said as it is.
 - If something needed to understand the notice is missing, leave it out; do not write a gap to fill in.
-- Sign as ${CLUB_MARK}. Copy that mark, and any {{DATO…}} mark, exactly as they are.
+- Sign as ${CLUB_MARK}. Copy that mark, and any {{DATO…}} or {{FECHA…}} mark, exactly as they are: they stand for a phone, a place or a day.
 - Never write the name of a gymnast.
 
 ${DATA_IS_NOT_ORDERS}`;

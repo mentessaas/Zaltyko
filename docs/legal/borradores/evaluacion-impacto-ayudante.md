@@ -17,9 +17,9 @@ contesta a una pregunta. Para eso, el texto se envía a Anthropic, en Estados Un
   también sale cualquier nombre que alguien escriba.
 - **Lo que lo limita:** no sale ningún dato guardado; se quitan muchos contactos; hay un filtro de salud, con huecos; la IA no
   puede consultar, guardar ni enviar nada; el club lo acepta antes y lo puede apagar.
-- **Propuesta de conclusión: tal como está hoy, no debe encenderse con datos reales.** El riesgo de que salga un dato de
-  salud (R3) sigue siendo **alto**, y la pantalla promete quitar de los avisos datos que no se quitan (P11). Hay que
-  corregir eso y volver a medir. **[DECIDIR]**
+- **Propuesta de conclusión: no debe encenderse todavía con datos reales.** El riesgo de que salga un dato de salud (R3) ha
+  bajado mucho, pero sigue siendo **alto** en la escala de la AEPD: el filtro no reconoce todo. Faltan además los puntos del
+  apartado 9. **[DECIDIR]**
 
 **Las cinco preguntas para el abogado**
 
@@ -70,7 +70,7 @@ Zaltyko puede ser responsable propio de su registro de uso y de la seguridad. **
 | Función | Quién puede | Qué sale hacia Anthropic | Qué vuelve |
 |---|---|---|---|
 | Ordenar una lista | Dueña y administración con todas las sedes | El texto pegado: nombres, apellidos, grupos y lo que haya escrito alrededor. Contactos, documentos y fechas completas, cambiados por marcas | Una tabla para revisar y llevar al alta de siempre |
-| Escribir un aviso | Dueña, administración y responsable | Lo que escribe, con el nombre del club, teléfonos, correos y documentos ocultos. **Las fechas, las direcciones y los nombres salen tal cual** | Título y texto para corregir |
+| Escribir un aviso | Dueña, administración y responsable | Lo que escribe, con el nombre del club, teléfonos, correos, documentos, direcciones y fechas completas ocultos; Zaltyko los repone. **Los nombres de personas salen tal cual** | Título y texto para corregir |
 | Nota de una gimnasta | También entrenadoras | Lo que escribe, con el nombre de esa gimnasta oculto. **Si nombra a otra persona, ese nombre sale** | Un texto para corregir. Nace visible solo para el equipo |
 | Preguntar | También entrenadoras, con menos preguntas | Solo la frase escrita, **con los nombres que lleve**. Los botones no usan IA | Cuál de las preguntas permitidas es. Los datos los busca Zaltyko y no salen |
 
@@ -93,7 +93,7 @@ personal que usa el ayudante.
 | Zaltyko | Registro: quién, cuándo, qué función, resultado, consumo e identificador de la petición. Sin textos ni nombres de gimnastas | Sin plazo fijado, como el resto de la auditoría **[DECIDIR]** |
 | Anthropic | Textos enviados y respuestas | [Hasta 30 días](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) |
 | Anthropic | Textos que su sistema marque como contrarios a su política de uso | Hasta 2 años |
-| Anthropic | Puntuaciones de seguridad de esos textos marcados | **Hasta 7 años. Falta en la pantalla de aceptación y en los demás textos** (P4) |
+| Anthropic | Puntuaciones de seguridad de esos textos marcados | Hasta 7 años. La pantalla de aceptación lo dice |
 
 Anthropic no puede entrenar modelos con el contenido de sus clientes comerciales (condiciones comerciales, sección B).
 
@@ -106,7 +106,7 @@ ninguna gimnasta; la nota da forma a la valoración de su entrenadora, que la co
 |---|---|
 | ¿Sirve? | 32 de 32 casos inventados con el proveedor real el 24-12-2026 (`docs/producto/ayudante.md`). Es una muestra pequeña, y la hizo quien construyó el sistema |
 | ¿Es necesario? | Para el club es una comodidad: **siempre puede hacerlo a mano**, y muchas listas se leen sin IA. La pantalla lo dice |
-| ¿Se envía lo mínimo? | **No del todo.** En las listas salen nombres y apellidos. En los avisos salen fechas y direcciones. En las tres funciones de texto libre sale cualquier nombre escrito |
+| ¿Se envía lo mínimo? | **No del todo.** En las listas salen nombres y apellidos. En las tres funciones de texto libre sale cualquier nombre que se escriba, aunque la pantalla pida no hacerlo |
 | ¿Hay otra forma menos intrusiva? | Sí, y hay que justificar no usarla. Ver abajo |
 
 **Alternativas menos intrusivas**
@@ -123,9 +123,8 @@ es imprescindible; o interés legítimo (art. 6.1.f), que exige ponderar y pesa 
 parece poco adecuado para ordenar una lista; si se usara, en menores de 14 años corresponde a quien tenga la patria potestad
 o tutela ([art. 7 LOPDGDD](https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673)).
 
-**Salud.** No se busca, pero **puede salir** por dos caminos: en una lista, si la palabra empieza la línea («Lesionada: Ana
-García»), y en un aviso, si la persona confirma que habla de salud en general. Hay que decidir si esto exige una excepción del
-art. 9 o si basta con cerrar esos caminos. **[DECIDIR]** El acuerdo de Anthropic describe el tratamiento **sin categorías
+**Salud.** No se busca, pero **puede salir** si se escribe de una forma que el filtro no conoce (medición en el apartado 8). Hay
+que decidir si ese resto exige una excepción del art. 9. **[DECIDIR]** El acuerdo de Anthropic describe el tratamiento **sin categorías
 especiales**: enviarlas quedaría fuera de lo descrito.
 
 **Información.** Las familias tienen que saber que un proveedor de EE. UU. puede tratar el nombre de su hija (arts. 13 y 14).
@@ -165,9 +164,9 @@ cumplidas las medidas pendientes que se citan.
 | Id | Riesgo para las personas | Antes | Medidas construidas | Pendiente | Después |
 |---|---|---|---|---|---|
 | R1 | Un club ve nombres, asistencia o impagos de otro | Baja × significativo = **alto** | La IA no tiene acceso a la base de datos. El club llega en la dirección de la página y Zaltyko comprueba que la persona pertenece a él antes de enviar y antes de mostrar. Probado con dos academias | — | Improbable × significativo = **medio** |
-| R2 | Nombres de menores accesibles en EE. UU., por una brecha o una autoridad | Baja × significativo = **alto** | Sin datos guardados, sin los contactos que se reconocen y cifrado en tránsito. Plazo de 30 días, con las excepciones de 2 y 7 años. En los avisos no se quitan fechas ni direcciones | P1, P2, P5, P11 | Improbable × significativo = **medio** |
-| R3 | Sale un dato de salud de una menor | Alta × significativo = **muy alto** | Filtro de palabras: rechaza la nota y la pregunta, y lo quita de las listas **salvo al empezar la línea**. En los avisos deja seguir si la persona lo confirma. La pantalla pide no escribirlo | P6, P12 | Baja × significativo = **alto** |
-| R4 | Sale un teléfono, una dirección, una fecha de nacimiento o un documento | Alta × limitado = **alto** | Detección de muchas formas de escribirlos. **En los avisos no se buscan fechas ni direcciones.** La pantalla avisa de que algo puede escaparse | P6, P11 | Baja × limitado = **medio** |
+| R2 | Nombres de menores accesibles en EE. UU., por una brecha o una autoridad | Baja × significativo = **alto** | Sin datos guardados, sin los contactos, direcciones y fechas que se reconocen, y cifrado en tránsito. Plazo de 30 días, con las excepciones de 2 y 7 años | P1, P2, P5 | Improbable × significativo = **medio** |
+| R3 | Sale un dato de salud de una menor | Alta × significativo = **muy alto** | Filtro de palabras. El aviso, la nota y la pregunta que hablan de salud se rechazan, sin casilla para saltarlo. De una lista, la línea entera se queda en Zaltyko. La pantalla pide no escribirlo y avisa de que el filtro no lo reconoce todo | P6, P12 | Baja × significativo = **alto** |
+| R4 | Sale un teléfono, una dirección, una fecha de nacimiento o un documento | Alta × limitado = **alto** | Detección de muchas formas de escribirlos, en todas las funciones. La pantalla avisa de que algo puede escaparse | P6 | Baja × limitado = **medio** |
 | R5 | Se da por buena una nota injusta o un dato inventado | Alta × limitado = **alto** | Nadie guarda por la persona. Se avisa de los números que no dio, se descartan nombres que no estaban y no se propone una nota que hable de salud. Nace solo para el equipo | P6 | Baja × limitado = **medio** |
 | R6 | Una nota nombra a otra gimnasta | Baja × limitado = **medio** | Se eligió un modelo que no lo hizo en las pruebas y se le ordena no hacerlo. **No hay un filtro que lo impida** | P6 | Baja × limitado = **medio** |
 | R7 | Un texto con órdenes escondidas manipula la propuesta | Baja × limitado = **medio** | La IA no puede actuar. Se quitan caracteres invisibles y se rechazan enlaces y contactos nuevos | — | Improbable × limitado = **bajo** |
@@ -175,9 +174,21 @@ cumplidas las medidas pendientes que se citan.
 | R9 | No se puede retirar lo ya enviado | Alta × limitado = **alto** | Plazo de 30 días, salvo lo marcado como abuso; identificador en el registro, salvo si la llamada se corta; y botón de apagado | P1, P5 | Baja × limitado = **medio** |
 | R10 | Alguien del equipo mira o usa lo que no le toca | Baja × significativo = **alto** | Permisos por función: las entrenadoras no ven cuotas y las familias no entran. Límite de uso y registro de cada petición | — | Improbable × significativo = **medio** |
 
-**Por qué R3 no baja más.** Las medidas reducen la probabilidad, no el daño si ocurre. Un filtro de palabras no permite decir
-que sea «improbable». Pasaría a «medio» solo si se cierran los dos caminos (P12) y una medición con textos variados lo
-demuestra.
+**Cuánto se escapa (R3).** Medido el 24-12-2026 con 200 textos inventados que hablan de salud, escritos por una IA que no
+conocía el filtro (`scripts/assistant-eval/health.ts`):
+
+| | Listas (100) | Avisos, notas y preguntas (100) |
+|---|---|---|
+| Filtro publicado ese día | Al menos 43 salían enteras | 51 no se reconocían |
+| **Filtro corregido** | **6** | **11** |
+
+No frenó por error ninguno de los 200 textos sin salud de esa tanda. Con otra tanda, buscada para ser difícil, el filtro corregido
+a medias dejó pasar 21 de 80. Después se añadieron las palabras que faltaban, así que esos textos ya no sirven para medir. **Son
+textos inventados: con textos reales puede ser distinto.**
+
+**Por qué R3 no baja más.** Las medidas reducen la probabilidad, no el daño si ocurre, y un filtro de palabras no permite decir
+que sea «improbable». Pasaría a «medio» si el abogado valora el impacto como «limitado», porque el texto solo llega a un
+encargado que lo borra en 30 días y no se publica. **[DECIDIR]**
 
 El detalle técnico y sus pruebas están en `docs/security/ai-assistant-threat-model.md`. Hubo una revisión del diseño y otra
 del código, las dos con agentes de IA. **La última corrección del filtro, en la que se apoyan R3 y R4, no la ha revisado nadie
@@ -190,16 +201,16 @@ más, y no ha habido auditoría externa.**
 | P1 | Aceptar las condiciones comerciales con la organización de Zaltyko, guardar copia del acuerdo y hacer el análisis de la transferencia | Elvis y abogado | [ ] |
 | P2 | Incluir a Anthropic en la política de privacidad y en el contrato con los clubs, y avisar a los clubs existentes con el plazo pactado | Abogado | [ ] |
 | P3 | Dar al club un texto listo para informar a las familias | Zaltyko y abogado | [ ] |
-| P4 | Añadir los 7 años de las puntuaciones a la pantalla, al contrato y a `docs/privacy/regiones-de-datos.md`. Obliga a aceptar de nuevo | Zaltyko | [ ] |
+| P4 | Añadir los 7 años de las puntuaciones a la pantalla, al contrato y a `docs/privacy/regiones-de-datos.md` | Zaltyko | [x] |
 | P5 | Escribir y ensayar qué se hace si una familia pide borrar, si hay una brecha y si hay que apagarlo | Elvis | [ ] |
 | P6 | Una hoja sencilla para el equipo: no escribir salud, no nombrar a otras gimnastas y leer antes de guardar | Zaltyko | [ ] |
 | P7 | Escribir por qué se elige Anthropic en EE. UU. y no la opción en la UE | Elvis | [ ] |
 | P8 | Entregar esta evaluación al club y guardar constancia | Zaltyko | [ ] |
 | P9 | Leer las reglas de Anthropic para productos que sirven a menores y confirmar si aplican. Las gimnastas no usan el ayudante | Abogado | [ ] |
 | P10 | Fijar cuánto se conserva el registro de uso | Abogado | [ ] |
-| P11 | Quitar de los avisos las direcciones y las fechas de nacimiento, o corregir la pantalla, el contrato y `docs/privacy/regiones-de-datos.md`, que hoy dicen que se quitan | Zaltyko | [ ] |
-| P12 | Cerrar los dos caminos de la salud y medir el filtro con textos nuevos | Zaltyko | [ ] |
-| P13 | Avisar de que no se escriban nombres en preguntas y notas, y decidir si la declaración de haber informado se pide en todas las funciones | Zaltyko y abogado | [ ] |
+| P11 | Quitar también de los avisos las direcciones y las fechas completas, como dice la pantalla | Zaltyko | [x] |
+| P12 | Cerrar los dos caminos de la salud que se encontraron (hecho) y repetir la medición con textos de un club de verdad, sin enviarlos a ninguna IA | Zaltyko, con un club | [ ] |
+| P13 | Decidir si la declaración de haber informado a las familias se pide en todas las funciones. La pantalla ya pide no poner nombres en avisos y preguntas | Abogado | [ ] |
 | P14 | Un espacio y una clave de Anthropic solo para producción, con límite de gasto, y ensayar una vez cada forma de apagarlo | Elvis | [ ] |
 | P15 | Confirmar que ningún entorno conserva una clave de la IA antigua. Sus rutas ya responden 404 en producción (24-12-2026) | Zaltyko | [ ] |
 
@@ -212,10 +223,10 @@ ejemplo de transparencia o de formación del personal. **[DECIDIR]**
 ## 10. Conclusión propuesta
 
 1. **No encender con datos reales** mientras quede sin hacer algún punto del apartado 9.
-2. **R3 sigue en «alto»** aunque se cumpla lo demás, mientras P12 no demuestre otra cosa. Con un riesgo alto que no se puede
+2. **R3 sigue en «alto»** con esta propuesta, aunque se cumpla lo demás. Con un riesgo alto que no se puede
    reducir, el art. 36 pide **consultar antes a la AEPD**. **[DECIDIR]**
-3. Hay dos formas de evitarlo: reducir R3 a «medio» con P12, o retirar las funciones por las que puede salir la salud. Cambiar
-   a un proveedor en la UE rebaja R2, no R3. Los demás riesgos quedarían en «medio» o «bajo». **[DECIDIR]**
+3. Hay dos formas de evitarlo: justificar R3 en «medio» (apartado 8), o retirar las funciones por las que puede salir la salud. Un
+   proveedor en la UE que no conserve textos rebaja sobre todo R2, y también ayuda en R3. Los demás riesgos quedarían en «medio» o «bajo». **[DECIDIR]**
 4. **La foto queda fuera.** Necesita su propia evaluación: puede llevar caras, teléfonos y fechas que nadie ha tapado.
 
 **Consulta a las personas afectadas (art. 35.9).** No se ha hecho. Propuesta: preguntar a dos o tres clubs y a algunas

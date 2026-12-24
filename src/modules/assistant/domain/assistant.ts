@@ -38,7 +38,7 @@ export const isAssistantPhotoOn = (env: Env = process.env): boolean =>
   isAssistantOn(env) && env[ASSISTANT_PHOTO_FLAG] === "true";
 
 /** The words of the screen the owner accepts. Another text is another acceptance: change both at once. */
-const TERMS_DATE = "2026-12-24";
+const TERMS_DATE = "2026-12-25";
 /** With who gets the texts, and whether photos go too: any of them changing has to be accepted again. */
 export function assistantTerms(env: Env = process.env): string {
   return `${TERMS_DATE}:${assistantProvider(env)?.id ?? "none"}${isAssistantPhotoOn(env) ? "+photo" : ""}`;

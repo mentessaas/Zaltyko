@@ -89,40 +89,56 @@ const hideAddresses = (text: string, put: (value: string) => string) =>
 
 /**
  * Special category data (GDPR art. 9) and what is never said about a gymnast's
- * body. Surnames such as Delgado or Dolores, and «reparte el peso en las
- * manos», are not health.
+ * body. Read without accents or capitals, so the words here have none. Surnames
+ * such as Delgado or Dolores, «reparte el peso en las manos» and «la línea se
+ * rompe» are not health. It knows words, not meanings, and misses some:
+ * scripts/assistant-eval/health.ts measures how many.
  */
+const BODY =
+  "(?:brazo|pierna|muneca|tobillo|dedo|pie|hueso|codo|clavicula|costilla|rodilla|mano|hombro|cadera|espalda|cuello|ingle|cabeza|barbilla|labio|nariz|oido|ojo|muela|diente|menisco|ligamentos?|isquio|gemelo|cuadriceps|abductor|aductor|lumbar|talon|empeine|estomago|tripa|barriga|garganta|pecho)s?";
 const HEALTH_WORDS = [
-  "al[eé]rgi\\p{L}{1,4}|intoleran(?:cia|te)s?|cel[ií]ac[oa]s?|asma|asm[aá]tic[oa]s?|diab[eé]t\\p{L}{1,4}|epil[eé]p\\p{L}{1,4}|convulsi\\p{L}{1,5}",
-  "lesi[oó]n\\p{L}{0,5}|esguinces?|fractur\\p{L}{1,5}|escayol\\p{L}{1,4}|vendaj\\p{L}{1,2}|vendad[oa]|muletas?|tendinitis|lumbalgia|escoliosis|contractura|torcedura",
-  "(?:brazo|pierna|muñeca|tobillo|dedo|pie|hueso|codo|clav[ií]cula|costilla|rodilla|mano)s? (?:rot|part|fastidiad|tocad|inflamad)[ií]?d?[oa]s?",
-  "(?:se|le|la|lo) (?:han? )?(?:rot|romp|torc|part)\\p{L}{1,4} (?:el|la|un|una) (?:brazo|pierna|muñeca|tobillo|dedo|pie|codo|clav[ií]cula|costilla|rodilla|mano)",
-  "cirug[ií]a|operad[oa]s?|(?:la|lo|le) (?:han )?oper\\p{L}{2,5}|medicaci[oó]n|medicamentos?|m[eé]dic[oa]s?|hospital\\p{L}{0,8}|urgencias|antibi[oó]tic\\p{L}{1,2}",
-  "enferm\\p{L}{1,6}|fiebre|gripe|covid|v[oó]mit\\p{L}{1,4}|maread[oa]|mareos?|diagn[oó]stic\\p{L}{1,4}|tdah|hiperactiv\\p{L}{1,5}|autis(?:mo|ta)|asperger|s[ií]ndrome|discapacidad",
-  "ansiedad|depresi\\p{L}{1,3}|anor[eé]xi\\p{L}{1,3}|bul[ií]mi\\p{L}{1,3}|embaraz\\p{L}{1,3}|psic[oó]log\\p{L}{1,3}|psiquiatr\\p{L}{1,2}|terapia|fisio(?:terap\\p{L}{1,4})?",
-  "dolor|dolorid[oa]|le duelen?|menstruaci[oó]n|la regla|sobrepeso|(?:baj|sub|perd|pierd|gan|control)\\p{L}{1,4} (?:de |el |su )?peso|pesa \\d{1,3}|\\d{1,3} ?(?:kilos?|kg)",
-  "adelgaz\\p{L}{1,4}|engord\\p{L}{1,4}|gordit[oa]|(?:est[aá]|muy|más|algo|poco) (?:gord|flac|delgad)[oa]|dieta",
+  // Allergies and food
+  "al·?l?ergi\\p{L}{1,4}|anafila\\p{L}{1,6}|adrenalina|epipen|autoinyector\\p{L}{0,2}|intoleran(?:cia|te)s?|celiac[oa]s?|celiaquia|(?:sin|no|tomar?|con) (?:la )?(?:gluten|lactosa|cacahuates?|cacahuetes?|frutos secos|nuez|nueces|huevo|mariscos?)|gluten|lactosa|urticaria|ronchas|histamin\\p{L}{1,6}",
+  // Long illnesses
+  "asma|asmatic[oa]s?|inhalador\\p{L}{0,2}|ventolin|salbutamol|bombita|nebuliz\\p{L}{1,6}|bronqui\\p{L}{1,8}|diabet\\p{L}{1,4}|insulin\\p{L}{1,4}|mide (?:el )?azucar|glucosa|glucemia|azucar (?:alta|baja)|(?:sube|baja|bajon|subidon) (?:el |de |la )?azucar|epilep\\p{L}{1,4}|convulsi\\p{L}{1,5}|ausencias epil\\p{L}{1,6}",
+  "tiroid\\p{L}{1,4}|hipotiroid\\p{L}{1,5}|hipertiroid\\p{L}{1,5}|anemi[ac]\\p{L}{0,2}|(?:toma|falta de|bajo?s? de) hierro|hemofili\\p{L}{1,4}|leucemia|cancer|tumor\\p{L}{0,3}|quimio\\p{L}{0,8}|cardiac[oa]s?|cardiopatia|cardiolog\\p{L}{1,3}|soplo|arritmia|marcapasos|(?:del|de) corazon|tension (?:alta|baja)|hipertens\\p{L}{1,4}|lupus|crohn|colitis|colon irritable|reflujo|gastritis|colicos?|hernia|fibrosis|esclerosis|artritis|reuma\\p{L}{0,6}|distrofi\\p{L}{1,3}|cronic[oa]s?|migran\\p{L}{1,4}|jaqueca|cefalea",
+  // Injuries
+  "lesion\\p{L}{0,5}|esguinces?|fractur\\p{L}{1,5}|fisura\\p{L}{0,3}|escayol\\p{L}{1,4}|enyes\\p{L}{1,4}|yeso|ferulas?|cabestrillo|vendaj\\p{L}{1,2}|vendad[oa]s?|vendas?|vendar(?:la|le|se)?|muletas?|tobillera|rodillera|munequera ortop\\p{L}{1,6}|tendin\\p{L}{1,6}|tendon\\p{L}{0,4}|lumbalgia|lumbago|ciatica|escoliosis|corse|contractur\\p{L}{1,4}|torceduras?|esta torcid[oa]|luxa\\p{L}{1,5}|disloc\\p{L}{1,4}|sublux\\p{L}{1,5}|desgarr\\p{L}{1,4}|rotura (?:de |del |fibrilar)|infiltra\\p{L}{1,5}|espalda baja|fibrilar|osgood|sever|periostitis|fascitis|bursitis|condromalacia|conmocion|contusion|hematoma|moraton\\p{L}{0,2}|moretones|chichon|brecha en|ampollas?|agujetas|calambres?|tiron(?:es)? en|puntos (?:en|de sutura)|(?:puesto|quitan|quitaron|dieron|dado) (?:los |\\d )?puntos|sutura|cicatriz|collarin|ligamento cruzado|quistes?|hiperlax\\p{L}{1,3}|cojea|coja|cojeando|hinch\\p{L}{1,5}|inflama\\p{L}{1,5}|sangr(?:a|ado|ando|e)|sangrado|desmay\\p{L}{1,4}|sincope|se (?:ha )?mare\\p{L}{1,4}",
+  `${BODY} (?:[a-z]{1,12} )?(?:rot|part|fastidiad|tocad|inflamad|mal|dormid|torcid|hinchad|operad|cargad|resentid|dolorid)[oa]?s?`,
+  `(?:se|le|la|lo|me) (?:ha |han |he )?(?:rot|romp|torc|part|fractur|dobl|abri|golpe|lastim|jod|fastidi)\\p{L}{0,5} (?:el|la|un|una|los|las|su) (?:[a-z]{1,12} )?${BODY}`,
+  `(?:molesti\\p{L}{1,3}|problemas?|dano|tocada|mal|reposo|cuidado|ojo|resentida|forzar|cargada|fastidiada) (?:de|en|con|por|a) ?(?:el|la|las|los|del|su)? ?${BODY}|no (?:puede|debe|pued\\p{L}{1,4}) (?:[a-z]{1,12} ){1,3}por (?:el|la) ${BODY}|problemas? de (?:equilibrio|vision|oido|espalda|crecimiento)|no (?:puede|debe) (?:forzar|apoyar|cargar|mover|doblar|saltar|correr)|(?:va|puede) sin (?:apoyar|cargar)`,
+  // Doctors and medicines
+  "cirugi\\p{L}{1,3}|cirujan[oa]|operad[oa]s?|operacion|(?:la|lo|le|se) (?:han? |van a )?oper\\p{L}{1,5}|postoperator\\p{L}{1,3}|protesis|implante|medica\\p{L}{1,8}|medic[oa]s?|pastillas?|jarabe|pomada|inyecci\\p{L}{1,5}|vacuna\\p{L}{0,4}|hospital\\p{L}{0,8}|urgencias|ambulancia|antibiotic\\p{L}{1,2}|ibuprofeno|paracetamol|apiretal|dalsy|cortisona|corticoid\\p{L}{1,2}|tratamiento|receta medica|alta medica|parte medico|radiografia|resonancia|analitica|analisis de sangre|ecografia|doctor[ae]?s?|pediatr\\p{L}{1,3}|traumatolog\\p{L}{1,3}|el trauma|dermatolog\\p{L}{1,3}|neurolog\\p{L}{1,3}|endocrin\\p{L}{1,5}|podolog\\p{L}{1,3}|oculista|oftalmolog\\p{L}{1,3}|otorrin\\p{L}{0,5}|ginecolog\\p{L}{1,3}|nutricionista|enfermer[oa]s?|rehabilita\\p{L}{1,5}|la rehab|fisio(?:terap\\p{L}{1,4})?s?|osteopat\\p{L}{1,2}|quiropract\\p{L}{1,3}|logoped\\p{L}{1,3}",
+  // Infections
+  "enferm\\p{L}{1,6}|(?:esta|estan|sigue|siguen|pone|puso|puesto|anda|andan|estuvo) (?:muy |algo |un poco |medio )?(?:mal[ao]s?|malit[ao]s?|pachuch[ao]s?|chung[ao]s?|indispuest[ao]s?|convaleciente)|malit[ao]s?|pachuch[ao]s?|indispuest[ao]s?|fiebre|febril(?:es)?|decimas|calentura|gripe|gripa|griposa|covid|resfri\\p{L}{1,4}|constipad[ao]s?|catarro|tos|toser|mocos|vomit\\p{L}{1,4}|mal d[ea]l? (?:estomago|tripa|barriga|garganta|cabeza)|diarrea|gastroenteritis|virus|infecci\\p{L}{1,5}|infectad[oa]s?|contagi\\p{L}{1,4}|cuarentena|otitis|amigdal\\p{L}{1,4}|anginas|faringitis|laringitis|sinusitis|neumonia|pulmonia|mononucleosis|varicela|lechina|sarampion|escarlatina|rubeola|paperas|boca[- ]mano[- ]pie|mano[- ]pie[- ]boca|meningitis|hepatitis|conjuntivitis|orzuelo|impetigo|sarna|hongos|verrugas?|papilomas?|molusc\\p{L}{1,4}|herpes|piojos?|liendres?|pediculosis|lombrices|cistitis|eccema|eczema|dermatitis|psoriasis|sarpullido|erupcion|vitiligo",
+  // Mind and learning
+  "diagnosti\\p{L}{1,6}|tdah|tda|deficit de atencion|hiperactiv\\p{L}{1,5}|autis(?:mo|ta|tas)|tea|espectro autista|asperger|sindrome|down|dislexi\\p{L}{1,4}|dislexic[oa]|discalculia|dispraxia|altas capacidades|superdotad[oa]|toc|obsesiv[oa]|tca|tourette|tics?|retraso (?:madurativo|mental|del)|necesidades (?:especiales|educativas)|neurodiverg\\p{L}{1,5}|discapaci\\p{L}{1,6}|minusval\\p{L}{1,4}|silla de ruedas|paralisis|espina bifida",
+  "ansiedad|ansiolitic\\p{L}{1,2}|ataques? de (?:panico|ansiedad|nervios)|panico|depresi\\p{L}{1,3}|depre|deprimid[oa]|autolesi\\p{L}{1,8}|(?:muy|tan) triste|no duerme|se (?:corta|autolesiona)|suicid\\p{L}{1,5}|trauma psic\\p{L}{1,6}|psicolog\\p{L}{1,3}|psicopedagog\\p{L}{1,3}|psiquiatr\\p{L}{1,3}|terapi\\p{L}{1,3}|terapeuta|salud mental|insomnio|enuresis|(?:hace|hecho|hizo|escapa|escapan) (?:el |la |un )?(?:pis|pipi|caca)|panal(?:es)?|incontinen\\p{L}{1,4}|(?:baj[ao]|triste) de animo|no quiere vivir|(?:hacerse|hace|hizo) dano|ritalin|concerta|rubifen|medikinet|prematur[ao]s?",
+  // Eating, weight and growing up
+  "anorexi\\p{L}{1,3}|bulimi\\p{L}{1,3}|trastorno\\p{L}{0,1}|atracones|no (?:come|quiere comer|cena|desayuna|cenan|comen|desayunan)|no (?:esta|estan) (?:comiendo|cenando|desayunando)|casi no (?:come|cena)|deja(?:do)? de comer|dejo de comer|desnutri\\p{L}{1,5}|sobrepeso|obes\\p{L}{1,5}|bajo peso|(?:baj|sub|perd|pierd|gan|control|cog|aument|exces)\\p{L}{0,5} (?:mucho |algo |de |el |su |unos |\\d{1,2} )?(?:peso|kilos?|kg)|pesa \\d{1,3}|\\d{1,3} ?(?:kilos?|kg)|adelgaz\\p{L}{1,4}|engord\\p{L}{1,4}|gordit[oa]s?|rellenit[oa]s?|(?:esta|muy|algo|poco|demasiado) (?:gord|flac|delgad|flaquit|delgadit)[oa]s?|mas (?:gord|flac|delgad)a|flaquit[oa]s?|delgadit[oa]s?|dieta",
+  "menstrua\\p{L}{0,5}|menstruacion|la regla|con el periodo|(?:le (?:vino|baja|bajo|ha venido|ha bajado)|tiene|primera) (?:el |la |su )?(?:periodo|regla|menarquia)|menarquia|compresas|tampones|endometriosis|ovarios?|pubertad|embaraz\\p{L}{1,4}|prenad[oa]|aborto|anticoncep\\p{L}{1,5}",
+  // Pain, senses and aids
+  "dolor|dolores (?:de|en)|dolorid[oa]s?|le duelen?|(?:dado|dio|llevado|llevo) (?:un )?(?:buen |fuerte )?golpe|se (?:le )?(?:han |ha )?abierto las (?:manos|palmas)|se (?:corto|ha cortado)|(?:dos|tres|\\d) puntos\\.|(?:estado|esta|sigue) ingresad[oa]|(?:dieron|dado|dan) (?:el|de) alta|le (?:bajo|sube|subio) la (?:presion|tension)|me duelen?|duele|pupa|molestias|fatiga|agotamiento|salud|sord[oa]s?|sordera|hipoacusi\\p{L}{1,3}|audifonos?|implante coclear|oye (?:mal|poco)|no oye|ceguera|cieg[oa]s?|no ve (?:bien|de)|gafas|usa lentes|lentes de contacto|lentillas|pupilentes|miop\\p{L}{1,2}|astigmatismo|estrabismo|ojo vago|parche en el ojo|brackets|ortodoncia|plantillas (?:x|por|para|ortop)|(?:lleva|estrena|usa) plantillas|pies? planos?|ortopedic[oa]s?|sonda|bolsa de colostomia|minusvalia|baja medica|baja (?:por|x) (?:lesion|enfermedad)|no apta|reposo",
 ].join("|");
-const HEALTH = new RegExp(`(?<!\\p{L})(?:${HEALTH_WORDS})(?!\\p{L})`, "giu");
-export const mentionsHealth = (text: string): boolean => plainText(text).search(HEALTH) >= 0;
+const HEALTH = new RegExp(`(?<!\\p{L})(?:${HEALTH_WORDS})(?!\\p{L})`, "u");
+export const mentionsHealth = (text: string): boolean => HEALTH.test(fold(plainText(text)));
+
+/** A girl called Asma, when she begins her line. «Asma: Ana» is not her. */
+const ASMA = /^[^\p{L}]{0,8}(?:Asma|ASMA)(?!\p{L}|\s?:|\s?$)/u;
 
 /**
- * In a list, a comment that speaks of health goes whole: «, asma», «(alergia al
- * látex)». A piece with a capital letter has a name, so only the words go. Asma,
- * with a capital, is a girl.
+ * A line of a list that speaks of health does not leave at all: what is left of
+ * it after taking a word out («revisar sensor antes de entrenar») still tells.
+ * She puts that gymnast herself.
  */
-export function withoutHealth(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => {
-      const [first = "", ...rest] = line.split(/(?=[,;\t(|]| - )/u);
-      const start = first.search(/\p{L}/u);
-      const words = (piece: string, from: number) =>
-        piece.replace(HEALTH, (word, ...groups) => (word === "Asma" || Number(groups.at(-2)) <= from ? word : " "));
-      const isComment = (piece: string) => piece.search(HEALTH) >= 0 && /^[^\p{L}]{0,5}\p{Ll}/u.test(piece);
-      return [words(first, start), ...rest.filter((piece) => !isComment(piece)).map((piece) => words(piece, -1))].join("");
-    })
-    .join("\n");
+export function holdHealth(text: string): { text: string; held: string[] } {
+  const held: string[] = [];
+  const sent = text.split("\n").filter((line) => {
+    const speaks = mentionsHealth(line.replace(ASMA, " "));
+    if (speaks) held.push(line);
+    return !speaks;
+  });
+  return { text: sent.join("\n"), held };
 }
 
 export type Masked = {

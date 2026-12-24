@@ -16,7 +16,6 @@ export function WriteNotice({ place, sendFrom }: { place: Place; /** The screen 
   const [brief, setBrief] = useState("");
   /** What the draft on the screen was written from. */
   const [from, setFrom] = useState("");
-  const [healthChecked, setHealthChecked] = useState(false);
   const { proposal: draft, setProposal, busy, error, ask } = useProposal<NoticeDraft>("notice", place);
   const health = mentionsHealth(brief);
   const doubtful = draft ? newNumbers(`${draft.title}\n${draft.body}`, from) : [];
@@ -26,7 +25,7 @@ export function WriteNotice({ place, sendFrom }: { place: Place; /** The screen 
         onSubmit={(event) => {
           event.preventDefault();
           setFrom(brief);
-          void ask({ brief, healthChecked }, "No me ha salido bien. Cuéntamelo de otra manera.");
+          void ask({ brief }, "No me ha salido bien. Cuéntamelo de otra manera.");
         }}
       >
         <label className="grid gap-1.5 font-semibold">
@@ -36,26 +35,15 @@ export function WriteNotice({ place, sendFrom }: { place: Place; /** The screen 
             maxLength={BRIEF_MAX}
             value={brief}
             placeholder="el lunes 12 no hay clase, es fiesta. el miércoles sí"
-            onChange={(event) => {
-              setBrief(event.target.value);
-              setHealthChecked(false);
-            }}
+            onChange={(event) => setBrief(event.target.value)}
             className={`${fieldClass} resize-y py-3 leading-relaxed`}
           />
         </label>
         <p className="mt-2 text-club-soft">Es para todas las familias: no pongas el nombre de ninguna gimnasta.</p>
-        {health ? (
-          <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-2xl bg-club-fill p-4">
-            <input
-              type="checkbox"
-              checked={healthChecked}
-              onChange={(event) => setHealthChecked(event.target.checked)}
-              className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--club-go)]"
-            />
-            Hablas de salud. Es para todas las familias y no cuenta nada de ninguna gimnasta.
-          </label>
-        ) : null}
-        <ClubButton type="submit" tone={draft ? "soft" : "go"} className="mt-4" disabled={busy || brief.trim().length < 3 || (health && !healthChecked)}>
+        <p role="status" className="mt-2 font-semibold empty:hidden">
+          {health ? "Quita lo que habla de salud. Si es para todas las familias, añádelo tú al final." : ""}
+        </p>
+        <ClubButton type="submit" tone={draft ? "soft" : "go"} className="mt-4" disabled={busy || brief.trim().length < 3 || health}>
           {busy ? "Escribiendo…" : draft ? "Escribirlo otra vez" : "Escribir el aviso"}
         </ClubButton>
       </form>

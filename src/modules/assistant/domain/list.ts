@@ -3,7 +3,7 @@ import { z } from "zod";
 import { cleanPastedText, withoutChatNoise } from "@/modules/athlete-import/domain/pasted-athletes";
 
 import type { ModelRequest } from "./assistant";
-import { fold, mask, marksIn, plainText, withoutHealth, type Masked } from "./minimise";
+import { fold, holdHealth, mask, marksIn, plainText, type Masked } from "./minimise";
 
 /**
  * A messy list, tidied. The model only sorts what is written into name,
@@ -45,7 +45,7 @@ export type TidyList = {
   unread: string[];
   /** Names of the answer that are not in what she pasted, so they are not proposed. */
   dropped: number;
-  /** Lines that spoke of health: that part was taken out before sending them. */
+  /** Lines that spoke of health: they were not sent, and are the first of `unread`. */
   health: number;
   /** Birth dates that were not on the line of the gymnast they came back with. */
   datesDropped: number;
@@ -85,13 +85,11 @@ function importDate(value: string): string {
 
 const words = (value: string) => fold(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-export type PreparedList = Masked & { health: number };
+export type PreparedList = Masked & { held: string[] };
 export function prepareList(text: string): PreparedList {
   // Who wrote each message and when is noise, and the day of a message is not a birth date.
-  const plain = plainText(cleanPastedText(withoutChatNoise(text)));
-  const healthy = withoutHealth(plain);
-  const before = plain.split("\n");
-  return { ...mask(healthy, { dates: true, addresses: true }), health: healthy.split("\n").filter((line, index) => line !== before[index]).length };
+  const { text: healthy, held } = holdHealth(plainText(cleanPastedText(withoutChatNoise(text))));
+  return { ...mask(healthy, { dates: true, addresses: true }), held };
 }
 
 const listShape = { schema: listOutputSchema, maxTokens: 80 * LIST_MAX_ROWS };
@@ -143,12 +141,14 @@ export function tidyList(output: ListOutput, source: PreparedList | null): TidyL
   return {
     table: table.length ? ["Nombre\tApellidos\tFecha de nacimiento\tGrupo", ...table].join("\n") : "",
     rows: table.length,
-    unread: (lines ?? [])
-      .filter((line) => !usedLines.has(line.text) && /\p{L}{2}/u.test(line.text.replace(/\{\{[^}]*\}\}/gu, "")))
-      .map((line) => cell(source!.restore(line.text), 90))
-      .slice(0, 40),
+    unread: [
+      ...(source?.held ?? []).map((line) => cell(line, 90)),
+      ...(lines ?? [])
+        .filter((line) => !usedLines.has(line.text) && /\p{L}{2}/u.test(line.text.replace(/\{\{[^}]*\}\}/gu, "")))
+        .map((line) => cell(source!.restore(line.text), 90)),
+    ].slice(0, LIST_MAX_ROWS),
     dropped,
-    health: source?.health ?? 0,
+    health: source?.held.length ?? 0,
     datesDropped,
   };
 }

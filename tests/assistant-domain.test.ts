@@ -1,11 +1,15 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { assistantProvider, assistantTerms, isAssistantOn, isAssistantPhotoOn, mayUseTool, PROVIDERS } from "@/modules/assistant/domain/assistant";
 import { listInputSchema, prepareList, tidyList } from "@/modules/assistant/domain/list";
-import { bringsContacts, mask, maskName, maskPhrase, mentionsHealth, withoutHealth } from "@/modules/assistant/domain/minimise";
+import { bringsContacts, holdHealth, mask, maskName, maskPhrase, mentionsHealth } from "@/modules/assistant/domain/minimise";
 import { isPlainJpeg } from "@/modules/assistant/domain/photo";
 import { questionsFor } from "@/modules/assistant/domain/questions";
 import { newNumbers, readNotice, readProgressNote } from "@/modules/assistant/domain/writing";
+
+import { mistakes } from "../scripts/assistant-eval/health";
 
 const everything = { dates: true, addresses: true };
 
@@ -107,7 +111,7 @@ describe("What does not leave", () => {
         mask(value, everything);
         mask(value, { dates: false, addresses: false });
         mentionsHealth(value);
-        withoutHealth(value);
+        holdHealth(value);
         maskPhrase(maskName(value, "Ana María de la Fuente", "{{NOMBRE}}"), "Club Ana Aurora", "{{CLUB}}");
         bringsContacts(value, value);
       }
@@ -131,11 +135,20 @@ describe("What does not leave", () => {
     "does not take «%s» for health",
     (text) => expect(mentionsHealth(text)).toBe(false)
   );
-  it("drops the health of a line of the list, never the name", () => {
-    expect(prepareList("Ana García, Base 1 (alergia a los frutos secos)\nLucía Pérez - asma, Base 2\nVera Gil asma Base 1").text).toBe("Ana García, Base 1 \nLucía Pérez, Base 2\nVera Gil   Base 1");
-    const girls = prepareList("El Idrissi, Asma, Base 1\nBase 1 - Ana García asma\nLaura Mas Delgado, Base 1");
-    expect(girls.text).toBe("El Idrissi, Asma, Base 1\nBase 1 - Ana García  \nLaura Mas Delgado, Base 1");
-    expect(girls.health).toBe(1);
+  it.each(["Lesionada: Ana García, Base 2", "Diabética Ana García", "ASMA: Ana García", "Asma: Ana García", "Ana García, Base 1 (alergia a los frutos secos)", "Base 1 - Ana García asma", "LESIONADAS:"])(
+    "a line of a list that speaks of health does not leave: «%s»",
+    (line) => expect(holdHealth(`${line}\nLucía Pérez`)).toEqual({ text: "Lucía Pérez", held: [line] })
+  );
+  it.each(["Asma El Idrissi, Base 1", "- Asma El Idrissi", "ASMA EL IDRISSI", "Laura Mas Delgado, Base 1", "Lola Dolores Paz"])("«%s» is only a name", (line) => expect(holdHealth(line).held).toEqual([]));
+  it("shows her the lines that were not sent, before the others", () => {
+    const source = prepareList("Ana García asma\nLucía Pérez\nqué frío hace");
+    expect(source.text).not.toMatch(/Ana|asma/u);
+    expect(tidyList({ rows: [{ n: "Lucía", a: "Pérez", f: null, g: null }] }, source)).toMatchObject({ rows: 1, health: 1, unread: ["Ana García asma", "qué frío hace"] });
+  });
+  it("still sees what it saw in the invented texts of the evaluation", () => {
+    const wrong = mistakes(JSON.parse(readFileSync("scripts/assistant-eval/health-texts.json", "utf8")));
+    expect(wrong.list_health.length + wrong.text_health.length, JSON.stringify(wrong.text_health)).toBeLessThanOrEqual(4);
+    expect(wrong.list_clean.length + wrong.text_clean.length, JSON.stringify(wrong.text_clean)).toBeLessThanOrEqual(12);
   });
   it("hides the gymnast however she is typed, and nobody else", () => {
     expect(maskName("Lucia ha sacado el flic. LUCÍA PÉREZ de la Fuente mejora; Luciana no.", "Lucía Pérez de la Fuente", "{{NOMBRE}}")).toBe(

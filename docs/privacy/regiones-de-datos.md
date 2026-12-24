@@ -41,7 +41,7 @@ Un proyecto de PostHog vive en una sola región. Una clave de un proyecto de EE.
 >   **excepción documentada** a la regla de esta página, que pide un proveedor en la UE: la API propia de Anthropic no tiene
 >   región europea ([documentación](https://platform.claude.com/docs/en/manage-claude/data-residency)).
 > - **Dónde y cuánto:** cada petición se fija en EE. UU. (`inference_geo: "us"`). Borra los textos en un máximo de 30 días, o
->   hasta 2 años si sus sistemas marcan alguno como abuso
+>   hasta 2 años si sus sistemas marcan alguno como abuso (y 7 la puntuación que le ponen)
 >   ([plazos](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)). No entrena con ellos.
 > - **Con qué base sale de la UE:** para un cliente en España contrata Anthropic Ireland, Limited; su
 >   [acuerdo de tratamiento](https://www.anthropic.com/legal/data-processing-addendum) va incluido en las

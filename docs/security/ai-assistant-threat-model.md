@@ -94,20 +94,22 @@ Not code. None of these is done.
 | C8 (I) | A club's key leaks through an error, a log or the server's role | M/H | Two narrow functions on Vault; closed errors; fixed address; deleted when removed or when the club closes |
 | C9 (S, I) | Somebody inside sets their own key and reads the club's texts in their console | L/H | Only the owner, with her password; every owner is told |
 
-## Found while writing the impact assessment, not corrected yet
+## Found while writing the impact assessment, corrected
 
-Both have to be closed before real clubs use it (P11 and P12 of the draft).
-
-- A notice is sent with its dates and addresses, because an event has them. The screen, `docs/privacy/regiones-de-datos.md`
-  and the draft contract say that addresses and birth dates are taken out.
-- Health words leave at the beginning of a line of a list («Lesionada: Ana García»), kept so that a girl called Asma is not
-  lost, and in a notice once she ticks that it is for everybody.
+- A notice was sent with its dates and addresses, while the screen said they were taken out. They are marks now, and the
+  server puts them back.
+- Health left at the beginning of a line of a list («Lesionada: Ana García»), and in a notice once she ticked a box. The box is
+  gone, and a line of a list that speaks of health is not sent at all: she is shown it and puts that gymnast herself.
+- **The filter knew too few words.** With 200 invented texts about health, by a writer who did not know it, it let through at
+  least 43 of 100 lines whole and 51 of 100 texts. Now 6 and 11, and none of 200 clean ones is stopped. `health.ts` in
+  `scripts/assistant-eval/` measures it; those texts are now a test against going back, not a fair measure any more.
 
 ## Accepted risks
 
 - Names in a pasted list are sent to the United States, and also a name typed in a notice or a question. They stay there up to
   30 days, or 2 years if flagged.
-- The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through.
+- The masks know shapes. A phone in words, a nickname or an unusual word for an illness can go through. Health
+  written in a way the filter does not know leaves: about one text in twelve in the last blind measure.
 - A name of another gymnast that the coach types in a note is sent. The prompt says not to repeat it.
 - A call in flight cannot be recalled.
 - A stolen session can use the assistant inside its caps.
