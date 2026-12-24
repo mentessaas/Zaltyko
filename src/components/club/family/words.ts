@@ -215,3 +215,7 @@ export function noticeTitle({ kind, title, names = [] }: { kind: string; title: 
 /** A question with its last day in words. */
 export const asked = <Q extends { closesAt: string; timezone: string }>(question: Q | null | undefined) =>
   question ? { ...question, until: dayName(dayOf(question.closesAt, question.timezone)) } : null;
+
+/** "Alma, sí. Noa, sin contestar." */
+export const saidBy = (kids: Array<{ name: string; answer: "yes" | "no" | null }>) =>
+  kids.map(({ name, answer }) => `${name}, ${answer === "yes" ? "sí" : answer === "no" ? "no" : "sin contestar"}.`).join(" ");

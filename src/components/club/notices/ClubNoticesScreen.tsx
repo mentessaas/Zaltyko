@@ -64,10 +64,18 @@ export async function ClubNoticesScreen({ scope, userId }: { scope: OwnerScope; 
           locationId: notice.locationId,
           read: notice.recipients.filter(({ readAt }) => readAt).length,
           people: notice.recipients.filter(({ emailStatus }) => emailStatus !== "skipped_no_account").length,
+          look: looks.get(
+            bundle.groups.find(({ name, locationId }) => name === notice.targetName && locationId === notice.locationId)
+              ?.id ?? ""
+          ),
           question: notice.question
             ? {
                 ...notice.question,
                 lastDay: dayName(dayOf(notice.question.closesAt, notice.question.timezone)),
+                remindTomorrow:
+                  notice.question.open &&
+                  !notice.question.canRemind &&
+                  Date.parse(notice.question.closesAt) - now.getTime() > 86_400_000,
               }
             : null,
         }))}

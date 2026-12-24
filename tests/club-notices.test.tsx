@@ -30,6 +30,7 @@ const sent = (extra: Partial<SentNotice> = {}): SentNotice => ({
     remindedAt: null,
     canRemind: true,
     lastDay: "lunes 28 de diciembre",
+    remindTomorrow: false,
     gymnasts: [
       gymnast("Alma Ruiz", "yes"),
       gymnast("Vera Gil", "no"),
@@ -127,6 +128,7 @@ describe("writing to the families", () => {
     await write();
     await press("Enviar");
     expect(screen.getByRole("alert").textContent).toBe("Elige a quién se lo mandas.");
+    expect(document.activeElement?.textContent).toBe("Todo el club");
     expect(asked).toEqual([]);
     await press("Base 3");
     await user.selectOptions(screen.getByLabelText("O a una clase"), "class");
@@ -164,8 +166,12 @@ describe("writing to the families", () => {
         })}
       />
     );
-    for (const name of ["Toda la sede Norte", "Toda la sede Sur", "Base 3, Norte"])
-      screen.getByRole("button", { name });
+    const chips = (site: string) =>
+      within(screen.getByRole("group", { name: site }))
+        .getAllByRole("button")
+        .map(({ textContent }) => textContent);
+    expect(chips("Norte")).toEqual(["Toda la sede", "Base 3"]);
+    expect(chips("Sur")).toEqual(["Toda la sede"]);
   });
 
   it("says it when nobody there can read it", async () => {
@@ -188,16 +194,17 @@ describe("what they answered", () => {
         .map((term) => term.parentElement!.querySelector("dd")!.textContent);
     expect(said("Sí")).toEqual(["1", "Alma Ruiz"]);
     expect(said("No")).toEqual(["1", "Vera Gil"]);
-    expect(said("Faltan")).toEqual(["2"]);
-    expect(said("Sin contestar")).toEqual(["Noa Paz"]);
-    expect(said("Sin acceso al portal: díselo tú")).toEqual(["Iris Sol"]);
-    expect(item.textContent).toContain("Pueden contestar hasta el lunes 28 de diciembre.");
+    expect(said("Sin contestar")).toEqual(["1", "Noa Paz"]);
+    expect(said("Sin acceso")).toEqual(["1"]);
+    expect(said("Sin acceso al portal")).toEqual(["Iris Sol"]);
+    expect(item.textContent).toContain("De 4 gimnastas. Pueden contestar hasta el lunes 28 de diciembre.");
+    expect(item.textContent).toContain("Hay una familia sin acceso al portal: díselo tú.");
   });
 
   it("reminds those who are missing", async () => {
     answer = () => ({ people: 1 });
     render(<ClubNotices {...props({ sent: [sent()] })} />);
-    await press("Recordárselo a las que faltan");
+    await press("Recordárselo a quien no ha contestado");
     expect(asked[0]).toMatchObject({
       url: "/api/v1/owner/family-notices/remind",
       body: { organizationId: "org", locationId: "north", noticeId: "n1" },
@@ -220,6 +227,21 @@ describe("what they answered", () => {
       />
     );
     expect(screen.queryByRole("button", { name: /Recordárselo/ })).toBeNull();
+  });
+
+  it("says when she can insist, instead of hiding it", () => {
+    const early = (extra: object) => [sent({ question: { ...sent().question!, canRemind: false, remindTomorrow: true, ...extra } })];
+    const view = render(<ClubNotices {...props({ sent: early({ remindedAt: "2026-12-24T09:00:00Z" }) })} />);
+    screen.getByText("Ya se lo has recordado. Podrás repetirlo mañana.");
+    view.rerender(<ClubNotices {...props({ sent: early({}) })} />);
+    screen.getByText("Si alguna no contesta, mañana podrás recordárselo.");
+  });
+
+  it("what waits for an answer goes first, apart from what was only told", () => {
+    render(<ClubNotices {...props({ sent: [sent({ id: "n2", title: "Rifa", question: null }), sent()] })} />);
+    within(screen.getByRole("region", { name: "Esperando respuesta" })).getByText("Torneo de Reyes");
+    within(screen.getByRole("region", { name: "Enviados" })).getByText("Rifa");
+    expect(screen.getAllByRole("listitem")[0]!.textContent).toContain("Torneo de Reyes");
   });
 
   it("of a notice that only tells, says who has read it", () => {

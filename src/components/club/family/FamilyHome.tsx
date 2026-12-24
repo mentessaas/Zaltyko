@@ -29,6 +29,7 @@ import {
   isLate,
   nextDays,
   noticeTitle,
+  saidBy,
   shortDay,
   totals,
 } from "./words";
@@ -121,6 +122,13 @@ export function FamilyHome({ home, now }: { home: Home; now: Date }) {
               <li key={notice.id}>
                 <p className="break-words font-semibold">{noticeTitle(notice)}</p>
                 <p className="line-clamp-3 whitespace-pre-line break-words">{notice.body}</p>
+                {notice.question ? (
+                  <p className="font-semibold">
+                    {notice.question.kids.some(({ answer }) => answer)
+                      ? `Contestado: ${saidBy(notice.question.kids)}`
+                      : "Se cerró sin respuesta."}
+                  </p>
+                ) : null}
                 <p className="text-club-soft">
                   {notice.readAt ? null : <b className="font-semibold text-club-ink">Nuevo. </b>}
                   {agoName(notice.createdAt, timezone, now)}
@@ -190,8 +198,6 @@ export function FamilyHome({ home, now }: { home: Home; now: Date }) {
         </div>
       </header>
 
-      {home.canTell ? <FamilyAbsence athleteId={athlete.athleteId} name={first} days={absenceDays(overview, now)} /> : null}
-
       {pending.length ? (
         <section aria-label="El club te pregunta" className="mt-5 grid gap-3">
           {pending.map((notice) => (
@@ -203,6 +209,8 @@ export function FamilyHome({ home, now }: { home: Home; now: Date }) {
           ))}
         </section>
       ) : null}
+
+      {home.canTell ? <FamilyAbsence athleteId={athlete.athleteId} name={first} days={absenceDays(overview, now)} /> : null}
 
       {missing.length ? (
         <p role="alert" className="mt-5 rounded-2xl bg-club-fill px-4 py-3 font-semibold">

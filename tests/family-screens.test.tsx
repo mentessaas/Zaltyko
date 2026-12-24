@@ -256,36 +256,52 @@ describe("what the club asks", () => {
     render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía"), kid("mj", "María José", "no")]) })] })} now={NOW} />);
     const pinned = screen.getByRole("region", { name: "El club te pregunta" });
     expect(screen.getAllByText("Torneo de Reyes")).toHaveLength(1);
-    expect(pinned.textContent).toContain("Puedes cambiarlo hasta el lunes 28 de diciembre.");
+    expect(pinned.textContent).toContain("Contesta antes de que acabe el lunes 28 de diciembre.");
     expect(option("Torneo de Reyes: María José", "No").getAttribute("aria-pressed")).toBe("true");
     await user.click(option("Torneo de Reyes: Lucía", "Sí"));
     expect(sent()).toEqual([["/api/v1/family/notices/answer", { noticeId: "n1", athleteId: "lucia", answer: "yes" }]]);
     expect(option("Torneo de Reyes: Lucía", "Sí").getAttribute("aria-pressed")).toBe("true");
     expect(within(pinned).getByRole("status").textContent).toBe("Contestado: Lucía, sí. El club ya lo ve.");
+    expect(pinned.textContent).toContain("Puedes cambiarlo hasta el lunes 28 de diciembre.");
     await user.click(option("Torneo de Reyes: Lucía", "Sí"));
     expect(sent()).toHaveLength(1);
+  });
+
+  it("two sisters in a row: the second tap is not lost while the first one travels", async () => {
+    const answers: Array<() => void> = [];
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => answers.push(() => resolve(Response.json({ ok: true, data: {} }))))));
+    render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía"), kid("vera", "Vera")]) })] })} now={NOW} />);
+    await user.click(option("Torneo de Reyes: Lucía", "Sí"));
+    await user.click(option("Torneo de Reyes: Lucía", "No"));
+    await user.click(option("Torneo de Reyes: Vera", "No"));
+    expect(sent().map(([, body]) => [body.athleteId, body.answer])).toEqual([["lucia", "yes"], ["vera", "no"]]);
+    expect(option("Torneo de Reyes: Vera", "No").getAttribute("aria-pressed")).toBe("true");
+    screen.getByText("Enviando…");
+    answers.forEach((arrive) => arrive());
+    await screen.findByText(/^Contestado: (Lucía|Vera)/);
   });
 
   it("keeps the last answer when the new one is refused", async () => {
     reply(409, { message: "Ya no se puede contestar desde aquí. Díselo a tu club." });
     render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía"), kid("vera", "Vera", "no")]) })] })} now={NOW} />);
     await user.click(option("Torneo de Reyes: Vera", "Sí"));
-    expect((await screen.findByRole("alert")).textContent).toBe("Ya no se puede contestar desde aquí. Díselo a tu club.");
+    expect((await screen.findByRole("alert")).textContent).toBe("No se ha guardado lo de Vera. Ya no se puede contestar desde aquí. Díselo a tu club.");
     expect(option("Torneo de Reyes: Vera", "No").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("goes down with the other notices once it is answered or closed", () => {
     render(<FamilyHome home={home({ notices: [notice({ question: asks([kid("lucia", "Lucía", "yes")]) }), notice({ id: "n2", title: "Rifa", question: asks(undefined, false) })] })} now={NOW} />);
     expect(screen.queryByRole("region", { name: "El club te pregunta" })).toBeNull();
-    screen.getByText("Torneo de Reyes");
-    screen.getByText("Rifa");
+    // What was said stays in sight.
+    expect(screen.getByText("Torneo de Reyes").closest("li")!.textContent).toContain("Contestado: Lucía, sí.");
+    expect(screen.getByText("Rifa").closest("li")!.textContent).toContain("Se cerró sin respuesta.");
   });
 
   it("in the notices, a closed one says what was answered and cannot be changed", () => {
     reply(200, { ok: true, data: {} });
     const closed = { ...asks([kid("lucia", "Lucía", "yes"), kid("vera", "Vera")], false), until: "lunes 21 de diciembre" };
     render(<FamilyNotices academies={[{ organizationId: "org", organizationName: "Club Marea", preferences: { emailSessionChanges: true, emailManualNotices: true }, notices: [{ id: "n1", title: "Torneo", body: "¿Viene?", when: "Ayer, 10:00", readAt: "x", question: closed }] }]} />);
-    expect(screen.getByRole("listitem").textContent).toContain("Se cerró el lunes 21 de diciembre. Lucía: sí. Vera: sin contestar.");
+    expect(screen.getByRole("listitem").textContent).toContain("Se cerró el lunes 21 de diciembre. Lucía, sí. Vera, sin contestar.");
     expect(screen.queryByRole("button", { name: "Sí" })).toBeNull();
   });
 

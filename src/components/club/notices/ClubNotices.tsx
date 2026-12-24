@@ -8,6 +8,7 @@ import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
 import type { ClubQuestion } from "@/modules/family-answers/domain/family-answers";
 
+import { ClubNotice } from "../ClubNotice";
 import { ClubButton, GroupChip } from "../controls";
 import { joinNames } from "../gymnasts/facts";
 import { Cloth, groupVars, Leotard as Dress } from "../Leotard";
@@ -24,7 +25,14 @@ export interface SentNotice {
   locationId: string;
   read: number;
   people: number;
-  question: (ClubQuestion & { lastDay: string }) | null;
+  look?: Leotard;
+  question:
+    | (ClubQuestion & {
+        lastDay: string;
+        /** Too soon to insist, but it will still be open tomorrow. */
+        remindTomorrow: boolean;
+      })
+    | null;
 }
 
 export interface ClubNoticesProps {
@@ -57,7 +65,7 @@ export function ClubNotices({ organizationId, sites, groups, classes, sent, days
   const done = (text: string) => {
     setSaid(text);
     startRefresh(() => router.refresh());
-    requestAnimationFrame(() => status.current?.focus({ preventScroll: false }));
+    requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
   };
 
   const isWaiting = ({ question }: SentNotice) => question?.open && question.gymnasts.some(({ answer }) => !answer);
@@ -70,14 +78,14 @@ export function ClubNotices({ organizationId, sites, groups, classes, sent, days
   return (
     <div className="pt-4">
       <h1 className="text-[31px] font-bold lg:text-[40px]">Avisos a las familias</h1>
-      <p
-        ref={status}
-        role="status"
-        tabIndex={-1}
-        className={said ? "mt-4 rounded-2xl bg-club-fill px-4 py-3 font-semibold outline-none" : "sr-only"}
-      >
+      {waiting.length ? (
+        <ClubButton asChild className="mt-4 lg:hidden">
+          <a href="#escribir">Escribir un aviso</a>
+        </ClubButton>
+      ) : null}
+      <ClubNotice ref={status} onClose={() => setSaid("")}>
         {said}
-      </p>
+      </ClubNotice>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
         {/* On a phone, what they answered is what she comes to see. */}
         {waiting.length ? (
@@ -94,14 +102,16 @@ export function ClubNotices({ organizationId, sites, groups, classes, sent, days
           days={days}
           onSent={done}
         />
-        <section aria-label="Enviados" aria-busy={refreshing} className="lg:col-start-2">
-          <h2 className="text-2xl font-bold">Enviados</h2>
-          {told.length ? (
-            <ul className="mt-2">{told.map(item)}</ul>
-          ) : (
-            <p className="mt-2 text-club-soft">Aquí verás quién ha leído cada aviso y qué ha contestado.</p>
-          )}
-        </section>
+        {told.length || !waiting.length ? (
+          <section aria-label="Enviados" aria-busy={refreshing} className="lg:col-start-2">
+            <h2 className="text-2xl font-bold">Enviados</h2>
+            {told.length ? (
+              <ul className="mt-2">{told.map(item)}</ul>
+            ) : (
+              <p className="mt-2 text-club-soft">Aquí verás quién ha leído cada aviso y qué ha contestado.</p>
+            )}
+          </section>
+        ) : null}
       </div>
     </div>
   );
@@ -126,21 +136,24 @@ function Write({
   const key = useRef<{ body: string; value: string } | null>(null);
   const several = sites.length > 1;
   const siteName = (locationId: string) => sites.find((site) => site.id === locationId)?.name;
-  const everybody = sites.map((site) => ({
-    kind: "site" as const,
-    id: site.id,
-    locationId: site.id,
-    name: several ? `Toda la sede ${site.name}` : "Todo el club",
-  }));
-  /** Inside a sentence: "todo el club", but "Base 3". */
-  const who = target ? (target.kind === "site" ? target.name.replace("Tod", "tod") : target.name) : "";
+  const chips = useRef<HTMLFieldSetElement>(null);
+  const choose = (chosen: Target | null) => {
+    setTarget(chosen);
+    setError("");
+  };
+  /** Inside a sentence. */
+  const who =
+    target?.kind === "site" ? (several ? `toda la sede ${target.name}` : "todo el club") : (target?.name ?? "");
   const look = target?.kind === "group" ? groups.find(({ id: groupId }) => groupId === target.id)?.look : undefined;
   const is = (kind: Target["kind"], itsId: string) => target?.kind === kind && target.id === itsId;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!target) return setError("Elige a quién se lo mandas.");
+    if (!target) {
+      setError("Elige a quién se lo mandas.");
+      return chips.current?.querySelector("button")?.focus();
+    }
     const command = JSON.stringify({
       organizationId,
       locationId: target.locationId,
@@ -184,28 +197,48 @@ function Write({
     }
   }
 
+  const problem = error ? (
+    <p role="alert" className="rounded-2xl bg-club-fill px-4 py-3 font-semibold text-club-due">
+      {error}
+    </p>
+  ) : null;
+
   return (
     <form
+      id="escribir"
       onSubmit={submit}
-      aria-label="Escribir un aviso"
-      className="grid content-start gap-5 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+      aria-labelledby={`${id}-title`}
+      className="grid scroll-mt-24 content-start gap-5 lg:col-start-1 lg:row-span-2 lg:row-start-1"
     >
-      <fieldset className="grid min-w-0 gap-4">
-        <legend className="mb-3 text-2xl font-bold">¿Para quién?</legend>
-        <div className="flex flex-wrap gap-1.5">
-          {everybody.map((site) => (
-            <GroupChip key={site.id} name={site.name} pressed={is("site", site.id)} onClick={() => setTarget(site)} />
-          ))}
-          {groups.map(({ id: groupId, name, locationId, look: leotard }) => (
-            <GroupChip
-              key={groupId}
-              name={several ? `${name}, ${siteName(locationId)}` : name}
-              look={leotard}
-              pressed={is("group", groupId)}
-              onClick={() => setTarget({ kind: "group", id: groupId, locationId, name })}
-            />
-          ))}
-        </div>
+      <h2 id={`${id}-title`} className="text-2xl font-bold">
+        Escribir un aviso
+      </h2>
+      <fieldset ref={chips} className="grid min-w-0 gap-4">
+        <legend className="mb-2 text-lg font-semibold">¿Para quién?</legend>
+        {target ? null : problem}
+        {sites.map((site) => (
+          <div key={site.id} role="group" aria-label={several ? site.name : "Grupos"}>
+            {several ? <p className="mb-1.5 font-semibold text-club-soft">{site.name}</p> : null}
+            <div className="flex flex-wrap gap-1.5">
+              <GroupChip
+                name={several ? "Toda la sede" : "Todo el club"}
+                pressed={is("site", site.id)}
+                onClick={() => choose({ kind: "site", id: site.id, locationId: site.id, name: site.name })}
+              />
+              {groups
+                .filter(({ locationId }) => locationId === site.id)
+                .map(({ id: groupId, name, locationId, look: leotard }) => (
+                  <GroupChip
+                    key={groupId}
+                    name={name}
+                    look={leotard}
+                    pressed={is("group", groupId)}
+                    onClick={() => choose({ kind: "group", id: groupId, locationId, name })}
+                  />
+                ))}
+            </div>
+          </div>
+        ))}
         {classes.length ? (
           <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-semibold">
             O a una clase
@@ -213,7 +246,7 @@ function Write({
               value={target?.kind === "class" ? target.id : ""}
               onChange={({ target: { value } }) => {
                 const chosen = classes.find((option) => option.id === value);
-                setTarget(
+                choose(
                   chosen ? { kind: "class", id: chosen.id, locationId: chosen.locationId, name: chosen.name } : null
                 );
               }}
@@ -249,7 +282,12 @@ function Write({
               </span>
             </>
           ) : null}
-          <span className="relative min-w-0 break-words">{target ? `Para ${who}` : "Tu aviso"}</span>
+          <span className="relative min-w-0 break-words">
+            {target ? `Para ${who}` : "Tu aviso"}
+            {several && target && target.kind !== "site" ? (
+              <span className="block text-base font-medium">{siteName(target.locationId)}</span>
+            ) : null}
+          </span>
         </p>
         <div className="grid gap-4 p-5 lg:p-7">
           <label className="grid gap-1.5 font-semibold">
@@ -278,7 +316,7 @@ function Write({
               className={cn(fieldClass, "bg-club-bg py-3 leading-snug")}
             />
             <p id={`${id}-care`} className="text-club-soft">
-              Lo leen todas. No pongas nada de salud ni nombres de gimnastas.
+              Lo leen todas las familias. No pongas nada de salud ni nombres de gimnastas.
             </p>
           </div>
           <div className="border-t border-club-line pt-3">
@@ -292,27 +330,28 @@ function Write({
               Que contesten «Sí» o «No» por cada gimnasta
             </label>
             {asks ? (
-              <label className="mt-2 grid max-w-[240px] gap-1.5 font-semibold">
-                Último día para contestar
-                <input
-                  type="date"
-                  required
-                  min={days.first}
-                  max={days.last}
-                  value={lastDay}
-                  onChange={(event) => setLastDay(event.target.value)}
-                  className={cn(fieldClass, "bg-club-bg")}
-                />
-              </label>
+              <>
+                <p className="mb-3 mt-1">
+                  Acaba el mensaje con la pregunta. Por ejemplo: <b className="font-semibold">«¿Viene al torneo?»</b>
+                </p>
+                <label className="grid max-w-[240px] gap-1.5 font-semibold">
+                  Último día para contestar
+                  <input
+                    type="date"
+                    required
+                    min={days.first}
+                    max={days.last}
+                    value={lastDay}
+                    onChange={(event) => setLastDay(event.target.value)}
+                    className={cn(fieldClass, "bg-club-bg")}
+                  />
+                </label>
+              </>
             ) : null}
           </div>
         </div>
       </div>
-      {error ? (
-        <p role="alert" className="rounded-2xl bg-club-fill px-4 py-3 font-semibold text-club-due">
-          {error}
-        </p>
-      ) : null}
+      {target ? problem : null}
       <ClubButton type="submit" aria-disabled={busy || undefined} className="justify-self-start">
         {busy ? "Enviando…" : target ? `Enviar a ${who}` : "Enviar"}
       </ClubButton>
@@ -372,24 +411,34 @@ function Sent({
       label: question?.open ? "Sin contestar" : "No contestaron",
       who: waiting,
     },
-    { label: "Sin acceso al portal: díselo tú", who: unreachable },
+    { label: "Sin acceso al portal", who: unreachable },
   ].filter(({ who }) => who.length);
+
+  const counts = [
+    { label: "Sí", count: yes.length },
+    { label: "No", count: no.length },
+    ...(question?.open || waiting.length
+      ? [{ label: question?.open ? "Sin contestar" : "No contestaron", count: waiting.length }]
+      : []),
+    ...(unreachable.length ? [{ label: "Sin acceso", count: unreachable.length }] : []),
+  ];
 
   return (
     <li className="border-t border-club-line py-5 first:border-0">
-      <h3 className="break-words text-lg font-semibold leading-snug">{notice.title}</h3>
-      <p className="text-club-soft">
-        {notice.to}, {notice.when}
-      </p>
+      <div className="flex items-start gap-3">
+        {notice.look ? <Dress look={notice.look} className="mt-0.5 w-9" /> : null}
+        <div className="min-w-0">
+          <h3 className="break-words text-lg font-semibold leading-snug">{notice.title}</h3>
+          <p className="text-club-soft">
+            {notice.to}, {notice.when}
+          </p>
+        </div>
+      </div>
       <p className="mt-1.5 line-clamp-3 whitespace-pre-line break-words">{notice.body}</p>
       {question ? (
         <>
-          <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-1">
-            {[
-              ["Sí", yes.length],
-              ["No", no.length],
-              [question.open ? "Faltan" : "No contestaron", waiting.length + unreachable.length],
-            ].map(([label, count]) => (
+          <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
+            {counts.map(({ label, count }) => (
               <div key={label} className="flex flex-col-reverse">
                 <dt className="text-club-soft">{label}</dt>
                 <dd className="font-club-display text-[28px] font-bold leading-none">{count}</dd>
@@ -397,8 +446,16 @@ function Sent({
             ))}
           </dl>
           <p className="mt-1.5 text-club-soft">
+            De {question.gymnasts.length} {question.gymnasts.length === 1 ? "gimnasta" : "gimnastas"}.{" "}
             {question.open ? `Pueden contestar hasta el ${question.lastDay}.` : `Se cerró el ${question.lastDay}.`}
           </p>
+          {question.open && unreachable.length ? (
+            <p className="mt-1.5 font-semibold">
+              {unreachable.length === 1
+                ? "Hay una familia sin acceso al portal: díselo tú."
+                : `De ${unreachable.length} gimnastas, nadie tiene acceso al portal: díselo tú.`}
+            </p>
+          ) : null}
           <details className="mt-1">
             <summary className="inline-flex min-h-12 cursor-pointer items-center font-semibold underline underline-offset-4">
               Ver quién
@@ -412,9 +469,16 @@ function Sent({
               ))}
             </dl>
           </details>
+          {question.remindTomorrow && waiting.length ? (
+            <p className="text-club-soft">
+              {question.remindedAt
+                ? "Ya se lo has recordado. Podrás repetirlo mañana."
+                : "Si alguna no contesta, mañana podrás recordárselo."}
+            </p>
+          ) : null}
           {question.canRemind && waiting.length ? (
             <ClubButton tone="soft" aria-disabled={busy || undefined} onClick={() => void remind()} className="mt-1">
-              {busy ? "Enviando…" : "Recordárselo a las que faltan"}
+              {busy ? "Enviando…" : "Recordárselo a quien no ha contestado"}
             </ClubButton>
           ) : null}
         </>
