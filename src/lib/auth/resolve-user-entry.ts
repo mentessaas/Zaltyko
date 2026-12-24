@@ -7,6 +7,7 @@ import {
 import { resolveUserHome } from "@/lib/auth/resolve-user-home";
 import { getRegistrationContinuationPath } from "@/lib/auth/registration-paths";
 import { isMissingCanonicalOwnerSchema } from "@/lib/auth/canonical-owner-schema";
+import { COACH_HOME, COACH_START } from "@/modules/coach-account/domain/coach-account";
 
 /**
  * Resuelve la entrada tras autenticar sin adelantarse a una invitación.
@@ -69,6 +70,22 @@ export async function resolveUserEntry(
     return {
       ...coachOrFamily,
       destination: "academy_workspace" as const,
+      membershipRole: null,
+      activeAcademyId: null,
+    };
+  }
+  // A coach with an account of her own (ADR-0036). A club always goes first, and
+  // `findCoachEntry` never throws: if it cannot tell, she enters as everybody.
+  const { findCoachEntry, isCoachAccountAvailable } = await import(
+    "@/modules/coach-account/application/coach-account"
+  );
+  const coach = await findCoachEntry(user.id);
+  if (coach.state !== "none" || (requestedInitialRole === "coach" && (await isCoachAccountAvailable()))) {
+    return {
+      destination: "global_dashboard" as const,
+      redirectUrl: coach.state === "none" ? COACH_START : COACH_HOME,
+      reason: coach.state === "none" ? "coach-account-start" : "coach-account",
+      profileRole: "coach" as const,
       membershipRole: null,
       activeAcademyId: null,
     };

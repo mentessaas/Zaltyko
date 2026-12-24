@@ -158,14 +158,14 @@ const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u;
 const SINGLE_LINE_CONTROL = /[\u0000-\u001f\u007f]/u;
 
 /** Texto de una línea; vacío equivale a no indicarlo. */
-const focusSchema = z
+export const planFocusSchema = z
   .string()
   .trim()
   .max(PLAN_FOCUS_MAX, `El foco admite hasta ${PLAN_FOCUS_MAX} caracteres`)
   .refine((value) => !SINGLE_LINE_CONTROL.test(value), "El foco no admite saltos de línea")
   .transform((value) => (value === "" ? null : value.normalize("NFC").replace(/\s+/gu, " ")));
 
-const noteSchema = z
+export const planNoteSchema = z
   .string()
   .trim()
   .max(PLAN_NOTE_MAX, `La nota admite hasta ${PLAN_NOTE_MAX} caracteres`)
@@ -295,8 +295,8 @@ export const saveSessionPlanCommandSchema = z
     clientRequestId: z.guid(),
     expectedRevision: z.number().int().positive().nullable(),
     source: z.enum(["manual", "template"]).default("manual"),
-    focus: focusSchema.nullable().optional(),
-    note: noteSchema.nullable().optional(),
+    focus: planFocusSchema.nullable().optional(),
+    note: planNoteSchema.nullable().optional(),
     blocks: z.array(sessionPlanBlockSchema).max(BLOCKS_MAX, `Hasta ${BLOCKS_MAX} bloques`).default([]),
     objectiveIds: z.array(z.guid()).max(PLAN_OBJECTIVES_MAX).default([]),
   })
@@ -328,8 +328,8 @@ export const saveClassPlanTemplateCommandSchema = z
   .object({
     ...scopeShape,
     expectedRevision: z.number().int().positive().nullable(),
-    focus: focusSchema.nullable().optional(),
-    note: noteSchema.nullable().optional(),
+    focus: planFocusSchema.nullable().optional(),
+    note: planNoteSchema.nullable().optional(),
     blocks: z.array(templateBlockSchema).max(BLOCKS_MAX, `Hasta ${BLOCKS_MAX} bloques`).default([]),
   })
   .strict();

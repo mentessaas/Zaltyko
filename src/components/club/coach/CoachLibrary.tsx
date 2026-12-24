@@ -1,0 +1,225 @@
+"use client";
+
+import { useEffect, useId, useState, type ReactNode } from "react";
+
+import { clubRequest, errorText } from "@/lib/club-ui/request";
+import { formatCatalogGroup, formatCatalogValue } from "@/components/element-library/format";
+import type { CatalogApparatus, CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import type {
+  PersonCatalogResult,
+  PersonElementCard,
+  PersonElementSummary,
+} from "@/modules/element-library/application/person-reads";
+import { ElementAnimation } from "@/modules/element-library/animation/ElementAnimation";
+import { SKILL_APPARATUS_BY_DISCIPLINE, skillApparatusLabels } from "@/modules/skill-levels/domain/skill-levels";
+
+import { ClubDialog } from "../ClubDialog";
+import { ClubIcon } from "../ClubIcon";
+import { ClubButton, Segmented } from "../controls";
+
+const DISCIPLINE: Partial<Record<CatalogDiscipline, string>> = {
+  artistic_female: "Femenina",
+  artistic_male: "Masculina",
+};
+
+export interface CoachLibraryProps {
+  /** The ones with elements to show. */
+  disciplines: readonly CatalogDiscipline[];
+  animations: boolean;
+  /** Where to start; with `fixed` she cannot leave it: it is the apparatus of a part of her plan. */
+  start?: { discipline: CatalogDiscipline; apparatus: CatalogApparatus };
+  fixed?: boolean;
+  /** What to do with an element she has opened. */
+  action?: (element: PersonElementSummary) => ReactNode;
+}
+
+/** The library of elements, without a club: find one, read it and see how it moves. */
+export function CoachLibrary({ disciplines, animations, start, fixed = false, action }: CoachLibraryProps) {
+  const id = useId();
+  const [discipline, setDiscipline] = useState(start?.discipline ?? disciplines[0]!);
+  const [apparatus, setApparatus] = useState<CatalogApparatus>(
+    start?.apparatus ?? (SKILL_APPARATUS_BY_DISCIPLINE[discipline][0] as CatalogApparatus)
+  );
+  const [text, setText] = useState("");
+  const [asked, setAsked] = useState("");
+  const [found, setFound] = useState<PersonCatalogResult | null>(null);
+  const [failed, setFailed] = useState("");
+  const [again, setAgain] = useState(0);
+  const [open, setOpen] = useState<PersonElementSummary | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAsked(text.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    const query = new URLSearchParams({ discipline, apparatus, ...(asked.length > 1 ? { q: asked } : {}) });
+    clubRequest<PersonCatalogResult>(`/api/v1/coach/library?${query}`, { signal: stop.signal })
+      .then((result) => {
+        setFound(result);
+        setFailed("");
+      })
+      .catch((cause: unknown) => {
+        if (!stop.signal.aborted) setFailed(errorText(cause));
+      });
+    return () => stop.abort();
+  }, [discipline, apparatus, asked, again]);
+
+  const change = (next: CatalogDiscipline) => {
+    setDiscipline(next);
+    setApparatus(SKILL_APPARATUS_BY_DISCIPLINE[next][0] as CatalogApparatus);
+    setFound(null);
+  };
+
+  return (
+    <div>
+      <div className="grid gap-3">
+        {fixed || disciplines.length < 2 ? null : (
+          <Segmented
+            label="Disciplina"
+            options={disciplines.map((value) => ({ value, label: DISCIPLINE[value] ?? value }))}
+            value={discipline}
+            onChange={change}
+            className="justify-self-start"
+          />
+        )}
+        {fixed ? null : (
+          <div role="group" aria-label="Aparato" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+            {(SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[]).map((one) => (
+              <button
+                key={one}
+                type="button"
+                aria-pressed={one === apparatus}
+                onClick={() => {
+                  setApparatus(one);
+                  setFound(null);
+                }}
+                className="min-h-11 shrink-0 rounded-[14px] bg-club-fill px-4 font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+              >
+                {skillApparatusLabels[one]}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="flex items-center gap-2.5 rounded-2xl bg-club-fill px-4 text-club-soft focus-within:outline focus-within:outline-[3px] focus-within:outline-club-go">
+          <ClubIcon name="buscar" />
+          <span className="sr-only">Buscar un elemento</span>
+          <input
+            type="search"
+            value={text}
+            maxLength={80}
+            autoComplete="off"
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Busca por su nombre"
+            className="min-h-[54px] min-w-0 flex-1 bg-transparent text-club-ink outline-none [--club-focus:transparent] placeholder:text-club-soft"
+          />
+        </label>
+      </div>
+
+      {failed ? (
+        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="flex-1">{failed}</p>
+          <ClubButton tone="soft" onClick={() => setAgain((value) => value + 1)}>
+            Volver a intentarlo
+          </ClubButton>
+        </div>
+      ) : (
+        <p id={`${id}-count`} role="status" className="mt-4 text-club-soft">
+          {!found
+            ? "Buscando…"
+            : found.elements.length
+              ? `${found.elements.length === 1 ? "1 elemento" : `${found.elements.length} elementos`}${found.truncated ? ". Hay más: escribe parte del nombre" : ""}`
+              : "No hay ninguno con ese nombre en este aparato."}
+        </p>
+      )}
+
+      <ul aria-describedby={`${id}-count`} className="mt-2 grid gap-1.5 lg:grid-cols-2 lg:gap-2">
+        {(failed ? [] : (found?.elements ?? [])).map((element) => (
+          <li key={element.id} className="[contain-intrinsic-size:auto_72px] [content-visibility:auto]">
+            <button
+              type="button"
+              onClick={() => setOpen(element)}
+              className="flex min-h-[68px] w-full items-center gap-3.5 rounded-2xl bg-club-fill p-2.5 pr-4 text-left hover:bg-club-fill-2"
+            >
+              <span className="grid h-12 w-14 shrink-0 place-items-center rounded-xl bg-club-bg font-club-display text-lg font-bold">
+                {element.valueLetter ?? formatCatalogValue(element).replace(" p.", "")}
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block font-semibold leading-snug">{element.shortName}</b>
+                <span className="block text-[15px] text-club-soft">{formatCatalogGroup(element.group)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <ClubDialog open={Boolean(open)} label={open?.shortName ?? "Elemento"} onClose={() => setOpen(null)}>
+        {open ? (
+          <ElementSheet key={open.id} element={open} animations={animations} onClose={() => setOpen(null)}>
+            {action?.(open)}
+          </ElementSheet>
+        ) : null}
+      </ClubDialog>
+    </div>
+  );
+}
+
+function ElementSheet({
+  element,
+  animations,
+  onClose,
+  children,
+}: {
+  element: PersonElementSummary;
+  animations: boolean;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  const [card, setCard] = useState<PersonElementCard | null>(null);
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    const stop = new AbortController();
+    clubRequest<PersonElementCard>(`/api/v1/coach/library/${element.id}`, { signal: stop.signal })
+      .then(setCard)
+      .catch((cause: unknown) => {
+        if (!stop.signal.aborted) setFailed(errorText(cause));
+      });
+    return () => stop.abort();
+  }, [element.id]);
+
+  return (
+    <article className="grid gap-4 p-5 sm:p-6">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold leading-tight">{element.name}</h2>
+          <p className="mt-1.5 text-club-soft">
+            {skillApparatusLabels[element.apparatus]}, {formatCatalogGroup(element.group).toLowerCase()}, valor{" "}
+            {formatCatalogValue(element)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-club-fill"
+        >
+          <ClubIcon name="cerrar" />
+        </button>
+      </header>
+      {failed ? <p role="alert">{failed}</p> : null}
+      {card && animations ? (
+        <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} />
+      ) : null}
+      {card?.description ? <p className="whitespace-pre-line text-lg leading-snug">{card.description}</p> : null}
+      {card?.localVocabulary ? (
+        <p className="text-club-soft">
+          En {card.localVocabulary.countryName}:{" "}
+          {card.localVocabulary.terms.map(({ es, local }) => `«${es}» es «${local.join("» o «")}»`).join("; ")}
+        </p>
+      ) : null}
+      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+      {card ? <p className="text-sm text-club-soft [overflow-wrap:anywhere]">{card.attribution}</p> : null}
+    </article>
+  );
+}

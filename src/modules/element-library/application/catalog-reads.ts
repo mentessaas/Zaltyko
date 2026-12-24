@@ -48,15 +48,15 @@ import { iso, UUID_PATTERN } from "./values";
  * en memoria (sin acentos, como `normalizeSearchText`). Un código de puntuación
  * tiene unos cientos de elementos por disciplina.
  */
-const CATALOG_SCAN_MAX = 5_000;
+export const CATALOG_SCAN_MAX = 5_000;
 
-function toPoints(value: string | number | null): number | null {
+export function toPoints(value: string | number | null): number | null {
   if (value === null) return null;
   const points = Number(value);
   return Number.isFinite(points) ? points : null;
 }
 
-type EditionRow = {
+export type EditionRow = {
   id: string;
   code: string;
   discipline: string;
@@ -67,7 +67,7 @@ type EditionRow = {
   document_url: string;
 };
 
-function editionView(row: EditionRow): EditionView {
+export function editionView(row: EditionRow): EditionView {
   return {
     id: row.id,
     code: row.code,
@@ -92,7 +92,7 @@ function editionView(row: EditionRow): EditionView {
  * de la anterior siguen abriéndose por su id (ficha y enlaces), pero no salen
  * en la búsqueda.
  */
-async function loadPublishedEdition(tx: TransactionClient, discipline: CatalogDiscipline): Promise<EditionView | null> {
+export async function loadPublishedEdition(tx: TransactionClient, discipline: CatalogDiscipline): Promise<EditionView | null> {
   const result = await tx.execute(sql`
     select id, code, discipline, title, cycle_start, cycle_end, cover_date::text as cover_date, document_url
     from zaltyko.catalog_element_editions
@@ -123,13 +123,15 @@ type SummaryRow = {
 
 const groupCollator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 
-function valueRank(element: CatalogElementSummary): number {
+function valueRank(element: Pick<CatalogElementSummary, "valueLetter" | "valuePoints">): number {
   if (element.valueLetter) return VALUE_LETTERS.indexOf(element.valueLetter);
   return element.valuePoints ?? Number.MAX_SAFE_INTEGER;
 }
 
 /** Aparato (orden de la disciplina), grupo (1, 2, … 10), valor y nombre. */
-function compareElements(left: CatalogElementSummary, right: CatalogElementSummary): number {
+type Ordered = Omit<CatalogElementSummary, "hasNote">;
+
+export function compareElements(left: Ordered, right: Ordered): number {
   return (
     CATALOG_APPARATUS.indexOf(left.apparatus) - CATALOG_APPARATUS.indexOf(right.apparatus) ||
     groupCollator.compare(left.group, right.group) ||

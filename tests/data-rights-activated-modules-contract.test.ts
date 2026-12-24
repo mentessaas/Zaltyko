@@ -20,6 +20,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
+  PERSONAL_ACCOUNT_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
 } from "@/modules/data-rights/application/catalog";
@@ -264,6 +265,7 @@ describe("inventario de derechos de datos frente al SQL", () => {
     ...ALL_KNOWN_CANONICAL_TABLE_NAMES,
     ...OPTIONAL_EXPORT_MODULE_GROUPS.flat().map((table) => table.table),
     ...OPTIONAL_SHARED_CATALOG_TABLES.map((table) => table.table),
+    ...PERSONAL_ACCOUNT_TABLES.map((table) => table.table),
     ...OPTIONAL_INCLUDED_EXPORT_TABLES.map((table) => table.name),
   ];
 
@@ -320,6 +322,23 @@ describe("inventario de derechos de datos frente al SQL", () => {
     ]);
     expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_USER_NOTICES_EXPORT_TABLES);
     expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => name === "user_notices")).toBe(false);
+  });
+
+  it("the account of a coach belongs to her: no academy in it, and it goes with her account", () => {
+    const candidate = parseCreateTables("docs/deployment/candidates/20261224170000_coach_accounts_candidate.sql", "zaltyko");
+    expect([...candidate.keys()]).toEqual(PERSONAL_ACCOUNT_TABLES.map(({ table }) => table));
+    for (const { table, columns } of PERSONAL_ACCOUNT_TABLES) {
+      expect([...columns].sort(), table).toEqual([...candidate.get(table)!.columns].sort());
+      // Nothing of a club, and no place to put a gymnast.
+      for (const column of columns) expect(column, table).not.toMatch(/organization|location|athlete|guardian|family|group|class|session/);
+      expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => (name as string) === table)).toBe(false);
+    }
+    expect(candidate.get("coach_accounts")!.foreignKeys).toEqual([
+      { columns: ["user_id"], target: "auth.users", action: "cascade" },
+    ]);
+    expect(candidate.get("coach_plans")!.foreignKeys).toEqual([
+      { columns: ["user_id"], target: "zaltyko.coach_accounts", action: "cascade" },
+    ]);
   });
 
   it("declara el recuento de los intentos de cobro automático con exactamente las columnas del candidato", () => {

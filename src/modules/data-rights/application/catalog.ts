@@ -201,6 +201,23 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
  * nunca salen en el paquete de una academia y se borran
  * CONTENT_NOTICE_SENDER_RETENTION_DAYS días después del cierre del aviso.
  */
+/**
+ * What belongs to a person and to no academy (ADR-0036, candidate
+ * 20261224170000, not applied): it has no organization_id. The bundle of an
+ * academy neither exports nor counts nor names it; the export only checks that
+ * the tables are the reviewed ones. It goes with the account when that is erased.
+ */
+export const PERSONAL_ACCOUNT_TABLES = [
+  {
+    table: "coach_accounts",
+    columns: ["user_id", "display_name", "disciplines", "country_code", "zone", "terms_version", "accepted_at", "suspended_at", "revision", "created_at", "updated_at"],
+  },
+  {
+    table: "coach_plans",
+    columns: ["id", "user_id", "title", "focus", "note", "blocks", "revision", "client_request_id", "created_at", "updated_at"],
+  },
+] as const;
+
 export const OPTIONAL_SHARED_CATALOG_TABLES = [
   {
     table: "catalog_element_editions",

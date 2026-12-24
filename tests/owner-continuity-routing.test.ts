@@ -5,6 +5,12 @@ const mocks = vi.hoisted(() => ({
   ensureGlobalProfile: vi.fn(),
   findCanonicalOwnerEntry: vi.fn(),
   findCanonicalCoachOrFamilyEntry: vi.fn(),
+  findCoachEntry: vi.fn(),
+  coachAccounts: vi.fn(),
+}));
+vi.mock("@/modules/coach-account/application/coach-account", () => ({
+  findCoachEntry: mocks.findCoachEntry,
+  isCoachAccountAvailable: mocks.coachAccounts,
 }));
 
 vi.mock("@/lib/auth/resolve-user-home", () => ({
@@ -36,6 +42,46 @@ beforeEach(() => {
   mocks.ensureGlobalProfile.mockResolvedValue({ id: "profile-1" });
   mocks.findCanonicalOwnerEntry.mockResolvedValue(null);
   mocks.findCanonicalCoachOrFamilyEntry.mockResolvedValue(null);
+  mocks.findCoachEntry.mockResolvedValue({ state: "none" });
+  mocks.coachAccounts.mockResolvedValue(false);
+});
+
+describe("a coach with an account of her own (ADR-0036)", () => {
+  const home = { destination: "owner_setup", redirectUrl: "/onboarding/owner", reason: "missing-profile", profileRole: null, activeAcademyId: null };
+  const account = { state: "open", account: { displayName: "Marta" } };
+
+  it("goes to her space, and one that Zaltyko stopped goes there too, where it is told", async () => {
+    mocks.resolveUserHome.mockResolvedValue(home);
+    for (const entry of [account, { state: "suspended" }]) {
+      mocks.findCoachEntry.mockResolvedValue(entry);
+      expect((await resolveUserEntry(user)).redirectUrl).toBe("/entrenadora");
+    }
+  });
+
+  it("a club she directs, one where she coaches and a family always go first", async () => {
+    mocks.resolveUserHome.mockResolvedValue(home);
+    mocks.findCoachEntry.mockResolvedValue(account);
+    mocks.findCanonicalOwnerEntry.mockResolvedValueOnce({ organizationId: "org-1", role: "owner" });
+    expect((await resolveUserEntry(user)).redirectUrl).toBe("/owner?organizationId=org-1");
+    mocks.findCanonicalCoachOrFamilyEntry.mockResolvedValueOnce({ profileRole: "parent", redirectUrl: "/familia", reason: "canonical-guardian" });
+    expect((await resolveUserEntry(user)).redirectUrl).toBe("/familia");
+  });
+
+  it("whoever registers as a coach is asked the three questions, and a link writes nothing by itself", async () => {
+    mocks.resolveUserHome.mockResolvedValue(home);
+    mocks.coachAccounts.mockResolvedValue(true);
+    expect((await resolveUserEntry(user, "coach")).redirectUrl).toBe("/entrenadora/empezar");
+    expect(mocks.ensureGlobalProfile).not.toHaveBeenCalled();
+    // The other roles, as always.
+    expect((await resolveUserEntry(user, "owner")).redirectUrl).toBe("/owner/setup");
+  });
+
+  it("with the switch off nobody notices", async () => {
+    mocks.resolveUserHome.mockResolvedValue(home);
+    expect((await resolveUserEntry(user, "owner")).redirectUrl).toBe("/owner/setup");
+    await resolveUserEntry(user, "coach");
+    expect(mocks.ensureGlobalProfile).toHaveBeenCalled();
+  });
 });
 
 describe("continuidad de entrada Owner", () => {
