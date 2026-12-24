@@ -735,6 +735,8 @@ const outsideOwnerSurface: Record<string, string> = {
   "POST family/invitations/inspect/route.ts": "la familia invitada consulta su invitación al portal",
   "POST family/notices/read/route.ts": "la familia marca como leídos sus propios avisos",
   "PUT family/notification-preferences/route.ts": "la familia elige sus correos de avisos",
+  "PUT family/gymnasts/[athleteId]/avatar/route.ts": "la familia guarda la gimnasta que ha hecho su hija (el SQL comprueba el vínculo)",
+  "DELETE family/gymnasts/[athleteId]/avatar/route.ts": "la familia borra la gimnasta que ha hecho su hija (el SQL comprueba el vínculo)",
   "POST family/notices/answer/route.ts": "la familia contesta por sus gimnastas (el SQL comprueba el vínculo)",
   "POST family/absences/route.ts": "la familia avisa de que su gimnasta no va (el SQL comprueba el vínculo)",
   "GET notices/route.ts": "cada cuenta lee su propia campana",

@@ -144,7 +144,7 @@ export function ClubDemoFamily({ athleteId = DEMO_FAMILY[0]! }: { athleteId?: st
   return (
     <FamilyShell active="home" title={DEMO_ORGANIZATION_NAME} demo>
       <FamilyNote />
-      <FamilyHome home={home} now={demoClock(now)} />
+      <FamilyHome home={home} now={demoClock(now)} makeHref="/crea-tu-gimnasta" />
       <ClubDemoSteps current="familia" />
     </FamilyShell>
   );
