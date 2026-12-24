@@ -36,13 +36,14 @@ async function expectPgCode(promise: Promise<unknown>, code: string) {
 
 /**
  * Synthetic Auth user plus its Auth identity. `provider: "email"` is the
- * email/password identity; OAuth identities state `email_verified`.
+ * email/password identity; OAuth identities state `email_verified`. It counts
+ * as opened after any link of the test: older accounts have their own cases.
  */
 async function identity(email?: string, confirmed = true, auth: { provider?: string; emailVerified?: boolean; identityEmail?: string } = {}) {
   const userId = randomUUID();
   const normalizedEmail = email ?? `team-${userId}@example.invalid`;
-  await db.execute(sql`insert into auth.users(id,email,email_confirmed_at)
-    values (${userId}::uuid,${normalizedEmail},${confirmed ? new Date().toISOString() : null}::timestamptz)`);
+  await db.execute(sql`insert into auth.users(id,email,email_confirmed_at,created_at)
+    values (${userId}::uuid,${normalizedEmail},${confirmed ? new Date().toISOString() : null}::timestamptz,now()+interval '1 hour')`);
   const provider = auth.provider ?? "email";
   if (provider !== "none") {
     const data = { sub: userId, email: auth.identityEmail ?? normalizedEmail, ...(auth.emailVerified === undefined ? {} : { email_verified: auth.emailVerified }) };
@@ -610,6 +611,7 @@ describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1")("canonical team acce
   });
 
   describe("an account opened by somebody else with the invited email", () => {
+    const openedAt = (userId: string, createdAt: string) => db.execute(sql`update auth.users set created_at=${createdAt}::timestamptz where id=${userId}::uuid`);
     /** Somebody signed up with her email and a password of his own, and her mailbox confirmed it. */
     const setPassword = (userId: string, createdAt: string) => db.execute(sql`update auth.users
       set encrypted_password='$2a$10$synthetic-hash-of-somebody-else',created_at=${createdAt}::timestamptz where id=${userId}::uuid`);
@@ -646,6 +648,28 @@ describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1")("canonical team acce
       await expect(acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() })).rejects.toMatchObject(PROOF_NEEDED);
     });
 
+    it("asks too when he left the account without a password and keeps his session open", async () => {
+      // Opened with a link sent to his own mailbox, and its email changed to hers afterwards.
+      const f = await fixture(); const who = await identity(); await openedAt(who.userId, aMonthAgo());
+      const created = await invite(f, who);
+      const accept = () => acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() });
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      // She enters with her Google, which Supabase links to that same account.
+      await db.execute(sql`insert into auth.identities(provider_id,user_id,identity_data,provider)
+        values (${`google-${randomUUID()}`},${who.userId}::uuid,${JSON.stringify({ email: who.email, email_verified: true })}::jsonb,'google')`);
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      await prove(who.userId, who.email, new Date());
+      expect((await accept()).membership.status).toBe("active");
+    });
+
+    it("does not ask an old account that only opens with the Google of that email", async () => {
+      const f = await fixture(); const who = await identity(undefined, true, { provider: "google", emailVerified: true });
+      await openedAt(who.userId, aMonthAgo());
+      const created = await invite(f, who);
+      expect(await inspectCanonicalTeamInvitation({ userId: who.userId, token: created.token! })).toMatchObject({ mailboxProofRequired: false });
+      expect((await acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() })).membership.status).toBe("active");
+    });
+
     it("does not ask an account opened after the link, and a new link counts from the new link", async () => {
       const f = await fixture(); const who = await identity();
       const created = await invite(f, who);
@@ -676,7 +700,7 @@ describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1")("canonical team acce
 
   it("matches the invited email regardless of case and surrounding spaces", async () => {
     const f = await fixture(); const userId = randomUUID(); const base = `Mixed.${userId}@Example.Invalid`;
-    await db.execute(sql`insert into auth.users(id,email,email_confirmed_at) values (${userId}::uuid,${` ${base} `},now())`);
+    await db.execute(sql`insert into auth.users(id,email,email_confirmed_at,created_at) values (${userId}::uuid,${` ${base} `},now(),now()+interval '1 hour')`);
     await db.execute(sql`insert into auth.identities(provider_id,user_id,identity_data,provider)
       values (${`email-${userId}`},${userId}::uuid,${JSON.stringify({ sub: userId, email: base })}::jsonb,'email')`);
     const created = await createCanonicalTeamInvitation({ ...f, email: `  ${base.toUpperCase()} `, role: "coach", locationIds: [f.locationA],

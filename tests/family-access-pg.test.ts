@@ -104,9 +104,10 @@ const key = () => `family-ci-${randomUUID()}`;
 
 type Actor = { userId: string; memberId: string };
 
+/** Abierta después de cualquier enlace de la prueba; las cuentas anteriores tienen su propio caso. */
 async function authUser(email: string): Promise<string> {
   const userId = randomUUID();
-  await db.execute(sql`insert into auth.users (id, email, email_confirmed_at) values (${userId}::uuid, ${email}, now())`);
+  await db.execute(sql`insert into auth.users (id, email, email_confirmed_at, created_at) values (${userId}::uuid, ${email}, now(), now() + interval '1 hour')`);
   await db.execute(sql`insert into auth.identities (provider_id, user_id, identity_data, provider)
     values (${`email-${userId}`}, ${userId}::uuid, ${JSON.stringify({ sub: userId, email })}::jsonb, 'email')`);
   return userId;

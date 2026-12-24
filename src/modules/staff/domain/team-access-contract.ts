@@ -170,6 +170,8 @@ export type TeamInvitationInspection = {
   locations: TeamLocation[];
   /** False while the academy cannot add anyone (plan read-only); shown before accepting. */
   joinable: boolean;
+  /** Her account is older than this link and not only from Google: she chooses a new password from her mailbox first. */
+  mailboxProofRequired: boolean;
 };
 
 /**

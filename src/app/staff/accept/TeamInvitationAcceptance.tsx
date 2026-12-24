@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Invitation, teamOffer } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
+import { MailboxProof } from "@/components/invitations/MailboxProof";
+import { useRecoveryEmail } from "@/components/invitations/useRecoveryEmail";
 import { captureTeamInvitationFragment, takeTeamInvitationToken } from "@/lib/auth/team-invitation-fragment";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 import type {
@@ -33,7 +35,8 @@ function inspection(value: unknown): value is TeamInvitationInspection {
     && typeof value.organization.name === "string" && (value.role === "manager" || value.role === "coach")
     && Array.isArray(value.locations) && value.locations.length > 0
     && value.locations.every(location => record(location) && typeof location.id === "string" && typeof location.name === "string")
-    && (value.joinable === undefined || typeof value.joinable === "boolean");
+    && (value.joinable === undefined || typeof value.joinable === "boolean")
+    && (value.mailboxProofRequired === undefined || typeof value.mailboxProofRequired === "boolean");
 }
 
 function acceptance(value: unknown, inspected: TeamInvitationInspection): value is TeamInvitationAcceptanceResult {
@@ -52,7 +55,8 @@ export function TeamInvitationAcceptance() {
   const tokenRef = useRef<string | null | undefined>(undefined);
   const acceptKeyRef = useRef<string | null>(null);
   const acceptingRef = useRef(false);
-  const [phase, setPhase] = useState<"checking" | "missing" | "login" | "invalid" | "ready" | "uncertain" | "accepted">("checking");
+  const [phase, setPhase] = useState<"checking" | "missing" | "login" | "invalid" | "proof" | "ready" | "uncertain" | "accepted">("checking");
+  const recovery = useRecoveryEmail("/staff/accept");
   const [inspected, setInspected] = useState<TeamInvitationInspection | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,7 +96,7 @@ export function TeamInvitationAcceptance() {
           return;
         }
         setInspected(payload.data);
-        setPhase("ready");
+        setPhase(payload.data.mailboxProofRequired ? "proof" : "ready");
       } catch {
         if (active) {
           setPhase("invalid");
@@ -129,6 +133,10 @@ export function TeamInvitationAcceptance() {
       if (response.status >= 200 && response.status < 300 && (!record(payload) || payload.ok !== true)) {
         throw new Error("UNCONFIRMED_ACCEPTANCE");
       }
+      if (record(payload) && payload.code === "MAILBOX_PROOF_REQUIRED") {
+        setPhase("proof");
+        return;
+      }
       if (response.status < 200 || response.status >= 300) {
         setPhase("invalid");
         setInspected(null);
@@ -161,6 +169,7 @@ export function TeamInvitationAcceptance() {
         }}
         busy={busy}
         blocked={inspected?.joinable === false}
+        recovery={recovery}
         onRetry={() => setInspectionAttempt((current) => current + 1)}
         onAccept={() => void accept()}
       />
@@ -185,6 +194,8 @@ export function TeamInvitationAcceptance() {
         </section> : null}
         {error ? <p role="alert" className={ERROR}>{error}</p> : null}
         {phase === "invalid" ? <button type="button" className={`${BUTTON} mt-4`} onClick={() => setInspectionAttempt(current => current + 1)}>Volver a comprobar invitación</button> : null}
+        {phase === "proof" ? <MailboxProof state={recovery.state} onSend={recovery.send} onDone={() => setInspectionAttempt(current => current + 1)}
+          styles={{ title: PANEL_TITLE, text: "text-sm leading-6 text-ramp-600", error: ERROR, primary: BUTTON, secondary: OUTLINE_BUTTON }} /> : null}
         {inspected && (phase === "ready" || phase === "uncertain") ? <section className={error ? "mt-6" : ""} aria-labelledby="invitation-summary-title">
           <h2 id="invitation-summary-title" className={PANEL_TITLE}>Revisa el acceso solicitado</h2>
           <dl className="mt-4 border-t-[3px] border-mat-night text-sm">

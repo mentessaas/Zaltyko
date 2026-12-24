@@ -6,7 +6,7 @@ import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { askForRecoveryEmail } from "@/lib/auth/recovery-email";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
 
 export function ForgotPasswordForm({
@@ -20,12 +20,6 @@ export function ForgotPasswordForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  let supabase: ReturnType<typeof createClient> | null = null;
-  try {
-    supabase = createClient();
-  } catch {
-    supabase = null;
-  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,36 +30,21 @@ export function ForgotPasswordForm({
       setError("Escribe una dirección de correo válida.");
       return;
     }
-    if (!supabase) {
-      setError(
-        "El servicio de acceso no está disponible. Inténtalo más tarde."
-      );
-      return;
-    }
 
     setBusy(true);
-    try {
-      const resetPath = `/reset-password?next=${encodeURIComponent(nextPath)}`;
-      const callback = new URL("/auth/callback", window.location.origin);
-      callback.searchParams.set("next", resetPath);
-      const { error: requestError } = await supabase.auth.resetPasswordForEmail(
-        normalizedEmail,
-        { redirectTo: callback.toString() }
+    const answer = await askForRecoveryEmail({ email: normalizedEmail, next: nextPath });
+    setBusy(false);
+    if (answer === "asked") {
+      // Keep the same response for known and unknown addresses to prevent account enumeration.
+      setMessage(
+        "Si existe una cuenta con ese correo, recibirá un enlace para crear una contraseña nueva. Revisa también el correo no deseado."
       );
-      if (requestError) {
-        setError(
-          "No pudimos enviar el enlace. Revisa el correo e inténtalo de nuevo más tarde."
-        );
-      } else {
-        // Keep the same response for known and unknown addresses to prevent account enumeration.
-        setMessage(
-          "Si existe una cuenta con ese correo, recibirá un enlace para crear una contraseña nueva. Revisa también el correo no deseado."
-        );
-      }
-    } catch {
-      setError("No pudimos enviar el enlace. Inténtalo de nuevo más tarde.");
-    } finally {
-      setBusy(false);
+    } else {
+      setError(
+        answer === "wait"
+          ? "Has pedido varios correos seguidos. Espera unos minutos y prueba otra vez."
+          : "No pudimos enviar el enlace. Inténtalo de nuevo más tarde."
+      );
     }
   }
 

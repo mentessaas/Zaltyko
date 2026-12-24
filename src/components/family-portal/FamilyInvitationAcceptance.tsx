@@ -5,13 +5,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { familyOffer, Invitation } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
+import { MailboxProof } from "@/components/invitations/MailboxProof";
+import { useRecoveryEmail } from "@/components/invitations/useRecoveryEmail";
 import { familyRequest } from "@/components/family-portal/family-access-fetch";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
-import { captureFamilyInvitationFragment, takeFamilyInvitationToken } from "@/lib/auth/family-invitation-fragment";
+import { captureFamilyInvitationFragment, FAMILY_INVITATION_PATH, takeFamilyInvitationToken } from "@/lib/auth/family-invitation-fragment";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 
-type Inspection = { academyName: string; grantViewAthletes: boolean };
-type Phase = "checking" | "missing" | "login" | "invalid" | "ready" | "accepted";
+type Inspection = { academyName: string; grantViewAthletes: boolean; mailboxProofRequired?: boolean };
+type Phase = "checking" | "missing" | "login" | "invalid" | "proof" | "ready" | "accepted";
 
 const GENERIC_ERROR =
   "No se pudo verificar esta invitación con tu cuenta. Comprueba que has entrado con la cuenta del correo al que te invitaron y que ese correo está confirmado. Si el enlace ya no es válido, pide uno nuevo a tu academia.";
@@ -29,6 +31,7 @@ export function FamilyInvitationAcceptance() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const recovery = useRecoveryEmail(FAMILY_INVITATION_PATH);
 
   useEffect(() => {
     captureFamilyInvitationFragment();
@@ -53,7 +56,7 @@ export function FamilyInvitationAcceptance() {
         return;
       }
       setInspected(result.data);
-      setPhase("ready");
+      setPhase(result.data.mailboxProofRequired ? "proof" : "ready");
     })();
     return () => {
       active = false;
@@ -71,6 +74,10 @@ export function FamilyInvitationAcceptance() {
     if (!result.ok) {
       if (result.status === 401) {
         setPhase("login");
+        return;
+      }
+      if (result.code === "MAILBOX_PROOF_REQUIRED") {
+        setPhase("proof");
         return;
       }
       setError(result.status === 0 ? "No se pudo confirmar el resultado. Vuelve a pulsar el botón: aceptar dos veces no duplica nada." : GENERIC_ERROR);
@@ -95,6 +102,7 @@ export function FamilyInvitationAcceptance() {
         }}
         busy={busy}
         otherTab
+        recovery={recovery}
         onRetry={() => setAttempt((current) => current + 1)}
         onAccept={() => void accept()}
       />
@@ -130,6 +138,14 @@ export function FamilyInvitationAcceptance() {
               </button>
               <p className={`${ownerUi.help} mt-3`}>Si cierras esta pestaña, vuelve a abrir el enlace del correo.</p>
             </section>
+          ) : null}
+          {phase === "proof" ? (
+            <MailboxProof
+              state={recovery.state}
+              onSend={recovery.send}
+              onDone={() => setAttempt((current) => current + 1)}
+              styles={{ title: ownerUi.cardTitle, text: ownerUi.muted, error: ownerUi.noticeError, primary: ownerUi.primaryButton, secondary: ownerUi.secondaryButton }}
+            />
           ) : null}
           {error ? <p role="alert" className={`${ownerUi.noticeError} mt-4`}>{error}</p> : null}
           {inspected && phase === "ready" ? (
