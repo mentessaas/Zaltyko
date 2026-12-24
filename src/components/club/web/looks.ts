@@ -1,5 +1,7 @@
 import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard } from "@/lib/club-ui/design";
 
+import type { ClipName } from "./story/gymnast-types";
+
 type ColorId = (typeof LEOTARD_COLORS)[number]["id"];
 type CutId = (typeof LEOTARD_CUTS)[number]["id"];
 
@@ -16,7 +18,7 @@ const PAGE_LOOKS: Record<string, Leotard> = {
   "help-title": webLook("turquesa", "wave"),
   "help-article-title": webLook("turquesa", "wave"),
   "contact-title": webLook("mandarina", "sun"),
-  "kit-title": webLook("mandarina", "band"),
+  "kit-title": webLook("mandarina", "sun"),
   "faq-page-title": webLook("frambuesa", "v"),
   "gimnasia-artistica": webLook("frambuesa", "v"),
   "gimnasia-ritmica": webLook("violeta", "wave"),
@@ -26,3 +28,13 @@ const PAGE_LOOKS: Record<string, Leotard> = {
 };
 
 export const pageLook = (id: string): Leotard => PAGE_LOOKS[id] ?? webLook("violeta", "wave");
+
+/** The element of each colour on the pages that are not a story: there is a still picture of these. */
+const PAGE_CLIPS: Partial<Record<ColorId, ClipName>> = {
+  esmeralda: "mortal",
+  granate: "mortal",
+  mandarina: "rueda",
+  turquesa: "rueda",
+};
+
+export const pageClip = ({ color }: Leotard): ClipName => PAGE_CLIPS[color.id] ?? "pirueta";

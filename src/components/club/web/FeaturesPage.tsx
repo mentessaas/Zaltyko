@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { Cloth, groupVars, Leotard } from "../Leotard";
-import { BASE3, FamilyPiece, LevelPiece, OwedPiece } from "./pieces";
+import { FamilyPhone } from "./FamilyPhone";
+import { BASE3 } from "./pieces";
+import { TryFees } from "./TryFees";
+import { TryLevel } from "./TryLevel";
 import { TryList } from "./TryList";
+import { TryWeek } from "./TryWeek";
 import { webWidth } from "./WebFrame";
-import { WeekPiece } from "./WeekPiece";
 
 /** What each part does, in the words of the screens. Only what is on in production. */
 const MORE = [
@@ -36,10 +39,10 @@ export function FeaturesPage() {
       <section aria-labelledby="feature-week" className={cn(webWidth, "pb-14 lg:pb-24")}>
         <Words id="feature-week" title="La semana, con los colores de cada grupo">
           Creas la clase una vez: grupo, días, hora y quién la da. Si cambia, la cambias para siempre o solo para un
-          día.
+          día. Toca una clase y pruébalo.
         </Words>
         <div className="mt-8">
-          <WeekPiece />
+          <TryWeek />
         </div>
       </section>
       <Row
@@ -53,20 +56,20 @@ export function FeaturesPage() {
         id="feature-fees"
         title="Quién debe, cuánto y desde cuándo"
         text="Preparas las cuotas de cada familia y apuntas los pagos según llegan. Zaltyko no cobra a las familias: ese dinero va directo a ti."
-        piece={<OwedPiece />}
+        piece={<TryFees />}
       />
       <Row
         id="feature-levels"
         title="Niveles con sus elementos, y diploma"
         text="Con la biblioteca de 1.301 elementos de artística o con los tuyos. Cuando tiene los obligatorios, pasa de nivel e imprimes su diploma."
-        piece={<LevelPiece />}
+        piece={<TryLevel />}
         flip
       />
       <Row
         id="feature-families"
         title="Las familias dejan de preguntar"
         text="Cada una ve a su gimnasta y a nadie más: cuándo entrena, si ha venido, su nivel y su cuota. Va incluido en el plan Club."
-        piece={<FamilyPiece />}
+        piece={<FamilyPhone />}
       />
       <section aria-labelledby="feature-more" className={cn(webWidth, "pb-14 pt-4 lg:pb-24")}>
         <h2 id="feature-more" className="text-[clamp(30px,4vw,48px)] font-bold">

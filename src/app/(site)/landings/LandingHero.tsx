@@ -1,11 +1,20 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { tapeButtonClass } from "@/app/(site)/mat/PublicPage";
-import { ClubButton } from "@/components/club/controls";
-import { pageLook } from "@/components/club/web/looks";
-import { StartButton, WebHero } from "@/components/club/web/WebPieces";
+import { LandingStory } from "@/components/club/web/story/LandingStory";
+import { webWidth } from "@/components/club/web/WebFrame";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { cn } from "@/lib/utils";
 import type { LandingCopy } from "./landing-copy";
+
+/** Over the piece that each page lets try, once its story is told. */
+const PIECE_TITLES: Record<LandingCopy["slug"], string> = {
+  "gimnasia-artistica": "Busca cualquier elemento",
+  "gimnasia-ritmica": "Marca lo que le sale",
+  espana: "¿Cuánto pagarías?",
+  mexico: "Prueba a marcar un pago",
+  "pasar-de-excel": "Así entra tu hoja",
+};
 
 export function LandingHero({
   copy,
@@ -16,25 +25,26 @@ export function LandingHero({
 }): JSX.Element {
   if (isNewUiEnabled()) {
     return (
-      <WebHero
-        id="landing-title"
-        look={pageLook(copy.slug)}
-        title={copy.web?.title ?? `${copy.titleLead} ${copy.titleTape}`}
-        lede={copy.web?.lead ?? copy.lead}
-        piece={piece}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <StartButton origin={copy.slug} onSunny />
-          <ClubButton asChild tone="ghost" className="min-h-14 px-4 text-lg">
-            <Link href={`/demo?origen=${copy.slug}`}>Probar la demo</Link>
-          </ClubButton>
-        </div>
-        <ul className="mt-4 grid gap-1 font-medium">
-          {copy.ticks.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </WebHero>
+      <>
+        <LandingStory
+          slug={copy.slug}
+          title={copy.web?.title ?? `${copy.titleLead} ${copy.titleTape}`}
+          lead={copy.web?.lead ?? copy.lead}
+          ticks={copy.ticks}
+        />
+        <section
+          aria-labelledby="landing-piece"
+          className={cn(webWidth, "grid items-center gap-x-16 gap-y-9 py-14 lg:grid-cols-2 lg:py-24")}
+        >
+          <div>
+            <h2 id="landing-piece" className="text-balance text-[clamp(34px,4.6vw,58px)] font-bold !leading-[1.02]">
+              {PIECE_TITLES[copy.slug]}
+            </h2>
+            <p className="mt-4 max-w-[48ch] text-xl leading-snug text-club-soft">{copy.lead}</p>
+          </div>
+          <div className="flex min-w-0 justify-center lg:justify-end">{piece}</div>
+        </section>
+      </>
     );
   }
   return (

@@ -12,7 +12,7 @@ import { LandingClose } from "@/app/(site)/landings/LandingClose";
 import { RhythmicLevelPiece } from "@/app/(site)/landings/RhythmicLevelPiece";
 import { ApparatusWall } from "@/app/(site)/landings/ApparatusWall";
 import { FeesPiece } from "@/app/(site)/mat/story/FeesPiece";
-import { OwedPiece } from "@/components/club/web/pieces";
+import { TryFees } from "@/components/club/web/TryFees";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
 
@@ -61,7 +61,7 @@ export default function RhythmicLandingPage(): JSX.Element {
             </>
           }
           body="Emites las cuotas mensuales de cada familia y registras los pagos que recibes: ves al momento qué está pendiente y qué está pagado."
-          piece={isNewUiEnabled() ? <OwedPiece /> : <FeesPiece />}
+          piece={isNewUiEnabled() ? <TryFees /> : <FeesPiece />}
         />
         <LandingFacts facts={c.facts} />
         <LandingFaq faqs={faqs} />
