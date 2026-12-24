@@ -12,6 +12,7 @@ import { ClubButton } from "../controls";
 import { joinNames, longDay } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 import { InviteForm, ShareLink } from "./InviteForm";
+import { MemberAccess } from "./MemberAccess";
 
 interface TeamProps {
   organizationId: string;
@@ -59,11 +60,16 @@ export function Team({
     window.history.replaceState(null, "", url);
   }, [startInviting]);
   const [link, setLink] = useState<{ name: string; token: string; email: string } | null>(null);
+  const [changing, setChanging] = useState<TeamPerson | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const invite = readOnly ? null : team.invite;
   const ask = (who: TeamPerson | "new") => {
     onAsk();
     setInviting(who);
+  };
+  const change = (person: TeamPerson) => {
+    onAsk();
+    setChanging(person);
   };
 
   return (
@@ -95,6 +101,16 @@ export function Team({
                   Invitar
                 </ClubButton>
               ) : null}
+              {person.accessChange === "take" ? (
+                <ClubButton
+                  tone="ghost"
+                  className="font-medium text-club-soft"
+                  aria-label={`Quitar acceso a ${person.name || "esta persona"}`}
+                  onClick={() => change(person)}
+                >
+                  Quitar acceso
+                </ClubButton>
+              ) : null}
             </li>
           );
         })}
@@ -119,6 +135,32 @@ export function Team({
           />
         ))}
       </ul>
+      {team.withoutAccess.length ? (
+        <ul aria-label="Sin acceso" className="border-t border-club-line text-club-soft">
+          {team.withoutAccess.map((person) => (
+            <li
+              key={person.key}
+              className="flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-club-line py-2.5 first:border-0"
+            >
+              <p className="min-w-0 flex-1">
+                <b className="block break-words text-[17px] font-semibold leading-snug">
+                  {person.name || "Sin nombre"}
+                </b>
+                <span className="block text-[15px]">Ya no puede entrar</span>
+              </p>
+              {person.accessChange === "give" && !readOnly ? (
+                <ClubButton
+                  tone="soft"
+                  aria-label={`Devolver acceso a ${person.name || "esta persona"}`}
+                  onClick={() => change(person)}
+                >
+                  Devolver acceso
+                </ClubButton>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className="mt-3 flex flex-wrap items-center gap-2">
         {invite ? (
           <ClubButton tone="soft" onClick={() => ask("new")}>
@@ -167,6 +209,26 @@ export function Team({
               setInviting(null);
               onSaved(`La invitación de ${name} ya estaba creada. Pulsa «Enlace nuevo» junto a su nombre.`);
             }}
+          />
+        ) : null}
+      </ClubDialog>
+      <ClubDialog
+        open={Boolean(changing)}
+        onClose={() => setChanging(null)}
+        label={changing?.accessChange === "give" ? "Devolver el acceso" : "Quitar el acceso"}
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {changing ? (
+          <MemberAccess
+            organizationId={organizationId}
+            person={changing}
+            readOnly={readOnly}
+            onClose={() => setChanging(null)}
+            onSaved={(text) => {
+              setChanging(null);
+              onSaved(text);
+            }}
+            onFailed={onFailed}
           />
         ) : null}
       </ClubDialog>
@@ -242,7 +304,7 @@ function Pending({
         <b className="block break-words text-[17px] font-semibold leading-snug">{name}</b>
         <span className="block break-words text-[15px] text-club-soft">
           {invitation.expired
-            ? "Su enlace ha caducado"
+            ? "Su enlace ya no vale"
             : `Falta que acepte. Su enlace vale hasta el ${longDay(invitation.expiresAt)}`}
         </span>
         {error ? (

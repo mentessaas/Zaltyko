@@ -12,7 +12,9 @@
  * - eligible.ts: a quién se puede poner en cada sede, para elegir antes de crear la clase.
  * - groups-by-coach.ts: qué grupos entrena cada persona, para Club.
  * - today.ts: quién está en cada sesión de Hoy.
- * Cada operación abre su propia transacción y vuelve a autorizarlo todo.
+ * - leaving.ts: quien deja el equipo deja de salir en lo que está por venir.
+ * Cada operación abre su propia transacción y vuelve a autorizarlo todo, salvo
+ * inheritance.ts y leaving.ts, que van dentro de la de quien las llama.
  */
 export {
   getClassCoaches,
@@ -21,6 +23,7 @@ export {
 } from "./coach-assignment/class-coaches";
 export { getEligibleCoachesBySite } from "./coach-assignment/eligible";
 export { getGroupsByCoach } from "./coach-assignment/groups-by-coach";
+export { getFutureClasses, leaveFutureClasses } from "./coach-assignment/leaving";
 export { getSessionCoaches, setSessionCoaches } from "./coach-assignment/session-coaches";
 export { inheritClassCoachesForNewSessions } from "./coach-assignment/inheritance";
 export { getSessionCoachSummaries, withSessionCoaches } from "./coach-assignment/today";

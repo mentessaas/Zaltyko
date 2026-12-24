@@ -106,6 +106,7 @@ describe("where the token counts", () => {
     // Lasting access
     "/api/v1/owner/staff/invitations",
     "/api/v1/owner/staff/access",
+    "/api/v1/owner/staff/members/m1/access",
     "/api/v1/owner/family-access",
     "/api/v1/owner/guardians/g1/contacts",
     "/api/v1/family/invitations/accept",

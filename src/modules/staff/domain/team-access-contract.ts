@@ -81,6 +81,25 @@ export function canManageTeamInvitation(authority: TeamInviterAuthority, invitat
   return invitation.locationIds.length > 0 && invitation.locationIds.every(id => allowed.has(id));
 }
 
+/** Any change to her role, sites or state gives another one. */
+export const teamMemberVersionSchema = z.string().regex(/^v1_[a-f0-9]{64}$/u);
+
+/**
+ * Whose access somebody may take away and give back: whoever she could invite.
+ * Nobody can invite an administrator, so only the owner acts on one. Nobody
+ * acts on an owner, nor on herself: a club never runs out of owners this way.
+ */
+export function canChangeMemberAccess(
+  viewer: TeamInviterAuthority & { memberId: string },
+  /** `locationIds`: null = every site of the academy. */
+  member: { id: string; role: TeamMemberRole; locationIds: string[] | null },
+): boolean {
+  if (member.id === viewer.memberId || member.role === "owner") return false;
+  if (member.role === "admin") return viewer.role === "owner";
+  if (member.locationIds === null && viewer.locationIds !== null) return false;
+  return canManageTeamInvitation(viewer, { role: member.role, locationIds: member.locationIds ?? [] });
+}
+
 /**
  * Delivery while the isolated transactional email (G4) is off: a one-time link
  * the academy copies and shares. When G4 is enabled, the same invitation can
@@ -123,8 +142,26 @@ export type TeamAccess = {
     effectiveLocations: TeamLocation[];
     /** Linked team profile (staff_profiles.member_id), if any. */
     staffProfile: { id: string; name: string } | null;
+    /** What this viewer may do with her access. */
+    accessChange: TeamAccessChange | null;
   }>;
 };
+export type TeamAccessChange = "take" | "give";
+/** Somebody's access and what taking it away changes, to say it before. */
+export type TeamMemberAccess = {
+  id: string;
+  name: string;
+  role: TeamMemberRole;
+  status: TeamMemberStatus;
+  version: string;
+  /** The classes to come she is named in, and how many end up with nobody. */
+  classes: string[];
+  sessions: number;
+  uncovered: number;
+  /** Links she sent that nobody has used: without her access they stop working. */
+  invitations: number;
+};
+export type TeamMemberAccessResult = { id: string; status: "active" | "suspended"; sessions: number; uncovered: number; replayed: boolean };
 export type TeamInvitationResult = { invitation: TeamInvitation; token: string | null; replayed: boolean; delivery: TeamInvitationDelivery };
 export type TeamInvitationRevokeResult = { id: string; status: "revoked"; revision: number; replayed: boolean };
 export type TeamInvitationInspection = {

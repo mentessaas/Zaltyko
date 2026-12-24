@@ -16,6 +16,14 @@ source:
 - Retirados `src/app/api/ai`, `src/lib/ai` y la burbuja de chat del `/dashboard` antiguo (MiniMax). Producción no tenía su clave: la burbuja solo respondía frases fijas.
 - Decisiones en la ADR-0035 (también el diseño de las puertas 2 y 3, sin construir), riesgos en `docs/security/ai-assistant-threat-model.md`, uso en `docs/producto/ayudante.md`.
 
+## 2026-12-24 — Quitar el acceso a alguien del equipo, y devolverlo
+
+- Hasta hoy nadie podía: una entrenadora que se iba seguía entrando. En Club, «Quitar acceso» junto a cada persona y «Devolver acceso» debajo del equipo. **Sin SQL.**
+- Puede quien podría invitarla; a la administración, solo la dirección. Nadie se lo quita a sí misma ni a quien dirige. Vale en un club en solo lectura; devolverlo, no.
+- Se le niega en la siguiente petición, también en el móvil: se ha comprobado en web, app y base de datos. Una prueba nueva falla si alguien añade una lectura del equipo que no pida acceso activo.
+- Deja de salir en sus clases por venir y se dice antes de confirmar cuántas se quedan sin nadie. Al devolverle el acceso, las clases no vuelven solas. **Por confirmar con Elvis.**
+- La pantalla está detrás de `ZALTYKO_NEW_UI_ENABLED`, que en producción ya está encendido: al publicar se ve. Detalle en `docs/producto/quitar-acceso.md`.
+
 ## 2026-12-24 — Guías, calculadora y plantillas para clubes (rama `feat/seo-content`, sin publicar)
 
 - Fase 4, puntos 1 y 2, del plan de uso aprobado el 23-12. Vuelve `/blog` con 11 guías; `/recursos/categorias-2027` dice en qué compite cada gimnasta por año de nacimiento; `/recursos/kit-academias` se abre a Google con seis plantillas de Excel y Word.

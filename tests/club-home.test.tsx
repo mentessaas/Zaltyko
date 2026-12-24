@@ -19,10 +19,11 @@ const invitation = (extra: object = {}) => ({
 });
 const TEAM: ClubTeam = {
   people: [
-    { key: "me", name: "", role: "owner", you: true, staffProfileId: null, account: true, groupIds: [] },
-    { key: "marta", name: "Marta Gil", role: "coach", you: false, staffProfileId: "sp-marta", account: true, groupIds: ["base", "mini"] },
-    { key: "luz", name: "Luz Rey", role: null, you: false, staffProfileId: "sp-luz", account: false, groupIds: [] },
+    { key: "me", name: "", role: "owner", you: true, staffProfileId: null, account: true, groupIds: [], accessChange: null },
+    { key: "marta", name: "Marta Gil", role: "coach", you: false, staffProfileId: "sp-marta", account: true, groupIds: ["base", "mini"], accessChange: "take" },
+    { key: "luz", name: "Luz Rey", role: null, you: false, staffProfileId: "sp-luz", account: false, groupIds: [], accessChange: null },
   ],
+  withoutAccess: [],
   invitations: [invitation()],
   invite: { roles: ["coach", "manager"], sites: [{ id: "l", name: "Norte" }] },
 };
@@ -159,7 +160,7 @@ describe("the team", () => {
     const lines = within(screen.getByRole("region", { name: "Equipo" })).getAllByRole("listitem").map((item) => item.textContent);
     expect(lines).toEqual([
       "TúDirección",
-      "Marta GilEntrena a Base 3 y Mini",
+      "Marta GilEntrena a Base 3 y MiniQuitar acceso",
       "Luz ReyTodavía no usa la appInvitar",
       "Eva SanzFalta que acepte. Su enlace vale hasta el 30 de diciembreAnularEnlace nuevo",
     ]);
@@ -231,6 +232,116 @@ describe("the team", () => {
     await user.click(screen.getByRole("button", { name: "Sí, anular" }));
     await waitFor(() => expect(said()).toContain("La invitación de Eva Sanz ya no sirve."));
     expect(asked[1]).toMatchObject({ method: "DELETE", url: "/api/v1/owner/staff/invitations/inv?organizationId=org", headers: { "if-match": "3" } });
+  });
+});
+
+describe("somebody who leaves the team", () => {
+  const VERSION = `v1_${"a".repeat(64)}`;
+  const seen = (extra: object = {}) => ({
+    id: "marta", name: "Marta Gil", role: "coach", status: "active", version: VERSION, classes: ["Base 3", "Mini"], sessions: 9, uncovered: 7, invitations: 0, ...extra,
+  });
+  const out: ClubTeam = { ...TEAM, people: [TEAM.people[0]!], withoutAccess: [{ ...TEAM.people[1]!, groupIds: [], accessChange: "give" }] };
+  const dialog = () => screen.getByRole("dialog");
+  const open = (name = "Quitar acceso a Marta Gil") => user.click(screen.getByRole("button", { name }));
+
+  it("says what changes before taking her access away, and only then does it", async () => {
+    answer = (method) => (method === "GET" ? seen() : { id: "marta", status: "suspended", sessions: 9, uncovered: 7, replayed: false });
+    render(<ClubHome {...props()} />);
+    await open();
+    expect(await within(dialog()).findByText(/Deja de salir en Base 3 y Mini: son 9 clases por venir\./)).toBeTruthy();
+    expect(dialog().textContent).toContain("7 se quedan sin nadie");
+    expect(dialog().textContent).toContain("también en el móvil");
+    expect(asked.map(({ method, url }) => [method, url])).toEqual([["GET", "/api/v1/owner/staff/members/marta/access?organizationId=org"]]);
+    await user.click(within(dialog()).getByRole("button", { name: "Quitar el acceso" }));
+    await waitFor(() => expect(said()).toBe("Marta Gil ya no puede entrar. 7 clases se han quedado sin nadie: elige quién las da en Horario."));
+    expect(asked[1]).toMatchObject({
+      method: "DELETE", url: "/api/v1/owner/staff/members/marta/access?organizationId=org", headers: { "if-match": VERSION, "idempotency-key": expect.stringMatching(/^club-access:/) },
+    });
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("does nothing when she thinks better of it", async () => {
+    answer = () => seen({ classes: [], sessions: 0, uncovered: 0 });
+    render(<ClubHome {...props()} />);
+    await open();
+    expect(await within(dialog()).findByText("No tiene clases por venir.")).toBeTruthy();
+    await user.click(within(dialog()).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(asked).toHaveLength(1);
+  });
+
+  it("says that the links she sent stop working", async () => {
+    answer = () => seen({ role: "manager", invitations: 2 });
+    render(<ClubHome {...props()} />);
+    await open();
+    expect(await within(dialog()).findByText(/Los 2 enlaces que ha mandado/)).toBeTruthy();
+  });
+
+  it("asks again with the same key after a lost answer, and reads her again after a refusal", async () => {
+    let step = 0;
+    answer = (method) => {
+      if (method === "GET") return seen(step > 1 ? { version: `v1_${"c".repeat(64)}`, sessions: 10 } : {});
+      step += 1;
+      if (step === 1) return new TypeError("network");
+      if (step === 2) return Response.json({ detail: "Su acceso ha cambiado mientras lo mirabas." }, { status: 409 });
+      return { id: "marta", status: "suspended", sessions: 10, uncovered: 0, replayed: false };
+    };
+    render(<ClubHome {...props()} />);
+    await open();
+    const confirm = async () => user.click(await within(dialog()).findByRole("button", { name: "Quitar el acceso" }));
+    await confirm();
+    expect((await within(dialog()).findByRole("alert")).textContent).toContain("No hay conexión");
+    await confirm();
+    await waitFor(() => expect(within(dialog()).getByRole("alert").textContent).toContain("ha cambiado"));
+    expect(await within(dialog()).findByText(/son 10 clases por venir/)).toBeTruthy();
+    await confirm();
+    await waitFor(() => expect(said()).toContain("Marta Gil ya no puede entrar."));
+    const [lost, refused, done] = asked.filter(({ method }) => method === "DELETE").map(({ headers }) => headers);
+    expect(lost!["idempotency-key"]).toBe(refused!["idempotency-key"]);
+    expect(done!["idempotency-key"]).not.toBe(refused!["idempotency-key"]);
+    expect(done!["if-match"]).toBe(`v1_${"c".repeat(64)}`);
+  });
+
+  it("lets her try again when what changes cannot be read, and takes nothing away blind", async () => {
+    let down = true;
+    answer = () => (down ? new TypeError("network") : seen());
+    render(<ClubHome {...props()} />);
+    await open();
+    await within(dialog()).findByRole("alert");
+    expect(within(dialog()).queryByRole("button", { name: "Quitar el acceso" })).toBeNull();
+    down = false;
+    await user.click(within(dialog()).getByRole("button", { name: "Volver a intentarlo" }));
+    expect(await within(dialog()).findByRole("button", { name: "Quitar el acceso" })).toBeTruthy();
+  });
+
+  it("shows who has no access apart, and gives it back saying that her classes do not come with it", async () => {
+    answer = (method) => (method === "GET" ? seen({ status: "suspended", classes: [], sessions: 0, uncovered: 0 }) : { id: "marta", status: "active", sessions: 0, uncovered: 0, replayed: false });
+    render(<ClubHome {...props({ team: out })} />);
+    const lines = within(screen.getByRole("list", { name: "Sin acceso" })).getAllByRole("listitem").map((item) => item.textContent);
+    expect(lines).toEqual(["Marta GilYa no puede entrarDevolver acceso"]);
+    await open("Devolver acceso a Marta Gil");
+    expect(await within(dialog()).findByText(/Sus clases no vuelven solas/)).toBeTruthy();
+    await user.click(within(dialog()).getByRole("button", { name: "Devolver el acceso" }));
+    await waitFor(() => expect(said()).toBe("Marta Gil ya puede entrar otra vez. Elige sus clases en Horario."));
+    expect(asked[1]).toMatchObject({ method: "POST", url: "/api/v1/owner/staff/members/marta/access", body: { organizationId: "org" }, headers: { "if-match": VERSION } });
+  });
+
+  it("lets a read-only club take it away, not give it back, and says so before", async () => {
+    publishOwnerPlanUsage("shut", { readOnly: true, planCode: "free" });
+    answer = () => seen();
+    const view = render(<ClubHome {...props({}, { organizationId: "shut" })} />);
+    await open();
+    expect(await within(dialog()).findByText(/solo lectura/)).toBeTruthy();
+    view.unmount();
+    render(<ClubHome {...props({ team: out }, { organizationId: "shut" })} />);
+    expect(screen.getByRole("list", { name: "Sin acceso" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Devolver/ })).toBeNull();
+  });
+
+  it("offers it for nobody the server does not allow", () => {
+    render(<ClubHome {...props({ team: { ...TEAM, people: TEAM.people.map((person) => ({ ...person, accessChange: null })) } })} />);
+    expect(screen.queryByRole("button", { name: /^Quitar/ })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Sin acceso" })).toBeNull();
   });
 });
 
