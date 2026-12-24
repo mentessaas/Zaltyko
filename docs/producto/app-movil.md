@@ -5,7 +5,8 @@ like the redesigned web on a phone (`docs/design/club-ui.md`) and says the same 
 
 ## Status
 
-- Walked through with the three profiles in the iPhone simulator (iPhone 18 Pro, iOS 27) and in the Android emulator (Pixel 8, Android 16).
+- Walked through with the three profiles in the iPhone simulator (iPhone 18 Pro, iOS 27) and in the Android emulator (Pixel 8, Android 16), there
+  also the release build (43 MB, opens in under a second).
   **Not in any store and not on a real phone.**
 - It needs `ZALTYKO_BEARER_API_ENABLED` on the server. It is off in production: with it off, the app signs in and finds nothing.
 - Nothing is sold in it: the plan of the club, creating a club and writing payments down open the web (rules of Apple and Google).
@@ -59,7 +60,8 @@ the copies:** change the web and run `npm run sync:club` in `mobile/`. A test fa
   `./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a` in `android/`. With an emulator, `adb reverse` ports 8083, 3206 and the
   one of the sign-in; it is lost when `adb` starts again, and then the app says, rightly, that there is no signal.
 - `plugins/hide-in-recents.js`: from Android 13 the list of recent apps has no picture of the app. Screenshots still work.
-- Fields without `value`: on a slow phone, giving the text back at each letter loses the ones typed meanwhile.
+- Trying it by hand: `adb shell input text` shuffles letters in a password (`qpqp` arrived as `qqpp`) and fires the shortcuts of the
+  development menu. Tap the keys of the phone's own keyboard instead.
 - `@xmldom/xmldom` has one fixed version for each branch: with 0.9 for all, `expo prebuild` fails.
 - Fonts: static files of Gabarito and Figtree (OFL), made from the ones of the web.
 

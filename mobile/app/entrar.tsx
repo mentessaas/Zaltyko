@@ -29,7 +29,7 @@ const WAVE = LEOTARD_CUTS[2].path;
 export default function SignInScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const { signIn } = useSession();
-  // What is typed stays in the phone's own fields: giving it back at each letter loses some on a slow phone.
+  // What is typed stays in the phone's own fields: the screen is not painted again at each letter.
   const typed = useRef({ email: '', password: '' });
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,7 +144,6 @@ export default function SignInScreen() {
               textContentType="password"
               returnKeyType="go"
               onSubmitEditing={({ nativeEvent }) => {
-                // On Android it can arrive before the last letter does.
                 typed.current.password = nativeEvent.text;
                 void enter();
               }}
