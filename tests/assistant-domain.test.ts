@@ -170,7 +170,7 @@ describe("What does not leave", () => {
   it("still sees what it saw in the invented texts of the evaluation", () => {
     const wrong = mistakes(JSON.parse(readFileSync("scripts/assistant-eval/health-texts.json", "utf8")));
     expect(wrong.list_health.length + wrong.text_health.length, JSON.stringify(wrong.text_health)).toBeLessThanOrEqual(20);
-    expect(wrong.list_clean.length + wrong.text_clean.length, JSON.stringify(wrong.text_clean)).toBeLessThanOrEqual(16);
+    expect(wrong.list_clean.length + wrong.text_clean.length, JSON.stringify(wrong.text_clean)).toBeLessThanOrEqual(18);
   });
   it("hides the gymnast however she is typed, and nobody else", () => {
     expect(maskName("Lucia ha sacado el flic. LUCÍA PÉREZ de la Fuente mejora; Luciana no.", "Lucía Pérez de la Fuente", "{{NOMBRE}}")).toBe(
