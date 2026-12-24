@@ -49,3 +49,13 @@ export interface GymnastLook {
 }
 
 export const FIRST_LOOK: GymnastLook = { hair: "coleta", hairColor: "castano", skin: "t3", glasses: "no", bow: "si" };
+
+/** What was kept on the phone, or nothing when it is not hers any more: another version, or somebody's hand. */
+export function readLook(value: unknown): GymnastLook | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { hair, hairColor, skin, glasses, bow } = value as Record<string, unknown>;
+  const known = (list: ReadonlyArray<{ id: string }>, id: unknown) => list.some((item) => item.id === id);
+  if (!known(HAIR_STYLES, hair) || !known(HAIR_COLORS, hairColor) || !known(SKIN_TONES, skin)) return null;
+  if (!known(GLASSES, glasses) || !known(BOWS, bow)) return null;
+  return { hair, hairColor, skin, glasses, bow } as GymnastLook;
+}

@@ -1,0 +1,32 @@
+# Crea tu gimnasta
+
+A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and shares a picture of her. First step of "Mi gimnasta", approved on 2026-12-24. Behind `ZALTYKO_NEW_UI_ENABLED`, as the rest of the redesigned pages.
+
+## Rules
+
+- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. There is no gallery.
+- **One body for everybody,** soft and childlike. There is no choice of body and no words about it. Skin tones are numbered, never named after a people.
+- **Everything is free and open from the start.** Nothing is unlocked, bought, counted or compared, and she is never sad.
+- Sharing is somebody's tap, with the picture in sight. Under 14, with their parents: the page says so.
+
+## What is counted
+
+`POST /api/public/gimnasta` takes one of three words (`empezada`, `terminada`, `guardada`) and adds one to the total of that day in Redis, for 400 days. No cookies, no identifiers. The IP is only used by the rate limiter, as in every public form. The totals of the last 30 days are in `/super-admin/uso`.
+
+**Gate for the next step** (the family's screen): of 100 started, 50 finished and 15 saved or shared.
+
+## Pieces
+
+| Where | What |
+|---|---|
+| `src/lib/gymnast-avatar/look.ts` | What can be chosen, only ids. Reads what was kept and drops what it does not know |
+| `src/lib/gymnast-avatar/{head,hair,gymnast}.ts` | Her face and glasses, eight hairstyles, the scene, the poses and the still pictures. three.js, loaded only on this page |
+| `src/lib/gymnast-avatar/card.ts` | The picture to share, 1080 x 1350 |
+| `public/gimnasta/cuerpo.bin` | Her body and skeleton, made by `scripts/gymnast-avatar/build-body.ts`. Run it again after changing the script |
+| `src/components/club/gymnast/` | The page: `useGymnast` keeps her alive, `MakeGymnast` is what is seen |
+
+The movements are the ones of the home (`public/gimnasta/movimientos.json`). With less movement asked for, she stands still and only moves when an element is pressed. Without WebGL the page says so.
+
+## Not checked yet
+
+A real phone with little memory. On a Mac with the processor slowed down six times she keeps 60 frames a second.

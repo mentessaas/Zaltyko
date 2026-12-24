@@ -2,6 +2,7 @@
 export const ESSENTIAL_PUBLIC_ROUTES = [
   "/", "/features", "/pricing",
   "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
+  "/crea-tu-gimnasta",
   "/faq", "/contact", "/ayuda",
   "/terminos", "/politica-privacidad",
 ] as const;

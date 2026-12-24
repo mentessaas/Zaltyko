@@ -11,6 +11,7 @@ const SECTIONS: Array<{ title: string; links: Array<{ label: string; href: strin
       { label: "Producto", href: "/features" },
       { label: "Precios", href: "/pricing" },
       { label: "Probar la demo", href: "/demo?origen=pie" },
+      { label: "Crea tu gimnasta", href: "/crea-tu-gimnasta" },
       { label: "Crear mi club", href: "/auth/register?role=owner" },
       { label: "Entrar", href: "/auth/login" },
     ],

@@ -15,9 +15,13 @@ const glb = readFileSync(join(OUT, "gimnasta.glb"));
 const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as {
   nodes: Array<{ name: string; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>;
   scenes: Array<{ nodes: number[] }>;
+  skins: Array<{ joints: number[] }>;
 };
 const joints = new Map<string, Vector3>();
-(function walk(ids: number[], parent: Matrix4) {
+/** Her bones, from the root out: name, place of its parent in this list, and how it sits on it. */
+const skeleton: Array<[string, number, number[], number[]]> = [];
+const short = (values: number[]) => values.map((value) => Number(value.toFixed(5)));
+(function walk(ids: number[], parent: Matrix4, above: number) {
   for (const id of ids) {
     const { name, children = [], translation = [0, 0, 0], rotation = [0, 0, 0, 1], scale = [1, 1, 1] } = json.nodes[id]!;
     const local = new Matrix4().compose(
@@ -27,9 +31,11 @@ const joints = new Map<string, Vector3>();
     );
     const world = new Matrix4().multiplyMatrices(parent, local);
     joints.set(name, new Vector3().setFromMatrixPosition(world));
-    walk(children, world);
+    const isMesh = !children.length && !json.skins[0]!.joints.includes(id);
+    if (!isMesh) skeleton.push([name, above, short(translation), short(rotation)]);
+    walk(children, world, skeleton.length - 1);
   }
-})(json.scenes[0]!.nodes, new Matrix4());
+})(json.scenes[0]!.nodes, new Matrix4(), -1);
 const at = (name: string) => joints.get(name)!.clone();
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
@@ -172,11 +178,13 @@ for (let n = 0; n < count; n += 1) {
 }
 
 /* cuerpo.bin: the length of the header, the header in JSON, and the arrays one after another. */
+const padded = (text: string) => text.padEnd(Math.ceil(text.length / 4) * 4);
 const index = new Uint16Array(triangles);
-const header = Buffer.from(JSON.stringify({ count, index: index.length, scale: 1 / 20000, bones: names }).padEnd(1024));
+const words = Buffer.from(padded(JSON.stringify({ count, index: index.length, scale: 1 / 20000, bones: names, skeleton })));
+const header = Buffer.concat([Buffer.from(new Uint32Array([words.length]).buffer), words]);
 const parts = [positions, normals, bones, weights, index].map((array) => {
   const bytes = Buffer.from(array.buffer);
   return Buffer.concat([bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4)]);
 });
 writeFileSync(join(OUT, "cuerpo.bin"), Buffer.concat([header, ...parts]));
-console.log(`${count} points, ${index.length / 3} triangles, ${Math.round((1024 + parts.reduce((sum, part) => sum + part.length, 0)) / 1024)} KB, ${names.length} bones`);
+console.log(`${count} points, ${index.length / 3} triangles, ${Math.round((header.length + parts.reduce((sum, part) => sum + part.length, 0)) / 1024)} KB, ${names.length} bones`);

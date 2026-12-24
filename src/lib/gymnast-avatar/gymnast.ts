@@ -1,6 +1,6 @@
 import {
   AmbientLight,
-  type Bone,
+  Bone,
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
@@ -14,7 +14,6 @@ import {
   MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
-  Object3D,
   PerspectiveCamera,
   Quaternion,
   RedFormat,
@@ -24,7 +23,6 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 import { createBow, createHair, type Hair } from "./hair";
 import { createFace, createGlasses } from "./head";
@@ -69,13 +67,30 @@ const NEXT: Record<string, string> = {
   upperarm_r: "lowerarm_r", lowerarm_r: "hand_r", hand_r: "middle_01_r", thigh_r: "calf_r", calf_r: "foot_r",
 };
 
-export interface AvatarFiles { skeleton: ArrayBuffer; body: ArrayBuffer; moves: Record<Move, Clip> }
+/** `public/gimnasta/cuerpo.bin` and `movimientos.json`. */
+export interface AvatarFiles { body: ArrayBuffer; moves: Record<Move, Clip> }
 
-function readBody(file: ArrayBuffer, find: (name: string) => Bone) {
-  const { count, index, scale, bones } = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 0, 1024))) as {
-    count: number; index: number; scale: number; bones: string[];
+function readBody(file: ArrayBuffer) {
+  const words = new DataView(file).getUint32(0, true);
+  const { count, index, scale, bones, skeleton } = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, words))) as {
+    count: number;
+    index: number;
+    scale: number;
+    /** The bones that move her surface. */
+    bones: string[];
+    skeleton: Array<[name: string, parent: number, at: [number, number, number], turned: [number, number, number, number]]>;
   };
-  let from = 1024;
+  const rig = new Group();
+  const all: Bone[] = [];
+  for (const [name, parent, at, turned] of skeleton) {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(...at);
+    bone.quaternion.set(...turned);
+    (all[parent] ?? rig).add(bone);
+    all.push(bone);
+  }
+  let from = 4 + words;
   const next = (bytes: number) => {
     const start = from;
     from += bytes + ((4 - (bytes % 4)) % 4);
@@ -89,7 +104,7 @@ function readBody(file: ArrayBuffer, find: (name: string) => Bone) {
   geometry.setAttribute("skinIndex", new BufferAttribute(new Uint8Array(file, next(count * 4), count * 4), 4));
   geometry.setAttribute("skinWeight", new BufferAttribute(new Uint8Array(file, next(count * 4), count * 4), 4, true));
   geometry.setIndex(new BufferAttribute(new Uint16Array(file, next(index * 2), index), 1));
-  return { geometry, bones: bones.map(find) };
+  return { geometry, rig, all, moved: bones.map((name) => all.find((bone) => bone.name === name)!) };
 }
 
 /** Her leotard is painted on her: the same eight cuts as `LEOTARD_CUTS`, with sleeves, a round neck and high legs. */
@@ -143,8 +158,8 @@ export interface GymnastAvatar {
 }
 
 /** `calm`, for whoever asks for less movement: she only moves when an element is asked for. */
-export async function createAvatar(files: AvatarFiles, { calm = false }: { calm?: boolean } = {}): Promise<GymnastAvatar> {
-  const model = await new GLTFLoader().parseAsync(files.skeleton, "");
+export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: boolean } = {}): GymnastAvatar {
+  const { geometry, rig, all, moved } = readBody(files.body);
   const scene = new Scene();
   scene.add(new AmbientLight(0xffffff, 1.55));
   const sun = new DirectionalLight(0xffffff, 2.1);
@@ -156,14 +171,8 @@ export async function createAvatar(files: AvatarFiles, { calm = false }: { calm?
   tones.needsUpdate = true;
   const toon = () => new MeshToonMaterial({ gradientMap: tones, side: DoubleSide });
 
-  const old: Object3D[] = [];
-  const bones = new Map<string, Bone>();
-  model.scene.updateMatrixWorld(true);
-  model.scene.traverse((item) => {
-    if ((item as Bone).isBone) bones.set(item.name, item as Bone);
-    else if (item instanceof Mesh) old.push(item);
-  });
-  old.forEach((item) => item.removeFromParent());
+  rig.updateMatrixWorld(true);
+  const bones = new Map(all.map((item) => [item.name, item]));
   const bone = (name: string) => bones.get(name)!;
   const rest = new Map([...bones].map(([name, item]) => [name, item.quaternion.clone()]));
   const restWorld = new Map([...bones].map(([name, item]) => [name, item.getWorldQuaternion(new Quaternion())]));
@@ -175,12 +184,11 @@ export async function createAvatar(files: AvatarFiles, { calm = false }: { calm?
   const cloth = { uA: { value: new Color() }, uB: { value: new Color() }, uCut: { value: 0 } };
   dress(bodySkin, cloth);
 
-  const body = readBody(files.body, bone);
-  const mesh = new SkinnedMesh(body.geometry, bodySkin);
+  const mesh = new SkinnedMesh(geometry, bodySkin);
   mesh.frustumCulled = false;
-  mesh.bind(new Skeleton(body.bones), mesh.matrixWorld);
+  mesh.bind(new Skeleton(moved), mesh.matrixWorld);
   const floor = new Group();
-  floor.add(model.scene, mesh);
+  floor.add(rig, mesh);
   const shadow = new Mesh(new CircleGeometry(0.3, 48), new MeshBasicMaterial({ color: 0x1a1430, transparent: true, opacity: 0.16 }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.004;
@@ -212,7 +220,7 @@ export async function createAvatar(files: AvatarFiles, { calm = false }: { calm?
   for (const name of Object.keys(POSES) as Pose[]) {
     stand();
     bone("pelvis").position.copy(restPelvis);
-    model.scene.updateMatrixWorld(true);
+    rig.updateMatrixWorld(true);
     for (const [part, direction] of Object.entries({ ...LEGS, ...POSES[name] })) {
       const from = restAt.get(NEXT[part]!)!.clone().sub(restAt.get(part)!).normalize();
       const goal = new Quaternion().setFromUnitVectors(from, new Vector3(...direction).normalize()).multiply(restWorld.get(part)!);
@@ -251,7 +259,7 @@ export async function createAvatar(files: AvatarFiles, { calm = false }: { calm?
 
   const startBlend = (much: number) => {
     const seconds = calm && !moving ? 0.001 : much;
-    blend = { from: new Map([...now].map(([name, turned]) => [name, turned.clone()])), root: root.clone(), along: -model.scene.position.z, yaw, left: seconds, whole: seconds };
+    blend = { from: new Map([...now].map(([name, turned]) => [name, turned.clone()])), root: root.clone(), along: -rig.position.z, yaw, left: seconds, whole: seconds };
   };
   const begins = (name: Move) => {
     const heights = files.moves[name].com.map((point) => point[1]!);
@@ -336,7 +344,7 @@ export async function createAvatar(files: AvatarFiles, { calm = false }: { calm?
     });
     root.copy(soft < 1 ? blend.root.clone().lerp(goalRoot, soft) : goalRoot);
     bone("pelvis").position.copy(root);
-    model.scene.position.z = -(soft < 1 ? blend.along + (along - blend.along) * soft : along);
+    rig.position.z = -(soft < 1 ? blend.along + (along - blend.along) * soft : along);
     const goalYaw = moving ? TURN[moving.name] : 0;
     yaw = soft < 1 ? blend.yaw + (goalYaw - blend.yaw) * soft : goalYaw;
     floor.rotation.y = yaw + dragged;
