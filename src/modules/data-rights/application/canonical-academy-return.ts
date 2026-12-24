@@ -16,6 +16,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_SHARED_CATALOG_TABLES,
   PERSONAL_ACCOUNT_TABLES,
+  PERSONAL_PROFILE_TABLES,
   canonicalTableShapes,
   type CanonicalExportTableSpec,
 } from "./catalog";
@@ -205,8 +206,12 @@ async function verifyCatalog(tx: TransactionClient) {
   }
   const sharedCatalogs = sharedCatalogPresent.map(({ table, category, reason }) => ({ table, category, reason }));
   // What belongs to a person: all or none, with its exact columns, and never in the bundle.
-  const personalPresent = PERSONAL_ACCOUNT_TABLES.filter(table => actualColumns.has(table.table));
-  if (personalPresent.length !== 0 && personalPresent.length !== PERSONAL_ACCOUNT_TABLES.length) throw failClosed();
+  // Each candidate on its own: the profile came after the account.
+  const personalPresent = [PERSONAL_ACCOUNT_TABLES, PERSONAL_PROFILE_TABLES].flatMap(group => {
+    const present = group.filter(table => actualColumns.has(table.table));
+    if (present.length !== 0 && present.length !== group.length) throw failClosed();
+    return present;
+  });
   for (const table of personalPresent) {
     if (!exactSetMatches(actualColumns.get(table.table) ?? [], table.columns)) throw failClosed();
   }

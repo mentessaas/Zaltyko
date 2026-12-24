@@ -20,7 +20,9 @@ import {
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
+  OPTIONAL_CLUB_CHECK_EXPORT_TABLES,
   PERSONAL_ACCOUNT_TABLES,
+  PERSONAL_PROFILE_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
 } from "@/modules/data-rights/application/catalog";
@@ -266,6 +268,7 @@ describe("inventario de derechos de datos frente al SQL", () => {
     ...OPTIONAL_EXPORT_MODULE_GROUPS.flat().map((table) => table.table),
     ...OPTIONAL_SHARED_CATALOG_TABLES.map((table) => table.table),
     ...PERSONAL_ACCOUNT_TABLES.map((table) => table.table),
+    ...PERSONAL_PROFILE_TABLES.map((table) => table.table),
     ...OPTIONAL_INCLUDED_EXPORT_TABLES.map((table) => table.name),
   ];
 
@@ -339,6 +342,26 @@ describe("inventario de derechos de datos frente al SQL", () => {
     expect(candidate.get("coach_plans")!.foreignKeys).toEqual([
       { columns: ["user_id"], target: "zaltyko.coach_accounts", action: "cascade" },
     ]);
+  });
+
+  it("the profile of a coach is hers too: losing the club she asked leaves it with her", () => {
+    const candidate = parseCreateTables("docs/deployment/candidates/20261224200000_coach_profile_candidate.sql", "zaltyko");
+    const [check] = OPTIONAL_CLUB_CHECK_EXPORT_TABLES;
+    const [entry] = PERSONAL_PROFILE_TABLES;
+    expect([...candidate.keys()].sort()).toEqual([check.table, entry.table]);
+    for (const { table, columns } of [check, entry]) {
+      expect([...columns].sort(), table).toEqual([...candidate.get(table)!.columns].sort());
+      expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => (name as string) === table)).toBe(false);
+    }
+    for (const column of entry.columns) expect(column).not.toMatch(/location|athlete|guardian|family|group|class|session/);
+    expect(candidate.get("coach_profile_entries")!.foreignKeys).toEqual([
+      { columns: ["user_id"], target: "zaltyko.coach_accounts", action: "cascade" },
+      { columns: ["organization_id"], target: "zaltyko.organizations", action: "set_null" },
+    ]);
+    expect(candidate.get("club_checks")!.foreignKeys).toEqual([
+      { columns: ["organization_id"], target: "zaltyko.organizations", action: "cascade" },
+    ]);
+    expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_CLUB_CHECK_EXPORT_TABLES);
   });
 
   it("declara el recuento de los intentos de cobro automático con exactamente las columnas del candidato", () => {

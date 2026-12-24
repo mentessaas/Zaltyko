@@ -712,6 +712,8 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   // Acciones de la academia sobre el cobro automático (Fase 3): el servicio
   // exige propiedad o administración con todas las sedes antes de leer nada.
   "POST owner/payments/automatic-collection/route.ts": { guard: "resolveOwnerScope", via: "src/modules/family-collection/application/family-collection-academy-actions.ts" },
+  // The job of a coach (ADR-0036): only an active owner of that club, asked for inside the transaction.
+  "POST owner/club/job-questions/[entryId]/route.ts": { guard: "assertRunsClub", via: "src/modules/coach-account/application/coach-profile.ts" },
   "POST owner/staff/[staffProfileId]/archive/route.ts": { guard: "requireOwnerAllScope" },
   "POST owner/staff/[staffProfileId]/reactivate/route.ts": { guard: "requireOwnerAllScope" },
   "PATCH owner/staff/[staffProfileId]/route.ts": { guard: "requireOwnerAllScope" },
@@ -753,6 +755,10 @@ const outsideOwnerSurface: Record<string, string> = {
   "GET coach/plans/[planId]/route.ts": "la entrenadora lee un plan suyo (el de otra es un 404)",
   "PUT coach/plans/[planId]/route.ts": "la entrenadora cambia un plan suyo (el de otra es un 404)",
   "DELETE coach/plans/[planId]/route.ts": "la entrenadora borra un plan suyo",
+  "POST coach/profile/route.ts": "la entrenadora escribe en su propio perfil",
+  "PUT coach/profile/[entryId]/route.ts": "la entrenadora cambia algo de su perfil (lo de otra es un 404)",
+  "DELETE coach/profile/[entryId]/route.ts": "la entrenadora borra algo de su perfil",
+  "POST coach/profile/clubs/route.ts": "la entrenadora pide a un club donde entrena que confirme su trabajo",
   "GET coach/library/route.ts": "la entrenadora con espacio propio busca en la biblioteca, sin nada de ningún club",
   "GET coach/library/[elementId]/route.ts": "la entrenadora con espacio propio lee un elemento, sin notas de ningún club",
   "GET coach/library/[elementId]/animation/route.ts": "la entrenadora con espacio propio ve el movimiento de un elemento",

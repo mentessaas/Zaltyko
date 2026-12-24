@@ -63,15 +63,15 @@ export const COACH_ACCOUNT_TABLES = {
   ],
 } as const;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function rows<Row>(client: DatabaseClient, statement: SQL): Promise<Row[]> {
+export async function rows<Row>(client: DatabaseClient, statement: SQL): Promise<Row[]> {
   return (await client.execute(statement)).rows as unknown as Row[];
 }
 
 /** The exact candidate: columns, forced RLS and no access for direct clients. */
-export async function isCoachAccountStorageAvailable(client: DatabaseClient = db): Promise<boolean> {
-  for (const [table, columns] of Object.entries(COACH_ACCOUNT_TABLES)) {
+export async function areTablesExact(client: DatabaseClient, tables: Record<string, readonly string[]>): Promise<boolean> {
+  for (const [table, columns] of Object.entries(tables)) {
     const name = `zaltyko.${table}`;
     const wanted = sql.raw(`array[${columns.map((column) => `'${column}'`).join(",")}]::text[]`);
     const [row] = await rows<{ available?: unknown }>(
@@ -90,6 +90,9 @@ export async function isCoachAccountStorageAvailable(client: DatabaseClient = db
   return true;
 }
 
+export const isCoachAccountStorageAvailable = (client: DatabaseClient = db): Promise<boolean> =>
+  areTablesExact(client, COACH_ACCOUNT_TABLES);
+
 let known: { available: boolean; until: number } | null = null;
 
 /** For the entry and the menus of everybody: not knowing means there is no such account. */
@@ -105,7 +108,7 @@ export async function isCoachAccountAvailable(ttlMs = 30_000): Promise<boolean> 
   }
 }
 
-function unavailable(): OperationalError {
+export function unavailable(): OperationalError {
   return new OperationalError("FEATURE_NOT_AVAILABLE", "Tu cuenta no está disponible ahora mismo. Inténtalo más tarde.", 503);
 }
 
@@ -139,7 +142,7 @@ function planNotFound(): OperationalError {
   return new OperationalError("NOT_FOUND", "No encontramos ese plan.", 404);
 }
 
-function changedElsewhere(): OperationalError {
+export function changedElsewhere(): OperationalError {
   return new OperationalError("VERSION_CONFLICT", "Lo has cambiado en otro sitio. Vuelve a abrirlo para no pisar nada.", 409);
 }
 

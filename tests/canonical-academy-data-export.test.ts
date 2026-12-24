@@ -20,6 +20,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
   PERSONAL_ACCOUNT_TABLES,
+  PERSONAL_PROFILE_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   canonicalTableShapes,
   withLaterCandidateColumns,
@@ -377,13 +378,17 @@ describe("canonical export failure boundaries (database mocked)", () => {
   });
 
   it("exports the same with the accounts of coaches installed, and does not even name them", async () => {
-    const personal = PERSONAL_ACCOUNT_TABLES.flatMap(({ table, columns }) =>
-      columns.map(column_name => ({ table_name: table, column_name, data_type: "text" }))
-    );
-    prepareExport({ modules: [], extraCatalogRows: personal, rows: {} });
-    const result = await exportCanonicalAcademyData(actor);
-    for (const { table } of PERSONAL_ACCOUNT_TABLES) expect(result.body).not.toContain(table);
-    expect(validateCanonicalAcademyArchive({ body: result.body, organizationId: actor.organizationId }).valid).toBe(true);
+    // The account alone, and with the profile that came after it.
+    for (const installed of [PERSONAL_ACCOUNT_TABLES, [...PERSONAL_ACCOUNT_TABLES, ...PERSONAL_PROFILE_TABLES]]) {
+      const personal = installed.flatMap(({ table, columns }) =>
+        columns.map(column_name => ({ table_name: table, column_name, data_type: "text" }))
+      );
+      mocks.execute.mockReset();
+      prepareExport({ modules: [], extraCatalogRows: personal, rows: {} });
+      const result = await exportCanonicalAcademyData(actor);
+      for (const { table } of installed) expect(result.body).not.toContain(table);
+      expect(validateCanonicalAcademyArchive({ body: result.body, organizationId: actor.organizationId }).valid).toBe(true);
+    }
   });
 
   it("fails closed when a table of a coach is missing or has a column nobody reviewed", async () => {

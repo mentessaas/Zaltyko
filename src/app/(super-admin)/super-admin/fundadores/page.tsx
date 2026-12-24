@@ -1,6 +1,9 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { listCheckedClubs } from "@/modules/coach-account/application/coach-profile";
+
+import { ClubCheck } from "./ClubCheck";
 import { FounderPlanForm } from "./FounderPlanForm";
 
 export const dynamic = "force-dynamic";
@@ -58,6 +61,8 @@ export default async function FounderPlansPage() {
     limit 200
   `);
   const organizations = result.rows as OrganizationRow[];
+  // Only with the profile of a coach on: nothing else asks for it.
+  const checked = await listCheckedClubs();
 
   return (
     <div className="space-y-6">
@@ -93,6 +98,7 @@ export default async function FounderPlansPage() {
                 </p>
               </div>
               <FounderPlanForm organizationId={organization.id} organizationName={organization.name} />
+              {checked ? <ClubCheck organizationId={organization.id} checked={checked.has(organization.id)} /> : null}
             </li>
           ))}
         </ul>

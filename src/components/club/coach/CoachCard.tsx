@@ -1,13 +1,18 @@
+import type { ReactNode } from "react";
+
 import type { CoachAccount } from "@/modules/coach-account/domain/coach-account";
 
 import { joinNames } from "../gymnasts/facts";
 import { Cloth, groupVars, Leotard } from "../Leotard";
 import { disciplineLook, disciplineWords } from "./words";
 
+/** "Entrena rítmica, en Marbella". */
+export const whatSheCoaches = ({ disciplines, zone }: CoachAccount): string =>
+  `Entrena ${joinNames(disciplines.map((one) => disciplineWords[one].toLowerCase()))}${zone ? `, en ${zone}` : ""}`;
+
 /** Who she is, on the cloth of what she coaches. */
-export function CoachCard({ account }: { account: CoachAccount }) {
+export function CoachCard({ account, children }: { account: CoachAccount; children?: ReactNode }) {
   const look = disciplineLook[account.disciplines[0]!];
-  const coaches = joinNames(account.disciplines.map((one) => disciplineWords[one].toLowerCase()));
   return (
     <header
       style={groupVars(look)}
@@ -16,8 +21,7 @@ export function CoachCard({ account }: { account: CoachAccount }) {
       <Cloth look={look} />
       <h1 className="relative break-words text-[clamp(34px,5vw,60px)] font-bold leading-none">{account.displayName}</h1>
       <p className="relative mt-3 text-xl leading-snug">
-        Entrena {coaches}
-        {account.zone ? `, en ${account.zone}` : ""}
+        {whatSheCoaches(account)}
       </p>
       <div aria-hidden="true" className="relative mt-5 flex gap-2">
         {account.disciplines.map((one) => (
@@ -26,6 +30,7 @@ export function CoachCard({ account }: { account: CoachAccount }) {
           </span>
         ))}
       </div>
+      {children ? <div className="relative mt-6 flex flex-wrap gap-2">{children}</div> : null}
     </header>
   );
 }
