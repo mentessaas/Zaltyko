@@ -664,6 +664,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   // servicio repite rol y sede dentro de la transacción.
   "POST owner/family-access/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "POST owner/family-notices/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
+  "POST owner/family-notices/remind/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "POST owner/sessions/[sessionId]/change/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "PATCH owner/athletes/[athleteId]/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/billing/monthly-invoices/issue/route.ts": { guard: "resolveOwnerScope" },
@@ -734,6 +735,10 @@ const outsideOwnerSurface: Record<string, string> = {
   "POST family/invitations/inspect/route.ts": "la familia invitada consulta su invitación al portal",
   "POST family/notices/read/route.ts": "la familia marca como leídos sus propios avisos",
   "PUT family/notification-preferences/route.ts": "la familia elige sus correos de avisos",
+  "POST family/notices/answer/route.ts": "la familia contesta por sus gimnastas (el SQL comprueba el vínculo)",
+  "POST family/absences/route.ts": "la familia avisa de que su gimnasta no va (el SQL comprueba el vínculo)",
+  "GET notices/route.ts": "cada cuenta lee su propia campana",
+  "POST notices/read/route.ts": "cada cuenta marca como leída su propia campana",
   "POST family/payment-methods/route.ts": "la persona pagadora guarda o deja de usar su pago automático",
   "POST family/automatic-payment/authentication/route.ts": "la persona pagadora confirma con su banco el cobro de su cuota",
 };

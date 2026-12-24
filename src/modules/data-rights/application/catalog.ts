@@ -143,6 +143,20 @@ export const OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES = [
   },
 ] as const;
 
+/** The bell (docs/deployment/candidates/20261224120000_user_notices_candidate.sql,
+ * not applied in any environment). A notice belongs to the person it was sent
+ * to, not to the academy: it goes with the account when that is erased, and the
+ * academy's bundle says only how many there are.
+ */
+export const OPTIONAL_USER_NOTICES_EXPORT_TABLES = [
+  {
+    table: "user_notices",
+    category: "personal_notices",
+    reason: "Notices belong to the account that received them and carry its shared Auth identifier; only this academy's count is included.",
+    columns: ["id", "user_id", "organization_id", "location_id", "kind", "title", "body", "href", "dedupe_key", "created_at", "read_at"],
+  },
+] as const;
+
 export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportExcludedTable & {
   columns: readonly string[];
   /**
@@ -156,6 +170,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_FAMILY_PAYMENT_SETUP_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES,
+  OPTIONAL_USER_NOTICES_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;
@@ -736,7 +751,7 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -902,6 +917,23 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
         name: "guardian_notification_preferences",
         expectedColumns: "organization_id guardian_id email_session_changes email_manual_notices updated_at",
         orderBy: ["guardian_id"],
+      }),
+    ],
+  },
+  {
+    // What a club asks its families and what each one said (candidate 20261224130000, not applied).
+    // With values: they are the academy's records, and a guardian may ask for their own answers.
+    module: "family_answers",
+    tables: [
+      includedTable({
+        name: "family_notice_questions",
+        expectedColumns: "organization_id notice_id closes_at reminded_at created_at",
+        orderBy: ["notice_id"],
+      }),
+      includedTable({
+        name: "family_notice_athletes",
+        expectedColumns: "organization_id notice_id athlete_id answer answered_by_guardian_id answered_at",
+        orderBy: ["notice_id", "athlete_id"],
       }),
     ],
   },

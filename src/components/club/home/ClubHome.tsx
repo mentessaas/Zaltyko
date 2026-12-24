@@ -24,6 +24,8 @@ export interface ClubHomeProps {
   home: Home;
   /** She came to invite somebody. */
   inviting?: boolean;
+  /** Writing to the families from their own screen. */
+  canWrite?: boolean;
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -33,7 +35,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, canWrite = false }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -59,6 +61,7 @@ export function ClubHome({ organizationId, name, role, home, inviting = false }:
   };
   const active = academy?.locations.filter(({ isActive }) => isActive) ?? [];
   const jumps = [
+    ...(canWrite ? [{ href: `/owner/avisos?${query}`, label: "Escribir a las familias" }] : []),
     ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Fichas del equipo" }] : []),
     ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y más ajustes" }] : []),
     ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso y avisos de las familias" }]),

@@ -21,6 +21,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
+  OPTIONAL_USER_NOTICES_EXPORT_TABLES,
 } from "@/modules/data-rights/application/catalog";
 import {
   REVIEWED_DISPOSITION_OPTIONAL_GROUPS,
@@ -55,6 +56,7 @@ const CANDIDATES = {
   team_access: "docs/deployment/candidates/20261105120000_canonical_team_access_candidate.sql",
   payment_reminders: "docs/deployment/candidates/20261114120500_payment_reminders_candidate.sql",
   family_access: "docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql",
+  family_answers: "docs/deployment/candidates/20261224130000_family_answers_candidate.sql",
   element_library: "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
 } as const;
 /**
@@ -303,6 +305,20 @@ describe("inventario de derechos de datos frente al SQL", () => {
     // No es una función activada: no se exporta con valores.
     expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some((table) => table.name === "family_payment_setup_attempts")).toBe(false);
     expect(ACTIVATED_MODULES_ERASURE_POLICY.some((entry) => entry.table === "family_payment_setup_attempts")).toBe(false);
+  });
+
+  it("the notices of the bell are counted, never copied, and go with the account and with the academy", () => {
+    const candidate = parseCreateTables("docs/deployment/candidates/20261224120000_user_notices_candidate.sql", "zaltyko");
+    expect([...candidate.keys()]).toEqual(["user_notices"]);
+    const [table] = OPTIONAL_USER_NOTICES_EXPORT_TABLES;
+    expect([...table.columns].sort()).toEqual([...candidate.get("user_notices")!.columns].sort());
+    expect(candidate.get("user_notices")!.foreignKeys).toEqual([
+      { columns: ["user_id"], target: "auth.users", action: "cascade" },
+      { columns: ["organization_id"], target: "zaltyko.organizations", action: "cascade" },
+      { columns: ["organization_id", "location_id"], target: "zaltyko.locations", action: "cascade" },
+    ]);
+    expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_USER_NOTICES_EXPORT_TABLES);
+    expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => name === "user_notices")).toBe(false);
   });
 
   it("declara el recuento de los intentos de cobro automático con exactamente las columnas del candidato", () => {

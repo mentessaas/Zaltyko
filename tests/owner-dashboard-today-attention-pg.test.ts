@@ -179,6 +179,10 @@ async function seedFixture() {
       ${enrollmentIds[0]}::uuid, ${athleteIds[0]}::uuid, 'present'
     )
   `);
+  // Marked by somebody of the club. Without a member it would be what a family said beforehand.
+  await db.execute(sql`update zaltyko.attendance_records set recorded_by_member_id = (
+    select id from zaltyko.organization_members where organization_id = ${organizationId}::uuid order by created_at, id limit 1
+  ) where organization_id = ${organizationId}::uuid`);
   await db.execute(sql`
     insert into zaltyko.families (id, organization_id) values (${familyId}::uuid, ${organizationId}::uuid)
   `);

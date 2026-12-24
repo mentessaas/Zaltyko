@@ -64,10 +64,14 @@ export function headline(
   );
   const markOf = ({ startsAt }: FamilyUpcomingSession) =>
     attendance.find(({ sessionStartsAt }) => sessionStartsAt === startsAt)?.status;
+  const toldByFamily = ({ sessionId }: FamilyUpcomingSession) =>
+    attendance.some((entry) => entry.sessionId === sessionId && entry.byFamily);
   const held = ({ status }: FamilyUpcomingSession) => status !== "cancelled";
   const starts = ({ startsAt }: FamilyUpcomingSession) => new Date(startsAt) > now;
   const after = (skip?: FamilyUpcomingSession) => {
-    const next = upcomingSessions.find((session) => held(session) && starts(session) && session !== skip);
+    const next = upcomingSessions.find(
+      (session) => held(session) && starts(session) && session !== skip && markOf(session) !== "excused"
+    );
     return next ? `Vuelve ${whenIs(next, now)}.` : "No tiene clase en las próximas dos semanas.";
   };
   const place = (session: FamilyUpcomingSession) =>
@@ -83,7 +87,7 @@ export function headline(
     if (mark === "excused") {
       return {
         title: session === later ? `Hoy ${name} no va a clase` : `Hoy ${name} no ha ido a clase`,
-        detail: `El club ya lo sabía. ${after(session)}`,
+        detail: `${toldByFamily(session) ? "El club ya lo sabe." : "El club ya lo sabía."} ${after(session)}`,
       };
     }
     if (mark === "absent") {
@@ -123,6 +127,31 @@ export function headline(
     };
   }
   return { title: `Hoy ${name} descansa`, detail: after() };
+}
+
+export interface AbsenceDay {
+  sessionId: string;
+  /** "hoy", "mañana", "el viernes"; with its hour when she has two classes that day. */
+  day: string;
+  /** "hoy a las 17:00". */
+  when: string;
+  told: boolean;
+  /** The club wrote it down: the family cannot change it from here. */
+  byClub: boolean;
+}
+
+/** The classes a family can still give notice of, the next one first. Once it starts, it is the coach's list. */
+export function absenceDays({ upcomingSessions, attendance }: FamilyAthleteOverview, now: Date): AbsenceDay[] {
+  const open = upcomingSessions.filter(({ status, startsAt }) => status !== "cancelled" && new Date(startsAt) > now);
+  return open.flatMap((session) => {
+    const mark = attendance.find(({ sessionId }) => sessionId === session.sessionId);
+    // She is on the list as here or as missing: there is nothing to give notice of.
+    if (mark && mark.status !== "excused") return [];
+    const when = whenIs(session, now);
+    const day = when.replace(/ a las .*$/, "");
+    const twice = open.some((other) => other !== session && whenIs(other, now).startsWith(`${day} a las `));
+    return { sessionId: session.sessionId, day: twice ? when : day, when, told: Boolean(mark), byClub: Boolean(mark && !mark.byFamily) };
+  });
 }
 
 export interface WeekDay {
@@ -175,3 +204,18 @@ export function totals(fees: FamilyFee[]): Array<{ currency: string; cents: numb
   }
   return [...sums].map(([currency, cents]) => ({ currency, cents }));
 }
+
+/** "Alma y Vera, nivel superado: Base 3": a notice about somebody starts with her name. */
+export function noticeTitle({ kind, title, names = [] }: { kind: string; title: string; names?: string[] }): string {
+  if (kind !== "level_passed" || !names.length) return title;
+  const who = new Intl.ListFormat("es", { type: "conjunction" }).format(names);
+  return `${who}, ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+}
+
+/** A question with its last day in words. */
+export const asked = <Q extends { closesAt: string; timezone: string }>(question: Q | null | undefined) =>
+  question ? { ...question, until: dayName(dayOf(question.closesAt, question.timezone)) } : null;
+
+/** "Alma, sí. Noa, sin contestar." */
+export const saidBy = (kids: Array<{ name: string; answer: "yes" | "no" | null }>) =>
+  kids.map(({ name, answer }) => `${name}, ${answer === "yes" ? "sí" : answer === "no" ? "no" : "sin contestar"}.`).join(" ");

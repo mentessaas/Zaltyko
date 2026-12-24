@@ -1,6 +1,6 @@
 /**
  * What people ask, in the words of the screens they are looking at. When a
- * button changes its name, its answer changes here (tests/club-help.test.tsx).
+ * button changes its name, its answer changes here (tests/club-after-list.test.tsx).
  */
 export type HelpFor = "direccion" | "entrenadora" | "familia";
 
@@ -50,6 +50,10 @@ export const ANSWERS: Record<HelpFor, readonly Answer[]> = {
       ask: "¿Qué ven las familias?",
       say: "El horario, la asistencia, los niveles y las cuotas de su gimnasta, y nada de las demás. Las invitas desde Club, en «Acceso y avisos de las familias».",
     },
+    {
+      ask: "¿Cómo aviso a las familias?",
+      say: "En Club, pulsa «Escribir a las familias». Elige a quién, escribe el aviso y, si quieres, pide un «Sí» o un «No» por cada gimnasta. Ahí mismo ves quién ha contestado.",
+    },
     PROGRESS,
     NO_SIGNAL,
   ],
@@ -66,7 +70,11 @@ export const ANSWERS: Record<HelpFor, readonly Answer[]> = {
   familia: [
     {
       ask: "¿Cómo aviso de que hoy no va?",
-      say: "Desde aquí todavía no se puede. Díselo al club como siempre y aquí verás «Avisó» cuando lo apunten.",
+      say: "En Hoy, pulsa el botón que hay debajo de su nombre, «Hoy no va». Para otra fecha, «Avisar de otro día». Su entrenadora la encontrará ya marcada en la lista.",
+    },
+    {
+      ask: "¿Cómo contesto a lo que pregunta el club?",
+      say: "Lo tienes arriba, en Hoy. Pulsa «Sí» o «No» para cada gimnasta. Puedes cambiarlo hasta el último día.",
     },
     {
       ask: "¿Cómo pago la cuota?",

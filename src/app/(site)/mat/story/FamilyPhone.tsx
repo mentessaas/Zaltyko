@@ -29,7 +29,7 @@ export function FamilyPhone(): JSX.Element {
     avisos: [
       [
         "El viernes 12 no hay clase",
-        "Sesión cancelada: competición en el pabellón",
+        "Clase cancelada: competición en el pabellón",
       ],
       ["Maillot del club el sábado", "Mensaje de tu academia"],
     ],

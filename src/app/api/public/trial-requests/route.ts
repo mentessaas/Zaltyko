@@ -13,6 +13,7 @@ import {
   resolveAdmissionLink,
   submitPublicTrialRequest,
 } from "@/modules/admissions/application/admission-requests";
+import { announceTrialRequest } from "@/modules/user-notices/application/club-notices";
 import { publicTrialRequestSchema } from "@/modules/admissions/domain/trial-request";
 import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -134,6 +135,7 @@ export async function POST(request: Request) {
     if (!linkLimit.success) return noStore(rateLimitExceededResponse(linkLimit));
 
     const result = await submitPublicTrialRequest(parsed.data);
+    if (!result.replayed) await announceTrialRequest(result.requestId);
     return result.replayed
       ? noStore(apiSuccess({ received: true }))
       : received();

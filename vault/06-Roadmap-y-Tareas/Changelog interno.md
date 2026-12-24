@@ -7,6 +7,39 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-24 — Los avisos, encendidos
+
+- Con el sí de Elvis, en staging y después en producción: la campana, «Hoy no va» y los avisos con «Sí» o «No». Las candidatas `20261224120000` y `20261224130000`, aplicadas en las dos; el esquema queda igual en las dos bases.
+- La ayuda cuenta cómo se escribe a las familias, cómo se contesta y cómo se avisa de que hoy no va.
+- **Los correos no salen** hasta cambiar la clave de Brevo (contesta 401): de momento, los avisos se ven dentro de Zaltyko.
+
+## 2026-12-24 — Avisos con «Sí» o «No» y a todo el club (apagado)
+
+- Pantalla nueva `/owner/avisos`: la dirección escribe a todo el club, a una sede, a un grupo o a una clase, y puede pedir un «Sí» o un «No» por gimnasta con un último día. Ve quién ha contestado, quién falta y a quién hay que decírselo en persona, y lo recuerda como mucho una vez al día.
+- La familia contesta desde su portada y lo puede cambiar hasta el último día. La respuesta es de la gimnasta, no de cada adulto.
+- La familia se entera también de un nivel superado. Entre las 22:00 y las 8:00 del club no sale ningún correo que pueda esperar.
+- Detrás de `ZALTYKO_FAMILY_ANSWERS_ENABLED` y de la candidata `20261224130000_family_answers_candidate.sql`, **sin aplicar**. Los avisos dicen ahora «clase» y no «sesión». Detalle en `docs/producto/avisos-con-respuesta.md`.
+
+## 2026-12-24 — «Hoy no va»: la familia avisa (apagado)
+
+- Detrás de `ZALTYKO_FAMILY_ABSENCE_ENABLED`. **Sin SQL**: es la marca «Avisó» de siempre, sin autora del equipo (`recorded_by_member_id` vacío).
+- Lo que dice una familia no cuenta como lista pasada en recordatorios, pendientes, primeros pasos ni cifras de uso. Quien añada una lectura nueva de «¿hay lista?» debe hacer lo mismo.
+- No se pregunta el motivo (sería un dato de salud) y la marca de la entrenadora manda. Detalle en `docs/producto/hoy-no-va.md`.
+
+## 2026-12-24 — La campana del panel (apagada)
+
+- Fase 1 del plan aprobado por Elvis el 24-12-2026. Detrás de `ZALTYKO_USER_NOTICES_ENABLED` y de la candidata `20261224120000_user_notices_candidate.sql`, **sin aplicar en ningún entorno**.
+- Avisa al equipo de clase cancelada o cambiada, quién la da, quién no viene, solicitud de prueba nueva e invitación aceptada. No es un chat, no manda correos y ningún texto nombra a una gimnasta.
+- El aviso es de la cuenta: al salir del club deja de verse, y al suprimir la cuenta o la academia se borra.
+- Falta: la campana de las familias y de la app móvil. Detalle en `docs/producto/campana.md`.
+
+## 2026-12-24 — La prueba E2E de dirección en WebKit ya no pierde clics
+
+- Causa: la web se desplaza con animación (`scroll-behavior: smooth` en `globals.css`) y Playwright da por hecho que el desplazamiento es instantáneo. Con la máquina ocupada, la página se movía entre apretar y soltar: el botón no recibía el clic, la petición no salía y la prueba esperaba hasta su límite de 300 s. Los 12 fallos guardados en GitHub (23 y 24 de diciembre) tienen esa misma huella.
+- Eso no es un fallo de la pantalla: una persona pulsa un botón que ya está quieto a la vista. En esa suite el desplazamiento es ahora instantáneo, y se comprueba al empezar. Sin reintentos ni límites más largos.
+- Se probó primero con «menos movimiento» y se descartó: `globals.css` pone entonces una transición de 0,01 ms a todo, y las medidas tomadas justo tras cambiar de tamaño salen viejas.
+- Fallo real encontrado al repetir la suite: en «Cuotas mensuales» (pantalla anterior, hoy `vista=detalle`), cambiar el mes o la sede antes de que la página terminara de cargar se perdía sin aviso y seguía el mes anterior. Los dos campos esperan ahora a estar listos.
+
 ## 2026-12-24 — El titular de la portada cambia con cada elemento
 
 - Pedido por Elvis, «sin dejar de lado el SEO». Cinco mensajes: qué es, la lista, las cuotas, el Excel y los niveles.
