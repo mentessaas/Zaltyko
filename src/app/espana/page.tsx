@@ -57,7 +57,7 @@ function SpainPrice(): JSX.Element {
 
 export default function SpainLandingPage(): JSX.Element {
   return (
-    <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
+    <PublicPageShell look="espana" structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <LandingHero copy={c} piece={<SpainPrice />} />
       {isNewUiEnabled() ? null : (
         <LandingStatement

@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 
 export default function RhythmicLandingPage(): JSX.Element {
   return (
-    <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
+    <PublicPageShell look="gimnasia-ritmica" structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <StoryProvider>
         <LandingHero copy={c} piece={<RhythmicLevelPiece />} />
         {isNewUiEnabled() ? null : (

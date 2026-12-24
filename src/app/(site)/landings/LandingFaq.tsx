@@ -1,11 +1,15 @@
 import type { LandingFaq as LandingFaqItem } from "./landing-copy";
 import { PublicFaqList } from "@/app/(site)/mat/PublicPage";
+import { QuestionsBand } from "@/components/club/web/help/HelpScreen";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 
 export function LandingFaq({
   faqs,
 }: {
   faqs: readonly LandingFaqItem[];
 }): JSX.Element {
+  if (isNewUiEnabled())
+    return <QuestionsBand id="landing-faq-title" title="Preguntas" idPrefix="landing-faq" items={faqs} />;
   return (
     <section aria-labelledby="landing-faq-title" className="chalk-field">
       <div className="mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] py-[clamp(56px,6.2vw,90px)]">

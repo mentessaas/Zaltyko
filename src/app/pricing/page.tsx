@@ -4,6 +4,7 @@ import Link from "next/link";
 import Navbar from "@/app/(site)/Navbar";
 import Footer from "@/app/(site)/Footer";
 import PricingSection from "@/app/(site)/pricing";
+import { pageLook } from "@/components/club/web/looks";
 import { WebFrame } from "@/components/club/web/WebFrame";
 import { StartButton, WebClose } from "@/components/club/web/WebPieces";
 import { WebPricing } from "@/components/club/web/WebPricing";
@@ -78,7 +79,7 @@ const pricingSchema = {
 export default function PricingPage() {
   if (isNewUiEnabled()) {
     return (
-      <WebFrame structuredData={<Schema json={pricingSchema} />}>
+      <WebFrame look={pageLook("pricing-title")} structuredData={<Schema json={pricingSchema} />}>
         <WebPricing saleNote={CLUB_SALE_NOTE} />
         <WebClose
           id="pricing-close"

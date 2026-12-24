@@ -56,7 +56,7 @@ const featureSchema = {
 
 export default function FeaturesPage() {
   return (
-    <PublicPageShell structuredData={<Schema json={featureSchema} />}>
+    <PublicPageShell look="features-title" structuredData={<Schema json={featureSchema} />}>
       <PublicPageHeader
         titleId="features-title"
         title={

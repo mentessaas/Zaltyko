@@ -21,8 +21,14 @@ interface WebHeroProps {
   lede?: ReactNode;
   meta?: ReactNode;
   back?: { href: string; label: string };
-  /** A guide or a legal text: smaller, and nothing beside it. */
+  /** A legal text: smaller, and nothing beside it. */
   quiet?: boolean;
+  /** A guide: its title is long, so it is smaller, and she is beside it. */
+  size?: "page" | "guide";
+  /** Another element than the one of its colour. In rhythmic she only does the wheel. */
+  clip?: ClipName;
+  /** Instead of her. */
+  beside?: ReactNode;
   /** On a phone, what the page is for comes before her. */
   straight?: boolean;
   children?: ReactNode;
@@ -39,12 +45,15 @@ export function WebHero({
   meta,
   back,
   quiet = false,
+  size = "page",
+  clip = pageClip(look),
+  beside,
   straight = false,
   children,
 }: WebHeroProps) {
-  const clip = pageClip(look);
+  const small = quiet || size === "guide";
   return (
-    <section aria-labelledby={id} style={groupVars(look)} className="club-sunny relative isolate overflow-clip">
+    <section aria-labelledby={id} style={groupVars(look)} className="club-web-hero club-sunny relative isolate overflow-clip">
       <Cloth look={look} />
       <div
         className={cn(
@@ -67,7 +76,7 @@ export function WebHero({
             id={id}
             className={cn(
               "max-w-[18ch] text-balance font-bold",
-              quiet ? "max-w-[26ch] text-[clamp(32px,4.4vw,52px)]" : "text-[clamp(40px,6vw,76px)] !leading-[0.98]"
+              small ? "max-w-[26ch] text-[clamp(34px,4.6vw,58px)] !leading-[1.02]" : "text-[clamp(40px,6vw,76px)] !leading-[0.98]"
             )}
           >
             {title}
@@ -76,12 +85,18 @@ export function WebHero({
           {lede ? <div className="mt-5 max-w-[46ch] text-xl leading-snug">{lede}</div> : null}
           {children ? <div className="mt-7">{children}</div> : null}
         </div>
-        {quiet ? null : (
+        {quiet ? null : beside ? (
+          beside
+        ) : (
           <Performer
             turn={turnOf({ clip, look })}
             withScroll
             action={ACTIONS[clip]}
-            className={cn("mx-auto w-full max-w-[320px] lg:mx-0 lg:max-w-none", straight && "max-lg:hidden")}
+            className={cn(
+              "mx-auto w-full max-w-[320px] lg:mx-0",
+              size === "guide" ? "max-w-[250px] lg:max-w-[420px] lg:justify-self-center" : "lg:max-w-none",
+              straight && "max-lg:hidden"
+            )}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- six kilobytes, already in its size. */}
             <img src={stillOf({ clip, look })} alt="" width={776} height={656} className="h-full w-full" />

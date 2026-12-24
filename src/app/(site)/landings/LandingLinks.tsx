@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { ClubIcon } from "@/components/club/ClubIcon";
+import { Leotard, groupVars } from "@/components/club/Leotard";
+import { pageLook, topicLook } from "@/components/club/web/looks";
+import { webWidth } from "@/components/club/web/WebFrame";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { KIT_PATH } from "@/lib/seo/club-kit";
 import { LANDINGS, type LandingSlug } from "./landing-copy";
 
@@ -39,6 +44,54 @@ export function LandingLinks({
 }: {
   current: LandingSlug;
 }): JSX.Element {
+  if (isNewUiEnabled()) {
+    return (
+      <nav aria-label="Más páginas para tu club" className={`${webWidth} grid gap-4 pb-10 lg:grid-cols-2 lg:gap-6 lg:pb-14`}>
+        {[
+          {
+            title: "Para tu club",
+            links: LANDINGS.filter(({ slug }) => slug !== current).map(({ slug, path, linkLabel }) => ({
+              href: path,
+              label: linkLabel,
+              look: pageLook(slug),
+            })),
+          },
+          {
+            title: "Guías y plantillas gratis",
+            links: GUIDES[current].map((link) => ({
+              ...link,
+              look:
+                link === TEMPLATES
+                  ? pageLook("kit-title")
+                  : link === CALCULATOR
+                    ? pageLook("categories-title")
+                    : link === ALL
+                      ? pageLook("blog-title")
+                      : topicLook("Normativa 2027"),
+            })),
+          },
+        ].map(({ title, links }) => (
+          <div key={title}>
+            <h2 className="text-[clamp(26px,3vw,36px)] font-bold">{title}</h2>
+            <ul className="mt-3.5 grid gap-2">
+              {links.map(({ href, label, look }) => (
+                <li key={href} style={groupVars(look)}>
+                  <Link
+                    href={href}
+                    className="flex min-h-[64px] items-center gap-3.5 rounded-[20px] bg-club-fill px-4 py-2.5 text-lg font-bold leading-snug transition-transform duration-100 active:scale-[0.98]"
+                  >
+                    <Leotard look={look} className="w-8" />
+                    <span className="min-w-0 flex-1">{label}</span>
+                    <ClubIcon name="siguiente" className="-rotate-90" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    );
+  }
   return (
     <nav
       aria-label="Más páginas para tu club"

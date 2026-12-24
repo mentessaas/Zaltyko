@@ -1,33 +1,44 @@
 import { ContactForm } from "@/components/contact/ContactForm";
-import { cn } from "@/lib/utils";
 
+import { Cloth, groupVars } from "../Leotard";
 import { pageLook } from "./looks";
-import { webWidth } from "./WebFrame";
+import { Sheet, webWidth } from "./WebFrame";
 import { WebHero } from "./WebPieces";
 
 /** The form first: who gets here already knows what to ask. */
 export function ContactScreen({ reason, plan, entry }: { reason?: string; plan?: string; entry?: string }) {
+  const look = pageLook("contact-title");
   return (
     <>
       <WebHero
         id="contact-title"
-        look={pageLook("contact-title")}
+        look={look}
         title="Escríbenos"
         lede="Te contestamos por correo, de lunes a viernes."
-        quiet
+        straight
       />
-      <section aria-label="Escribir a Zaltyko" className={cn(webWidth, "py-10 lg:py-14")}>
-        <div className="max-w-[640px]">
+      <section
+        aria-label="Escribir a Zaltyko"
+        className={`${webWidth} grid items-start gap-4 pb-14 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 lg:pb-20`}
+      >
+        <Sheet className="p-5 sm:p-8 lg:p-10">
           <ContactForm defaultReason={reason} defaultPlan={plan} directoryEntryId={entry} />
-          <p className="mt-8 border-t border-club-line pt-6 text-club-soft">
-            Si prefieres tu propio correo:{" "}
+        </Sheet>
+        <div
+          style={groupVars(look)}
+          className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-6 text-white [--club-focus:#fff] sm:p-8"
+        >
+          <Cloth look={look} />
+          <div className="relative">
+            <h2 className="text-[28px] font-bold !leading-tight">¿Prefieres tu propio correo?</h2>
             <a
               href="mailto:hola@zaltyko.com"
-              className="inline-flex min-h-11 items-center font-semibold text-club-ink underline underline-offset-4"
+              className="mt-5 inline-flex min-h-14 items-center rounded-[14px] bg-white px-5 text-lg font-bold text-[#161a3a]"
             >
               hola@zaltyko.com
             </a>
-          </p>
+            <p className="mt-5 text-lg leading-snug">No escribas contraseñas ni datos de tus gimnastas.</p>
+          </div>
         </div>
       </section>
     </>

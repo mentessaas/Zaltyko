@@ -52,7 +52,7 @@ export const metadata: Metadata = {
 
 export default function ArtisticLandingPage(): JSX.Element {
   return (
-    <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
+    <PublicPageShell look="gimnasia-artistica" structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <StoryProvider>
         <LandingHero copy={c} piece={<LibraryPiece />} />
         {newUi ? null : (
