@@ -257,6 +257,7 @@ const deniedCases: DeniedCase[] = [
   // Personal y equipo
   { route: "owner/staff/route.ts", method: "GET", area: "equipo", load: () => import("@/app/api/v1/owner/staff/route"), path: (t) => `/api/v1/owner/staff${query({ organizationId: t.organizationId })}` },
   { route: "owner/staff/access/route.ts", method: "GET", area: "equipo", load: () => import("@/app/api/v1/owner/staff/access/route"), path: (t) => `/api/v1/owner/staff/access${query({ organizationId: t.organizationId })}` },
+  { route: "owner/staff/members/[id]/access/route.ts", method: "GET", area: "equipo", load: () => import("@/app/api/v1/owner/staff/members/[id]/access/route"), params: { id: e }, path: (t) => `/api/v1/owner/staff/members/${e}/access${query({ organizationId: t.organizationId })}` },
   { route: "owner/staff/invitations/route.ts", method: "POST", area: "equipo", load: () => import("@/app/api/v1/owner/staff/invitations/route"), path: () => "/api/v1/owner/staff/invitations", body: (t) => ({ organizationId: t.organizationId, email: "coach2@example.invalid", role: "coach", locationIds: [t.locationId], givenName: "Ana", familyName: "Ruiz" }) },
   // Plan y suscripción
   { route: "owner/saas/billing/route.ts", method: "GET", area: "plan", load: () => import("@/app/api/v1/owner/saas/billing/route"), path: (t) => `/api/v1/owner/saas/billing${query({ organizationId: t.organizationId })}` },
@@ -713,6 +714,8 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "PATCH owner/staff/[staffProfileId]/route.ts": { guard: "requireOwnerAllScope" },
   "POST owner/staff/invitations/[id]/reissue/route.ts": { guard: "withTeamManager" },
   "DELETE owner/staff/invitations/[id]/route.ts": { guard: "withTeamManager" },
+  "DELETE owner/staff/members/[id]/access/route.ts": { guard: "withTeamManager" },
+  "POST owner/staff/members/[id]/access/route.ts": { guard: "withTeamManager" },
   "POST owner/staff/route.ts": { guard: "requireOwnerAllScope" },
   "POST insights/[id]/actions/route.ts": { guard: "resolveInsightApiScope" },
   "POST insights/[id]/dismiss/route.ts": { guard: "resolveInsightApiScope" },

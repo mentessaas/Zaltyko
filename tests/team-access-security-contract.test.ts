@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   user: vi.fn(), scope: vi.fn(), limit: vi.fn(), transaction: vi.fn(),
   list: vi.fn(), invite: vi.fn(), reissue: vi.fn(), revoke: vi.fn(), inspect: vi.fn(), accept: vi.fn(),
+  preview: vi.fn(), take: vi.fn(), giveBack: vi.fn(),
 }));
 
 vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
@@ -28,10 +29,15 @@ vi.mock("@/modules/staff/application/canonical-team-access", async importOrigina
   };
 });
 
+vi.mock("@/modules/staff/application/member-access", () => ({
+  previewMemberAccess: mocks.preview, takeMemberAccess: mocks.take, returnMemberAccess: mocks.giveBack,
+}));
+
 import { GET as listAccess } from "@/app/api/v1/owner/staff/access/route";
 import { POST as invite } from "@/app/api/v1/owner/staff/invitations/route";
 import { POST as reissue } from "@/app/api/v1/owner/staff/invitations/[id]/reissue/route";
 import { DELETE as revoke } from "@/app/api/v1/owner/staff/invitations/[id]/route";
+import { DELETE as take, GET as preview, POST as giveBack } from "@/app/api/v1/owner/staff/members/[id]/access/route";
 import { POST as inspect } from "@/app/api/v1/staff/invitations/inspect/route";
 import { POST as accept } from "@/app/api/v1/staff/invitations/accept/route";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -47,7 +53,7 @@ const key = "synthetic-team-command-001";
 const base = "https://synthetic.invalid/api/v1";
 const inviteBody = { organizationId, email: " Synthetic@example.invalid ", role: "coach", locationIds: [locationId], givenName: " Ana ", familyName: "Ruiz" };
 const scope = { organization: { id: organizationId, name: "Synthetic Academy" }, member: { id: memberId, role: "owner", locationScopeMode: "all" } };
-const commandMocks = [mocks.list, mocks.invite, mocks.reissue, mocks.revoke, mocks.inspect, mocks.accept];
+const commandMocks = [mocks.list, mocks.invite, mocks.reissue, mocks.revoke, mocks.inspect, mocks.accept, mocks.preview, mocks.take, mocks.giveBack];
 
 function request(path: string, method: string, body?: unknown, headers: Record<string, string> = {}) {
   return new Request(`${base}${path}`, {
@@ -63,11 +69,23 @@ function privateResponse(response: Response) {
 }
 function noServiceCalls() { commandMocks.forEach(mock => expect(mock).not.toHaveBeenCalled()); }
 
+const herId = "10000000-0000-4000-8000-000000000007";
+const version = `v1_${"b".repeat(64)}`;
+const memberPath = `/owner/staff/members/${herId}/access`;
+const herContext = () => ({ params: Promise.resolve({ id: herId }) });
+const memberHeaders = { origin: "https://synthetic.invalid", "idempotency-key": key, "if-match": version };
+const memberWrites = [
+  { name: "take access", handler: take, service: mocks.take, build: (headers: Record<string, string>, target: Record<string, string> = { organizationId }) => request(`${memberPath}?${new URLSearchParams(target)}`, "DELETE", undefined, headers) },
+  { name: "give access back", handler: giveBack, service: mocks.giveBack, build: (headers: Record<string, string>, target: Record<string, string> = { organizationId }) => request(memberPath, "POST", target, headers) },
+];
+
 const ownerCalls = [
   { name: "list", call: () => listAccess(request(`/owner/staff/access?organizationId=${organizationId}`, "GET")) },
   { name: "invite", call: () => invite(request("/owner/staff/invitations", "POST", inviteBody, { "idempotency-key": key })) },
   { name: "reissue", call: () => reissue(request(`/owner/staff/invitations/${invitationId}/reissue`, "POST", { organizationId }, { "idempotency-key": key, "if-match": '"2"' }), context()) },
   { name: "revoke", call: () => revoke(request(`/owner/staff/invitations/${invitationId}?organizationId=${organizationId}`, "DELETE", undefined, { "idempotency-key": key, "if-match": "2" }), context()) },
+  { name: "preview access", call: () => preview(request(`${memberPath}?organizationId=${organizationId}`, "GET"), herContext()) },
+  ...memberWrites.map(({ name, handler, build }) => ({ name, call: () => handler(build(memberHeaders), herContext()) })),
 ];
 const allCalls = [
   ...ownerCalls,
@@ -86,6 +104,7 @@ beforeEach(() => {
   mocks.reissue.mockResolvedValue({ invitation: { id: invitationId }, token, replayed: false });
   mocks.revoke.mockResolvedValue({ id: invitationId, status: "revoked", revision: 3, replayed: false });
   mocks.inspect.mockResolvedValue({ organization: scope.organization, role: "coach", locations: [{ id: locationId, name: "Synthetic location" }] });
+  for (const mock of [mocks.preview, mocks.take, mocks.giveBack]) mock.mockResolvedValue({ id: herId, status: "active" });
   mocks.accept.mockResolvedValue({ membership: { id: memberId, role: "coach", status: "active", locationScopeMode: "selected", locations: [] }, replayed: false });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -205,6 +224,35 @@ describe("Team access real HTTP guards with synthetic session and service bounda
     expect(mocks.reissue).toHaveBeenCalledWith(expected);
     expect(mocks.revoke).toHaveBeenCalledWith(expected);
   });
+
+  for (const { name, handler, service, build } of memberWrites) {
+    it(`${name}: forwards whose access, the version that was seen and the verified actor`, async () => {
+      const response = await handler(build(memberHeaders), herContext());
+      expect(response.status).toBe(200);
+      privateResponse(response);
+      expect(service).toHaveBeenCalledWith({ organizationId, memberId: herId, version, actor: { userId, memberId }, idempotencyKey: key });
+    });
+
+    it(`${name}: refuses another origin, or none, before looking at who asks`, async () => {
+      for (const origin of ["https://elsewhere.invalid", "null", ""]) {
+        const response = await handler(build({ ...memberHeaders, origin }), herContext());
+        expect(response.status).toBe(403);
+        privateResponse(response);
+      }
+      expect(mocks.user).not.toHaveBeenCalled();
+      noServiceCalls();
+    });
+
+    it(`${name}: refuses a missing key or version and whatever else is sent`, async () => {
+      const wrong = [
+        build({ ...memberHeaders, "idempotency-key": "" }), build({ ...memberHeaders, "if-match": "" }), build({ ...memberHeaders, "if-match": "2" }),
+        build(memberHeaders, { organizationId: "not-an-id" }), build(memberHeaders, { organizationId, status: "active" }), build(memberHeaders, { organizationId, userId }),
+      ];
+      for (const item of wrong) expect((await handler(item, herContext())).status).toBe(400);
+      expect((await handler(build(memberHeaders), { params: Promise.resolve({ id: "not-an-id" }) })).status).toBe(400);
+      noServiceCalls();
+    });
+  }
 
   it("creation replay returns the safe service receipt without revealing a token again", async () => {
     mocks.invite.mockResolvedValue({ invitation: { id: invitationId }, token: null, replayed: true });

@@ -7,7 +7,7 @@ import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, assertIdempotencyPayload, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import {
-  canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
+  canChangeMemberAccess, canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
   teamInvitationDelivery, teamInvitationIdSchema, teamInvitationTarget, teamInviterAuthorityFor,
   teamOrganizationSchema, teamTokenSchema, TEAM_VERIFIED_EMAIL_OAUTH_PROVIDERS,
   type TeamAccess, type TeamInvitation, type TeamInvitationAcceptance,
@@ -30,8 +30,8 @@ type Receipt = {
   invitation_status: InvitationRow["status"]; invitation_revision: number;
   invitation_expires_at: Date | string; member_id: string | null;
 };
-type OwnerInput = { organizationId: string; actor: OperationalActor };
-type CommandInput = OwnerInput & { idempotencyKey: string };
+export type OwnerInput = { organizationId: string; actor: OperationalActor };
+export type CommandInput = OwnerInput & { idempotencyKey: string };
 type InvitationCommandInput = CommandInput & { invitationId: string; revision: number };
 
 const unavailable = () => new OperationalError("FEATURE_NOT_AVAILABLE", "El acceso de equipo no está disponible. Inténtalo más tarde.", 503);
@@ -102,7 +102,8 @@ export async function isCanonicalTeamAccessAvailableCached(ttlMs = 30_000, timeo
   return availabilityInFlight;
 }
 
-async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+/** Every operation on the access of the team, also the ones in member-access.ts. */
+export async function teamTransaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
   assertTeamAccessEnabled();
   try {
     return await db.transaction(async tx => {
@@ -123,7 +124,7 @@ async function organization(tx: Tx, organizationId: string) {
   return row;
 }
 
-async function assertOperationalOrganization(tx: Tx, organizationId: string) {
+export async function assertOperationalOrganization(tx: Tx, organizationId: string) {
   const row = await organization(tx, organizationId);
   if (!["trial", "active"].includes(row.status)) throw conflict("La organización no admite cambios de acceso.");
   return row;
@@ -145,7 +146,7 @@ async function memberAuthority(tx: Tx, input: { organizationId: string; memberId
 }
 
 /** Owner/admin with every site, or a manager (coaches only, own sites). */
-async function assertManager(tx: Tx, input: OwnerInput, lock = false): Promise<TeamInviterAuthority> {
+export async function assertManager(tx: Tx, input: OwnerInput, lock = false): Promise<TeamInviterAuthority> {
   const authority = await memberAuthority(tx, { organizationId: input.organizationId, memberId: input.actor.memberId, userId: input.actor.userId }, lock);
   if (!authority) throw new OperationalError("FORBIDDEN", "Solo la dirección, la administración o la coordinación activas pueden gestionar las invitaciones del equipo.", 403);
   return authority;
@@ -161,11 +162,15 @@ function assertCanManage(authority: TeamInviterAuthority, invitation: { role: "m
 
 /** The current inviter must still be allowed to grant exactly this access. */
 async function assertInviter(tx: Tx, row: InvitationRow, locationIds: string[]): Promise<void> {
-  const authority = await memberAuthority(tx, { organizationId: row.organization_id, memberId: row.invited_by_member_id }, true);
-  if (!authority || !canManageTeamInvitation(authority, { role: row.role, locationIds, existingProfile: row.staff_profile_id !== null })) throw invalidInvitation();
+  if (!(await inviterStillCan(tx, row, locationIds, true))) throw invalidInvitation();
 }
 
-async function assertPlanWritable(tx: Tx, organizationId: string, forInvitee = false): Promise<void> {
+async function inviterStillCan(tx: Tx, row: InvitationRow, locationIds: string[], lock: boolean): Promise<boolean> {
+  const authority = await memberAuthority(tx, { organizationId: row.organization_id, memberId: row.invited_by_member_id }, lock);
+  return authority !== null && canManageTeamInvitation(authority, { role: row.role, locationIds, existingProfile: row.staff_profile_id !== null });
+}
+
+export async function assertPlanWritable(tx: Tx, organizationId: string, forInvitee = false): Promise<void> {
   try {
     await assertOrganizationOperationalWritable(tx, organizationId);
   } catch (error) {
@@ -178,7 +183,7 @@ async function assertPlanWritable(tx: Tx, organizationId: string, forInvitee = f
 }
 
 /** Gratis permits the owner plus one other team member; open invitations reserve seats. */
-async function assertFreeTeamSeatAvailable(
+export async function assertFreeTeamSeatAvailable(
   tx: Tx,
   organizationId: string,
   excludeInvitationId: string | null
@@ -330,13 +335,13 @@ async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: 
       ...(input.staffProfileId ? { staffProfileId: input.staffProfileId } : {}) } });
 }
 
-function ownerCommand(input: CommandInput, operation: string, command: Record<string, unknown>) {
+export function ownerCommand(input: CommandInput, operation: string, command: Record<string, unknown>) {
   teamOrganizationSchema.parse({ organizationId: input.organizationId });
   const key = digest(teamIdempotencyKeySchema.parse(input.idempotencyKey));
   return { key, operation, hash: fingerprint({ operation, organizationId: input.organizationId, ...command }) };
 }
 
-async function lockOwnerCommand(tx: Tx, input: CommandInput, key: string): Promise<TeamInviterAuthority> {
+export async function lockOwnerCommand(tx: Tx, input: CommandInput, key: string): Promise<TeamInviterAuthority> {
   // Consistent order with every canonical writer: command, member, invitation,
   // organization (plan), scopes, profile. Authorization is repeated after the
   // command lock.
@@ -346,7 +351,7 @@ async function lockOwnerCommand(tx: Tx, input: CommandInput, key: string): Promi
 
 export async function listCanonicalTeamAccess(input: OwnerInput): Promise<TeamAccess> {
   teamOrganizationSchema.parse({ organizationId: input.organizationId });
-  return transaction(async tx => {
+  return teamTransaction(async tx => {
     const authority = await assertManager(tx, input);
     const org = await organization(tx, input.organizationId);
     const allActive = await query<TeamLocation>(tx, sql`select id::text,name from zaltyko.locations
@@ -366,28 +371,34 @@ export async function listCanonicalTeamAccess(input: OwnerInput): Promise<TeamAc
         where s.organization_id=m.organization_id and s.member_id=m.id order by s.created_at,s.id limit 1
       ) profile on true
       where m.organization_id=${input.organizationId}::uuid order by m.created_at,m.id`);
+    // unbounded-read-ok: the sites of the team of one academy.
+    const scopeRows = await query<{ member_id: string; id: string }>(tx, sql`select member_id::text,location_id::text as id
+      from zaltyko.member_location_scopes where organization_id=${input.organizationId}::uuid`);
     const members: TeamAccess["members"] = [];
     for (const member of memberRows.rows) {
-      let effectiveLocations: TeamLocation[] = [];
-      if (member.status === "active" && ["active", "trial"].includes(org.status)) {
-        if (member.location_scope_mode === "all") effectiveLocations = allActive.rows;
-        else {
-          const scopes = await query<TeamLocation>(tx, sql`select l.id::text,l.name from zaltyko.member_location_scopes s
-            join zaltyko.locations l on l.organization_id=s.organization_id and l.id=s.location_id
-            where s.organization_id=${input.organizationId}::uuid and s.member_id=${member.id}::uuid and l.is_active order by l.id`);
-          effectiveLocations = scopes.rows;
-        }
-      }
-      // A manager sees only the coaches working entirely inside their sites.
-      if (authority.role === "manager" && (member.role !== "coach" || effectiveLocations.length === 0 || !manageable(effectiveLocations.map(location => location.id)))) continue;
+      const everySite = member.location_scope_mode === "all";
+      const scopeIds = scopeRows.rows.filter(scope => scope.member_id === member.id).map(scope => scope.id);
+      const effectiveLocations = member.status === "active" && ["active", "trial"].includes(org.status)
+        ? allActive.rows.filter(location => everySite || scopeIds.includes(location.id)) : [];
+      const change = member.status === "active" ? "take" : member.status === "suspended" ? "give" : null;
+      const accessChange = change && canChangeMemberAccess({ ...authority, memberId: input.actor.memberId },
+        { id: member.id, role: member.role, locationIds: everySite ? null : scopeIds }) ? change : null;
+      // A manager sees only the coaches working entirely inside their sites, and
+      // the ones who did and may get their access back.
+      if (authority.role === "manager" && accessChange !== "give"
+        && (member.role !== "coach" || effectiveLocations.length === 0 || !manageable(effectiveLocations.map(location => location.id)))) continue;
       members.push({ id: member.id, role: member.role, status: member.status, locationScopeMode: member.location_scope_mode, effectiveLocations,
-        staffProfile: member.staff_profile_id ? { id: member.staff_profile_id, name: member.staff_name ?? "Ficha del equipo" } : null });
+        staffProfile: member.staff_profile_id ? { id: member.staff_profile_id, name: member.staff_name ?? "Ficha del equipo" } : null, accessChange });
     }
     const invitationDtos: TeamInvitation[] = [];
     for (const { id } of invitations.rows) {
       const row = await readInvitation(tx, input.organizationId, id);
-      if (!canManageTeamInvitation(authority, { role: row.role, locationIds: await invitationLocationIds(tx, row), existingProfile: row.staff_profile_id !== null })) continue;
-      invitationDtos.push(await invitationDto(tx, row));
+      const locationIds = await invitationLocationIds(tx, row);
+      if (!canManageTeamInvitation(authority, { role: row.role, locationIds, existingProfile: row.staff_profile_id !== null })) continue;
+      const dto = await invitationDto(tx, row);
+      // The link of somebody who lost her access is refused like an expired one: it needs a new one too.
+      invitationDtos.push(dto.status === "pending" && !dto.expired
+        ? { ...dto, expired: !(await inviterStillCan(tx, row, locationIds, false)) } : dto);
     }
     // unbounded-read-ok: active team profiles of one academy, for the invitation form.
     // A manager never sees nor links existing profiles (they carry no site).
@@ -411,7 +422,7 @@ export async function createCanonicalTeamInvitation(input: CommandInput & { emai
     staffProfileId: input.staffProfileId, givenName: input.givenName, familyName: input.familyName });
   const target = teamInvitationTarget(parsed);
   const command = ownerCommand(input, "invite", { email: parsed.email, role: parsed.role, locationIds: parsed.locationIds, ...targetFingerprint(target) });
-  return transaction(async tx => {
+  return teamTransaction(async tx => {
     const authority = await lockOwnerCommand(tx, input, command.key);
     const prior = await priorReceipt(tx, { organizationId: input.organizationId, userId: input.actor.userId, ...command });
     if (prior) return { invitation: await invitationDto(tx, await readInvitation(tx, input.organizationId, prior.invitation_id), prior), token: null, replayed: true, delivery: teamInvitationDelivery() };
@@ -449,7 +460,7 @@ export async function reissueCanonicalTeamInvitation(input: InvitationCommandInp
   teamInvitationIdSchema.parse(input.invitationId);
   if (!Number.isSafeInteger(input.revision) || input.revision < 1) throw new OperationalError("INVALID_RELATION", "Revisión inválida", 400);
   const command = ownerCommand(input, "reissue", { invitationId: input.invitationId, revision: input.revision });
-  return transaction(async tx => {
+  return teamTransaction(async tx => {
     const authority = await lockOwnerCommand(tx, input, command.key);
     const prior = await priorReceipt(tx, { organizationId: input.organizationId, userId: input.actor.userId, ...command });
     if (prior) return { invitation: await invitationDto(tx, await readInvitation(tx, input.organizationId, prior.invitation_id), prior), token: null, replayed: true, delivery: teamInvitationDelivery() };
@@ -474,7 +485,7 @@ export async function revokeCanonicalTeamInvitation(input: InvitationCommandInpu
   teamInvitationIdSchema.parse(input.invitationId);
   if (!Number.isSafeInteger(input.revision) || input.revision < 1) throw new OperationalError("INVALID_RELATION", "Revisión inválida", 400);
   const command = ownerCommand(input, "revoke", { invitationId: input.invitationId, revision: input.revision });
-  return transaction(async tx => {
+  return teamTransaction(async tx => {
     const authority = await lockOwnerCommand(tx, input, command.key);
     const prior = await priorReceipt(tx, { organizationId: input.organizationId, userId: input.actor.userId, ...command });
     if (prior) return { id: prior.invitation_id, status: "revoked", revision: prior.invitation_revision, replayed: true };
@@ -515,7 +526,7 @@ function assertPendingIdentity(row: InvitationRow, email: string): void {
 /** Read-only: no audit insert, receipt, token consumption, or membership write. */
 export async function inspectCanonicalTeamInvitation(input: { userId: string; token: string }): Promise<TeamInvitationInspection> {
   teamTokenSchema.parse(input.token);
-  return transaction(async tx => {
+  return teamTransaction(async tx => {
     const email = await confirmedEmail(tx, input.userId);
     const target = await tokenTarget(tx, input.token);
     const row = await readInvitation(tx, target.organization_id, target.id);
@@ -563,7 +574,7 @@ async function linkTeamProfile(tx: Tx, row: InvitationRow, memberId: string): Pr
 export async function acceptCanonicalTeamInvitation(input: { userId: string; token: string; idempotencyKey: string }): Promise<TeamInvitationAcceptance> {
   teamTokenSchema.parse(input.token);
   const key = digest(teamIdempotencyKeySchema.parse(input.idempotencyKey));
-  return transaction(async tx => {
+  return teamTransaction(async tx => {
     const target = await tokenTarget(tx, input.token);
     await lockCommand(tx, target.organization_id, `${input.userId}:team:${key}`);
     const row = await readInvitation(tx, target.organization_id, target.id, true);
@@ -600,8 +611,9 @@ export async function acceptCanonicalTeamInvitation(input: { userId: string; tok
     await assertFreeTeamSeatAvailable(tx, row.organization_id, row.id);
     const scopes = await locationsFor(tx, row, true);
     await assertInviter(tx, row, scopes.map(item => item.id));
-    const existing = await tx.execute(sql`select id from zaltyko.organization_members
+    const existing = await tx.execute(sql`select status::text from zaltyko.organization_members
       where organization_id=${row.organization_id}::uuid and user_id=${input.userId}::uuid`);
+    if (existing.rows[0]?.status === "suspended") throw conflict("Ya estuviste en el equipo de esta academia. Pide a la dirección que te devuelva el acceso: no hace falta otra invitación.");
     if (existing.rows.length) throw conflict("Esta identidad ya tiene una membresía en la organización.");
     const inserted = await query<{ id: string }>(tx, sql`insert into zaltyko.organization_members
       (organization_id,user_id,role,status,location_scope_mode) values
