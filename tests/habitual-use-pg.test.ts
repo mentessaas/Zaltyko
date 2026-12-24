@@ -179,6 +179,10 @@ async function seed(): Promise<Fixture> {
       (${organizationId}::uuid, ${madridId}::uuid, ${sessions.recorded}::uuid, ${enrollmentIds[0]}::uuid, ${athleteIds[0]}::uuid, 'present'),
       (${organizationId}::uuid, ${madridId}::uuid, ${sessions.recorded}::uuid, ${enrollmentIds[1]}::uuid, ${athleteIds[1]}::uuid, 'absent')
   `);
+  // Marked by somebody of the club. Without a member it would be what a family said beforehand.
+  await db.execute(sql`update zaltyko.attendance_records set recorded_by_member_id = (
+    select id from zaltyko.organization_members where organization_id = ${organizationId}::uuid order by created_at, id limit 1
+  ) where organization_id = ${organizationId}::uuid`);
   return { organizationId, madridId, mexicoId, ownerUserId, coachMemberId, coachEmail, scopedCoachMemberId, sessions };
 }
 

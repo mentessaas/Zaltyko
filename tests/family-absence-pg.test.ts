@@ -13,6 +13,8 @@ import { setFamilyAbsence } from "@/modules/attendance/application/family-absenc
 import { loadCoachSessionCandidatePage } from "@/modules/habitual-use/application/coach-reminders";
 import { getOwnerAttentionItems } from "@/modules/owner-dashboard/application/attention-items";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { getOwnerCalendar } from "@/modules/scheduling/application/calendar-sessions";
+import { previewClassClosing } from "@/modules/scheduling/application/class-closing-service";
 import { announceAbsences } from "@/modules/user-notices/application/club-notices";
 import { listUserNotices } from "@/modules/user-notices/application/user-notices";
 
@@ -20,7 +22,7 @@ import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposa
 import { family } from "./helpers/family-fixture";
 import { type Actor, commandKey, seedAcademy } from "./helpers/group-class-fixture";
 
-describe.skipIf(!disposablePgEnabled)("Hoy no va, on disposable PostgreSQL", () => {
+describe.skipIf(!disposablePgEnabled)("Hoy no va, on disposable PostgreSQL", { timeout: 20_000 }, () => {
   let academy: Awaited<ReturnType<typeof seedAcademy>>;
   let owner: Actor;
   let marta: Actor;
@@ -107,13 +109,14 @@ describe.skipIf(!disposablePgEnabled)("Hoy no va, on disposable PostgreSQL", () 
     expect(await marks(id)).toEqual([]);
   });
 
-  it("not for a class that is over or cancelled", async () => {
-    await expect(tell(rosa, await session(-3), alma)).rejects.toMatchObject({ status: 409 });
+  it("not for a class that has started, is over or was cancelled", async () => {
+    // From its first minute it is the coach's list: a later tap of the family would win over hers.
+    for (const hours of [-3, 0]) await expect(tell(rosa, await session(hours), alma)).rejects.toMatchObject({ status: 409 });
     await expect(tell(rosa, await session(7, "cancelled"), alma)).rejects.toMatchObject({ status: 409 });
   });
 
   it("what the coach wrote wins, and the family does not undo it", async () => {
-    const id = await session(0);
+    const id = await session(1);
     await byCoach(id, alma, "present");
     await expect(tell(rosa, id, alma)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("ya la ha apuntado") });
     await byCoach(id, vera, "excused");
@@ -125,6 +128,33 @@ describe.skipIf(!disposablePgEnabled)("Hoy no va, on disposable PostgreSQL", () 
     await byCoach(later, alma, "present");
     expect(await marks(later)).toEqual([{ status: "present", byFamily: false }]);
     await expect(tell(rosa, later, alma, false)).resolves.toMatchObject({ changed: false });
+  });
+
+  it("a list taken a little early keeps everybody: her notice is not taken back from under it", async () => {
+    const id = await session(1);
+    await tell(rosa, id, alma);
+    await byCoach(id, vera, "present");
+    await expect(tell(rosa, id, alma, false)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Ya han pasado lista") });
+    expect(await marks(id)).toHaveLength(2);
+    // Another gymnast noted beforehand is not a list taken.
+    const other = await session(30);
+    await tell(rosa, other, alma);
+    await byCoach(other, vera, "excused");
+    expect(await tell(rosa, other, alma, false)).toMatchObject({ changed: true });
+  });
+
+  it("a family and the club at once never block each other for good", async () => {
+    const id = await session(11);
+    // What saving a list or cancelling a class does: the organization first, the class after it.
+    let telling: Promise<unknown> = Promise.resolve();
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select id from zaltyko.organizations where id = ${academy.organizationId}::uuid for update`);
+      telling = tell(rosa, id, alma);
+      telling.catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await tx.execute(sql`select id from zaltyko.sessions where id = ${id}::uuid for update`);
+    });
+    await expect(telling).resolves.toMatchObject({ changed: true });
   });
 
   it("two taps at once leave one mark", async () => {
@@ -191,5 +221,31 @@ describe.skipIf(!disposablePgEnabled)("Hoy no va, on disposable PostgreSQL", () 
     expect(await missing()).toBe(before);
     await markIn(yesterday, vera, "present", marta.memberId);
     expect(await missing()).toBe(before - 1);
+
+    // Everybody gave notice: nobody is left to mark, and nobody is asked for that list.
+    const empty = await earlier(new Date(Date.now() - 50 * 3_600_000));
+    expect(await missing()).toBe(before);
+    for (const id of [alma, vera]) await markIn(empty, id, "excused", null);
+    expect(await missing()).toBe(before - 1);
+
+    // The week says the same as the reminders.
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    const lonely = await earlier(new Date(Date.now() - 74 * 3_600_000));
+    await markIn(lonely, alma, "excused", null);
+    const week = await getOwnerCalendar({ scope, from: day(new Date(Date.now() - 5 * 86_400_000)), to: day(new Date()) } as Parameters<typeof getOwnerCalendar>[0]);
+    const recorded = (id: string) => week.sessions.find((item) => item.id === id)!.recordedAttendance;
+    expect([recorded(lonely), recorded(yesterday), recorded(empty)]).toEqual([0, 2, 2]);
+  });
+
+  it("a notice for next week does not stop the club from closing the class", async () => {
+    vi.stubEnv("ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED", "true");
+    const id = await session(24 * 8);
+    await tell(rosa, id, alma);
+    const command = { organizationId: academy.organizationId, classTemplateId: classId, lastDay: academy.today, actor: owner };
+    // Marks of the club after today, left by other cases, are what does stop it.
+    await db.execute(sql`delete from zaltyko.attendance_records where recorded_by_member_id is not null and organization_id = ${academy.organizationId}::uuid`);
+    await expect(previewClassClosing(command as Parameters<typeof previewClassClosing>[0])).resolves.toMatchObject({ lastDay: academy.today });
+    await byCoach(id, vera, "excused");
+    await expect(previewClassClosing(command as Parameters<typeof previewClassClosing>[0])).rejects.toMatchObject({ status: 409 });
   });
 });

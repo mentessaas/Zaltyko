@@ -15,12 +15,15 @@ Phase 1 of the plan Elvis approved on 24 December 2026. Off: it needs `ZALTYKO_F
 
 - **It is the mark a coach already writes**, `excused`, on the same row of `attendance_records`. `recorded_by_member_id`
   is empty: that is what says it was the family.
-- **What a family says is not a list taken.** The reminder of a missing list, what the direction has pending, the first
-  steps of a club, who has not come for two weeks and the figures of use only count marks with a member. A new read
-  that asks "was the list taken?" has to do the same.
+- **What a family says is not a list taken**, unless everybody gave notice and nobody is left to mark. The reminder of a
+  missing list, what the direction has pending, the week, closing a class, the rates and the figures of use all ask
+  `src/modules/attendance/application/list-taken.ts`. A new read that asks "was the list taken?" has to ask it too.
 - **The coach's mark wins.** Once somebody of the club marked her, the family can no longer change it from here.
+- **Until the class starts.** From its first minute it is the coach's list: marks are compared by the time of the tap, and
+  a late notice would win over a "she is here". A list taken a little early is not touched either.
+- It takes the lock of the organization first, like saving a list and cancelling a class, so they never block each other.
 - **No reason is asked**: it would almost always be about her health.
-- Not for a class that is cancelled or over. Another family's gymnast, a tutor who may not see her and a class that is
+- Not for a cancelled class. Another family's gymnast, a tutor who may not see her and a class that is
   not hers answer the same 404.
 - Both changes are kept in the audit log, as `attendance.family_told` and `attendance.family_withdrew`.
 

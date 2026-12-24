@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { getAppUrl } from "@/lib/env";
@@ -194,8 +195,7 @@ async function loadAttendanceWeeks(input: {
     ),
     recorded as (
       select
-        -- A class counts when somebody of the club took its list, not when a family gave notice.
-        case when a.recorded_by_member_id is not null then s.id end as session_id,
+        s.id as session_id,
         a.status::text as status,
         (s.starts_at at time zone l.timezone)::date as local_day
       from zaltyko.attendance_records a
@@ -205,6 +205,7 @@ async function loadAttendanceWeeks(input: {
       where a.organization_id = ${input.organizationId}::uuid
         and s.starts_at >= ${weeks.previous.from}::date - interval '2 days'
         and s.starts_at < ${weeks.current.to}::date + interval '2 days'
+        and ${markedByClub("s")}
     )
     select
       period,

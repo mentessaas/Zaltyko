@@ -20,15 +20,26 @@ import { announce, isUserNoticesAvailable, takeBack } from "./user-notices";
 
 type Session = SessionFacts & { locationId: string };
 
-async function loadSession(organizationId: string, sessionId: string): Promise<Session | null> {
-  const result = await db.execute(sql`select s.location_id::text, s.starts_at, s.ends_at, ct.name as class_name,
+async function loadSession(
+  organizationId: string,
+  sessionId: string
+): Promise<Session | null> {
+  const result =
+    await db.execute(sql`select s.location_id::text, s.starts_at, s.ends_at, ct.name as class_name,
       l.name as location_name, l.timezone
     from zaltyko.sessions s
     join zaltyko.class_templates ct on ct.organization_id=s.organization_id and ct.id=s.class_template_id
     join zaltyko.locations l on l.organization_id=s.organization_id and l.id=s.location_id
     where s.organization_id=${organizationId}::uuid and s.id=${sessionId}::uuid`);
   const row = result.rows[0] as
-    | { location_id: string; starts_at: string | Date; ends_at: string | Date; class_name: string; location_name: string; timezone: string }
+    | {
+        location_id: string;
+        starts_at: string | Date;
+        ends_at: string | Date;
+        class_name: string;
+        location_name: string;
+        timezone: string;
+      }
     | undefined;
   return row
     ? {
@@ -42,11 +53,18 @@ async function loadSession(organizationId: string, sessionId: string): Promise<S
     : null;
 }
 
-async function quietly(event: string, work: () => Promise<unknown>): Promise<void> {
+async function quietly(
+  event: string,
+  work: () => Promise<unknown>
+): Promise<void> {
   try {
     if (await isUserNoticesAvailable()) await work();
   } catch (error) {
-    logger.error("user_notices.event_failed", error instanceof Error ? error : undefined, { event });
+    logger.error(
+      "user_notices.event_failed",
+      error instanceof Error ? error : undefined,
+      { event }
+    );
   }
 }
 
@@ -76,12 +94,19 @@ export async function announceSessionChange(input: {
   familyNoticeId: string;
 }): Promise<void> {
   await quietly("session_change", async () => {
-    const result = await db.execute(sql`select kind, title, body, location_id::text, session_id::text
+    const result =
+      await db.execute(sql`select kind, title, body, location_id::text, session_id::text
       from zaltyko.family_notices
       where organization_id=${input.organizationId}::uuid and id=${input.familyNoticeId}::uuid
         and kind in ('session_cancelled','session_rescheduled')`);
     const notice = result.rows[0] as
-      | { kind: "session_cancelled" | "session_rescheduled"; title: string; body: string; location_id: string; session_id: string }
+      | {
+          kind: "session_cancelled" | "session_rescheduled";
+          title: string;
+          body: string;
+          location_id: string;
+          session_id: string;
+        }
       | undefined;
     if (!notice) return;
     await announce({
@@ -90,7 +115,11 @@ export async function announceSessionChange(input: {
       title: notice.title,
       body: notice.body.split("\nMotivo: ")[0]!,
       locationId: notice.location_id,
-      href: clubHref("/owner/attendance", input.organizationId, notice.location_id),
+      href: clubHref(
+        "/owner/attendance",
+        input.organizationId,
+        notice.location_id
+      ),
       event: [input.familyNoticeId],
       to: accountsOf(
         input.organizationId,
@@ -114,8 +143,14 @@ export async function announceSessionCoaches(input: {
 }): Promise<void> {
   await quietly("session_coaches", async () => {
     const changes = [
-      { kind: "session_assigned" as const, profiles: input.after.filter((id) => !input.before.includes(id)) },
-      { kind: "session_unassigned" as const, profiles: input.before.filter((id) => !input.after.includes(id)) },
+      {
+        kind: "session_assigned" as const,
+        profiles: input.after.filter((id) => !input.before.includes(id)),
+      },
+      {
+        kind: "session_unassigned" as const,
+        profiles: input.before.filter((id) => !input.after.includes(id)),
+      },
     ].filter(({ profiles }) => profiles.length > 0);
     if (changes.length === 0) return;
     const session = await loadSession(input.organizationId, input.sessionId);
@@ -127,9 +162,19 @@ export async function announceSessionCoaches(input: {
         kind,
         ...sessionAssignmentText(kind, session),
         locationId: session.locationId,
-        href: clubHref("/owner/attendance", input.organizationId, session.locationId),
+        href: clubHref(
+          "/owner/attendance",
+          input.organizationId,
+          session.locationId
+        ),
         event: [input.sessionId, input.requestId],
-        to: accountsOf(input.organizationId, sql.join(profiles.map((id) => sql`${id}::uuid`), sql`,`)),
+        to: accountsOf(
+          input.organizationId,
+          sql.join(
+            profiles.map((id) => sql`${id}::uuid`),
+            sql`,`
+          )
+        ),
         except: input.actorUserId,
       });
     }
@@ -150,27 +195,39 @@ export async function announceAbsences(input: {
     const { organizationId, sessionId } = input;
     const session = await loadSession(organizationId, sessionId);
     if (!session) return;
-    const result = await db.execute(sql`select count(*)::int as told from zaltyko.attendance_records
-      where organization_id=${organizationId}::uuid and session_id=${sessionId}::uuid
-        and status='excused' and recorded_by_member_id is null`);
-    const told = (result.rows[0] as { told: number }).told;
-    if (told === 0) return takeBack(organizationId, "absence_told", [sessionId]);
     const coaches = accountsOf(
       organizationId,
       sql`select ss.staff_profile_id from zaltyko.session_staff ss
         where ss.organization_id=${organizationId}::uuid and ss.session_id=${sessionId}::uuid`
     );
-    await announce({
-      organizationId,
-      locationId: session.locationId,
-      kind: "absence_told",
-      ...absenceToldText(told, session),
-      href: `${clubHref("/owner/attendance", organizationId, session.locationId)}&sessionId=${sessionId}`,
-      event: [sessionId],
-      repeated: input.change === "told" ? "renew" : "correct",
-      to: sql`with coaches as (${coaches})
+    // Counted and said in one go: of two families at once, the last one to say it has counted both.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local lock_timeout = '2s'`);
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`${organizationId}:absence-notice:${sessionId}`}, 0))`
+      );
+      const result =
+        await tx.execute(sql`select count(*)::int as told from zaltyko.attendance_records
+        where organization_id=${organizationId}::uuid and session_id=${sessionId}::uuid
+          and status='excused' and recorded_by_member_id is null`);
+      const told = (result.rows[0] as { told: number }).told;
+      if (told === 0)
+        return takeBack(organizationId, "absence_told", [sessionId], tx);
+      await announce(
+        {
+          organizationId,
+          locationId: session.locationId,
+          kind: "absence_told",
+          ...absenceToldText(told, session),
+          href: `${clubHref("/owner/attendance", organizationId, session.locationId)}&sessionId=${sessionId}`,
+          event: [sessionId],
+          repeated: input.change === "told" ? "renew" : "correct",
+          to: sql`with coaches as (${coaches})
         select user_id from coaches
         union all select m.user_id from (${managersOf(organizationId, session.locationId)}) m where not exists (select 1 from coaches)`,
+        },
+        tx
+      );
     });
   });
 }
@@ -182,11 +239,14 @@ export async function announceAbsences(input: {
  */
 export async function announceTrialRequest(requestId: string): Promise<void> {
   await quietly("trial_request", async () => {
-    const result = await db.execute(sql`select r.organization_id::text, r.location_id::text, l.name as location_name
+    const result =
+      await db.execute(sql`select r.organization_id::text, r.location_id::text, l.name as location_name
       from zaltyko.admission_requests r
       join zaltyko.locations l on l.organization_id=r.organization_id and l.id=r.location_id
       where r.id=${requestId}::uuid`);
-    const row = result.rows[0] as { organization_id: string; location_id: string; location_name: string } | undefined;
+    const row = result.rows[0] as
+      | { organization_id: string; location_id: string; location_name: string }
+      | undefined;
     if (!row) return;
     await announce({
       organizationId: row.organization_id,
@@ -202,11 +262,17 @@ export async function announceTrialRequest(requestId: string): Promise<void> {
 }
 
 /** Somebody accepted an invitation to the team: whoever sent it hears about it. */
-export async function announceTeamJoined(input: { memberId: string; userId: string }): Promise<void> {
+export async function announceTeamJoined(input: {
+  memberId: string;
+  userId: string;
+}): Promise<void> {
   await quietly("team_joined", async () => {
-    const result = await db.execute(sql`select i.organization_id::text from zaltyko.organization_member_invitations i
+    const result =
+      await db.execute(sql`select i.organization_id::text from zaltyko.organization_member_invitations i
       where i.accepted_member_id=${input.memberId}::uuid and i.accepted_by_user_id=${input.userId}::uuid`);
-    const organizationId = (result.rows[0] as { organization_id: string } | undefined)?.organization_id;
+    const organizationId = (
+      result.rows[0] as { organization_id: string } | undefined
+    )?.organization_id;
     if (!organizationId) return;
     await announce({
       organizationId,

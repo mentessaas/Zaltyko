@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { listTaken } from "@/modules/attendance/application/list-taken";
 import { countNewTrialRequests } from "@/modules/admissions/application/admission-attention";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
@@ -84,12 +85,7 @@ export async function getOwnerAttentionItems(input: {
           and s.starts_at <= now()
           and s.ends_at <= now()
           and s.ends_at > now() - make_interval(days => ${ownerUnrecordedSessionsLookbackDays})
-          and not exists (
-            select 1 from zaltyko.attendance_records a
-            where a.organization_id = s.organization_id
-              and a.session_id = s.id
-              and a.recorded_by_member_id is not null
-          )
+          and not ${listTaken("s", expectedAt(sql`(s.starts_at at time zone l.timezone)::date`))}
           and ${expectedAt(sql`(s.starts_at at time zone l.timezone)::date`)} > 0
       )
       select
