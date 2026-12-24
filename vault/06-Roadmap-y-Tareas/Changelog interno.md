@@ -85,6 +85,14 @@ source:
 - La creación única del club (reintentos con la misma clave) pasa a `use-owner-bootstrap.ts` y la comparten el formulario antiguo y el nuevo.
 - Detalle en `docs/producto/alta-nueva.md`.
 
+## 2026-12-23 — La sesión la guarda el servidor (rama `fix/session-saved-by-server`, sin fusionar)
+
+- Al entrar con contraseña, la sesión la escribe la página, y Safari borra a los siete días lo que escribe una página. En `/owner`, `/familia`, `/super-admin`, `/billing` y `/auth/redirect`, `middleware.ts` la vuelve a guardar desde el servidor.
+- Si la sesión ha caducado, se renueva ahí y la página recibe ya la nueva. Antes se renovaba en cada pantalla y no llegaba al navegador. El superadmin deja de pedir la contraseña al cabo de una hora.
+- Solo se borra la sesión si Supabase la da por terminada; un rechazo pasajero (demasiadas peticiones, sin respuesta) la deja como estaba. En las cargas de fondo no se vuelve a guardar, para no deshacer un cierre de sesión.
+- `src/lib/supabase/middleware.ts` tenía `updateSession`, que nadie llamaba; lo sustituye `renewSession`. No decide permisos: cada página y API sigue comprobando quién es.
+- Las páginas públicas y quien no ha entrado no cambian. Sin SQL, variables ni cookies nuevas. Falta probarlo en un iPhone.
+
 ## 2026-12-23 — Doble clic en «Conectar Stripe» (rama `fix/connect-double-click`, sin fusionar)
 
 - Dos peticiones a la vez de la misma academia podían acabar en error para una de ellas: el guardado solo preveía el choque por academia y la tabla también tiene única la `acct_`. Ahora gana una y la otra recibe el mismo enlace.
