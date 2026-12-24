@@ -177,9 +177,9 @@ async function doFlush(store: OfflineStore, send: SendBatch, userId: string): Pr
    */
   const sendChunk = async (chunk: QueuedMark[]): Promise<boolean> => {
     const batch: Batch = {
-      ...(chunk[0].source ? { source: chunk[0].source } : {}),
-      academyId: chunk[0].academyId,
-      sessionId: chunk[0].sessionId,
+      ...(chunk[0]!.source ? { source: chunk[0]!.source } : {}),
+      academyId: chunk[0]!.academyId,
+      sessionId: chunk[0]!.sessionId,
       entries: chunk.map((m) => ({
         athleteId: m.athleteId,
         status: m.status,
@@ -212,7 +212,7 @@ async function doFlush(store: OfflineStore, send: SendBatch, userId: string): Pr
         }
         return true;
       }
-      const only = chunk[0];
+      const only = chunk[0]!;
       const current = await store.getQueued(only.key);
       // Si mientras tanto hubo una marca más nueva, esa sigue su camino.
       if (current && current.opId === only.opId) {

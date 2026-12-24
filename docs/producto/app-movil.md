@@ -1,0 +1,54 @@
+# The app for phones
+
+One app for iPhone and Android (`mobile/`, Expo SDK 57), for the direction, coaches and families from the first version. It looks
+like the redesigned web on a phone (`docs/design/club-ui.md`) and says the same with the same words.
+
+## Status
+
+- Built and walked through in the iPhone simulator with Xcode. **Not in any store and not on a real phone.**
+- It needs `ZALTYKO_BEARER_API_ENABLED` on the server. It is off in production: with it off, the app signs in and finds nothing.
+- Nothing is sold in it: the plan of the club, creating a club and writing payments down open the web (rules of Apple and Google).
+
+## What each one has
+
+| Direction | Coach | Family |
+|---|---|---|
+| Hoy, Gimnastas, Horario, Cobros, Club | Hoy, Gimnastas, Horario | Hoy, Cuotas, Avisos |
+
+- `GET /api/v1/app/session` says who somebody is, and the menu comes from there. It only hides: the server decides every read.
+- Who works in a club and also has a daughter in one changes from one to the other in her account.
+- **Only to look at:** Horario, Cobros, Club and the record of a gymnast. What changes something, apart from the list, is on the web.
+
+## Taking the list
+
+The same rules as on the web (`hoy-y-pasar-lista.md`): everybody starts in, tap who is missing, save.
+
+- The whole list is kept on the phone before it is sent (`lib/attendance`). With no signal it says so and leaves by itself: every half
+  minute while the app is open, and when it comes back. The marks of another account on the same phone are never sent.
+- With no signal the day is the last one that was read, up to a day and a half old (`lib/api/kept.ts`).
+- **The reminder** ("Avisarme si falta una lista", off until somebody turns it on) is of the phone itself: ten minutes into a class whose
+  list nobody took. No server, no push service. It is planned again each time the day is read, so it can be late to know that somebody
+  else took the list.
+
+## The same words
+
+`mobile/tools/sync-club.mjs` copies from the web what says a day, a week, a fee or a family, and the queue of the lists. **Never edit
+the copies:** change the web and run `npm run sync:club` in `mobile/`. A test fails when they differ.
+`src/app/api/v1/app/mobile-contract.ts` does not compile when the server stops sending something that the app uses.
+
+## Building it
+
+- `npm ci`, `.env` from `.env.example`, `npx expo prebuild -p ios`, `pod install` in `ios/`, and Xcode or `npm run ios`. The native folders are
+  not in the repository.
+- **iOS 27 closes an app that does not declare scenes.** SDK 57 does it with `enableSceneSupport` of `expo-build-properties` (`app.json`); SDK 58
+  does it by itself.
+- `@xmldom/xmldom` has one fixed version for each branch: with 0.9 for all, `expo prebuild` fails.
+- Fonts: static files of Gabarito and Figtree (OFL), made from the ones of the web.
+
+## Before the stores
+
+- Elvis: the accounts of Apple and Google (paid), and his yes to each submission.
+- `ZALTYKO_BEARER_API_ENABLED` in production, and one walk through with a real club.
+- Privacy of minors: the labels of both stores, the privacy page, and erasing the account from the app (today it writes an e-mail to us, and the stores ask for more).
+- Links of zaltyko.com do not open the app: they would catch the sign-in ones too. It needs a list of addresses and the files on the web.
+- Real push notices for families need a register of phones on the server.

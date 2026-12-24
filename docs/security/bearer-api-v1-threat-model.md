@@ -22,12 +22,26 @@ someone sending junk to exhaust the login provider.
 | 3 | A request mixes a bad token with somebody's cookie, and runs as the cookie's owner | If the header is there, it alone decides. A bad token is 401, never "try the cookie" | yes |
 | 4 | Another website skips the same-origin check by adding the header | The check is skipped only when identity comes from the token, which a browser never adds by itself. A request that carries an `Origin` from elsewhere is still refused, and the API sends no CORS headers | yes |
 | 5 | A token issued for something else is used here: an OAuth client, an anonymous user, the public or service key | Refused before calling Supabase: the role must be `authenticated`, with a user, no `client_id` and not anonymous | yes |
-| 6 | The app opens more than it needs, and a route added later is open without anyone deciding it | The header counts only on a list of routes the app uses: attendance, calendar, gymnasts, groups, levels, reading pending fees and family notices. Invitations, tutor contacts, payments, plan, export, import and erasure are not on it | yes |
+| 6 | The app opens more than it needs, and a route added later is open without anyone deciding it | The header counts only on a list of routes the app uses: attendance, calendar, gymnasts, groups, levels, reading pending fees and family notices, and the reads under `app/` (below). Invitations, tutor contacts, payments, plan, export, import and erasure are not on it | yes |
 | 7 | The list is avoided by writing the address differently | The whole address must match. With `%`, `//` or a trailing slash the header is ignored | yes |
 | 8 | Routes outside `/api/v1` start accepting this token without review | They stay as they are: `withTenant` and the rest still ignore the header. `/api/me/*`, `/api/push-tokens` and `/api/mcp` already accepted tokens before, without a flag and without control 5 | yes |
 | 9 | Junk tokens exhaust the login provider or the server | Malformed, too long and expired ones are refused without a network call. Each check uses a client with no background timer. Well-formed fakes cost one call each, as fake cookies do today | yes |
 | 10 | The token ends up in logs or in memory | Only the reason is logged. The cache is keyed by a hash of the token | yes |
 | 11 | A coach gets more through the app than through the web | Same routes and same `resolveOwnerScope`: identity is the only thing that changes | existing role matrix |
+
+## The reads of the app (2026-12-24)
+
+The pages of the web read on the server; the app has no pages, so `/api/v1/app/*` gives it the same: who somebody is
+(`session`), the day (`today`), the week (`week`), the club (`club`) and, for a family, its gymnast, its fees and its notices
+(`family`, `family/fees`, `family/notices`).
+
+- Only reads. They call the same functions as the pages, with the same scope: the app never sees more than the web.
+- The person comes from the session, never from the request. A club where she has no seat answers 404, like one that does not
+  exist. `club` asks for a seat of the direction: a coach gets 404.
+- No contacts, invitations or data of the academy in `club`: names and roles.
+- They also answer to the browser's cookie, as any route of `/api/v1`. That opens nothing: it is what her pages already show.
+- The app keeps the last answer of each screen on the phone for a day and a half, for the gyms with no signal, with names of
+  minors. It is erased when she signs out. The app asks for her face, her finger or the code of the phone after half a minute away.
 
 ## Switch
 
@@ -44,7 +58,7 @@ environment needs Elvis's yes; turning it off closes the door without a new depl
 - Well-formed fake tokens cause one call each to Supabase. Reads have a per-academy limit only after identity is known.
   Same as cookies today.
 - The phone keeps the session in its secure storage. Losing an unlocked phone is losing the session until the person
-  signs out everywhere. Face ID belongs to phase 4.
+  signs out everywhere. The app locks itself (Face ID, finger or code) after half a minute away, and it can be turned off.
 
 ## Review
 

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -28,6 +29,12 @@ const contrast = (a: string, b: string) => {
   const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 };
+
+describe("the words that the app shares with the web", () => {
+  it("are the same: its copies are up to date", () => {
+    expect(() => execFileSync("node", ["mobile/tools/sync-club.mjs", "--check"], { stdio: "pipe" })).not.toThrow();
+  });
+});
 
 describe("club interface switch", () => {
   it("is off unless the variable is exactly true", () => {

@@ -4,7 +4,7 @@ import type {
   FamilyFee,
   FamilyUpcomingSession,
 } from "@/modules/family-portal/application/family-portal-reads";
-import { localIsoDate } from "@/modules/family-portal/domain/family-portal-access";
+import { localIsoDate } from "@/modules/family-portal/domain/local-date";
 
 const DAY = 86_400_000;
 const WEEKDAYS = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];

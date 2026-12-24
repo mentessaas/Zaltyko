@@ -19,16 +19,16 @@ describe("brand asset contract", () => {
   it("keeps mobile and PWA assets branded, sized, and non-placeholder", () => {
     expect(pngSize("mobile/assets/icon.png")).toMatchObject({ width: 1024, height: 1024 });
     expect(pngSize("mobile/assets/adaptive-icon.png")).toMatchObject({ width: 1024, height: 1024 });
-    expect(pngSize("mobile/assets/splash.png")).toMatchObject({ width: 1284, height: 2778 });
+    // Only the mark: the phone paints the ground, by day and at night.
+    expect(pngSize("mobile/assets/splash.png")).toMatchObject({ width: 512, height: 512 });
+    expect(pngSize("mobile/assets/splash-dark.png")).toMatchObject({ width: 512, height: 512 });
     expect(pngSize("mobile/assets/notification-icon.png")).toMatchObject({ width: 96, height: 96 });
-    expect(pngSize("mobile/assets/favicon.png")).toMatchObject({ width: 48, height: 48 });
 
     for (const asset of [
       "mobile/assets/icon.png",
       "mobile/assets/adaptive-icon.png",
       "mobile/assets/splash.png",
       "mobile/assets/notification-icon.png",
-      "mobile/assets/favicon.png",
     ]) {
       expect(statSync(`${root}${asset}`).size, asset).toBeGreaterThan(1000);
     }

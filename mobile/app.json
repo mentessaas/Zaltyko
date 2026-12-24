@@ -8,79 +8,85 @@
     "icon": "./assets/icon.png",
     "scheme": "zaltyko",
     "userInterfaceStyle": "automatic",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.mentessaas.zaltyko",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSUserNotificationsUsageDescription": "Te avisamos de nuevas clases, avisos y pagos de tu academia.",
-        "NSCameraUsageDescription": "Necesitamos la cámara para subir fotos de progreso y documentos.",
-        "NSPhotoLibraryUsageDescription": "Elige fotos para subir a tu perfil o a la academia.",
-        "NSPhotoLibraryAddUsageDescription": "Guarda recibos y justificantes en tu galería.",
-        "NSFaceIDUsageDescription": "Usa Face ID para volver a entrar a Zaltyko sin escribir la contraseña."
-      },
-      "associatedDomains": ["applinks:zaltyko.com"]
+        "NSFaceIDUsageDescription": "Para abrir Zaltyko con tu cara al volver, sin escribir la contraseña."
+      }
     },
     "android": {
       "package": "com.mentessaas.zaltyko",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0F172A"
+        "backgroundColor": "#2340d9"
       },
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT",
-        "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.USE_FINGERPRINT"
       ],
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "data": [
-            {
-              "scheme": "https",
-              "host": "zaltyko.com",
-              "pathPrefix": "/"
-            }
-          ],
-          "category": ["BROWSABLE", "DEFAULT"]
-        }
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.RECORD_AUDIO"
       ]
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "static",
-      "favicon": "./assets/icon.png"
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-local-authentication",
       [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ],
+      [
         "expo-notifications",
         {
-          "color": "#0F172A",
-          "defaultChannel": "default",
-          "sounds": []
+          "icon": "./assets/notification-icon.png",
+          "color": "#2340d9"
         }
       ],
       [
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
+          "imageWidth": 150,
           "resizeMode": "contain",
-          "backgroundColor": "#0F172A"
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "image": "./assets/splash-dark.png",
+            "backgroundColor": "#12142a"
+          }
         }
       ],
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Gabarito-Bold.ttf",
+            "./assets/fonts/Gabarito-ExtraBold.ttf",
+            "./assets/fonts/Figtree-Regular.ttf",
+            "./assets/fonts/Figtree-SemiBold.ttf",
+            "./assets/fonts/Figtree-Bold.ttf"
+          ]
+        }
+      ]
     ],
-    "description": "Zaltyko es la app companion para familias, atletas y entrenadores de tu academia. Consulta la agenda, las cuotas y los avisos de tu academia, y recibe notificaciones instantáneas cuando hay novedades. Los pagos se gestionan en la web para cumplir con las políticas de la App Store.",
-    "experiments": {},
+    "description": "Zaltyko, la app de tu club de gimnasia: pasar lista en tres toques, el horario, las cuotas y lo que cada familia necesita saber.",
+    "experiments": {
+      "typedRoutes": true
+    },
     "extra": {
       "router": {
         "origin": false
