@@ -2,7 +2,7 @@
 
 Each girl makes her own 3D gymnast in the family's area, and changes it whenever she wants. Elvis decided on 2026-12-24 that it is kept **in the account of the family**; before that the plan was to keep it only on the phone. The public page with the same creator is [crea-tu-gimnasta.md](crea-tu-gimnasta.md).
 
-- **Status:** off. It needs `ZALTYKO_GYMNAST_AVATAR_ENABLED=true` and `docs/deployment/candidates/20261224150000_athlete_avatars_candidate.sql`, not applied anywhere. Without either, every screen is as before.
+- **Status:** off. It needs `ZALTYKO_GYMNAST_AVATAR_ENABLED=true` and `docs/deployment/candidates/20261224150000_athlete_avatars_candidate.sql`, applied only in staging (2026-12-24), where the switch is on too. Without either, every screen is as before.
 
 ## Who sees her and who changes her
 

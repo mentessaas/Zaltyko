@@ -129,7 +129,7 @@ source:
 ## 2026-12-24 — La gimnasta de cada niña, en su perfil (rama `feat/gymnast-in-profile`, sin fusionar, apagada)
 
 - Decisión de Elvis en el chat: se guarda en la cuenta de la familia. Arriba en el perfil de la niña sale su gimnasta con el maillot de su grupo, y en `/familia/gimnastas/[id]/su-gimnasta` se crea, se cambia y se borra. El club solo la ve en su ficha si los padres lo activan.
-- Candidata `20261224150000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **No aplicada en ningún entorno.** Interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`, apagado.
+- Candidata `20261224150000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **Aplicada y encendida solo en staging** el 24-12-2026, con permiso de Elvis; en producción, ni la tabla ni el interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`. Recorrido allí con una familia inventada: crear, guardar, enseñarla al club, retirarla y 404 con otra niña.
 - `PUT` y `DELETE /api/v1/family/gymnasts/[athleteId]/avatar`: el permiso se comprueba en la misma sentencia que escribe. La exportación de una academia solo cuenta las filas.
 - Falta el abogado, el móvil real, los chicos, la app y las entrenadoras. Detalle en `docs/producto/mi-gimnasta.md`.
 

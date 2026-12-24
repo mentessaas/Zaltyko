@@ -1,10 +1,10 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
-## 2026-12-24 — The gymnast of each family (not applied)
+## 2026-12-24 — The gymnast of each family (staging only)
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261224150000_athlete_avatars_candidate.sql` | `e39a7acaba553048dd3a9fe968021ade34564b3ebb45d3665227dd03191683b3` | No aplicada en ningún entorno |
+| `20261224150000_athlete_avatars_candidate.sql` | `e39a7acaba553048dd3a9fe968021ade34564b3ebb45d3665227dd03191683b3` | Aplicada en staging el 24-12-2026 (autorización de Elvis). No aplicada en producción |
 
 Adds one table, `zaltyko.athlete_avatars`: one row for each gymnast whose family
 saved her 3D gymnast. Five short codes (hairstyle, hair colour, skin, glasses and
