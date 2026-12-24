@@ -1,5 +1,29 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-24 — The gymnast of each family (not applied)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261224120000_athlete_avatars_candidate.sql` | `3dfef51a39fc041d090f49b89e0ba3848ce0bc30c6bfffd425b03692801be3eb` | No aplicada en ningún entorno |
+
+Adds one table, `zaltyko.athlete_avatars`: one row for each gymnast whose family
+saved her 3D gymnast. Five short codes (hairstyle, hair colour, skin, glasses and
+bow), the account that saved her and since when the club may see her. No picture
+and no free text. RLS is forced, with no policy and no grant for any client role:
+only verified server requests read and write it.
+
+It goes with the gymnast, the academy and the account that saved it (`on delete
+cascade`). The return of data of an academy only counts the rows. Before applying
+it in production a lawyer confirms the text the parents read
+(docs/producto/mi-gimnasta.md).
+
+Runtime compatibility: without the table nothing is offered and saving answers
+503. `tests/gymnast-avatar-pg.test.ts` checks both states on a disposable
+database and removes the table afterwards.
+
+To undo it: `drop table zaltyko.athlete_avatars;` (the saved gymnasts are lost,
+nothing else).
+
 ## 2026-12-23 — Leotard of each group (applied)
 
 | Candidata | SHA-256 | Estado |

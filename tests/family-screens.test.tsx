@@ -41,7 +41,7 @@ const fee = (extra: Partial<FamilyFee> = {}): FamilyFee => ({
 const home = (extra: Partial<Home> = {}): Home => ({
   kids: [{ athleteId: "lucia", name: "Lucía Vega", academyName: "Club Marea" }], overview: overview(), groupName: "Base 3",
   look: resolveLeotards([{ id: "g" }]).get("g")!, fees: { organizationId: "org", organizationName: "Club Marea", timezone: "Europe/Madrid", fees: [fee()] },
-  feeOwners: {}, notices: [], skills: null, timezone: "Europe/Madrid", missing: [], ...extra,
+  avatar: null, feeOwners: {}, notices: [], skills: null, timezone: "Europe/Madrid", missing: [], ...extra,
 });
 afterEach(() => {
   cleanup();

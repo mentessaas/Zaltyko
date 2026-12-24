@@ -143,6 +143,20 @@ export const OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES = [
   },
 ] as const;
 
+/** The 3D gymnast a family makes for its girl
+ * (docs/deployment/candidates/20261224120000_athlete_avatars_candidate.sql, not
+ * applied in any environment). It belongs to the family, and most parents do
+ * not show it to the club: the club gets a count and never what she looks like.
+ */
+export const OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES = [
+  {
+    table: "athlete_avatars",
+    category: "family_private_preferences",
+    reason: "The drawn gymnast of each girl belongs to her family, which decides whether the club sees it; only this academy's count is included.",
+    columns: ["organization_id", "athlete_id", "hair", "hair_color", "skin", "glasses", "bow", "saved_by_user_id", "shown_to_club_at", "created_at", "updated_at"],
+  },
+] as const;
+
 export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportExcludedTable & {
   columns: readonly string[];
   /**
@@ -156,6 +170,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_FAMILY_PAYMENT_SETUP_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EXPORT_TABLES,
   OPTIONAL_FAMILY_COLLECTION_EVENTS_EXPORT_TABLES,
+  OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;
