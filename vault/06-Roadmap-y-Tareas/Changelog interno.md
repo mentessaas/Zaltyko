@@ -15,14 +15,16 @@ source:
 - Deja de salir en sus clases por venir y se dice antes de confirmar cuántas se quedan sin nadie. Al devolverle el acceso, las clases no vuelven solas. **Por confirmar con Elvis.**
 - La pantalla está detrás de `ZALTYKO_NEW_UI_ENABLED`, que en producción ya está encendido: al publicar se ve. Detalle en `docs/producto/quitar-acceso.md`.
 
-## 2026-12-24 — Guías, calculadora y plantillas para clubes (rama `feat/seo-content`, sin publicar)
+## 2026-12-24 — Guías, calculadora y plantillas para clubes, publicadas (PR 489)
 
 - Fase 4, puntos 1 y 2, del plan de uso aprobado el 23-12. Vuelve `/blog` con 11 guías; `/recursos/categorias-2027` dice en qué compite cada gimnasta por año de nacimiento; `/recursos/kit-academias` se abre a Google con seis plantillas de Excel y Word.
 - De los seis artículos antiguos quedan dos, reescritos. Tres se retiran con 410 (cifras inventadas y funciones que no existen). El de la ficha federativa decía que la licencia va de septiembre a septiembre, y va de enero a diciembre: redirige a la guía del calendario.
 - Las reglas de edad salen de las normativas RFEG 2027 (`src/lib/rfeg/categories-2027.ts`, con página y fecha de lectura) y están escritas dos veces: en el código y en su prueba. El calendario es provisional: hay que releerlo.
 - Las plantillas se generan con `uv run scripts/club-kit/build.py`. La lista de gimnastas la lee nuestro importador tal cual, y hay una prueba que lo comprueba.
 - Prueba nueva: ninguna guía puede nombrar un elemento con nombre de gimnasta (ADR-0029, apartado 1.8) ni enlazar a páginas que no estén vivas.
-- Falta: el enlace en el pie de la web nueva (`src/components/club/web/WebFooter.tsx`, lo lleva el chat del rediseño), que una asesoría mire el permiso de fotos y el OK de Elvis para publicar. Los 10 textos para redes están en `docs/marketing/social-posts-2027-01.md`, sin publicar.
+- Publicado con el «Sí, todo» de Elvis: `b285bb77` → `zaltyko-cgqya3erl` (vuelta atrás: `zaltyko-51dqksxh3`). Con él salió también `/crea-tu-gimnasta` (PR 483).
+- El primer despliegue murió sin memoria: en Vercel la máquina tiene 8 GB y cada proceso podía usar 6. El límite de compilación baja a 4 GB, el mismo que usa la CI.
+- Falta: el enlace en el pie de la web nueva (`src/components/club/web/WebFooter.tsx`, lo lleva el chat del rediseño) y que una asesoría mire el permiso de fotos. Los 10 textos para redes están en `docs/marketing/social-posts-2027-01.md`, sin publicar.
 
 ## 2026-12-24 — Los avisos, encendidos
 
