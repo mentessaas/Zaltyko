@@ -40,8 +40,8 @@ interface StoryProps {
 
 /** Of each scene, the part in which she moves. In the rest, the curtain of the next one comes up. */
 const PLAY = 0.7;
-/** The same question as in web.css. */
-const PINNED = "(prefers-reduced-motion: no-preference) and (min-height: 500px)";
+/** Word by word the question of web.css: a browser that does not understand it says no in both. */
+const PINNED = "(scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-height: 500px)";
 const clamp = (value: number, low = 0, high = 1) => Math.min(Math.max(value, low), high);
 const bleed = `-${BLEED * 100}%`;
 

@@ -220,8 +220,8 @@ export function LevelScene({ step }: PieceProps) {
       <p
         className={cn(
           "absolute inset-0 grid place-content-center gap-0.5 bg-[#08754a] text-center text-white",
-          "transition-transform duration-500 ease-[cubic-bezier(.2,.9,.25,1)] motion-reduce:transition-none",
-          !passed && "translate-y-full"
+          "transition-transform duration-500 [transition-timing-function:cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none",
+          !passed && "invisible translate-y-full"
         )}
       >
         <b className="font-club-display text-[30px] font-extrabold leading-none">Pasa al nivel 2</b>

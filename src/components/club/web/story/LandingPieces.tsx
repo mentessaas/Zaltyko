@@ -224,7 +224,7 @@ export function RfegScene({ step }: PieceProps) {
               key={index}
               className={cn(
                 "grid flex-1 items-end justify-center rounded-lg pb-1.5 font-club-display font-bold",
-                "transition-[height,background-color,color] duration-500 ease-[cubic-bezier(.2,.9,.25,1)] motion-reduce:transition-none",
+                "transition-[height,background-color,color] duration-500 [transition-timing-function:cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none",
                 up ? "bg-[#6a3bd6] text-white" : "bg-[#e4e4ef] text-[#5a5f80]"
               )}
               style={{ height: `${up ? 37 + index * 7 : 32}%` }}

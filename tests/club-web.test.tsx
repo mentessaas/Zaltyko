@@ -177,9 +177,9 @@ describe("the pieces that can be tried", () => {
   it("takes a payment off what is owed, and puts it back", async () => {
     render(<TryFees />);
     expect(screen.getByRole("status").textContent).toBe("Falta por pagar173 €");
-    await user.click(screen.getByRole("button", { name: "Apuntar el pago de Pilar Vidal" }));
+    await user.click(screen.getByRole("button", { name: /^Ha pagado\s*, Pilar Vidal$/ }));
     expect(screen.getByRole("status").textContent).toBe("Falta por pagar83 €");
-    await user.click(screen.getByRole("button", { name: "Deshacer el pago de Pilar Vidal" }));
+    await user.click(screen.getByRole("button", { name: /^Deshacer\s*, el pago de Pilar Vidal$/ }));
     expect(screen.getByRole("status").textContent).toBe("Falta por pagar173 €");
   });
 

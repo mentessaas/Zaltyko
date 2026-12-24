@@ -47,10 +47,10 @@ export function TryFees() {
               <ClubButton
                 tone="soft"
                 className="min-w-[112px] px-3"
-                aria-label={done ? `Deshacer el pago de ${who}` : `Apuntar el pago de ${who}`}
                 onClick={() => setPaid((all) => (done ? all.filter((one) => one !== who) : [...all, who]))}
               >
                 {done ? "Deshacer" : "Ha pagado"}
+                <span className="sr-only">{done ? `, el pago de ${who}` : `, ${who}`}</span>
               </ClubButton>
             </li>
           );
