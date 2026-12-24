@@ -57,7 +57,7 @@ export function AfternoonMoments(): JSX.Element {
             Las familias ven lo suyo. <TapeBlue>Y nada más.</TapeBlue>
           </>
         }
-        body="Con el plan Club, cada familia entra a su portal, solo para consultar: horario, avisos, niveles y cuotas. Lo que has tocado en esta página ya les ha llegado: compruébalo."
+        body="Con el plan Club, cada familia tiene su portal: horario, avisos, niveles y cuotas. Si un día no va, te avisa con un toque. Lo que has tocado en esta página ya les ha llegado: compruébalo."
         piece={<FamilyPhone />}
       />
       <Moment
