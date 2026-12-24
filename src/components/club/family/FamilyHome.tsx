@@ -187,14 +187,11 @@ export function FamilyHome({ home, now, makeHref }: { home: Home; now: Date; /**
               {/* There is no gymnast in a singlet yet: a boy is not offered one in a leotard. */}
               {avatar && (avatar.look || look.shape === "leotard") ? (
                 <ClubButton asChild tone="onGroup" className="mt-4">
-                  <Link href={makeHref ?? `/familia/gimnastas/${athlete.athleteId}/su-gimnasta`}>
-                    {avatar.look ? (
-                      <span>
-                        Cambiar<span className="max-sm:sr-only"> su gimnasta</span>
-                      </span>
-                    ) : (
-                      "Crear su gimnasta"
-                    )}
+                  <Link
+                    href={makeHref ?? `/familia/gimnastas/${athlete.athleteId}/su-gimnasta`}
+                    aria-label={avatar.look ? "Cambiar su gimnasta" : undefined}
+                  >
+                    {avatar.look ? "Cambiar" : "Crear su gimnasta"}
                   </Link>
                 </ClubButton>
               ) : null}

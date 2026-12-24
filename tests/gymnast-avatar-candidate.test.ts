@@ -46,7 +46,7 @@ describe("where the gymnast of each family is kept", () => {
   it("keeps codes: no picture, no words about her", () => {
     expect(body).not.toMatch(/bytea|jsonb|name text|note|weight|height|body /);
     for (const list of [HAIR_STYLES, HAIR_COLORS, SKIN_TONES, GLASSES, BOWS]) {
-      for (const { id } of list) expect(id).toMatch(/^[a-z0-9]{1,20}$/);
+      for (const { id } of list) expect(id).toMatch(/^[a-z0-9-]{1,20}$/);
     }
   });
 

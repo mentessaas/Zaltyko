@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
-import { FIRST_LOOK } from "@/lib/gymnast-avatar/look";
+import { BOWS, FIRST_LOOK, GLASSES, type GymnastLook, HAIR_COLORS, HAIR_STYLES, SKIN_TONES } from "@/lib/gymnast-avatar/look";
 import { exportCanonicalAcademyData } from "@/modules/data-rights/application/canonical-academy-return";
 import { getFamilyHome } from "@/modules/family-portal/application/family-home";
 import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/family-portal-access";
@@ -103,6 +103,17 @@ describe.skipIf(!disposablePgEnabled)("the gymnast of each family on disposable 
     await saveFamilyAvatar({ userId: father, athleteId: alma, look: FIRST_LOOK, showToClub: false });
     expect((await home(mother, alma)).avatar!.look).toEqual(FIRST_LOOK);
     expect(await rows()).toBe(1);
+  });
+
+  it("takes everything that can be chosen", async () => {
+    const lists = { hair: HAIR_STYLES, hairColor: HAIR_COLORS, skin: SKIN_TONES, glasses: GLASSES, bow: BOWS };
+    for (const [what, list] of Object.entries(lists)) {
+      for (const { id } of list) {
+        const look = { ...FIRST_LOOK, [what]: id } as GymnastLook;
+        await saveFamilyAvatar({ userId: mother, athleteId: alma, look, showToClub: false });
+        expect((await home(mother, alma)).avatar!.look).toEqual(look);
+      }
+    }
   });
 
   it("gives another family, and an unknown gymnast, the same 404", async () => {

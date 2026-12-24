@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261224120000_athlete_avatars_candidate.sql` | `3dfef51a39fc041d090f49b89e0ba3848ce0bc30c6bfffd425b03692801be3eb` | No aplicada en ningún entorno |
+| `20261224120000_athlete_avatars_candidate.sql` | `6a93e691b9452ff5fa139297a52813c291565322510c81a7a0e9c7d6a13f791a` | No aplicada en ningún entorno |
 
 Adds one table, `zaltyko.athlete_avatars`: one row for each gymnast whose family
 saved her 3D gymnast. Five short codes (hairstyle, hair colour, skin, glasses and
