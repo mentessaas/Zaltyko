@@ -7,7 +7,6 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-<<<<<<< HEAD
 ## 2026-12-24 — Guías, calculadora y plantillas para clubes (rama `feat/seo-content`, sin publicar)
 
 - Fase 4, puntos 1 y 2, del plan de uso aprobado el 23-12. Vuelve `/blog` con 11 guías; `/recursos/categorias-2027` dice en qué compite cada gimnasta por año de nacimiento; `/recursos/kit-academias` se abre a Google con seis plantillas de Excel y Word.
@@ -16,13 +15,12 @@ source:
 - Las plantillas se generan con `uv run scripts/club-kit/build.py`. La lista de gimnastas la lee nuestro importador tal cual, y hay una prueba que lo comprueba.
 - Prueba nueva: ninguna guía puede nombrar un elemento con nombre de gimnasta (ADR-0029, apartado 1.8) ni enlazar a páginas que no estén vivas.
 - Falta: el enlace en el pie de la web nueva (`src/components/club/web/WebFooter.tsx`, lo lleva el chat del rediseño), que una asesoría mire el permiso de fotos y el OK de Elvis para publicar. Los 10 textos para redes están en `docs/marketing/social-posts-2027-01.md`, sin publicar.
-=======
+
 ## 2026-12-24 — Los avisos, encendidos
 
 - Con el sí de Elvis, en staging y después en producción: la campana, «Hoy no va» y los avisos con «Sí» o «No». Las candidatas `20261224120000` y `20261224130000`, aplicadas en las dos; el esquema queda igual en las dos bases.
 - La ayuda cuenta cómo se escribe a las familias, cómo se contesta y cómo se avisa de que hoy no va.
 - **Los correos no salen** hasta cambiar la clave de Brevo (contesta 401): de momento, los avisos se ven dentro de Zaltyko.
->>>>>>> origin/main
 
 ## 2026-12-24 — Avisos con «Sí» o «No» y a todo el club (apagado)
 
