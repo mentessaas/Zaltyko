@@ -150,7 +150,7 @@ export function StartButton({ origin, onSunny = false }: { origin?: string; onSu
   );
 }
 
-/** Open from the start, as the structured data says the same. */
+/** On a sheet. The answers are in the page from the start, as the structured data says the same. */
 export function WebFaqList({
   idPrefix,
   items,
@@ -168,7 +168,7 @@ export function WebFaqList({
           id={`${idPrefix}-${index}`}
           // The rest show their question: all of them fit in one look.
           open={index === 0}
-          className="group border-t border-club-line last:border-b"
+          className="group border-t border-club-line first:border-t-0"
         >
           <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
             {question}
