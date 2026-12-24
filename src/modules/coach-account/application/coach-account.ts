@@ -1,7 +1,6 @@
-import { eq, sql, type SQL } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
-import { profiles } from "@/db/schema";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import {
@@ -113,12 +112,11 @@ function unavailable(): OperationalError {
 /** Stopped by the super admin, which only marks her old profile and does not end her session. */
 async function isPersonSuspended(userId: string): Promise<boolean> {
   try {
-    const [profile] = await db
-      .select({ suspended: profiles.isSuspended, canLogin: profiles.canLogin })
-      .from(profiles)
-      .where(eq(profiles.userId, userId))
-      .limit(1);
-    return Boolean(profile && (profile.suspended || !profile.canLogin));
+    const [profile] = await rows<{ stopped: boolean }>(
+      db,
+      sql`select (is_suspended or not can_login) as stopped from public.profiles where user_id=${userId}::uuid limit 1`
+    );
+    return profile?.stopped === true;
   } catch (error) {
     // A database without the old tables has nobody stopped there. Anything else is not an answer.
     const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
