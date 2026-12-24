@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import type { DatabaseClient } from "@/lib/db-transactions";
 
 import { USAGE_TIMEZONE } from "./usage-events";
@@ -48,8 +49,7 @@ export async function loadAcademyJourneys(
         count(distinct date_trunc('week', s.starts_at at time zone ${USAGE_TIMEZONE}::text)) as weeks
       from zaltyko.sessions s
       where s.organization_id = o.id
-        and exists (select 1 from zaltyko.attendance_records r
-          where r.organization_id = s.organization_id and r.session_id = s.id and r.recorded_by_member_id is not null)
+        and ${markedByClub("s")}
     ) lists
     where o.status in ('trial', 'active')
       and (${since?.toISOString() ?? null}::timestamptz is null or o.created_at >= ${since?.toISOString() ?? null}::timestamptz)

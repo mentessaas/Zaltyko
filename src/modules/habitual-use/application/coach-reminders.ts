@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { listTaken } from "@/modules/attendance/application/list-taken";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { getAppUrl } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -96,12 +97,7 @@ export async function loadCoachSessionCandidatePage(input: {
       : sql`s.status <> 'cancelled'
         and s.ends_at <= ${at}::timestamptz - interval '10 minutes'
         and s.ends_at > ${at}::timestamptz - interval '24 hours'
-        and not exists (
-          select 1 from zaltyko.attendance_records a
-          where a.organization_id = s.organization_id and a.session_id = s.id
-            -- What a family said beforehand is not a list (docs/producto/hoy-no-va.md).
-            and a.recorded_by_member_id is not null
-        )
+        and not ${listTaken("s", sql`expected.n`)}
         and extract(hour from (${at}::timestamptz at time zone l.timezone)) between 7 and 21`;
 
   const result = await db.execute(sql`
@@ -117,12 +113,7 @@ export async function loadCoachSessionCandidatePage(input: {
       s.starts_at,
       s.ends_at,
       expected.n as expected_athletes,
-      exists (
-        select 1 from zaltyko.attendance_records a
-        where a.organization_id = s.organization_id and a.session_id = s.id
-            -- What a family said beforehand is not a list (docs/producto/hoy-no-va.md).
-            and a.recorded_by_member_id is not null
-      ) as has_attendance,
+      ${listTaken("s", sql`expected.n`)} as has_attendance,
       m.id as member_id,
       m.user_id,
       u.email,

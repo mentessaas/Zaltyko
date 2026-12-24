@@ -140,9 +140,9 @@ export interface AbsenceDay {
   byClub: boolean;
 }
 
-/** The classes a family can still give notice of, the next one first. */
+/** The classes a family can still give notice of, the next one first. Once it starts, it is the coach's list. */
 export function absenceDays({ upcomingSessions, attendance }: FamilyAthleteOverview, now: Date): AbsenceDay[] {
-  const open = upcomingSessions.filter(({ status, endsAt }) => status !== "cancelled" && new Date(endsAt) > now);
+  const open = upcomingSessions.filter(({ status, startsAt }) => status !== "cancelled" && new Date(startsAt) > now);
   return open.flatMap((session) => {
     const mark = attendance.find(({ sessionId }) => sessionId === session.sessionId);
     // She is on the list as here or as missing: there is nothing to give notice of.

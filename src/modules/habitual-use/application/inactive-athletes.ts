@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 
 /** Días sin ninguna asistencia para decir que una gimnasta «lleva sin venir». */
@@ -36,10 +37,7 @@ function inactiveAthleteIds(input: { organizationId: string; locationIds: string
           and s.status <> 'cancelled'
           and s.starts_at >= ${at}::timestamptz - make_interval(days => ${INACTIVE_ATHLETE_DAYS})
           and s.starts_at < ${at}::timestamptz
-          and exists (
-            select 1 from zaltyko.attendance_records r
-            where r.organization_id = s.organization_id and r.session_id = s.id and r.recorded_by_member_id is not null
-          )
+          and ${markedByClub("s")}
       )
       and not exists (
         select 1

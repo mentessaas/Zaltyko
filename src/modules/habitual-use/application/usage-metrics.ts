@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { markedByClub } from "@/modules/attendance/application/list-taken";
 import type { DatabaseClient } from "@/lib/db-transactions";
 
 import { isUsageMetricsEnabled } from "../domain/flags";
@@ -94,10 +95,7 @@ export async function loadUsageWeeks(client: DatabaseClient, weekCount: number):
         where s.status <> 'cancelled'
           and s.ends_at <= now()
           and s.starts_at >= b.from_at and s.starts_at < b.to_at
-          and exists (
-            select 1 from zaltyko.attendance_records a
-            where a.organization_id = s.organization_id and a.session_id = s.id and a.recorded_by_member_id is not null
-          )
+          and ${markedByClub("s")}
       )::int as sessions_with_attendance,
       (
         select count(*)
