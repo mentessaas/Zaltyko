@@ -22,12 +22,13 @@ import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars, Leotard } from "../Leotard";
+import { DressedTitle } from "./DressedTitle";
 import { EntryForm } from "./EntryForm";
 import { ENTRY_WORDS } from "./words";
 
 type Open =
   | { what: "write"; kind: EntryKind; entry: CoachEntry | null }
-  | { what: "ask"; club: Pick<AskableClub, "id" | "name" | "startedOn" | "endedOn"> }
+  | { what: "ask"; club: { id: string; name: string; startedOn: string; endedOn: string | null } }
   | { what: "drop"; entry: CoachEntry };
 
 /** What she has done, part by part. In full colour, what a club has said yes to. */
@@ -47,6 +48,7 @@ export function ProfileScreen({ profile, supportHref }: { profile: CoachProfile;
     requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
   };
   const close = () => setOpen(null);
+  const dropping = open?.what === "drop" ? open.entry.club?.answer : null;
 
   const part = (kind: EntryKind) => {
     const words = ENTRY_WORDS[kind];
@@ -74,7 +76,17 @@ export function ProfileScreen({ profile, supportHref }: { profile: CoachProfile;
             ))}
             {entries.map((entry) =>
               entry.club ? (
-                <ClubJob key={entry.id} entry={entry} onDrop={() => show({ what: "drop", entry })} />
+                <ClubJob
+                  key={entry.id}
+                  entry={entry}
+                  onDrop={() => show({ what: "drop", entry })}
+                  onAsk={(id) =>
+                    show({
+                      what: "ask",
+                      club: { id, name: entry.title, startedOn: entry.startedOn!, endedOn: entry.endedOn },
+                    })
+                  }
+                />
               ) : (
                 <Written key={entry.id} entry={entry} onChange={() => show({ what: "write", kind, entry })} />
               )
@@ -107,6 +119,8 @@ export function ProfileScreen({ profile, supportHref }: { profile: CoachProfile;
       <ClubDialog
         open={open?.what === "write"}
         onClose={close}
+        // A tap outside would lose what she has written.
+        keep
         label={open?.what === "write" ? ENTRY_WORDS[open.kind][open.entry ? "change" : "add"] : ""}
         className="m-auto max-h-[calc(100dvh-24px)]"
       >
@@ -130,25 +144,39 @@ export function ProfileScreen({ profile, supportHref }: { profile: CoachProfile;
             onDone={() => saved(`Se lo hemos preguntado a ${open.club.name}. Lo verás aquí cuando contesten.`)}
           >
             <p>
-              Quien dirige el club verá tu nombre y que estás {clubJobText(open.club)}. No ve nada más de tu perfil ni de tus planes.
+              Quien dirige el club verá tu nombre y que estás {clubJobText(open.club)}. No ve nada más de tu perfil ni
+              de tus planes.
             </p>
             <p>Solo puede decir que sí o que no. Si dice que sí, sale en tu currículum con el nombre del club.</p>
           </Sure>
         ) : null}
       </ClubDialog>
-      <ClubDialog open={open?.what === "drop"} onClose={close} label="Quitarlo de tu perfil" className="m-auto">
+      <ClubDialog
+        open={open?.what === "drop"}
+        onClose={close}
+        label={dropping === "waiting" ? "Retirar la pregunta" : "Quitarlo de tu perfil"}
+        className="m-auto"
+      >
         {open?.what === "drop" ? (
           <Sure
-            title={`¿Quitar ${open.entry.title} de tu perfil?`}
-            yes="Sí, quitarlo"
+            title={
+              dropping === "waiting"
+                ? `¿Retirar la pregunta a ${open.entry.title}?`
+                : `¿Quitar ${open.entry.title} de tu perfil?`
+            }
+            yes={dropping === "waiting" ? "Sí, retirarla" : "Sí, quitarlo"}
+            // It takes away what somebody else said, which has to be asked for again.
+            tone={dropping === "yes" ? "danger" : "go"}
             onClose={close}
             work={() => clubRequest(`/api/v1/coach/profile/${open.entry.id}`, { method: "DELETE" })}
-            onDone={() => saved("Ya no está en tu perfil.")}
+            onDone={() => saved(dropping === "waiting" ? "Pregunta retirada." : "Ya no está en tu perfil.")}
           >
             <p>
-              {open.entry.club?.answer === "yes"
-                ? "Se borra también que el club lo confirmó. En el club no cambia nada."
-                : "En el club no cambia nada."}
+              {dropping === "yes"
+                ? "Se borra también que el club lo confirmó: para tenerlo otra vez habría que volver a preguntar. En el club no cambia nada."
+                : dropping === "waiting"
+                  ? "Quien dirige el club deja de verla. Puedes volver a preguntar más adelante."
+                  : "En el club no cambia nada."}
             </p>
           </Sure>
         ) : null}
@@ -165,13 +193,20 @@ function Behind({ kind }: { kind: EntryKind }) {
   );
 }
 
+const link = "inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
 const piece = "relative isolate flex min-w-0 gap-4 overflow-clip rounded-[22px] p-4 sm:p-5";
 
+/** Big, to find it without reading. The words beside it say the same whole, and are what is read aloud. */
 function Year({ entry }: { entry: CoachEntry }) {
-  return (
-    <span aria-hidden="true" className="w-[72px] shrink-0 font-club-display text-[28px] font-bold leading-none lg:text-[32px]">
-      {entry.startedOn?.slice(0, 4) ?? "···"}
+  return entry.startedOn ? (
+    <span
+      aria-hidden="true"
+      className="w-[72px] shrink-0 font-club-display text-[28px] font-bold leading-none lg:text-[32px]"
+    >
+      {entry.startedOn.slice(0, 4)}
     </span>
+  ) : (
+    <span className="w-[72px] shrink-0 text-[15px] leading-snug">Sin fecha</span>
   );
 }
 
@@ -182,15 +217,12 @@ function Written({ entry, onChange }: { entry: CoachEntry; onChange: () => void 
       <Behind kind={entry.kind} />
       <Year entry={entry} />
       <div className="min-w-0 flex-1">
-        <h3 className="break-words text-xl font-semibold leading-snug [font-family:inherit]">{entry.title}</h3>
+        <h3 className="break-words text-xl font-semibold !leading-snug [font-family:inherit]">{entry.title}</h3>
         {entry.place ? <p className="break-words">{entry.place}</p> : null}
-        {entry.startedOn ? <p>{whenText(entry)}</p> : null}
-        <button
-          type="button"
-          onClick={onChange}
-          aria-label={`Cambiar ${entry.title}`}
-          className="mt-1 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-        >
+        {entry.startedOn ? (
+          <p className={cn(whenText(entry) === entry.startedOn && "sr-only")}>{whenText(entry)}</p>
+        ) : null}
+        <button type="button" onClick={onChange} aria-label={`Cambiar ${entry.title}`} className={cn("mt-1", link)}>
           Cambiar
         </button>
       </div>
@@ -199,17 +231,18 @@ function Written({ entry, onChange }: { entry: CoachEntry; onChange: () => void 
 }
 
 /** A job that a club was asked about: in full colour once it says yes. */
-function ClubJob({ entry, onDrop }: { entry: CoachEntry; onDrop: () => void }) {
-  const { answer, answeredOn, here } = entry.club!;
+function ClubJob({ entry, onDrop, onAsk }: { entry: CoachEntry; onDrop: () => void; onAsk: (clubId: string) => void }) {
+  const { answer, answeredOn, here, askAgain } = entry.club!;
   const yes = answer === "yes";
   return (
     <li className={cn(piece, yes ? "club-edge bg-group text-club-paper [--club-focus:currentColor]" : "club-worn")}>
       <Behind kind="job" />
       <Year entry={entry} />
       <div className="min-w-0 flex-1">
-        <h3 className="break-words text-xl font-semibold leading-snug [font-family:inherit]">{entry.title}</h3>
+        <h3 className="break-words text-xl font-semibold !leading-snug [font-family:inherit]">{entry.title}</h3>
         <p>
-          {here ? "Entrenas aquí" : "Entrenaste aquí"}, {clubJobText({ startedOn: entry.startedOn!, endedOn: entry.endedOn })}
+          {here ? "Entrenas aquí" : "Entrenaste aquí"},{" "}
+          {clubJobText({ startedOn: entry.startedOn!, endedOn: entry.endedOn })}
         </p>
         <p className="mt-1.5 font-semibold">
           {yes
@@ -218,14 +251,26 @@ function ClubJob({ entry, onDrop }: { entry: CoachEntry; onDrop: () => void }) {
               ? "Preguntado al club, falta que conteste"
               : "El club no lo ha confirmado. Solo lo ves tú"}
         </p>
-        <button
-          type="button"
-          onClick={onDrop}
-          aria-label={`Quitar ${entry.title}`}
-          className="mt-1 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-        >
-          {answer === "waiting" ? "Retirar la pregunta" : "Quitar"}
-        </button>
+        <p className="mt-1 flex flex-wrap gap-x-5">
+          {askAgain ? (
+            <button
+              type="button"
+              onClick={() => onAsk(askAgain)}
+              aria-label={`Volver a preguntar a ${entry.title}`}
+              className={link}
+            >
+              Volver a preguntar
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onDrop}
+            aria-label={answer === "waiting" ? `Retirar la pregunta a ${entry.title}` : `Quitar ${entry.title}`}
+            className={link}
+          >
+            {answer === "waiting" ? "Retirar la pregunta" : "Quitar"}
+          </button>
+        </p>
       </div>
     </li>
   );
@@ -237,7 +282,7 @@ function Askable({ club, supportHref, onAsk }: { club: AskableClub; supportHref:
     <li className={cn(piece, "club-worn flex-col")}>
       <Behind kind="job" />
       <div className="min-w-0 flex-1">
-        <h3 className="break-words text-xl font-semibold leading-snug [font-family:inherit]">
+        <h3 className="break-words text-xl font-semibold !leading-snug [font-family:inherit]">
           {club.endedOn ? "Entrenaste" : "Entrenas"} en {club.name}
         </h3>
         <p>
@@ -249,7 +294,7 @@ function Askable({ club, supportHref, onAsk }: { club: AskableClub; supportHref:
               <Link href={supportHref} className="font-semibold underline underline-offset-4">
                 Escríbenos
               </Link>{" "}
-              y lo miramos.
+              con el nombre del club y lo miramos.
             </>
           )}
         </p>
@@ -266,6 +311,7 @@ function Askable({ club, supportHref, onAsk }: { club: AskableClub; supportHref:
 function Sure({
   title,
   yes,
+  tone = "go",
   work,
   onDone,
   onClose,
@@ -273,6 +319,7 @@ function Sure({
 }: {
   title: string;
   yes: string;
+  tone?: "go" | "danger";
   work: () => Promise<unknown>;
   onDone: () => void;
   onClose: () => void;
@@ -292,19 +339,21 @@ function Sure({
     }
   };
   return (
-    <div className="grid gap-4 p-5 sm:p-6">
-      <h2 className="break-words text-2xl font-bold">{title}</h2>
-      {children}
-      <p role="alert" className="font-semibold text-club-due empty:hidden">
-        {error}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <ClubButton onClick={() => void go()} disabled={busy}>
-          {busy ? "Un momento…" : yes}
-        </ClubButton>
-        <ClubButton tone="ghost" onClick={onClose} disabled={busy}>
-          Cancelar
-        </ClubButton>
+    <div>
+      <DressedTitle look={ENTRY_WORDS.job.look}>{title}</DressedTitle>
+      <div className="grid gap-4 p-5 sm:p-6">
+        {children}
+        <p role="alert" className="font-semibold text-club-due empty:hidden">
+          {error}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <ClubButton tone={tone} onClick={() => void go()} disabled={busy}>
+            {busy ? "Un momento…" : yes}
+          </ClubButton>
+          <ClubButton tone="ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </ClubButton>
+        </div>
       </div>
     </div>
   );

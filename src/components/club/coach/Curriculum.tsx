@@ -5,13 +5,7 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import { COACH_PROFILE, type CoachAccount } from "@/modules/coach-account/domain/coach-account";
-import {
-  clubJobText,
-  ENTRY_KINDS,
-  whenText,
-  whenWord,
-  type CoachEntry,
-} from "@/modules/coach-account/domain/coach-profile";
+import { ENTRY_KINDS, whenText, whenWord, type CoachEntry } from "@/modules/coach-account/domain/coach-profile";
 
 import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
@@ -61,14 +55,18 @@ export function Curriculum({
     );
   }
   return (
-    <>
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3 print:hidden">
-        <div className="flex flex-wrap gap-2">
-          <ClubButton onClick={() => window.print()}>Imprimir o guardar en PDF</ClubButton>
-          <ClubButton asChild tone="soft">
-            <Link href={COACH_PROFILE}>Volver a tu perfil</Link>
-          </ClubButton>
-        </div>
+    <div
+      style={groupVars(look)}
+      className="relative isolate mt-2 overflow-clip rounded-[26px] p-3 sm:p-8 lg:rounded-[30px] lg:p-12 print:m-0 print:rounded-none print:p-0"
+    >
+      {/* The sheet reaches the edges: without this the browser writes its own date and address on it. */}
+      <style>{"@page { margin: 0 }"}</style>
+      {/* Behind and not around: the cloth of the sheet itself is in full colour. */}
+      <span aria-hidden="true" className="club-worn absolute inset-0 -z-10 print:hidden">
+        <Cloth look={look} />
+      </span>
+      <div className="mx-auto mb-4 flex max-w-[860px] flex-wrap items-center justify-between gap-x-5 gap-y-1 px-1 pt-1 sm:px-0 sm:pt-0 print:hidden">
+        <ClubButton onClick={() => window.print()}>Imprimir o guardar en PDF</ClubButton>
         {email ? (
           <label className="flex min-h-12 items-center gap-3 font-semibold">
             <input
@@ -85,10 +83,13 @@ export function Curriculum({
       <article
         className={cn(
           paper,
-          "mx-auto max-w-[860px] overflow-clip rounded-[26px] shadow-[0_0_0_1px_var(--club-line)] [print-color-adjust:exact] print:max-w-none print:rounded-none print:shadow-none"
+          "mx-auto max-w-[860px] overflow-clip rounded-[20px] [print-color-adjust:exact] print:max-w-none print:rounded-none"
         )}
       >
-        <header style={groupVars(look)} className="relative isolate overflow-clip bg-group px-6 py-8 text-club-paper sm:px-10 sm:py-10">
+        <header
+          style={groupVars(look)}
+          className="relative isolate overflow-clip bg-group px-6 py-8 text-club-paper sm:px-10 sm:py-10"
+        >
           {/* A pixel short: on paper the cut showed under the edge. */}
           <span aria-hidden="true" className="absolute inset-0 -z-10 print:bottom-px">
             <Cloth look={look} />
@@ -99,7 +100,7 @@ export function Curriculum({
           <p className="mt-3 text-xl leading-snug">{whatSheCoaches(account)}</p>
           {email && withEmail ? <p className="mt-1 break-words text-lg">{email}</p> : null}
         </header>
-        <div className="grid gap-9 px-6 py-8 sm:px-10 sm:py-10 print:gap-7">
+        <div className="box-decoration-clone grid gap-9 px-6 py-8 sm:px-10 sm:py-10 print:block print:space-y-7 print:py-[12mm]">
           {parts.map(({ kind, items }) => (
             <section key={kind}>
               <h2 className="flex items-center gap-3 break-after-avoid text-[26px] font-bold">
@@ -112,19 +113,30 @@ export function Curriculum({
                     key={entry.id}
                     className="grid break-inside-avoid gap-x-6 border-t border-club-line py-3 sm:grid-cols-[190px_minmax(0,1fr)] print:grid-cols-[170px_minmax(0,1fr)]"
                   >
-                    <p className="text-club-soft first-letter:uppercase">
-                      {entry.club ? clubJobText({ startedOn: entry.startedOn!, endedOn: entry.endedOn }) : whenText(entry)}
-                    </p>
+                    <p className="text-club-soft">{whenText(entry)}</p>
                     <div className="min-w-0">
-                      <h3 className="break-words text-lg font-semibold leading-snug [font-family:inherit]">{entry.title}</h3>
+                      <h3 className="break-words text-lg font-semibold !leading-snug [font-family:inherit]">
+                        {entry.title}
+                      </h3>
                       {entry.place ? <p className="break-words">{entry.place}</p> : null}
                       {entry.club ? (
-                        <p>
-                          {entry.club.here ? "Entrena" : "Entrenó"} en este club.{" "}
-                          <b className="font-semibold">
-                            Confirmado por el club{entry.club.answeredOn ? ` en ${whenWord(entry.club.answeredOn)}` : ""}.
-                          </b>
-                        </p>
+                        <>
+                          <p>
+                            {entry.club.here ? "Entrena" : "Entrenó"} en este club. Las fechas son las de su alta en
+                            Zaltyko, el programa con el que trabaja el club.
+                          </p>
+                          {/* A mark of its own: nothing she writes can look like it. */}
+                          <p
+                            style={groupVars(ENTRY_WORDS.job.look)}
+                            className="mt-1.5 inline-block rounded-[10px] bg-group px-3 py-1 font-semibold text-club-paper"
+                          >
+                            Confirmado por el club
+                            {entry.club.answeredOn ? ` en ${whenWord(entry.club.answeredOn)}` : ""}
+                            {entry.club.confirmedName && entry.club.confirmedName !== account.displayName
+                              ? `, a nombre de ${entry.club.confirmedName}`
+                              : ""}
+                          </p>
+                        </>
                       ) : null}
                     </div>
                   </li>
@@ -139,6 +151,14 @@ export function Curriculum({
           </p>
         </div>
       </article>
-    </>
+      <p className="mx-auto mt-3 max-w-[860px] px-1 sm:px-0 print:hidden">
+        <Link
+          href={COACH_PROFILE}
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
+          Volver a tu perfil
+        </Link>
+      </p>
+    </div>
   );
 }

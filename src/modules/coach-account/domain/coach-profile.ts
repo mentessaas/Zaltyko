@@ -15,6 +15,14 @@ export const COACH_ENTRIES_MAX = 100;
 /** The times she may ask the same club in thirty days, also if she deletes the question. */
 export const CLUB_QUESTIONS_MAX = 3;
 
+/** Only a club says that, and only by answering. */
+const CLAIM = /confirmad[oa]s?\s+por/iu;
+const hers = (empty: string) =>
+  coachLine(ENTRY_TEXT_MAX, empty, `Hasta ${ENTRY_TEXT_MAX} letras`).refine(
+    (value) => !CLAIM.test(value),
+    "«Confirmado por» solo lo puede decir un club cuando se lo preguntas"
+  );
+
 /** `2019` or `2019-03`. */
 const WHEN = /^(19[4-9]\d|20\d{2})(-(0[1-9]|1[0-2]))?$/;
 const when = z.string().regex(WHEN, "Elige también el año").nullable().default(null);
@@ -31,10 +39,10 @@ export const saveCoachEntrySchema = z
     /** Null to write a new one; the revision she saw to change it. */
     expectedRevision: z.number().int().positive().nullable(),
     kind: z.enum(ENTRY_KINDS),
-    title: coachLine(ENTRY_TEXT_MAX, "Escribe qué fue", `Hasta ${ENTRY_TEXT_MAX} letras`),
+    title: hers("Escribe qué fue"),
     place: z.preprocess(
       (value) => (typeof value === "string" && value.trim() === "" ? null : value),
-      coachLine(ENTRY_TEXT_MAX, "Escribe dónde", `Hasta ${ENTRY_TEXT_MAX} letras`).nullable().default(null)
+      hers("Escribe dónde").nullable().default(null)
     ),
     startedOn: when,
     endedOn: when,
@@ -71,9 +79,20 @@ export type CoachEntry = {
   startedOn: string | null;
   endedOn: string | null;
   /** Null in what she wrote. */
-  club: { answer: ClubAnswer; answeredOn: string | null; here: boolean } | null;
+  club: {
+    answer: ClubAnswer;
+    answeredOn: string | null;
+    /** The name the club had for her when it said yes. */
+    confirmedName: string | null;
+    here: boolean;
+    /** The club, when it said no and may be asked again. */
+    askAgain: string | null;
+  } | null;
   revision: number;
 };
+
+/** What a club has not said yes to never leaves her profile. */
+export const isOnPaper = ({ club }: CoachEntry): boolean => !club || club.answer === "yes";
 
 /** A club of hers that has not been asked. */
 export type AskableClub = { id: string; name: string; checked: boolean; startedOn: string; endedOn: string | null };

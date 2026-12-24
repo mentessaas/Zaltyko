@@ -21,9 +21,11 @@ begin
 end;
 $coach_profile_candidate_preflight$;
 
--- Zaltyko has looked at who is behind this club. Who did it and when it was taken back is in the audit log.
+-- Zaltyko has looked at who is behind this club, with the name it had that day: under another name it is not checked.
+-- Who did it and when it was taken back is in the audit log.
 create table zaltyko.club_checks (
   organization_id uuid primary key references zaltyko.organizations(id) on delete cascade,
+  checked_name text not null check (length(checked_name) >= 1),
   checked_at timestamptz not null default now()
 );
 
@@ -42,6 +44,8 @@ create table zaltyko.coach_profile_entries (
   club_answer text check (club_answer in ('waiting','yes','no')),
   asked_at timestamptz,
   answered_at timestamptz,
+  -- Whom the club said yes to, with the name it has for her: she can change hers later.
+  confirmed_name text check (length(confirmed_name) >= 1),
   revision integer not null default 1 check (revision > 0),
   client_request_id uuid not null,
   created_at timestamptz not null default now(),
@@ -52,6 +56,7 @@ create table zaltyko.coach_profile_entries (
     and left(ended_on, least(length(started_on), length(ended_on))) >= left(started_on, least(length(started_on), length(ended_on))))),
   check (organization_id is null or club_answer is not null),
   check ((club_answer is null) = (asked_at is null)),
+  check (confirmed_name is null or club_answer = 'yes'),
   check ((answered_at is not null) = coalesce(club_answer in ('yes','no'), false))
 );
 -- One question per club and person at a time.

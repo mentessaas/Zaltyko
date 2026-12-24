@@ -8,13 +8,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
-import { deleteCoachAccount, saveCoachAccount } from "@/modules/coach-account/application/coach-account";
+import { saveCoachAccount } from "@/modules/coach-account/application/coach-account";
 import {
   answerJobQuestion,
   askClub,
   deleteCoachEntry,
   getCoachProfile,
   isCoachProfileStorageAvailable,
+  leaveCoachSpace,
+  listCheckedClubs,
   listJobQuestions,
   saveCoachEntry,
   setClubChecked,
@@ -194,11 +196,19 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
     const later = await coach("Lola");
     const second = await askClub(later.userId, { clubId: organizationId });
     await answerJobQuestion(owner.userId, second.id, { organizationId, answer: "yes", ...since });
+    await db.execute(sql`update zaltyko.coach_profile_entries set answered_at='2026-10-01' where id=${second.id}::uuid`);
     await leaves(later);
-    expect((await getCoachProfile(later.userId)).entries).toMatchObject([{ ...until, club: { answer: "yes", here: false } }]);
+    const ended = [{ ...until, club: { answer: "yes", here: false } }];
+    expect((await getCoachProfile(later.userId)).entries).toMatchObject(ended);
+    // Coming back, or leaving again, is not what was said yes to.
+    await db.execute(sql`update zaltyko.organization_members set status='active' where id=${later.memberId}::uuid`);
+    expect((await getCoachProfile(later.userId)).entries).toMatchObject(ended);
+    await leaves(later, "2027-05-02T10:00:00Z");
+    await db.execute(sql`update zaltyko.organizations set status='closed' where id=${organizationId}::uuid`);
+    for (const { userId } of [marta, later]) expect((await getCoachProfile(userId)).entries).toMatchObject(ended);
 
-    await db.execute(sql`delete from zaltyko.audit_log where organization_id=${organizationId}::uuid`);
-    await db.execute(sql`delete from zaltyko.organizations where id=${organizationId}::uuid`);
+    // What `on delete set null` leaves; the audit log is append-only and does not let this club go.
+    await db.execute(sql`update zaltyko.coach_profile_entries set organization_id=null where organization_id=${organizationId}::uuid`);
     expect((await getCoachProfile(marta.userId)).entries).toMatchObject([{ ...until, club: { answer: "yes", here: false } }]);
   });
 
@@ -245,6 +255,38 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
     expect(await audits(organizationId)).toEqual(["club.checked", "coach_job.asked", "coach_job.confirmed", "club.check_withdrawn"]);
   });
 
+  it("a club that changes its name is not the one that was checked", async () => {
+    const { organizationId, owner, coach, name } = await club("RENAMED");
+    const marta = await coach("Marta");
+    const { id } = await askClub(marta.userId, { clubId: organizationId });
+    const rename = (to: string) => db.execute(sql`update zaltyko.organizations set name=${to} where id=${organizationId}::uuid`);
+    await rename("Un club famoso");
+    expect(await questions(organizationId, owner)).toEqual([]);
+    await expect(answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...since })).rejects.toEqual(refused("NOT_FOUND"));
+    expect((await listCheckedClubs())!.has(organizationId)).toBe(false);
+    // Looked at again, with the name it has now.
+    await setClubChecked({ organizationId, checked: true, actorUserId: owner.userId });
+    expect((await listCheckedClubs())!.has(organizationId)).toBe(true);
+    await answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...since });
+    await rename(name);
+    expect((await getCoachProfile(marta.userId)).entries).toMatchObject([{ title: "Un club famoso", club: { confirmedName: "Marta Gil" } }]);
+  });
+
+  it("whoever the super admin stopped neither answers nor is answered about", async () => {
+    if (!(await exists("public.profiles"))) return;
+    const { organizationId, owner, coach } = await club("BARRED");
+    const marta = await coach("Marta");
+    const { id } = await askClub(marta.userId, { clubId: organizationId });
+    for (const [who, code] of [[owner, "COACH_ACCOUNT_SUSPENDED"], [marta, "NOT_FOUND"]] as const) {
+      await db.execute(sql`insert into public.profiles (id, user_id, tenant_id, name, role, is_suspended)
+        values (gen_random_uuid(), ${who.userId}::uuid, gen_random_uuid(), 'Parada', 'coach', true)`);
+      expect(await questions(organizationId, owner)).toEqual([]);
+      await expect(answerJobQuestion(owner.userId, id, { organizationId, answer: "yes", ...since })).rejects.toEqual(refused(code));
+      await db.execute(sql`delete from public.profiles where user_id=${who.userId}::uuid`);
+    }
+    expect(await questions(organizationId, owner)).toHaveLength(1);
+  });
+
   it("a stopped account asks nothing and is not shown to the club, and deleting the space takes everything", async () => {
     const { organizationId, owner, coach } = await club("STOPPED");
     const marta = await coach("Marta");
@@ -259,7 +301,10 @@ describe.skipIf(!disposablePgEnabled)("The profile of a coach on disposable Post
       await expect(attempt()).rejects.toEqual(refused("COACH_ACCOUNT_SUSPENDED"));
     }
     await db.execute(sql`update zaltyko.coach_accounts set suspended_at=null where user_id=${marta.userId}::uuid`);
-    await deleteCoachAccount(marta.userId);
+    expect((await listUserNotices(owner.userId)).notices).toHaveLength(1);
+    await leaveCoachSpace(marta.userId);
+    // Nor does the bell go on ringing for a question that is gone.
+    expect((await listUserNotices(owner.userId)).notices).toEqual([]);
     const [left] = (await db.execute(sql`select count(*)::int as total from zaltyko.coach_profile_entries where user_id=${marta.userId}::uuid`)).rows;
     expect(left).toEqual({ total: 0 });
     expect(await questions(organizationId, owner)).toEqual([]);

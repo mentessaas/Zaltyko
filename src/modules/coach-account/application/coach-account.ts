@@ -113,7 +113,7 @@ export function unavailable(): OperationalError {
 }
 
 /** Stopped by the super admin, which only marks her old profile and does not end her session. */
-async function isPersonSuspended(userId: string): Promise<boolean> {
+export async function isPersonSuspended(userId: string): Promise<boolean> {
   try {
     const [profile] = await rows<{ stopped: boolean }>(
       db,
@@ -134,7 +134,7 @@ export async function assertCoachAccountAvailable(userId: string): Promise<void>
   if (await isPersonSuspended(userId)) throw stopped();
 }
 
-function stopped(): OperationalError {
+export function stopped(): OperationalError {
   return new OperationalError("COACH_ACCOUNT_SUSPENDED", "Tu espacio está parado. Escríbenos y lo miramos.", 403);
 }
 

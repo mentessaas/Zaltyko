@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { clubRequest, ClubRequestError, errorText } from "@/lib/club-ui/request";
 import { clubJobText, type JobQuestion } from "@/modules/coach-account/domain/coach-profile";
@@ -36,6 +36,7 @@ export function JobQuestions({ organizationId, questions, onSaved, onFailed }: J
 }
 
 const LOOK = webLook("violeta", "wave");
+const outline = "min-w-[76px] shadow-[inset_0_0_0_2px_currentColor]";
 
 function Question({
   organizationId,
@@ -44,8 +45,11 @@ function Question({
   onFailed,
 }: Omit<JobQuestionsProps, "questions"> & { question: JobQuestion }) {
   const [busy, setBusy] = useState(false);
+  // It cannot be taken back, so one tap is not enough.
+  const [sure, setSure] = useState(false);
+  const asked = useRef<HTMLParagraphElement>(null);
   const [error, setError] = useState("");
-  const name = question.name || "Alguien de tu equipo";
+  const { name } = question;
   const answer = async (value: "yes" | "no") => {
     if (busy) return;
     setBusy(true);
@@ -85,8 +89,8 @@ function Question({
         ¿{name} {question.endedOn ? "entrenó" : "entrena"} en tu club?
       </h2>
       <p className="mt-2.5 max-w-[60ch] text-lg leading-snug">
-        {question.endedOn ? "Estuvo" : "Está"} en tu equipo {clubJobText(question)}. Lo pide para su currículum: si dices que sí, saldrá el nombre de tu club con esas
-        fechas y ya no se puede retirar. Si dices que no, no sale nada.
+        {question.endedOn ? "Estuvo" : "Está"} en tu equipo {clubJobText(question)}. Lo pide para su currículum: si
+        dices que sí, saldrá el nombre de tu club con esas fechas. Si dices que no, no sale nada.
       </p>
       {error ? (
         <p role="alert" className="mt-3 rounded-xl bg-club-paper px-3.5 py-2 font-semibold text-club-paper-ink">
@@ -94,12 +98,35 @@ function Question({
         </p>
       ) : null}
       <div className="mt-5 flex flex-wrap gap-2">
-        <ClubButton tone="onGroup" disabled={busy} onClick={() => void answer("yes")}>
-          {busy ? "Un momento…" : "Sí, es verdad"}
-        </ClubButton>
-        <ClubButton tone="ghost" className="underline" disabled={busy} onClick={() => void answer("no")}>
-          No
-        </ClubButton>
+        {sure ? (
+          <>
+            <p ref={asked} tabIndex={-1} className="w-full text-lg font-semibold outline-none">
+              Lo que confirmas es suyo: después no se puede retirar.
+            </p>
+            <ClubButton tone="onGroup" disabled={busy} onClick={() => void answer("yes")}>
+              {busy ? "Un momento…" : "Sí, confirmarlo"}
+            </ClubButton>
+            <ClubButton tone="ghost" className={outline} disabled={busy} onClick={() => setSure(false)}>
+              Volver
+            </ClubButton>
+          </>
+        ) : (
+          <>
+            <ClubButton
+              tone="onGroup"
+              disabled={busy}
+              onClick={() => {
+                setSure(true);
+                requestAnimationFrame(() => asked.current?.focus());
+              }}
+            >
+              Sí, es verdad
+            </ClubButton>
+            <ClubButton tone="ghost" className={outline} disabled={busy} onClick={() => void answer("no")}>
+              {busy ? "Un momento…" : "No"}
+            </ClubButton>
+          </>
+        )}
       </div>
     </li>
   );

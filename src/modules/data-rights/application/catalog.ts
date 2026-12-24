@@ -173,15 +173,15 @@ export const OPTIONAL_USER_NOTICES_EXPORT_TABLES = [
 
 /** That Zaltyko looked at who runs this academy (ADR-0036;
  * docs/deployment/candidates/20261224200000_coach_profile_candidate.sql, not
- * applied in any environment). It is a mark of ours: the bundle says whether
- * there is one, and the audit log of the academy, which it does export, when.
+ * applied in any environment). It is a mark of ours, so the bundle only
+ * says whether there is one.
  */
 export const OPTIONAL_CLUB_CHECK_EXPORT_TABLES = [
   {
     table: "club_checks",
     category: "platform_marks",
-    reason: "Zaltyko's own mark that it checked who runs this academy; only this academy's count is included, and the audit log says when.",
-    columns: ["organization_id", "checked_at"],
+    reason: "Zaltyko's own mark that it checked who runs this academy; only this academy's count is included.",
+    columns: ["organization_id", "checked_name", "checked_at"],
   },
 ] as const;
 
@@ -242,7 +242,7 @@ export const PERSONAL_ACCOUNT_TABLES = [
 export const PERSONAL_PROFILE_TABLES = [
   {
     table: "coach_profile_entries",
-    columns: ["id", "user_id", "kind", "title", "place", "started_on", "ended_on", "organization_id", "club_answer", "asked_at", "answered_at", "revision", "client_request_id", "created_at", "updated_at"],
+    columns: ["id", "user_id", "kind", "title", "place", "started_on", "ended_on", "organization_id", "club_answer", "asked_at", "answered_at", "confirmed_name", "revision", "client_request_id", "created_at", "updated_at"],
   },
 ] as const;
 

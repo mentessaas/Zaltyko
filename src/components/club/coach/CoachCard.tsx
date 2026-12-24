@@ -30,7 +30,7 @@ export function CoachCard({ account, children }: { account: CoachAccount; childr
           </span>
         ))}
       </div>
-      {children ? <div className="relative mt-6 flex flex-wrap gap-2">{children}</div> : null}
+      {children ? <div className="relative mt-6 flex flex-wrap items-center gap-x-5 gap-y-1">{children}</div> : null}
     </header>
   );
 }

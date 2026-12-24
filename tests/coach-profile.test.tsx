@@ -35,6 +35,7 @@ import {
   answerJobSchema,
   byDate,
   clubJobText,
+  isOnPaper,
   saveCoachEntrySchema,
   whenText,
   type CoachEntry,
@@ -59,7 +60,7 @@ const confirmed = entry({
   place: null,
   startedOn: "2026-03",
   endedOn: null,
-  club: { answer: "yes", answeredOn: "2026-12", here: true },
+  club: { answer: "yes", answeredOn: "2026-12", confirmedName: "Marta Gil", here: true, askAgain: null },
 });
 const answered = (data: unknown = {}) => vi.fn(async () => Response.json({ ok: true, data }));
 const sent = (request: ReturnType<typeof answered>) => {
@@ -89,6 +90,8 @@ describe("what she writes in her profile", () => {
       { title: " " }, { kind: "verified" }, { startedOn: "03-2019" }, { startedOn: "2019-13" }, { startedOn: null, endedOn: "2020" },
       { startedOn: "2020-05", endedOn: "2020-04" }, { startedOn: "2020", endedOn: "2019-12" }, { kind: "course", endedOn: "2020" },
       { club_answer: "yes" }, { organizationId: CLUB }, { athleteId: ENTRY },
+      // Only a club says it, and only by answering.
+      { place: "Confirmado por el club en marzo de 2025" }, { title: "Trabajo CONFIRMADO  por Zaltyko" },
     ]) {
       expect(saveCoachEntrySchema.safeParse({ ...good, ...bad }).success, JSON.stringify(bad)).toBe(false);
     }
@@ -154,6 +157,10 @@ describe("the answer of who runs the club", () => {
     expect(screen.getByRole("heading", { name: "¿Marta Gil entrena en tu club?" })).toBeTruthy();
     expect(screen.getByText(/en Zaltyko desde marzo de 2026/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sí, es verdad" }));
+    // It cannot be taken back: one tap is not enough.
+    expect(request).not.toHaveBeenCalled();
+    expect(screen.getByText(/después no se puede retirar/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sí, confirmarlo" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith("Confirmado. Marta Gil ya lo tiene en su currículum."));
     expect(sent(request).body).toEqual({ organizationId: CLUB, answer: "yes", startedOn: "2026-03", endedOn: null });
     // Nowhere to write about her.
@@ -208,9 +215,20 @@ describe("her profile", () => {
   });
 
   it("what a club answered can only be taken away, and never says verified", () => {
-    show({ entries: [confirmed, entry({ id: CLUB, club: { answer: "no", answeredOn: "2026-12", here: true }, title: "Otro club" })] });
+    const no = { answer: "no" as const, answeredOn: "2026-12", confirmedName: null, here: true };
+    show({
+      entries: [
+        confirmed,
+        entry({ id: CLUB, club: { ...no, askAgain: CLUB }, title: "Otro club" }),
+        entry({ id: USER, club: { ...no, askAgain: null }, title: "Club cerrado" }),
+      ],
+    });
     expect(screen.getByText("Confirmado por el club en diciembre de 2026")).toBeTruthy();
-    expect(screen.getByText("El club no lo ha confirmado. Solo lo ves tú")).toBeTruthy();
+    expect(screen.getAllByText("El club no lo ha confirmado. Solo lo ves tú")).toHaveLength(2);
+    // A no is not the end, while there is a club to ask.
+    expect(screen.getAllByRole("button", { name: /^Volver a preguntar/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Volver a preguntar a Otro club" }));
+    expect(screen.getByRole("heading", { name: "¿Se lo preguntamos a Otro club?" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Cambiar/ })).toBeNull();
     for (const file of ["ProfileScreen", "Curriculum", "EntryForm"]) {
       expect(readFileSync(`src/components/club/coach/${file}.tsx`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/verificad/i);
@@ -224,7 +242,7 @@ describe("her curriculum", () => {
     render(<Curriculum account={account} entries={[confirmed, entry()]} email="marta@example.invalid" />);
     const sheet = within(screen.getByRole("article"));
     expect(sheet.getByRole("heading", { level: 1 }).textContent).toBe("Marta Gil");
-    expect(sheet.getByText("Confirmado por el club en diciembre de 2026.")).toBeTruthy();
+    expect(sheet.getByText("Confirmado por el club en diciembre de 2026")).toBeTruthy();
     expect(sheet.getByText(/Lo demás lo ha escrito Marta Gil/)).toBeTruthy();
     expect(sheet.getByText("marta@example.invalid")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Que salga mi correo"));
@@ -233,12 +251,19 @@ describe("her curriculum", () => {
     expect(sheet.queryByText("Cursos")).toBeNull();
   });
 
+  it("says whom the club confirmed when she goes by another name", () => {
+    render(<Curriculum account={{ ...account, displayName: "Ana Ruiz" }} entries={[confirmed]} email={null} />);
+    expect(screen.getByText("Confirmado por el club en diciembre de 2026, a nombre de Marta Gil")).toBeTruthy();
+  });
+
   it("with nothing written sends her to her profile", () => {
     render(<Curriculum account={account} entries={[]} email={null} />);
     expect(screen.getByRole("link", { name: "Contar lo que he hecho" }).getAttribute("href")).toBe("/entrenadora/perfil");
   });
 
-  it("the page leaves out what no club has said yes to", () => {
-    expect(readFileSync("src/app/entrenadora/curriculum/page.tsx", "utf8")).toContain('entry.club.answer === "yes"');
+  it("leaves out what no club has said yes to", () => {
+    const asked = (answer: "waiting" | "no") => entry({ club: { ...confirmed.club!, answer } });
+    expect([confirmed, entry(), asked("waiting"), asked("no")].map(isOnPaper)).toEqual([true, true, false, false]);
+    expect(readFileSync("src/app/entrenadora/curriculum/page.tsx", "utf8")).toContain("entries.filter(isOnPaper)");
   });
 });

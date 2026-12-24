@@ -80,10 +80,14 @@ There is no way back from a club to her account, because the plan of a club may 
 - The question shows the name the club has for her in its team, not the one she gives herself.
 - A "no" is only seen by her and never goes to the curriculum. She may ask the same club three times in thirty days;
   the count is in the audit log of the club, so deleting the question does not start it again.
-- A confirmation keeps the name of the club and the months, also if the club goes away. The club cannot take it back;
-  she can delete it at any time. While her place in the team exists, the day she left is added by itself.
+- A confirmation keeps the name of the club, the months and the name the club had for her, also if the club goes away.
+  The club cannot take it back; she can delete it at any time. If she was in when it was given, the first time she
+  leaves puts the end by itself; coming back later is another job, that nobody has said yes to.
+- On her curriculum the confirmation has a mark of its own and, when she shows another name, the one the club said.
+  Her own texts cannot say "confirmado por".
 - **Only a club that Zaltyko has checked** may be asked. `club_checks` has one row per checked club, set by the super
-  admin in `/super-admin/fundadores`. Taking the check away also takes back what that club confirmed.
+  admin in `/super-admin/fundadores`, with the name it had: a club that changes its name has to be checked again before
+  it can answer. Taking the check away also takes back what that club confirmed.
 - **Private by default.** Showing it to clubs or to everybody is a second switch,
   `ZALTYKO_COACH_PROFILE_SHARING_ENABLED`, which waits for the legal text.
 - **No files are uploaded.** The certificate about sexual offences is asked for and kept by each club
@@ -121,7 +125,7 @@ sharing.
 ## Consequences
 
 - When she asks a club, it leaves a trace there: the audit log of the club says who asked, what was answered and by
-  whom, and it stays when she deletes her space. The bundle of the club has that log and never names her profile.
+  whom, and it stays when she deletes her space. The bundle of the club counts that log and never names her profile.
 - Paper can be edited: the curriculum says who said each thing, and does not claim to be a proof.
 - The library of elements stops being only for clients. Its texts are ours and its data files are already in the
   public repository, so the limits per person protect the service, not a secret.
