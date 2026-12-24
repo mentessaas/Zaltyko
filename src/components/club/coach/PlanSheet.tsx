@@ -57,9 +57,9 @@ export function PlanSheet({
     <article>
       <header
         style={groupVars(look)}
-        className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-5 text-club-paper lg:rounded-[30px] lg:p-10 print:rounded-none print:bg-none print:p-0 print:text-black"
+        className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-5 text-club-paper lg:rounded-[30px] lg:p-10 print:rounded-none print:bg-transparent print:p-0 print:text-black"
       >
-        <span className="print:hidden">
+        <span className="absolute inset-0 -z-10 print:hidden">
           <Cloth look={look} />
         </span>
         <h1 className="relative break-words text-[clamp(34px,5vw,60px)] font-bold leading-none">{plan.title}</h1>
@@ -90,7 +90,7 @@ export function PlanSheet({
               )}
             >
               {dress ? (
-                <span className="print:hidden">
+                <span className="absolute inset-0 -z-10 print:hidden">
                   <Cloth look={dress} />
                 </span>
               ) : null}
