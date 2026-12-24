@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { notifyLevelPassed } from "@/modules/family-access/application/family-notices";
 import { passSkillLevel } from "@/modules/skill-levels/application/skill-level-service";
 import { passLevelCommandSchema } from "@/modules/skill-levels/domain/skill-levels";
 
@@ -39,9 +40,9 @@ export async function POST(request: Request, context: { params: Promise<{ athlet
       locationId: body.data.locationId,
     });
     if ("response" in resolved) return resolved.response;
-    return skillWriteResponse(
-      await passSkillLevel({ actor: resolved.actor, athleteId: params.data.athleteId, command: body.data })
-    );
+    const result = await passSkillLevel({ actor: resolved.actor, athleteId: params.data.athleteId, command: body.data });
+    await notifyLevelPassed({ organizationId: body.data.organizationId, locationId: body.data.locationId, passId: result.id });
+    return skillWriteResponse(result);
   } catch (error) {
     return progressError(error);
   }

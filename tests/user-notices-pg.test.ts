@@ -116,9 +116,9 @@ describe.skipIf(!disposablePgEnabled)("The bell on disposable PostgreSQL", () =>
     const { unread, notices } = await listUserNotices(marta.userId);
     expect(unread).toBe(1);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ title: "Sesión cancelada: Base 3", isNew: true });
+    expect(notices[0]).toMatchObject({ title: "Clase cancelada: Base 3", isNew: true });
     // The reason is typed by hand and could name somebody: it stays with the families' notice.
-    expect(notices[0]!.body).toContain("Se cancela la sesión de Base 3");
+    expect(notices[0]!.body).toContain("Se cancela la clase de Base 3");
     expect(notices[0]!.body).not.toContain("Pabellón cerrado");
     expect(notices[0]!.href).toBe(`/owner/attendance?organizationId=${academy.organizationId}&locationId=${north}`);
     // Nobody else: not the other coach, not who did it, not the direction.
@@ -230,7 +230,7 @@ describe.skipIf(!disposablePgEnabled)("The bell on disposable PostgreSQL", () =>
     expect(await titles(ivan.userId)).toEqual([]);
     await (await cancel(await session(4, ivan.profileId), owner))();
     const rows = await db.execute(sql`select title from zaltyko.user_notices where user_id = ${ivan.userId}::uuid`);
-    expect(rows.rows).toEqual([{ title: "Sesión cancelada: Base 3" }]);
+    expect(rows.rows).toEqual([{ title: "Clase cancelada: Base 3" }]);
   });
 
   it("the table refuses direct clients and addresses of other sites", async () => {

@@ -101,7 +101,7 @@ export function GroupChip({ name, look, detail, pressed, onClick }: GroupChipPro
       onClick={onClick}
       style={look && groupVars(look)}
       className={cn(
-        "inline-flex min-h-12 shrink-0 items-center gap-2 rounded-[14px] px-4 text-left font-semibold",
+        "inline-flex min-h-12 max-w-full shrink-0 items-center gap-2 rounded-[14px] px-4 text-left font-semibold",
         look && "pl-2.5",
         !pressed
           ? "bg-club-fill text-club-ink hover:bg-club-fill-2"

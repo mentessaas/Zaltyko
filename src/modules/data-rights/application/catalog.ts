@@ -751,7 +751,7 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -917,6 +917,23 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
         name: "guardian_notification_preferences",
         expectedColumns: "organization_id guardian_id email_session_changes email_manual_notices updated_at",
         orderBy: ["guardian_id"],
+      }),
+    ],
+  },
+  {
+    // What a club asks its families and what each one said (candidate 20261224130000, not applied).
+    // With values: they are the academy's records, and a guardian may ask for their own answers.
+    module: "family_answers",
+    tables: [
+      includedTable({
+        name: "family_notice_questions",
+        expectedColumns: "organization_id notice_id closes_at reminded_at created_at",
+        orderBy: ["notice_id"],
+      }),
+      includedTable({
+        name: "family_notice_athletes",
+        expectedColumns: "organization_id notice_id athlete_id answer answered_by_guardian_id answered_at",
+        orderBy: ["notice_id", "athlete_id"],
       }),
     ],
   },

@@ -31,6 +31,16 @@ import {
   type Tx,
 } from "@/modules/family-access/application/family-access-shared";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
+import {
+  attachAthletes,
+  openQuestion,
+  questionClosesAt,
+  readClubQuestions,
+  recheckRecipient,
+  remindQuestion,
+} from "@/modules/family-answers/application/family-answers";
+import { areFamilyAnswersAvailable, assertFamilyAnswers } from "@/modules/family-answers/application/storage";
+import { LEVELS_TOGETHER, levelsPassedText, QUIET_HOURS, type ClubQuestion } from "@/modules/family-answers/domain/family-answers";
 
 /** Sesiones futuras que la academia puede cancelar o cambiar desde Familias y avisos. */
 const UPCOMING_DAYS = 14;
@@ -54,6 +64,7 @@ type SessionRow = {
 
 export type NoticeCreated = {
   noticeId: string;
+  /** Who has an account to read it. The others are on the list too, but nothing reaches them. */
   recipients: number;
   replayed: boolean;
 };
@@ -93,6 +104,18 @@ function groupAthletes(organizationId: string, groupId: string, onDate: SQL) {
       and m.status='active' and m.starts_on <= ${onDate} and (m.ends_on is null or m.ends_on >= ${onDate})`;
 }
 
+/** Everybody who trains at the site: in one of its groups or in one of its classes. */
+function siteAthletes(organizationId: string, locationId: string, onDate: SQL) {
+  return sql`select m.athlete_id from zaltyko.group_memberships m
+      join zaltyko.groups gr on gr.organization_id=m.organization_id and gr.id=m.group_id and gr.status='active'
+      where m.organization_id=${organizationId}::uuid and gr.location_id=${locationId}::uuid
+        and m.status='active' and m.starts_on <= ${onDate} and (m.ends_on is null or m.ends_on >= ${onDate})
+    union
+    select e.athlete_id from zaltyko.enrollments e
+      where e.organization_id=${organizationId}::uuid and e.location_id=${locationId}::uuid
+        and e.status in ('trial','active') and e.starts_on <= ${onDate} and (e.ends_on is null or e.ends_on >= ${onDate})`;
+}
+
 /**
  * Crea el aviso y sus destinatarios en la transacción del cambio. La clave
  * (organización, dedupe_key) hace que el mismo cambio no cree dos avisos.
@@ -120,13 +143,14 @@ async function createNotice(tx: Tx, input: {
     returning id::text`);
   if (!inserted[0]) {
     const existing = await rows<{ id: string; recipients: number }>(tx, sql`select n.id::text,
-        (select count(*)::int from zaltyko.family_notice_recipients r where r.organization_id=n.organization_id and r.notice_id=n.id) as recipients
+        (select count(*)::int from zaltyko.family_notice_recipients r where r.organization_id=n.organization_id and r.notice_id=n.id
+          and r.email_status <> 'skipped_no_account') as recipients
       from zaltyko.family_notices n where n.organization_id=${input.organizationId}::uuid and n.dedupe_key=${input.dedupeKey}`);
     return { noticeId: existing[0]!.id, recipients: existing[0]!.recipients, replayed: true };
   }
   const noticeId = inserted[0].id;
-  const preferenceColumn = input.kind === "manual" ? sql`p.email_manual_notices` : sql`p.email_session_changes`;
-  const added = await rows<{ count: number }>(tx, sql`
+  const preferenceColumn = input.kind === "manual" || input.kind === "level_passed" ? sql`p.email_manual_notices` : sql`p.email_session_changes`;
+  const added = await rows<{ count: number; reached: number }>(tx, sql`
     with targets as (${input.recipients}),
     limited as (select * from targets limit ${FAMILY_NOTICE_RECIPIENT_LIMIT + 1}),
     ins as (
@@ -140,14 +164,14 @@ async function createNotice(tx: Tx, input: {
       from limited t
       left join zaltyko.guardian_notification_preferences p
         on p.organization_id=${input.organizationId}::uuid and p.guardian_id=t.guardian_id
-      returning 1
+      returning email_status
     )
-    select count(*)::int as count from ins`);
+    select count(*)::int as count, (count(*) filter (where email_status <> 'skipped_no_account'))::int as reached from ins`);
   const count = added[0]?.count ?? 0;
   if (count > FAMILY_NOTICE_RECIPIENT_LIMIT) {
     throw new OperationalError("INVALID_RELATION", `Un aviso puede llegar como mucho a ${FAMILY_NOTICE_RECIPIENT_LIMIT} familias.`, 422);
   }
-  return { noticeId, recipients: count, replayed: false };
+  return { noticeId, recipients: added[0]?.reached ?? 0, replayed: false };
 }
 
 const MAX_EMAIL_ATTEMPTS = 3;
@@ -164,6 +188,13 @@ type ClaimedEmail = {
   body: string;
   academy: string;
   kind: FamilyNoticeKind;
+  closes_at: string | Date | null;
+  reminded_at: string | Date | null;
+  timezone: string | null;
+  may_read: boolean;
+  unanswered: boolean;
+  wants: boolean;
+  closed: boolean;
 };
 
 /**
@@ -172,12 +203,26 @@ type ClaimedEmail = {
  * nunca manden el mismo correo a la vez. Un fallo vuelve a intentarse pasados
  * unos minutos, como mucho tres veces.
  */
-async function claimPendingEmails(scope: { organizationId?: string; noticeId?: string }, limit: number): Promise<ClaimedEmail[]> {
-  return familyAccessTransaction(async (tx) => rows<ClaimedEmail>(tx, sql`
+async function claimPendingEmails(scope: { organizationId?: string; noticeId?: string }, limit: number, now?: Date): Promise<ClaimedEmail[]> {
+  return familyAccessTransaction(async (tx) => {
+    const answers = await areFamilyAnswersAvailable(tx);
+    const at = now ? sql`${now.toISOString()}::timestamptz` : sql`clock_timestamp()`;
+    return rows<ClaimedEmail>(tx, sql`
     with picked as (
       select r.id
       from zaltyko.family_notice_recipients r
       join zaltyko.organizations o on o.id=r.organization_id and o.status in ('trial','active')
+      ${
+        // What can wait does not arrive at night. A change in a class does.
+        answers
+          ? sql`join zaltyko.family_notices waiting on waiting.organization_id=r.organization_id and waiting.id=r.notice_id
+            join zaltyko.locations site on site.organization_id=waiting.organization_id and site.id=waiting.location_id
+              and (waiting.kind not in ('manual','level_passed')
+                or extract(hour from ${at} at time zone site.timezone) >= ${QUIET_HOURS.to}
+                and extract(hour from ${at} at time zone site.timezone) < ${QUIET_HOURS.from})
+              and (waiting.kind <> 'level_passed' or waiting.created_at <= ${at} - make_interval(mins => ${LEVELS_TOGETHER.emailAfterMinutes}))`
+          : sql``
+      }
       where r.email_status='pending'
         and (r.email_attempted_at is null or r.email_attempted_at < clock_timestamp() - make_interval(mins => ${RETRY_AFTER_MINUTES}))
         ${scope.organizationId ? sql`and r.organization_id=${scope.organizationId}::uuid` : sql``}
@@ -192,29 +237,65 @@ async function claimPendingEmails(scope: { organizationId?: string; noticeId?: s
       returning r.id, r.organization_id, r.notice_id, r.guardian_id, r.email_attempts
     )
     select c.id::text as recipient_id, c.organization_id::text, c.notice_id::text, c.guardian_id::text, c.email_attempts,
-      lower(btrim(u.email)) as email, n.title, n.body, o.name as academy, n.kind
+      lower(btrim(u.email)) as email, n.title, n.body, o.name as academy, n.kind,
+      ${answers ? sql`q.closes_at, q.reminded_at, l.timezone, ${recheckRecipient(at)}`
+        : sql`null as closes_at, null as reminded_at, null as timezone, true as may_read, true as unanswered, true as wants, false as closed`}
     from claimed c
     join zaltyko.family_notices n on n.organization_id=c.organization_id and n.id=c.notice_id
     join zaltyko.organizations o on o.id=c.organization_id
     left join zaltyko.guardians g on g.organization_id=c.organization_id and g.id=c.guardian_id and g.is_active
-    left join auth.users u on u.id=g.auth_user_id and u.email_confirmed_at is not null`));
+    left join auth.users u on u.id=g.auth_user_id and u.email_confirmed_at is not null
+    ${
+      answers
+        ? sql`left join zaltyko.family_notice_questions q on q.organization_id=c.organization_id and q.notice_id=c.notice_id
+          left join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id`
+        : sql``
+    }`);
+  });
 }
 
-async function sendClaimedEmail(item: ClaimedEmail, portalUrl: string): Promise<"sent" | "retry" | "failed" | "skipped_no_account"> {
-  let outcome: "sent" | "retry" | "failed" | "skipped_no_account";
-  if (!item.email) {
+/** `answered`: the reminder is not needed any more; the notice itself did reach her. */
+type EmailOutcome = "sent" | "retry" | "failed" | "answered" | "skipped_no_account" | "skipped_preference";
+
+async function sendClaimedEmail(item: ClaimedEmail, portalUrl: string): Promise<EmailOutcome> {
+  let outcome: EmailOutcome;
+  if (!item.email || !item.may_read) {
     outcome = "skipped_no_account";
+  } else if ((item.kind === "manual" || item.kind === "level_passed") && !item.wants) {
+    outcome = "skipped_preference";
+  } else if (item.closed) {
+    // It never reached her in time.
+    outcome = "failed";
+  } else if (item.reminded_at && !item.unanswered) {
+    // She answered while it waited for the morning.
+    outcome = "answered";
   } else {
     let accepted = false;
     try {
-      const message = familyNoticeEmail({ academyName: item.academy, kind: item.kind, title: item.title, body: item.body, portalUrl });
+      const reminded = item.reminded_at ? iso(item.reminded_at) : null;
+      const message = familyNoticeEmail({
+        academyName: item.academy,
+        kind: item.kind,
+        title: item.title,
+        body: item.body,
+        portalUrl,
+        question: item.closes_at
+          ? {
+              lastDay: new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: item.timezone ?? "Europe/Madrid" })
+                .format(new Date(item.closes_at))
+                .replace(",", ""),
+              reminder: Boolean(reminded),
+            }
+          : null,
+      });
       accepted = await sendEmailWithLogging({
         to: item.email,
         subject: message.subject,
         html: message.html,
         text: message.text,
         template: "family_notice",
-        dedupeKey: `family-notice:${item.notice_id}:${item.guardian_id}`,
+        // A reminder is another e-mail; the same one twice is not.
+        dedupeKey: `family-notice:${item.notice_id}:${item.guardian_id}${reminded ? `:${reminded}` : ""}`,
         metadata: { noticeId: item.notice_id },
       });
     } catch (error) {
@@ -224,7 +305,7 @@ async function sendClaimedEmail(item: ClaimedEmail, portalUrl: string): Promise<
   }
   if (outcome !== "retry") {
     try {
-      await db.execute(sql`update zaltyko.family_notice_recipients set email_status=${outcome}
+      await db.execute(sql`update zaltyko.family_notice_recipients set email_status=${outcome === "answered" ? "sent" : outcome}
         where organization_id=${item.organization_id}::uuid and id=${item.recipient_id}::uuid and email_status='pending'`);
     } catch (error) {
       logger.error("family_access.notice_status_failed", error instanceof Error ? error : undefined, { noticeId: item.notice_id });
@@ -244,14 +325,14 @@ export type NoticeDelivery = { sent: number; failed: number; pending: number };
  */
 export async function deliverNoticeEmails(
   scope: { organizationId?: string; noticeId?: string },
-  options: { batchSize?: number; budgetMs?: number } = {}
+  options: { batchSize?: number; budgetMs?: number; now?: Date } = {}
 ): Promise<NoticeDelivery> {
   const batchSize = options.batchSize ?? 10;
   const deadline = Date.now() + (options.budgetMs ?? 8_000);
   const portalUrl = `${getAppUrl()}/familia/avisos`;
   const result: NoticeDelivery = { sent: 0, failed: 0, pending: 0 };
   while (Date.now() < deadline) {
-    const batch = await claimPendingEmails(scope, batchSize);
+    const batch = await claimPendingEmails(scope, batchSize, options.now);
     if (batch.length === 0) break;
     const queue = [...batch];
     const worker = async () => {
@@ -530,6 +611,7 @@ export async function sendManualNotice(input: {
       await assertFamilyManager(tx, { ...command, actor: input.actor, allSites: false });
       return { ...(prior as Omit<NoticeCreated, "replayed">), replayed: true };
     }
+    if (command.target.kind === "site" || command.question) await assertFamilyAnswers(tx);
     const today = (timezone: string) => sql`(clock_timestamp() at time zone ${timezone})::date`;
     const member = await assertFamilyManager(tx, { organizationId: command.organizationId, locationId: command.locationId, actor: input.actor, allSites: false, write: true });
     let target: { location_id: string; timezone: string } | undefined;
@@ -537,6 +619,9 @@ export async function sendManualNotice(input: {
       target = (await rows<{ location_id: string; timezone: string }>(tx, sql`select ct.location_id::text, l.timezone
         from zaltyko.class_templates ct join zaltyko.locations l on l.organization_id=ct.organization_id and l.id=ct.location_id
         where ct.organization_id=${command.organizationId}::uuid and ct.id=${command.target.classTemplateId}::uuid and ct.status='active'`))[0];
+    } else if (command.target.kind === "site") {
+      target = (await rows<{ location_id: string; timezone: string }>(tx, sql`select l.id::text as location_id, l.timezone from zaltyko.locations l
+        where l.organization_id=${command.organizationId}::uuid and l.id=${command.locationId}::uuid and l.is_active`))[0];
     } else {
       target = (await rows<{ location_id: string; timezone: string }>(tx, sql`select gr.location_id::text, l.timezone
         from zaltyko.groups gr join zaltyko.locations l on l.organization_id=gr.organization_id and l.id=gr.location_id
@@ -547,6 +632,13 @@ export async function sendManualNotice(input: {
     }
     await assertOrganizationOperational(tx, command.organizationId);
     const onDate = today(target.timezone);
+    const athleteSet =
+      command.target.kind === "class"
+        ? classAthletes(command.organizationId, command.target.classTemplateId, onDate)
+        : command.target.kind === "group"
+          ? groupAthletes(command.organizationId, command.target.groupId, onDate)
+          : siteAthletes(command.organizationId, target.location_id, onDate);
+    const closesAt = command.question ? questionClosesAt(command.question.lastDay, target.timezone) : null;
     const created = await createNotice(tx, {
       organizationId: command.organizationId,
       locationId: target.location_id,
@@ -560,12 +652,11 @@ export async function sendManualNotice(input: {
       memberId: member.id,
       recipients: recipientGuardians({
         organizationId: command.organizationId,
-        athleteSet: command.target.kind === "class"
-          ? classAthletes(command.organizationId, command.target.classTemplateId, onDate)
-          : groupAthletes(command.organizationId, command.target.groupId, onDate),
+        athleteSet,
         onDate,
       }),
     });
+    if (closesAt && !created.replayed) await openQuestion(tx, { organizationId: command.organizationId, noticeId: created.noticeId, athleteSet, closesAt });
     await appendAuditEntry(tx, {
       organizationId: command.organizationId,
       locationId: target.location_id,
@@ -581,6 +672,75 @@ export async function sendManualNotice(input: {
   });
   const emails = notice.replayed ? null : await deliverAfterCommit({ organizationId: command.organizationId, noticeId: notice.noticeId });
   return { ...notice, emails };
+}
+
+/** Asks again whoever has not answered. The e-mails go out as those of the notice did. */
+export async function remindFamilies(input: { actor: OperationalActor; command: unknown }): Promise<{ people: number; emails: NoticeDelivery | null }> {
+  const { organizationId, noticeId, people } = await remindQuestion(input);
+  return { people, emails: people ? await deliverAfterCommit({ organizationId, noticeId }) : null };
+}
+
+/** A level is news for this long: writing down the ones of last year tells nobody. */
+const LEVEL_NEWS_DAYS = 14;
+
+/**
+ * Her family hears that she passed a level. It runs after the pass is saved and
+ * never fails it. The text has no name: the portal writes it for who may see her. The cron sends its e-mail, a
+ * while later.
+ */
+export async function notifyLevelPassed(input: { organizationId: string; locationId: string; passId: string }): Promise<NoticeCreated | null> {
+  if (!(await areFamilyAnswersAvailable())) return null;
+  try {
+    return await familyAccessTransaction(async (tx) => {
+      const [pass] = await rows<{ athlete_id: string; member_id: string; timezone: string }>(tx, sql`
+        select lp.athlete_id::text, lp.passed_by_member_id::text as member_id, l.timezone
+        from zaltyko.athlete_level_passes lp
+        join zaltyko.locations l on l.organization_id=lp.organization_id and l.id=${input.locationId}::uuid
+        where lp.organization_id=${input.organizationId}::uuid and lp.id=${input.passId}::uuid
+          and lp.passed_on > (clock_timestamp() at time zone l.timezone)::date - ${LEVEL_NEWS_DAYS}::int`);
+      if (!pass) return null;
+      // One notice a day for each gymnast: bringing her levels up to date is one piece of news, not five.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`family-level-notice:${pass.athlete_id}`}, 0))`);
+      const together = sql`clock_timestamp() - make_interval(hours => ${LEVELS_TOGETHER.hours})`;
+      const levels = await rows<{ name: string }>(tx, sql`select sl.name from zaltyko.athlete_level_passes lp
+        join zaltyko.skill_levels sl on sl.organization_id=lp.organization_id and sl.id=lp.level_id
+        where lp.organization_id=${input.organizationId}::uuid and lp.athlete_id=${pass.athlete_id}::uuid and lp.created_at > ${together}
+          and lp.passed_on > (clock_timestamp() at time zone ${pass.timezone})::date - ${LEVEL_NEWS_DAYS}::int
+        order by lp.created_at, sl.position`);
+      if (!levels.length) return null;
+      const text = levelsPassedText(levels.map(({ name }) => name));
+      const [today] = await rows<{ id: string; title: string }>(tx, sql`select n.id::text, n.title from zaltyko.family_notices n
+        join zaltyko.family_notice_athletes a on a.organization_id=n.organization_id and a.notice_id=n.id and a.athlete_id=${pass.athlete_id}::uuid
+        where n.organization_id=${input.organizationId}::uuid and n.kind='level_passed' and n.created_at > ${together}
+        order by n.created_at desc limit 1`);
+      if (today) {
+        if (today.title !== text.title) {
+          await tx.execute(sql`update zaltyko.family_notices set title=${text.title}, body=${text.body} where id=${today.id}::uuid`);
+          await tx.execute(sql`update zaltyko.family_notice_recipients set read_at=null
+            where organization_id=${input.organizationId}::uuid and notice_id=${today.id}::uuid`);
+        }
+        return { noticeId: today.id, recipients: 0, replayed: true };
+      }
+      const athleteSet = sql`select ${pass.athlete_id}::uuid as athlete_id`;
+      const created = await createNotice(tx, {
+        organizationId: input.organizationId,
+        locationId: input.locationId,
+        kind: "level_passed",
+        sessionId: null,
+        classTemplateId: null,
+        groupId: null,
+        ...text,
+        dedupeKey: noticeDedupeKey(["level-passed", input.passId]),
+        memberId: pass.member_id,
+        recipients: recipientGuardians({ organizationId: input.organizationId, athleteSet, onDate: sql`(clock_timestamp() at time zone ${pass.timezone})::date` }),
+      });
+      if (!created.replayed) await attachAthletes(tx, { organizationId: input.organizationId, noticeId: created.noticeId, athleteSet });
+      return created;
+    });
+  } catch (error) {
+    logger.error("family_access.level_notice_failed", error instanceof Error ? error : undefined, { passId: input.passId });
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -599,9 +759,13 @@ export type OwnerNotice = {
   title: string;
   body: string;
   createdAt: string;
+  locationId: string;
   locationName: string;
+  /** The class or the group. Null when it went to the whole site. */
   targetName: string | null;
   recipients: OwnerNoticeRecipient[];
+  /** What it asked and what each gymnast answered. Null when it only told something. */
+  question?: ClubQuestion | null;
 };
 
 export type OwnerNoticesBundle = {
@@ -609,6 +773,8 @@ export type OwnerNoticesBundle = {
   classes: Array<{ id: string; name: string; locationId: string; locationName: string }>;
   groups: Array<{ id: string; name: string; locationId: string; locationName: string }>;
   upcomingSessions: Array<{ id: string; className: string; locationName: string; timezone: string; startsAt: string; endsAt: string; locationId: string }>;
+  /** A notice can ask something and go to a whole site. */
+  canAsk?: boolean;
 };
 
 export async function getOwnerNoticesBundle(input: {
@@ -622,15 +788,19 @@ export async function getOwnerNoticesBundle(input: {
     if (locationIds.length === 0) return { notices: [], classes: [], groups: [], upcomingSessions: [] };
     const inLocations = (column: SQL) => sql`${column} in (${sql.join(locationIds.map((id) => sql`${id}::uuid`), sql`,`)})`;
     const notices = await rows<{
-      id: string; kind: FamilyNoticeKind; title: string; body: string; created_at: string | Date; location_name: string; target_name: string | null;
-    }>(tx, sql`select n.id::text, n.kind, n.title, n.body, n.created_at, l.name as location_name,
+      id: string; kind: FamilyNoticeKind; title: string; body: string; created_at: string | Date; location_id: string; location_name: string; target_name: string | null;
+    }>(tx, sql`select n.id::text, n.kind, n.title, n.body, n.created_at, n.location_id::text, l.name as location_name,
         coalesce(ct.name, gr.name) as target_name
       from zaltyko.family_notices n
       join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
       left join zaltyko.class_templates ct on ct.organization_id=n.organization_id and ct.id=n.class_template_id
       left join zaltyko.groups gr on gr.organization_id=n.organization_id and gr.id=n.group_id
       where n.organization_id=${input.organizationId}::uuid and ${inLocations(sql`n.location_id`)}
+        -- Nobody of the club wrote these: they are in the record of the gymnast.
+        and n.kind <> 'level_passed'
       order by n.created_at desc, n.id limit ${OWNER_NOTICES_LIMIT}`);
+    const canAsk = await areFamilyAnswersAvailable(tx);
+    const questions = canAsk ? await readClubQuestions(tx, { organizationId: input.organizationId, noticeIds: notices.map(({ id }) => id) }) : null;
     const recipients = notices.length === 0 ? [] : await rows<{
       notice_id: string; given_name: string; family_name: string; read_at: string | Date | null; email_status: OwnerNoticeRecipient["emailStatus"];
     }>(tx, sql`select r.notice_id::text, p.given_name, p.family_name, r.read_at, r.email_status
@@ -658,12 +828,15 @@ export async function getOwnerNoticesBundle(input: {
         and s.starts_at > clock_timestamp() and s.starts_at < clock_timestamp() + make_interval(days => ${UPCOMING_DAYS})
       order by s.starts_at, s.id limit ${UPCOMING_LIMIT}`);
     return {
+      canAsk,
       notices: notices.map((notice) => ({
         id: notice.id,
+        question: questions?.get(notice.id) ?? null,
         kind: notice.kind,
         title: notice.title,
         body: notice.body,
         createdAt: iso(notice.created_at),
+        locationId: notice.location_id,
         locationName: notice.location_name,
         targetName: notice.target_name,
         recipients: recipients

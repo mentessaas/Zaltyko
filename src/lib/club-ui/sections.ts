@@ -73,6 +73,7 @@ const SECTIONS: ReadonlyArray<{
       "/owner/staff",
       "/owner/settings",
       "/owner/familias",
+      "/owner/avisos",
       "/owner/insights",
       "/owner/health-score",
     ],

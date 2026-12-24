@@ -3,7 +3,7 @@ import type { FamilyNoticesAcademy } from "@/modules/family-access/application/f
 import { FamilyNotices } from "./FamilyNotices";
 import { FamilyShell } from "./FamilyShell";
 import { NoFamily } from "./NoFamily";
-import { agoName, hourOf } from "./words";
+import { agoName, asked, hourOf, noticeTitle } from "./words";
 
 interface FamilyNoticesScreenProps {
   user: { id: string; email: string | null };
@@ -30,12 +30,13 @@ export function FamilyNoticesScreen({ user, academies }: FamilyNoticesScreenProp
               organizationId,
               organizationName,
               preferences,
-              notices: notices.map(({ id, title, body, createdAt, readAt }) => ({
-                id,
-                title,
-                body,
-                readAt,
-                when: `${agoName(createdAt, timezone, now)}, ${hourOf(createdAt, timezone)}`,
+              notices: notices.map((notice) => ({
+                id: notice.id,
+                title: noticeTitle(notice),
+                body: notice.body,
+                readAt: notice.readAt,
+                when: `${agoName(notice.createdAt, timezone, now)}, ${hourOf(notice.createdAt, timezone)}`,
+                question: asked(notice.question),
               })),
             }))}
           />
