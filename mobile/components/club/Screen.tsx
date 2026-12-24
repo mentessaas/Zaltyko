@@ -126,7 +126,7 @@ export function Screen({ children, onRefresh, refreshing = false, footer, inner 
 export function Title({ children, detail }: { children: ReactNode; detail?: ReactNode }) {
   return (
     <View style={{ gap: 4, marginTop: -14 }}>
-      <Words accessibilityRole="header" size={33} weight="display">
+      <Words accessibilityRole="header" size={31} weight="display">
         {children}
       </Words>
       {detail ? <Words tone="soft">{detail}</Words> : null}
