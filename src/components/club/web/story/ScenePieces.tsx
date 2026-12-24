@@ -171,7 +171,9 @@ export function ExcelScene({ step }: PieceProps) {
             className={cn(
               "grid min-h-[40px] grid-cols-[34px_minmax(0,1.3fr)_minmax(0,1fr)_52px] items-stretch border-t border-[#d5d5e2] first:border-0",
               eases,
-              inside ? "bg-transparent" : "bg-[#f1f1f7]"
+              inside ? "bg-transparent" : "bg-[#f1f1f7]",
+              // Three are enough on a phone, and leave her more room.
+              index === 3 && "max-sm:hidden"
             )}
           >
             <span className="grid place-items-center border-r border-[#d5d5e2] text-sm text-[#5a5f80]">
@@ -219,13 +221,23 @@ export function LevelScene({ step }: PieceProps) {
       </div>
       <p
         className={cn(
-          "absolute inset-0 grid place-content-center gap-0.5 bg-[#08754a] text-center text-white",
+          "absolute inset-0 flex items-center justify-center gap-6 bg-[#08754a] text-white",
           "transition-transform duration-500 [transition-timing-function:cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none",
           !passed && "invisible translate-y-full"
         )}
       >
-        <b className="font-club-display text-[30px] font-extrabold leading-none">Pasa al nivel 2</b>
-        <span className="text-lg">Y aquí está su diploma</span>
+        <span>
+          <b className="block max-w-[4.2em] font-club-display text-[30px] font-extrabold leading-none">
+            Pasa al nivel 2
+          </b>
+          <span className="mt-1.5 block text-lg leading-tight">Con su diploma</span>
+        </span>
+        <span className="grid w-[132px] -rotate-6 justify-items-center gap-0.5 rounded-lg bg-white px-3 py-2.5 text-center text-[#161a3a] shadow-[0_0_0_4px_#b8f36b]">
+          <span className="text-sm">Diploma</span>
+          <Leotard look={BASE3} className="w-7" />
+          <b className="font-club-display text-base leading-tight">Lucía Vega</b>
+          <span className="text-sm leading-none">Nivel 1</span>
+        </span>
       </p>
     </div>
   );

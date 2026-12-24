@@ -10,7 +10,7 @@ import { Cloth, groupVars } from "../Leotard";
 import { pageClip } from "./looks";
 import type { ClipName } from "./story/gymnast-types";
 import { Performer } from "./story/Performer";
-import { stillOf, TAN, turnOf } from "./story/who";
+import { stillOf, turnOf } from "./story/who";
 import { TryList } from "./TryList";
 import { webWidth } from "./WebFrame";
 
@@ -23,13 +23,25 @@ interface WebHeroProps {
   back?: { href: string; label: string };
   /** A guide or a legal text: smaller, and nothing beside it. */
   quiet?: boolean;
+  /** On a phone, what the page is for comes before her. */
+  straight?: boolean;
   children?: ReactNode;
 }
 
 const ACTIONS: Record<ClipName, string> = { pirueta: "Ver la pirueta", rueda: "Ver la rueda", mortal: "Ver el mortal" };
 
 /** How a page begins: its own cloth, in the light colour, with the words in ink. */
-export function WebHero({ id, look, title, lede, meta, back, quiet = false, children }: WebHeroProps) {
+export function WebHero({
+  id,
+  look,
+  title,
+  lede,
+  meta,
+  back,
+  quiet = false,
+  straight = false,
+  children,
+}: WebHeroProps) {
   const clip = pageClip(look);
   return (
     <section aria-labelledby={id} style={groupVars(look)} className="club-sunny relative isolate overflow-clip">
@@ -66,10 +78,10 @@ export function WebHero({ id, look, title, lede, meta, back, quiet = false, chil
         </div>
         {quiet ? null : (
           <Performer
-            turn={turnOf({ clip, look, who: TAN })}
+            turn={turnOf({ clip, look })}
             withScroll
             action={ACTIONS[clip]}
-            className="mx-auto w-full max-w-[320px] lg:mx-0 lg:max-w-none"
+            className={cn("mx-auto w-full max-w-[320px] lg:mx-0 lg:max-w-none", straight && "max-lg:hidden")}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- six kilobytes, already in its size. */}
             <img src={stillOf({ clip, look })} alt="" width={776} height={656} className="h-full w-full" />

@@ -27,7 +27,10 @@ A story, then the list to try, dressing a group, the afternoon with its clock, w
 - **Without movement, without scripts or on a very low screen** the same scenes come one under another, with every piece finished. It is decided in CSS
   (`web.css`, the same question as `PINNED` in `Story.tsx`), so that nothing jumps.
 - **For search engines:** the first scene is the only `h1`, the others are `h2`, and all of it is in the page from the server.
-- Every message has to be true today and fit in three lines on a phone. On a phone she ends over the words and does not touch them.
+- Every message has to be true today and fit in three lines on a phone. There she is as tall as fits over the highest title of the story (`--room`), so she never
+  covers a word: short texts and pieces leave her more room.
+- One gymnast per colour (`who.ts`), with skins that can be seen on every wall. A clip that begins in the air begins when she lands.
+- The menu comes back over the page on the way up (`WebHeader.tsx`).
 - **Dressing a group** (`DressGroup.tsx`) is the picker of the app (`LeotardPicker`) with the gymnast wearing the result.
 - **The afternoon** (`AfternoonClock.tsx`): the hour goes by with the page until somebody takes the clock.
 - **The list** (`TryList.tsx`) works as the one inside: everybody starts in, tap who is missing, save. It saves nothing.
@@ -36,7 +39,7 @@ A story, then the list to try, dressing a group, the afternoon with its clock, w
 ## The other pages
 
 - **Artistic, rhythmic, Spain, Mexico and Excel** open with a story of their own (`story/LandingStory.tsx`, pieces in `LandingPieces.tsx`); the piece to try that
-  they had is right after, with the long text. **Rhythmic only does the cartwheel**: the salto and the pirouette in the air are not rhythmic.
+  they had is right after, with the long text, and what the story tells is not told again below. **Rhythmic only does the cartwheel**: the salto and the pirouette in the air are not rhythmic.
 - **Product, prices, help, questions and the kit** have her beside the title (`story/Performer.tsx`): she begins in the air and lands as the page goes by.
   Product can be tried piece by piece: `TryList`, `TryWeek`, `TryFees`, `TryLevel` and `FamilyPhone`.
 - Guides and legal texts stay quiet: only the cloth behind the title drifts.

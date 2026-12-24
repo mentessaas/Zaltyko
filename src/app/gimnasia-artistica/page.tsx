@@ -17,7 +17,9 @@ import { LibraryScoreboard } from "@/app/(site)/landings/LibraryScoreboard";
 import { RfegLevels } from "@/app/(site)/landings/RfegLevels";
 import { SessionScriptCard } from "@/app/(site)/landings/SessionScriptCard";
 import { LevelsPiece } from "@/app/(site)/mat/story/LevelsPiece";
-import { TryListBand } from "@/components/club/web/WebPieces";
+import { TryLevel } from "@/components/club/web/TryLevel";
+import { webWidth } from "@/components/club/web/WebFrame";
+import { cn } from "@/lib/utils";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { StoryProvider } from "@/app/(site)/mat/story/StoryProvider";
 
@@ -53,9 +55,7 @@ export default function ArtisticLandingPage(): JSX.Element {
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <StoryProvider>
         <LandingHero copy={c} piece={<LibraryPiece />} />
-        {newUi ? (
-          <TryListBand />
-        ) : (
+        {newUi ? null : (
           <LandingStatement
             id="artistic-scoreboard"
             tone="chalk"
@@ -70,18 +70,43 @@ export default function ArtisticLandingPage(): JSX.Element {
             <LibraryScoreboard />
           </LandingStatement>
         )}
-        <LandingStatement
-          id="artistic-levels"
-          tone="white"
-          flip
-          title={
-            <>
-              Del elemento <TapeBlue>al diploma.</TapeBlue>
-            </>
-          }
-          body="Montas cada nivel con elementos de la biblioteca o con los tuyos, marcas los que consigue cada gimnasta y, cuando tiene todos los obligatorios, la pasas de nivel. El diploma sale listo para imprimir."
-          piece={<LevelsPiece />}
-        />
+        {newUi ? (
+          <section
+            aria-labelledby="artistic-try"
+            className={cn(
+              webWidth,
+              "grid items-center gap-x-16 gap-y-9 pb-14 lg:grid-cols-2 lg:pb-24"
+            )}
+          >
+            <div>
+              <h2
+                id="artistic-try"
+                className="text-balance text-[clamp(34px,4.6vw,58px)] font-bold !leading-[1.02]"
+              >
+                Marca lo que le sale
+              </h2>
+              <p className="mt-4 max-w-[48ch] text-xl leading-snug text-club-soft">
+                Montas cada nivel con elementos de la biblioteca o con los
+                tuyos. Cuando tiene todos los obligatorios, la pasas de nivel y
+                sale su diploma.
+              </p>
+            </div>
+            <TryLevel />
+          </section>
+        ) : (
+          <LandingStatement
+            id="artistic-levels"
+            tone="white"
+            flip
+            title={
+              <>
+                Del elemento <TapeBlue>al diploma.</TapeBlue>
+              </>
+            }
+            body="Montas cada nivel con elementos de la biblioteca o con los tuyos, marcas los que consigue cada gimnasta y, cuando tiene todos los obligatorios, la pasas de nivel. El diploma sale listo para imprimir."
+            piece={<LevelsPiece />}
+          />
+        )}
         <LandingStatement
           id="artistic-rfeg"
           tone="chalk"
@@ -95,17 +120,19 @@ export default function ArtisticLandingPage(): JSX.Element {
         >
           <RfegLevels />
         </LandingStatement>
-        <LandingStatement
-          id="artistic-script"
-          tone="white"
-          title={
-            <>
-              Y en el guion <TapeBlue>de cada sesión.</TapeBlue>
-            </>
-          }
-          body="Al preparar una sesión añades bloques de trabajo con elementos de la biblioteca, y la entrenadora llega a la pista sabiendo qué toca."
-          piece={<SessionScriptCard />}
-        />
+        {newUi ? null : (
+          <LandingStatement
+            id="artistic-script"
+            tone="white"
+            title={
+              <>
+                Y en el guion <TapeBlue>de cada sesión.</TapeBlue>
+              </>
+            }
+            body="Al preparar una sesión añades bloques de trabajo con elementos de la biblioteca, y la entrenadora llega a la pista sabiendo qué toca."
+            piece={<SessionScriptCard />}
+          />
+        )}
         {/* The questions below already say it. */}
         {newUi ? null : <LandingFacts facts={c.facts} />}
         <LandingFaq faqs={faqs} />

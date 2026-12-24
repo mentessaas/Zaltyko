@@ -32,4 +32,4 @@ export interface Gymnast {
 /** Room around the picture, so that nothing is cut when somebody turns her. */
 export const BLEED = 0.18;
 /** The moment of the still pictures, in the middle of each element. A page begins there. */
-export const OPENING: Record<ClipName, number> = { pirueta: 35 / 84, rueda: 28 / 55, mortal: 42 / 89 };
+export const OPENING: Record<ClipName, number> = { pirueta: 0.356, rueda: 28 / 55, mortal: 42 / 89 };

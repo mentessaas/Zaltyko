@@ -24,7 +24,7 @@ export function DressGroup() {
   const [look, setLook] = useState(webLook("turquesa", "half"));
   const [clip, setClip] = useState<ClipName>("rueda");
   const [name, setName] = useState("Base 2");
-  const turn = useMemo(() => turnOf({ clip, look, who: TAN }), [clip, look]);
+  const turn = useMemo(() => turnOf({ clip, look }, TAN), [clip, look]);
   return (
     <section
       aria-labelledby="home-dress"

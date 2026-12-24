@@ -59,18 +59,20 @@ export default function SpainLandingPage(): JSX.Element {
   return (
     <PublicPageShell structuredData={<Schema json={faqJsonLd(faqs)} />}>
       <LandingHero copy={c} piece={<SpainPrice />} />
-      <LandingStatement
-        id="spain-hours"
-        tone="chalk"
-        ghost="17:30"
-        title={
-          <>
-            Península o Canarias: <TapeBlue>cada sede, a su hora.</TapeBlue>
-          </>
-        }
-        body="Cada sede tiene su zona horaria. Las sesiones y los vencimientos de las cuotas usan la hora local de la sede."
-        piece={<TimezonePiece country="ES" />}
-      />
+      {isNewUiEnabled() ? null : (
+        <LandingStatement
+          id="spain-hours"
+          tone="chalk"
+          ghost="17:30"
+          title={
+            <>
+              Península o Canarias: <TapeBlue>cada sede, a su hora.</TapeBlue>
+            </>
+          }
+          body="Cada sede tiene su zona horaria. Las sesiones y los vencimientos de las cuotas usan la hora local de la sede."
+          piece={<TimezonePiece country="ES" />}
+        />
+      )}
       <LandingStatement
         id="spain-words"
         tone="mat"
@@ -84,19 +86,21 @@ export default function SpainLandingPage(): JSX.Element {
       >
         <GymWords />
       </LandingStatement>
-      <LandingStatement
-        id="spain-rfeg"
-        tone="chalk"
-        ghost="2027"
-        title={
-          <>
-            Los niveles RFEG, <TapeBlue>listos para cargar.</TapeBlue>
-          </>
-        }
-        body="En artística cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."
-      >
-        <RfegLevels />
-      </LandingStatement>
+      {isNewUiEnabled() ? null : (
+        <LandingStatement
+          id="spain-rfeg"
+          tone="chalk"
+          ghost="2027"
+          title={
+            <>
+              Los niveles RFEG, <TapeBlue>listos para cargar.</TapeBlue>
+            </>
+          }
+          body="En artística cargas los niveles del programa técnico RFEG 2027 con lo que pide cada aparato, como una copia que puedes editar. Consulta siempre el documento oficial antes de competir: Zaltyko no está afiliado a la RFEG."
+        >
+          <RfegLevels />
+        </LandingStatement>
+      )}
       {isNewUiEnabled() ? <TryListBand /> : <TryIt />}
       <LandingFacts facts={c.facts} />
       <LandingFaq faqs={faqs} />

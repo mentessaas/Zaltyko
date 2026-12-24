@@ -145,15 +145,21 @@ async function loadBody() {
   };
 }
 
-/** From 0–1 to a frame of the clip, staying almost three times longer in the air. */
+/**
+ * From 0–1 to a frame of the clip, staying almost three times longer in the air.
+ * One that begins in the flight of another element begins when she lands.
+ */
 function slowInTheAir(clip: Clip) {
   const heights = clip.com.map((point) => point[1]);
+  const run = heights.slice(0, 20);
+  const begins = heights[0]! > 1.1 ? run.indexOf(Math.min(...run)) : 0;
   const top = Math.max(...heights);
   const reached = [0];
   heights.slice(1).forEach((height, i) => reached.push(reached[i]! + (top > 1.1 && height > 0.8 * top ? 2.65 : 1)));
   const whole = reached.at(-1)!;
   return (at: number) => {
-    const goal = Math.min(Math.max(at, 0), 1) * whole;
+    const before = reached[begins]!;
+    const goal = before + Math.min(Math.max(at, 0), 1) * (whole - before);
     const next = reached.findIndex((value) => value >= goal);
     return next <= 0 ? 0 : next - (reached[next]! - goal) / (reached[next]! - reached[next - 1]!);
   };

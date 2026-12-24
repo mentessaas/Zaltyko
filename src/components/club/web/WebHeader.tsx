@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { isPublicNavigationActive } from "@/lib/navigation/active";
+import { cn } from "@/lib/utils";
 
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
@@ -22,6 +23,20 @@ export function WebHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
+  // On the way up, once the top is out of sight, it comes back over the page.
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const read = () => {
+      const now = window.scrollY;
+      // A finger trembles: only what is clearly a movement counts.
+      if (Math.abs(now - last) < 12 && now > 90) return;
+      setBack(now > 90 && now < last);
+      last = now;
+    };
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, []);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -35,7 +50,13 @@ export function WebHeader() {
   }, [open]);
 
   return (
-    <header className="absolute inset-x-0 top-0 z-20 text-[#161a3a] [--club-focus:#161a3a]">
+    <header
+      className={cn(
+        "inset-x-0 top-0 z-30 text-[#161a3a] [--club-focus:#161a3a]",
+        back || open ? "fixed" : "absolute",
+        back && "club-turn-down bg-white shadow-[0_10px_34px_-18px_#0b0d2070]"
+      )}
+    >
       <nav
         aria-label="Navegación principal"
         className="mx-auto flex min-h-[72px] max-w-[1240px] items-center gap-2 px-4 sm:px-7"

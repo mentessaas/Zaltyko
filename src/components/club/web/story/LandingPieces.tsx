@@ -24,7 +24,13 @@ export function LibraryScene({ step }: PieceProps) {
       {[...FOUND, OTHER].map((item, index) => (
         <p
           key={item.key}
-          className={cn(line, "first-of-type:border-0", eases, item === OTHER && word.length > 2 && "opacity-0")}
+          className={cn(
+            line,
+            eases,
+            item === OTHER && word.length > 2 && "opacity-0",
+            // Two are enough to see it on a phone.
+            index === 1 && "max-sm:hidden"
+          )}
           style={{ borderTopWidth: index ? undefined : 0 }}
         >
           <span className="min-w-0 flex-1 leading-tight">
@@ -54,7 +60,7 @@ export function ScriptScene({ step }: PieceProps) {
         {SCRIPT.map(({ key, shortName, apparatus, minutes }, index) => {
           const done = index < step;
           return (
-            <p key={key} className={line}>
+            <p key={key} className={cn(line, index === 1 && "max-sm:hidden")}>
               <span
                 className={cn(
                   "grid h-7 w-7 shrink-0 place-items-center rounded-full text-white",
@@ -234,7 +240,7 @@ export function RfegScene({ step }: PieceProps) {
           );
         })}
       </div>
-      <p className="mt-3 font-semibold">De Base 1 a Base 10, femenina</p>
+      <p className="mt-3 font-semibold">Femenina, de Base 1 a Base 10</p>
       <p className={soft}>Una copia tuya, que puedes cambiar</p>
     </div>
   );

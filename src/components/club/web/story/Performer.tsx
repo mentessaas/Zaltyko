@@ -138,7 +138,7 @@ export function Performer({ turn, withScroll = false, action, children, classNam
   }, [turn]);
 
   return (
-    <div className={cn("relative aspect-[776/656]", className)}>
+    <div className={cn("relative mb-11 aspect-[776/656]", className)}>
       <div ref={box} className={cn("absolute inset-0", alive && "cursor-grab touch-pan-y active:cursor-grabbing")}>
         <div aria-hidden="true" className={cn("grid h-full place-items-center", alive && "invisible")}>
           {children}
@@ -155,11 +155,7 @@ export function Performer({ turn, withScroll = false, action, children, classNam
         <button
           type="button"
           onClick={() => perform.current()}
-          className={cn(
-            // On the side that she leaves free.
-            turn.clip === "rueda" ? "right-0" : "left-0",
-            "absolute bottom-0 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ffffffa6] px-4 text-[15px] font-semibold text-[#161a3a]"
-          )}
+          className="absolute right-0 top-full inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ffffffa6] px-4 text-[15px] font-semibold text-[#161a3a]"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-current">
             <path d="M7 4.5v15l12-7.5z" />

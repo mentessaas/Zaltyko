@@ -25,6 +25,7 @@ import PricingPage from "@/app/pricing/page";
 import { AfternoonClock } from "@/components/club/web/AfternoonClock";
 import { DressGroup } from "@/components/club/web/DressGroup";
 import { HomePrices } from "@/components/club/web/HomePrices";
+import { OPENING } from "@/components/club/web/story/gymnast-types";
 import { TryFees } from "@/components/club/web/TryFees";
 import { TryLevel } from "@/components/club/web/TryLevel";
 import { TryList } from "@/components/club/web/TryList";
@@ -127,7 +128,7 @@ describe("the public home, redesigned", () => {
 
     const [first, at] = await to(0);
     expect(first).toMatchObject({ clip: "pirueta", base: "#6a3bd6" });
-    expect(at).toBeCloseTo(35 / 84);
+    expect(at).toBeCloseTo(OPENING.pirueta);
     expect(current()).toBe("Inicio");
     expect(piece("lista")).toContain("6 vienen");
 

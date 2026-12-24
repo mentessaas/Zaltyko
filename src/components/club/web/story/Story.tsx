@@ -64,7 +64,7 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
 
   useEffect(() => {
     if (!pinned) return;
-    const turns = scenes.map(turnOf);
+    const turns = scenes.map((scene) => turnOf(scene));
     const sideOf = (scene: number) => scenes[scene]!.yaw ?? 0;
     const opening = OPENING[scenes[0]!.clip];
     const LAST = scenes.length - 1;
@@ -89,7 +89,11 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
       goal = clamp(-story.getBoundingClientRect().top / size.scene, 0, END);
       wake();
     };
+    const words = layers.map((layer) => layer.querySelector<HTMLElement>(".club-story-words")!);
     const measure = () => {
+      // As tall as fits over the highest title. The first scene has the menu over it.
+      const room = Math.min(...words.map(({ offsetTop }, index) => offsetTop - (index ? 0 : 56)));
+      floor.style.setProperty("--room", `${room - 22}px`);
       const [frame, box] = [floor.getBoundingClientRect(), picture.getBoundingClientRect()];
       size = {
         width: frame.width,
@@ -292,7 +296,7 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
             <button
               type="button"
               onClick={() => spin.current()}
-              className="club-story-spin pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ffffffa6] px-3 sm:px-4 text-[15px] font-semibold text-[#161a3a]"
+              className="club-story-spin pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[#ffffffa6] px-4 text-[15px] font-semibold text-[#161a3a]"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -304,7 +308,7 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
               >
                 <path d="M20 11.5C20 9 16.4 7 12 7s-8 2-8 4.5S7.6 16 12 16h2M11.5 13l3 3-3 3" />
               </svg>
-              <span className="max-sm:sr-only">Gírala</span>
+              Gírala
             </button>
           ) : null}
           <nav aria-label="Escenas" className="club-story-rail pointer-events-auto">
@@ -314,12 +318,20 @@ export function Story({ label, scenes, origin, note }: StoryProps) {
                 type="button"
                 aria-current={(now?.scene ?? 0) === index ? "step" : undefined}
                 onClick={() => goTo.current(index)}
-                className="grid min-h-11 flex-1 content-center gap-1.5 text-left text-[15px] font-semibold text-[#161a3a]"
+                className="group relative grid min-h-11 flex-1 content-center gap-1.5 text-left text-[15px] font-semibold text-[#161a3a]"
               >
                 <span aria-hidden="true" className="h-1.5 overflow-clip rounded-full bg-[#161a3a33]">
                   <span data-fill className="block h-full origin-left scale-x-0 rounded-full bg-[#161a3a]" />
                 </span>
-                <span className="max-lg:sr-only">{short}</span>
+                {/* On a phone only the scene that is on fits. */}
+                <span
+                  className={cn(
+                    "whitespace-nowrap max-lg:group-[:not([aria-current])]:sr-only max-lg:absolute max-lg:top-[26px] max-lg:text-sm max-lg:leading-none",
+                    index >= scenes.length / 2 ? "max-lg:right-0" : "max-lg:left-0"
+                  )}
+                >
+                  {short}
+                </span>
               </button>
             ))}
           </nav>

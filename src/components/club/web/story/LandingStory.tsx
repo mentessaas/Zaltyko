@@ -12,20 +12,18 @@ import {
 } from "./LandingPieces";
 import { ExcelScene, FeesScene, LevelScene, ListScene, PesosScene } from "./ScenePieces";
 import { Story, type StoryScene } from "./Story";
-import { DARK, PALE, TAN } from "./who";
 
 type Slug = "gimnasia-artistica" | "gimnasia-ritmica" | "espana" | "mexico" | "pasar-de-excel";
 /** The first scene takes its words from the page. */
 type Opening = Omit<StoryScene, "title" | "text"> & { text?: string };
 
 const OPENINGS: Record<Slug, Opening> = {
-  "gimnasia-artistica": { id: "inicio", short: "Artística", clip: "mortal", look: webLook("frambuesa", "v"), who: TAN },
+  "gimnasia-artistica": { id: "inicio", short: "Artística", clip: "mortal", look: webLook("frambuesa", "v") },
   "gimnasia-ritmica": {
     id: "inicio",
     short: "Rítmica",
     clip: "rueda",
     look: webLook("violeta", "wave"),
-    who: PALE,
     text: "Niveles, listas y cuotas para tus grupos y tus conjuntos.",
   },
   espana: {
@@ -33,7 +31,6 @@ const OPENINGS: Record<Slug, Opening> = {
     short: "España",
     clip: "mortal",
     look: webLook("granate", "gems"),
-    who: PALE,
     text: "El IVA ya va dentro del precio, y los niveles RFEG 2027 están listos para cargar.",
   },
   mexico: {
@@ -41,7 +38,6 @@ const OPENINGS: Record<Slug, Opening> = {
     short: "México",
     clip: "mortal",
     look: webLook("esmeralda", "diag"),
-    who: TAN,
     text: "Tu academia en pesos, y cada sede con su hora.",
   },
   "pasar-de-excel": {
@@ -49,7 +45,6 @@ const OPENINGS: Record<Slug, Opening> = {
     short: "Tu Excel",
     clip: "rueda",
     look: webLook("mandarina", "sun"),
-    who: DARK,
     text: "Subes tu hoja y cada gimnasta aparece en su grupo.",
   },
 };
@@ -62,7 +57,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Los elementos",
       clip: "rueda",
       look: webLook("violeta", "wave"),
-      who: PALE,
       title: "1.301 elementos, ya dentro",
       text: "Escribes unas letras y sale, con su aparato y su valor.",
       Piece: LibraryScene,
@@ -73,7 +67,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Los niveles",
       clip: "pirueta",
       look: webLook("esmeralda", "diag"),
-      who: DARK,
       title: "Del elemento al diploma",
       text: "Marcas lo que le sale. Con todo hecho, pasa de nivel.",
       Piece: LevelScene,
@@ -84,7 +77,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "El guion",
       clip: "mortal",
       look: webLook("noche", "gems"),
-      who: TAN,
       title: "La entrenadora sabe qué toca",
       text: "El guion de la clase, con elementos de la biblioteca.",
       Piece: ScriptScene,
@@ -97,7 +89,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Los aparatos",
       clip: "rueda",
       look: webLook("turquesa", "wave"),
-      who: TAN,
       yaw: 180,
       title: "Un nivel para cada aparato",
       text: "Tu equipo escribe qué pide cada uno.",
@@ -109,9 +100,8 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Las cuotas",
       clip: "rueda",
       look: webLook("frambuesa", "v"),
-      who: DARK,
       title: "Cuotas al día, sin libreta",
-      text: "Apuntas cada pago al recibirlo y ves lo que falta.",
+      text: "Apuntas cada pago y ves lo que falta.",
       Piece: FeesScene,
       steps: 2,
     },
@@ -122,7 +112,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Las sedes",
       clip: "rueda",
       look: webLook("mandarina", "sun"),
-      who: DARK,
       title: "Península o Canarias, cada sede a su hora",
       text: "El horario de cada una sale en su reloj.",
       Piece: SpainClocks,
@@ -133,9 +122,8 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Niveles RFEG",
       clip: "pirueta",
       look: webLook("violeta", "wave"),
-      who: TAN,
       title: "Los niveles RFEG, listos para cargar",
-      text: "En masculina, de Base 1 a Base 5.",
+      text: "Diez de femenina y cinco de masculina.",
       Piece: RfegScene,
       steps: 5,
     },
@@ -146,9 +134,8 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "En pesos",
       clip: "rueda",
       look: webLook("mandarina", "sun"),
-      who: DARK,
       title: "Las cuotas, en pesos",
-      text: "Apuntas cada pago al recibirlo y ves lo que falta.",
+      text: "Apuntas cada pago y ves lo que falta.",
       Piece: PesosScene,
       steps: 2,
     },
@@ -157,7 +144,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Las sedes",
       clip: "pirueta",
       look: webLook("frambuesa", "v"),
-      who: PALE,
       title: "De Tijuana a Cancún, cada una a su hora",
       text: "El horario de cada sede sale en su reloj.",
       Piece: MexicoClocks,
@@ -170,7 +156,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Lo revisas",
       clip: "pirueta",
       look: webLook("cielo", "band"),
-      who: TAN,
       title: "Primero lo ves, luego se guarda",
       text: "Cada fila dice si entra, si se repite o qué le falta.",
       Piece: PreviewScene,
@@ -181,7 +166,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "Entran",
       clip: "mortal",
       look: webLook("esmeralda", "diag"),
-      who: TAN,
       title: "Cada una, en su grupo",
       text: "Gimnastas, tutores y grupos, todo de una vez.",
       Piece: ExcelScene,
@@ -192,7 +176,6 @@ const REST: Record<Slug, readonly StoryScene[]> = {
       short: "La lista",
       clip: "rueda",
       look: webLook("frambuesa", "v"),
-      who: DARK,
       title: "Y esta tarde, la primera lista",
       text: "Tocas a quien falta y guardas.",
       Piece: ListScene,
