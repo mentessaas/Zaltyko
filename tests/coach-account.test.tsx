@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +52,22 @@ afterEach(() => {
 });
 
 describe("the only door of the routes of a coach", () => {
+  it("is used by every handler, and none of them reads the session or a person by itself", () => {
+    const root = "src/app/api/v1/coach";
+    const routes = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith("route.ts"));
+    expect(routes.length).toBeGreaterThanOrEqual(6);
+    for (const file of routes) {
+      const source = readFileSync(`${root}/${file}`, "utf8");
+      const handlers = source.match(/export async function (GET|POST|PUT|PATCH|DELETE)\(/g) ?? [];
+      expect(source.match(/return withCoach\(request, "(library|read|write)"/g)?.length, file).toBe(handlers.length);
+      expect(source, file).not.toMatch(/getCurrentUser|organizationId|@\/db"/);
+      // Whatever changes something asks for our own web.
+      for (const [, method, bucket] of source.matchAll(/function (\w+)\([^)]*\)[^{]*\{\s*return withCoach\(request, "(\w+)"/g)) {
+        expect(bucket === "write", `${file} ${method}`).toBe(method !== "GET");
+      }
+    }
+  });
+
   it("needs its own switch and the redesign, which is where its pages are", () => {
     const on = { ZALTYKO_COACH_ACCOUNT_ENABLED: "true", ZALTYKO_NEW_UI_ENABLED: "true" } as unknown as NodeJS.ProcessEnv;
     expect(isCoachAccountFlagOn(on)).toBe(true);

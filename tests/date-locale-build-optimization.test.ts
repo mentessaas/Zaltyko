@@ -70,6 +70,7 @@ describe("date locale build optimization", () => {
     expect(config.tracing).toEqual({
       "/*": ["./certs/supabase-root-ca.crt"],
       "/api/v1/owner/element-library/*/animation": ["./src/modules/element-library/data/**/animaciones/*.json"],
+      "/api/v1/coach/library/*/animation": ["./src/modules/element-library/data/**/animaciones/*.json"],
     });
     expect(config.excludes).toBeUndefined();
     expect(config.webpack).toBe("function");

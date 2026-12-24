@@ -14,7 +14,7 @@ describe("essential public registration entry", () => {
 
   it("offers academy setup without advertising provider or directory registration", async () => {
     consentPolicy.mockResolvedValue("qa-policy");
-    const page = await Register();
+    const page = await Register({ searchParams: Promise.resolve({}) });
     expect(page.props).toMatchObject({
       ownerEntry: true,
       ownerConsentPolicyVersion: "qa-policy",
@@ -24,9 +24,15 @@ describe("essential public registration entry", () => {
     expect(metadata.description).not.toMatch(/publicar|proveedor|marketplace/i);
   });
 
+  it("does not open a coach's account while it is switched off, whatever the address says", async () => {
+    consentPolicy.mockResolvedValue("qa-policy");
+    const page = await Register({ searchParams: Promise.resolve({ role: "coach" }) });
+    expect(page.props).toMatchObject({ ownerEntry: true, coachAccounts: false });
+  });
+
   it("keeps the owner consent gate closed when the policy cannot be read", async () => {
     consentPolicy.mockRejectedValue(new Error("policy unavailable"));
-    const page = await Register();
+    const page = await Register({ searchParams: Promise.resolve({}) });
     expect(page.props).toMatchObject({ ownerEntry: true, ownerConsentPolicyVersion: null });
   });
 });
