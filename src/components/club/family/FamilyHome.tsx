@@ -11,6 +11,7 @@ import {
 
 import { AttendanceDots } from "../attendance";
 import { ClubButton } from "../controls";
+import { HerGymnast } from "../gymnast/HerGymnast";
 import { joinNames, money, scheduleText } from "../gymnasts/facts";
 import { Cloth, groupVars, Leotard } from "../Leotard";
 import { Waiting } from "../Waiting";
@@ -40,9 +41,16 @@ const CAME = { present: "Vino", late: "Llegó tarde", excused: "Avisó", absent:
 /** A level is news for this long. */
 const NEWS = 14 * 86_400_000;
 
+interface FamilyHomeProps {
+  home: Home;
+  now: Date;
+  /** Where her 3D gymnast is made. */
+  makeHref?: string;
+}
+
 /** One gymnast as her family sees her. No state: it is painted in the server. */
-export function FamilyHome({ home, now }: { home: Home; now: Date }) {
-  const { kids, overview, look, groupName, fees, feeOwners, skills, timezone, missing } = home;
+export function FamilyHome({ home, now, makeHref }: FamilyHomeProps) {
+  const { kids, overview, look, avatar, groupName, fees, feeOwners, skills, timezone, missing } = home;
   const { athlete, classes, upcomingSessions } = overview;
   // A coach can write down a notice for a class still to come: that is not attendance yet.
   const attendance = overview.attendance.filter(({ sessionStartsAt }) => new Date(sessionStartsAt) <= now);
@@ -186,13 +194,32 @@ export function FamilyHome({ home, now }: { home: Home; now: Date }) {
               ))}
             </nav>
           ) : null}
-          <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
-            <span className="shrink-0 rounded-[22px] bg-club-paper px-4 py-3.5">
-              <Leotard look={look} name={athlete.displayName} className="w-[76px] lg:w-[104px]" />
-            </span>
-            <div className="min-w-[230px] flex-1">
-              <h1 className="break-words text-[34px] font-bold leading-[1.05] lg:text-[52px]">{title}</h1>
+          <div className={cn("flex flex-wrap items-center gap-y-4", avatar?.look ? "gap-x-4 sm:gap-x-7" : "gap-x-7")}>
+            {avatar?.look ? (
+              <HerGymnast look={avatar.look} leotard={look} name={first} className="h-[212px] w-[128px] sm:w-[150px] lg:h-[300px] lg:w-[216px]">
+                <Leotard look={look} name={athlete.displayName} className="w-[76px] lg:w-[104px]" />
+              </HerGymnast>
+            ) : (
+              <span className="shrink-0 rounded-[22px] bg-club-paper px-4 py-3.5">
+                <Leotard look={look} name={athlete.displayName} className="w-[76px] lg:w-[104px]" />
+              </span>
+            )}
+            <div className={cn("flex-1", avatar?.look ? "min-w-[min(6rem,100%)]" : "min-w-[230px]")}>
+              <h1 className={cn("break-words font-bold leading-[1.05] sm:text-[34px] lg:text-[52px]", avatar?.look ? "text-[28px]" : "text-[34px]")}>
+                {title}
+              </h1>
               <p className="mt-2.5 text-lg leading-snug lg:text-xl">{detail}</p>
+              {/* There is no gymnast in a singlet yet: a boy is not offered one in a leotard. */}
+              {avatar && (avatar.look || look.shape === "leotard") ? (
+                <ClubButton asChild tone="onGroup" className="mt-4">
+                  <Link
+                    href={makeHref ?? `/familia/gimnastas/${athlete.athleteId}/su-gimnasta`}
+                    aria-label={avatar.look ? "Cambiar su gimnasta" : undefined}
+                  >
+                    {avatar.look ? "Cambiar" : "Crear su gimnasta"}
+                  </Link>
+                </ClubButton>
+              ) : null}
             </div>
           </div>
         </div>

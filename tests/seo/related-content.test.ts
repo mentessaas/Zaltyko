@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   loadBlogPostsSafe,
   loadComparisonsSafe,
-  loadBlogCrossLinks,
   loadComparisonCrossLinks,
 } from "@/lib/seo/related";
 
@@ -24,11 +23,11 @@ describe("related cross-links helpers", () => {
       const posts = await loadBlogPostsSafe([
         "migrar-excel-software-academia-gimnasia",
         "no-existe-este-slug",
-        "cuanto-cuesta-gestionar-academia-gimnasia",
+        "organizar-cobros-mensuales-academia-gimnasia",
       ]);
       expect(posts.length).toBe(2);
       expect(posts[0].slug).toBe("migrar-excel-software-academia-gimnasia");
-      expect(posts[1].slug).toBe("cuanto-cuesta-gestionar-academia-gimnasia");
+      expect(posts[1].slug).toBe("organizar-cobros-mensuales-academia-gimnasia");
     });
 
     it("devuelve [] cuando todos los slugs son invalidos", async () => {
@@ -51,40 +50,6 @@ describe("related cross-links helpers", () => {
         "zaltyko-vs-glofox",
       ]);
       expect(list.length).toBe(2);
-    });
-  });
-
-  describe("loadBlogCrossLinks", () => {
-    it("carga relatedPosts y relatedComparativas del post", async () => {
-      const [post] = await loadBlogPostsSafe([
-        "errores-comunes-elegir-software-academia",
-      ]);
-      const links = await loadBlogCrossLinks(post!);
-      // El post errores-comunes tiene 3 comparativas y 2 posts relacionados.
-      expect(links.comparisons.length).toBe(3);
-      expect(links.posts.length).toBe(2);
-      // Ningun link apunta al propio post.
-      expect(links.posts.every((p) => p.slug !== post!.slug)).toBe(true);
-    });
-
-    it("post sin relatedPosts devuelve {posts:[], comparisons:[]}", async () => {
-      // Creamos un post sintético sin related fields
-      const synthetic = {
-        slug: "synthetic",
-        title: "Test",
-        description: "",
-        datePublished: "2026-01-01",
-        dateModified: "2026-01-01",
-        author: "Test",
-        excerpt: "",
-        category: "Test",
-        keywords: [],
-        relatedRoutes: [],
-        content: [],
-      };
-      const links = await loadBlogCrossLinks(synthetic);
-      expect(links.posts).toEqual([]);
-      expect(links.comparisons).toEqual([]);
     });
   });
 

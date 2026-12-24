@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Leotard } from "@/lib/club-ui/design";
 import type { AvatarFiles, GymnastAvatar } from "@/lib/gymnast-avatar/gymnast";
@@ -8,7 +8,7 @@ import type { GymnastLook } from "@/lib/gymnast-avatar/look";
 
 export type Picture = Parameters<GymnastAvatar["picture"]>[2];
 
-async function load(): Promise<AvatarFiles> {
+export async function loadAvatarFiles(): Promise<AvatarFiles> {
   const get = async (file: string) => {
     const answer = await fetch(`/gimnasta/${file}`);
     if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
@@ -21,8 +21,23 @@ async function load(): Promise<AvatarFiles> {
   return { body, moves };
 }
 
+export const clothOf = ({ color, cut }: Leotard) => ({ base: color.base, light: color.light, cut: cut.id });
+export type Stage = ReturnType<typeof useGymnast>;
+
+/** After a choice her face stays near for a while, and then she is seen whole. */
+export function useCloseUp(look: GymnastLook) {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!near) return;
+    const timer = window.setTimeout(() => setNear(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [near, look]);
+  return [near, setNear] as const;
+}
+
 /** Her on a page. Everything about her stays in the browser. */
-export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLook, leotard: Leotard) {
+export function useGymnast(look: GymnastLook, leotard: Leotard) {
+  const place = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"coming" | "here" | "cannot" | "lost">("coming");
   const [busy, setBusy] = useState(false);
   /** Whoever asks for less movement gets her still: there is nothing to stop. */
@@ -31,7 +46,6 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
   const wearing = useRef({ look, leotard });
   const queue = useRef<Array<() => void>>([]);
   const taken = useRef(new Map<string, string>());
-  const clothOf = ({ color, cut }: Leotard) => ({ base: color.base, light: color.light, cut: cut.id });
 
   useEffect(() => {
     let gone = false;
@@ -40,7 +54,7 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setCalm(calm);
     let arrived = false;
-    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), load()])
+    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles()])
       .then(([{ createAvatar }, files]) => {
         arrived = true;
         if (gone || !place.current) return;
@@ -75,7 +89,7 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
       gymnast.current?.dispose();
       gymnast.current = null;
     };
-  }, [place]);
+  }, []);
 
   useEffect(() => {
     wearing.current = { look, leotard };
@@ -100,5 +114,5 @@ export function useGymnast(place: RefObject<HTMLElement | null>, look: GymnastLo
   }, []);
   const forgetPictures = useCallback(() => void (queue.current = []), []);
 
-  return { state, busy, calm, gymnast, picture, forgetPictures };
+  return { place, state, busy, calm, gymnast, picture, forgetPictures };
 }

@@ -1,7 +1,11 @@
+import { BLOG_SLUGS } from "@/lib/seo/blog-slugs";
+
 /** Public scope of the first release. Historical implementations stay in Git. */
 export const ESSENTIAL_PUBLIC_ROUTES = [
   "/", "/features", "/pricing",
   "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
+  // Guides and templates for clubs (24-12-2026). Each article is in blog-slugs.ts.
+  "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",
   "/crea-tu-gimnasta",
   "/faq", "/contact", "/ayuda",
   "/terminos", "/politica-privacidad",
@@ -86,9 +90,29 @@ const RETIRED_MARKETING_RULES: ReadonlyArray<{ pattern: RegExp; outcome: Retired
   // The changelog listed retired features (job board, «atletas») and stopped
   // in September 2026; nothing replaces it (04-12-2026).
   { pattern: /^\/changelog(?:\/|$)/, outcome: { status: 410 } },
-  // Blog articles have no live equivalent at all.
-  { pattern: /^\/blog(?:\/|$)/, outcome: { status: 410 } },
 ];
+
+/** Everything the blog serves. Any other address under /blog answers 410. */
+const LIVE_BLOG_PATHS: ReadonlySet<string> = new Set([
+  "/blog", "/blog/feed.xml", ...BLOG_SLUGS.map(slug => `/blog/${slug}`),
+]);
+
+/**
+ * The blog came back on 24-12-2026 with four articles withdrawn: three had
+ * invented figures or functions the product does not have (410). The fourth
+ * gave wrong dates for the RFEG licence, and the calendar guide has the right ones.
+ */
+const MOVED_BLOG_PATHS: Readonly<Record<string, string>> = {
+  "/blog/ficha-federativa-rfeg-gestion": "/blog/calendario-rfeg-2027-licencias-inscripciones",
+};
+
+/** `pathname` may carry the old language prefix; the live address never does. */
+function blogOutcome(pathname: string, unlocalized: string): RetiredMarketingOutcome | null {
+  const path = unlocalized.replace(/\/$/, "");
+  const live = MOVED_BLOG_PATHS[path] ?? (LIVE_BLOG_PATHS.has(path) ? path : null);
+  if (!live) return { status: 410 };
+  return live === pathname.replace(/\/$/, "") ? null : { status: 301, location: live };
+}
 
 /**
  * Discipline landings (stage 3 of the public site, 04-12-2026). Their old
@@ -105,6 +129,7 @@ export function retiredMarketingOutcome(pathname: string): RetiredMarketingOutco
   const unlocalized = decoded.replace(/^\/(?:es|en)(?=\/)/, "");
   const alias = LANDING_ALIASES.find(({ pattern }) => pattern.test(unlocalized));
   if (alias) return decoded === alias.landing ? null : { status: 301, location: alias.landing };
+  if (atSegment(unlocalized, "/blog")) return blogOutcome(decoded, unlocalized);
   return RETIRED_MARKETING_RULES.find(({ pattern }) => pattern.test(unlocalized))?.outcome ?? null;
 }
 

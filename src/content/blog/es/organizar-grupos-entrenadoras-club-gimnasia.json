@@ -1,0 +1,74 @@
+{
+  "slug": "organizar-grupos-entrenadoras-club-gimnasia",
+  "title": "Cómo organizar los grupos y las entrenadoras de tu club",
+  "description": "Método para montar grupos, repartir aparatos sin choques y asignar titular y suplente a cada clase en un club de gimnasia. Con plantilla de Excel.",
+  "datePublished": "2026-12-24",
+  "dateModified": "2026-12-24",
+  "author": "Equipo Zaltyko",
+  "excerpt": "Primero los aparatos, luego las horas y al final las gimnastas. Con una plantilla que avisa de los choques.",
+  "category": "El día a día del club",
+  "keywords": [
+    "organizar grupos gimnasia",
+    "horario aparatos club gimnasia",
+    "rotación aparatos gimnasia plantilla"
+  ],
+  "relatedPosts": [
+    "planificar-temporada-club-gimnasia",
+    "proteccion-menores-club-gimnasia",
+    "niveles-base-rfeg-2027-artistica-femenina"
+  ],
+  "sources": [
+    {
+      "title": "RFEG: Normativa técnica de gimnasia artística femenina 2027",
+      "url": "https://rfegimnasia.es/wp-content/uploads/2026/11/GAF_NORMATIVA-TECNICA_2027-14oct.pdf"
+    },
+    {
+      "title": "RFEG: Normativa técnica general de gimnasia artística masculina 2027",
+      "url": "https://rfegimnasia.es/wp-content/uploads/2026/11/GAM_NORMATIVA-TECNICA-GENERAL_2027.pdf"
+    },
+    {
+      "title": "BOE: Ley 6/2016 de profesiones del deporte de la Comunidad de Madrid",
+      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2017-3069"
+    },
+    {
+      "title": "BOE: Ley 8/2022 de profesiones del deporte del País Vasco",
+      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2022-14085"
+    }
+  ],
+  "downloads": [
+    "grupos-y-entrenadoras.xlsx"
+  ],
+  "content": [
+    "Lo normal es empezar por la lista de gimnastas y encajarlas donde quepan. Funciona hasta que tres grupos quieren la barra de equilibrio a la misma hora. Prueba al revés: aparatos, horas y, al final, gimnastas.",
+    "## 1. Cuenta lo que tienes de verdad",
+    "Haz una lista de aparatos y cuántas gimnastas trabajan bien en cada uno a la vez. No cuántas caben: cuántas no hacen cola. Ese número manda sobre el tamaño del grupo.",
+    "## 2. Reparte el tiempo por aparatos",
+    "Divide cada hora en bloques y da un aparato por bloque a cada grupo. Un ejemplo con tres grupos y bloques de 25 minutos:",
+    "| Bloque | Mini | Base 1 y 2 | Base 3 y 4 |",
+    "| 17:00 | Calentamiento | Calentamiento | Calentamiento |",
+    "| 17:15 | Suelo | Barra de equilibrio | Paralelas |",
+    "| 17:40 | Barra de equilibrio | Paralelas | Salto |",
+    "| 18:05 | Juegos y vuelta a la calma | Suelo | Barra de equilibrio |",
+    "Si dos grupos caen en el mismo aparato a la vez, la plantilla lo marca en rojo.",
+    "En rítmica el choque suele ser por el tapiz y por la música. Reparte los tapices igual que los aparatos y decide qué grupo lleva la música en cada bloque.",
+    "## 3. Forma los grupos",
+    "Tres preguntas, en este orden:",
+    "1. **¿Qué sabe hacer?** El nivel pesa más que la edad cuando ya hay técnica.",
+    "2. **¿Con quién va a estar a gusto?** Una niña de 7 años con las de 13 se aburre o se asusta.",
+    "3. **¿Cuántos días puede venir?** Mezclar a quien viene dos días con quien viene cuatro rompe la planificación.",
+    "Deja una o dos plazas libres por grupo. Las vas a necesitar en octubre.",
+    "## 4. Una titular y una suplente por clase",
+    "- **La titular** responde de ese grupo: planifica, pasa lista y habla con las familias.",
+    "- **La suplente** tiene nombre y apellidos desde septiembre. «Ya veremos quién va» no es una suplencia.",
+    "- **Un guion de una hoja** por sesión hace que la suplente no improvise.",
+    "- **La ayudante** no se queda sola con el grupo si no tiene la formación necesaria.",
+    "Algunas comunidades exigen por ley una titulación para entrenar, también a las voluntarias, como Madrid y el País Vasco. Mira cuáles valen antes de contar con alguien.",
+    "## ¿Cuántas gimnastas por entrenadora?",
+    "La normativa técnica de la RFEG para artística no da un número para entrenar. Solo dice cuántas técnicas puede llevar un club a la pista en competición: en cada nivel, una hasta 3 gimnastas y dos a partir de 4.",
+    "Así que decídelo tú, por escrito, según tres cosas: la edad, el riesgo de lo que se trabaja y si hay ayudas manuales. Un bloque de paralelas con principiantes necesita más ojos que una tarde de flexibilidad.",
+    "## 5. Revísalo dos veces al año",
+    "En octubre, cuando ya sabes quién sigue, y en enero, cuando cambian las categorías. Mover a tres gimnastas a tiempo cuesta menos que rehacer el horario en primavera.",
+    "## Si lo llevas con un programa",
+    "En Zaltyko creas los grupos por sede y cada clase genera sus sesiones con el horario. Cada clase tiene su entrenadora titular y, si un día va otra, cambias solo esa sesión. Queda guardado cuándo entró y salió cada gimnasta de cada grupo."
+  ]
+}

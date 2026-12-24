@@ -78,6 +78,8 @@ export const REVIEWED_DISPOSITION_OPTIONAL_GROUPS: readonly (readonly ExcludedPo
   // Cobro automático, Fase 4 (candidato 20261118120000, sin aplicar): las
   // disputas, grupo propio porque se instalan con otra candidata.
   [e("family_collection_disputes", "payment_provider_attempts")],
+  // The 3D gymnast of each family (candidate 20261224150000, not applied).
+  [e("athlete_avatars", "family_private_preferences")],
   // The bell (candidate 20261224120000, not applied).
   [e("user_notices", "personal_notices")],
 ];

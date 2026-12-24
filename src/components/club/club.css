@@ -69,6 +69,17 @@
   fill: color-mix(in srgb, var(--group), #0a0620 20%);
 }
 
+/* The light colour of the leotard as a wall: the public pages, and behind her 3D gymnast. */
+.club-sunny {
+  background: var(--group-light);
+  color: #161a3a;
+  --club-focus: #161a3a;
+}
+
+.club-sunny > .club-cloth path {
+  fill: color-mix(in srgb, var(--group-light), #ffffff 38%);
+}
+
 /* A class that is over or already has its list: same cloth, light on the eye. */
 .club-worn {
   background: color-mix(in srgb, var(--group) 14%, var(--club-bg));

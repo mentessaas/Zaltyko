@@ -3,16 +3,6 @@
  * the questions, the menu, the footer and the closing are pieces of their own;
  * what each page adds keeps its markup and is dressed here, under `.club-web`.
  */
-.club-sunny {
-  background: var(--group-light);
-  color: #161a3a;
-  --club-focus: #161a3a;
-}
-
-.club-sunny > .club-cloth path {
-  fill: color-mix(in srgb, var(--group-light), #ffffff 38%);
-}
-
 .club-web {
   overflow-wrap: break-word;
 }
