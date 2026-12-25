@@ -7,13 +7,11 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-## 2026-12-24 — Una invitación ya no entra en la cuenta que otro abrió con tu correo
+## 2026-12-25 — Abrir la demo ya no cierra la sesión de nadie
 
-- Cualquiera podía registrarse con el correo de otra persona y su propia contraseña. Si ella (o el filtro de su correo) abría el enlace de confirmación, la cuenta quedaba confirmada con la contraseña de él. Al invitarla un club, él también entraba y veía datos de menores. Pasaba en el equipo y en las familias; reproducido con pruebas en los dos.
-- Ahora, si la cuenta es de antes del enlace y no es solo de Google, hay que elegir otra contraseña desde un correo de Supabase y se cierran las demás sesiones. Tampoco vale una cuenta a la que se entra con el Google o el teléfono de otra persona. Quien crea la cuenta después, o entra solo con Google, no nota nada.
-- `/auth/confirm` confirmaba con solo abrir el enlace; ahora hay un botón. **Eso no cambia nada en producción hasta poner los dos correos de `supabase/templates/candidates/`, que esperan el sí de Elvis.**
-- La revisión de seguridad encontró otra manera de entrar (dejar la cuenta sin contraseña y con la sesión abierta) y quedó cerrada con su prueba.
-- Sin SQL ni variables. Probado entero en local contra Supabase Auth y en el navegador. ADR-0037; es una de las condiciones de la ADR-0036.
+- Quien tenía la sesión abierta y entraba en `/demo` justo cuando tocaba renovarla, la perdía, y con ella las listas de clase guardadas en ese dispositivo. La demo contestaba «prohibido» (403) al servicio de acceso y la librería de Supabase lo tomaba por definitivo. Lo encontró la revisión de seguridad de la PR 496.
+- Ahora le contesta «ahora no» (503): la sesión se queda como estaba y se renueva al salir de la demo. Sigue sin salir ninguna llamada a Supabase. **Sin SQL ni variables.**
+- Probado con la librería y la cookie reales (`tests/demo-keeps-session.test.ts`) y en Chromium en local, con un servicio de acceso falso, antes y después del cambio.
 
 ## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
 
@@ -22,6 +20,14 @@ source:
 - Solo pueden confirmar los clubs que Zaltyko ha comprobado: se marcan en Super admin → Plan Fundadores.
 - Nadie más ve el perfil. Enseñarlo a otros es otro interruptor y espera el texto legal.
 - Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224200000_coach_profile_candidate.sql`, **sin aplicar**. Detalle en `docs/producto/cuenta-de-entrenadora.md` y ADR-0036.
+
+## 2026-12-24 — Una invitación ya no entra en la cuenta que otro abrió con tu correo
+
+- Cualquiera podía registrarse con el correo de otra persona y su propia contraseña. Si ella (o el filtro de su correo) abría el enlace de confirmación, la cuenta quedaba confirmada con la contraseña de él. Al invitarla un club, él también entraba y veía datos de menores. Pasaba en el equipo y en las familias; reproducido con pruebas en los dos.
+- Ahora, si la cuenta es de antes del enlace y no es solo de Google, hay que elegir otra contraseña desde un correo de Supabase y se cierran las demás sesiones. Tampoco vale una cuenta a la que se entra con el Google o el teléfono de otra persona. Quien crea la cuenta después, o entra solo con Google, no nota nada.
+- `/auth/confirm` confirmaba con solo abrir el enlace; ahora hay un botón. **Eso no cambia nada en producción hasta poner los dos correos de `supabase/templates/candidates/`, que esperan el sí de Elvis.**
+- La revisión de seguridad encontró otra manera de entrar (dejar la cuenta sin contraseña y con la sesión abierta) y quedó cerrada con su prueba.
+- Sin SQL ni variables. Probado entero en local contra Supabase Auth y en el navegador. ADR-0037; es una de las condiciones de la ADR-0036.
 
 ## 2026-12-24 — Repaso de toda la web, página a página
 
