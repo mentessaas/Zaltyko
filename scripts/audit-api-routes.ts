@@ -28,7 +28,6 @@ const SENSITIVE_PREFIXES = [
   "/api/communication",
   "/api/guardians",
   "/api/groups",
-  "/api/invitations",
   "/api/messages",
   "/api/payments",
   "/api/receipts",

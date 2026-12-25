@@ -540,35 +540,6 @@ describe("getRequiredRoutePermission", () => {
       expect(getRequiredRoutePermission("/api/announcements", "PUT")).toBeNull();
     });
 
-    it("invitations: settings:users (GET/POST only)", () => {
-      expect(getRequiredRoutePermission("/api/invitations", "GET")).toBe(
-        "settings:users"
-      );
-      expect(getRequiredRoutePermission("/api/invitations", "POST")).toBe(
-        "settings:users"
-      );
-      expect(getRequiredRoutePermission("/api/invitations", "PATCH")).toBeNull();
-    });
-
-    it("legacy admin user invitations require settings:users", () => {
-      expect(getRequiredRoutePermission("/api/admin/users", "POST")).toBe(
-        "settings:users"
-      );
-      expect(getRequiredRoutePermission("/api/admin/users", "GET")).toBeNull();
-    });
-
-    it("link-requests: settings:users (GET/POST/PATCH)", () => {
-      expect(getRequiredRoutePermission("/api/link-requests", "GET")).toBe(
-        "settings:users"
-      );
-      expect(getRequiredRoutePermission("/api/link-requests", "POST")).toBe(
-        "settings:users"
-      );
-      expect(getRequiredRoutePermission("/api/link-requests", "PATCH")).toBe(
-        "settings:users"
-      );
-    });
-
     it("licenses: athletes:read / update", () => {
       expect(getRequiredRoutePermission("/api/licenses", "GET")).toBe(
         "athletes:read"

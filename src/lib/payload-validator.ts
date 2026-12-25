@@ -13,7 +13,6 @@ const ROUTE_LIMITS: Record<string, number> = {
   "/api/athletes/import": 10 * 1024 * 1024, // 10MB para importación CSV
   "/api/athletes": 512 * 1024, // 512KB para creación de atletas
   "/api/assessments": 512 * 1024, // 512KB para evaluaciones
-  "/api/admin/users": 256 * 1024, // 256KB para invitaciones
 };
 
 /**

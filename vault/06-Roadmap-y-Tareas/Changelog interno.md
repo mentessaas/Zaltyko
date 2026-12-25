@@ -62,6 +62,14 @@ source:
 - Es suya: sin gimnastas, sin club y se la puede llevar o borrar. Quien ya está en un club la abre desde su menú y sigue entrando donde siempre.
 - Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224170000_coach_accounts_candidate.sql`, **sin aplicar**. Antes de encenderla hay tres cosas pendientes: ADR-0036, «Before switching it on». Detalle en `docs/producto/cuenta-de-entrenadora.md`.
 
+## 2026-12-25 — Las invitaciones del panel antiguo, retiradas
+
+- Quedaban tres clases de invitación del panel retirado. Solo se podían crear en `/dashboard/users`, y no abrían ni `/owner` ni `/familia`. Responden 410 y su código está borrado (`/api/invitations`, `/api/athletes/invite`, `/api/link-requests` y `/api/admin/users`).
+- Quien abra un enlace viejo lee «Esta invitación ya no vale» y que pida otra a su club.
+- Al iniciar sesión ya no se manda a nadie a una de esas páginas.
+- `/dashboard/users` conserva la lista y «Quitar»; para invitar enlaza a Equipo y Familias.
+- **Sin SQL.** Las tres tablas siguen, sin uso; borrarlas es otra decisión. Detalle en `docs/producto/invitaciones-equipo.md`.
+
 ## 2026-12-24 — Las páginas de dentro, con el color de la portada
 
 - Elvis: «se ven todas blancas, sin alma». La portada y la demo tenían la tela del maillot; de la cabecera para abajo, lo demás era blanco. La guía de diseño lo pedía así («fondo blanco»): regla cambiada en `docs/design/club-ui.md`.

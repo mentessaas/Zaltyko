@@ -19,6 +19,8 @@ fuera_de_alcance: position paper, voto async, "arquitectura → product x2", D-0
 
 # Spec de onboarding Zaltyko Web — as-built
 
+> **Histórico (25-12-2026).** Las invitaciones que describe (`/api/athletes/invite`, `/invite/*`) están retiradas. Las de hoy: `docs/producto/invitaciones-equipo.md` y `docs/producto/familias-acceso-y-avisos.md`.
+
 > **Tipo de documento**: documentación as-built de cómo corre hoy el flujo de
 > onboarding owner → atleta en Zaltyko Web. NO es un artefacto de diseño previo
 > ni un position paper. El código ya está desplegado y en `in_review`; este

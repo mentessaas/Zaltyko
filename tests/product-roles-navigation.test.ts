@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { buildInvitationAcceptancePath } from "@/lib/auth/resolve-user-home";
 import {
   getAcademyNavigation,
   getGlobalNavigation,
@@ -16,18 +15,6 @@ import {
 } from "@/lib/product/roles";
 
 describe("product roles and navigation", () => {
-  it("maps invitation roles to the canonical acceptance paths", () => {
-    expect(buildInvitationAcceptancePath("coach", "abc")).toBe(
-      "/invite/accept?token=abc"
-    );
-    expect(buildInvitationAcceptancePath("athlete", "abc")).toBe(
-      "/invite/athlete?token=abc"
-    );
-    expect(buildInvitationAcceptancePath("parent", "abc")).toBe(
-      "/invite/parent?token=abc"
-    );
-  });
-
   it("restricts academy workspace for athlete and parent roles", () => {
     expect(canAccessAcademyWorkspace("owner", "owner")).toBe(true);
     expect(canAccessAcademyWorkspace("coach", "coach")).toBe(true);
