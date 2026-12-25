@@ -6,6 +6,8 @@ Fecha: 11 de noviembre de 2026. Plan de mejora `auditorias/2026-11-08/plan-mejor
 
 Objetivo: que la dirección de una academia dé acceso a su equipo sin depender del correo transaccional (G4, apagado), y que cada cuenta que entra quede vinculada a su ficha del equipo (`staff_profiles.member_id`). Ese vínculo es el que necesita la asignación de entrenadoras por clase (PR 276, su «Decide Elvis» n.º 1).
 
+**Cambio del 24-12-2026: una cuenta anterior a la invitación demuestra otra vez que el correo es suyo.** Cualquiera podía registrarse con el correo de otra persona y una contraseña propia; si ella, o el filtro de su correo, abría el enlace de confirmación, la cuenta quedaba confirmada **con la contraseña de él**, y al aceptar después la invitación él entraba en el club. Ahora, si la cuenta es de antes de este enlace y no es solo de Google, hay que elegir una contraseña nueva desde un correo que manda Supabase, y se cierran las demás sesiones. Sin SQL. Diseño y límites en `docs/architecture/adr/0037-an-invitation-asks-for-the-mailbox-again.md`.
+
 **Enlace con O1 (PR 276, ya en main).** La asignación de titulares y sustituciones solo ofrece como asignables las fichas activas con `member_id` cuyo acceso esté activo, tenga el rol Entrenador/a y la sede en su alcance (`eligibleCoaches` en `coach-assignment`). Al aceptar una invitación de Entrenador/a con sus sedes, la ficha queda vinculada y la persona pasa a ser asignable en esas sedes, sin ningún paso más. Esta PR no cambia la elegibilidad de O1.
 
 Hay una diferencia de criterio con O1. O1 deja que se borren fichas sin bloqueos (cascada en `session_staff` y en titulares). En cambio, la FK de una invitación a su ficha es NO ACTION: borrar una ficha con una invitación que la referencia se bloquea. Hoy ningún flujo borra fichas; si llega uno, decidirá entre cascada o `set null`, como queda en «Decide Elvis».
@@ -41,6 +43,7 @@ Esa fase no vinculaba la ficha, solo dejaba invitar al Owner con todas las sedes
    - el vínculo con la ficha;
    - el consumo del token;
    - el recibo y la auditoría.
+   **Si su cuenta es de antes de este enlace y no es solo de Google**, primero ve «Elige una contraseña nueva»: pulsa «Mándame el correo», lo abre en el mismo móvil u ordenador, escribe otra contraseña y vuelve a esta pantalla con «Ya la he cambiado». La invitación no se gasta mientras tanto. Si el correo no sale, se le dice y la invitación sigue valiendo; no hay otra manera de entrar. A quien crea la cuenta después de recibir el enlace, o entra solo con Google, no se le pide nada más. Quien acaba de usar «He olvidado la contraseña» tampoco tiene que repetirlo. «Reemitir enlace» cuenta como un enlace nuevo.
 4. **Después.** El entrenador o entrenadora entra en `/owner` y llega a «Hoy» y Pasar lista de sus sedes (PR 255). La dirección ve la ficha vinculada en la lista de miembros.
 
 ## Criterio del vínculo con la ficha
@@ -73,6 +76,7 @@ Todo se comprueba en el servidor:
 |---|---|
 | Adivinar un token | 32 bytes aleatorios (`randomBytes`, base64url de 43 caracteres). Se exige sesión. Abrir o aceptar enlaces está limitado a 10 intentos por minuto y cuenta y a 30 por minuto y origen de red |
 | Correo «confirmado» sin verificar | Además de `email_confirmed_at`, una identidad de Auth para ese correo: email/contraseña o Google con `email_verified=true`. Cualquier otro proveedor se rechaza. El autoconfirmado de email/contraseña no se ve desde la base: ver la casilla de activación |
+| Cuenta abierta antes por otra persona con el correo invitado | Contraseña nueva desde el buzón, comprobada en el servidor, y cierre de las demás sesiones (ADR-0037). Una cuenta a la que también se entra con el Google de otra persona, un teléfono u otro proveedor se rechaza con la respuesta genérica |
 | Robo de la base de datos | Solo se guarda `token_sha256`. Las exportaciones de la academia no incluyen correos, hashes ni nombres de invitados |
 | Fuga por URL, Referer o registros | El token va en el fragmento `#token=…`, que no llega al servidor ni al Referer. La página lo limpia antes de la telemetría (`team-invitation-fragment.ts`). Las respuestas llevan `no-store` y `no-referrer` |
 | Enlace reenviado a otra persona | Solo lo acepta la cuenta con el **correo confirmado** invitado. Otra cuenta recibe la respuesta genérica y la invitación sigue pendiente |
@@ -139,4 +143,6 @@ Fuente de las dos primeras casillas: comprobación del 12-11-2026 en el Supabase
   - identidades OAuth no verificadas rechazadas;
   - correo con mayúsculas y espacios;
   - índice único de la ficha;
-  - aviso de plan antes de aceptar.
+  - aviso de plan antes de aceptar;
+  - cuenta abierta antes por otra persona: sin prueba, con una prueba vieja o de otro correo, sin contraseña y con la sesión de él abierta, con Google además de la contraseña, solo con Google, abierta después del enlace, enlace reemitido y cuenta con el Google o el teléfono de otra persona.
+- `tests/mailbox-proof.test.ts`, `tests/auth-password-routes.test.ts` y `tests/auth-email-link.test.ts`: el sello del correo, a quién se le pide, las dos rutas de la contraseña y el botón que confirma en lugar del enlace.

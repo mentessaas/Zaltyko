@@ -37,6 +37,14 @@ source:
 - Nadie más ve el perfil. Enseñarlo a otros es otro interruptor y espera el texto legal.
 - Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224200000_coach_profile_candidate.sql`, **sin aplicar**. Detalle en `docs/producto/cuenta-de-entrenadora.md` y ADR-0036.
 
+## 2026-12-24 — Una invitación ya no entra en la cuenta que otro abrió con tu correo
+
+- Cualquiera podía registrarse con el correo de otra persona y su propia contraseña. Si ella (o el filtro de su correo) abría el enlace de confirmación, la cuenta quedaba confirmada con la contraseña de él. Al invitarla un club, él también entraba y veía datos de menores. Pasaba en el equipo y en las familias; reproducido con pruebas en los dos.
+- Ahora, si la cuenta es de antes del enlace y no es solo de Google, hay que elegir otra contraseña desde un correo de Supabase y se cierran las demás sesiones. Tampoco vale una cuenta a la que se entra con el Google o el teléfono de otra persona. Quien crea la cuenta después, o entra solo con Google, no nota nada.
+- `/auth/confirm` confirmaba con solo abrir el enlace; ahora hay un botón. **Eso no cambia nada en producción hasta poner los dos correos de `supabase/templates/candidates/`, que esperan el sí de Elvis.**
+- La revisión de seguridad encontró otra manera de entrar (dejar la cuenta sin contraseña y con la sesión abierta) y quedó cerrada con su prueba.
+- Sin SQL ni variables. Probado entero en local contra Supabase Auth y en el navegador. ADR-0037; es una de las condiciones de la ADR-0036.
+
 ## 2026-12-24 — Repaso de toda la web, página a página
 
 - Elvis: `/impeccable` en toda la web. Medidas 55 páginas en móvil y ordenador, y 33 también de noche: contraste, tamaños, desbordes, títulos y texto.

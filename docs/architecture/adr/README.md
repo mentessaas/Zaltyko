@@ -44,5 +44,6 @@ Stripe Live ni cambios de credenciales.
 | [0033](./0033-fee-of-a-gymnast-who-joins-a-group.md)              | Fee of a gymnast who joins a group (amends 0026). The month she joins: 0034 |
 | [0035](./0035-ai-layer-in-three-doors.md)                         | The AI layer: included assistant, own Claude by MCP, own key |
 | [0036](./0036-a-coach-with-an-account-of-her-own.md)               | A coach with an account of her own, without a club |
+| [0037](./0037-an-invitation-asks-for-the-mailbox-again.md)        | An invitation asks an older account for its mailbox and a new password |
 
 Contrato analítico inicial: [diccionario de métricas v0](../metric-dictionary-v0.md).

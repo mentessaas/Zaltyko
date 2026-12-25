@@ -1,11 +1,21 @@
 import Link from "next/link";
 
+import { MAILBOX_PROOF_WORDS, type RecoveryEmailState } from "@/components/invitations/useRecoveryEmail";
+
 import { ClubButton } from "../controls";
 import { joinNames } from "../gymnasts/facts";
 import { EntryShell } from "./EntryShellLazy";
 
 /** Where an invitation is. The page that owns its secret decides it; here it is only said. */
-export type InvitationPhase = "checking" | "missing" | "login" | "invalid" | "ready" | "uncertain" | "accepted";
+export type InvitationPhase =
+  | "checking"
+  | "missing"
+  | "login"
+  | "invalid"
+  | "proof"
+  | "ready"
+  | "uncertain"
+  | "accepted";
 
 interface InvitationProps {
   phase: InvitationPhase;
@@ -17,6 +27,8 @@ interface InvitationProps {
   blocked?: boolean;
   /** Signing in happens in another tab, because this one keeps the invitation. */
   otherTab?: boolean;
+  /** The email she needs first when her account is older than the invitation. */
+  recovery: { state: RecoveryEmailState; send: () => void };
   onRetry: () => void;
   onAccept: () => void;
 }
@@ -29,6 +41,7 @@ export function Invitation({
   busy,
   blocked = false,
   otherTab = false,
+  recovery,
   onRetry,
   onAccept,
 }: InvitationProps) {
@@ -51,6 +64,11 @@ export function Invitation({
       title: "No podemos abrir esta invitación",
       detail:
         "Mira si has entrado con el correo al que te invitaron y si ese correo está confirmado. Si es así, el enlace ha caducado: pide otro en tu club.",
+    },
+    proof: {
+      title: MAILBOX_PROOF_WORDS.title,
+      // Once it is sent, only what she has to do now.
+      detail: recovery.state === "asked" ? null : MAILBOX_PROOF_WORDS.detail,
     },
     ready: offer,
     uncertain: offer,
@@ -83,6 +101,30 @@ export function Invitation({
           <p>
             <ClubButton onClick={onRetry}>Probar otra vez</ClubButton>
           </p>
+        ) : null}
+        {phase === "proof" ? (
+          <>
+            {recovery.state === "asked" ? <p role="status">{MAILBOX_PROOF_WORDS.asked}</p> : null}
+            {recovery.state === "wait" || recovery.state === "failed" ? (
+              <p role="alert">{MAILBOX_PROOF_WORDS[recovery.state]}</p>
+            ) : null}
+            <p className="flex flex-wrap gap-2">
+              {recovery.state === "asked" ? (
+                <ClubButton onClick={onRetry}>{MAILBOX_PROOF_WORDS.done}</ClubButton>
+              ) : null}
+              <ClubButton
+                tone={recovery.state === "asked" ? "ghost" : "go"}
+                disabled={recovery.state === "sending"}
+                onClick={recovery.send}
+              >
+                {recovery.state === "sending"
+                  ? MAILBOX_PROOF_WORDS.sending
+                  : recovery.state === "asked"
+                    ? MAILBOX_PROOF_WORDS.again
+                    : MAILBOX_PROOF_WORDS.send}
+              </ClubButton>
+            </p>
+          </>
         ) : null}
         {phase === "uncertain" ? (
           <p role="alert">No sabemos si se ha aceptado. Vuelve a pulsar el botón: hacerlo dos veces no repite nada.</p>

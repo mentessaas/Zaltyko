@@ -51,7 +51,7 @@ describe("the door", () => {
 describe("an invitation", () => {
   const team = teamOffer({ organization: { name: "Club Marea" }, role: "coach", locations: [{ name: "Norte" }, { name: "Sur" }] });
   const show = async (phase: InvitationPhase, extra: object = {}) => {
-    const calls = { onRetry: vi.fn(), onAccept: vi.fn() };
+    const calls = { onRetry: vi.fn(), onAccept: vi.fn(), recovery: { state: "idle" as const, send: vi.fn() } };
     render(<Invitation phase={phase} offer={team} accepted={{ title: "Ya estás en el equipo", detail: "Aparecerán en Hoy.", href: "/owner", action: "Entrar en el club" }} busy={false} {...calls} {...extra} />);
     return { title: (await screen.findByRole("heading", { level: 1 })).textContent, ...calls };
   };
@@ -63,6 +63,23 @@ describe("an invitation", () => {
     screen.getByRole("button", { name: "Aceptar" }).click();
     expect(onAccept).toHaveBeenCalledOnce();
     expect(familyOffer({ academyName: "Club Marea", grantViewAthletes: false }).detail).toContain("decidirá después");
+  });
+
+  it("sends her to her mailbox before accepting when her account is older, and says so if the email cannot go out", async () => {
+    const { title, recovery } = await show("proof");
+    expect(title).toBe("Elige una contraseña nueva");
+    expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
+    screen.getByRole("button", { name: "Mándame el correo" }).click();
+    expect(recovery.send).toHaveBeenCalledOnce();
+    cleanup();
+    const { onRetry } = await show("proof", { recovery: { state: "asked", send: vi.fn() } });
+    expect(screen.getByRole("status").textContent).toContain("vuelve a esta pantalla");
+    screen.getByRole("button", { name: "Ya la he cambiado" }).click();
+    expect(onRetry).toHaveBeenCalledOnce();
+    cleanup();
+    await show("proof", { recovery: { state: "failed", send: vi.fn() } });
+    expect(screen.getByRole("alert").textContent).toContain("tu invitación sigue valiendo");
+    cleanup();
   });
 
   it("never offers to accept before reading it, when it cannot be opened or once it is done", async () => {

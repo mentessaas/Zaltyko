@@ -8,7 +8,12 @@ import { logger } from "@/lib/logger";
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
-import { TEAM_VERIFIED_EMAIL_OAUTH_PROVIDERS } from "@/modules/staff/domain/team-access-contract";
+import {
+  mailboxProofRequired,
+  needsMailboxProof,
+  readInvitedAccount,
+  type InvitedAccount,
+} from "@/modules/staff/application/invited-account";
 import { sha256Hex } from "@/modules/family-access/domain/family-access-hash";
 import {
   FAMILY_BULK_INVITATION_LIMIT,
@@ -103,6 +108,7 @@ type InvitationRow = {
   status: "pending" | "accepted" | "revoked";
   grant_view_athletes: boolean;
   expires_at: string | Date;
+  updated_at: string | Date;
   revision: number;
   last_sent_at: string | Date | null;
   accepted_at: string | Date | null;
@@ -283,7 +289,7 @@ async function readGuardian(tx: Tx, organizationId: string, guardianId: string, 
 
 async function readInvitation(tx: Tx, organizationId: string, invitationId: string, lock: boolean): Promise<InvitationRow> {
   const found = await rows<InvitationRow>(tx, sql`select id::text, guardian_id::text, normalized_email, status, grant_view_athletes,
-      expires_at, revision, last_sent_at, accepted_at, accepted_by_user_id::text, organization_id::text,
+      expires_at, updated_at, revision, last_sent_at, accepted_at, accepted_by_user_id::text, organization_id::text,
       (expires_at <= clock_timestamp()) as expired
     from zaltyko.guardian_access_invitations
     where organization_id=${organizationId}::uuid and id=${invitationId}::uuid ${lock ? sql`for update` : sql``}`);
@@ -547,26 +553,11 @@ export async function runFamilyAccessCommand(input: {
 // Lado de la familia: revisar y aceptar
 // ---------------------------------------------------------------------------
 
-/**
- * Correo verificado de la cuenta de Auth, nunca el de un cuerpo o de los
- * metadatos de sesión. Mismo criterio que el acceso de equipo: identidad de
- * correo con confirmación obligatoria, o un proveedor OAuth de la lista que
- * declara email_verified=true.
- */
-async function confirmedEmail(tx: Tx, userId: string): Promise<string> {
-  const found = await rows<{ email: string }>(tx, sql`select lower(btrim(email)) as email from auth.users
-    where id=${userId}::uuid and email_confirmed_at is not null and email is not null and btrim(email)<>'' for share`);
-  const email = found[0]?.email;
-  if (!email) throw invalidInvitation();
-  const providers = sql.join(TEAM_VERIFIED_EMAIL_OAUTH_PROVIDERS.map((provider) => sql`${provider}`), sql`,`);
-  const verified = await rows<{ ok: boolean }>(tx, sql`select exists (
-      select 1 from auth.identities i
-      where i.user_id=${userId}::uuid and lower(btrim(i.identity_data->>'email'))=${email}
-        and (i.provider='email'
-          or (i.provider in (${providers}) and lower(coalesce(i.identity_data->>'email_verified','false'))='true'))
-    ) as ok`);
-  if (verified[0]?.ok !== true) throw invalidInvitation();
-  return email;
+/** La misma comprobación de la cuenta que en el equipo. */
+async function invitedAccount(tx: Tx, userId: string): Promise<InvitedAccount> {
+  const account = await readInvitedAccount(tx, userId);
+  if (!account) throw invalidInvitation();
+  return account;
 }
 
 async function invitationByToken(tx: Tx, token: string, lock: boolean): Promise<InvitationRow> {
@@ -597,15 +588,20 @@ async function assertGuardianStillMatches(tx: Tx, row: InvitationRow, lock: bool
   return guardian;
 }
 
-export type FamilyInvitationInspection = { academyName: string; grantViewAthletes: boolean };
+export type FamilyInvitationInspection = {
+  academyName: string;
+  grantViewAthletes: boolean;
+  /** Su cuenta es anterior a este enlace y no es solo de Google: antes elige otra contraseña desde su correo. */
+  mailboxProofRequired: boolean;
+};
 
 /** Solo lectura: ni consume el token ni escribe nada. */
 export async function inspectFamilyInvitation(input: { userId: string; token: string }): Promise<FamilyInvitationInspection> {
   familyTokenSchema.parse(input.token);
   return familyAccessTransaction(async (tx) => {
-    const email = await confirmedEmail(tx, input.userId);
+    const account = await invitedAccount(tx, input.userId);
     const row = await invitationByToken(tx, input.token, false);
-    if (row.status !== "pending" || row.expired || row.normalized_email !== email) throw invalidInvitation();
+    if (row.status !== "pending" || row.expired || row.normalized_email !== account.email) throw invalidInvitation();
     let organization: { name: string };
     try {
       organization = await assertOrganizationOperational(tx, row.organization_id);
@@ -614,7 +610,11 @@ export async function inspectFamilyInvitation(input: { userId: string; token: st
     }
     const guardian = await assertGuardianStillMatches(tx, row, false);
     if (guardian.auth_user_id !== null) throw invalidInvitation();
-    return { academyName: organization.name, grantViewAthletes: row.grant_view_athletes };
+    return {
+      academyName: organization.name,
+      grantViewAthletes: row.grant_view_athletes,
+      mailboxProofRequired: needsMailboxProof(account, row.updated_at),
+    };
   });
 }
 
@@ -628,8 +628,8 @@ export async function acceptFamilyInvitation(input: { userId: string; token: str
     const target = await invitationByToken(tx, input.token, false);
     await lockCommand(tx, target.organization_id, `${input.userId}:family-invitation:${target.id}`);
     const row = await invitationByToken(tx, input.token, true);
-    const email = await confirmedEmail(tx, input.userId);
-    if (row.normalized_email !== email) throw invalidInvitation();
+    const account = await invitedAccount(tx, input.userId);
+    if (row.normalized_email !== account.email) throw invalidInvitation();
     let organization: { name: string };
     try {
       organization = await assertOrganizationOperational(tx, row.organization_id);
@@ -649,6 +649,7 @@ export async function acceptFamilyInvitation(input: { userId: string; token: str
     const other = await rows<{ id: string }>(tx, sql`select id::text from zaltyko.guardians
       where organization_id=${row.organization_id}::uuid and auth_user_id=${input.userId}::uuid`);
     if (other.length) throw conflict("Tu cuenta ya está vinculada a otra persona de esta academia. Consulta a la academia.");
+    if (needsMailboxProof(account, row.updated_at)) throw mailboxProofRequired();
 
     await tx.execute(sql`update zaltyko.guardians set auth_user_id=${input.userId}::uuid, updated_at=clock_timestamp()
       where organization_id=${row.organization_id}::uuid and id=${row.guardian_id}::uuid and auth_user_id is null`);

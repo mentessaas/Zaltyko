@@ -165,7 +165,7 @@ describe.skipIf(!disposablePgEnabled)("The bell on disposable PostgreSQL", () =>
 
   it("whoever invited hears that the invitation was accepted", async () => {
     const [userId, email] = [randomUUID(), `ci-bell-${randomUUID()}@example.invalid`];
-    await db.execute(sql`insert into auth.users (id, email, email_confirmed_at) values (${userId}::uuid, ${email}, now())`);
+    await db.execute(sql`insert into auth.users (id, email, email_confirmed_at, created_at) values (${userId}::uuid, ${email}, now(), now() + interval '1 hour')`);
     await db.execute(sql`insert into auth.identities (provider_id, user_id, identity_data, provider)
       values (${`email-${userId}`}, ${userId}::uuid, ${JSON.stringify({ sub: userId, email })}::jsonb, 'email')`);
     const { token } = await createCanonicalTeamInvitation({

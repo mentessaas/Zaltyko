@@ -1,3 +1,4 @@
+import { MAILBOX_PROOF_KEY } from "@/lib/auth/mailbox-proof";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function uploadEventStorageObject({
@@ -107,4 +108,15 @@ export async function generatePasswordRecoveryLink(email: string): Promise<strin
   });
 
   return data?.properties?.action_link ?? null;
+}
+
+/**
+ * Writes down that the owner of this mailbox has just chosen the password of the
+ * account (ADR-0037). Supabase keeps the other keys of `app_metadata`.
+ */
+export async function recordMailboxProof(userId: string, email: string): Promise<void> {
+  const { error } = await getSupabaseAdminClient().auth.admin.updateUserById(userId, {
+    app_metadata: { [MAILBOX_PROOF_KEY]: { email: email.trim().toLowerCase(), at: new Date().toISOString() } },
+  });
+  if (error) throw new Error(error.message);
 }
