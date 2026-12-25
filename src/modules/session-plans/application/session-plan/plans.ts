@@ -85,7 +85,7 @@ function invalidObjective(): OperationalError {
   // sesión: no revela cuál.
   return new OperationalError(
     "INVALID_RELATION",
-    "Algún objetivo no está en curso o no es de una gimnasta de esta sesión.",
+    "Algún objetivo no está en curso o no es de una gimnasta de esta clase.",
     422
   );
 }
@@ -99,7 +99,7 @@ function idempotencyConflict(): OperationalError {
 }
 
 function alreadyHasPlan(): OperationalError {
-  return new OperationalError("VERSION_CONFLICT", "Esta sesión ya tiene guion. Recarga para verlo y editarlo.", 409);
+  return new OperationalError("VERSION_CONFLICT", "Esta clase ya tiene plan. Recarga para verlo.", 409);
 }
 
 /**
@@ -407,7 +407,7 @@ async function contentFor(
       )
     )
     .limit(1);
-  if (!template) throw notFound("Esta clase no tiene modelo");
+  if (!template) throw notFound("Esta clase no tiene un plan de siempre");
   // Copia: cambiar el modelo después no toca este guion.
   const checked = new Map<string, boolean>();
   const blocks: PlanBlock[] = [];
@@ -692,7 +692,7 @@ export async function saveSessionPlan(
           .limit(1);
         if (reused) throw idempotencyConflict();
       } else {
-        if (!existing) throw notFound("Esta sesión todavía no tiene guion");
+        if (!existing) throw notFound("Esta clase todavía no tiene plan");
         // Reintento de una edición ya guardada: misma petición y mismo contenido.
         if (
           existing.lastRequestId === command.clientRequestId &&
@@ -736,7 +736,7 @@ export async function saveSessionPlan(
             updatedByMemberId: memberId,
           })
           .returning({ id: sessionPlans.id, revision: sessionPlans.revision });
-        if (!created) throw new OperationalError("FEATURE_NOT_AVAILABLE", "No se pudo guardar el guion", 503);
+        if (!created) throw new OperationalError("FEATURE_NOT_AVAILABLE", "No se ha podido guardar el plan", 503);
         await writeBlocks(tx, {
           organizationId,
           planId: created.id,
@@ -762,7 +762,7 @@ export async function saveSessionPlan(
       const previousBlocks = await loadBlocks(tx, organizationId, existing.id);
       const previousIds = new Set(previousBlocks.map((block) => block.id));
       if (content.blocks.some((block) => block.id && !previousIds.has(block.id))) {
-        throw new OperationalError("INVALID_RELATION", "Algún bloque no es de este guion.", 422);
+        throw new OperationalError("INVALID_RELATION", "Alguna parte ya no es de este plan. Recarga para verlo.", 422);
       }
       if (libraryOn) {
         const links = await loadBlockLinks(tx, access, { organizationId, planId: existing.id });
@@ -850,8 +850,8 @@ export async function markSessionPlanBlock(
       throw new OperationalError(
         "INVALID_STATE_TRANSITION",
         session.status === "cancelled"
-          ? "La sesión está cancelada: su guion es de solo lectura."
-          : "Podrás marcar los bloques cuando empiece la sesión.",
+          ? "La clase está cancelada: su plan ya no se cambia."
+          : "Podrás marcarlo cuando empiece la clase.",
         409
       );
     }

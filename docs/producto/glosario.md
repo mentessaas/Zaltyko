@@ -155,7 +155,15 @@ T='cuotas?' REV=origin/main; git grep -h -i -P "$T" "$REV" -- src/app/owner src/
 - **Prohibido:** profesor/a, monitor/a o coach por titular; «suplente» o «cubrir» como nombre del cambio; «turno» por sesión.
 - **Dónde aparece:** `OwnerClassCoaches` (Clases), `OwnerSessionCoaches` (Pasar lista), `OwnerTodaySessionsPanel` y `docs/producto/entrenadoras-por-clase.md` (O1).
 
-### Guion de la sesión y modelo de la clase
+### Plan de la clase y plan de siempre
+- **Elegido (desde el rediseño, 25-12-2026):**
+  - «plan de la clase»: lo que se hace en una clase concreta, por partes. Se «escribe de cero», se empieza con «el de siempre en esta clase» o con «uno de tus planes», y se «cambia».
+  - «plan de siempre»: el de partida de una clase, que guarda la dirección.
+  - «parte» es cada trozo de la clase; «Hecho», su marca.
+  - Los mismos nombres que en el espacio propio de la entrenadora («Tus planes»). El de pago es siempre «el plan del club» o «el plan de Zaltyko».
+- **Dónde aparece:** `ClassPlan` (`/owner/attendance/plan`) y `docs/producto/planificacion-sesiones.md`.
+
+### Guion de la sesión y modelo de la clase (pantalla anterior al rediseño)
 - **Elegido:**
   - «guion de la sesión»: lo que se va a trabajar en una sesión concreta (foco del día, bloques y nota). Su acción es «Crear guion» o «Editar guion».
   - «modelo de la clase»: el guion de partida de una clase, que se copia al crear el guion de una sesión («Crear desde el modelo de la clase», «Guardar como modelo de la clase»).

@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-25 — El plan de la clase, con la pantalla nueva; y los planes de la entrenadora en su club, parte C (apagado)
+
+- **Plan de la clase:** pantalla propia con los colores del grupo, en `/owner/attendance/plan`. Antes estaba dentro de la asistencia antigua. Se escribe por partes, se lee en grande y durante la clase se marca lo hecho con un toque.
+- Se abre también desde Horario, para preparar clases de otros días.
+- **Uno de tus planes:** quien tiene cuenta propia de entrenadora empieza la clase con uno de los suyos. Es una copia y sus notas no viajan. Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED`, apagado en producción.
+- Los textos dejan de decir «guion» y «modelo»: «plan de la clase» y «plan de siempre» (glosario).
+- **Sin SQL ni variables.** Detalle en `docs/producto/planificacion-sesiones.md` y ADR-0036.
+
 ## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
 
 - «Tu perfil»: trabajos, titulaciones, cursos y competiciones, con el año o el mes. De ahí sale su currículum, una hoja para imprimir o guardar en PDF.

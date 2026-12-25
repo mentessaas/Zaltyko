@@ -1,6 +1,6 @@
 # La cuenta propia de la entrenadora
 
-- **Estado:** partes A y B construidas y apagadas (`ZALTYKO_COACH_ACCOUNT_ENABLED`). La A necesita la candidata
+- **Estado:** partes A, B y C construidas y apagadas (`ZALTYKO_COACH_ACCOUNT_ENABLED`). La A necesita la candidata
   `20261224170000_coach_accounts_candidate.sql`; la B, además, `20261224200000_coach_profile_candidate.sql`. **Ninguna
   aplicada en producción**; las dos, solo en staging. Sin la segunda, no hay perfil y todo lo demás funciona. Decisión: ADR-0036.
 - **Para quién:** una entrenadora sin club en Zaltyko, o que está en uno y quiere guardar lo suyo aparte.
@@ -17,6 +17,8 @@
 6. **Contar lo que ha hecho** en «Tu perfil»: trabajos, titulaciones, cursos, competiciones y eventos, con el año o el mes.
 7. **Pedir a su club que confirme** que entrena o entrenó allí.
 8. **Sacar su currículum**: una hoja para imprimir o guardar en PDF desde el navegador. No se guarda ningún archivo.
+9. **Empezar la clase de un club con uno de sus planes.** En «Plan de la clase» ve los suyos, elige uno, lo repasa y lo guarda.
+   Es una copia: el club se queda con la suya y ella con la suya. Sus «notas para ti» no se copian. Del club a su espacio no vuelve nada.
 
 ## Quién confirma un trabajo
 
@@ -43,11 +45,10 @@ legal de la cuenta personal; captcha del registro en Supabase. Detalle en el ADR
 
 ## Lo que falta de la fase 2
 
-Enseñar el perfil a otros (interruptor aparte, espera el texto legal); llevar un plan propio a la clase de un club (parte C);
-elementos de rítmica, en tandas que revisa Elvis (parte D).
+Enseñar el perfil a otros (interruptor aparte, espera el texto legal); elementos de rítmica, en tandas que revisa Elvis (parte D).
 
 ## Pruebas
 
-`tests/coach-account.test.tsx`, `tests/coach-account-pg.test.ts`, `tests/coach-profile.test.tsx`, `tests/coach-profile-pg.test.ts` (las `-pg`, con una
+`tests/coach-account.test.tsx`, `tests/coach-account-pg.test.ts`, `tests/coach-profile.test.tsx`, `tests/class-plan.test.tsx`, `tests/class-plan-page.test.tsx`, `tests/coach-profile-pg.test.ts` (las `-pg`, con una
 base de datos de usar y tirar) y
 `tests/owner-continuity-routing.test.ts` (quién entra adónde).
