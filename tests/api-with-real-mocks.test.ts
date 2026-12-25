@@ -170,24 +170,6 @@ describe("API: Tests con Mocks Reales", () => {
     });
   });
 
-  describe("POST /api/admin/users", () => {
-    it("debe crear invitación y enviar email", async () => {
-      mockDb.insert.mockReturnValue({
-        values: vi.fn(() => ({
-          onConflictDoUpdate: vi.fn(() => Promise.resolve([])),
-        })),
-      });
-
-      // Este test verificaría la creación de invitación
-      expect(true).toBe(true);
-    });
-
-    it("debe rechazar si el email es inválido", async () => {
-      // Este test verificaría la validación de email
-      expect(true).toBe(true);
-    });
-  });
-
   describe("Rate Limiting", () => {
     it("debe rechazar requests que exceden el límite", async () => {
       // Este test verificaría el rate limiting

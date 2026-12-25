@@ -22,6 +22,9 @@ export const ESSENTIAL_PUBLIC_ROUTES = [
  * src/modules/payments-connect (/api/v1/owner/payments/connect and
  * /api/stripe/connect/accounts-webhook). It does not reopen anything below:
  * these prefixes stay retired exactly as before.
+ *
+ * The last four are the invitations of the old panel (25-12-2026). A club invites
+ * from /owner/staff and /owner/familias; see docs/producto/invitaciones-equipo.md.
  */
 export const RETIRED_LAUNCH_API_PREFIXES = [
   "/api/marketplace",
@@ -32,6 +35,10 @@ export const RETIRED_LAUNCH_API_PREFIXES = [
   "/api/academy/subdomain",
   "/api/advertising",
   "/api/docs",
+  "/api/invitations",
+  "/api/athletes/invite",
+  "/api/link-requests",
+  "/api/admin/users",
 ] as const;
 
 function atSegment(pathname: string, prefix: string): boolean {

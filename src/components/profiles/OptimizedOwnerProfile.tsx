@@ -397,7 +397,7 @@ export function OptimizedOwnerProfile({
           </CardContent>
           <CardFooter className="pt-3">
             <Button variant="ghost" size="sm" className="w-full" asChild>
-              <Link href="/dashboard/users">Invitar</Link>
+              <Link href="/owner/staff">Invitar</Link>
             </Button>
           </CardFooter>
         </Card>

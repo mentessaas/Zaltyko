@@ -29,4 +29,5 @@ from `club.css`. It is a loan. A screen that is redrawn stops using it, and the 
 
 ## Not redrawn
 
-The wording of the old invitations (`/invite/*`, the previous model) and the inside of each super admin screen.
+The inside of each super admin screen. The invitations of the previous model (`/invite/*`, `/auth/invite`) were retired on 2026-12-25: all of
+their links open one page that says to ask the club for another.

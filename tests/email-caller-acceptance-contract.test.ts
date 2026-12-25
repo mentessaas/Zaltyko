@@ -8,7 +8,6 @@ const SRC = join(process.cwd(), "src");
 // to the user, never persist a "sent" marker and never emit a success event.
 const ACCESSORY_CALLERS: Record<string, string> = {
   "src/app/api/contact/route.ts": "persists the request first; success means stored, not emailed",
-  "src/app/api/link-requests/route.ts": "link request is created; the email is a courtesy notice",
   "src/app/api/super-admin/users/[profileId]/route.ts": "plan-change notice after the change is applied",
   "src/app/api/profile/adjust-plan-limits/route.ts": "notice after limits are applied",
   "src/lib/alerts/attendance/createAttendanceNotifications.ts": "best-effort alert",
@@ -60,32 +59,7 @@ describe("email sender result is never presented as delivery when not accepted",
     }
   });
 
-  it("athlete magic-link invitations never record sentAt or success for an unsent email", () => {
-    const source = read("src/lib/athletes/magic-link-invite-service.ts");
-    expect(source).toContain("sentAt: null,");
-    const initialSend = source.indexOf("dedupeKey: `athlete-invite:${inserted.id}:0`");
-    const notAccepted = source.indexOf('throw new Error("EMAIL_NOT_ACCEPTED")', initialSend);
-    expect(initialSend).toBeGreaterThan(0);
-    expect(notAccepted).toBeGreaterThan(initialSend);
-    const beforeGuard = source.slice(initialSend, notAccepted);
-    expect(beforeGuard).not.toContain("sentAt: now");
-    expect(beforeGuard).not.toContain("trackEvent(");
-    expect(source.indexOf('trackEvent("first_athlete_invited"', notAccepted)).toBeGreaterThan(notAccepted);
-    expect(source.indexOf(".set({ sentAt: now, updatedAt: now })", notAccepted)).toBeGreaterThan(notAccepted);
-    expect(source).toContain('reason: notSent ? "EMAIL_NOT_SENT" : "INTERNAL_ERROR"');
-  });
-
-  it("staff and admin invitations expose whether the email was accepted", () => {
-    expect(read("src/app/api/invitations/route.ts")).toContain("emailSent = await sendEmailWithLogging(");
-    expect(read("src/app/api/invitations/route.ts")).not.toContain("emailSent = true;");
-
-    const adminUsers = read("src/app/api/admin/users/route.ts");
-    expect(adminUsers).toContain("emailSent = await sendEmailWithLogging(");
-    expect(adminUsers).toContain("apiSuccess({ ok: true, emailSent })");
-    const inviteForm = read("src/components/admin/InviteUserForm.tsx");
-    expect(inviteForm).toContain("payload?.data?.emailSent !== false");
-    expect(inviteForm).toContain("Invitación guardada sin correo");
-
+  it("athlete access activation exposes whether the email was accepted", () => {
     const activation = read("src/app/api/super-admin/athletes/activate-access/route.ts");
     expect(activation).toContain("emailSent = await sendEmailWithLogging(");
     expect(activation).toContain("emailSent: result.emailSent ?? null");

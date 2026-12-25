@@ -23,7 +23,6 @@ const PUBLIC_API_ALLOWLIST: Record<string, string> = {
   "POST /api/habitual-use/preferences": "Habitual-use notice preferences behind a signed link token.",
   "GET /api/unsubscribe": "One-click unsubscribe behind a signed link token.",
   "POST /api/unsubscribe": "One-click unsubscribe behind a signed link token.",
-  "GET /api/athletes/invite/state/[stateToken]": "Opaque invitation token is the authorization.",
   "GET /api/public/academies/filter-options": "Read-only filter values, no personal data.",
   "GET /api/public/events/filter-options": "Read-only filter values, no personal data.",
 };
