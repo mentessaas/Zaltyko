@@ -1,7 +1,7 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { invitations, profiles } from "@/db/schema";
+import { profiles } from "@/db/schema";
 import type { MembershipRole, ProfileRole } from "@/lib/product/roles";
 import {
   findLegacyAcademyMemberships,
@@ -18,6 +18,7 @@ export type UserHomeDestination =
   | "super_admin"
   | "global_dashboard"
   | "academy_workspace"
+  /** Nobody gets it since 25-12-2026: the invitations of the old panel are retired. */
   | "invite_acceptance"
   | "owner_setup"
   | "blocked";
@@ -31,26 +32,10 @@ export interface ResolveUserHomeResult {
   activeAcademyId: string | null;
 }
 
-export function buildInvitationAcceptancePath(
-  role: string,
-  token: string
-): string {
-  if (role === "parent") {
-    return `/invite/parent?token=${token}`;
-  }
-
-  if (role === "athlete") {
-    return `/invite/athlete?token=${token}`;
-  }
-
-  return `/invite/accept?token=${token}`;
-}
-
 export async function resolveUserHome(args: {
   userId: string;
   email?: string | null;
 }): Promise<ResolveUserHomeResult> {
-  const normalizedEmail = args.email?.trim().toLowerCase() ?? null;
   const legacySchemaState = await inspectLegacyAcademySchema((query) =>
     db.execute(query)
   );
@@ -81,38 +66,6 @@ export async function resolveUserHome(args: {
     .limit(1);
 
   if (!profile) {
-    if (normalizedEmail) {
-      const [pendingInvitation] = await db
-        .select({
-          token: invitations.token,
-          role: invitations.role,
-        })
-        .from(invitations)
-        .where(
-          and(
-            eq(invitations.email, normalizedEmail),
-            eq(invitations.status, "pending"),
-            gt(invitations.expiresAt, new Date())
-          )
-        )
-        .orderBy(asc(invitations.createdAt))
-        .limit(1);
-
-      if (pendingInvitation) {
-        return {
-          destination: "invite_acceptance",
-          redirectUrl: buildInvitationAcceptancePath(
-            pendingInvitation.role,
-            pendingInvitation.token
-          ),
-          reason: "pending-invitation",
-          profileRole: null,
-          membershipRole: null,
-          activeAcademyId: null,
-        };
-      }
-    }
-
     return {
       destination: "owner_setup",
       redirectUrl: "/owner/setup",

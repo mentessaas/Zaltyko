@@ -25,7 +25,6 @@ import { OptimizedOwnerProfile } from "@/components/profiles/OptimizedOwnerProfi
 import { CoachProfile } from "@/components/profiles/CoachProfile";
 import { AthleteProfile } from "@/components/profiles/AthleteProfile";
 import { ParentProfile } from "@/components/profiles/ParentProfile";
-import { LinkRequestsPanel } from "@/components/profiles/LinkRequestsPanel";
 import { resolveAcademySpecialization } from "@/lib/specialization/registry";
 import { logger } from "@/lib/logger";
 import { getActiveSubscription } from "@/lib/limits";
@@ -173,9 +172,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
     return (
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mb-6">
-          <LinkRequestsPanel />
-        </div>
         <OptimizedOwnerProfile
           user={user}
           profile={targetProfile}
@@ -202,7 +198,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     if (coachMemberships.length === 0) {
       return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <LinkRequestsPanel />
           <div className="rounded-lg border border-amber-400/60 bg-amber-400/10 p-6">
             <p className="text-sm text-amber-900 dark:text-amber-200">
               No se encontró un perfil de entrenador asociado a tu cuenta. Contacta con el administrador.
@@ -269,7 +264,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
     return (
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <LinkRequestsPanel />
         <CoachProfile
           user={user}
           profile={targetProfile}
@@ -298,7 +292,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     if (!athleteRecord) {
       return (
         <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-          <LinkRequestsPanel />
           <div className="rounded-lg border border-amber-400/60 bg-amber-400/10 p-6">
             <p className="text-sm text-amber-900 dark:text-amber-200">
               No se encontró un perfil de atleta asociado a tu cuenta. Contacta con el administrador.
@@ -380,7 +373,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
     return (
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <LinkRequestsPanel />
         <AthleteProfile
           user={user}
           profile={targetProfile}
@@ -461,7 +453,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
     return (
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <LinkRequestsPanel />
         <ParentProfile
           user={user}
           profile={targetProfile}
@@ -489,7 +480,6 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
   if (role === "provider") {
     return (
       <div className="space-y-6 p-4 sm:p-6 lg:p-8">
-        <LinkRequestsPanel />
         <section className="rounded-xl border bg-card p-6 shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Perfil proveedor

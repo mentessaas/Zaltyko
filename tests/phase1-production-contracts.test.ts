@@ -73,7 +73,6 @@ describe("Phase 1 production contracts", () => {
       "classes:schedule"
     );
     expect(getRequiredRoutePermission("/api/billing/checkout", "POST")).toBe("billing:update");
-    expect(getRequiredRoutePermission("/api/invitations", "POST")).toBe("settings:users");
     expect(getRequiredRoutePermission("/api/academy-memberships/member-1", "DELETE")).toBe(
       "settings:users"
     );

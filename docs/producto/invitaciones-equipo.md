@@ -100,6 +100,16 @@ Esta PR amplía el candidato (entonces sin aplicar en ningún entorno) con `staf
 
 Fuente de las dos primeras casillas: comprobación del 12-11-2026 en el Supabase de producción (panel de Auth y consulta de solo lectura), no en staging, donde la confirmación de email está desactivada a propósito (`docs/deployment/staging.md`).
 
+## Las invitaciones del panel antiguo, retiradas (25-12-2026)
+
+El modelo anterior (`public.*`) tenía sus propias invitaciones. Solo se podían crear en `/dashboard/users`, una página que quedaba del panel antiguo, y no daban entrada a `/owner` ni a `/familia`, que miran otro modelo. Se retiraron. Hoy solo hay dos maneras de entrar en un club: esta y la de familias (`familias-acceso-y-avisos.md`).
+
+- **Direcciones:** `/api/invitations`, `/api/athletes/invite`, `/api/link-requests` y `/api/admin/users` responden 410 (`RETIRED_LAUNCH_API_PREFIXES`) y su código está borrado.
+- **Enlaces viejos:** `/invite/*` y `/auth/invite` dicen «Esta invitación ya no vale» y que se pida otra al club. No leen nada del enlace, así que dicen lo mismo a todos.
+- **Al iniciar sesión** ya no se busca si hay una invitación antigua pendiente: llevaba a una de esas páginas.
+- **`/dashboard/users`** conserva la lista de cuentas y «Quitar»; para invitar enlaza a Equipo y Familias. En `/dashboard/profile` desaparecen las «Solicitudes de vínculo».
+- **Las tablas se quedan** (`invitations`, `athlete_invitations`, `academy_link_requests`), sin nada en la aplicación que las lea ni las escriba. Lo que hubiera pendiente ya no da acceso. Borrarlas es otra decisión y necesita SQL.
+
 ## Datos personales
 
 - **Borrado de fichas.** Ningún flujo borra fichas del equipo: se archivan con `is_active=false` y data-rights solo las exporta. Por eso la FK de la invitación a la ficha es NO ACTION. Un `set null` compuesto anularía también `organization_id`. Si algún día se borran fichas, habrá que decidirlo entonces.

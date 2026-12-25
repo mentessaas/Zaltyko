@@ -146,6 +146,11 @@ describe("middleware", () => {
     ["GET", "/api/docs"],
     ["GET", "/api/products/x.png"],
     ["GET", "/api/marketplace/listings/x.svg"],
+    ["POST", "/api/invitations"], ["POST", "/api/invitations/complete"], ["DELETE", "/api/invitations/invitation-id"],
+    ["POST", "/api/athletes/invite"], ["POST", "/api/athletes/invite/complete-profile"],
+    ["GET", "/api/athletes/invite/state/token"],
+    ["GET", "/api/link-requests"], ["PATCH", "/api/link-requests/request-id"], ["PATCH", "/api/link%2Drequests/request-id"],
+    ["POST", "/api/admin/users"],
   ])("answers 410 for retired API %s %s even with every experimental flag on", async (method, path) => {
     vi.stubEnv("ENABLE_ACADEMY_MARKETPLACE", "true");
     vi.stubEnv("ENABLE_B2B_STORE", "true");

@@ -73,7 +73,7 @@ Inventario congelado desde el filesystem del snapshot. Se enumeran los 167 archi
 </details>
 
 <details>
-<summary>Auth, onboarding e invitaciones (12)</summary>
+<summary>Auth, onboarding e invitaciones (10)</summary>
 
 - `src/app/(site)/onboarding/athlete/page.tsx`
 - `src/app/(site)/onboarding/coach/page.tsx`
@@ -83,9 +83,7 @@ Inventario congelado desde el filesystem del snapshot. Se enumeran los 167 archi
 - `src/app/auth/login/page.tsx`
 - `src/app/auth/register/page.tsx`
 - `src/app/auth/signup/page.tsx`
-- `src/app/invite/accept/page.tsx`
-- `src/app/invite/athlete/page.tsx`
-- `src/app/invite/parent/page.tsx`
+- `src/app/invite/[[...path]]/page.tsx`
 - `src/app/onboarding/owner/page.tsx`
 
 </details>
@@ -273,9 +271,8 @@ Inventario congelado desde el filesystem del snapshot. Se enumeran los 167 archi
 </details>
 
 <details>
-<summary>/api/admin (2)</summary>
+<summary>/api/admin (1)</summary>
 
-- `src/app/api/admin/users/route.ts`
 - `src/app/api/admin/verify-supabase/route.ts`
 
 </details>
@@ -625,14 +622,6 @@ Inventario congelado desde el filesystem del snapshot. Se enumeran los 167 archi
 </details>
 
 <details>
-<summary>/api/invitations (2)</summary>
-
-- `src/app/api/invitations/complete/route.ts`
-- `src/app/api/invitations/route.ts`
-
-</details>
-
-<details>
 <summary>/api/leads (1)</summary>
 
 - `src/app/api/leads/route.ts`
@@ -657,14 +646,6 @@ Inventario congelado desde el filesystem del snapshot. Se enumeran los 167 archi
 <summary>/api/limits (1)</summary>
 
 - `src/app/api/limits/remaining/route.ts`
-
-</details>
-
-<details>
-<summary>/api/link-requests (2)</summary>
-
-- `src/app/api/link-requests/[requestId]/route.ts`
-- `src/app/api/link-requests/route.ts`
 
 </details>
 

@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-25 — Las invitaciones del panel antiguo, retiradas
+
+- Quedaban tres clases de invitación del panel retirado. Solo se podían crear en `/dashboard/users`, y no abrían ni `/owner` ni `/familia`. Responden 410 y su código está borrado (`/api/invitations`, `/api/athletes/invite`, `/api/link-requests` y `/api/admin/users`).
+- Quien abra un enlace viejo lee «Esta invitación ya no vale» y que pida otra a su club.
+- Al iniciar sesión ya no se manda a nadie a una de esas páginas.
+- `/dashboard/users` conserva la lista y «Quitar»; para invitar enlaza a Equipo y Familias.
+- **Sin SQL.** Las tres tablas siguen, sin uso; borrarlas es otra decisión. Detalle en `docs/producto/invitaciones-equipo.md`.
+
 ## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
 
 - «Tu perfil»: trabajos, titulaciones, cursos y competiciones, con el año o el mes. De ahí sale su currículum, una hoja para imprimir o guardar en PDF.

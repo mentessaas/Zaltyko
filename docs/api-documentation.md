@@ -23,26 +23,6 @@ La mayoría de los endpoints requieren autenticación mediante cookies de sesió
 
 ### Autenticación y Perfiles
 
-#### `POST /api/invitations/complete`
-Completa una invitación y crea la cuenta del usuario.
-
-**Body:**
-```json
-{
-  "token": "string",
-  "password": "string",
-  "name": "string"
-}
-```
-
-**Respuesta:**
-```json
-{
-  "ok": true,
-  "userId": "uuid"
-}
-```
-
 #### `PATCH /api/profile/active-academy`
 Actualiza la academia activa del usuario.
 
@@ -62,32 +42,6 @@ Verifica los límites del plan del usuario.
   "canCreateAcademy": boolean,
   "canCreateAthlete": boolean,
   "remainingAthletes": number
-}
-```
-
-### Administración de Usuarios
-
-#### `POST /api/admin/users`
-Invita a un nuevo usuario al sistema.
-
-**Permisos:** `admin`, `owner`, `super_admin`
-
-**Body:**
-```json
-{
-  "email": "string",
-  "role": "admin" | "owner" | "coach" | "athlete" | "parent",
-  "tenantId": "uuid",
-  "academyIds": ["uuid"],
-  "defaultAcademyId": "uuid"
-}
-```
-
-**Respuesta:**
-```json
-{
-  "ok": true,
-  "invitationId": "uuid"
 }
 ```
 
