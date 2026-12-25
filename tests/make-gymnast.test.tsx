@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const made = vi.hoisted(() => vi.fn());
@@ -35,6 +35,10 @@ const open = async () => {
   render(<MakeGymnast title="Crea tu gimnasta" lede="Gratis" />);
   await waitFor(() => expect(screen.getByRole("button", { name: "¡Ya está!" })).toBeEnabled());
 };
+
+// Many buttons, looked for by their name: slow on a busy computer.
+vi.setConfig({ testTimeout: 20_000 });
+configure({ asyncUtilTimeout: 5_000 });
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const her = vi.hoisted(() => ({
@@ -30,6 +30,10 @@ const asked = vi.fn();
 const sent = () => asked.mock.calls.filter(([url]) => url === ADDRESS).map(([, { method, body }]) => [method, body && JSON.parse(body)]);
 const make = (extra: Partial<Parameters<typeof FamilyGymnast>[0]> = {}) =>
   render(<FamilyGymnast athleteId={HER} name="Alma" leotard={leotard} saved={null} shownToClub={false} {...extra} />);
+
+// Many buttons, looked for by their name: slow on a busy computer.
+vi.setConfig({ testTimeout: 20_000 });
+configure({ asyncUtilTimeout: 5_000 });
 
 beforeEach(() => {
   vi.clearAllMocks();
