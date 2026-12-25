@@ -292,11 +292,16 @@ function isCoachSpacePath(pathname: string) {
   return pathname === "/entrenadora" || pathname.startsWith("/entrenadora/");
 }
 
+/** Where whoever coaches or runs a club draws themself: theirs alone, never cached. */
+function isStaffAvatarPath(pathname: string) {
+  return process.env.ZALTYKO_STAFF_AVATAR_ENABLED === "true" && pathname === "/tu-avatar";
+}
+
 /**
  * Pages for people who have signed in, plus the stop right after signing in.
  * Not /auth/callback: it writes a new session of its own.
  */
-const SESSION_PATHS = ["/owner", "/familia", "/entrenadora", "/super-admin", "/billing", "/auth/redirect"];
+const SESSION_PATHS = ["/owner", "/familia", "/entrenadora", "/tu-avatar", "/super-admin", "/billing", "/auth/redirect"];
 
 function keepsSession(pathname: string) {
   return SESSION_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -506,7 +511,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // 2. Rate limit academy app, super-admin and family portal paths
-  if (isAcademyAppPath(pathname) || isFamilyPortalPath(pathname) || isCoachSpacePath(pathname)) {
+  if (isAcademyAppPath(pathname) || isFamilyPortalPath(pathname) || isCoachSpacePath(pathname) || isStaffAvatarPath(pathname)) {
     const rateLimitResult = await checkRateLimit(req, {
       error: "RATE_LIMIT_EXCEEDED",
       message: "Demasiadas requests. Intenta de nuevo más tarde.",
@@ -575,7 +580,7 @@ export async function middleware(req: NextRequest) {
   // their own robots metadata if they are ever reopened.
 
   const securedResponse = finish(response);
-  if (pathname === "/staff/accept" || isFamilyPortalPath(pathname) || isCoachSpacePath(pathname)) {
+  if (pathname === "/staff/accept" || isFamilyPortalPath(pathname) || isCoachSpacePath(pathname) || isStaffAvatarPath(pathname)) {
     securedResponse.headers.set("Referrer-Policy", "no-referrer");
     securedResponse.headers.set("Cache-Control", "private, no-store");
     securedResponse.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");

@@ -68,7 +68,8 @@ export const LEOTARD_CUTS = [
 ] as const;
 
 export type LeotardCut = (typeof LEOTARD_CUTS)[number];
-export type LeotardShape = "leotard" | "singlet";
+/** A group trains in a leotard or in a singlet; whoever trains it, in a tracksuit. */
+export type LeotardShape = "leotard" | "singlet" | "tracksuit";
 
 /** Garment outlines in the same 64 x 72 box. */
 export const LEOTARD_SHAPES: Record<LeotardShape, string> = {
@@ -76,6 +77,8 @@ export const LEOTARD_SHAPES: Record<LeotardShape, string> = {
     "M23 5C25 14 39 14 41 5L50 9L63 33L54 38L47.5 26C46.5 35 45.5 42 47.5 50C42 53 37.5 58 35.5 67H28.5C26.5 58 22 53 16.5 50C18.5 42 17.5 35 16.5 26L10 38L1 33L14 9Z",
   singlet:
     "M21 5C22 17 42 17 43 5L50 6C48 15 49 22 51 27C49 38 48 44 49 52L50 67H36L32 57L28 67H14L15 52C16 44 15 38 13 27C15 22 16 15 14 6Z",
+  tracksuit:
+    "M24 4C27 9 37 9 40 4L50 8C55 10 57 14 58 19L63 47L53 50L48 28V67H16V28L11 50L1 47L6 19C7 14 9 10 14 8Z",
 };
 
 export interface Leotard {

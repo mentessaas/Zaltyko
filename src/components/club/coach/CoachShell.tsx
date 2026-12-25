@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { isCoachProfileAvailable } from "@/modules/coach-account/application/coach-profile";
 import { COACH_HOME, COACH_PROFILE } from "@/modules/coach-account/domain/coach-account";
+import { isStaffAvatarAvailable } from "@/modules/gymnast-avatar/application/staff-avatar-service";
+import { STAFF_AVATAR_PAGE } from "@/modules/gymnast-avatar/domain/staff-avatar";
 
 import { AccountMenu } from "../AccountMenu";
 import { ClubRoot } from "../ClubRoot";
@@ -48,7 +50,11 @@ export async function CoachShell({ active, email, club, tabs = true, children }:
           />
         ) : null}
         <div className="flex shrink-0 lg:col-start-3 lg:justify-self-end">
-          <AccountMenu email={email} elsewhere={club ? { href: club, label: club.startsWith("/familia") ? "Ir a mi familia" : "Ir a mi club" } : undefined} />
+          <AccountMenu
+            email={email}
+            avatar={tabs && (await isStaffAvatarAvailable()) ? `${STAFF_AVATAR_PAGE}?desde=perfil` : undefined}
+            elsewhere={club ? { href: club, label: club.startsWith("/familia") ? "Ir a mi familia" : "Ir a mi club" } : undefined}
+          />
         </div>
       </header>
       <main

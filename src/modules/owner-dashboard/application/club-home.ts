@@ -10,6 +10,8 @@ import type { Leotard } from "@/lib/club-ui/design";
 import { logger } from "@/lib/logger";
 import { getProductPlanPublicName } from "@/lib/plans/catalog";
 import { getGroupsByCoach } from "@/modules/coach-assignment/application/coach-assignment-service";
+import { getTeamAvatars } from "@/modules/gymnast-avatar/application/staff-avatar-service";
+import type { StaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 import { getAcademyLooks, readStoredLeotards } from "@/modules/owner-directory/application/looks";
 import {
   getOwnerAcademySettings,
@@ -54,6 +56,8 @@ export interface TeamPerson {
   groupIds: string[];
   /** What who is looking may do with her access. */
   accessChange: TeamAccessChange | null;
+  /** How she draws herself, if she has. */
+  avatar?: StaffAvatar;
 }
 
 /** What the screen needs of one. The email stays in the server. */
@@ -97,9 +101,10 @@ async function readTeam(scope: OwnerScope, userId: string): Promise<ClubTeam | n
   });
   if (!can.canManageTeamAccess) return null;
   const actor = { userId, memberId: member.id };
-  const [access, groups] = await Promise.all([
+  const [access, groups, avatars] = await Promise.all([
     listCanonicalTeamAccess({ organizationId: organization.id, actor }),
     getGroupsByCoach({ organizationId: organization.id, locationIds: scope.locations.map(({ id }) => id) }),
+    getTeamAvatars(organization.id),
   ]);
   const person = (input: Omit<TeamPerson, "groupIds">): TeamPerson => ({
     ...input,
@@ -117,6 +122,7 @@ async function readTeam(scope: OwnerScope, userId: string): Promise<ClubTeam | n
           staffProfileId: item.staffProfile?.id ?? null,
           account: true,
           accessChange: item.accessChange,
+          ...(avatars.has(item.id) ? { avatar: avatars.get(item.id) } : {}),
         })
       );
   return {

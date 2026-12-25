@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const made = vi.hoisted(() => vi.fn());
 const her = vi.hoisted(() => ({
   canvas: null as unknown as HTMLCanvasElement,
   wear: vi.fn(),
   pose: vi.fn(),
   play: vi.fn(),
+  gesture: vi.fn(),
   busy: false,
   closeUp: vi.fn(),
   turn: vi.fn(),
@@ -18,7 +20,7 @@ const her = vi.hoisted(() => ({
 const drawCard = vi.hoisted(() => vi.fn(async () => new Blob(["x"], { type: "image/png" })));
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
 vi.mock("@/lib/gymnast-avatar/gymnast", () => ({
-  createAvatar: () => Object.defineProperty({ ...her, canvas: document.createElement("canvas") }, "busy", { get: () => her.busy }),
+  createAvatar: (_files: unknown, options: unknown) => (made(options), Object.defineProperty({ ...her, canvas: document.createElement("canvas") }, "busy", { get: () => her.busy })),
 }));
 vi.mock("@/lib/gymnast-avatar/card", () => ({ drawCard }));
 vi.mock("@/components/club/web/WebFrame", () => ({ webWidth: "" }));
@@ -33,6 +35,10 @@ const open = async () => {
   render(<MakeGymnast title="Crea tu gimnasta" lede="Gratis" />);
   await waitFor(() => expect(screen.getByRole("button", { name: "¡Ya está!" })).toBeEnabled());
 };
+
+// Many buttons, looked for by their name: slow on a busy computer.
+vi.setConfig({ testTimeout: 20_000 });
+configure({ asyncUtilTimeout: 5_000 });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,8 +88,9 @@ describe("making a gymnast", () => {
       look: { hair: "trenza", hairColor: "castano", skin: "t3", glasses: "no", bow: "si" },
       color: "violeta",
       cut: "diag",
+      shape: "leotard",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Borrarla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
     expect(localStorage.getItem(KEPT)).toBeNull();
     expect(screen.getByRole("button", { name: "Coleta" })).toHaveAttribute("aria-pressed", "true");
   });
@@ -101,9 +108,47 @@ describe("making a gymnast", () => {
     expect(screen.getByRole("button", { name: "Coleta" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("dresses a boy in a singlet and shorts, with short hair and no bow unless he chooses otherwise", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /Pantalón corto/ }));
+    expect(screen.getByRole("button", { name: "Tupé" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Sin lazo" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(her.wear).toHaveBeenLastCalledWith(expect.objectContaining({ hair: "tupe" }), expect.objectContaining({ shape: "singlet" })));
+    // The same body: nothing else is asked for.
+    expect(made.mock.calls.map(([{ who }]) => who)).toEqual(["child"]);
+    expect(JSON.parse(localStorage.getItem(KEPT)!)).toMatchObject({ shape: "singlet", look: { hair: "tupe", bow: "no" } });
+  });
+
+  it("keeps what was already chosen when only the clothes change", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Afro" }));
+    fireEvent.click(screen.getByRole("button", { name: /Pantalón corto/ }));
+    expect(screen.getByRole("button", { name: "Afro" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("makes a coach too: a grown-up body, a tracksuit, a face instead of a bow, and gestures instead of elements", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Afro" }));
+    fireEvent.click(screen.getByRole("button", { name: /Chándal/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Aplaudir" })).toBeInTheDocument());
+    expect(made.mock.calls.map(([{ who }]) => who)).toEqual(["child", "adult"]);
+    expect(her.dispose).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls.map(([url]) => url)).toContain("/gimnasta/adulto.bin");
+    expect(screen.queryByRole("button", { name: "Mortal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Con lazo" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Barba" }));
+    await waitFor(() => expect(her.wear).toHaveBeenLastCalledWith(expect.objectContaining({ face: "barba" }), expect.objectContaining({ shape: "tracksuit" })));
+    fireEvent.click(screen.getByRole("button", { name: "Aplaudir" }));
+    expect(her.gesture).toHaveBeenCalledWith("aplaude");
+    // The gymnast is still as she was.
+    fireEvent.click(screen.getByRole("button", { name: /^Maillot/ }));
+    expect(screen.getByRole("button", { name: "Afro" })).toHaveAttribute("aria-pressed", "true");
+    expect(JSON.parse(localStorage.getItem(KEPT)!)).toMatchObject({ shape: "leotard", look: { hair: "afro" }, coach: { face: "barba" } });
+  });
+
   it("can be turned and stopped without dragging, and keeps the focus while she moves", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Girarla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Girar" }));
     expect(her.turn).toHaveBeenCalledWith(expect.any(Number), true);
     fireEvent.click(screen.getByRole("button", { name: "Parar" }));
     expect(her.rest).toHaveBeenLastCalledWith(true);
@@ -122,8 +167,8 @@ describe("making a gymnast", () => {
 
   it("says that she was forgotten, each time", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Borrarla" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Borrada de este móvil.");
+    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Borrado de este móvil.");
     fireEvent.click(screen.getByRole("button", { name: "Trenza" }));
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });

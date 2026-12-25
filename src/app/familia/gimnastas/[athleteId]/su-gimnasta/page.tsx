@@ -6,6 +6,7 @@ import { z } from "zod";
 import { FamilyShell } from "@/components/club/family/FamilyShell";
 import { firstName } from "@/components/club/family/words";
 import { FamilyGymnast } from "@/components/club/gymnast/FamilyGymnast";
+import { theGymnast } from "@/components/club/gymnast/words";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/family-portal-access";
 import { getFamilyHome } from "@/modules/family-portal/application/family-home";
@@ -41,7 +42,9 @@ export default async function FamilyGymnastPage({ params }: { params: Promise<{ 
       <Link href={profile} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
         Volver a su perfil
       </Link>
-      <h1 className="mb-5 mt-1 break-words text-[31px] font-bold lg:text-[44px]">La gimnasta de {name}</h1>
+      <h1 className="mb-5 mt-1 break-words text-[31px] font-bold lg:text-[44px]">
+        {theGymnast(home.look)} de {name}
+      </h1>
       <FamilyGymnast
         athleteId={athleteId.data}
         name={name}

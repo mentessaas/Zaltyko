@@ -30,7 +30,7 @@ export async function requireCoachUser(nextPath: string): Promise<CoachUser> {
 }
 
 /** The other door she has, if any. It only says where to go: that page keeps its own guard. */
-async function clubOf(userId: string): Promise<string | null> {
+export async function clubOf(userId: string): Promise<string | null> {
   const directed = await findCanonicalOwnerEntry(userId);
   if (directed) return `/owner?${new URLSearchParams({ organizationId: directed.organizationId })}`;
   return (await findCanonicalCoachOrFamilyEntry(userId))?.redirectUrl ?? null;

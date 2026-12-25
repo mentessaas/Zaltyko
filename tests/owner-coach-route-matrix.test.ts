@@ -762,6 +762,8 @@ const outsideOwnerSurface: Record<string, string> = {
   "GET coach/library/route.ts": "la entrenadora con espacio propio busca en la biblioteca, sin nada de ningún club",
   "GET coach/library/[elementId]/route.ts": "la entrenadora con espacio propio lee un elemento, sin notas de ningún club",
   "GET coach/library/[elementId]/animation/route.ts": "la entrenadora con espacio propio ve el movimiento de un elemento",
+  "PUT staff/avatar/route.ts": "quien trabaja en un club guarda su propio dibujo (tests/staff-avatar-routes.test.ts)",
+  "DELETE staff/avatar/route.ts": "cada cuenta borra su propio dibujo",
   "GET notices/route.ts": "cada cuenta lee su propia campana",
   "POST notices/read/route.ts": "cada cuenta marca como leída su propia campana",
   "POST family/payment-methods/route.ts": "la persona pagadora guarda o deja de usar su pago automático",

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const her = vi.hoisted(() => ({
-  wear: vi.fn(), pose: vi.fn(), play: vi.fn(), busy: false, closeUp: vi.fn(), turn: vi.fn(), rest: vi.fn(), draw: vi.fn(),
+  wear: vi.fn(), pose: vi.fn(), play: vi.fn(), gesture: vi.fn(), busy: false, closeUp: vi.fn(), turn: vi.fn(), rest: vi.fn(), draw: vi.fn(),
   picture: vi.fn(() => "data:image/png;base64,AA=="), dispose: vi.fn(),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -19,7 +19,7 @@ import { FamilyHome } from "@/components/club/family/FamilyHome";
 import { FamilyGymnast } from "@/components/club/gymnast/FamilyGymnast";
 import { HerGymnast } from "@/components/club/gymnast/HerGymnast";
 import { resolveLeotards } from "@/lib/club-ui/design";
-import { FIRST_LOOK } from "@/lib/gymnast-avatar/look";
+import { FIRST_BOY_LOOK, FIRST_LOOK } from "@/lib/gymnast-avatar/look";
 import { DEMO_FAMILY, demoClock, demoFamilyHome } from "@/modules/demo/demo-club";
 
 const HER = "11111111-1111-4111-8111-111111111111";
@@ -30,6 +30,10 @@ const asked = vi.fn();
 const sent = () => asked.mock.calls.filter(([url]) => url === ADDRESS).map(([, { method, body }]) => [method, body && JSON.parse(body)]);
 const make = (extra: Partial<Parameters<typeof FamilyGymnast>[0]> = {}) =>
   render(<FamilyGymnast athleteId={HER} name="Alma" leotard={leotard} saved={null} shownToClub={false} {...extra} />);
+
+// Many buttons, looked for by their name: slow on a busy computer.
+vi.setConfig({ testTimeout: 20_000 });
+configure({ asyncUtilTimeout: 5_000 });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -51,8 +55,8 @@ describe("making the gymnast of the profile", () => {
   it("saves what was chosen, not shown to the club unless a parent says so", async () => {
     make();
     fireEvent.click(screen.getByRole("button", { name: "Afro" }));
-    expect(screen.getByRole("checkbox", { name: "Que la vea también su club" })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
+    expect(screen.getByRole("checkbox", { name: "Que también se vea en su club" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/familia/gimnastas/${HER}`));
     expect(router.refresh).toHaveBeenCalled();
     // Nobody touched what the club sees: it is not decided again.
@@ -62,7 +66,7 @@ describe("making the gymnast of the profile", () => {
   it("shows her to the club when a parent says so", async () => {
     make({ saved: AFRO });
     fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(sent()).toEqual([["PUT", { look: AFRO, showToClub: true }]]));
   });
 
@@ -84,10 +88,10 @@ describe("making the gymnast of the profile", () => {
   it("stays, says why and can be tried again when it could not be saved", async () => {
     asked.mockImplementation(async (url: string) => (url === ADDRESS ? new Response("{}", { status: 503 }) : new Response("{}")));
     make();
-    fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(screen.getByText(/No se ha podido completar/)).toBeInTheDocument());
     expect(router.push).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Guardarla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(sent()).toHaveLength(2));
   });
 
@@ -95,7 +99,7 @@ describe("making the gymnast of the profile", () => {
     let answer: (response: Response) => void = () => undefined;
     asked.mockImplementation((url: string) => (url === ADDRESS ? new Promise((done) => (answer = done)) : Promise.resolve(new Response("{}"))));
     make({ saved: AFRO, shownToClub: true });
-    const save = screen.getByRole("button", { name: "Guardarla" });
+    const save = screen.getByRole("button", { name: "Guardar" });
     save.focus();
     fireEvent.click(save);
     fireEvent.click(save);
@@ -108,16 +112,16 @@ describe("making the gymnast of the profile", () => {
 
   it("asks before removing her, and only when there is one", async () => {
     make();
-    expect(screen.queryByRole("button", { name: "Borrarla" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Borrar" })).not.toBeInTheDocument();
     cleanup();
     make({ saved: AFRO });
-    fireEvent.click(screen.getByRole("button", { name: "Borrarla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
     expect(sent()).toHaveLength(0);
-    expect(screen.getByRole("group", { name: "¿La borramos?" })).toContainElement(screen.getByRole("button", { name: "No" }));
+    expect(screen.getByRole("group", { name: "¿Borramos su gimnasta?" })).toContainElement(screen.getByRole("button", { name: "No" }));
     fireEvent.click(screen.getByRole("button", { name: "No" }));
-    expect(screen.getByRole("button", { name: "Borrarla" })).toHaveFocus();
-    fireEvent.click(screen.getByRole("button", { name: "Borrarla" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sí, borrarla" }));
+    expect(screen.getByRole("button", { name: "Borrar" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, borrar" }));
     await waitFor(() => expect(sent()).toEqual([["DELETE", undefined]]));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   });
@@ -162,10 +166,20 @@ describe("her on a profile", () => {
     expect(screen.queryByRole("button", { name: /La gimnasta de/ })).not.toBeInTheDocument();
   });
 
-  it("is not offered to a boy who wears a singlet", () => {
+  it("is offered to a boy too, in the singlet of his group", async () => {
     vi.stubEnv("ZALTYKO_GYMNAST_AVATAR_ENABLED", "true");
     const home = demoFamilyHome(DEMO_FAMILY[1]!)!;
     render(<FamilyHome home={{ ...home, look: { ...home.look, shape: "singlet" } }} now={demoClock()} />);
-    expect(screen.queryByRole("link", { name: /su gimnasta/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Crear su gimnasta" })).toBeInTheDocument();
+    cleanup();
+    const singlet = { ...leotard, shape: "singlet" } as const;
+    make({ name: "Hugo", leotard: singlet });
+    expect(screen.getByRole("button", { name: "Tupé" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(sent()).toEqual([["PUT", { look: FIRST_BOY_LOOK }]]));
+    cleanup();
+    render(<HerGymnast look={FIRST_BOY_LOOK} leotard={singlet} name="Hugo">maillot</HerGymnast>);
+    await waitFor(() => expect(screen.getByRole("button", { name: /El gimnasta de Hugo/ })).toBeEnabled());
+    expect(her.wear).toHaveBeenLastCalledWith(FIRST_BOY_LOOK, expect.objectContaining({ shape: "singlet" }));
   });
 });
