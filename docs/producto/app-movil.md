@@ -42,6 +42,14 @@ The same rules as on the web (`hoy-y-pasar-lista.md`): everybody starts in, tap 
   every screen, also the account and the list of open apps, and only she can turn it off.
 - Signing out, or a session that the server ends, takes away the session, what is kept and the reminders, also with no signal. Only the marks
   still to be sent stay, for seven days, and only that account sends them.
+- **When she is no longer in a club**, what the phone keeps of it goes away: its day, its weeks, what was in memory and its reminders. Of her other clubs
+  and of her family, nothing. The rule, and what happens to the marks still to be sent, are in `hoy-y-pasar-lista.md`. The app finds out in three ways:
+  - Hoy or Horario get a 403 or 404 for that club (`lib/api/kept.ts`).
+  - The marks that waited are refused because she is not in it (`lib/attendance/send.ts`).
+  - `app/session` no longer names it (`lib/auth/seats.ts`). It is read when the app opens and after any 403 or 404, so the club also leaves the
+    screen: she goes to her other club, to her family, or to "Todavía no estás en ningún club".
+- What is kept of a gymnast of the family goes away when the server refuses it. If the family loses her and nobody opens her screen, it stays its day
+  and a half: `app/session` says the same, no family, when it could not read it.
 
 ## The same words
 

@@ -27,7 +27,9 @@ export default function AccountScreen() {
     void remindersOn().then(setReminders);
   }, []);
   const pick = (choice: Parameters<typeof choose>[0]) => {
-    router.back();
+    // What was under it may have gone: the club she is no longer in.
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
     choose(choice);
   };
   const leave = async () => {

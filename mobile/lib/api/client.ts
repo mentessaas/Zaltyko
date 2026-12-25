@@ -9,7 +9,9 @@ export class ApiError extends Error {
   constructor(
     readonly problem: ApiProblem,
     message: string,
-    readonly status = 0
+    readonly status = 0,
+    /** What the server calls its no: `not-found`, `forbidden`… Only when it is Zaltyko that says it. */
+    readonly code?: string
   ) {
     super(message);
     this.name = 'ApiError';
@@ -19,6 +21,11 @@ export class ApiError extends Error {
 export const isNoAnswer = (error: unknown) =>
   error instanceof ApiError && (error.problem === 'offline' || error.problem === 'busy');
 
+/** Zaltyko says that this is not hers (any more). A 404 page of anything in between does not count. */
+export const isNotHers = (error: unknown) =>
+  error instanceof ApiError && (error.status === 403 || error.status === 404) && error.code !== undefined;
+
+const PROBLEM = 'https://zaltyko.com/problems/';
 const TIMEOUT_MS = { GET: 20_000, POST: 12_000 };
 /** Renewing an old session with no signal is tried again and again for half a minute: too long to look at. */
 const SESSION_MS = 6_000;
@@ -89,9 +96,15 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
     throw problem('busy', response.status);
   }
   // The server explains itself in the words of the club ("Esa clase ya no está disponible").
-  const said = answer as { detail?: unknown; error?: { message?: unknown } } | null;
+  const said = answer as { type?: unknown; detail?: unknown; error?: { message?: unknown } } | null;
   const detail = said?.detail ?? said?.error?.message;
-  throw new ApiError('refused', typeof detail === 'string' ? detail : SAY.busy, response.status);
+  const type = typeof said?.type === 'string' && said.type.startsWith(PROBLEM) ? said.type : null;
+  throw new ApiError(
+    'refused',
+    typeof detail === 'string' ? detail : SAY.busy,
+    response.status,
+    type?.slice(PROBLEM.length)
+  );
 }
 
 const withQuery = (path: string, query: Record<string, string | null | undefined>) => {

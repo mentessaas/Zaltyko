@@ -5,13 +5,17 @@ import { useEffect } from "react";
 import { hasOfflineAttendanceData } from "@/lib/offline-attendance/sign-out";
 
 const RETRY_MS = 45_000;
+/** Ir y volver entre pestañas no pregunta cada vez: el límite del servidor es de toda la wifi. */
+const ASK_AGAIN_MS = 60_000;
 
 /**
  * Se queda vigilando en segundo plano, pero solo si en este móvil se guardó
  * algo de pasar lista (no pesa en las páginas públicas):
  *  - envía lo pendiente al volver la red o al volver a la app;
  *  - al cerrar la sesión borra las listas y conserva las marcas sin enviar;
- *  - borra lo caducado (listas y marcas) al arrancar.
+ *  - borra lo caducado (listas y marcas) al arrancar;
+ *  - al arrancar, al volver la red o al volver a la app pregunta si sigue
+ *    siendo de los clubes cuya lista está guardada, y borra la de los demás.
  */
 export function OfflineAttendanceBoot() {
   useEffect(() => {
@@ -27,14 +31,25 @@ export function OfflineAttendanceBoot() {
       if (cancelled) return;
 
       const sync = () => void runtime.syncPendingAttendance();
+      // Primero lo pendiente: el envío ya puede decir que no es de ese club.
+      let askedAt = 0;
+      const comeBack = () => {
+        askedAt = Date.now();
+        void runtime
+          .syncPendingAttendance()
+          .then(runtime.checkKeptLists)
+          .catch(() => undefined);
+      };
       // Caducidad al arrancar la app: no depende de abrir «Pasar lista».
       await runtime.expireStoredAttendance();
-      sync();
+      comeBack();
 
-      window.addEventListener("online", sync);
-      cleanups.push(() => window.removeEventListener("online", sync));
+      window.addEventListener("online", comeBack);
+      cleanups.push(() => window.removeEventListener("online", comeBack));
       const onVisible = () => {
-        if (document.visibilityState === "visible") sync();
+        if (document.visibilityState !== "visible") return;
+        if (Date.now() - askedAt > ASK_AGAIN_MS) comeBack();
+        else sync();
       };
       document.addEventListener("visibilitychange", onVisible);
       cleanups.push(() => document.removeEventListener("visibilitychange", onVisible));
