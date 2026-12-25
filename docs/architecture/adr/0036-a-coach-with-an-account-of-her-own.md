@@ -68,7 +68,7 @@ There is no way back from a club to her account, because the plan of a club may 
 
 As built (2026-12-25): the page of the plan of a class reads her plans with the user of the session and opens the one
 she picks as a copy that is not saved yet. Saving it is the ordinary write of a plan, so the server did not change and
-nothing in the club says where the plan came from. Her note stays behind: its label promised it was for her. If her
+nothing in the club says where the plan came from. Her title and her note stay behind: she wrote them for herself. If her
 account is off, stopped or does not answer, the plan of the class opens without this choice.
 
 ### 7. Profile and curriculum (slice B)

@@ -14,15 +14,17 @@ import {
   PLAN_OBJECTIVES_MAX,
   type BlockMarkResult,
   type PlanDiscipline,
+  type SessionPlanBlockView,
   type SessionPlanObjectiveView,
   type SessionPlanPageView,
   type SessionPlanWriteResult,
 } from "@/modules/session-plans/domain/session-plan";
 
+import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
 import { planCard, PlanFace } from "../coach/PlanFace";
-import { planSize } from "../coach/words";
+import { kindWord, planSize } from "../coach/words";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { PlanForm, type PlanContent, type PlanDraft } from "./PlanForm";
@@ -61,34 +63,79 @@ export function ClassPlan(props: ClassPlanProps) {
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
   const closed = session.cancelled || (policy.status === "ready" && policy.readOnly);
-  const [editing, setEditing] = useState(false);
+  /** The form is open, over the plan of that revision: a change of somebody else is not covered without saying it. */
+  const [editing, setEditing] = useState<{ revision: number | null } | null>(null);
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  /** Making it the usual one: asked for when there is one to lose, and done. */
+  const [usual, setUsual] = useState<"asking" | "done" | null>(null);
   /** What was just tapped, until the server says it. */
   const [tapped, setTapped] = useState<Record<string, boolean>>({});
-  const [objectives, setObjectives] = useState<string[]>(() => plan?.objectives.map(({ objectiveId }) => objectiveId) ?? []);
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const objectives = chosen ?? plan?.objectives.map(({ objectiveId }) => objectiveId) ?? [];
+  /** A class that begins while this is on the screen. */
+  const [begun, setBegun] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const taps = useRef<Promise<unknown>>(Promise.resolve());
+  /** Of each part: the last tap, and what the server has said since the page was read. */
+  const last = useRef<Record<string, number>>({});
+  const sure = useRef<Record<string, boolean>>({});
+  const pending = useRef(0);
   const keys = useRef(new Map<string, string>());
   const club = useMemo(() => ({ organizationId, locationId }), [organizationId, locationId]);
   const url = `/api/v1/owner/sessions/${session.id}/plan`;
   const revision = plan?.revision ?? 0;
   const read = useRef(revision);
+  const wrote = useRef(false);
 
-  // Saved, here or by somebody else: what is written is on the page again.
+  const writing = !closed && Boolean(editing || (copied && !plan));
+
+  // Saved: what is written is on the page again. A change of somebody else does not close the form under her hands.
   useEffect(() => {
     if (read.current === revision) return;
     read.current = revision;
-    setEditing(false);
+    if (!wrote.current) return;
+    wrote.current = false;
+    setEditing(null);
     setBusy(false);
-    setTapped({});
+    setUsual(null);
+    setNotice("Plan guardado.");
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0 });
       title.current?.focus({ preventScroll: true });
     });
   }, [revision]);
+
+  // Goals chosen for a plan that she did not save are not for the next one.
+  useEffect(() => {
+    if (!writing) setChosen(null);
+  }, [writing]);
+
+  // The page has been read again: it knows more than the taps, unless one is still on its way.
+  useEffect(() => {
+    if (pending.current) return;
+    sure.current = {};
+    setTapped({});
+  }, [view]);
+
+  useEffect(() => {
+    const wait = Date.parse(session.startsAt) - Date.now();
+    if (session.canMarkBlocks || wait > 12 * 3_600_000) return;
+    const timer = window.setTimeout(() => setBegun(true), Math.max(wait, 0));
+    return () => window.clearTimeout(timer);
+  }, [session.canMarkBlocks, session.startsAt]);
+
+  // Coming back to a screen left open, as in Hoy: somebody else may have marked or changed it.
+  useEffect(() => {
+    if (writing) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && navigator.onLine && !pending.current) router.refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [router, writing]);
 
   /** The same key for the same words: a second try does not write it twice. */
   const write = async (body: object) => {
@@ -101,13 +148,14 @@ export function ClassPlan(props: ClassPlanProps) {
       headers: json,
       body: JSON.stringify({ ...club, clientRequestId: keys.current.get(text), ...body }),
     });
+    wrote.current = true;
     if (copied) router.replace(here);
     router.refresh();
   };
 
   const save = (draft: PlanDraft) =>
     write({
-      expectedRevision: plan?.revision ?? null,
+      expectedRevision: editing?.revision ?? null,
       source: "manual",
       focus: draft.focus,
       note: draft.note,
@@ -131,6 +179,7 @@ export function ClassPlan(props: ClassPlanProps) {
 
   const makeItTheUsual = async () => {
     if (!plan) return;
+    setUsual(null);
     setBusy(true);
     setError("");
     try {
@@ -155,6 +204,7 @@ export function ClassPlan(props: ClassPlanProps) {
           })),
         }),
       });
+      setUsual("done");
       setNotice(`Guardado. Las próximas clases de ${name} podrán empezar con este plan.`);
       router.refresh();
     } catch (cause) {
@@ -164,20 +214,34 @@ export function ClassPlan(props: ClassPlanProps) {
     }
   };
 
-  const mark = (id: string, done: boolean) => {
-    setError("");
+  const mark = ({ id, kind }: SessionPlanBlockView, done: boolean) => {
+    const was = plan?.blocks.find((block) => block.id === id)?.done ?? false;
+    const turn = (last.current[id] ?? 0) + 1;
+    last.current[id] = turn;
+    pending.current += 1;
     setTapped((now) => ({ ...now, [id]: done }));
     // One after the other: the last tap is the one that stays.
-    taps.current = taps.current.then(() =>
-      clubRequest<BlockMarkResult>(`${url}/blocks/${id}`, {
-        method: "PUT",
-        headers: json,
-        body: JSON.stringify({ ...club, done }),
-      }).catch((cause: unknown) => {
-        setError(errorText(cause));
-        setTapped((now) => ({ ...now, [id]: !done }));
-      })
-    );
+    taps.current = taps.current.then(async () => {
+      try {
+        await clubRequest<BlockMarkResult>(`${url}/blocks/${id}`, {
+          method: "PUT",
+          headers: json,
+          body: JSON.stringify({ ...club, done }),
+        });
+        sure.current[id] = done;
+      } catch (cause) {
+        // With a newer tap on the way, that one will say it.
+        if (last.current[id] === turn) {
+          const saved = sure.current[id] ?? was;
+          setTapped((now) => ({ ...now, [id]: saved }));
+          // Over the menu and not above the list, which would jump under her thumb.
+          setNotice(`No se ha podido marcar «${kindWord(kind)}». ${errorText(cause)}`);
+        }
+      }
+      pending.current -= 1;
+      // Read again, so that it is also there when she goes out and comes back.
+      if (!pending.current) router.refresh();
+    });
   };
 
   const goBack = (
@@ -189,30 +253,32 @@ export function ClassPlan(props: ClassPlanProps) {
     </p>
   );
 
-  if (!closed && (editing || (copied && !plan))) {
+  if (writing) {
     const written = plan ?? copied;
     const used = new Set(written?.blocks.map(({ discipline }) => discipline));
     return (
       <>
-        {goBack}
         <PlanForm
           plan={written}
           of={{ name, when, look }}
-          // One that the plan already has can always be read and changed.
-          disciplines={PLAN_DISCIPLINES.filter((one) => props.disciplines.includes(one) || used.has(one))}
+          // One that the plan already has can always be changed, and it goes first.
+          disciplines={PLAN_DISCIPLINES.filter((one) => props.disciplines.includes(one) || used.has(one)).sort(
+            (one, other) => Number(used.has(other)) - Number(used.has(one))
+          )}
           library={view.libraryAvailable ? library : []}
           animations={animations}
           club={club}
           keepLinks={!view.libraryAvailable}
           noteLabel="Notas para el equipo"
           noteHint="Lo lee el equipo del club. Las familias no lo ven."
-          extra={<Objectives options={view.objectiveOptions} chosen={objectives} onChange={setObjectives} />}
+          extra={<Objectives options={view.objectiveOptions} chosen={objectives} onChange={setChosen} />}
+          changed={chosen !== null || Boolean(copied && !plan)}
           onSave={save}
-          onCancel={() => (copied && !plan ? router.replace(here) : setEditing(false))}
+          onCancel={() => (copied && !plan ? router.replace(here) : setEditing(null))}
         >
           {copied && !plan ? (
             <p className="px-1">
-              Es una copia de «{copied.title}»: lo que cambies aquí no toca el tuyo.
+              <b className="font-semibold">Todavía no está guardado.</b> Es una copia de «{copied.title}»: lo que cambies aquí no toca el tuyo.
               {copied.keptNote ? " Tus notas se quedan en el tuyo." : ""}
             </p>
           ) : null}
@@ -249,7 +315,7 @@ export function ClassPlan(props: ClassPlanProps) {
                   {busy ? "Copiando…" : "El de siempre en esta clase"}
                 </ClubButton>
               ) : null}
-              <ClubButton tone={template.exists ? "ghost" : "onGroup"} onClick={() => setEditing(true)} disabled={busy}>
+              <ClubButton tone={template.exists ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
                 Escribirlo de cero
               </ClubButton>
             </div>
@@ -282,7 +348,7 @@ export function ClassPlan(props: ClassPlanProps) {
 
   const blocks = plan.blocks.map((block) => ({ ...block, done: tapped[block.id] ?? block.done }));
   const done = blocks.filter((block) => block.done).length;
-  const marking = session.canMarkBlocks && !closed;
+  const marking = (session.canMarkBlocks || begun) && !closed;
   return (
     <article>
       {goBack}
@@ -309,24 +375,25 @@ export function ClassPlan(props: ClassPlanProps) {
       {closed ? null : (
         <div className="mt-3 flex flex-wrap gap-2">
           <ClubButton
-            tone={marking ? "soft" : "go"}
+            tone="soft"
             disabled={busy}
-            onClick={() => {
-              setObjectives(plan.objectives.map(({ objectiveId }) => objectiveId));
-              setEditing(true);
-            }}
+            onClick={() => setEditing({ revision: plan.revision })}
           >
             Cambiarlo
           </ClubButton>
-          {view.canManageTemplate && blocks.length && !notice ? (
-            <ClubButton tone="ghost" onClick={makeItTheUsual} disabled={busy}>
+          {view.canManageTemplate && blocks.length && usual !== "done" ? (
+            <ClubButton
+              tone="ghost"
+              onClick={() => (template.exists ? setUsual("asking") : makeItTheUsual())}
+              disabled={busy}
+            >
               {template.exists ? "Cambiar el plan de siempre por este" : "Guardarlo como plan de siempre"}
             </ClubButton>
           ) : null}
         </div>
       )}
       {alert}
-      <PlanParts blocks={blocks} onDone={marking ? (block) => mark(block.id, !block.done) : undefined} />
+      <PlanParts blocks={blocks} look={look} onDone={marking ? (block) => mark(block, !block.done) : undefined} />
       {plan.objectives.length ? (
         <section className="mt-7">
           <h2 className="text-2xl font-bold">Quién trabaja qué</h2>
@@ -346,6 +413,18 @@ export function ClassPlan(props: ClassPlanProps) {
         </section>
       ) : null}
       <ClubNotice onClose={() => setNotice("")}>{notice}</ClubNotice>
+      <ClubDialog open={usual === "asking"} label="Cambiar el plan de siempre" onClose={() => setUsual(null)}>
+        <div className="grid gap-4 p-5 sm:p-6">
+          <h2 className="text-2xl font-bold">¿Cambiar el plan de siempre de {name}?</h2>
+          <p>El que había se pierde. Las clases que ya tienen su plan no cambian.</p>
+          <div className="flex flex-wrap gap-2">
+            <ClubButton onClick={makeItTheUsual}>Sí, cambiarlo</ClubButton>
+            <ClubButton tone="soft" onClick={() => setUsual(null)}>
+              Dejarlo
+            </ClubButton>
+          </div>
+        </div>
+      </ClubDialog>
     </article>
   );
 }

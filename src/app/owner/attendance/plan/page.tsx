@@ -126,7 +126,7 @@ export default async function ClassPlanPage({
         copied={
           copied && {
             title: copied.title,
-            focus: copied.focus ?? copied.title,
+            focus: copied.focus,
             // They are «notas para ti»: she did not write them for the club.
             note: null,
             keptNote: Boolean(copied.note),

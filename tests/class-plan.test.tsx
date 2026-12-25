@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
@@ -109,7 +109,7 @@ describe("a class without a plan", () => {
 describe("a copy of one of hers", () => {
   it("is not saved until she says so, and tells her what stays in hers", async () => {
     show(page(), { copied });
-    expect(screen.getByText(/Es una copia de «Martes de aro».*Tus notas se quedan en el tuyo/)).toBeTruthy();
+    expect(screen.getByText(/Es una copia de «Martes de aro».*Tus notas se quedan en el tuyo/).textContent).toMatch(/^Todavía no está guardado/);
     expect(screen.getByText("Lo lee el equipo del club. Las familias no lo ven.")).toBeTruthy();
     expect((screen.getByLabelText("Notas para el equipo") as HTMLTextAreaElement).value).toBe("");
     expect(sent).toHaveLength(0);
@@ -134,6 +134,17 @@ describe("a copy of one of hers", () => {
     expect(screen.queryByText(/Es una copia/)).toBeNull();
     expect(screen.getByText("Salidas")).toBeTruthy();
   });
+
+  it("does not carry the goals of a plan she gave up", async () => {
+    show(page({ objectiveOptions: saved.objectives }));
+    const start = () => fireEvent.click(screen.getByRole("button", { name: "Escribirlo de cero" }));
+    start();
+    fireEvent.click(screen.getByRole("button", { name: /Lúa Pérez: Rueda/, hidden: true }));
+    expect(screen.getByText("1 para esta clase")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    start();
+    expect(screen.queryByText("1 para esta clase")).toBeNull();
+  });
 });
 
 describe("the plan of a class", () => {
@@ -155,8 +166,76 @@ describe("the plan of a class", () => {
 
     answer = () => no(409, "Podrás marcarlo cuando empiece la clase.");
     fireEvent.click(first);
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/cuando empiece/));
+    await waitFor(() => expect(screen.getByText(/^No se ha podido marcar «Técnica». Podrás marcarlo cuando empiece/)).toBeTruthy());
     expect(first.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("never says that a part is done if the server did not say it", async () => {
+    const { rerender } = show(page({ plan: saved }));
+    const first = () => screen.getByRole("button", { name: /Hecho: .*Parte b1/ });
+    const done = () => first().getAttribute("aria-pressed");
+    // Without signal: done, and not done. Neither got there.
+    answer = () => Promise.reject(new TypeError("offline"));
+    fireEvent.click(first());
+    fireEvent.click(first());
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(done()).toBe("false");
+    // The first of three is lost: what stays is what the last one saved.
+    let calls = 0;
+    answer = () => { calls += 1; return calls === 1 ? Promise.reject(new TypeError("offline")) : ok(); };
+    for (let tap = 0; tap < 3; tap += 1) fireEvent.click(first());
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(2));
+    expect(sent.slice(-3).map(({ body }) => body.done)).toEqual([true, false, true]);
+    expect(done()).toBe("true");
+    // Saved, and then one that fails: back to the saved one, not to the opposite of the tap.
+    answer = () => Promise.reject(new TypeError("offline"));
+    fireEvent.click(first());
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(3));
+    expect(done()).toBe("true");
+    // The page has been read again: it is the one that knows.
+    rerender(<ClassPlan {...props(page({ plan: { ...saved, blocks: [block("b1"), block("b2")] } }))} />);
+    expect(done()).toBe("false");
+  });
+
+  it("can be marked as soon as the class begins, also with the page open from before", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-25T08:59:00Z") });
+    try {
+      show(page({ plan: saved, session: { ...page().session, started: false, canMarkBlocks: false } }));
+      expect(screen.queryByRole("button", { name: /^Hecho/ })).toBeNull();
+      act(() => { vi.advanceTimersByTime(61_000); });
+      expect(screen.getAllByRole("button", { name: /^Hecho/ })).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not close the form nor cover the change when somebody else saves meanwhile", async () => {
+    const { rerender } = show(page({ plan: saved }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambiarlo" }));
+    fireEvent.change(screen.getByLabelText("Qué buscas hoy"), { target: { value: "Lo mío" } });
+    rerender(<ClassPlan {...props(page({ plan: { ...saved, revision: 4, focus: "Lo suyo" } }))} />);
+    expect((screen.getByLabelText("Qué buscas hoy") as HTMLInputElement).value).toBe("Lo mío");
+    answer = () => no(409, "Alguien ha cambiado el plan de esta clase mientras lo escribías.");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Alguien ha cambiado/));
+    expect(sent[0]!.body.expectedRevision).toBe(3);
+  });
+
+  it("asks before a link takes her away from what is not saved", () => {
+    const leave = <a href="/owner">Hoy</a>;
+    const { container } = render(<>{leave}<ClassPlan {...props(page({ plan: saved }))} /></>);
+    const link = within(container).getByRole("link", { name: "Hoy" });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiarlo" }));
+    const dialog = () => screen.queryByRole("heading", { name: "¿Salir sin guardar el plan?" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(dialog()).toBeNull();
+    fireEvent.change(screen.getByLabelText("Notas para el equipo"), { target: { value: "x" } });
+    fireEvent.click(link);
+    expect(dialog()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Seguir con el plan" }));
+    expect(dialog()).toBeNull();
+    expect((screen.getByLabelText("Notas para el equipo") as HTMLTextAreaElement).value).toBe("x");
   });
 
   it("before the class it is only read, and what was done is written", () => {
@@ -184,6 +263,7 @@ describe("the plan of a class", () => {
     expect(screen.getByRole("button", { name: "Guardando…" })).toBeTruthy();
     rerender(<ClassPlan {...props(page({ plan: { ...saved, revision: 4, focus: "Otra cosa" } }))} />);
     expect(screen.getByText("Otra cosa")).toBeTruthy();
+    expect(screen.getByText("Plan guardado.")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })));
   });
 
@@ -222,6 +302,9 @@ describe("the plan of a class", () => {
     cleanup();
     show(page({ plan: saved, canManageTemplate: true, libraryAvailable: true, template: { exists: true, revision: 5 } }));
     fireEvent.click(screen.getByRole("button", { name: "Cambiar el plan de siempre por este" }));
+    // There is one to lose: it asks first.
+    expect(sent).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Sí, cambiarlo" }));
     await waitFor(() => expect(screen.getByText(/podrán empezar con este plan/)).toBeTruthy());
     expect(sent[0]).toMatchObject({ url: "/api/v1/owner/classes/c1/plan-template", body: { expectedRevision: 5, focus: "Salidas" } });
     expect(sent[0]!.body.blocks[1]).toEqual({ kind: "technique", discipline: "gaf", apparatus: "beam", content: "Parte b2", durationMinutes: 20, catalogElementId: "e1" });

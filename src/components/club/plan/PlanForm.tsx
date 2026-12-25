@@ -84,6 +84,8 @@ interface PlanFormProps {
   children?: ReactNode;
   /** Before the notes. */
   extra?: ReactNode;
+  /** There is something to lose besides what is written here. */
+  changed?: boolean;
   /** It fails with the sentence to show. */
   onSave: (draft: PlanDraft) => Promise<void>;
   onCancel?: () => void;
@@ -127,6 +129,7 @@ export function PlanForm({
   noteHint,
   children,
   extra,
+  changed = false,
   onSave,
   onCancel,
 }: PlanFormProps) {
@@ -156,14 +159,35 @@ export function PlanForm({
   const [error, setError] = useState("");
   const [missing, setMissing] = useState<number | null>(null);
   const dirty = useRef(false);
+  const more = useRef(changed);
+  /** Where a link was taking her with the plan not saved. */
+  const [leaving, setLeaving] = useState<string | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
+    more.current = changed;
+  }, [changed]);
+
+  // Closing the page asks by itself. The menu is right under the button to save: a link asks too.
+  useEffect(() => {
+    const unsaved = () => dirty.current || more.current;
     const warn = (event: BeforeUnloadEvent) => {
-      if (dirty.current) event.preventDefault();
+      if (unsaved()) event.preventDefault();
+    };
+    const ask = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || !unsaved() || link.target === "_blank" || link.getAttribute("href")!.startsWith("#")) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaving(link.href);
     };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", ask, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", ask, true);
+    };
   }, []);
 
   const change = (key: number, next: Partial<Part>) => {
@@ -212,6 +236,7 @@ export function PlanForm({
         })),
       });
       dirty.current = false;
+      more.current = false;
     } catch (cause) {
       setError(errorText(cause));
       setSaving(false);
@@ -289,7 +314,7 @@ export function PlanForm({
 
       <ol className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:gap-3">
         {parts.map((one, index) => {
-          const dress = one.apparatus ? planLook([one.apparatus]) : null;
+          const dress = one.apparatus ? (of?.look ?? planLook([one.apparatus])) : null;
           if (open !== one.key) {
             return (
               <li key={one.key}>
@@ -480,10 +505,16 @@ export function PlanForm({
       <p id={`${id}-names`} className="text-club-soft">
         {noteHint}
       </p>
-      <p ref={alert} tabIndex={-1} role="alert" className="font-semibold text-club-due outline-none empty:hidden">
-        {error}
-      </p>
-      <div className="flex flex-wrap gap-2">
+      {/* On a phone, always under the thumb: a long class would hide it. */}
+      <div className="sticky bottom-[var(--club-tabs-height,0px)] z-10 -mx-4 flex flex-wrap gap-2 bg-club-bg px-4 py-3 lg:static lg:mx-0 lg:px-0">
+        <p
+          ref={alert}
+          tabIndex={-1}
+          role="alert"
+          className="basis-full font-semibold text-club-due outline-none empty:hidden"
+        >
+          {error}
+        </p>
         <ClubButton type="submit" disabled={saving}>
           {saving ? "Guardando…" : "Guardar el plan"}
         </ClubButton>
@@ -494,6 +525,25 @@ export function PlanForm({
         ) : null}
       </div>
 
+      <ClubDialog open={leaving !== null} label="Salir sin guardar" onClose={() => setLeaving(null)}>
+        <div className="grid gap-4 p-5 sm:p-6">
+          <h2 className="text-2xl font-bold">¿Salir sin guardar el plan?</h2>
+          <p>Lo que has preparado aquí se pierde.</p>
+          <div className="flex flex-wrap gap-2">
+            <ClubButton onClick={() => setLeaving(null)}>Seguir con el plan</ClubButton>
+            <ClubButton
+              tone="soft"
+              onClick={() => {
+                dirty.current = false;
+                more.current = false;
+                window.location.assign(leaving!);
+              }}
+            >
+              Salir sin guardar
+            </ClubButton>
+          </div>
+        </div>
+      </ClubDialog>
       <ClubDialog
         open={Boolean(target)}
         label="Elegir de la biblioteca"

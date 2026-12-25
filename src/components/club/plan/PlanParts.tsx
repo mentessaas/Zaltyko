@@ -1,3 +1,4 @@
+import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
 import type { CoachPlanBlock } from "@/modules/coach-account/domain/coach-account";
 
@@ -5,19 +6,24 @@ import { ClubIcon } from "../ClubIcon";
 import { apparatusWord, kindWord, planLook } from "../coach/words";
 import { Cloth, groupVars } from "../Leotard";
 
-/** The parts of a class, to read in the gym or on paper. Each one wears its apparatus. */
+/**
+ * The parts of a class, to read in the gym or on paper. The ones with an apparatus are dressed: in her own plans
+ * each apparatus has its leotard; in a club the leotard is always the one of the group.
+ */
 export function PlanParts<Block extends CoachPlanBlock & { done?: boolean }>({
   blocks,
+  look,
   onDone,
 }: {
   blocks: readonly Block[];
+  look?: LeotardLook;
   /** Once the class has begun: a tap says that the part is done, and another one that it is not. */
   onDone?: (block: Block) => void;
 }) {
   return (
     <ol className="mt-5 grid gap-3 lg:mt-7 print:gap-0">
       {blocks.map((block, index) => {
-        const dress = block.apparatus ? planLook([block.apparatus]) : null;
+        const dress = block.apparatus ? (look ?? planLook([block.apparatus])) : null;
         const title = `${kindWord(block.kind)}${block.apparatus ? `, ${apparatusWord(block.apparatus).toLowerCase()}` : ""}`;
         return (
           <li
@@ -26,7 +32,14 @@ export function PlanParts<Block extends CoachPlanBlock & { done?: boolean }>({
             className={cn(
               "relative isolate grid grid-cols-[64px_minmax(0,1fr)] items-start gap-4 overflow-clip rounded-[22px] p-4 sm:p-5 lg:grid-cols-[96px_minmax(0,1fr)] print:break-inside-avoid print:rounded-none print:border-t print:border-black/30 print:bg-transparent print:px-0 print:text-black",
               onDone && "grid-cols-[52px_minmax(0,1fr)_auto] lg:grid-cols-[96px_minmax(0,1fr)_auto]",
-              dress ? "club-edge bg-group text-club-paper [--club-focus:#ffffff]" : "bg-club-fill"
+              // What is over steps back: the next one is the one in colour.
+              block.done
+                ? dress
+                  ? "club-worn"
+                  : "bg-club-fill text-club-soft"
+                : dress
+                  ? "club-edge bg-group text-club-paper [--club-focus:#ffffff]"
+                  : "bg-club-fill"
             )}
           >
             {dress ? (
@@ -63,8 +76,8 @@ export function PlanParts<Block extends CoachPlanBlock & { done?: boolean }>({
                 onClick={() => onDone(block)}
                 className={cn(
                   "relative grid h-14 w-14 place-items-center self-center rounded-full border-[3px] transition-transform duration-100 active:scale-[0.94]",
-                  dress
-                    ? "border-club-paper aria-pressed:bg-club-paper aria-pressed:text-club-paper-ink"
+                  dress && !block.done
+                    ? "border-club-paper"
                     : "border-club-ink aria-pressed:bg-club-ink aria-pressed:text-club-bg"
                 )}
               >

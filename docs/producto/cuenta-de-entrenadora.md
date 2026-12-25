@@ -18,7 +18,7 @@
 7. **Pedir a su club que confirme** que entrena o entrenó allí.
 8. **Sacar su currículum**: una hoja para imprimir o guardar en PDF desde el navegador. No se guarda ningún archivo.
 9. **Empezar la clase de un club con uno de sus planes.** En «Plan de la clase» ve los suyos, elige uno, lo repasa y lo guarda.
-   Es una copia: el club se queda con la suya y ella con la suya. Sus «notas para ti» no se copian. Del club a su espacio no vuelve nada.
+   Es una copia: el club se queda con la suya y ella con la suya. El nombre que le puso y sus «notas para ti» no se copian. Del club a su espacio no vuelve nada.
 
 ## Quién confirma un trabajo
 

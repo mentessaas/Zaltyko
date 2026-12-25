@@ -61,6 +61,7 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | `RollCall` | Attendance. Everyone starts in, tap who is missing. It records nothing until save. Notices and the last reasons live in the save bar: above it, a phone hides them |
 | `AttendanceDots` | The last classes of one gymnast |
 | `ClassBlock` | A class on the day or on the week (`wrap`: the whole name on narrow blocks) |
+| `PlanForm`, `PlanParts` | A class by its parts, to write and to read. In a club all of them wear the leotard of the group; in a coach's own space, the one of the apparatus |
 | `EmptyStage` | A part of the club with nothing in it: cloth, a gymnast and the one thing to do now |
 | `PanelCloth` | The colour of the section for the headings of the screens not redrawn yet |
 | `Sheet` | The white paper of a web page that lies on the cloth |

@@ -31,8 +31,10 @@ Objetivo: que quien da la clase sepa qué toca hoy (foco y bloques), que lo pued
   - La observación rápida de cada gimnasta es la de la primera parte: «Observación» en su fila de Pasar lista. El panel lo recuerda.
 - **Pantalla del rediseño (25-12-2026): «Plan de la clase»**, en `/owner/attendance/plan` (`ClassPlan`). Se abre desde la clase en Hoy y desde la ficha de una clase en Horario, así que se puede preparar la de la semana que viene.
   - Sin plan: «Escribirlo de cero», «El de siempre en esta clase» (el modelo) o **«Uno de tus planes»**, si quien mira tiene cuenta propia de entrenadora (ADR-0036 §6).
-  - Uno de los suyos se abre como copia sin guardar. Al guardar, es un guion normal de la clase, escrito por el mismo servicio y con el permiso de siempre; nada en él dice de dónde salió. Sus notas («notas para ti») no se copian, y se lo dice. Un enlace a un elemento que ya no está en la biblioteca tampoco.
-  - Con plan: se lee en grande, y desde que empieza la clase un toque marca cada parte como hecha. «Cambiarlo» usa el mismo editor que los planes de la entrenadora (`PlanForm`).
+  - Uno de los suyos se abre como copia sin guardar. Al guardar, es un guion normal de la clase, escrito por el mismo servicio y con el permiso de siempre; nada en él dice de dónde salió. Ni el nombre de su plan ni sus notas («notas para ti») se copian; lo segundo se lo dice. Un enlace a un elemento que ya no está en la biblioteca tampoco.
+  - Con plan: se lee en grande, y desde que empieza la clase un toque marca cada parte como hecha; lo hecho se apaga y destaca lo que toca. Si no se ha podido guardar, la parte vuelve a como estaba en el servidor y se dice. «Cambiarlo» usa el mismo editor que los planes de la entrenadora (`PlanForm`).
+  - Las partes llevan el maillot del grupo, no el del aparato: en un club el color dice de quién es la clase.
+  - Con algo sin guardar, un enlace del menú pregunta antes de salir. Cambiar el plan de siempre, también, si ya había uno.
   - Los aparatos son los de lo que entrena el club, más los que el plan ya tenga.
   - Con el club en solo lectura o la clase cancelada se puede leer, pero no hay botones para cambiar nada.
   - Los textos dicen «plan de la clase», «parte» y «plan de siempre» (glosario). Lo que sigue describe el servicio, que no cambia, y la pantalla anterior.

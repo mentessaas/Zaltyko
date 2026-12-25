@@ -86,7 +86,8 @@ describe("the page of the plan of a class", () => {
   it("copies one of hers without her notes, and only the links that still stand", async () => {
     const { copied } = await open({ ...asked, mio: MINE });
     expect(mocks.one).toHaveBeenCalledWith("u1", MINE);
-    expect(copied).toMatchObject({ title: "Martes de aro", focus: "Martes de aro", note: null, keptNote: true });
+    // Her title is only to tell her which one it is: it does not become the goal of the class.
+    expect(copied).toMatchObject({ title: "Martes de aro", focus: null, note: null, keptNote: true });
     expect(copied!.blocks.map(({ catalogLink }) => catalogLink?.status ?? null)).toEqual(["current", null]);
     expect(JSON.stringify(copied)).not.toContain("Solo para mí");
 
