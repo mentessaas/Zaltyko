@@ -11,6 +11,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
+
+  // Back from an email of /api/profile. It is done by now and needs no session:
+  // it may be another device, and Supabase may still wait for the other mailbox.
+  if (searchParams.get("email_change") === "1") {
+    if (searchParams.has("error")) redirect("/correo-nuevo?error=1");
+    if (searchParams.has("code")) redirect("/correo-nuevo");
+    redirect(searchParams.has("message") ? "/correo-nuevo?falta=1" : "/correo-nuevo?error=1");
+  }
+
   const code = searchParams.get("code");
 
   if (code) {
