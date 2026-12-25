@@ -111,7 +111,7 @@ function Screens() {
                     <Pressable
                       accessibilityRole="button"
                       hitSlop={12}
-                      onPress={() => router.back()}
+                      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
                       style={{ paddingHorizontal: 10 }}
                     >
                       <Words weight="semi">Cerrar</Words>

@@ -93,6 +93,12 @@ export type SendResult =
 
 export type SendBatch = (batch: Batch) => Promise<SendResult>;
 
+/**
+ * Lo que contesta `POST /api/v1/owner/attendance/sync` a quien ya no es de ese
+ * club. Una clase o una gimnasta que no están contestan otra cosa (`not-found`).
+ */
+export const NOT_IN_CLUB = "forbidden";
+
 export type StopReason = "offline" | "unauthorized";
 
 /** Marca confirmada, con lo que quedó guardado en el servidor. */
@@ -113,6 +119,8 @@ export interface FlushSummary {
   confirmed: ConfirmedMark[];
   /** Las marcas descartadas por haber otra más reciente en el servidor. */
   supersededMarks: QueuedMark[];
+  /** Clubes de los que el servidor dice que esta persona ya no es. */
+  lostClubs: string[];
   stoppedBecause?: StopReason;
 }
 
@@ -152,6 +160,7 @@ async function doFlush(store: OfflineStore, send: SendBatch, userId: string): Pr
     remaining: 0,
     confirmed: [],
     supersededMarks: [],
+    lostClubs: [],
   };
 
   const queued = await store.listQueued();
@@ -169,6 +178,15 @@ async function doFlush(store: OfflineStore, send: SendBatch, userId: string): Pr
     list.push(mark);
     groups.set(groupKey, list);
   }
+
+  /** Rechazada para siempre: no se reintenta sola y caduca antes. */
+  const refuse = async (mark: QueuedMark, reason: string) => {
+    const current = await store.getQueued(mark.key);
+    // Si mientras tanto hubo una marca más nueva, esa sigue su camino.
+    if (current?.opId !== mark.opId || current.state !== "pending") return;
+    await store.putQueued({ ...current, state: "failed", attempts: current.attempts + 1, lastError: reason });
+    summary.failed += 1;
+  };
 
   /**
    * Envía un trozo. Si el servidor lo rechaza entero (por ejemplo, una
@@ -207,24 +225,22 @@ async function doFlush(store: OfflineStore, send: SendBatch, userId: string): Pr
     }
 
     if (result.kind === "rejected") {
+      // Ya no es de ese club: vale para todo lo que le quedaba por enviar de él,
+      // y no se pregunta marca a marca.
+      if (result.code === NOT_IN_CLUB) {
+        summary.lostClubs.push(batch.academyId);
+        for (const mark of mine) {
+          if (mark.academyId === batch.academyId) await refuse(mark, NOT_IN_CLUB);
+        }
+        return true;
+      }
       if (chunk.length > 1) {
         for (const single of chunk) {
           if (!(await sendChunk([single]))) return false;
         }
         return true;
       }
-      const only = chunk[0]!;
-      const current = await store.getQueued(only.key);
-      // Si mientras tanto hubo una marca más nueva, esa sigue su camino.
-      if (current && current.opId === only.opId) {
-        await store.putQueued({
-          ...current,
-          state: "failed",
-          attempts: current.attempts + 1,
-          lastError: result.code ?? `http-${result.status}`,
-        });
-        summary.failed += 1;
-      }
+      await refuse(chunk[0]!, result.code ?? `http-${result.status}`);
       return true;
     }
 
@@ -252,6 +268,7 @@ async function doFlush(store: OfflineStore, send: SendBatch, userId: string): Pr
 
   outer: for (const marks of groups.values()) {
     for (let i = 0; i < marks.length; i += SYNC_BATCH_SIZE) {
+      if (summary.lostClubs.includes(marks[0]!.academyId)) break;
       if (!(await sendChunk(marks.slice(i, i + SYNC_BATCH_SIZE)))) break outer;
     }
   }

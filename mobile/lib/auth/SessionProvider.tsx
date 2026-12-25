@@ -11,6 +11,7 @@ import type { AppSession, ClubSeat } from '@/lib/club/contracts';
 import { recordActiveNow } from '@/lib/biometrics';
 import { cancelReminders } from '@/lib/reminders';
 
+import { askAgainAfterNo, settleIn } from './seats';
 import { forgetSession, supabase } from './supabase';
 
 /** Who used this phone last: with no signal an old session cannot be renewed, and her lists are still hers. */
@@ -89,19 +90,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ]);
   }, []);
 
+  /** What the server has just said of her, on screen and on the phone. */
+  const renew = useCallback((who: Who, session: AppSession) => {
+    setState((now) => (now.status === 'in' && now.who.id === who.id ? { ...now, session } : now));
+    void settleIn(who.id, session).catch(() => undefined);
+  }, []);
+
   const enter = useCallback(
     async (who: Who) => {
       try {
         const session = await readKeeping(`session:${who.id}`, () => apiGet<AppSession>('app/session'), {
           // Straight in with what the phone knows of her; her seats are looked at behind.
           slowMs: 0,
-          late: (fresh) =>
-            setState((now) => (now.status === 'in' && now.who.id === who.id ? { ...now, session: fresh } : now)),
+          late: (fresh) => renew(who, fresh),
           refused: (error) => {
             if (error instanceof ApiError && error.problem === 'signed-out') void leave();
           },
         });
         setState({ status: 'in', who, session });
+        void settleIn(who.id, session).catch(() => undefined);
         // What was marked with no signal leaves as soon as she is back.
         void sendWaiting(who.id).catch(() => undefined);
       } catch (error) {
@@ -115,7 +122,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [leave]
+    [leave, renew]
   );
 
   const start = useCallback(async () => {
@@ -149,6 +156,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     return () => data.subscription.unsubscribe();
   }, [leave, start]);
+
+  const who = state.status === 'in' ? state.who : null;
+  useEffect(() => {
+    if (who) return askAgainAfterNo(who.id, (session) => renew(who, session), () => void leave());
+  }, [leave, renew, who]);
 
   const value = useMemo<SessionValue>(() => {
     const session = state.status === 'in' ? state.session : null;

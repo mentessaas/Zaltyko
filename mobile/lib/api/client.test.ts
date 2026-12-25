@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), refreshSession: vi.fn() }));
 vi.mock('@/lib/auth/supabase', () => ({ supabase: { auth }, API_BASE: 'https://club.test/' }));
 
-import { apiGet, ApiError, apiPost } from './client';
+import { apiGet, ApiError, apiPost, isNotHers } from './client';
 
 const session = (token: string) => ({ data: { session: { access_token: token } }, error: null });
 const answer = (status: number, body: unknown) =>
@@ -53,6 +53,19 @@ describe('talking to the server', () => {
   it("takes a hotel's welcome page for no signal", async () => {
     fetched.mockResolvedValue(answer(200, '<html>Bienvenido</html>'));
     expect((await problemOf(apiGet('x')))[0]).toBe('offline');
+  });
+
+  it('knows when it is Zaltyko that says that something is not hers', async () => {
+    const asks = (status: number, body: unknown) => {
+      fetched.mockResolvedValue(answer(status, body));
+      return apiGet('x').catch(isNotHers);
+    };
+    const type = 'https://zaltyko.com/problems/not-found';
+    expect(await asks(404, { type })).toBe(true);
+    expect(await asks(403, { type })).toBe(true);
+    expect(await asks(409, { type })).toBe(false);
+    expect(await asks(404, '<html>Not found</html>')).toBe(false);
+    expect(await asks(403, { type: 'https://hotel.test/problems/not-found' })).toBe(false);
   });
 
   it('says what the server says when it refuses, and never its insides', async () => {

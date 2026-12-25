@@ -7,17 +7,19 @@
  */
 
 import { createClient } from "@/lib/supabase/client";
+import { isDemoAnswering } from "@/modules/demo/demo-guard";
 import { OFFLINE_ATTENDANCE_EVENT } from "./events";
 import { createIndexedDbStore, createMemoryStore, type OfflineStore } from "./store";
 import { countPending, flushQueue, type Batch, type FlushSummary, type SendResult } from "./queue";
 import { clearForSignOut, expireOfflineData, pendingBeforeSignOut } from "./lifecycle";
-import { saveSnapshot, type TodayPayload } from "./snapshot";
+import { getFreshSnapshots, saveSnapshot, type TodayPayload } from "./snapshot";
 import {
   isAttendanceStatus,
   type OfflineAttendanceSource,
   type SyncOutcome,
   type SyncResultEntry,
   type TodaySnapshot,
+  snapshotKey,
 } from "./types";
 
 /** Evento del navegador: la cola o las listas han cambiado. */
@@ -26,6 +28,8 @@ export { OFFLINE_ATTENDANCE_EVENT };
 export interface OfflineAttendanceChange {
   /** Resultado del último envío, si el cambio viene de enviar la cola. */
   flush?: FlushSummary;
+  /** Club cuya lista se acaba de borrar: el servidor dice que ya no es de él. */
+  forgottenClub?: string;
 }
 
 export const LAST_USER_KEY = "zaltyko:offline-attendance:user";
@@ -110,6 +114,18 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const PROBLEM = "https://zaltyko.com/problems/";
+
+/**
+ * Cómo llama Zaltyko a su «no» (`not-found`, `forbidden`…). Sin valor si no lo
+ * dice Zaltyko: la página de error de algo que esté en medio no cuenta.
+ */
+function problemCode(body: unknown): string | undefined {
+  return isPlainObject(body) && typeof body.type === "string" && body.type.startsWith(PROBLEM)
+    ? body.type.slice(PROBLEM.length)
+    : undefined;
+}
+
 /**
  * Convierte la respuesta HTTP de `POST /api/attendance` (o, con
  * `idKey: "enrollmentId"`, la de `POST /api/v1/owner/attendance/sync`) en un
@@ -125,7 +141,7 @@ export function interpretSyncResponse(
   if (status === 401) return { kind: "unauthorized" };
   if (status === 408 || status === 429 || status >= 500) return { kind: "retry" };
   if (status >= 400) {
-    const code = isPlainObject(body) && typeof body.code === "string" ? body.code : undefined;
+    const code = isPlainObject(body) && typeof body.code === "string" ? body.code : problemCode(body);
     return { kind: "rejected", status, code };
   }
 
@@ -197,6 +213,8 @@ function batchRequest(batch: Batch): { url: string; body: unknown; idKey: "athle
 }
 
 export async function sendBatch(batch: Batch): Promise<SendResult> {
+  // Las marcas de verdad esperan a salir de la demo.
+  if (isDemoAnswering()) return { kind: "retry" };
   try {
     const request = batchRequest(batch);
     const response = await fetch(request.url, {
@@ -222,6 +240,13 @@ export async function sendBatch(batch: Batch): Promise<SendResult> {
   }
 }
 
+/** Envía la cola. De los clubes de los que ya no es, tampoco se queda la lista. */
+export async function flushAttendance(store: OfflineStore, userId: string): Promise<FlushSummary> {
+  const summary = await flushQueue(store, sendBatch, { userId });
+  for (const academyId of summary.lostClubs) await forgetClubList(userId, academyId);
+  return summary;
+}
+
 /** Envía las marcas pendientes. Devuelve `null` si no se sabe quién es la usuaria. */
 export async function syncPendingAttendance(): Promise<FlushSummary | null> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
@@ -235,7 +260,7 @@ export async function syncPendingAttendance(): Promise<FlushSummary | null> {
   }
   const userId = await resolveUserId();
   if (!userId) return null;
-  const summary = await flushQueue(getOfflineStore(), sendBatch, { userId });
+  const summary = await flushAttendance(getOfflineStore(), userId);
   notifyOfflineAttendanceChanged({ flush: summary });
   return summary;
 }
@@ -244,6 +269,49 @@ export async function pendingAttendanceCount(): Promise<number> {
   const userId = await resolveUserId();
   if (!userId) return 0;
   return countPending(getOfflineStore(), userId);
+}
+
+/** Listas borradas hasta ahora: lo que se pidió antes de la última no se guarda. */
+let forgotten = 0;
+
+/** Borra la lista (con nombres) de un club en este navegador, y solo la suya. */
+async function forgetClubList(userId: string, academyId: string): Promise<void> {
+  forgotten += 1;
+  try {
+    await getOfflineStore().deleteSnapshot(snapshotKey(userId, academyId));
+    notifyOfflineAttendanceChanged({ forgottenClub: academyId });
+  } catch {
+    // Sin almacén no hay lista que borrar.
+  }
+}
+
+/**
+ * Pide la lista de hoy de una academia. Si el servidor contesta que no es suya
+ * (403 o 404), borra la que hubiera guardada. Sin red, con un error pasajero o
+ * con la sesión caducada no borra nada.
+ */
+async function readToday(academyId: string, source?: OfflineAttendanceSource): Promise<TodayPayload | null> {
+  if ((typeof navigator !== "undefined" && navigator.onLine === false) || isDemoAnswering()) return null;
+  try {
+    const url =
+      source === "owner"
+        ? `/api/v1/owner/attendance/today?organizationId=${encodeURIComponent(academyId)}`
+        : `/api/attendance/today?academyId=${encodeURIComponent(academyId)}`;
+    const response = await fetch(url, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    const body: unknown = await response.json();
+    if ((response.status === 403 || response.status === 404) && problemCode(body)) {
+      const userId = await resolveUserId();
+      if (userId) await forgetClubList(userId, academyId);
+    }
+    if (!response.ok) return null;
+    const payload = isPlainObject(body) && isPlainObject(body.data) ? (body.data as unknown as TodayPayload) : null;
+    return payload && Array.isArray(payload.sessions) && typeof payload.userId === "string" ? payload : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -255,21 +323,10 @@ export async function refreshTodaySnapshot(
   academyId: string,
   source?: OfflineAttendanceSource
 ): Promise<TodaySnapshot | null> {
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  const before = forgotten;
+  const payload = await readToday(academyId, source);
+  if (!payload || before !== forgotten) return null;
   try {
-    const url =
-      source === "owner"
-        ? `/api/v1/owner/attendance/today?organizationId=${encodeURIComponent(academyId)}`
-        : `/api/attendance/today?academyId=${encodeURIComponent(academyId)}`;
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    if (!response.ok) return null;
-    const body: unknown = await response.json();
-    const payload = isPlainObject(body) && isPlainObject(body.data) ? (body.data as unknown as TodayPayload) : null;
-    if (!payload || !Array.isArray(payload.sessions) || typeof payload.userId !== "string") return null;
-
     // Se descartan sesiones o estados con forma inesperada antes de guardarlos.
     const safe: TodayPayload = {
       ...payload,
@@ -315,6 +372,19 @@ export async function clearOfflineAttendanceData(
     // Si IndexedDB falla no hay nada más que borrar desde aquí.
   }
   notifyOfflineAttendanceChanged();
+}
+
+/**
+ * Pregunta por cada lista guardada de quien ha entrado, esté en la página que
+ * esté: a quien ya no es de un club, sus pantallas no se le abren y nadie más
+ * lo preguntaría. Solo pregunta: no renueva lo guardado ni alarga su plazo.
+ */
+export async function checkKeptLists(): Promise<void> {
+  const userId = await getSessionUserId();
+  if (!userId) return;
+  for (const { academyId, source } of await getFreshSnapshots(getOfflineStore(), userId)) {
+    await readToday(academyId, source);
+  }
 }
 
 /** Borra lo caducado (listas de más de 36 h, marcas de más de 7 días). */

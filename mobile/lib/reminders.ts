@@ -41,8 +41,10 @@ export async function turnReminders(on: boolean): Promise<boolean> {
 }
 export async function cancelReminders(): Promise<void> {
   await AsyncStorage.removeItem(KEY);
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await unplanReminders();
 }
+/** The ones already planned. The switch stays as she left it. */
+export const unplanReminders = () => Notifications.cancelAllScheduledNotificationsAsync();
 
 /** The classes of today whose list is still to be taken, with the hour to say it. */
 export const toRemind = (classes: readonly ClubClass[], now: Date) =>
@@ -56,7 +58,7 @@ export const toRemind = (classes: readonly ClubClass[], now: Date) =>
 /** Each time the day is read: what was taken stops being announced. */
 export async function planReminders(classes: readonly ClubClass[], now = new Date()): Promise<void> {
   if (!(await remindersOn())) return;
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await unplanReminders();
   for (const { item, at } of toRemind(classes, now)) {
     await Notifications.scheduleNotificationAsync({
       // One for each class, even if two reads of the day arrive together.

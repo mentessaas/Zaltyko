@@ -13,13 +13,13 @@ source:
 - Ahora le contesta «ahora no» (503): la sesión se queda como estaba y se renueva al salir de la demo. Sigue sin salir ninguna llamada a Supabase. **Sin SQL ni variables.**
 - Probado con la librería y la cookie reales (`tests/demo-keeps-session.test.ts`) y en Chromium en local, con un servicio de acceso falso, antes y después del cambio.
 
-## 2026-12-25 — Las invitaciones del panel antiguo, retiradas
+## 2026-12-24 — El móvil y la web olvidan las listas de un club cuando alguien deja de ser de él
 
-- Quedaban tres clases de invitación del panel retirado. Solo se podían crear en `/dashboard/users`, y no abrían ni `/owner` ni `/familia`. Responden 410 y su código está borrado (`/api/invitations`, `/api/athletes/invite`, `/api/link-requests` y `/api/admin/users`).
-- Quien abra un enlace viejo lee «Esta invitación ya no vale» y que pida otra a su club.
-- Al iniciar sesión ya no se manda a nadie a una de esas páginas.
-- `/dashboard/users` conserva la lista y «Quitar»; para invitar enlaza a Equipo y Familias.
-- **Sin SQL.** Las tres tablas siguen, sin uso; borrarlas es otra decisión. Detalle en `docs/producto/invitaciones-equipo.md`.
+- Lo encontró la revisión de seguridad de la PR 491 (quitar el acceso): a quien se le quitaba, su móvil y su navegador seguían guardando hasta 36 horas la última lista, con nombres de gimnastas. Pasaba desde antes. **Sin SQL ni variables.**
+- Un 403 o un 404 de Zaltyko para un club borra lo guardado de ese club en ese dispositivo, y solo eso. Sin cobertura, con un 5xx, un 401, un 429 o una página de error que no sea nuestra no se borra nada.
+- La app lo descubre al leer el día o la semana, al enviar marcas o al abrirse (`app/session` ya no nombra el club), y el club desaparece también de la pantalla y de los recordatorios. La web lo pregunta en cualquier página, porque las del club ya no se le abren. A la demo pública, que contesta con las mismas palabras que el servidor, no se le hace caso.
+- Las marcas que no llegó a enviar no llevan nombres: se rechazan todas de una vez, no se reintentan y se borran en tres días como mucho. Si le devuelven el acceso antes, la clase se las enseña sin guardar. **Decidido por Elvis (25 dic):** borrarlas al momento perdería una lista real si se quita el acceso por error.
+- Límite: a un dispositivo sin conexión, o en el que nadie abre Zaltyko, no se le puede avisar. Detalle en `docs/producto/hoy-y-pasar-lista.md`.
 
 ## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
 
@@ -45,6 +45,14 @@ source:
 - Fase 2 del plan de comunidad. Una entrenadora se da de alta sin que la invite un club: nombre, qué entrena y zona. Desde el primer día tiene la biblioteca y sus planes de clase, para el móvil o en papel.
 - Es suya: sin gimnastas, sin club y se la puede llevar o borrar. Quien ya está en un club la abre desde su menú y sigue entrando donde siempre.
 - Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224170000_coach_accounts_candidate.sql`, **sin aplicar**. Antes de encenderla hay tres cosas pendientes: ADR-0036, «Before switching it on». Detalle en `docs/producto/cuenta-de-entrenadora.md`.
+
+## 2026-12-25 — Las invitaciones del panel antiguo, retiradas
+
+- Quedaban tres clases de invitación del panel retirado. Solo se podían crear en `/dashboard/users`, y no abrían ni `/owner` ni `/familia`. Responden 410 y su código está borrado (`/api/invitations`, `/api/athletes/invite`, `/api/link-requests` y `/api/admin/users`).
+- Quien abra un enlace viejo lee «Esta invitación ya no vale» y que pida otra a su club.
+- Al iniciar sesión ya no se manda a nadie a una de esas páginas.
+- `/dashboard/users` conserva la lista y «Quitar»; para invitar enlaza a Equipo y Familias.
+- **Sin SQL.** Las tres tablas siguen, sin uso; borrarlas es otra decisión. Detalle en `docs/producto/invitaciones-equipo.md`.
 
 ## 2026-12-24 — Las páginas de dentro, con el color de la portada
 
