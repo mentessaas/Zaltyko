@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { initials } from "@/lib/club-ui/design";
 import type { StaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 
+import { ClubIcon } from "../ClubIcon";
 import { clothOf, loadAvatarFiles } from "./useGymnast";
 
 interface Person { key: string; name: string; avatar?: StaffAvatar }
@@ -56,7 +57,8 @@ export function TeamFace({ person: { name, avatar }, face }: { person: Person; f
         // eslint-disable-next-line @next/next/no-img-element
         <img src={face} alt="" className="block h-full w-full" />
       ) : (
-        initials(name)
+        // Somebody of the team whose name nobody has written yet has no initials.
+        initials(name) || <ClubIcon name="cuenta" className="h-7 w-7" />
       )}
     </span>
   );

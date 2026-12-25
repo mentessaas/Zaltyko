@@ -1,10 +1,10 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
-## 2026-12-25 — The drawing of whoever coaches or runs a club (not applied)
+## 2026-12-25 — The drawing of whoever coaches or runs a club (staging only)
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261225100000_staff_avatars_candidate.sql` | `2e65b17a3c0061fecd12a16a55f08ac5683de2e31b992a2a184ac2931d1b78f3` | Sin aplicar en ningún entorno. Espera la autorización de Elvis |
+| `20261225100000_staff_avatars_candidate.sql` | `2e65b17a3c0061fecd12a16a55f08ac5683de2e31b992a2a184ac2931d1b78f3` | Aplicada en staging el 25-12-2026 (autorización de Elvis). No aplicada en producción |
 
 Adds one table, `zaltyko.staff_avatars`: one row for each account that saved the
 3D drawing of itself (docs/producto/tu-avatar.md). Seven short codes: hairstyle,
