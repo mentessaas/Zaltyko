@@ -1,3 +1,4 @@
+import { isAssistantOffered } from "@/modules/assistant/application/menu";
 import { getOwnerNoticesBundle } from "@/modules/family-access/application/family-notices";
 import { QUESTION_MAX_DAYS, TIME_TO_ANSWER_MS } from "@/modules/family-answers/domain/family-answers";
 import { localIsoDate } from "@/modules/family-portal/domain/local-date";
@@ -16,13 +17,14 @@ export async function ClubNoticesScreen({ scope, userId }: { scope: OwnerScope; 
   const organizationId = scope.organization.id;
   const site = scope.locations.find(({ id }) => id === scope.selectedLocationId) ?? scope.locations[0]!;
   const now = new Date();
-  const [bundle, looks] = await Promise.all([
+  const [bundle, looks, assistant] = await Promise.all([
     getOwnerNoticesBundle({
       organizationId,
       locationId: site.id,
       actor: { userId, memberId: scope.member.id },
     }),
     getAcademyLooks(organizationId),
+    isAssistantOffered(scope.member, organizationId),
   ]);
   const timezone = site.timezone ?? "Europe/Madrid";
   const today = localIsoDate(now, timezone);
@@ -38,6 +40,7 @@ export async function ClubNoticesScreen({ scope, userId }: { scope: OwnerScope; 
     >
       <ClubNotices
         organizationId={organizationId}
+        assistant={assistant}
         sites={scope.locations.map(({ id, name }) => ({ id, name }))}
         groups={bundle.groups.map(({ id, name, locationId }) => ({
           id,

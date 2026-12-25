@@ -28,6 +28,8 @@ export interface AssistantProps {
   /** Where a notice is sent from: it depends on what the club has turned on. */
   noticesPath: string;
   may: { accept: boolean; withdraw: boolean };
+  /** What she came to do, if she may. */
+  start?: AssistantTool;
 }
 
 /** Who gets the texts and what they do with them, in the words the owner accepts (assistantTerms). */
@@ -51,7 +53,7 @@ export function Assistant(props: AssistantProps) {
   const [status, setStatus] = useState(props.status);
   const [siteId, setSiteId] = useState(props.siteId ?? (props.wholeClub ? null : (sites[0]?.id ?? null)));
   const tasks = TASKS.filter(({ value }) => tools.includes(value));
-  const [task, setTask] = useState<Task>(tasks[0]?.value ?? "question");
+  const [task, setTask] = useState<Task>((tasks.find(({ value }) => value === props.start) ?? tasks[0])?.value ?? "question");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const place = { organizationId, locationId: siteId };

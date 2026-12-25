@@ -69,5 +69,7 @@ An early pass found a real error: the day of a WhatsApp message came back as a b
 3. Check the hash (`node scripts/candidates/verify-candidate-hashes.mjs`) and apply the candidate.
 4. Set the key and the flag, and publish again. To go back, remove the flag: the tables can stay.
 
-Not done yet: a button inside "Pega tu lista", Avisos and the gymnast's record (`src/components/club/`, busy with another
-change), the menu entry and the phone app. Until the first one, a list and a notice are copied by hand.
+It is in the menu, inside Club, and Avisos has a link to it (`src/modules/assistant/application/menu.ts` says for whom).
+
+Not done yet: a button inside "Pega tu lista" and the gymnast's record (`src/components/club/`, busy with another
+change) and the phone app. Until the first one, a list and a notice are copied by hand.
