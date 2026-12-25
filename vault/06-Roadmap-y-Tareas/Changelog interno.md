@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-25 — El plan de la clase, con la pantalla nueva; y los planes de la entrenadora en su club, parte C (apagado)
+
+- **Plan de la clase:** pantalla propia con los colores del grupo, en `/owner/attendance/plan`. Antes estaba dentro de la asistencia antigua. Se escribe por partes, se lee en grande y durante la clase se marca lo hecho con un toque.
+- Se abre también desde Horario, para preparar clases de otros días.
+- **Uno de tus planes:** quien tiene cuenta propia de entrenadora empieza la clase con uno de los suyos. Es una copia y sus notas no viajan. Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED`, apagado en producción.
+- Los textos dejan de decir «guion» y «modelo»: «plan de la clase» y «plan de siempre» (glosario).
+- **Sin SQL ni variables.** Detalle en `docs/producto/planificacion-sesiones.md` y ADR-0036.
+
 ## 2026-12-25 — Abrir la demo ya no cierra la sesión de nadie
 
 - Quien tenía la sesión abierta y entraba en `/demo` justo cuando tocaba renovarla, la perdía, y con ella las listas de clase guardadas en ese dispositivo. La demo contestaba «prohibido» (403) al servicio de acceso y la librería de Supabase lo tomaba por definitivo. Lo encontró la revisión de seguridad de la PR 496.

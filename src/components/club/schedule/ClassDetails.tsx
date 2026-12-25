@@ -42,6 +42,8 @@ interface ClassDetailsProps {
   /** One day can be changed, and its families are told. */
   tellsFamilies: boolean;
   hasCoaches: boolean;
+  /** Its plan can be written and read. */
+  hasPlan?: boolean;
   /** Ending the class for good, with its places and its fees. */
   canEnd?: boolean;
   onClose: () => void;
@@ -132,10 +134,19 @@ export function ClassDetails(props: ClassDetailsProps) {
             ) : null}
           </div>
         )}
-        {reaches.length && !changing ? (
-          <ClubButton tone="soft" className="justify-self-start" onClick={() => setChanging(true)}>
-            Cambiar la clase
-          </ClubButton>
+        {!changing && (reaches.length || (props.hasPlan && !item.cancelled)) ? (
+          <div className="flex flex-wrap gap-2">
+            {props.hasPlan && !item.cancelled ? (
+              <ClubButton asChild tone="soft">
+                <Link href={`/owner/attendance/plan?${list}`}>Plan de la clase</Link>
+              </ClubButton>
+            ) : null}
+            {reaches.length ? (
+              <ClubButton tone="soft" onClick={() => setChanging(true)}>
+                Cambiar la clase
+              </ClubButton>
+            ) : null}
+          </div>
         ) : null}
         {reaches.length && changing ? <ChangeClass {...props} date={date} reaches={reaches} /> : null}
       </div>

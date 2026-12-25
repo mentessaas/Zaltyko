@@ -36,7 +36,7 @@ export function unauthenticated(): NextResponse {
     problemResponse({
       status: 401,
       title: "Autenticación requerida",
-      detail: "Inicia sesión para ver el guion de la sesión.",
+      detail: "Inicia sesión para ver el plan de la clase.",
       type: "authentication-required",
     })
   );
