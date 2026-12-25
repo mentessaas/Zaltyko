@@ -8,7 +8,8 @@
  *  - las lecturas de la API se contestan con datos de ejemplo, sin red;
  *  - cualquier escritura (método distinto de GET/HEAD, incluidas las acciones
  *    de servidor de Next) se rechaza y avisa de que en la demo no se guarda nada;
- *  - ninguna petición llega a la base de datos de Supabase;
+ *  - ninguna petición llega a la base de datos de Supabase, y a quien tenga la
+ *    sesión abierta no se le cierra: renovarla espera a que salga de la demo;
  *  - nada pide el panel real (/owner, /familia): ni la navegación ni la
  *    precarga de enlaces de Next, que de otro modo traería páginas con datos de
  *    la cuenta de quien tenga una sesión abierta;
@@ -67,6 +68,8 @@ export interface DemoFetchOptions {
 
 const READ_METHODS = new Set(["GET", "HEAD"]);
 const DATABASE_HOST_SUFFIXES = [".supabase.co", ".supabase.in"];
+/** The login service, on the same host as the database. */
+const LOGIN_PREFIX = "/auth/v1/";
 
 function problem(status: number, type: string, title: string, detail: string): Response {
   return new Response(JSON.stringify({ type: `https://zaltyko.com/problems/${type}`, title, status, detail }), {
@@ -77,6 +80,15 @@ function problem(status: number, type: string, title: string, detail: string): R
 
 export function demoBlockedResponse(): Response {
   return problem(403, "forbidden", "Acción no disponible en la demo", DEMO_NOTICE_DETAIL);
+}
+
+/**
+ * For the login service only. supabase-js takes a 4xx as final: with an expired
+ * token it deletes the session and signs out whoever opened the demo. It takes a
+ * 503 as passing, keeps the session and renews it once the guard is gone.
+ */
+function demoLoginPausedResponse(): Response {
+  return problem(503, "service-unavailable", "Sesión en pausa en la demo", "Tu sesión se renueva al salir de la demo.");
 }
 
 function demoNotFoundResponse(): Response {
@@ -100,7 +112,7 @@ export function createDemoFetch(options: DemoFetchOptions): typeof fetch {
     // La base de datos queda fuera de la demo, venga de donde venga la llamada.
     if (DATABASE_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix))) {
       report(method, url.pathname, "database-blocked");
-      return demoBlockedResponse();
+      return url.pathname.startsWith(LOGIN_PREFIX) ? demoLoginPausedResponse() : demoBlockedResponse();
     }
 
     if (url.origin !== origin) {

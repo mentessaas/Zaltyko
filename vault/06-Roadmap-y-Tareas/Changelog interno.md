@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-25 — Abrir la demo ya no cierra la sesión de nadie
+
+- Quien tenía la sesión abierta y entraba en `/demo` justo cuando tocaba renovarla, la perdía, y con ella las listas de clase guardadas en ese dispositivo. La demo contestaba «prohibido» (403) al servicio de acceso y la librería de Supabase lo tomaba por definitivo. Lo encontró la revisión de seguridad de la PR 496.
+- Ahora le contesta «ahora no» (503): la sesión se queda como estaba y se renueva al salir de la demo. Sigue sin salir ninguna llamada a Supabase. **Sin SQL ni variables.**
+- Probado con la librería y la cookie reales (`tests/demo-keeps-session.test.ts`) y en Chromium en local, con un servicio de acceso falso, antes y después del cambio.
+
 ## 2026-12-24 — El móvil y la web olvidan las listas de un club cuando alguien deja de ser de él
 
 - Lo encontró la revisión de seguridad de la PR 491 (quitar el acceso): a quien se le quitaba, su móvil y su navegador seguían guardando hasta 36 horas la última lista, con nombres de gimnastas. Pasaba desde antes. **Sin SQL ni variables.**
