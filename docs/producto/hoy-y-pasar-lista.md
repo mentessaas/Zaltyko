@@ -99,10 +99,10 @@ device forgets them. The same rule on the web and in the app (`app-movil.md`):
   it does not renew the list nor its 36 hours. The public demo answers with the same words as the server and is not believed (`isDemoAnswering`).
 - A coach who loses her last site gets the same: nothing of that club is hers to see. She keeps a list again the next time she opens Hoy with one.
 
-**Her marks still to be sent (proposed, for Elvis to confirm).** The server no longer takes them, whenever they were made: the hour of a mark comes
+**Her marks still to be sent** (kept three days at most: decided by Elvis, 2026-12-25). The server no longer takes them, whenever they were made: the hour of a mark comes
 from the device, so it proves nothing. They have no names, only identifiers. The first no refuses all the ones of that club, without asking for each
 one and without trying again, and they are deleted in three days at most, like any refused mark. If her access is given back before that,
-the class shows them as not saved and "Guardar lista" sends them. Meanwhile the club sees that list as missing in Hoy. The ones of her other clubs leave as usual.
+the class shows them as not saved and "Guardar lista" sends them: deleting them at once would lose a real list when an access is taken away by mistake. Meanwhile the club sees that list as missing in Hoy. The ones of her other clubs leave as usual.
 
 **What it does not reach.** A device with no signal, or where nobody opens Zaltyko, is not told anything. With no signal the kept list can still be
 opened until its 36 hours are over; after that it is not shown, and it is deleted the next time Zaltyko opens there.
