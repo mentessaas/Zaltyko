@@ -3,7 +3,7 @@
  * clave de idempotencia nueva por intento del usuario. Nunca muestra detalles
  * técnicos: solo el mensaje que devuelve el servidor o uno genérico.
  */
-export type FamilyFetchResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
+export type FamilyFetchResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string; code?: string };
 
 const GENERIC = "No se pudo completar la acción. Vuelve a intentarlo en unos minutos.";
 
@@ -33,7 +33,7 @@ export async function familyRequest<T>(
     const record = payload !== null && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
     if (response.ok && record?.ok === true) return { ok: true, data: record.data as T };
     const message = typeof record?.message === "string" && record.message.trim() ? record.message : GENERIC;
-    return { ok: false, status: response.status, message };
+    return { ok: false, status: response.status, message, ...(typeof record?.code === "string" ? { code: record.code } : {}) };
   } catch {
     return { ok: false, status: 0, message: GENERIC };
   }

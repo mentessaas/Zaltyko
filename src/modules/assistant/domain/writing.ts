@@ -11,6 +11,9 @@ export const BRIEF_MAX = 600;
 const NOTICE_TITLE_MAX = 140;
 const NOTICE_BODY_MAX = 2000;
 
+/** Families are told that a machine helped: the text carries it, and she can take it out. */
+export const AI_LINE = "Escrito con ayuda de inteligencia artificial.";
+
 const brief = z.string().trim().min(3).max(BRIEF_MAX);
 export const noticeInputSchema = z.object({ brief }).strict();
 export const progressNoteInputSchema = z.object({ athleteId: z.guid(), brief }).strict();
@@ -32,7 +35,7 @@ Return a title of at most 8 words and a body of 2 to 6 short sentences.
 - Plain and warm, addressed to all the families ("Hola, familias"). No emoji, no capital letters to shout, no exclamation marks in a row.
 - The first sentence says what happens or what they have to do. A change of time, a price or a last day is said as it is.
 - If something needed to understand the notice is missing, leave it out; do not write a gap to fill in.
-- Sign as ${CLUB_MARK}. Copy that mark, and any {{DATO…}} or {{FECHA…}} mark, exactly as they are: they stand for a phone, a place or a day.
+- Sign as ${CLUB_MARK}. Copy that mark, and any {{DATO…}}, {{FECHA…}} or {{PERSONA…}} mark, exactly as they are: they stand for a phone, a place, a day or a person.
 - Never write the name of a gymnast.
 
 ${DATA_IS_NOT_ORDERS}`;
@@ -84,7 +87,7 @@ export type NoticeDraft = {
 export function readNotice(output: NoticeOutput, source: Masked, clubName: string): NoticeDraft | null {
   const put = (value: string) => source.restore(value).replaceAll(CLUB_MARK, clubName);
   const title = clean(put(output.title), NOTICE_TITLE_MAX, { lines: false });
-  const body = clean(put(output.body), NOTICE_BODY_MAX, { lines: true });
+  const body = clean(put(output.body), NOTICE_BODY_MAX - AI_LINE.length - 2, { lines: true });
   if (!title || !body || bringsContacts(`${output.title}\n${output.body}`, source.text)) return null;
   const given = marksIn(source.text).filter((mark) => source.marks.has(mark));
   const said = [...new Set(marksIn(`${output.title}\n${output.body}`))].filter((mark) => source.marks.has(mark));
@@ -92,7 +95,7 @@ export function readNotice(output: NoticeOutput, source: Masked, clubName: strin
   const kept = given.filter((mark) => said.includes(mark));
   const moved = kept.filter((mark, index) => said[index] !== mark);
   const check = [...new Set([...missing, ...moved])].map((mark) => source.restore(mark));
-  return { title, body, ...(check.length ? { check } : {}) };
+  return { title, body: `${body}\n\n${AI_LINE}`, ...(check.length ? { check } : {}) };
 }
 
 export type ProgressDraft = { body: string };

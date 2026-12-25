@@ -96,3 +96,16 @@ Set in production and checked the same day: both reach a Gmail inbox in seconds,
 up to ten minutes. The other emails (access link of a confirmed account, invitation, change of address) are still the English ones of Supabase. The
 sender is `@11717456.brevosend.com`,
 because Brevo does not count zaltyko.com as an authenticated domain, although DKIM (`brevo1`, `brevo2`) and DMARC are in its DNS.
+
+## The recovery goes through our server, and two emails that wait — 2026-12-24
+
+- "He olvidado la contraseña" now asks `POST /api/auth/password-recovery`, and the new password goes to `POST /api/auth/new-password`. Before, the
+  page spoke to Supabase. The link carries a seal of the mailbox (ADR-0037), and `/reset-password` opens only with it: being signed in is not enough.
+  With a link that is late, used up or from before this change, the page says so and sends another. With today's emails Supabase gives five minutes from
+  when the email was asked for (it did before too, and the page now says "unos minutos").
+- Checked that day in production with a link that does not exist: Supabase accepts going back to `/auth/callback` with the seal, and refuses another site.
+- `/auth/confirm` no longer confirms with a GET. It shows a button in `/confirmar-correo`.
+- **Not applied, only with Elvis's yes:** `supabase/templates/candidates/confirmation.html` and `recovery.html`. They point to that button, so the
+  scanner of a mailbox neither confirms an account nor uses up the link, and the link works on any device and for an hour instead of five minutes. To apply them: publish this change first, then
+  Supabase, Authentication, Emails, paste both, send one of each to an own address and open it. To go back, paste the ones of `supabase/templates/`.
+  Both were tried with Supabase Auth 2.188.1 on a local computer, not in staging or production.

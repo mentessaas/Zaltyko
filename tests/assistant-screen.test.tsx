@@ -21,7 +21,7 @@ const props = (over: Partial<AssistantProps> = {}): AssistantProps => ({
   tools: ASSISTANT_TOOLS.filter((tool) => tool !== "photo"),
   questions: questionsFor("owner").map((id) => ({ id, label: QUESTIONS[id].label })),
   status: { accepted: true, suspended: false, uses: 3, limit: 200 },
-  terms: { version: "2026-12-25:anthropic", provider: "anthropic" },
+  terms: { version: "2026-12-25:anthropic", provider: "anthropic", names: true },
   noticesPath: "/owner/avisos",
   may: { accept: true, withdraw: true },
   ...over,
@@ -56,6 +56,19 @@ describe("The screen of the assistant", () => {
     press("Encender el ayudante");
     await screen.findByText("¿En qué te ayudo?");
     expect(sent).toMatchObject([{ method: "PUT", body: { version: "2026-12-25:anthropic" } }]);
+  });
+
+  it("without names: only notices and buttons, and the text she accepts says so", () => {
+    const narrow = { tools: ["question", "notice"] as AssistantProps["tools"], terms: { version: "v", provider: "anthropic" as const, names: false } };
+    const { unmount } = render(<Assistant {...props({ ...narrow, status: { accepted: false, suspended: false, uses: 0, limit: 200 } })} />);
+    expect(screen.getByText(/tapamos los nombres de gimnastas, familias y equipo/u)).toBeTruthy();
+    expect(screen.queryByText(/ordenar una lista|Ordena la lista/u)).toBeNull();
+    expect(screen.getByRole("link", { name: "política de privacidad" }).getAttribute("href")).toBe("/politica-privacidad");
+    unmount();
+    render(<Assistant {...props(narrow)} />);
+    expect(screen.getAllByRole("button", { name: /^¿/u }).length).toBe(4);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /lista|gimnasta/u })).toBeNull();
   });
 
   it("a coach has neither fees, nor notices, nor lists, nor the switch", () => {

@@ -32,10 +32,13 @@ describe("essential launch sitemap", () => {
   });
 
   it("uses the real content revision rather than the request time", async () => {
+    const revisions = new Map(await Promise.all(BLOG_SLUGS.map(async slug => [slug as string, (await loadBlogPost("es", slug))!.dateModified] as const)));
+    // The blog index, the calculator and the kit change with the newest guide.
+    const newest = [...revisions.values()].sort().at(-1);
     for (const entry of await sitemap()) {
       const path = new URL(entry.url).pathname;
-      const slug = path.match(/^\/blog\/(.+)$/)?.[1] ?? (/^\/(?:blog$|recursos\/)/.test(path) ? BLOG_SLUGS[0] : null);
-      const revision = slug ? (await loadBlogPost("es", slug))!.dateModified : "2026-10-26";
+      const slug = path.match(/^\/blog\/(.+)$/)?.[1];
+      const revision = slug ? revisions.get(slug) : /^\/(?:blog$|recursos\/)/.test(path) ? newest : "2026-10-26";
       expect(entry.lastModified, entry.url).toEqual(new Date(`${revision}T00:00:00Z`));
     }
   });

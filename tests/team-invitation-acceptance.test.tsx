@@ -131,4 +131,34 @@ describe("TeamInvitationAcceptance", () => {
     expect(screen.getByRole("button", { name: "Aceptar invitación" })).toBeDisabled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("pide antes la contraseña nueva a una cuenta anterior, sin perder el enlace, y luego deja aceptar", async () => {
+    let proven = false;
+    const calls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      if (String(input) === "/api/auth/password-recovery") return { ...json(200, { requested: true }), ok: true } as Response;
+      return json(200, { ...inspected, mailboxProofRequired: !proven });
+    }));
+    render(<TeamInvitationAcceptance />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mándame el correo" }));
+    expect(screen.queryByRole("button", { name: "Aceptar invitación" })).toBeNull();
+    await screen.findByText(/vuelve a esta pantalla/u);
+    expect(calls.at(-1)).toEqual({ url: "/api/auth/password-recovery", body: { next: "/staff/accept" } });
+    proven = true;
+    fireEvent.click(screen.getByRole("button", { name: "Ya la he cambiado" }));
+    expect(await screen.findByRole("button", { name: "Aceptar invitación" })).toBeEnabled();
+    expect(calls.at(-1)).toEqual({ url: "/api/v1/staff/invitations/inspect", body: { token: TOKEN } });
+    expect(sdkBoot).not.toHaveBeenCalled();
+  });
+
+  it("si el servidor lo pide al aceptar, va a ese paso y no al de enlace inválido", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/inspect")
+      ? json(200, inspected)
+      : { status: 403, json: async () => ({ ok: false, code: "MAILBOX_PROOF_REQUIRED" }) } as Response));
+    render(<TeamInvitationAcceptance />);
+    fireEvent.click(await screen.findByRole("button", { name: "Aceptar invitación" }));
+    expect(await screen.findByRole("button", { name: "Mándame el correo" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

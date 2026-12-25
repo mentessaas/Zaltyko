@@ -48,6 +48,8 @@ export interface ClubScheduleProps {
   canCreate: boolean;
   /** Ending a class for good. */
   canEnd?: boolean;
+  /** The classes have a plan to write. */
+  hasPlans?: boolean;
   /** Changing one day tells the families: only where that is on. */
   tellsFamilies: boolean;
   /** The demo: the clock stands still at `readAt`. */
@@ -417,7 +419,7 @@ export function ClubSchedule(props: ClubScheduleProps) {
             tellsFamilies={tellsFamilies}
             hasCoaches={Boolean(choices?.coaches)}
             canEnd={canCreate && Boolean(props.canEnd)}
-
+            hasPlan={props.hasPlans}
             onClose={leave}
             onLeave={onLeave}
             onLeaveAndRead={leaveAndRead}

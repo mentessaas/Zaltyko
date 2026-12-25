@@ -1,8 +1,10 @@
+import { db } from "@/db";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getClassChoices, getClubWeek } from "@/modules/scheduling/application/club-week";
 import { addDays, isIsoDate, startOfWeek, todayIn } from "@/modules/scheduling/domain/calendar";
+import { isSessionPlanAvailableForPage } from "@/modules/session-plans/application/session-plan-service";
 
 import { ClubShell } from "../ClubShell";
 import { ClubSchedule } from "./ClubScheduleLazy";
@@ -24,10 +26,11 @@ export async function ClubScheduleScreen({
     (scope.locations.find(({ id }) => id === site) ?? scope.locations[0])?.timezone ?? "Europe/Madrid"
   );
   const from = startOfWeek(isIsoDate(date) ? date : today);
-  const [classes, choices, tellsFamilies] = await Promise.all([
+  const [classes, choices, tellsFamilies, hasPlans] = await Promise.all([
     getClubWeek(scope, { from, to: addDays(from, 6) }, site),
     coach ? null : getClassChoices(scope),
     coach ? false : isFamilyAccessAvailableForPage(),
+    isSessionPlanAvailableForPage(db),
   ]);
   return (
     <ClubShell
@@ -48,7 +51,7 @@ export async function ClubScheduleScreen({
         choices={choices}
         canCreate={!coach && isGroupClassEnrollmentEnabled()}
         canEnd={!coach && isGroupClassEnrollmentEnabled()}
-
+        hasPlans={hasPlans}
         tellsFamilies={tellsFamilies}
       />
     </ClubShell>

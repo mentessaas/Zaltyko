@@ -108,11 +108,16 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     assertDisposablePostgres();
     vi.stubEnv("ZALTYKO_ASSISTANT_ENABLED", "true");
     vi.stubEnv("ZALTYKO_ASSISTANT_PHOTO_ENABLED", "true");
+    vi.stubEnv("ZALTYKO_ASSISTANT_NAMES_ENABLED", "true");
     vi.stubEnv("ZALTYKO_ASSISTANT_PROVIDER", "");
     vi.stubEnv("ANTHROPIC_API_KEY", "never-used-by-tests");
     if (!(await exists("zaltyko.athlete_observations"))) {
       await candidate("20261111120000_athlete_progress_candidate.sql");
       undo.push(() => db.execute(sql`drop table zaltyko.athlete_observations, zaltyko.athlete_objective_status_history, zaltyko.athlete_objectives`));
+    }
+    if (!(await exists("zaltyko.admission_requests"))) {
+      await candidate("20261110120000_admission_requests_candidate.sql");
+      undo.push(() => db.execute(sql`drop table zaltyko.admission_requests, zaltyko.admission_links`));
     }
     expect(await isAssistantAvailable()).toBe(false);
     await candidate("20261224160000_assistant_candidate.sql");
@@ -270,6 +275,41 @@ describe.skipIf(!disposablePgEnabled)("The assistant, on disposable PostgreSQL",
     const sent = JSON.stringify(provider.sent);
     expect(sent).not.toMatch(/20\/12\/2026|Mayor 5/u);
     expect((proposal as { body: string }).body).toContain("el 20/12/2026 en la calle Mayor 5");
+  });
+
+  it("without the flag of names nothing about one gymnast is even prepared, and a notice hides who the club knows", async () => {
+    vi.stubEnv("ZALTYKO_ASSISTANT_NAMES_ENABLED", "false");
+    try {
+      // Another text, another acceptance.
+      await expect(ask(sol.owner, sol, "notice")).rejects.toMatchObject({ status: 409 });
+      await acceptAssistant(await scopeOf(sol.owner, sol), sol.owner.userId, assistantTerms());
+      for (const tool of ["list", "photo", "progress_note"] as const) await expect(ask(sol.owner, sol, tool)).rejects.toMatchObject({ status: 503 });
+      await expect(ask(sol.owner, sol, "question", { text: "quién debe dinero" })).rejects.toMatchObject({ status: 503 });
+      await expect(ask(sol.owner, sol, "question", { id: "today" })).resolves.toMatchObject({ outcome: "proposed" });
+      expect(provider.sent).toHaveLength(0);
+      provider.answer = async () => ({ title: "Enhorabuena", body: "Hola, familias. {{PERSONA1}} compite, y {{PERSONA2}} trae agua." });
+      const { proposal } = await ask(sol.owner, sol, "notice", { brief: "almudena ApellidoSOL compite y MadreSOL trae agua" });
+      expect(JSON.stringify(provider.sent)).not.toMatch(/almudena|ApellidoSOL|MadreSOL/iu);
+      expect((proposal as { body: string }).body).toMatch(/almudena ApellidoSOL compite, y MadreSOL trae agua\.\n\nEscrito con ayuda/u);
+    } finally {
+      vi.stubEnv("ZALTYKO_ASSISTANT_NAMES_ENABLED", "true");
+      await acceptAssistant(await scopeOf(sol.owner, sol), sol.owner.userId, assistantTerms());
+    }
+  });
+
+  it("a notice hides also who asked for a trial and who opened the academy, each in her own club only", async () => {
+    await db.execute(sql`update auth.users set raw_user_meta_data = '{"full_name":"Olimpia Duarte"}'::jsonb where id = ${sol.owner.userId}::uuid`);
+    const link = randomUUID();
+    const org = sql`${sol.organizationId}::uuid`;
+    await db.execute(sql`insert into zaltyko.admission_links (id, organization_id, location_id, token, created_by_member_id)
+      values (${link}::uuid, ${org}, ${sol.site}::uuid, ${randomUUID().replaceAll("-", "")}, ${sol.owner.memberId}::uuid)`);
+    await db.execute(sql`insert into zaltyko.admission_requests (organization_id, location_id, link_id, submission_id, contact_name, contact_email, athlete_given_name, privacy_consent_version, privacy_consent_at)
+      values (${org}, ${sol.site}::uuid, ${link}::uuid, gen_random_uuid(), 'Begoña Iturbe', 'ci-trial@example.invalid', 'Iria', '2026-11-10', now())`);
+    const brief = "enhorabuena a iria, hija de begoña iturbe. pregunta a olimpia duarte";
+    await ask(sol.owner, sol, "notice", { brief });
+    expect(provider.sent.at(-1)!.text).not.toMatch(/iria|begoña|iturbe|olimpia|duarte/iu);
+    await ask(luna.owner, luna, "notice", { brief });
+    expect(provider.sent.at(-1)!.text).toContain(brief);
   });
 
   it("who does not see the whole club says which site; it is never chosen for her", async () => {

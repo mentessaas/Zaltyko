@@ -276,7 +276,7 @@ describe("L2 — copy pública presente en componentes", () => {
     expect(terms).toContain("Zaltyko se reserva");
     expect(privacy).toContain("operada bajo la marca Zaltyko");
     expect(terms).toContain("26 de octubre de 2026");
-    expect(privacy).toContain("26 de octubre de 2026");
+    expect(privacy).toContain("25 de diciembre de 2026");
     // Both documents must expose the same actual seller and pending-status notice.
     expect(terms).toContain("<SellerIdentification />");
     expect(privacy).toContain("<SellerIdentification />");

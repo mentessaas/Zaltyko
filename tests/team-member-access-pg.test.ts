@@ -432,7 +432,7 @@ describe.skipIf(!disposablePgEnabled)("taking the access of somebody of the team
     expect((await c.preview(nora.memberId)).invitations).toBe(1);
     await c.take(nora.memberId);
     expect((await listCanonicalTeamAccess({ organizationId: c.organizationId, actor: c.owner })).invitations).toMatchObject([{ status: "pending", expired: true }]);
-    await db.execute(sql`insert into auth.users (id, email, email_confirmed_at) values (${invited}::uuid, ${`ci-${invited}@example.invalid`}, now())`);
+    await db.execute(sql`insert into auth.users (id, email, email_confirmed_at, created_at) values (${invited}::uuid, ${`ci-${invited}@example.invalid`}, now(), now() + interval '1 hour')`);
     await db.execute(sql`insert into auth.identities (provider_id, user_id, identity_data, provider)
       values (${invited}, ${invited}::uuid, ${JSON.stringify({ email: `ci-${invited}@example.invalid` })}::jsonb, 'email')`);
     const accept = () => acceptCanonicalTeamInvitation({ userId: invited, token: token!, idempotencyKey: key() });

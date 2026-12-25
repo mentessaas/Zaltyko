@@ -6,7 +6,9 @@ import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { FAMILY_INVITATION_PATH } from "@/lib/auth/family-invitation-fragment";
+
+const INVITATION_PATHS = ["/staff/accept", FAMILY_INVITATION_PATH];
 
 export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
   const [password, setPassword] = useState("");
@@ -14,12 +16,8 @@ export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  let supabase: ReturnType<typeof createClient> | null = null;
-  try {
-    supabase = createClient();
-  } catch {
-    supabase = null;
-  }
+  /** The invitation waits in the other tab: its secret is not here, so there is nothing to continue to. */
+  const fromInvitation = INVITATION_PATHS.includes(nextPath);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,29 +30,21 @@ export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
       setError("Las contraseñas no coinciden.");
       return;
     }
-    if (!supabase) {
-      setError(
-        "El servicio de acceso no está disponible. Inténtalo más tarde."
-      );
-      return;
-    }
 
     setBusy(true);
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
-        password,
+      const response = await fetch("/api/auth/new-password", {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
       });
-      if (updateError) {
-        setError(
-          "El enlace puede haber caducado. Solicita uno nuevo e inténtalo otra vez."
-        );
-      } else {
-        setSaved(true);
-      }
+      const answer = (await response.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (response.ok && answer?.ok === true) setSaved(true);
+      else setError(answer?.message ?? "No pudimos cambiar la contraseña. Inténtalo otra vez.");
     } catch {
-      setError(
-        "No pudimos cambiar la contraseña. Solicita un enlace nuevo e inténtalo otra vez."
-      );
+      setError("No pudimos cambiar la contraseña. Inténtalo otra vez.");
     } finally {
       setBusy(false);
     }
@@ -62,15 +52,21 @@ export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
 
   return (
     <AuthPageShell
-      title="Crea una contraseña nueva"
-      description="Elige una contraseña de al menos 8 caracteres."
+      title={saved ? "Contraseña cambiada" : "Crea una contraseña nueva"}
+      description={
+        saved
+          ? "Hemos cerrado la cuenta en los demás móviles y ordenadores."
+          : "Elige una contraseña de al menos 8 caracteres."
+      }
       footer={
-        <Link
-          href="/auth/login"
-          className="font-semibold text-zaltyko-indigo hover:underline"
-        >
-          Volver a iniciar sesión
-        </Link>
+        saved ? null : (
+          <Link
+            href="/auth/login"
+            className="font-semibold text-zaltyko-indigo hover:underline"
+          >
+            Volver a iniciar sesión
+          </Link>
+        )
       }
       sideTitle="Protege tu cuenta"
       sideDescription="La nueva contraseña sustituirá a la anterior para acceder a Zaltyko."
@@ -89,9 +85,16 @@ export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
           >
             La contraseña se actualizó correctamente.
           </p>
-          <Button asChild className="w-full">
-            <Link href={nextPath}>Continuar</Link>
-          </Button>
+          {fromInvitation ? (
+            <p className="text-sm">
+              Vuelve a tu invitación: sigue abierta en la otra pestaña. Si la cerraste, toca otra vez el enlace que te
+              pasó tu club.
+            </p>
+          ) : (
+            <Button asChild className="w-full">
+              <Link href={nextPath}>Continuar</Link>
+            </Button>
+          )}
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
