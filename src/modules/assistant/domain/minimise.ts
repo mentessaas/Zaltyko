@@ -165,7 +165,7 @@ const MARK = /\{\{([A-Z]{1,10}\d{0,5})\}\}/gu;
 export const marksIn = (text: string): string[] => [...text.matchAll(MARK)].map((match) => match[0]);
 
 /** Contacts and identity numbers become marks. Also full dates and addresses where they are of a child, not of an event. */
-export function mask(source: string, options: { dates: boolean; addresses: boolean }): Masked {
+export function mask(source: string, options: { dates: boolean; addresses: boolean; people?: KnownPeople; club?: { name: string; mark: string } }): Masked {
   const kept = new Map<string, string>();
   const put = (letters: string) => (value: string) => {
     const mark = `{{${letters}${kept.size + 1}}}`;
@@ -175,11 +175,14 @@ export function mask(source: string, options: { dates: boolean; addresses: boole
   // Marks and tags are ours: nobody types one to read what it hides or to close the block of her text.
   let text = plainText(source).replace(/[{}<>]/gu, " ");
   text = text.replace(EMAIL, put("DATO")).replace(IBAN, put("DATO"));
+  // Before the people: a gymnast can be called as the town of the club.
+  if (options.club) text = maskPhrase(text, options.club.name, options.club.mark);
   // Before the numbers: «12/03/2015» has eight digits too. The day of an event stays.
   if (options.dates) text = text.replace(FULL_DATE, put("FECHA"));
   text = text.replace(LONG_NUMBER, put("DATO")).replace(ID_CARD, put("DATO"));
   if (options.addresses) text = hideAddresses(text, put("DATO"));
   text = text.replace(PHONE, (value) => (value.trim().replace(FULL_DATE, "") === "" || SEASON.test(value.trim()) ? value : put("DATO")(value)));
+  if (options.people) text = hidePeople(text, options.people, put("PERSONA"));
   return {
     text,
     marks: new Set(kept.keys()),
@@ -189,6 +192,68 @@ export function mask(source: string, options: { dates: boolean; addresses: boole
 
 const PARTICLES = new Set(["de", "del", "la", "las", "el", "los", "y", "da", "do", "dos", "di", "van", "von"]);
 const parts = (name: string) => (plainText(name).match(/[\p{L}\p{M}]+/gu) ?? []).map(fold).filter((part) => part.length > 1 && !PARTICLES.has(part));
+
+export type PersonName = { given: string; family: string; preferred: string | null };
+export type KnownPeople = { given: ReadonlySet<string>; family: ReadonlySet<string> };
+export const knownPeople = (people: readonly PersonName[]): KnownPeople => ({
+  given: new Set(people.flatMap(({ given, preferred }) => [...parts(given), ...parts(preferred ?? "")])),
+  family: new Set(people.flatMap(({ family }) => parts(family))),
+});
+const words = (list: string): ReadonlySet<string> => new Set(list.split(" "));
+/** «El domingo», «en abril»: in lower case, or with a number after them, they are days. */
+const CALENDAR = words("lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre");
+/** Names and surnames that in lower case are words of a notice: «hace sol», «la sala mayor», «campos de verano». */
+const EVERYDAY = words(
+  "sol luz mar paz luna rosa clara claro blanca blanco alma estrella victoria gala perla reyes rey cruz pilar salud alba aurora gloria gracia nieves mercedes consuelo esperanza campo campos plaza mayor sala salas casa casas rubio rubia moreno morena delgado rojo calvo bueno buena bravo torre torres castillo iglesia iglesias puerta puertas fuente fuentes rio rios vega valle prado monte montes flor flores ramos santo santos santa san fiesta caballero guerrero duro cano pastor marino cuesta parra mesa mora nieto nieta hermano hermana primo prima barra suelo salto base nivel grupo clase clases palma maza cinta aro pelota club gimnasia familia familias equipo escuela parte grande pequeno pequena nuevo nueva real alto alta largo corta corto bello bella franco cerca verdugo escudero zapatero marques conde duque barrio calle cabello arena arenas lago peña pena peral manzano oliva olivas romero salinas navidad pascua"
+);
+const SEPARATED = /^(?:[\s-]{1,3}|['’])$/u;
+/** «Enhorabuena a alma, luna y mar»: where a word is somebody. Also at the beginning. */
+const CALLS_SOMEBODY = /(?:^|[.!?¡¿\n:] {0,3}|(?<!\p{L})(?:a|para|con|entrenadora|entrenador|profe|gimnasta|señorita|hermanas|hermanos|familia) )$/iu;
+/** «La familia moreno», «las hermanas torres»: here a surname too. */
+const CALLS_A_FAMILY = /(?<!\p{L})(?:familias?|herman[oa]s?|apellid(?:o|ad[oa]s?)) $/iu;
+const ONE_MORE = /^(?:, ?| y | e |, y )$/u;
+/**
+ * Everybody the club knows, as marks: any part of any name, however it is typed,
+ * unless it is a word of every day in lower case with nothing around that makes it
+ * a person. What is hidden by mistake comes back the same, so when in doubt it is
+ * hidden.
+ */
+function hidePeople(text: string, known: KnownPeople, put: (value: string) => string): string {
+  const found = [...text.matchAll(/\{\{[^}]{1,20}\}\}|[\p{L}\p{M}]+/gu)].map((match) => {
+    const [word] = match;
+    const plain = fold(word);
+    const from = match.index;
+    const to = from + word.length;
+    const stored = known.given.has(plain) || known.family.has(plain);
+    const day = CALENDAR.has(plain) && (!/^\p{Lu}/u.test(word) || /^ \d/u.test(text.slice(to, to + 2)));
+    const plainWord = day || (EVERYDAY.has(plain) && !/^\p{Lu}/u.test(word));
+    return { plain, from, to, stored, day, sure: stored && !plainWord };
+  });
+  const between = (left: number, right: number) => (found[left] && found[right] ? text.slice(found[left]!.to, found[right]!.from) : "·");
+  let said = "";
+  let from = 0;
+  for (let at = 0; at < found.length; at += 1) {
+    const { stored, day, sure } = found[at]!;
+    if (!stored) continue;
+    const start = found[at]!.from;
+    const given = known.given.has(found[at]!.plain);
+    const beside = given && known.family.has(found[at + 1]?.plain ?? "") && SEPARATED.test(between(at, at + 1));
+    const somebody =
+      sure || beside || (!day && CALLS_A_FAMILY.test(text.slice(Math.max(0, start - 14), start))) || (given && !day && (CALLS_SOMEBODY.test(text.slice(Math.max(0, start - 14), start)) || (from > 0 && ONE_MORE.test(text.slice(from, start)))));
+    if (!somebody) continue;
+    let end = at;
+    for (let next = at + 1; next < found.length && SEPARATED.test(between(next - 1, next)); next += 1) {
+      const { plain, stored: hers, day: date } = found[next]!;
+      if (hers && !date) end = next;
+      // The «o» of «o'connor».
+      else if (plain.length > 1 ? !PARTICLES.has(plain) : !/^['’]$/u.test(between(next, next + 1))) break;
+    }
+    said += text.slice(from, start) + put(text.slice(start, found[end]!.to));
+    from = found[end]!.to;
+    at = end;
+  }
+  return said + text.slice(from);
+}
 
 /**
  * The gymnast's own name becomes a mark. Her first name always; the rest with a

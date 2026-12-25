@@ -14,17 +14,22 @@ routes 503. Decisions: ADR-0035. Risks: `docs/security/ai-assistant-threat-model
    usual preview and confirmation wait.
 4. **Nota de una gimnasta.** Two words from the hall become a note the coach corrects and saves. It is born "Solo equipo".
 
-A photo of a list is built too, with its own flag (`ZALTYKO_ASSISTANT_PHOTO_ENABLED`), which waits for its own assessment.
+**First release: only the buttons and the notice.** Typed questions, lists and notes need `ZALTYKO_ASSISTANT_NAMES_ENABLED=true`,
+because they send names of minors and their assessment leaves a high risk. It stays off in production
+(`docs/legal/borradores/evaluacion-ayudante-primera-version.md`). A photo of a list needs that flag and
+`ZALTYKO_ASSISTANT_PHOTO_ENABLED`.
 
 ## Rules
 
 - **The owner turns it on** for the academy, after reading what leaves and who gets it. Owner or administration turn it off.
 - **It saves and sends nothing.** Every proposal goes through the screen that already did it.
 - **Nothing that is stored leaves**, only what is typed there, without the phones, e-mails, addresses, documents and birth
-  dates it recognises. Names that are typed do leave, except the gymnast's in a note.
+  dates it recognises. In a notice, the names the club has stored are hidden too. Other names that are typed do leave, except the
+  gymnast's in a note.
 - **No health.** A notice, a note or a question that speaks of an injury, weight or an illness is refused, and that line of a
   list stays here. It is a filter of words and misses some (`scripts/assistant-eval/health.ts`).
 - 200 uses, and 1 $, a month per club. Uses that failed count too. The question buttons use no model and do not count.
+- **A notice says it was written with AI**, in its last line. Claude's own text watermark goes in it too.
 - What it says can be wrong: the screen says so, points at numbers nobody gave and at lines that gave no gymnast.
 
 ## Which model, and why

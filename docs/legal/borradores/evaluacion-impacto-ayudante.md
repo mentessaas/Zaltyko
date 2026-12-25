@@ -8,6 +8,10 @@
 > - Lo marcado **[DECIDIR]** corresponde al abogado o a Elvis. Lo marcado **[NO VERIFICADO]** no se ha podido comprobar.
 > - Las afirmaciones técnicas citan el archivo del que salen.
 
+> **25-12-2026:** se separa una primera versión, con avisos y botones de preguntas, que no necesita nombres de menores. Su análisis
+> está en `evaluacion-ayudante-primera-version.md`. Todo lo de aquí sigue valiendo para listas, notas, preguntas escritas y foto,
+> que quedan apagadas con otro interruptor (`ZALTYKO_ASSISTANT_NAMES_ENABLED`).
+
 ## 1. Resumen para quien decide
 
 El personal de un club escribe un texto y el ayudante propone un aviso, una lista ordenada, una nota o la pantalla que
