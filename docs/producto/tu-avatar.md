@@ -17,8 +17,9 @@ Families and other clubs do not see it. The app for phones is not sent it.
 
 ## Rules
 
-- **Seven codes and nothing else:** hairstyle, hair colour, skin, glasses, face (lashes, plain or beard), and the colour and cut of the tracksuit. No picture and no free text.
-- **One body for everybody.** There is no choice of body and no words about it.
+- **A woman or a man, chosen first** (asked for by Elvis on 2026-12-25: with one body for everybody it looked like a woman). Each one has its body and begins with a hairstyle and a face that go with it; every option is open to both, and changing keeps what was chosen.
+- **Eight codes and nothing else:** woman or man, hairstyle, hair colour, skin, glasses, face (lashes, plain or beard), and the colour and cut of the tracksuit. No picture and no free text.
+- **One body for every woman and one for every man.** There is no other choice of body and no words about it.
 - It belongs to the account: one row for each person, with no club in it. It goes with the account, and the return of data of a club does not name it.
 - Only who works in an open club, or has a space as a coach, can save one. Whoever saved it can always see it and remove it, also after leaving, and remove it with the switch off (`DELETE /api/v1/staff/avatar`).
 - The team list only shows the one of somebody who is in that team today.
@@ -30,7 +31,7 @@ Section 2, "Avatar opcional": what is kept, who sees it, that it is voluntary an
 
 ## Pieces
 
-`src/modules/gymnast-avatar/{domain/staff-avatar,application/staff-avatar-service}.ts`, `src/app/api/v1/staff/avatar`, `src/app/tu-avatar`, `MyAvatar.tsx` and `TeamFace.tsx` in `src/components/club/gymnast/`. The body is `public/gimnasta/adulto.bin`, made by `scripts/gymnast-avatar/build-body.ts`. Tests: `tests/staff-avatar-*.test.ts(x)`; the `-pg` one with a disposable database.
+`src/modules/gymnast-avatar/{domain/staff-avatar,application/staff-avatar-service}.ts`, `src/app/api/v1/staff/avatar`, `src/app/tu-avatar`, `MyAvatar.tsx` and `TeamFace.tsx` in `src/components/club/gymnast/`. The bodies are `public/gimnasta/adulto.bin`, the woman, and `hombre.bin`, made by `scripts/gymnast-avatar/build-body.ts`. Tests: `tests/staff-avatar-*.test.ts(x)`; the `-pg` one with a disposable database.
 
 ## Not checked yet
 

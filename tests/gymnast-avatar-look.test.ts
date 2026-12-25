@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  BOWS, FACES, FIRST_BOY_LOOK, FIRST_COACH_LOOK, FIRST_LOOK, GLASSES, HAIR_COLORS, HAIR_STYLES, readCoachLook, readLook, SKIN_TONES,
+  BODIES, BOWS, FACES, FIRST_BOY_LOOK, FIRST_COACH_LOOK, FIRST_LOOK, FIRST_MAN_LOOK, GLASSES, HAIR_COLORS, HAIR_STYLES, readCoachLook, readLook,
+  SKIN_TONES, withBody,
 } from "@/lib/gymnast-avatar/look";
 
 describe("what a girl chooses for her gymnast", () => {
@@ -31,14 +32,32 @@ describe("what a girl chooses for her gymnast", () => {
     expect(readLook(FIRST_BOY_LOOK)).toEqual(FIRST_BOY_LOOK);
   });
 
+  it("a coach is a woman or a man, and changing keeps what was chosen", () => {
+    expect(BODIES.map(({ name }) => name)).toEqual(["Mujer", "Hombre"]);
+    // Nobody touched the hair or the face: they change with the body, and come back.
+    expect(withBody(FIRST_COACH_LOOK, "hombre")).toEqual(FIRST_MAN_LOOK);
+    expect(withBody(FIRST_MAN_LOOK, "mujer")).toEqual(FIRST_COACH_LOOK);
+    const chosen = { ...FIRST_COACH_LOOK, hair: "afro", skin: "t7", glasses: "redondas" } as const;
+    expect(withBody(chosen, "hombre")).toEqual({ ...chosen, body: "hombre", face: "lisa" });
+    expect(withBody({ ...FIRST_MAN_LOOK, face: "barba" }, "mujer").face).toBe("pestanas");
+    expect(withBody(chosen, "mujer")).toBe(chosen);
+  });
+
+  it("knows who was kept before there were two bodies, and takes no third one", () => {
+    const { body: _, ...before } = FIRST_COACH_LOOK;
+    expect(readCoachLook(before)).toEqual(FIRST_COACH_LOOK);
+    expect(readCoachLook({ ...before, face: "barba" })).toMatchObject({ body: "hombre", face: "barba" });
+    expect(readCoachLook({ ...FIRST_COACH_LOOK, body: "otro" })).toBeNull();
+  });
+
   it("has one id for each thing", () => {
-    for (const list of [HAIR_STYLES, HAIR_COLORS, SKIN_TONES, GLASSES, BOWS, FACES]) {
+    for (const list of [HAIR_STYLES, HAIR_COLORS, SKIN_TONES, GLASSES, BOWS, FACES, BODIES]) {
       expect(new Set(list.map(({ id }) => id)).size).toBe(list.length);
     }
   });
 });
 
-describe.each([["cuerpo.bin", 300], ["adulto.bin", 360]])("the body in %s", (name, most) => {
+describe.each([["cuerpo.bin", 300], ["adulto.bin", 360], ["hombre.bin", 360]])("the body in %s", (name, most) => {
   const file = join(process.cwd(), "public/gimnasta", name);
   const bytes = readFileSync(file);
   const header = JSON.parse(bytes.subarray(4, 4 + bytes.readUInt32LE(0)).toString("utf8")) as {

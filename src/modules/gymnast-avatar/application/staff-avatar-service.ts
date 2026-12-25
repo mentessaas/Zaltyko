@@ -20,7 +20,7 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
  * (docs/deployment/candidates/20261225100000_staff_avatars_candidate.sql).
  */
 export const STAFF_AVATAR_TABLES = {
-  staff_avatars: ["color", "created_at", "cut", "face", "glasses", "hair", "hair_color", "skin", "updated_at", "user_id"],
+  staff_avatars: ["body", "color", "created_at", "cut", "face", "glasses", "hair", "hair_color", "skin", "updated_at", "user_id"],
 } as const;
 
 let installed = false;
@@ -45,7 +45,7 @@ export async function isStaffAvatarAvailable(ttlMs = 30_000): Promise<boolean> {
 }
 
 /** Made when asked for: this file is loaded with every page of the club. */
-const columns = () => sql.raw(`avatar.hair, avatar.hair_color as "hairColor", avatar.skin, avatar.glasses, avatar.face, avatar.color, avatar.cut`);
+const columns = () => sql.raw(`avatar.body, avatar.hair, avatar.hair_color as "hairColor", avatar.skin, avatar.glasses, avatar.face, avatar.color, avatar.cut`);
 
 /** Coaches or runs a club that is open, or has a space of their own as a coach. */
 async function mayHaveOne(userId: string): Promise<boolean> {
@@ -86,10 +86,10 @@ export async function saveMyAvatar(userId: string, { look, color, cut }: SaveSta
   if (!isStaffAvatarFlagOn() || !(await isInstalled())) throw unavailable();
   if (!(await mayHaveOne(userId))) throw new OperationalError("NOT_FOUND", "Esta página no existe.", 404);
   await db.execute(sql`
-    insert into zaltyko.staff_avatars (user_id, hair, hair_color, skin, glasses, face, color, cut)
-    values (${userId}::uuid, ${look.hair}, ${look.hairColor}, ${look.skin}, ${look.glasses}, ${look.face}, ${color}, ${cut})
+    insert into zaltyko.staff_avatars (user_id, body, hair, hair_color, skin, glasses, face, color, cut)
+    values (${userId}::uuid, ${look.body}, ${look.hair}, ${look.hairColor}, ${look.skin}, ${look.glasses}, ${look.face}, ${color}, ${cut})
     on conflict (user_id) do update set
-      hair = excluded.hair, hair_color = excluded.hair_color, skin = excluded.skin, glasses = excluded.glasses,
+      body = excluded.body, hair = excluded.hair, hair_color = excluded.hair_color, skin = excluded.skin, glasses = excluded.glasses,
       face = excluded.face, color = excluded.color, cut = excluded.cut, updated_at = now()
   `);
 }

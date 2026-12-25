@@ -18,7 +18,12 @@ const anyHead = () => ({
   glasses: any(GLASSES).id,
 });
 export const anyLook = (shape: string): GymnastLook => ({ ...anyHead(), bow: shape === "singlet" ? "no" : any(BOWS).id });
-export const anyCoachLook = (): CoachLook => ({ ...anyHead(), face: any(FACES).id });
+/** A surprise, and still the same woman or man. */
+export const anyCoachLook = (body: CoachLook["body"]): CoachLook => ({
+  ...anyHead(),
+  body,
+  face: any(body === "hombre" ? (["lisa", "barba"] as const) : (["pestanas", "lisa"] as const)),
+});
 
 export const chosen =
   "aria-pressed:shadow-[0_0_0_3px_var(--club-ink)] forced-colors:aria-pressed:outline forced-colors:aria-pressed:outline-[3px] [--club-focus-offset:5px]";

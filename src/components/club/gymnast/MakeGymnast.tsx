@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard } from "@/lib/club-ui/design";
-import { firstLook } from "@/lib/gymnast-avatar/look";
+import { type CoachLook, firstLook, withBody } from "@/lib/gymnast-avatar/look";
 import { cn } from "@/lib/utils";
 
 import { ClubButton, LeotardPicker } from "../controls";
@@ -33,10 +33,11 @@ const tell = (step: Step) =>
   }).catch(() => undefined);
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 
-const CLOTHES: Array<{ shape: Leotard["shape"]; name: string; who: string }> = [
-  { shape: "leotard", name: "Maillot", who: "Gimnasta" },
-  { shape: "singlet", name: "Pantalón corto", who: "Gimnasta" },
-  { shape: "tracksuit", name: "Chándal", who: "Quien entrena" },
+const PEOPLE: Array<{ name: string; shape: Leotard["shape"]; clothes: string; body?: CoachLook["body"] }> = [
+  { name: "Niña", shape: "leotard", clothes: "Maillot" },
+  { name: "Niño", shape: "singlet", clothes: "Pantalón corto" },
+  { name: "Entrenadora", shape: "tracksuit", clothes: "Chándal", body: "mujer" },
+  { name: "Entrenador", shape: "tracksuit", clothes: "Chándal", body: "hombre" },
 ];
 
 /** A gymnast, or whoever trains them: no account, no name, and nothing about them leaves the phone. */
@@ -72,9 +73,10 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
     once("empezada");
     keep(now);
   };
-  const dressAs = (shape: Leotard["shape"]) =>
+  const become = (shape: Leotard["shape"], body?: CoachLook["body"]) =>
     change({
       leotard: { ...leotard, shape },
+      ...(body ? { coach: withBody(all.coach, body) } : {}),
       // Nothing was chosen yet: each one begins with something that goes with the clothes.
       ...(shape !== "tracksuit" && [firstLook("leotard"), firstLook("singlet")].includes(all.look) ? { look: firstLook(shape) } : {}),
     });
@@ -126,19 +128,20 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
         </div>
 
         <div className={cn("grid min-w-0 gap-7", belowHer)}>
-          <Part title="¿Qué ropa lleva?">
-            <div className="grid grid-cols-3 gap-2">
-              {CLOTHES.map(({ shape, name, who }) => (
+          <Part title="¿Quién es?">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {PEOPLE.map(({ name, shape, clothes, body }) => (
                 <button
-                  key={shape}
+                  key={name}
                   type="button"
-                  aria-pressed={shape === leotard.shape}
-                  onClick={() => dressAs(shape)}
+                  aria-label={`${name}, ${clothes.toLowerCase()}`}
+                  aria-pressed={shape === leotard.shape && (!body || body === all.coach.body)}
+                  onClick={() => become(shape, body)}
                   className={cn("grid content-start justify-items-center gap-1 rounded-2xl bg-club-fill px-1.5 py-3 text-center leading-tight", chosen)}
                 >
                   <Garment look={{ ...leotard, shape }} className="mb-1 w-12" />
                   <span className="text-[15px] font-semibold">{name}</span>
-                  <span className="text-sm text-club-soft">{who}</span>
+                  <span className="text-sm text-club-soft">{clothes}</span>
                 </button>
               ))}
             </div>
@@ -161,7 +164,7 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
               onClick={() =>
                 change(
                   {
-                    ...(grownUp ? { coach: anyCoachLook() } : { look: anyLook(leotard.shape) }),
+                    ...(grownUp ? { coach: anyCoachLook(all.coach.body) } : { look: anyLook(leotard.shape) }),
                     leotard: { ...leotard, color: any(LEOTARD_COLORS), cut: any(LEOTARD_CUTS) },
                   },
                   true

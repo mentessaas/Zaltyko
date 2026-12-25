@@ -6,7 +6,7 @@ import type { Leotard } from "@/lib/club-ui/design";
 import { drawCard } from "@/lib/gymnast-avatar/card";
 
 import { ClubButton } from "../controls";
-import { type AnyLook, type Stage, whoWears } from "./useGymnast";
+import { type AnyLook, type Stage, whoIs } from "./useGymnast";
 
 const ADDRESS = "zaltyko.com/crea-tu-gimnasta";
 type Card = { file: File; source: string; grownUp: boolean };
@@ -21,7 +21,7 @@ export function useShareCard(stage: Stage) {
       picture(look, leotard, 1060, { pose: "celebra" }, (source) => {
         drawCard(source, leotard, ADDRESS)
           .then((blob) => {
-            setCard({ file: new File([blob], "mi-gimnasta.png", { type: "image/png" }), source: URL.createObjectURL(blob), grownUp: whoWears(leotard) === "adult" });
+            setCard({ file: new File([blob], "mi-gimnasta.png", { type: "image/png" }), source: URL.createObjectURL(blob), grownUp: whoIs(look) !== "child" });
             done(true);
           })
           .catch(() => done(false));

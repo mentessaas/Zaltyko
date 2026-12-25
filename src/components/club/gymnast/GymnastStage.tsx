@@ -35,9 +35,9 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
   // Another body begins moving.
   useEffect(() => setResting(false), [who]);
   const does: Array<[string, () => void]> =
-    who === "adult"
-      ? GESTURES.map(([pose, name]) => [name, () => gymnast.current?.gesture(pose)])
-      : MOVES.map(([move, name]) => [name, () => gymnast.current?.play(move)]);
+    who === "child"
+      ? MOVES.map(([move, name]) => [name, () => gymnast.current?.play(move)])
+      : GESTURES.map(([pose, name]) => [name, () => gymnast.current?.gesture(pose)]);
 
   return (
     <div className={cn("club-sunny relative isolate h-[min(52svh,460px)] overflow-clip rounded-b-[28px] lg:h-[min(80svh,720px)] lg:rounded-[28px]", className)}>
@@ -68,7 +68,7 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
               {near ? "Cuerpo entero" : "Ver la cara"}
             </ClubButton>
           </div>
-          <div role="group" aria-label={who === "adult" ? "Que haga un gesto" : "Que haga un elemento"} className="absolute inset-x-2 bottom-2.5 flex justify-center gap-1.5">
+          <div role="group" aria-label={who === "child" ? "Que haga un elemento" : "Que haga un gesto"} className="absolute inset-x-2 bottom-2.5 flex justify-center gap-1.5">
             {does.map(([name, act]) => (
               <ClubButton
                 key={name}

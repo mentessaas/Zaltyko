@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-25 — El avatar puede ser de mujer o de hombre
+
+- Elvis, al probar el suyo: «solo se puede elegir mujer». Ahora se elige lo primero, y cada uno tiene su cuerpo, su peinado y su cara de entrada. Lo ya elegido se conserva al cambiar.
+- En `/crea-tu-gimnasta` se elige quién es: niña, niño, entrenadora o entrenador.
+- La candidata `20261225100000_staff_avatars_candidate.sql` suma la columna `body` (no estaba aplicada en producción; en staging hay que ponerla al día). La política de privacidad lo dice.
+
 ## 2026-12-25 — Los chicos y las entrenadoras, en 3D
 
 - **Chicos:** maillot sin mangas y pantalón corto, con el color y el corte de su grupo. Ya se ofrece en el perfil a los grupos masculinos, que antes no lo veían. Cuatro peinados nuevos para todos: melena, de lado, tupé y rapado.

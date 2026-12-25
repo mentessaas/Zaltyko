@@ -31,11 +31,13 @@ export type Move = "mortal" | "rueda" | "pirueta";
 export type Pose = "quieta" | "saluda" | "celebra" | "descansa" | "aplaude";
 interface Clip { fps: number; duration: number; bones: string[]; root: number[][]; com: number[][]; quats: number[][] }
 type Stance = Map<string, Quaternion>;
-/** Two bodies: the one of every girl and boy, and the one of whoever trains them. */
+/** How big the eyes are, how thick the brows and how much colour there is in the cheeks. */
+const FACE = { child: { eye: 1, brow: 1, blush: 1 }, woman: { eye: 0.86, brow: 1, blush: 1 }, man: { eye: 0.82, brow: 1.55, blush: 0.45 } };
+/** The body of every girl and boy, and the two of whoever trains them. */
 export type Who = keyof typeof BIG;
 
 /** A child's head is bigger for the body than the one of a grown-up. */
-const BIG = { child: 1.24, adult: 1.02 };
+const BIG = { child: 1.24, woman: 1.02, man: 1.06 };
 /** Seen from the side, as an element is watched. */
 const TURN: Record<Move, number> = { mortal: -1.05, rueda: -1.2, pirueta: -1.05 };
 
@@ -75,7 +77,7 @@ const NEXT: Record<string, string> = {
   upperarm_r: "lowerarm_r", lowerarm_r: "hand_r", hand_r: "middle_01_r", thigh_r: "calf_r", calf_r: "foot_r",
 };
 
-/** `public/gimnasta/cuerpo.bin` and `movimientos.json`; or `adulto.bin` alone, who does no elements. */
+/** `public/gimnasta/cuerpo.bin` and `movimientos.json`; or a grown-up alone, who does no elements. */
 export interface AvatarFiles { body: ArrayBuffer; moves?: Record<Move, Clip> }
 
 function readBody(file: ArrayBuffer) {
@@ -164,6 +166,7 @@ export function createAvatar(files: AvatarFiles, { calm = false, who = "child" }
   frame.color.set("#2a2340");
   const clothes = createClothes();
   dress(bodySkin, clothes.uniforms, "body");
+  clothes.measure((name) => restAt.get(name)!);
 
   const mesh = new SkinnedMesh(geometry, bodySkin);
   mesh.frustumCulled = false;
@@ -184,7 +187,7 @@ export function createAvatar(files: AvatarFiles, { calm = false, who = "child" }
   head.scale.setScalar(big);
   holder.add(head);
   headBone.add(holder);
-  const face = createFace(skin, hairPaint, who === "child" ? 1 : 0.86);
+  const face = createFace(skin, hairPaint, FACE[who]);
   head.add(face.group);
 
   let shorts: SkinnedMesh | null = null;

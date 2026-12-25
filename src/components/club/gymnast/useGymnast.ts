@@ -16,7 +16,7 @@ export async function loadAvatarFiles(who: Who): Promise<AvatarFiles> {
     if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
     return answer;
   };
-  if (who === "adult") return { body: await get("adulto.bin").then((answer) => answer.arrayBuffer()) };
+  if (who !== "child") return { body: await get(who === "man" ? "hombre.bin" : "adulto.bin").then((answer) => answer.arrayBuffer()) };
   const [body, moves] = await Promise.all([
     get("cuerpo.bin").then((answer) => answer.arrayBuffer()),
     get("movimientos.json").then((answer) => answer.json()),
@@ -25,8 +25,8 @@ export async function loadAvatarFiles(who: Who): Promise<AvatarFiles> {
 }
 
 export const clothOf = ({ color, cut, shape }: Leotard) => ({ base: color.base, light: color.light, cut: cut.id, shape });
-/** Whoever wears a tracksuit is a grown-up. */
-export const whoWears = ({ shape }: Leotard): Who => (shape === "tracksuit" ? "adult" : "child");
+/** Whoever trains them is a grown-up, a woman or a man. */
+export const whoIs = (look: AnyLook): Who => ("body" in look ? (look.body === "hombre" ? "man" : "woman") : "child");
 export type Stage = ReturnType<typeof useGymnast>;
 
 /** After a choice her face stays near for a while, and then she is seen whole. */
@@ -42,7 +42,7 @@ export function useCloseUp(look: AnyLook) {
 
 /** Her on a page. Everything about her stays in the browser. */
 export function useGymnast(look: AnyLook, leotard: Leotard) {
-  const who = whoWears(leotard);
+  const who = whoIs(look);
   const place = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"coming" | "here" | "cannot" | "lost">("coming");
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ export function useGymnast(look: AnyLook, leotard: Leotard) {
         her.wear(wearing.current.look, clothOf(wearing.current.leotard));
         place.current.append(her.canvas);
         her.canvas.setAttribute("role", "img");
-        her.canvas.setAttribute("aria-label", who === "adult" ? "Tu avatar en 3D" : "Tu gimnasta en 3D");
+        her.canvas.setAttribute("aria-label", who === "child" ? "Tu gimnasta en 3D" : "Tu avatar en 3D");
         her.canvas.addEventListener("pointerdown", (event) => her.canvas.setPointerCapture(event.pointerId));
         her.canvas.addEventListener("pointermove", (event) => {
           if (her.canvas.hasPointerCapture(event.pointerId)) her.turn(event.movementX * 0.011);

@@ -27,7 +27,8 @@ import { PERSONAL_AVATAR_TABLES } from "@/modules/data-rights/application/catalo
 import { readStaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 import type { TeamPerson } from "@/modules/owner-dashboard/application/club-home";
 
-const saved = readStaffAvatar({ ...FIRST_COACH_LOOK, face: "barba", color: "cielo", cut: "band" })!;
+const saved = readStaffAvatar({ ...FIRST_COACH_LOOK, body: "hombre", face: "barba", color: "cielo", cut: "band" })!;
+const hers = readStaffAvatar({ ...FIRST_COACH_LOOK, color: "violeta", cut: "v" })!;
 const asked = vi.fn();
 const sent = () =>
   asked.mock.calls.filter(([url]) => url === "/api/v1/staff/avatar").map(([, { method, body }]) => [method, body && JSON.parse(body)]);
@@ -51,7 +52,7 @@ afterEach(() => {
 });
 
 describe("whoever coaches draws themself", () => {
-  it("saves the seven codes and goes back to where it came from", async () => {
+  it("saves the eight codes and goes back to where it came from", async () => {
     render(<MyAvatar saved={null} stored={false} back="/entrenadora/perfil" />);
     fireEvent.click(screen.getByRole("button", { name: "Barba" }));
     fireEvent.click(screen.getByRole("button", { name: "Onda" }));
@@ -60,7 +61,19 @@ describe("whoever coaches draws themself", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/entrenadora/perfil"));
     expect(sent()).toEqual([["PUT", { look: { ...FIRST_COACH_LOOK, face: "barba" }, color: "cielo", cut: "wave" }]]);
-    expect(made).toHaveBeenCalledWith(expect.objectContaining({ who: "adult" }));
+    expect(made).toHaveBeenCalledWith(expect.objectContaining({ who: "woman" }));
+  });
+
+  it("is a woman or a man, chosen at the top, and surprises do not change that", async () => {
+    render(<MyAvatar saved={null} stored={false} back="/owner" />);
+    expect(screen.getByRole("button", { name: "Mujer" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(made).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Hombre" }));
+    await waitFor(() => expect(made).toHaveBeenLastCalledWith(expect.objectContaining({ who: "man" })));
+    for (let i = 0; i < 6; i += 1) fireEvent.click(screen.getByRole("button", { name: "Sorpréndeme" }));
+    expect(screen.getByRole("button", { name: "Hombre" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(sent()[0]?.[1]).toMatchObject({ look: { body: "hombre" } }));
   });
 
   it("begins with the one of the public page only if it was a coach", () => {
@@ -123,14 +136,16 @@ describe("the faces of a team", () => {
   });
 
   it("draws who has one, once, and gives the rest their initials", async () => {
-    show([person("1", "Marta Prueba", { avatar: saved }), person("2", "Luis Ensayo", { avatar: saved }), person("3", "Ana Muestra")]);
+    show([person("1", "Marta Prueba", { avatar: hers }), person("2", "Luis Ensayo", { avatar: saved }), person("3", "Ana Muestra"), person("4", "Leo Boceto", { avatar: saved })]);
     const [marta, luis, ana] = screen.getAllByRole("listitem");
     await waitFor(() => expect(luis!.querySelector("img")).not.toBeNull());
     expect(marta!.querySelector("img")).not.toBeNull();
     expect(within(ana!).getByText("AM")).toBeInTheDocument();
-    await waitFor(() => expect(one.dispose).toHaveBeenCalledTimes(1));
-    expect(made).toHaveBeenCalledTimes(1);
-    expect(asked.mock.calls.map(([url]) => url)).toEqual(["/gimnasta/adulto.bin"]);
+    // One of each body for the whole team, and never the two at once.
+    await waitFor(() => expect(one.dispose).toHaveBeenCalledTimes(2));
+    expect(made.mock.calls.map(([{ who }]) => who).sort()).toEqual(["man", "woman"]);
+    expect(asked.mock.calls.map(([url]) => url).sort()).toEqual(["/gimnasta/adulto.bin", "/gimnasta/hombre.bin"]);
+    expect(one.picture).toHaveBeenCalledTimes(3);
   });
 
   it("never leaves an empty circle: who has no name yet gets the figure of a person", () => {
@@ -145,7 +160,7 @@ describe("what the privacy policy says about it", () => {
   const line = readFileSync("src/app/politica-privacidad/page.tsx", "utf8").split("\n").find((text) => text.includes("Avatar opcional")) ?? "";
 
   it("names everything that is kept, and a new column needs a new word", () => {
-    const words = { hair: "peinado", hair_color: "color de pelo", skin: "tono de piel", glasses: "gafas", face: "cara", color: "color y el dibujo del chándal", cut: "dibujo del chándal" };
+    const words = { body: "si es de mujer o de hombre", hair: "peinado", hair_color: "color de pelo", skin: "tono de piel", glasses: "gafas", face: "cara", color: "color y el dibujo del chándal", cut: "dibujo del chándal" };
     const kept = PERSONAL_AVATAR_TABLES[0].columns.filter((column) => !["user_id", "created_at", "updated_at"].includes(column));
     expect(Object.keys(words).sort()).toEqual([...kept].sort());
     for (const word of Object.values(words)) expect(line).toContain(word);

@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { initials } from "@/lib/club-ui/design";
+import type { Who } from "@/lib/gymnast-avatar/gymnast";
 import type { StaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 
 import { ClubIcon } from "../ClubIcon";
-import { clothOf, loadAvatarFiles } from "./useGymnast";
+import { clothOf, loadAvatarFiles, whoIs } from "./useGymnast";
 
 interface Person { key: string; name: string; avatar?: StaffAvatar }
 
-/** The faces of a team, drawn once by one and the same body. Null when nobody has made theirs: then there is no room for them. */
+/** The faces of a team, drawn once. Null when nobody has made theirs: then there is no room for them. */
 export function useFaces(people: readonly Person[]): Record<string, string> | null {
   const drawn = JSON.stringify(people.flatMap(({ key, avatar }) => (avatar ? [{ key, avatar }] : [])));
   const [faces, setFaces] = useState<Record<string, string>>({});
@@ -18,24 +19,29 @@ export function useFaces(people: readonly Person[]): Record<string, string> | nu
     const all = JSON.parse(drawn) as Array<{ key: string; avatar: StaffAvatar }>;
     if (!all.length) return;
     let gone = false;
-    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles("adult")])
-      .then(async ([{ createAvatar }, files]) => {
-        if (gone) return;
-        const one = createAvatar(files, { calm: true, who: "adult" });
-        try {
-          for (const { key, avatar } of all) {
-            // The page goes on between one and the next.
-            await new Promise((done) => setTimeout(done, 16));
-            if (gone) return;
-            one.wear(avatar.look, clothOf(avatar.leotard));
-            const face = one.picture(144, 144, { pose: "quieta", closeUp: 0.86, yaw: 0.2 });
-            setFaces((had) => ({ ...had, [key]: face }));
-          }
-        } finally {
-          one.dispose();
+    const draw = async (who: Who) => {
+      const theirs = all.filter(({ avatar }) => whoIs(avatar.look) === who);
+      if (!theirs.length || gone) return;
+      const [{ createAvatar }, files] = await Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles(who)]);
+      if (gone) return;
+      const one = createAvatar(files, { calm: true, who });
+      try {
+        for (const { key, avatar } of theirs) {
+          // The page goes on between one and the next.
+          await new Promise((done) => setTimeout(done, 16));
+          if (gone) return;
+          one.wear(avatar.look, clothOf(avatar.leotard));
+          const face = one.picture(144, 144, { pose: "quieta", closeUp: 0.86, yaw: 0.2 });
+          setFaces((had) => ({ ...had, [key]: face }));
         }
-      })
-      // Their initials are still there.
+      } finally {
+        one.dispose();
+      }
+    };
+    // One body after the other. If one cannot come, the initials are still there.
+    void draw("woman")
+      .catch(() => undefined)
+      .then(() => draw("man"))
       .catch(() => undefined);
     return () => {
       gone = true;
