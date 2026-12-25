@@ -36,6 +36,8 @@ export function ProfileEditForm({ user, profile, onUpdated, onCancel }: ProfileE
   const [photoUploadSuccess, setPhotoUploadSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  /** The email she has asked for. It is not hers here until its mailbox says so. */
+  const [askedEmail, setAskedEmail] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -114,6 +116,7 @@ export function ProfileEditForm({ user, profile, onUpdated, onCancel }: ProfileE
     e.preventDefault();
     setError(null);
     setSuccess(false);
+    setAskedEmail(null);
     setIsSubmitting(true);
 
     try {
@@ -186,6 +189,12 @@ export function ProfileEditForm({ user, profile, onUpdated, onCancel }: ProfileE
 
       const payload = await response.json();
       const updated = payload?.data ?? payload;
+      if (updated.emailChangeRequested) {
+        // Not `onUpdated`: it loads the page again, and what she has to do next would be gone.
+        setAskedEmail(updates.email ?? null);
+        setEmail(updated.email ?? "");
+        return;
+      }
       setSuccess(true);
       
       if (onUpdated) {
@@ -313,7 +322,7 @@ export function ProfileEditForm({ user, profile, onUpdated, onCancel }: ProfileE
           />
           {email.trim() !== (user?.email ?? "") && (
             <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400">
-              ⚠️ Al cambiar tu correo, recibirás un email de verificación en la nueva dirección. Debes verificar el nuevo correo para poder iniciar sesión.
+              Te mandaremos un correo a la dirección nueva para comprobar que es tuya. Hasta que lo confirmes, sigues entrando con la de siempre.
             </div>
           )}
           <p className="text-xs text-muted-foreground">
@@ -361,6 +370,18 @@ export function ProfileEditForm({ user, profile, onUpdated, onCancel }: ProfileE
       {error && (
         <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive" role="alert" aria-live="assertive">
           {error}
+        </div>
+      )}
+
+      {askedEmail && (
+        <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400" role="status">
+          <p className="font-semibold">Falta confirmar tu correo nuevo</p>
+          <p className="mt-1">
+            Hemos escrito a {askedEmail}: abre ese correo y pulsa el enlace. Si te llega otro al correo de siempre, ábrelo también, porque hacen falta los dos.
+          </p>
+          <p className="mt-1">
+            Hasta entonces sigues entrando con el de siempre. ¿No te llega nada? Mira si está bien escrito y prueba otra vez en unos minutos.
+          </p>
         </div>
       )}
 

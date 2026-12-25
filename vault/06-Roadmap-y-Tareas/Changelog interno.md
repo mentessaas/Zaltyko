@@ -40,6 +40,14 @@ source:
 - El corte «Rayos» del maillot pasa a ser «Zigzag»: los rayos recordaban a la bandera del sol naciente. Conserva su identificador `sun`, así que los grupos que lo llevan cambian solos.
 - Solo aspecto: los textos, los precios y los legales dicen lo mismo. **Sin SQL ni variables.**
 
+## 2026-12-25 — El correo de tu cuenta cambia cuando lo confirmas
+
+- Al cambiar el correo en el perfil, Zaltyko escribe a la dirección nueva y el cambio se hace al pulsar el enlace. Hasta entonces se entra con el de siempre y la pantalla lo dice.
+- Si Supabase pregunta a los dos buzones, el de siempre y el nuevo, hacen falta los dos. El enlace vale desde otro móvil y acaba en `/correo-nuevo`, que cuenta cómo ha ido.
+- Cambiar solo el correo acababa en error; ya no.
+- Al mirar el perfil de otra persona, el superadministrador ya no ve los formularios de la cuenta: guardaban en la suya, no en la de ella.
+- **Sin SQL ni variables.** Probado contra Supabase Auth en local. Espera a Elvis: pegar en Supabase el correo en español (`supabase/templates/email_change.html`); mientras, sale el inglés. Detalle en `docs/auth/google-and-password-recovery.md`.
+
 ## 2026-12-24 — La cuenta propia de la entrenadora, parte A (apagada)
 
 - Fase 2 del plan de comunidad. Una entrenadora se da de alta sin que la invite un club: nombre, qué entrena y zona. Desde el primer día tiene la biblioteca y sus planes de clase, para el móvil o en papel.
