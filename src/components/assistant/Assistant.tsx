@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -23,7 +24,7 @@ export interface AssistantProps {
   tools: AssistantTool[];
   questions: Array<{ id: QuestionId; label: string }>;
   status: AssistantStatus;
-  terms: { version: string; provider: ProviderId };
+  terms: { version: string; provider: ProviderId; /** Whether what needs the names of gymnasts is open. */ names: boolean };
   /** Where a notice is sent from: it depends on what the club has turned on. */
   noticesPath: string;
   may: { accept: boolean; withdraw: boolean };
@@ -82,7 +83,7 @@ export function Assistant(props: AssistantProps) {
         {may.accept ? (
           <>
             <p>
-              Ordena la lista que tengas, escribe avisos a las familias y contesta a preguntas de tu club. Tú lo lees y decides: no
+              {terms.names ? "Ordena la lista que tengas, escribe avisos" : "Escribe avisos"} a las familias y contesta a preguntas de tu club. Tú lo lees y decides: no
               guarda, no envía y no cobra nada por su cuenta.
             </p>
             <h2 className="mt-8 text-2xl font-bold">Qué sale de Zaltyko</h2>
@@ -92,13 +93,31 @@ export function Assistant(props: AssistantProps) {
                 Antes de salir quitamos los teléfonos, correos, direcciones, documentos y fechas de nacimiento que reconocemos. Alguno
                 puede escaparse: si no hace falta, no lo pegues.
               </li>
-              <li>Los nombres que escribas sí salen: sin leerlos no se puede ordenar una lista. En una pregunta o un aviso no hacen falta.</li>
+              {terms.names ? (
+                <li>
+                  Los nombres que escribas sí salen: sin leerlos no se puede ordenar una lista. En un aviso tapamos los que tienes
+                  guardados.
+                </li>
+              ) : (
+                <>
+                  <li>
+                    En un aviso tapamos los nombres que tienes guardados, de gimnastas, familias y equipo. Uno que no esté guardado sí
+                    sale: no hace falta poner ninguno.
+                  </li>
+                  <li>Las preguntas las contesta Zaltyko con tus datos, sin inteligencia artificial.</li>
+                </>
+              )}
               {tools.includes("photo") ? <li>De una foto sale la foto entera, menos lo que tú tapes.</li> : null}
               <li>De tus datos guardados no sale ninguno. No escribas sobre salud ni lesiones: tenemos un filtro, pero no lo reconoce todo.</li>
             </ul>
             <p className="mt-5 text-club-soft">
               Al encenderlo, nos encargas ese trabajo en nombre del club, para todo tu equipo. Puedes apagarlo cuando quieras. Lo que ya
-              haya salido no se puede recoger.
+              haya salido no se puede recoger. Los avisos llevan una línea que dice que se escribieron con ayuda de inteligencia
+              artificial. Lo contamos en la{" "}
+              <Link href="/politica-privacidad" className="underline underline-offset-4">
+                política de privacidad
+              </Link>
+              .
             </p>
             <ClubButton className="mt-7" disabled={busy} onClick={() => void turn(terms.version)}>
               {busy ? "Encendiendo…" : "Encender el ayudante"}
@@ -129,7 +148,7 @@ export function Assistant(props: AssistantProps) {
       ) : null}
       {/* A change of site starts again: what was on the screen was of the other one. */}
       <div key={`${task}:${siteId}`} className="mt-7">
-        {task === "question" ? <AskQuestion place={place} questions={questions} /> : null}
+        {task === "question" ? <AskQuestion place={place} questions={questions} typed={terms.names} /> : null}
         {task === "notice" ? <WriteNotice place={{ organizationId, locationId: null }} sendFrom={props.noticesPath} /> : null}
         {task === "list" ? <TidyList place={{ organizationId, locationId: null }} photo={tools.includes("photo")} /> : null}
         {task === "progress_note" ? (

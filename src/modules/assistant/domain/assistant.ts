@@ -10,6 +10,12 @@ import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-sco
 /** Exact flags, off by default. The photo has its own: a picture cannot be cleaned on the server. */
 export const ASSISTANT_FLAG = "ZALTYKO_ASSISTANT_ENABLED";
 export const ASSISTANT_PHOTO_FLAG = "ZALTYKO_ASSISTANT_PHOTO_ENABLED";
+/**
+ * What cannot work without sending names of minors: a list, a photo, a note
+ * about one gymnast and a typed question. Apart from the notice, because their
+ * impact assessment leaves a high risk (docs/legal/borradores/evaluacion-impacto-ayudante.md).
+ */
+export const ASSISTANT_NAMES_FLAG = "ZALTYKO_ASSISTANT_NAMES_ENABLED";
 
 /** Which door to Claude. Both addresses are in the code: an environment variable never decides where data goes. */
 export const ASSISTANT_PROVIDER_ENV = "ZALTYKO_ASSISTANT_PROVIDER";
@@ -34,14 +40,16 @@ export function assistantProvider(env: Env = process.env): { id: ProviderId; api
 /** Without a key there is no assistant, whatever the flag says. */
 export const isAssistantOn = (env: Env = process.env): boolean =>
   env[ASSISTANT_FLAG] === "true" && assistantProvider(env) !== null;
+export const isAssistantNamesOn = (env: Env = process.env): boolean =>
+  isAssistantOn(env) && env[ASSISTANT_NAMES_FLAG] === "true";
 export const isAssistantPhotoOn = (env: Env = process.env): boolean =>
-  isAssistantOn(env) && env[ASSISTANT_PHOTO_FLAG] === "true";
+  isAssistantNamesOn(env) && env[ASSISTANT_PHOTO_FLAG] === "true";
 
 /** The words of the screen the owner accepts. Another text is another acceptance: change both at once. */
-const TERMS_DATE = "2026-12-25";
+const TERMS_DATE = "2026-12-26";
 /** With who gets the texts, and whether photos go too: any of them changing has to be accepted again. */
 export function assistantTerms(env: Env = process.env): string {
-  return `${TERMS_DATE}:${assistantProvider(env)?.id ?? "none"}${isAssistantPhotoOn(env) ? "+photo" : ""}`;
+  return `${TERMS_DATE}:${assistantProvider(env)?.id ?? "none"}${isAssistantNamesOn(env) ? "+names" : ""}${isAssistantPhotoOn(env) ? "+photo" : ""}`;
 }
 
 /** Per academy and month. The money, 1 $, is over twice what 200 uses cost: it stops one club from emptying the purse of all. */
@@ -60,6 +68,10 @@ export const ASSISTANT_RATE_LIMIT = { limit: 10, window: 60 } as const;
 
 export const ASSISTANT_TOOLS = ["list", "photo", "notice", "question", "progress_note"] as const;
 export type AssistantTool = (typeof ASSISTANT_TOOLS)[number];
+
+/** Open in this installation. The buttons of `question` always are: only typing one needs names. */
+export const isToolOpen = (tool: AssistantTool, env: Env = process.env): boolean =>
+  tool === "photo" ? isAssistantPhotoOn(env) : tool === "list" || tool === "progress_note" ? isAssistantNamesOn(env) : isAssistantOn(env);
 
 /** The same doors as the screen where each proposal is confirmed. */
 export function mayUseTool(tool: AssistantTool, member: OwnerScope["member"]): boolean {

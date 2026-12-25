@@ -165,7 +165,7 @@ const MARK = /\{\{([A-Z]{1,10}\d{0,5})\}\}/gu;
 export const marksIn = (text: string): string[] => [...text.matchAll(MARK)].map((match) => match[0]);
 
 /** Contacts and identity numbers become marks. Also full dates and addresses where they are of a child, not of an event. */
-export function mask(source: string, options: { dates: boolean; addresses: boolean }): Masked {
+export function mask(source: string, options: { dates: boolean; addresses: boolean; people?: KnownPeople }): Masked {
   const kept = new Map<string, string>();
   const put = (letters: string) => (value: string) => {
     const mark = `{{${letters}${kept.size + 1}}}`;
@@ -180,6 +180,7 @@ export function mask(source: string, options: { dates: boolean; addresses: boole
   text = text.replace(LONG_NUMBER, put("DATO")).replace(ID_CARD, put("DATO"));
   if (options.addresses) text = hideAddresses(text, put("DATO"));
   text = text.replace(PHONE, (value) => (value.trim().replace(FULL_DATE, "") === "" || SEASON.test(value.trim()) ? value : put("DATO")(value)));
+  if (options.people) text = hidePeople(text, options.people, put("PERSONA"));
   return {
     text,
     marks: new Set(kept.keys()),
@@ -189,6 +190,47 @@ export function mask(source: string, options: { dates: boolean; addresses: boole
 
 const PARTICLES = new Set(["de", "del", "la", "las", "el", "los", "y", "da", "do", "dos", "di", "van", "von"]);
 const parts = (name: string) => (plainText(name).match(/[\p{L}\p{M}]+/gu) ?? []).map(fold).filter((part) => part.length > 1 && !PARTICLES.has(part));
+
+export type PersonName = { given: string; family: string; preferred: string | null };
+export type KnownPeople = { given: ReadonlySet<string>; family: ReadonlySet<string> };
+export const knownPeople = (people: readonly PersonName[]): KnownPeople => ({
+  given: new Set(people.flatMap(({ given, preferred }) => [...parts(given), ...parts(preferred ?? "")])),
+  family: new Set(people.flatMap(({ family }) => parts(family))),
+});
+/** First names that in lower case are words of a notice: «el domingo», «en abril», «hace sol». */
+const EVERYDAY = new Set(
+  "lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre sol luz mar paz luna rosa clara blanca alma estrella victoria gala perla reyes cruz pilar salud alba aurora gloria gracia nieves mercedes consuelo esperanza".split(" ")
+);
+/**
+ * Everybody the club knows, as marks. With a capital, any part of a name; without
+ * it, a first name, or a surname right after one. What is hidden by mistake comes
+ * back the same, so when in doubt it is hidden.
+ */
+function hidePeople(text: string, known: KnownPeople, put: (value: string) => string): string {
+  const words = [...text.matchAll(/\{\{[^}]{1,20}\}\}|[\p{L}\p{M}]+/gu)].map((match) => ({
+    plain: fold(match[0]), word: match[0], from: match.index, to: match.index + match[0].length,
+  }));
+  const together = (left: number, right: number) => /^[ -]{1,3}$/u.test(text.slice(words[left]!.to, words[right]!.from));
+  const surnameAfter = (at: number) => at + 1 < words.length && known.family.has(words[at + 1]!.plain) && together(at, at + 1);
+  let said = "";
+  let from = 0;
+  for (let at = 0; at < words.length; at += 1) {
+    const { plain, word } = words[at]!;
+    const given = known.given.has(plain);
+    const capital = /^\p{Lu}/u.test(word);
+    if (!(capital ? given || known.family.has(plain) : given && (!EVERYDAY.has(plain) || surnameAfter(at)))) continue;
+    let end = at;
+    for (let next = at + 1; next < words.length && together(next - 1, next); next += 1) {
+      const piece = words[next]!.plain;
+      if (known.given.has(piece) || known.family.has(piece)) end = next;
+      else if (!PARTICLES.has(piece) || piece === "y") break;
+    }
+    said += text.slice(from, words[at]!.from) + put(text.slice(words[at]!.from, words[end]!.to));
+    from = words[end]!.to;
+    at = end;
+  }
+  return said + text.slice(from);
+}
 
 /**
  * The gymnast's own name becomes a mark. Her first name always; the rest with a

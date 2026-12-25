@@ -2,16 +2,48 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { assistantProvider, assistantTerms, isAssistantOn, isAssistantPhotoOn, mayUseTool, PROVIDERS } from "@/modules/assistant/domain/assistant";
+import { assistantProvider, assistantTerms, isAssistantOn, isAssistantPhotoOn, isToolOpen, mayUseTool, PROVIDERS } from "@/modules/assistant/domain/assistant";
 import { listInputSchema, prepareList, tidyList } from "@/modules/assistant/domain/list";
-import { bringsContacts, holdHealth, mask, maskName, maskPhrase, mentionsHealth } from "@/modules/assistant/domain/minimise";
+import { bringsContacts, holdHealth, knownPeople, mask, maskName, maskPhrase, mentionsHealth } from "@/modules/assistant/domain/minimise";
 import { isPlainJpeg } from "@/modules/assistant/domain/photo";
 import { questionsFor } from "@/modules/assistant/domain/questions";
-import { newNumbers, readNotice, readProgressNote } from "@/modules/assistant/domain/writing";
+import { AI_LINE, newNumbers, readNotice, readProgressNote } from "@/modules/assistant/domain/writing";
 
 import { mistakes } from "../scripts/assistant-eval/health";
 
 const everything = { dates: true, addresses: true };
+
+describe("The people of the club in a notice", () => {
+  const people = knownPeople([
+    { given: "Lucía", family: "Romero Vega", preferred: "Luci" },
+    { given: "María José", family: "de la Fuente", preferred: null },
+    { given: "Domingo", family: "Mayor", preferred: null },
+    { given: "Ana", family: "García-Peña", preferred: null },
+    { given: "Luna", family: "Sala", preferred: null },
+  ]);
+  it.each([
+    ["Lucía Romero Vega compite el sábado", "{{PERSONA1}} compite el sábado"],
+    ["lucia romero no viene", "{{PERSONA1}} no viene"],
+    ["LUCÍA y Ana, las dos", "{{PERSONA1}} y {{PERSONA2}}, las dos"],
+    ["felicidades a Luci", "felicidades a {{PERSONA1}}"],
+    ["la madre de María José de la Fuente trae agua", "la madre de {{PERSONA1}} trae agua"],
+    ["enhorabuena a la niña Romero", "enhorabuena a la niña {{PERSONA1}}"],
+    ["ana garcía-peña es la primera", "{{PERSONA1}} es la primera"],
+    ["luna sala no puede, Luna tampoco", "{{PERSONA1}} no puede, {{PERSONA2}} tampoco"],
+    ["el domingo no hay clase en la sala mayor", "el domingo no hay clase en la sala mayor"],
+    ["mañana hay clase", "mañana hay clase"],
+  ])("«%s»", (text, sent) => {
+    const masked = mask(text, { ...everything, people });
+    expect(masked.text).toBe(sent);
+    expect(masked.restore(masked.text)).toBe(text);
+  });
+  it("is quick with a long text and a big club", () => {
+    const many = knownPeople(Array.from({ length: 5000 }, (_, index) => ({ given: `Ana${"b".repeat(index % 50)}`, family: "Ruiz", preferred: null })));
+    const start = performance.now();
+    mask("Ana Ruiz de la ".repeat(800), { ...everything, people: many });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+});
 
 describe("The switch of the assistant", () => {
   const on = { ZALTYKO_ASSISTANT_ENABLED: "true", ANTHROPIC_API_KEY: "k" };
@@ -24,9 +56,18 @@ describe("The switch of the assistant", () => {
     expect(isAssistantOn(on)).toBe(true);
     expect(isAssistantPhotoOn(on)).toBe(false);
   });
-  it("another provider, or photos, have to be accepted again", () => {
-    const versions = [on, { ...on, ZALTYKO_ASSISTANT_PROVIDER: "bedrock-eu", AWS_BEARER_TOKEN_BEDROCK: "k" }, { ...on, ZALTYKO_ASSISTANT_PHOTO_ENABLED: "true" }].map((env) => assistantTerms(env));
-    expect(new Set(versions).size).toBe(3);
+  it("without the flag of names only notices and buttons are open, and a photo needs both", () => {
+    const open = (env: Record<string, string>) => (["list", "photo", "notice", "question", "progress_note"] as const).filter((tool) => isToolOpen(tool, { ...on, ...env }));
+    expect(open({})).toEqual(["notice", "question"]);
+    expect(open({ ZALTYKO_ASSISTANT_PHOTO_ENABLED: "true" })).toEqual(["notice", "question"]);
+    expect(open({ ZALTYKO_ASSISTANT_NAMES_ENABLED: "true" })).toEqual(["list", "notice", "question", "progress_note"]);
+    expect(isToolOpen("notice", {})).toBe(false);
+  });
+  it("another provider, names or photos have to be accepted again", () => {
+    const versions = [on, { ...on, ZALTYKO_ASSISTANT_PROVIDER: "bedrock-eu", AWS_BEARER_TOKEN_BEDROCK: "k" }, { ...on, ZALTYKO_ASSISTANT_NAMES_ENABLED: "true" }, { ...on, ZALTYKO_ASSISTANT_NAMES_ENABLED: "true", ZALTYKO_ASSISTANT_PHOTO_ENABLED: "true" }].map((env) => assistantTerms(env));
+    expect(new Set(versions).size).toBe(4);
+    // What the candidate accepts.
+    for (const version of versions) expect(version).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}:[a-z+-]{3,30}$/u);
   });
   it("goes to Anthropic unless the other one is named, and one key never serves for the other", () => {
     expect(assistantProvider(on)?.id).toBe("anthropic");
@@ -266,7 +307,7 @@ describe("The drafts that come back", () => {
   const source = mask("El lunes no hay clase. Dudas al 612345678", { dates: false, addresses: false });
   it("puts back her phone and the name of the club", () => {
     expect(readNotice({ title: "El lunes no hay clase", body: "Hola, familias. Dudas al {{DATO1}}.\n{{CLUB}}" }, source, "Club Sol")).toEqual({
-      title: "El lunes no hay clase", body: "Hola, familias. Dudas al 612345678.\nClub Sol",
+      title: "El lunes no hay clase", body: `Hola, familias. Dudas al 612345678.\nClub Sol\n\n${AI_LINE}`,
     });
   });
   it.each([
@@ -280,7 +321,7 @@ describe("The drafts that come back", () => {
     expect(bringsContacts("A las 11.30, con el maillot. El 12.01 no hay clase.", "")).toBe(false);
   });
   it("takes out what cannot be seen", () => {
-    expect(readNotice({ title: "Avi\u202Eso", body: "Hola\u200B, familias" }, source, "Sol")).toMatchObject({ title: "Aviso", body: "Hola, familias" });
+    expect(readNotice({ title: "Avi\u202Eso", body: "Hola\u200B, familias" }, source, "Sol")).toMatchObject({ title: "Aviso", body: `Hola, familias\n\n${AI_LINE}` });
   });
   it("a note has her name back and never speaks of her body", () => {
     const own = { sent: "{{NOMBRE}} saca el flic", restore: (value: string) => value };

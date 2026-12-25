@@ -67,6 +67,13 @@ other `tests/assistant-*.test.ts`.
 | A13 (E) | The model answers with a question that role may not ask | L/H | Compared again with the role's list, and the service checks too | `pg` |
 | A14 (T) | Orders hidden in a stored note or in a pasted list | M/H | Stored text never reaches the model. Pasted text is data for a model without tools | `pg` |
 
+## First release (2026-12-25)
+
+Only the buttons and the notice are open. `ZALTYKO_ASSISTANT_NAMES_ENABLED` holds back `list`, `progress_note`, a typed `question`
+and, with its own flag, `photo`: the service refuses them, not only the screen. In a notice, everybody in `zaltyko.people` of that
+academy becomes a mark (tests: `domain`, `pg`). What escapes: a name that is not stored, a nickname, and a first name that is also
+a word, in lower case. The table below still holds for what is off.
+
 ## Before turning it on with real clubs
 
 Not code. None of these is done.

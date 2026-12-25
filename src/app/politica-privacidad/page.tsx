@@ -10,7 +10,7 @@ import { SellerIdentification } from "@/components/legal/SellerIdentification";
 
 const baseUrl = getPublicSiteUrl();
 
-const updatedAt = "26 de octubre de 2026";
+const updatedAt = "25 de diciembre de 2026";
 
 const sections = [
   {
@@ -57,12 +57,22 @@ const sections = [
     title: "6. Compartición de datos",
     content: [
       "Proveedores esenciales: Supabase, Stripe, Brevo y herramientas de observabilidad necesarias para operar el servicio.",
+      "Anthropic, solo si la propiedad de tu academia enciende el ayudante de inteligencia artificial. Lo explicamos en el apartado 7.",
       "Cumplimiento legal: podemos divulgar información si una autoridad competente lo solicita conforme a la legislación aplicable.",
       "No vendemos datos personales ni los compartimos con fines publicitarios de terceros.",
     ],
   },
   {
-    title: "7. Derechos de los usuarios",
+    title: "7. Ayudante de inteligencia artificial",
+    content: [
+      "El ayudante es opcional y está apagado hasta que la propiedad de la academia lo enciende. Ayuda al equipo a escribir avisos para las familias. No toma decisiones sobre nadie, no guarda ni envía nada por su cuenta y una persona revisa siempre el texto.",
+      "Para escribir un aviso enviamos a Anthropic lo que la persona del equipo escribe en esa pantalla. Antes sustituimos por marcas los nombres guardados en la academia, el nombre del club y los teléfonos, correos, direcciones, documentos y fechas completas que reconocemos, y no enviamos los textos en los que detectamos datos de salud. Estos filtros pueden no reconocerlo todo. No enviamos fichas, asistencia, cuotas ni ningún otro dato guardado.",
+      "Anthropic trata esos textos en Estados Unidos, por cuenta nuestra y con las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puedes pedirnos una copia. No los usa para entrenar sus modelos y los borra en un máximo de 30 días. Si sus sistemas marcan un texto como contrario a sus normas de uso, puede conservarlo hasta 2 años, y su puntuación, hasta 7.",
+      "Los avisos escritos así llevan una línea que lo dice. La academia puede apagar el ayudante cuando quiera, y cualquier persona puede escribirnos para preguntar por sus datos u oponerse.",
+    ],
+  },
+  {
+    title: "8. Derechos de los usuarios",
     content: [
       "Acceder, rectificar o borrar tus datos personales.",
       "Limitar u oponerte a determinados tratamientos.",
@@ -71,26 +81,26 @@ const sections = [
     ],
   },
   {
-    title: "8. Seguridad",
+    title: "9. Seguridad",
     content: [
       "Aplicamos políticas RLS en Supabase, cifrado TLS, almacenamiento seguro de contraseñas y auditoría de accesos.",
       "Recomendamos habilitar autenticación multifactor cuando esté disponible y limitar los accesos compartidos.",
     ],
   },
   {
-    title: "9. Menores de edad",
+    title: "10. Menores de edad",
     content: [
       "Zaltyko está pensada para administradores y personal autorizado de academias. No recopilamos datos directamente de menores sin consentimiento de su representante legal.",
     ],
   },
   {
-    title: "10. Cambios en la política",
+    title: "11. Cambios en la política",
     content: [
       "Podremos actualizar esta política para reflejar mejoras o requisitos legales. Notificaremos a los administradores por correo electrónico y publicaremos la fecha de la última revisión.",
     ],
   },
   {
-    title: "11. Contacto",
+    title: "12. Contacto",
     content: [
       "Para consultas sobre privacidad o ejercer tus derechos, escríbenos a hola@zaltyko.com o contáctanos desde la sección de soporte en el dashboard.",
     ],

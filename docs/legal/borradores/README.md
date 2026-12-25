@@ -20,6 +20,7 @@ Los datos personales del titular aparecen como marcadores:
 | `contrato-encargado-tratamiento.md` | Contrato del art. 28 RGPD entre la academia (responsable) y Zaltyko (encargado), con tres anexos: descripción del tratamiento, medidas técnicas reales del producto y lista de subencargados con su ubicación. |
 | `terminos-cambios-propuestos.md` | Cambios a los Términos en formato texto actual → texto propuesto → motivo: identificación del prestador (LSSI 10), contratación electrónica (LSSI 27 y 28), precios con IVA, desistimiento de 14 días, cancelación y paso a Free, y otros. |
 | `privacidad-cambios-propuestos.md` | Cambios a la Política de privacidad con el mismo formato: doble papel responsable/encargado, bases jurídicas, plazos, subencargados, transferencias, derechos, menores, salud y cookies. |
+| `evaluacion-ayudante-primera-version.md` | Por qué la primera versión del ayudante (avisos y botones) se puede encender y lo demás no. Lo escribió una IA a petición de Elvis, sin abogado. El apartado 7 de la política de privacidad sale de aquí y **sí está publicado**. |
 | `evaluacion-impacto-ayudante.md` | Evaluación de impacto (art. 35 RGPD) del ayudante de IA, con la transferencia a EE. UU., los riesgos, lo que falta y cinco preguntas para el abogado. |
 
 ## Hallazgos que más afectan a la revisión

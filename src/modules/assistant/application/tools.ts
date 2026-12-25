@@ -6,7 +6,8 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import {
   isAssistantOn,
-  isAssistantPhotoOn,
+  isAssistantNamesOn,
+  isToolOpen,
   mayUseTool,
   type AssistantOutcome,
   type AssistantRefusal,
@@ -14,7 +15,7 @@ import {
   type ModelRequest,
 } from "../domain/assistant";
 import { listInputSchema, listRequest, photoRequest, prepareList, tidyList, type ListOutput } from "../domain/list";
-import { mask, maskName, maskPhrase, mentionsHealth } from "../domain/minimise";
+import { knownPeople, mask, maskName, maskPhrase, mentionsHealth } from "../domain/minimise";
 import { isPlainJpeg, photoInputSchema } from "../domain/photo";
 import { questionInputSchema, questionRequest, questionsFor, type QuestionId, type QuestionOutput } from "../domain/questions";
 import {
@@ -31,6 +32,7 @@ import {
 } from "../domain/writing";
 import { answerQuestion } from "./answers";
 import { askModel, worstCost } from "./model";
+import { peopleOf } from "./people";
 import { finishUse, recordButton, recordRefusal, reserveUse } from "./storage";
 
 /**
@@ -74,6 +76,8 @@ class Refused extends Error {
   }
 }
 
+const UNAVAILABLE = new OperationalError("FEATURE_NOT_AVAILABLE", "El ayudante todavía no está disponible.", 503);
+
 const healthIn = (what: string) =>
   new Refused(
     "health_data",
@@ -112,10 +116,12 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
   notice: tool({
     surface: "management",
     input: noticeInputSchema,
-    prepare: ({ scope }, { brief }) => {
+    prepare: async ({ scope }, { brief }) => {
       if (mentionsHealth(brief)) throw healthIn("Quita lo que habla de salud. Si es para todas las familias, añádelo tú al final.");
       // The day and the place of an event come back in the draft: here they are marks, as a birth date and a home would be.
-      const masked = mask(brief, { dates: true, addresses: true });
+      // So is everybody the club has written down: a notice never needs to say who is in it.
+      const people = knownPeople(await peopleOf(scope.organization.id));
+      const masked = mask(brief, { dates: true, addresses: true, people });
       const source = { ...masked, text: maskPhrase(masked.text, scope.organization.name, CLUB_MARK) };
       return {
         request: noticeRequest(source),
@@ -135,6 +141,8 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
         return (allowed as string[]).includes(id ?? "") ? answerQuestion(id as QuestionId, context.scope, context.now) : null;
       };
       if ("id" in input) return { request: null, finish: (_output: QuestionOutput | null, context) => answer(input.id, context) };
+      // In her words it can carry a name, and the buttons already ask the same.
+      if (!isAssistantNamesOn()) throw UNAVAILABLE;
       if (mentionsHealth(input.text)) throw healthIn("Quita lo que habla de salud: para contestar no hace falta.");
       return {
         request: questionRequest(input.text, allowed),
@@ -203,9 +211,7 @@ export async function runAssistant(command: {
 }): Promise<AssistantResult> {
   const { userId, organizationId, locationId } = command;
   const name = command.tool;
-  if (!isAssistantOn() || (name === "photo" && !isAssistantPhotoOn())) {
-    throw new OperationalError("FEATURE_NOT_AVAILABLE", "El ayudante todavía no está disponible.", 503);
-  }
+  if (!isAssistantOn() || !isToolOpen(name)) throw UNAVAILABLE;
   const definition = TOOLS[name];
   const now = command.now ?? new Date();
   const whoAsks = () =>
