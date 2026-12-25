@@ -37,7 +37,7 @@ const oneOf = (list: ReadonlyArray<{ id: string }>) => code.refine((id) => list.
 export const saveStaffAvatarSchema = z
   .object({
     look: z
-      .object({ hair: code, hairColor: code, skin: code, glasses: code, face: code })
+      .object({ body: code, hair: code, hairColor: code, skin: code, glasses: code, face: code })
       .strict()
       .transform((value, context): CoachLook => {
         const look = readCoachLook(value);

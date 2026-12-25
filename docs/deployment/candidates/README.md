@@ -4,10 +4,10 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261225100000_staff_avatars_candidate.sql` | `2e65b17a3c0061fecd12a16a55f08ac5683de2e31b992a2a184ac2931d1b78f3` | Aplicada en staging el 25-12-2026 (autorización de Elvis). No aplicada en producción |
+| `20261225100000_staff_avatars_candidate.sql` | `6d48592e348353557ca2d94969c96c016abe20bfaf7ce7a78ee12878c417238e` | No aplicada en producción. En staging se aplicó el 25-12-2026 (autorización de Elvis) una versión anterior, sin la columna `body`; abajo, cómo ponerla al día |
 
 Adds one table, `zaltyko.staff_avatars`: one row for each account that saved the
-3D drawing of itself (docs/producto/tu-avatar.md). Seven short codes: hairstyle,
+3D drawing of itself (docs/producto/tu-avatar.md). Eight short codes: woman or man, hairstyle,
 hair colour, skin, glasses, face, and the colour and cut of the tracksuit. No
 picture, no free text and no club. RLS is forced, with no policy and no grant for
 any client role. It goes with the account (`on delete cascade`), and the return of
@@ -20,6 +20,14 @@ and removes the table afterwards.
 
 To undo it: `drop table zaltyko.staff_avatars;` (the drawings are lost, nothing
 else).
+
+Staging only, to bring the first version up to this one (who had a beard was a man):
+
+```sql
+alter table zaltyko.staff_avatars add column body text check (body ~ '^[a-z0-9-]{1,20}$');
+update zaltyko.staff_avatars set body = case when face = 'barba' then 'hombre' else 'mujer' end;
+alter table zaltyko.staff_avatars alter column body set not null;
+```
 
 ## 2026-12-24 — The gymnast of each family (staging only)
 

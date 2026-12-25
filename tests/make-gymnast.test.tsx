@@ -110,7 +110,7 @@ describe("making a gymnast", () => {
 
   it("dresses a boy in a singlet and shorts, with short hair and no bow unless he chooses otherwise", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: /Pantalón corto/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Niño/ }));
     expect(screen.getByRole("button", { name: "Tupé" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Sin lazo" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(her.wear).toHaveBeenLastCalledWith(expect.objectContaining({ hair: "tupe" }), expect.objectContaining({ shape: "singlet" })));
@@ -122,16 +122,16 @@ describe("making a gymnast", () => {
   it("keeps what was already chosen when only the clothes change", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Afro" }));
-    fireEvent.click(screen.getByRole("button", { name: /Pantalón corto/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Niño/ }));
     expect(screen.getByRole("button", { name: "Afro" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("makes a coach too: a grown-up body, a tracksuit, a face instead of a bow, and gestures instead of elements", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Afro" }));
-    fireEvent.click(screen.getByRole("button", { name: /Chándal/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Entrenadora/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Aplaudir" })).toBeInTheDocument());
-    expect(made.mock.calls.map(([{ who }]) => who)).toEqual(["child", "adult"]);
+    expect(made.mock.calls.map(([{ who }]) => who)).toEqual(["child", "woman"]);
     expect(her.dispose).toHaveBeenCalledTimes(1);
     expect(asked.mock.calls.map(([url]) => url)).toContain("/gimnasta/adulto.bin");
     expect(screen.queryByRole("button", { name: "Mortal" })).not.toBeInTheDocument();
@@ -141,9 +141,23 @@ describe("making a gymnast", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aplaudir" }));
     expect(her.gesture).toHaveBeenCalledWith("aplaude");
     // The gymnast is still as she was.
-    fireEvent.click(screen.getByRole("button", { name: /^Maillot/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Niña/ }));
     expect(screen.getByRole("button", { name: "Afro" })).toHaveAttribute("aria-pressed", "true");
     expect(JSON.parse(localStorage.getItem(KEPT)!)).toMatchObject({ shape: "leotard", look: { hair: "afro" }, coach: { face: "barba" } });
+  });
+
+  it("makes a man too, with his own body, and goes back to the woman as she was", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /^Entrenador\b/ }));
+    await waitFor(() => expect(made.mock.calls.map(([{ who }]) => who)).toEqual(["child", "man"]));
+    expect(asked.mock.calls.map(([url]) => url)).toContain("/gimnasta/hombre.bin");
+    expect(asked.mock.calls.map(([url]) => url)).not.toContain("/gimnasta/adulto.bin");
+    expect(screen.getByRole("button", { name: "De lado" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Entrenadora/ })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Afro" }));
+    expect(JSON.parse(localStorage.getItem(KEPT)!)).toMatchObject({ shape: "tracksuit", coach: { body: "hombre", hair: "afro", face: "lisa" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Entrenadora/ }));
+    await waitFor(() => expect(her.wear).toHaveBeenLastCalledWith(expect.objectContaining({ body: "mujer", hair: "afro", face: "pestanas" }), expect.anything()));
   });
 
   it("can be turned and stopped without dragging, and keeps the focus while she moves", async () => {

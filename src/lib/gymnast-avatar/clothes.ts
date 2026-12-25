@@ -1,4 +1,4 @@
-import { BufferAttribute, type BufferGeometry, Color, type IUniform, type MeshToonMaterial } from "three";
+import { BufferAttribute, type BufferGeometry, Color, type IUniform, type MeshToonMaterial, Vector3 } from "three";
 
 import type { LeotardShape } from "@/lib/club-ui/design";
 
@@ -19,9 +19,20 @@ export function createClothes() {
     uC: { value: new Color() },
     uCut: { value: 0 },
     uWorn: { value: 0 },
+    /** Where the neck, the hips, a shoulder and a wrist are before anything moves: the tracksuit is cut to measure. */
+    uNeck: { value: 0 },
+    uHips: { value: 0 },
+    uShoulder: { value: new Vector3() },
+    uWrist: { value: new Vector3() },
   };
   return {
     uniforms,
+    measure(at: (bone: string) => Vector3) {
+      uniforms.uNeck!.value = at("neck_01").y;
+      uniforms.uHips!.value = at("pelvis").y;
+      uniforms.uShoulder!.value.copy(at("upperarm_l"));
+      uniforms.uWrist!.value.copy(at("hand_l"));
+    },
     wear({ base, light, cut, shape }: Cloth) {
       uniforms.uA!.value.set(base);
       uniforms.uB!.value.set(light);
@@ -33,7 +44,7 @@ export function createClothes() {
 }
 
 const HEAD = /* glsl */ `
-varying vec3 vP, vN; uniform vec3 uA, uB, uC; uniform int uCut, uWorn;
+varying vec3 vP, vN; uniform vec3 uA, uB, uC, uShoulder, uWrist; uniform float uNeck, uHips; uniform int uCut, uWorn;
 /* The eight cuts of LEOTARD_CUTS. x goes from side to side, y from the neck down. */
 float cutAt(float x, float y) {
   if (uCut == 0) return step(abs(x * .55 + y - .5), .13);
@@ -52,23 +63,23 @@ const BODY = /* glsl */ `
 float s = abs(vP.x);
 if (uWorn == 2) {
   vec3 arm = normalize(vec3(.106, -.114, .131));
-  bool isArm = s > (vP.y > 1.1 ? .16 : .215) && vP.y > .6 && dot(vec2(s, vP.y) - vec2(.164, 1.287), vec2(.673, -.74)) > .012;
-  float along = dot(vec3(s, vP.yz) - vec3(.436, .992, .165), arm);
-  bool neck = !isArm && vP.y > 1.385 && s < .09;
+  bool isArm = s > (vP.y > uShoulder.y - .187 ? uShoulder.x - .004 : .215) && vP.y > .6 && dot(vec2(s, vP.y) - uShoulder.xy, vec2(.673, -.74)) > .012;
+  float along = dot(vec3(s, vP.yz) - uWrist, arm);
+  bool neck = !isArm && vP.y > uNeck + .003 && s < .09;
   if (isArm ? along < -.024 : !neck) {
-    float hem = .845;
+    float hem = uHips - .018;
     if (vP.y < .088 && !isArm) diffuseColor.rgb = vP.y < .02 ? mix(uB, vec3(1.), .25) : vec3(.97, .97, 1.);
     else if (vP.y < hem && !isArm) {
       diffuseColor.rgb = uC;
-      float down = (.85 - vP.y) / .78;
+      float down = (hem + .005 - vP.y) / (hem - .065);
       if (s > .1 + .07 * down && abs(vP.z - .018 - .022 * sin(down * 3.1)) < .0115) diffuseColor.rgb = uB;
     } else {
-      float k = isArm ? 0. : cutAt(vP.x / .3, (1.36 - vP.y) / .56);
+      float k = isArm ? 0. : cutAt(vP.x / .3, (uNeck - .022 - vP.y) / .56);
       diffuseColor.rgb = mix(uA, uB, k);
       vec3 out1 = normalize(vec3(.74, .67, 0.));
       if (isArm && dot(normalize(vec3(abs(vN.x), vN.yz)), out1) > .955) diffuseColor.rgb = uB;
       if (isArm && along > -.05) diffuseColor.rgb = uC;
-      if (!isArm && (vP.y < hem + .032 || vP.y > 1.325 && s < .1)) diffuseColor.rgb = uC;
+      if (!isArm && (vP.y < hem + .032 || vP.y > uNeck - .057 && s < .1)) diffuseColor.rgb = uC;
       if (!isArm && vP.z > .02 && s < .0042) diffuseColor.rgb = vec3(.97, .97, 1.);
     }
   }
