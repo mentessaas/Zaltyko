@@ -178,20 +178,26 @@ describe("the plan of a class", () => {
     answer = () => Promise.reject(new TypeError("offline"));
     fireEvent.click(first());
     fireEvent.click(first());
-    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByText(/^No se ha podido marcar/)).toBeTruthy());
     expect(done()).toBe("false");
+    // Without signal the page is not read again: that would take her to the page without connection.
+    expect(router.refresh).not.toHaveBeenCalled();
     // The first of three is lost: what stays is what the last one saved.
     let calls = 0;
     answer = () => { calls += 1; return calls === 1 ? Promise.reject(new TypeError("offline")) : ok(); };
     for (let tap = 0; tap < 3; tap += 1) fireEvent.click(first());
-    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
     expect(sent.slice(-3).map(({ body }) => body.done)).toEqual([true, false, true]);
     expect(done()).toBe("true");
     // Saved, and then one that fails: back to the saved one, not to the opposite of the tap.
     answer = () => Promise.reject(new TypeError("offline"));
     fireEvent.click(first());
-    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(3));
-    expect(done()).toBe("true");
+    expect(done()).toBe("false");
+    await waitFor(() => expect(done()).toBe("true"));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    // With signal again, it is.
+    fireEvent(window, new Event("online"));
+    expect(router.refresh).toHaveBeenCalledTimes(2);
     // The page has been read again: it is the one that knows.
     rerender(<ClassPlan {...props(page({ plan: { ...saved, blocks: [block("b1"), block("b2")] } }))} />);
     expect(done()).toBe("false");
@@ -221,21 +227,44 @@ describe("the plan of a class", () => {
     expect(sent[0]!.body.expectedRevision).toBe(3);
   });
 
+  it("closes the form also if the page had the new plan before the answer came", async () => {
+    let free = () => {};
+    const wait = new Promise<void>((done) => { free = done; });
+    answer = async () => { await wait; return ok(); };
+    const { rerender } = show(page({ plan: saved }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambiarlo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    rerender(<ClassPlan {...props(page({ plan: { ...saved, revision: 4 } }))} />);
+    expect(screen.getByRole("button", { name: "Guardando…" })).toBeTruthy();
+    free();
+    expect(await screen.findByText("Plan guardado.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cambiarlo" })).toBeTruthy();
+  });
+
   it("asks before a link takes her away from what is not saved", () => {
-    const leave = <a href="/owner">Hoy</a>;
-    const { container } = render(<>{leave}<ClassPlan {...props(page({ plan: saved }))} /></>);
-    const link = within(container).getByRole("link", { name: "Hoy" });
+    show(page({ plan: saved }));
+    const outside = (href: string) => {
+      const link = document.body.appendChild(Object.assign(document.createElement("a"), { href }));
+      link.addEventListener("click", (event) => event.preventDefault());
+      return link;
+    };
+    const link = outside("/owner");
+    const mail = outside("mailto:hola@example.com");
     fireEvent.click(screen.getByRole("button", { name: "Cambiarlo" }));
     const dialog = () => screen.queryByRole("heading", { name: "¿Salir sin guardar el plan?" });
-    link.addEventListener("click", (event) => event.preventDefault());
     fireEvent.click(link);
     expect(dialog()).toBeNull();
     fireEvent.change(screen.getByLabelText("Notas para el equipo"), { target: { value: "x" } });
+    fireEvent.click(mail);
+    expect(dialog()).toBeNull();
     fireEvent.click(link);
     expect(dialog()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Seguir con el plan" }));
     expect(dialog()).toBeNull();
     expect((screen.getByLabelText("Notas para el equipo") as HTMLTextAreaElement).value).toBe("x");
+    link.remove();
+    mail.remove();
   });
 
   it("before the class it is only read, and what was done is written", () => {

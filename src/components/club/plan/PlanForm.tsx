@@ -177,7 +177,8 @@ export function PlanForm({
     const ask = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!link || !unsaved() || link.target === "_blank" || link.getAttribute("href")!.startsWith("#")) return;
-      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      // An email or a phone number opens something else and this page stays.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || !link.protocol.startsWith("http")) return;
       event.preventDefault();
       event.stopPropagation();
       setLeaving(link.href);

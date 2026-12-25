@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
-import { clubRequest, errorText } from "@/lib/club-ui/request";
+import { clubRequest, ClubRequestError, errorText } from "@/lib/club-ui/request";
 import { planMinutes, type CoachPlanSummary } from "@/modules/coach-account/domain/coach-account";
 import type { CatalogDiscipline } from "@/modules/element-library/domain/element-library";
 import {
@@ -87,17 +87,15 @@ export function ClassPlan(props: ClassPlanProps) {
   const club = useMemo(() => ({ organizationId, locationId }), [organizationId, locationId]);
   const url = `/api/v1/owner/sessions/${session.id}/plan`;
   const revision = plan?.revision ?? 0;
-  const read = useRef(revision);
-  const wrote = useRef(false);
+  /** The revision that she has just written, until the page has it. */
+  const [wrote, setWrote] = useState<number | null>(null);
 
   const writing = !closed && Boolean(editing || (copied && !plan));
 
   // Saved: what is written is on the page again. A change of somebody else does not close the form under her hands.
   useEffect(() => {
-    if (read.current === revision) return;
-    read.current = revision;
-    if (!wrote.current) return;
-    wrote.current = false;
+    if (wrote === null || revision < wrote) return;
+    setWrote(null);
     setEditing(null);
     setBusy(false);
     setUsual(null);
@@ -106,7 +104,7 @@ export function ClassPlan(props: ClassPlanProps) {
       window.scrollTo({ top: 0 });
       title.current?.focus({ preventScroll: true });
     });
-  }, [revision]);
+  }, [revision, wrote]);
 
   // Goals chosen for a plan that she did not save are not for the next one.
   useEffect(() => {
@@ -134,7 +132,11 @@ export function ClassPlan(props: ClassPlanProps) {
       if (document.visibilityState === "visible" && navigator.onLine && !pending.current) router.refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
+    };
   }, [router, writing]);
 
   /** The same key for the same words: a second try does not write it twice. */
@@ -143,12 +145,12 @@ export function ClassPlan(props: ClassPlanProps) {
     if (!keys.current.has(text)) keys.current.set(text, crypto.randomUUID());
     // What she marked a moment ago gets there first.
     await taps.current;
-    await clubRequest<SessionPlanWriteResult>(url, {
+    const saved = await clubRequest<SessionPlanWriteResult>(url, {
       method: "PUT",
       headers: json,
       body: JSON.stringify({ ...club, clientRequestId: keys.current.get(text), ...body }),
     });
-    wrote.current = true;
+    setWrote(saved.revision);
     if (copied) router.replace(here);
     router.refresh();
   };
@@ -222,6 +224,7 @@ export function ClassPlan(props: ClassPlanProps) {
     setTapped((now) => ({ ...now, [id]: done }));
     // One after the other: the last tap is the one that stays.
     taps.current = taps.current.then(async () => {
+      let answered = true;
       try {
         await clubRequest<BlockMarkResult>(`${url}/blocks/${id}`, {
           method: "PUT",
@@ -230,6 +233,7 @@ export function ClassPlan(props: ClassPlanProps) {
         });
         sure.current[id] = done;
       } catch (cause) {
+        answered = cause instanceof ClubRequestError && cause.answered;
         // With a newer tap on the way, that one will say it.
         if (last.current[id] === turn) {
           const saved = sure.current[id] ?? was;
@@ -239,8 +243,9 @@ export function ClassPlan(props: ClassPlanProps) {
         }
       }
       pending.current -= 1;
-      // Read again, so that it is also there when she goes out and comes back.
-      if (!pending.current) router.refresh();
+      // Read again, so that it is also there when she goes out and comes back. Never without signal: Next would load
+      // the whole page, and she would find the one that says that there is no connection.
+      if (!pending.current && answered) router.refresh();
     });
   };
 
