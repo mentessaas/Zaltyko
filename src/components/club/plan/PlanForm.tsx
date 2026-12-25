@@ -105,6 +105,12 @@ const longer = (minutes: string, by: number) => {
   return next ? String(next) : "";
 };
 
+/** What she sees is what is saved: "12,5" is twelve and not 125, and no part is longer than the most. */
+const typedMinutes = (text: string) => {
+  const whole = text.split(/[.,]/)[0]!.replace(/\D/g, "").slice(0, 3);
+  return Number(whole) > BLOCK_DURATION_MAX ? String(BLOCK_DURATION_MAX) : whole;
+};
+
 let keys = 0;
 const part = (kind: BlockKind, minutes: string, discipline: PlanDiscipline | null): Part => ({
   key: ++keys,
@@ -386,7 +392,7 @@ export function PlanForm({
                     value={one.minutes}
                     placeholder="–"
                     onChange={(event) =>
-                      change(one.key, { minutes: event.target.value.replace(/\D/g, "").slice(0, 3) })
+                      change(one.key, { minutes: typedMinutes(event.target.value) })
                     }
                     className="h-10 w-[72px] rounded-lg bg-transparent text-center text-[28px] font-bold [font-family:inherit]"
                   />
