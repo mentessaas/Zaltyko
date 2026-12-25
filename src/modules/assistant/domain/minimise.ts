@@ -204,11 +204,13 @@ const words = (list: string): ReadonlySet<string> => new Set(list.split(" "));
 const CALENDAR = words("lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre");
 /** Names and surnames that in lower case are words of a notice: «hace sol», «la sala mayor», «campos de verano». */
 const EVERYDAY = words(
-  "sol luz mar paz luna rosa clara claro blanca blanco alma estrella victoria gala perla reyes rey cruz pilar salud alba aurora gloria gracia nieves mercedes consuelo esperanza campo campos plaza mayor sala salas casa casas rubio rubia moreno morena delgado rojo calvo bueno buena bravo torre torres castillo iglesia iglesias puerta puertas fuente fuentes rio rios vega valle prado monte montes flor flores ramos santo santos santa san fiesta caballero guerrero duro cano pastor marino cuesta parra mesa mora nieto nieta hermano hermana primo prima barra suelo salto base nivel grupo clase clases palma maza cinta aro pelota club gimnasia familia familias equipo escuela martin parte grande pequeno pequena nuevo nueva real alto alta largo corta corto bello bella franco cerca verdugo escudero zapatero marques conde duque barrio calle cabello arena arenas lago peña pena peral manzano oliva olivas romero salinas navidad pascua"
+  "sol luz mar paz luna rosa clara claro blanca blanco alma estrella victoria gala perla reyes rey cruz pilar salud alba aurora gloria gracia nieves mercedes consuelo esperanza campo campos plaza mayor sala salas casa casas rubio rubia moreno morena delgado rojo calvo bueno buena bravo torre torres castillo iglesia iglesias puerta puertas fuente fuentes rio rios vega valle prado monte montes flor flores ramos santo santos santa san fiesta caballero guerrero duro cano pastor marino cuesta parra mesa mora nieto nieta hermano hermana primo prima barra suelo salto base nivel grupo clase clases palma maza cinta aro pelota club gimnasia familia familias equipo escuela parte grande pequeno pequena nuevo nueva real alto alta largo corta corto bello bella franco cerca verdugo escudero zapatero marques conde duque barrio calle cabello arena arenas lago peña pena peral manzano oliva olivas romero salinas navidad pascua"
 );
 const SEPARATED = /^(?:[\s-]{1,3}|['’])$/u;
 /** «Enhorabuena a alma, luna y mar»: where a word is somebody. Also at the beginning. */
 const CALLS_SOMEBODY = /(?:^|[.!?¡¿\n:] {0,3}|(?<!\p{L})(?:a|para|con|entrenadora|entrenador|profe|gimnasta|señorita|hermanas|hermanos|familia) )$/iu;
+/** «La familia moreno», «las hermanas torres»: here a surname too. */
+const CALLS_A_FAMILY = /(?<!\p{L})(?:familias?|herman[oa]s?|apellid(?:o|ad[oa]s?)) $/iu;
 const ONE_MORE = /^(?:, ?| y | e |, y )$/u;
 /**
  * Everybody the club knows, as marks: any part of any name, however it is typed,
@@ -237,7 +239,7 @@ function hidePeople(text: string, known: KnownPeople, put: (value: string) => st
     const given = known.given.has(found[at]!.plain);
     const beside = given && known.family.has(found[at + 1]?.plain ?? "") && SEPARATED.test(between(at, at + 1));
     const somebody =
-      sure || beside || (given && !day && (CALLS_SOMEBODY.test(text.slice(Math.max(0, start - 14), start)) || (from > 0 && ONE_MORE.test(text.slice(from, start)))));
+      sure || beside || (!day && CALLS_A_FAMILY.test(text.slice(Math.max(0, start - 14), start))) || (given && !day && (CALLS_SOMEBODY.test(text.slice(Math.max(0, start - 14), start)) || (from > 0 && ONE_MORE.test(text.slice(from, start)))));
     if (!somebody) continue;
     let end = at;
     for (let next = at + 1; next < found.length && SEPARATED.test(between(next - 1, next)); next += 1) {

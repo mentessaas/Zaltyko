@@ -41,6 +41,7 @@ describe("The people of the club in a notice", () => {
     ["enhorabuena a alma, luna y mar, que suben al podio", "enhorabuena a {{PERSONA1}}, {{PERSONA2}} y {{PERSONA3}}, que suben al podio"],
     ["enhorabuena a lucía\nsánchez toledo", "enhorabuena a {{PERSONA1}}"],
     ["nerea o'connor recoge", "{{PERSONA1}} recoge"],
+    ["la familia campos trae la tarta", "la familia {{PERSONA1}} trae la tarta"],
     ["felicitar a sanchez, lucía", "felicitar a {{PERSONA1}}, {{PERSONA2}}"],
     ["abril campos compite en abril", "{{PERSONA1}} compite en abril"],
     ["Domingo 12 no hay clase, el 3 de abril sí", "Domingo 12 no hay clase, el 3 de abril sí"],

@@ -22,7 +22,7 @@ export async function peopleOf(organizationId: string): Promise<PersonName[]> {
     sql`select u.raw_user_meta_data->>'full_name', u.raw_user_meta_data->>'full_name', null
       from zaltyko.organization_members m join auth.users u on u.id = m.user_id
       where m.organization_id = ${id} and u.raw_user_meta_data->>'full_name' is not null`,
-    ...(there.trials ? [sql`select contact_name || ' ' || athlete_given_name, contact_name, null from zaltyko.admission_requests where organization_id = ${id}`] : []),
+    ...(there.trials ? [sql`select contact_name || ' ' || athlete_given_name, contact_name, null from zaltyko.admission_requests where organization_id = ${id} and anonymized_at is null`] : []),
     ...(there.invitations
       ? [sql`select invitee_given_name, invitee_family_name, null from zaltyko.organization_member_invitations where organization_id = ${id} and invitee_given_name is not null`]
       : []),

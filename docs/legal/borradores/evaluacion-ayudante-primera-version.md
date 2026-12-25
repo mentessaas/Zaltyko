@@ -33,7 +33,7 @@ Con la escala de la guía de la AEPD (tabla 14). Es una propuesta de quien const
 
 | Riesgo | Queda en | Por qué |
 |---|---|---|
-| Nombres de menores en EE. UU. | Medio | No hace falta escribirlos, los guardados se tapan y el texto se borra en 30 días |
+| Nombres de menores en EE. UU. | Medio | No hace falta escribirlos, los guardados que se reconocen se tapan y el texto se borra en 30 días |
 | Un dato de salud de una menor | Medio | Tendrían que fallar a la vez el filtro de salud y el de nombres. Aun sin nombre, en un grupo pequeño se podría saber quién es, por eso no baja más |
 | Un club ve datos de otro | Medio | La IA no tiene acceso a la base de datos |
 | Las familias no saben que se usa IA | Bajo | El aviso lleva una línea que lo dice y está en la política de privacidad. El club puede borrar la línea |
