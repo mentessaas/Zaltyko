@@ -1,4 +1,4 @@
-import { focusManager, QueryClient, useQuery } from '@tanstack/react-query';
+import { focusManager, QueryCache, QueryClient, useQuery } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 
 import type {
@@ -13,10 +13,16 @@ import type {
   Week,
 } from '@/lib/club/contracts';
 
-import { ApiError, apiGet } from './client';
+import { ApiError, apiGet, isNotHers } from './client';
 import { readKeeping } from './kept';
 
 export const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    // What was read before does not stay on screen, nor in memory, under a no.
+    onError: (error, query) => {
+      if (isNotHers(error)) query.setState({ data: undefined });
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 20_000,
@@ -56,24 +62,24 @@ function kept<T extends object>(
   };
 }
 
+// `kept.ts` knows by the start of these two names (what, who, club) what is of one club.
+export const todayRead = (userId: string, organizationId: string, sessionId?: string) =>
+  kept(
+    ['today', userId, organizationId, sessionId ?? null],
+    () => apiGet<Today>('app/today', { organizationId, sessionId }),
+    ['today', userId, organizationId, null]
+  );
+export const weekRead = (userId: string, organizationId: string, locationId: string | null, date?: string) =>
+  kept(['week', userId, organizationId, locationId ?? null, date ?? null], () =>
+    apiGet<Week>('app/week', { organizationId, locationId, date })
+  );
+
 /** The day of a club. `sessionId` brings a class of another day with it. */
 export const useToday = (userId: string, organizationId: string, sessionId?: string) =>
-  useQuery({
-    ...kept(
-      ['today', userId, organizationId, sessionId ?? null],
-      () => apiGet<Today>('app/today', { organizationId, sessionId }),
-      ['today', userId, organizationId, null]
-    ),
-    placeholderData: sameClub(organizationId),
-  });
+  useQuery({ ...todayRead(userId, organizationId, sessionId), placeholderData: sameClub(organizationId) });
 
 export const useWeek = (userId: string, organizationId: string, locationId: string | null, date?: string) =>
-  useQuery({
-    ...kept(['week', userId, organizationId, locationId ?? null, date ?? null], () =>
-      apiGet<Week>('app/week', { organizationId, locationId, date })
-    ),
-    placeholderData: sameClub(organizationId),
-  });
+  useQuery({ ...weekRead(userId, organizationId, locationId, date), placeholderData: sameClub(organizationId) });
 
 export const useClubHome = (organizationId: string) =>
   useQuery({ queryKey: ['club', organizationId], queryFn: () => apiGet<Club>('app/club', { organizationId }) });

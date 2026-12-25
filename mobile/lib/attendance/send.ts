@@ -1,4 +1,6 @@
 import { ApiError, apiPost } from '@/lib/api/client';
+import { forgetClub } from '@/lib/api/kept';
+import { queryClient } from '@/lib/api/queries';
 
 import { type ConfirmedMark, flushQueue, type FlushSummary, recordMark, type SendBatch } from './queue';
 import { markStore } from './store';
@@ -32,7 +34,9 @@ export const sendBatch: SendBatch = async ({ academyId, sessionId, entries }) =>
   } catch (error) {
     if (!(error instanceof ApiError)) return { kind: 'retry' };
     if (error.problem === 'signed-out') return { kind: 'unauthorized' };
-    return error.problem === 'refused' ? { kind: 'rejected', status: error.status } : { kind: 'retry' };
+    return error.problem === 'refused'
+      ? { kind: 'rejected', status: error.status, code: error.code }
+      : { kind: 'retry' };
   }
 };
 
@@ -45,8 +49,18 @@ export function onMarksChanged(listener: Listener) {
 }
 const tell = (summary?: FlushSummary) => listeners.forEach((listener) => listener(summary));
 
-export async function sendWaiting(userId: string): Promise<FlushSummary> {
+async function flush(userId: string): Promise<FlushSummary> {
   const summary = await flushQueue(markStore, sendBatch, { userId });
+  for (const id of summary.lostClubs) {
+    await forgetClub(userId, id).catch(() => undefined);
+    // Its day, if it is on screen, gets the same no, and with it the club leaves the app.
+    void queryClient.invalidateQueries({ queryKey: ['today', userId, id] });
+  }
+  return summary;
+}
+
+export async function sendWaiting(userId: string): Promise<FlushSummary> {
+  const summary = await flush(userId);
   tell(summary);
   return summary;
 }
@@ -96,7 +110,7 @@ export async function saveList(input: {
   let signedOut = false;
   // Twice at most: the first one may join a send that had already started without these marks.
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const summary = await flushQueue(markStore, sendBatch, { userId });
+    const summary = await flush(userId);
     confirmed.push(...summary.confirmed.filter((mark) => mark.sessionId === sessionId));
     replaced.push(
       ...summary.supersededMarks.filter((mark) => mark.sessionId === sessionId).map((mark) => mark.athleteId)

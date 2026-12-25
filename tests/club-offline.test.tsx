@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/client", () => ({
 
 import { OfflineClub } from "@/components/club/today/OfflineClub";
 import { resolveLeotards } from "@/lib/club-ui/design";
-import { getOfflineStore } from "@/lib/offline-attendance/runtime";
+import { checkKeptLists, getOfflineStore } from "@/lib/offline-attendance/runtime";
 import type { SnapshotSession, TodaySnapshot } from "@/lib/offline-attendance/types";
 
 const user = userEvent.setup();
@@ -85,5 +85,17 @@ describe("Hoy with no signal", () => {
     window.dispatchEvent(new Event("online"));
     expect(await screen.findByText(/No queda ninguna lista por enviar\./)).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("link", { name: "Volver a Zaltyko" }).getAttribute("href")).toBe("/owner/attendance?organizationId=org"));
+  });
+
+  it("takes the list off the screen when the club is no longer hers", async () => {
+    await keep();
+    render(<OfflineClub />);
+    await screen.findByRole("heading", { name: "Base 3" });
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      Response.json({ type: "https://zaltyko.com/problems/not-found" }, { status: 404 })));
+    await checkKeptLists();
+    expect(await screen.findByRole("heading", { name: "No hay lista de hoy en este móvil" })).toBeTruthy();
+    expect(screen.queryByText("Vera")).toBeNull();
   });
 });

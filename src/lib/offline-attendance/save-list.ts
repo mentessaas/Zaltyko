@@ -3,8 +3,8 @@
  * queue as the ones made with no signal, so a cut in the middle loses nothing:
  * what is not confirmed stays on the phone and leaves by itself.
  */
-import { flushQueue, recordMark, type ConfirmedMark } from "./queue";
-import { getOfflineStore, notifyOfflineAttendanceChanged, resolveUserId, sendBatch } from "./runtime";
+import { recordMark, type ConfirmedMark } from "./queue";
+import { flushAttendance, getOfflineStore, notifyOfflineAttendanceChanged, resolveUserId } from "./runtime";
 import { createMemoryStore, type OfflineStore } from "./store";
 import { queueKey, type AttendanceStatus } from "./types";
 
@@ -74,7 +74,7 @@ export async function saveAttendanceList(input: {
   // Twice at most: the first one may join a send that had already started
   // without these marks.
   for (let attempt = 0; attempt < 2 && navigator.onLine !== false; attempt += 1) {
-    const summary = await flushQueue(store, sendBatch, { userId });
+    const summary = await flushAttendance(store, userId);
     confirmed.push(...summary.confirmed.filter((mark) => mark.sessionId === input.sessionId));
     replaced.push(
       ...summary.supersededMarks.filter((mark) => mark.sessionId === input.sessionId).map((mark) => mark.athleteId)

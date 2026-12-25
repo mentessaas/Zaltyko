@@ -13,6 +13,14 @@ source:
 - Ahora le contesta «ahora no» (503): la sesión se queda como estaba y se renueva al salir de la demo. Sigue sin salir ninguna llamada a Supabase. **Sin SQL ni variables.**
 - Probado con la librería y la cookie reales (`tests/demo-keeps-session.test.ts`) y en Chromium en local, con un servicio de acceso falso, antes y después del cambio.
 
+## 2026-12-24 — El móvil y la web olvidan las listas de un club cuando alguien deja de ser de él
+
+- Lo encontró la revisión de seguridad de la PR 491 (quitar el acceso): a quien se le quitaba, su móvil y su navegador seguían guardando hasta 36 horas la última lista, con nombres de gimnastas. Pasaba desde antes. **Sin SQL ni variables.**
+- Un 403 o un 404 de Zaltyko para un club borra lo guardado de ese club en ese dispositivo, y solo eso. Sin cobertura, con un 5xx, un 401, un 429 o una página de error que no sea nuestra no se borra nada.
+- La app lo descubre al leer el día o la semana, al enviar marcas o al abrirse (`app/session` ya no nombra el club), y el club desaparece también de la pantalla y de los recordatorios. La web lo pregunta en cualquier página, porque las del club ya no se le abren. A la demo pública, que contesta con las mismas palabras que el servidor, no se le hace caso.
+- Las marcas que no llegó a enviar no llevan nombres: se rechazan todas de una vez, no se reintentan y se borran en tres días como mucho. Si le devuelven el acceso antes, la clase se las enseña sin guardar. **Decidido por Elvis (25 dic):** borrarlas al momento perdería una lista real si se quita el acceso por error.
+- Límite: a un dispositivo sin conexión, o en el que nadie abre Zaltyko, no se le puede avisar. Detalle en `docs/producto/hoy-y-pasar-lista.md`.
+
 ## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
 
 - «Tu perfil»: trabajos, titulaciones, cursos y competiciones, con el año o el mes. De ahí sale su currículum, una hoja para imprimir o guardar en PDF.

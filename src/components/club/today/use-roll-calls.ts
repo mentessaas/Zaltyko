@@ -115,7 +115,8 @@ export function useRollCalls(input: {
       keepConfirmed(
         flush?.confirmed.filter((mark) => mark.source === "owner" && mark.academyId === organizationId) ?? []
       );
-      if (flush?.supersededMarks.length) router.refresh();
+      // Of a club she is no longer in, the page itself is what has to say it.
+      if (flush?.supersededMarks.length || flush?.lostClubs.includes(organizationId)) router.refresh();
       void readQueue();
     };
     // Coming back to a screen left open: read the day again, unless there are taps to lose.
