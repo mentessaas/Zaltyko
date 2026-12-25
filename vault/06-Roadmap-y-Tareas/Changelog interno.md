@@ -12,8 +12,9 @@ source:
 - **Chicos:** maillot sin mangas y pantalón corto, con el color y el corte de su grupo. Ya se ofrece en el perfil a los grupos masculinos, que antes no lo veían. Cuatro peinados nuevos para todos: melena, de lado, tupé y rapado.
 - **Entrenadoras y dirección:** cuerpo adulto con chándal, cara con pestañas, lisa o con barba, y gestos (saludar, aplaudir, «¡Vamos!») en vez de elementos.
 - **En la web:** `/crea-tu-gimnasta` pregunta qué ropa lleva: maillot, pantalón corto o chándal. Sigue sin salir nada del móvil.
-- **En la cuenta:** `/tu-avatar`, desde el menú. Sale en «Tu perfil» y, en pequeño, en la lista del equipo. Interruptor propio `ZALTYKO_STAFF_AVATAR_ENABLED`, apagado, y candidata `20261225100000_staff_avatars_candidate.sql`, **sin aplicar en ningún entorno**.
+- **En la cuenta:** `/tu-avatar`, desde el menú. Sale en «Tu perfil» y, en pequeño, en la lista del equipo. Interruptor propio `ZALTYKO_STAFF_AVATAR_ENABLED`, apagado, y candidata `20261225100000_staff_avatars_candidate.sql`, **aplicada solo en staging**.
 - El corte «Zigzag» se ve también en 3D: el dibujo seguía pintando los rayos de antes.
+- En la lista del equipo, quien no tiene nombre lleva la figura de una persona, no un círculo vacío.
 - Detalle en `docs/producto/tu-avatar.md` y `docs/producto/mi-gimnasta.md`.
 
 ## 2026-12-25 — El plan de la clase, con la pantalla nueva; y los planes de la entrenadora en su club, parte C (apagado)

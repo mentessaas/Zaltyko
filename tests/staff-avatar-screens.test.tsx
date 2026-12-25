@@ -129,4 +129,11 @@ describe("the faces of a team", () => {
     expect(made).toHaveBeenCalledTimes(1);
     expect(asked.mock.calls.map(([url]) => url)).toEqual(["/gimnasta/adulto.bin"]);
   });
+
+  it("never leaves an empty circle: who has no name yet gets the figure of a person", () => {
+    show([person("1", "", { role: "owner" }), person("2", "Luis Ensayo", { avatar: saved }), person("3", "Ana Muestra")]);
+    const [nobody, , ana] = screen.getAllByRole("listitem");
+    expect(nobody!.querySelector("[aria-hidden] svg")).not.toBeNull();
+    expect(ana!.querySelector("[aria-hidden] svg")).toBeNull();
+  });
 });

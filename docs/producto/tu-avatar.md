@@ -2,7 +2,7 @@
 
 The grown-up sibling of [mi-gimnasta.md](mi-gimnasta.md), asked for by Elvis on 2026-12-25. A coach or a director makes a 3D drawing of themself in a tracksuit, changes it whenever they want and removes it.
 
-- **Status:** off. It needs `ZALTYKO_STAFF_AVATAR_ENABLED=true` and `docs/deployment/candidates/20261225100000_staff_avatars_candidate.sql`, not applied in any environment. Without either, every screen is as before.
+- **Status:** off. It needs `ZALTYKO_STAFF_AVATAR_ENABLED=true` and `docs/deployment/candidates/20261225100000_staff_avatars_candidate.sql`. Both are on only in staging (2026-12-25). Without either, every screen is as before.
 - **Its own switch:** nobody here is a minor and each one decides for themself, so it does not wait for what the girls' one waits for.
 
 ## Where
@@ -11,7 +11,7 @@ The grown-up sibling of [mi-gimnasta.md](mi-gimnasta.md), asked for by Elvis on 
 |---|---|
 | `/tu-avatar` | Make, change and remove it. From the menu of the account, in a club or in the space of a coach |
 | `/entrenadora/perfil` | At the top of their profile. It greets once; a tap makes it clap |
-| Team list of the Club page | A small face beside each name. Only who manages the team opens that page |
+| Team list of the Club page | A small face beside each name; initials for who has not made theirs, or the figure of a person if there is no name either. Only who manages the team opens that page |
 
 Families and other clubs do not see it. The app for phones is not sent it.
 
