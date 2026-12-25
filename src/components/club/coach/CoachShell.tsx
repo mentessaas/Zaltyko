@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
-import { COACH_HOME } from "@/modules/coach-account/domain/coach-account";
+import { isCoachProfileAvailable } from "@/modules/coach-account/application/coach-profile";
+import { COACH_HOME, COACH_PROFILE } from "@/modules/coach-account/domain/coach-account";
 
 import { AccountMenu } from "../AccountMenu";
 import { ClubRoot } from "../ClubRoot";
@@ -18,7 +19,11 @@ interface CoachShellProps {
 }
 
 /** The frame of a coach's own space (ADR-0036). There is no club in it. */
-export function CoachShell({ active, email, club, tabs = true, children }: CoachShellProps) {
+export async function CoachShell({ active, email, club, tabs = true, children }: CoachShellProps) {
+  // Her card is part of her profile where there is one.
+  const mine = tabs && (await isCoachProfileAvailable())
+    ? { href: COACH_PROFILE, label: "Tu perfil" }
+    : { href: `${COACH_HOME}/cuenta`, label: "Tu ficha" };
   return (
     <ClubRoot className="[--club-tabs-height:calc(66px+max(10px,env(safe-area-inset-bottom)))] lg:[--club-tabs-height:0px]">
       <header className="club-top flex items-center gap-4 px-4 py-2.5 print:hidden lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-7 lg:py-3">
@@ -38,7 +43,7 @@ export function CoachShell({ active, email, club, tabs = true, children }: Coach
             items={[
               { href: COACH_HOME, label: "Planes", icon: "horario", active: active === "plans" },
               { href: `${COACH_HOME}/biblioteca`, label: "Biblioteca", icon: "gimnastas", active: active === "library" },
-              { href: `${COACH_HOME}/cuenta`, label: "Tu ficha", icon: "cuenta", active: active === "account" },
+              { ...mine, icon: "cuenta", active: active === "account" },
             ]}
           />
         ) : null}

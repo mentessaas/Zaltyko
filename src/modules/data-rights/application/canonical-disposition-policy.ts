@@ -82,6 +82,8 @@ export const REVIEWED_DISPOSITION_OPTIONAL_GROUPS: readonly (readonly ExcludedPo
   [e("athlete_avatars", "family_private_preferences")],
   // The bell (candidate 20261224120000, not applied).
   [e("user_notices", "personal_notices")],
+  // Which clubs Zaltyko has checked (candidate 20261224200000, not applied).
+  [e("club_checks", "platform_marks")],
 ];
 
 /**

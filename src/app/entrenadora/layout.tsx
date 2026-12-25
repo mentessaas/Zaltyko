@@ -6,7 +6,7 @@ import { isCoachAccountFlagOn } from "@/modules/coach-account/domain/coach-accou
 /** Off, not even the title says that it exists. */
 export function generateMetadata(): Metadata {
   return {
-    ...(isCoachAccountFlagOn() ? { title: "Tu espacio de entrenadora | Zaltyko" } : {}),
+    ...(isCoachAccountFlagOn() ? { title: "Tu espacio de entrenadora" } : {}),
     robots: { index: false, follow: false },
   };
 }

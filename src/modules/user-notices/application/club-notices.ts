@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 import {
   absenceToldText,
   clubHref,
+  JOB_ASKED_TEXT,
   sessionAssignmentText,
   TEAM_JOINED_TEXT,
   trialRequestedText,
@@ -286,4 +287,35 @@ export async function announceTeamJoined(input: {
       except: input.userId,
     });
   });
+}
+
+/** A coach asks a club to say yes to her job there: who runs it hears about it. Asking again brings it back as new. */
+export async function announceJobQuestion(input: {
+  organizationId: string;
+  userId: string;
+}): Promise<void> {
+  await quietly("job_asked", () =>
+    announce({
+      organizationId: input.organizationId,
+      kind: "job_asked",
+      ...JOB_ASKED_TEXT,
+      href: clubHref("/owner/club", input.organizationId),
+      event: [input.organizationId, input.userId],
+      repeated: "renew",
+      to: sql`select m.user_id from zaltyko.organization_members m
+        where m.organization_id=${input.organizationId}::uuid and m.role='owner' and m.status='active'`,
+      except: input.userId,
+    })
+  );
+}
+
+/** Answered or taken back: nobody has to read it any more. */
+export async function withdrawJobQuestion(input: {
+  organizationId: string;
+  userId: string;
+}): Promise<void> {
+  await takeBack(input.organizationId, "job_asked", [
+    input.organizationId,
+    input.userId,
+  ]);
 }

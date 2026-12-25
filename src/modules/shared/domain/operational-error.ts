@@ -65,6 +65,10 @@ export type OperationalErrorCode =
   | "COACH_ACCOUNT_REQUIRED"
   | "COACH_ACCOUNT_SUSPENDED"
   | "COACH_PLANS_LIMIT"
+  | "COACH_ENTRIES_LIMIT"
+  | "CLUB_NOT_CHECKED"
+  | "ASKED_TOO_OFTEN"
+  | "ALREADY_ANSWERED"
   | "COACH_TERMS_NOT_ACCEPTED";
 
 export class OperationalError extends Error {

@@ -8,7 +8,7 @@ import { ClubDialog } from "../ClubDialog";
 import { ClubButton } from "../controls";
 
 /** Everything here is hers, so she can take it away without asking anybody. */
-export function LeaveSpace() {
+export function LeaveSpace({ profile = false }: { profile?: boolean }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,13 +27,13 @@ export function LeaveSpace() {
   return (
     <section className="mt-12 border-t border-club-line pt-6">
       <h2 className="text-xl font-bold">Borrar tu espacio</h2>
-      <p className="mt-1.5 text-club-soft">Se borran tu ficha y todos tus planes. Si estás en un club, allí no cambia nada.</p>
+      <p className="mt-1.5 text-club-soft">{profile ? "Se borran tu ficha, tu perfil y todos tus planes." : "Se borran tu ficha y todos tus planes."} Si estás en un club, allí no cambia nada.</p>
       <ClubButton tone="soft" className="mt-3" onClick={() => setAsking(true)}>
         Borrar mi espacio
       </ClubButton>
       <ClubDialog open={asking} label="Borrar tu espacio" onClose={() => (busy ? undefined : setAsking(false))}>
         <div className="grid gap-4 p-5 sm:p-6">
-          <h2 className="text-2xl font-bold">¿Borrar tu ficha y tus planes?</h2>
+          <h2 className="text-2xl font-bold">{profile ? "¿Borrar tu perfil y tus planes?" : "¿Borrar tu ficha y tus planes?"}</h2>
           <p>No se pueden recuperar. Si quieres guardar alguno, ábrelo antes y dale a «Imprimir».</p>
           <p role="alert" className="font-semibold text-club-due empty:hidden">
             {error}

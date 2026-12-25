@@ -68,12 +68,28 @@ There is no way back from a club to her account, because the plan of a club may 
 
 ### 7. Profile and curriculum (slice B)
 
-- `coach_profile_entries`: jobs, qualifications, courses and events. Title, place, first and last month. Each
-  one says whether she wrote it or a club confirmed it.
+- `coach_profile_entries`: jobs, qualifications, courses and events. Title, place, and a year or a month to begin
+  and to end. Each one says whether she wrote it or a club confirmed it. At most 100.
 - **Confirming a job** is only possible in a club of Zaltyko where she is or was a coach. She asks; the server
-  takes the club and the dates from `organization_members`, not from what she writes; the direction answers yes
-  or no. There is no text from the club, so nobody can write something bad about her. A confirmation keeps the
-  name of the club and the months. She can delete it at any time.
+  takes the club and the dates from `organization_members` and from the audit log (the day she left), not from what
+  she writes. It says "en Zaltyko desde", because she may have been there for years before.
+- **Only the direction answers** (Elvis, 2026-12-24): somebody with the role `owner`, active in that club, and never
+  about herself. Neither the office (`admin`) nor the coordination (`manager`) sees the question. Yes or no, once,
+  about the dates that were on the screen; if they changed meanwhile, it is asked again. There is no text from the
+  club, so nobody can write something bad about her.
+- The question shows the name the club has for her in its team, not the one she gives herself.
+- A "no" is only seen by her and never goes to the curriculum. She may ask the same club three times in thirty days;
+  the count is in the audit log of the club, so deleting the question does not start it again.
+- A confirmation keeps the name of the club, the months and the name the club had for her, also if the club goes away.
+  The club cannot take it back; she can delete it at any time. If she was in when it was given, the first time she
+  leaves puts the end by itself; coming back later is another job, that nobody has said yes to, and the question about
+  it starts the day she came back. Both may be confirmed, each one as its own entry; a time that is over and was
+  deleted cannot be asked about once she is back.
+- On her curriculum the confirmation has a mark of its own and, when she shows another name, the one the club said.
+  Her own texts cannot say "confirmado por".
+- **Only a club that Zaltyko has checked** may be asked. `club_checks` has one row per checked club, set by the super
+  admin in `/super-admin/fundadores`, with the name that was looked at: a club that changes its name has to be checked again
+  before it can answer, and the panel says so. Taking the check away also takes back what that club confirmed.
 - **Private by default.** Showing it to clubs or to everybody is a second switch,
   `ZALTYKO_COACH_PROFILE_SHARING_ENABLED`, which waits for the legal text.
 - **No files are uploaded.** The certificate about sexual offences is asked for and kept by each club
@@ -88,7 +104,7 @@ routes answer 404, the sign-up shows no coach and everybody enters as today.
 | Slice | What | SQL |
 |---|---|---|
 | A | Sign-up, entry, library, plans, printing | `coach_accounts`, `coach_plans` |
-| B | Profile, curriculum, confirmation by a club | `coach_profile_entries` |
+| B | Profile, curriculum, confirmation by a club | `coach_profile_entries`, `club_checks` |
 | C | Her plans in the sessions of a club | none |
 | D | Rhythmic elements, in batches Elvis reviews | seeds of the catalogue |
 
@@ -103,12 +119,16 @@ Threat model of 2026-12-24 (agent `threat-modeler`, read-only). What slice A alr
 - **The terms** speak only of organizations. They need the text about a person's own account (Elvis's lawyer).
 - Captcha and limits of the sign-up in Supabase, which is where the form goes.
 
-Slice B adds: only clubs that Zaltyko has checked may confirm a job, never one's own; dates from the audit log,
-said as "in Zaltyko since"; the word "verified" is never used; a club is never told that an account exists; and
-before sharing, a report button, takedown, `noindex` and an address that can be withdrawn.
+Slice B has what its threat model asked for: only checked clubs, never one's own job, dates of the club and not of the
+person, the word "verified" nowhere, and no trace of an account in a club until she asks. Before **sharing** a profile:
+a report button, takedown, `noindex` and an address that can be withdrawn. None of that exists, and neither does the
+sharing.
 
 ## Consequences
 
+- When she asks a club, it leaves a trace there: the audit log of the club says who asked, what was answered and by
+  whom, and it stays when she deletes her space. The bundle of the club counts that log and never names her profile.
+- Paper can be edited: the curriculum says who said each thing, and does not claim to be a proof.
 - The library of elements stops being only for clients. Its texts are ours and its data files are already in the
   public repository, so the limits per person protect the service, not a secret.
 - She can erase her space herself. Her login and her clubs stay.

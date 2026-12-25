@@ -15,6 +15,14 @@ source:
 - La revisión de seguridad encontró otra manera de entrar (dejar la cuenta sin contraseña y con la sesión abierta) y quedó cerrada con su prueba.
 - Sin SQL ni variables. Probado entero en local contra Supabase Auth y en el navegador. ADR-0037; es una de las condiciones de la ADR-0036.
 
+## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
+
+- «Tu perfil»: trabajos, titulaciones, cursos y competiciones, con el año o el mes. De ahí sale su currículum, una hoja para imprimir o guardar en PDF.
+- Puede pedir a su club que confirme que entrena o entrenó allí. **Contesta solo quien dirige el club** (decisión de Elvis): sí o no, sin comentarios. Las fechas las pone Zaltyko, no ella. Un «no» solo lo ve ella.
+- Solo pueden confirmar los clubs que Zaltyko ha comprobado: se marcan en Super admin → Plan Fundadores.
+- Nadie más ve el perfil. Enseñarlo a otros es otro interruptor y espera el texto legal.
+- Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224200000_coach_profile_candidate.sql`, **sin aplicar**. Detalle en `docs/producto/cuenta-de-entrenadora.md` y ADR-0036.
+
 ## 2026-12-24 — Repaso de toda la web, página a página
 
 - Elvis: `/impeccable` en toda la web. Medidas 55 páginas en móvil y ordenador, y 33 también de noche: contraste, tamaños, desbordes, títulos y texto.
