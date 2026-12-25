@@ -4,7 +4,7 @@ A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and sh
 
 ## Rules
 
-- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. There is no gallery.
+- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. The body of a coach is another file, asked for without cookies when the tracksuit is chosen: a request log can tell that somebody drew a grown-up, and nothing else. There is no gallery.
 - **Clothes are chosen, not whether somebody is a girl or a boy:** leotard, singlet with shorts, or tracksuit. Every hairstyle goes with all of them.
 - **One body for every gymnast,** soft and childlike, and one for every coach. There is no choice of body and no words about it. Skin tones are numbered, never named after a people.
 - **Everything is free and open from the start.** Nothing is unlocked, bought, counted or compared, and she is never sad.

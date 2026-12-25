@@ -76,12 +76,12 @@ describe.skipIf(!disposablePgEnabled)("the drawing of the team on disposable Pos
 
   it("is made, changed and removed by its own account", async () => {
     const me = academy.owner.userId;
-    expect(await getMyAvatar(me)).toEqual({ saved: null });
+    expect(await getMyAvatar(me)).toEqual({ saved: null, stored: false });
     await saveMyAvatar(me, MINE);
     await saveMyAvatar(me, { ...MINE, cut: "wave" });
     expect(await rows()).toBe(1);
     expect((await getMyAvatar(me))!.saved).toMatchObject({ look: MINE.look, leotard: { shape: "tracksuit", color: { id: "cielo" }, cut: { id: "wave" } } });
-    expect(await getMyAvatar(other.owner.userId)).toEqual({ saved: null });
+    expect(await getMyAvatar(other.owner.userId)).toEqual({ saved: null, stored: false });
     await removeMyAvatar(other.owner.userId);
     expect(await rows()).toBe(1);
     await removeMyAvatar(me);
@@ -137,7 +137,7 @@ describe.skipIf(!disposablePgEnabled)("the drawing of the team on disposable Pos
   it("drops what this version does not know", async () => {
     await saveMyAvatar(academy.owner.userId, MINE);
     await db.execute(sql`update zaltyko.staff_avatars set hair='retirado'`);
-    expect(await getMyAvatar(academy.owner.userId)).toEqual({ saved: null });
+    expect(await getMyAvatar(academy.owner.userId)).toEqual({ saved: null, stored: true });
     expect((await getTeamAvatars(academy.organizationId)).size).toBe(0);
   });
 

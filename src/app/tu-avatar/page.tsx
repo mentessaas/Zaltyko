@@ -35,7 +35,7 @@ export default async function MyAvatarPage({ searchParams }: { searchParams: Pro
         {back.label}
       </Link>
       <h1 className="mb-5 mt-1 text-[31px] font-bold lg:text-[44px]">Tu avatar</h1>
-      <MyAvatar saved={mine.saved} back={back.href} />
+      <MyAvatar saved={mine.saved} stored={mine.stored} back={back.href} />
     </CoachShell>
   );
 }

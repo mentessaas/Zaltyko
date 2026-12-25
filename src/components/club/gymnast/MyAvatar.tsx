@@ -20,7 +20,12 @@ import { useCloseUp, useGymnast } from "./useGymnast";
 const FIRST: StaffAvatar = { look: FIRST_MADE.coach, leotard: { ...FIRST_MADE.leotard, shape: "tracksuit" } };
 
 /** Whoever coaches or runs a club draws themself, in their own account. */
-export function MyAvatar({ saved, back }: { saved: StaffAvatar | null; back: string }) {
+export function MyAvatar({ saved, stored, back }: {
+  saved: StaffAvatar | null;
+  /** There is something to remove, also when it cannot be drawn any more. */
+  stored: boolean;
+  back: string;
+}) {
   const router = useRouter();
   const [{ look, leotard }, setAll] = useState<StaffAvatar>(saved ?? FIRST);
   const [doing, setDoing] = useState(false);
@@ -108,7 +113,7 @@ export function MyAvatar({ saved, back }: { saved: StaffAvatar | null; back: str
             Guardamos lo que has elegido aquí, en tu cuenta. Ninguna foto. Si estás en un club, quien lleva su equipo te ve
             así en la lista. Las familias no lo ven.
           </p>
-          {saved ? <Remove question="¿Borramos tu avatar?" doing={doing} onRemove={() => send("remove")} /> : null}
+          {stored ? <Remove question="¿Borramos tu avatar?" doing={doing} onRemove={() => send("remove")} /> : null}
         </div>
       </div>
     </div>

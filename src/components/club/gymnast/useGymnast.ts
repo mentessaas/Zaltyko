@@ -12,7 +12,7 @@ export type Picture = Parameters<GymnastAvatar["picture"]>[2];
 
 export async function loadAvatarFiles(who: Who): Promise<AvatarFiles> {
   const get = async (file: string) => {
-    const answer = await fetch(`/gimnasta/${file}`);
+    const answer = await fetch(`/gimnasta/${file}`, { credentials: "omit" });
     if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
     return answer;
   };

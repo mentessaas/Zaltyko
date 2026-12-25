@@ -60,14 +60,18 @@ async function mayHaveOne(userId: string): Promise<boolean> {
   return (await findCoachEntry(userId)).state === "open";
 }
 
-/** Null when there is nothing to offer to this account. Whoever saved one can always come back to it. */
-export async function getMyAvatar(userId: string): Promise<{ saved: StaffAvatar | null } | null> {
+/**
+ * Null when there is nothing to offer to this account. Whoever saved one can
+ * always come back to it: `stored` says that there is a row, also when this
+ * version does not know how to draw it, so that it can be removed.
+ */
+export async function getMyAvatar(userId: string): Promise<{ saved: StaffAvatar | null; stored: boolean } | null> {
   if (!isStaffAvatarFlagOn()) return null;
   try {
     if (!(await isInstalled())) return null;
     const result = await db.execute(sql`select ${COLUMNS} from zaltyko.staff_avatars as avatar where avatar.user_id = ${userId}::uuid`);
     const [row] = result.rows;
-    return row || (await mayHaveOne(userId)) ? { saved: readStaffAvatar(row) } : null;
+    return row || (await mayHaveOne(userId)) ? { saved: readStaffAvatar(row), stored: Boolean(row) } : null;
   } catch (error) {
     // A profile is worth more than its drawing.
     logger.error("staff_avatar.read_failed", error);

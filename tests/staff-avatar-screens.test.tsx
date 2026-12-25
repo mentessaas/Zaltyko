@@ -45,7 +45,7 @@ afterEach(() => {
 
 describe("whoever coaches draws themself", () => {
   it("saves the seven codes and goes back to where it came from", async () => {
-    render(<MyAvatar saved={null} back="/entrenadora/perfil" />);
+    render(<MyAvatar saved={null} stored={false} back="/entrenadora/perfil" />);
     fireEvent.click(screen.getByRole("button", { name: "Barba" }));
     fireEvent.click(screen.getByRole("button", { name: "Onda" }));
     fireEvent.click(screen.getByRole("button", { name: "Cielo" }));
@@ -59,17 +59,17 @@ describe("whoever coaches draws themself", () => {
   it("begins with the one of the public page only if it was a coach", () => {
     const kept = { look: { hair: "afro", hairColor: "negro", skin: "t7", glasses: "no", bow: "no" }, coach: { ...FIRST_COACH_LOOK, hair: "rapado" }, color: "granate", cut: "v" };
     localStorage.setItem("zaltyko:mi-gimnasta", JSON.stringify({ ...kept, shape: "leotard" }));
-    render(<MyAvatar saved={null} back="/owner" />);
+    render(<MyAvatar saved={null} stored={false} back="/owner" />);
     expect(screen.getByRole("button", { name: "Melena" })).toHaveAttribute("aria-pressed", "true");
     cleanup();
     localStorage.setItem("zaltyko:mi-gimnasta", JSON.stringify({ ...kept, shape: "tracksuit" }));
-    render(<MyAvatar saved={null} back="/owner" />);
+    render(<MyAvatar saved={null} stored={false} back="/owner" />);
     expect(screen.getByRole("button", { name: "Rapado" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Granate" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("asks before removing it", async () => {
-    render(<MyAvatar saved={saved} back="/owner" />);
+  it("asks before removing it, also when it cannot be drawn any more", async () => {
+    render(<MyAvatar saved={null} stored back="/owner" />);
     fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
     expect(sent()).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Sí, borrar" }));
