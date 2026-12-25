@@ -75,7 +75,7 @@ the person's own Claude; (3) the academy's own API key.
 8. **The photo waits.** It cannot be cleaned on the server: only its metadata can. The browser redraws it, she covers what is
    not a name or a group, and the server takes only a plain JPEG. It has its own flag and needs its own assessment.
 9. **Storage**: `zaltyko.assistant_settings` (one row per academy) and `zaltyko_domain_private.assistant_budget` (the purses,
-   of no academy). Candidate `docs/deployment/candidates/20261224160000_assistant_candidate.sql`, applied only in staging.
+   of no academy). Candidate `docs/deployment/candidates/20261224160000_assistant_candidate.sql`, applied in staging and, since 2026-12-25, in production.
 
 ### 3. Door 2, the person's own Claude by MCP (not built)
 

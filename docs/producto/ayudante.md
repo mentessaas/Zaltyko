@@ -1,6 +1,6 @@
 # The included assistant
 
-Phase "IA" of the plan Elvis approved on 23 December 2026, door 1. Off: it needs `ZALTYKO_ASSISTANT_ENABLED=true`,
+Phase "IA" of the plan Elvis approved on 23 December 2026, door 1. **On in production since 25 December 2026, only the buttons and the notice**; off in the code by default: it needs `ZALTYKO_ASSISTANT_ENABLED=true`,
 `ZALTYKO_NEW_UI_ENABLED=true`, the key of its provider and the candidate
 `docs/deployment/candidates/20261224160000_assistant_candidate.sql`. Without all four, `/owner/ayudante` answers 404 and its
 routes 503. Decisions: ADR-0035. Risks: `docs/security/ai-assistant-threat-model.md`.
@@ -63,7 +63,8 @@ An early pass found a real error: the day of a WhatsApp message came back as a b
 ## To turn it on, first in staging and with invented data
 
 1. The list "Before turning it on with real clubs" of the threat model. Staging with invented data only needs the key
-   (`scripts/assistant-eval/staging-key.sh`). The SQL and the flag are in staging since 2026-12-24.
+   (`scripts/assistant-eval/staging-key.sh`). The SQL and the flag are in staging since 2026-12-24 and in production
+   since 2026-12-25, each with its own key (`staging-key.sh produccion`).
 2. Publish the code with the flag off.
 3. Check the hash (`node scripts/candidates/verify-candidate-hashes.mjs`) and apply the candidate.
 4. Set the key and the flag, and publish again. To go back, remove the flag: the tables can stay.
