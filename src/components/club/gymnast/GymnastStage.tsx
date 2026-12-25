@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { Leotard } from "@/lib/club-ui/design";
-import type { Move } from "@/lib/gymnast-avatar/gymnast";
+import type { Move, Pose } from "@/lib/gymnast-avatar/gymnast";
 import { cn } from "@/lib/utils";
 
 import { ClubButton } from "../controls";
@@ -11,6 +11,7 @@ import { Cloth } from "../Leotard";
 import type { Stage } from "./useGymnast";
 
 const MOVES: Array<[Move, string]> = [["mortal", "Mortal"], ["rueda", "Rueda"], ["pirueta", "Pirueta"]];
+const GESTURES: Array<[Pose, string]> = [["saluda", "Saludar"], ["aplaude", "Aplaudir"], ["celebra", "¡Vamos!"]];
 const button = "min-h-11 rounded-full px-4 text-[15px]";
 /** On a phone she stays on top while she is made. Not when there is no height for both, as with a lot of zoom. */
 export const staysOnTop = "[@media(min-height:501px)]:sticky";
@@ -27,10 +28,16 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
   onNear: (near: boolean) => void;
   className?: string;
 }) {
-  const { place, state, busy, calm, gymnast } = stage;
+  const { who, place, state, busy, calm, gymnast } = stage;
   const [resting, setResting] = useState(false);
   const here = state === "here";
   useEffect(() => gymnast.current?.closeUp(near ? 0.9 : 0), [near, here, gymnast]);
+  // Another body begins moving.
+  useEffect(() => setResting(false), [who]);
+  const does: Array<[string, () => void]> =
+    who === "adult"
+      ? GESTURES.map(([pose, name]) => [name, () => gymnast.current?.gesture(pose)])
+      : MOVES.map(([move, name]) => [name, () => gymnast.current?.play(move)]);
 
   return (
     <div className={cn("club-sunny relative isolate h-[min(52svh,460px)] overflow-clip rounded-b-[28px] lg:h-[min(80svh,720px)] lg:rounded-[28px]", className)}>
@@ -39,7 +46,7 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
       {here ? (
         <>
           {/* Low, where the menu of the site does not cover them when it comes back. */}
-          <div role="group" aria-label="Cómo verla" className="pointer-events-none absolute inset-x-2 bottom-[62px] flex items-end gap-1.5 *:pointer-events-auto lg:inset-x-3">
+          <div role="group" aria-label="Cómo verlo" className="pointer-events-none absolute inset-x-2 bottom-[62px] flex items-end gap-1.5 *:pointer-events-auto lg:inset-x-3">
             <div className="mr-auto grid justify-items-start gap-1.5">
               {calm ? null : (
                 <ClubButton
@@ -54,17 +61,17 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
                 </ClubButton>
               )}
               <ClubButton tone="onGroup" className={button} onClick={() => gymnast.current?.turn(Math.PI / 4, true)}>
-                Girarla
+                Girar
               </ClubButton>
             </div>
             <ClubButton tone="onGroup" className={button} onClick={() => onNear(!near)}>
-              {near ? "Verla entera" : "Ver la cara"}
+              {near ? "Cuerpo entero" : "Ver la cara"}
             </ClubButton>
           </div>
-          <div role="group" aria-label="Que haga un elemento" className="absolute inset-x-2 bottom-2.5 flex justify-center gap-1.5">
-            {MOVES.map(([move, name]) => (
+          <div role="group" aria-label={who === "adult" ? "Que haga un gesto" : "Que haga un elemento"} className="absolute inset-x-2 bottom-2.5 flex justify-center gap-1.5">
+            {does.map(([name, act]) => (
               <ClubButton
-                key={move}
+                key={name}
                 tone="onGroup"
                 // Not `disabled`: the focus would be lost while she moves.
                 aria-disabled={busy}
@@ -72,7 +79,7 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
                 onClick={() => {
                   if (busy) return;
                   onNear(false);
-                  gymnast.current?.play(move);
+                  act();
                 }}
               >
                 {name}
@@ -83,10 +90,10 @@ export function GymnastStage({ stage, leotard, near, onNear, className }: {
       ) : (
         <p role="status" className="absolute inset-0 grid place-items-center px-8 text-center text-lg font-semibold">
           {state === "coming"
-            ? "Preparando a tu gimnasta…"
+            ? "Preparando el dibujo…"
             : state === "lost"
-              ? "Tu gimnasta no ha llegado. Mira si tienes conexión y vuelve a cargar la página."
-              : "Este navegador no puede enseñar la gimnasta en 3D. Prueba con otro o desde otro móvil."}
+              ? "El dibujo no ha llegado. Mira si tienes conexión y vuelve a cargar la página."
+              : "Este navegador no puede enseñar dibujos en 3D. Prueba con otro o desde otro móvil."}
         </p>
       )}
     </div>

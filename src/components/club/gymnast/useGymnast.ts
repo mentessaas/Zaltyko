@@ -3,17 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Leotard } from "@/lib/club-ui/design";
-import type { AvatarFiles, GymnastAvatar } from "@/lib/gymnast-avatar/gymnast";
-import type { GymnastLook } from "@/lib/gymnast-avatar/look";
+import type { AvatarFiles, GymnastAvatar, Who } from "@/lib/gymnast-avatar/gymnast";
+import type { CoachLook, GymnastLook } from "@/lib/gymnast-avatar/look";
+
+export type AnyLook = GymnastLook | CoachLook;
 
 export type Picture = Parameters<GymnastAvatar["picture"]>[2];
 
-export async function loadAvatarFiles(): Promise<AvatarFiles> {
+export async function loadAvatarFiles(who: Who): Promise<AvatarFiles> {
   const get = async (file: string) => {
     const answer = await fetch(`/gimnasta/${file}`);
     if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
     return answer;
   };
+  if (who === "adult") return { body: await get("adulto.bin").then((answer) => answer.arrayBuffer()) };
   const [body, moves] = await Promise.all([
     get("cuerpo.bin").then((answer) => answer.arrayBuffer()),
     get("movimientos.json").then((answer) => answer.json()),
@@ -21,11 +24,13 @@ export async function loadAvatarFiles(): Promise<AvatarFiles> {
   return { body, moves };
 }
 
-export const clothOf = ({ color, cut }: Leotard) => ({ base: color.base, light: color.light, cut: cut.id });
+export const clothOf = ({ color, cut, shape }: Leotard) => ({ base: color.base, light: color.light, cut: cut.id, shape });
+/** Whoever wears a tracksuit is a grown-up. */
+export const whoWears = ({ shape }: Leotard): Who => (shape === "tracksuit" ? "adult" : "child");
 export type Stage = ReturnType<typeof useGymnast>;
 
 /** After a choice her face stays near for a while, and then she is seen whole. */
-export function useCloseUp(look: GymnastLook) {
+export function useCloseUp(look: AnyLook) {
   const [near, setNear] = useState(false);
   useEffect(() => {
     if (!near) return;
@@ -36,7 +41,8 @@ export function useCloseUp(look: GymnastLook) {
 }
 
 /** Her on a page. Everything about her stays in the browser. */
-export function useGymnast(look: GymnastLook, leotard: Leotard) {
+export function useGymnast(look: AnyLook, leotard: Leotard) {
+  const who = whoWears(leotard);
   const place = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"coming" | "here" | "cannot" | "lost">("coming");
   const [busy, setBusy] = useState(false);
@@ -51,19 +57,20 @@ export function useGymnast(look: GymnastLook, leotard: Leotard) {
     let gone = false;
     let raf = 0;
     let last = 0;
+    setState("coming");
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setCalm(calm);
     let arrived = false;
-    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles()])
+    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles(who)])
       .then(([{ createAvatar }, files]) => {
         arrived = true;
         if (gone || !place.current) return;
-        const her = createAvatar(files, { calm });
+        const her = createAvatar(files, { calm, who });
         gymnast.current = her;
         her.wear(wearing.current.look, clothOf(wearing.current.leotard));
         place.current.append(her.canvas);
         her.canvas.setAttribute("role", "img");
-        her.canvas.setAttribute("aria-label", "Tu gimnasta en 3D");
+        her.canvas.setAttribute("aria-label", who === "adult" ? "Tu avatar en 3D" : "Tu gimnasta en 3D");
         her.canvas.addEventListener("pointerdown", (event) => her.canvas.setPointerCapture(event.pointerId));
         her.canvas.addEventListener("pointermove", (event) => {
           if (her.canvas.hasPointerCapture(event.pointerId)) her.turn(event.movementX * 0.011);
@@ -88,20 +95,22 @@ export function useGymnast(look: GymnastLook, leotard: Leotard) {
       cancelAnimationFrame(raf);
       gymnast.current?.dispose();
       gymnast.current = null;
+      queue.current = [];
+      taken.current.clear();
     };
-  }, []);
+  }, [who]);
 
   useEffect(() => {
     wearing.current = { look, leotard };
     gymnast.current?.wear(look, clothOf(leotard));
   }, [look, leotard]);
 
-  /** A still picture of her with something else on. It is given when there is time for it. */
-  const picture = useCallback((worn: GymnastLook, cloth: Leotard, size: number, how: Picture, use: (source: string) => void) => {
-    const key = JSON.stringify([worn, cloth.color.id, cloth.cut.id, size, how]);
+  /** A still picture of her with something else on. It is given when there is time for it, or before the others if `now`. */
+  const picture = useCallback((worn: AnyLook, cloth: Leotard, size: number, how: Picture, use: (source: string) => void, now = false) => {
+    const key = JSON.stringify([worn, cloth.color.id, cloth.cut.id, cloth.shape, size, how]);
     const had = taken.current.get(key);
     if (had) return use(had);
-    queue.current.push(() => {
+    queue.current[now ? "unshift" : "push"](() => {
       const her = gymnast.current;
       if (!her) return;
       her.wear(worn, clothOf(cloth));
@@ -114,5 +123,5 @@ export function useGymnast(look: GymnastLook, leotard: Leotard) {
   }, []);
   const forgetPictures = useCallback(() => void (queue.current = []), []);
 
-  return { place, state, busy, calm, gymnast, picture, forgetPictures };
+  return { who, place, state, busy, calm, gymnast, picture, forgetPictures };
 }

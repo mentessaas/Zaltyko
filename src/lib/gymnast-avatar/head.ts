@@ -89,10 +89,47 @@ export interface Face {
   blink(open: number): void;
   /** Her big smile, when something went well. */
   cheer(on: boolean): void;
+  /** Two lashes in each eye, nothing, or a beard. */
+  wear(what: "pestanas" | "lisa" | "barba"): void;
   paint(skin: string, hair: string): void;
 }
 
-export function createFace(skin: Material): Face {
+/** Where the beard begins, from under the mouth (0) to the ears (100°), as a height on the head. */
+const BEARD: Array<[number, number]> = [[0, -0.72], [13, -0.7], [25, -0.5], [52, -0.42], [72, -0.24], [92, -0.02], [104, 0.02]];
+function createBeard(material: Material): Group {
+  const [turns, rings] = [64, 14];
+  const position: number[] = [];
+  const index: number[] = [];
+  for (let j = 0; j <= rings; j += 1)
+    for (let i = 0; i <= turns; i += 1) {
+      const degrees = -104 + (208 * i) / turns;
+      const next = Math.max(1, BEARD.findIndex(([at]) => at >= Math.abs(degrees)));
+      const [[a, low], [b, high]] = [BEARD[next - 1]!, BEARD[next]!];
+      const t = (Math.abs(degrees) - a) / (b - a);
+      const begins = Math.acos(low + (high - low) * t * t * (3 - 2 * t));
+      const s = j / rings;
+      const polar = begins + (2.86 - begins) * s;
+      const around = (degrees * Math.PI) / 180;
+      const direction = new Vector3(Math.sin(polar) * Math.sin(around), Math.cos(polar), Math.sin(polar) * Math.cos(around));
+      const edge = Math.min(1, 4 * s, (104 - Math.abs(degrees)) / 9);
+      const lift = 0.0105 * Math.sqrt(Math.max(0, 1 - (1 - edge) ** 2)) + 0.007 * Math.max(0, Math.cos(around)) * s - (edge > 0 ? 0 : 0.002);
+      position.push(...headPoint(direction).addScaledVector(headNormal(direction), lift).toArray());
+      if (j === rings || i === turns) continue;
+      const at = j * (turns + 1) + i;
+      index.push(at, at + turns + 1, at + 1, at + 1, at + turns + 1, at + turns + 2);
+    }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const beard = new Group();
+  beard.add(new Mesh(geometry, material));
+  for (const side of [-1, 1]) beard.add(line([[0, -0.0508], [side * 0.013, -0.0495], [side * 0.0265, -0.054], [side * 0.0365, -0.066]], 0.0066, -0.0012, material));
+  return beard;
+}
+
+/** `eye`: how big her eyes are. The ones of a grown-up are smaller for the face. */
+export function createFace(skin: Material, hair: Material, eye = 1): Face {
   const group = new Group();
   const [turns, rings] = [56, 40];
   const position: number[] = [];
@@ -131,16 +168,24 @@ export function createFace(skin: Material): Face {
   const lips = new MeshBasicMaterial();
   const brow = new MeshBasicMaterial();
   const inside = new MeshBasicMaterial({ color: "#7d2236" });
+  const beard = createBeard(hair);
+  beard.visible = false;
+  group.add(beard);
+  const lashes: Group[] = [];
   const eyes: Array<{ open: Group; shut: Group }> = [];
   for (const side of [-1, 1]) {
     const [x, y] = [side * 0.046, -0.006];
     const open = new Group();
-    open.add(patch(oval(x, y, 0.0158, 0.0225, side * -0.06), [x, y], 0.0012, ink));
-    open.add(patch(oval(x + 0.0052, y + 0.0088, 0.0055, 0.0062), [x + 0.0052, y + 0.0088], 0.0022, white));
-    open.add(patch(oval(x - 0.0055, y - 0.0095, 0.0027, 0.003), [x - 0.0055, y - 0.0095], 0.0022, white));
+    open.add(patch(oval(x, y, 0.0158 * eye, 0.0225 * eye, side * -0.06), [x, y], 0.0012, ink));
+    const near = (right: number, up: number): [number, number] => [x + right * eye, y + up * eye];
+    open.add(patch(oval(...near(0.0052, 0.0088), 0.0055 * eye, 0.0062 * eye), near(0.0052, 0.0088), 0.0022, white));
+    open.add(patch(oval(...near(-0.0055, -0.0095), 0.0027 * eye, 0.003 * eye), near(-0.0055, -0.0095), 0.0022, white));
     // Two lashes, at the outer corner.
-    open.add(line([[x + side * 0.0125, y + 0.0155], [x + side * 0.0215, y + 0.0205]], 0.0017, 0.0014, ink));
-    open.add(line([[x + side * 0.0148, y + 0.0085], [x + side * 0.0235, y + 0.0105]], 0.0015, 0.0014, ink));
+    const two = new Group();
+    two.add(line([near(side * 0.0125, 0.0155), near(side * 0.0215, 0.0205)], 0.0017, 0.0014, ink));
+    two.add(line([near(side * 0.0148, 0.0085), near(side * 0.0235, 0.0105)], 0.0015, 0.0014, ink));
+    lashes.push(two);
+    open.add(two);
     const shut = line([[x - 0.016, y + 0.001], [x, y - 0.0075], [x + 0.016, y + 0.001]], 0.0022, 0.0016, ink);
     shut.visible = false;
     group.add(open, shut);
@@ -170,6 +215,10 @@ export function createFace(skin: Material): Face {
     cheer(on) {
       smile.visible = !on;
       laugh.visible = on;
+    },
+    wear(what) {
+      beard.visible = what === "barba";
+      for (const two of lashes) two.visible = what === "pestanas";
     },
     paint(tone, hair) {
       const base = new Color(tone);

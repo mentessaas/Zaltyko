@@ -1,5 +1,26 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-25 — The drawing of whoever coaches or runs a club (not applied)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261225100000_staff_avatars_candidate.sql` | `2e65b17a3c0061fecd12a16a55f08ac5683de2e31b992a2a184ac2931d1b78f3` | Sin aplicar en ningún entorno. Espera la autorización de Elvis |
+
+Adds one table, `zaltyko.staff_avatars`: one row for each account that saved the
+3D drawing of itself (docs/producto/tu-avatar.md). Seven short codes: hairstyle,
+hair colour, skin, glasses, face, and the colour and cut of the tracksuit. No
+picture, no free text and no club. RLS is forced, with no policy and no grant for
+any client role. It goes with the account (`on delete cascade`), and the return of
+data of an academy does not name it. **Deploy the code first:** that return stops
+at a table it does not know.
+
+Runtime compatibility: without the table nothing is offered and saving answers
+503. `tests/staff-avatar-pg.test.ts` checks both states on a disposable database
+and removes the table afterwards.
+
+To undo it: `drop table zaltyko.staff_avatars;` (the drawings are lost, nothing
+else).
+
 ## 2026-12-24 — The gymnast of each family (staging only)
 
 | Candidata | SHA-256 | Estado |

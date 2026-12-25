@@ -4,12 +4,10 @@ import {
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
-  Color,
   DataTexture,
   DirectionalLight,
   DoubleSide,
   Group,
-  type IUniform,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
@@ -24,24 +22,25 @@ import {
   WebGLRenderer,
 } from "three";
 
+import { type Cloth, createClothes, cutShorts, dress } from "./clothes";
 import { createBow, createHair, type Hair } from "./hair";
 import { createFace, createGlasses } from "./head";
-import { type GymnastLook, HAIR_COLORS, SKIN_TONES } from "./look";
+import { type CoachLook, type GymnastLook, HAIR_COLORS, SKIN_TONES } from "./look";
 
 export type Move = "mortal" | "rueda" | "pirueta";
-export type Pose = "quieta" | "saluda" | "celebra" | "descansa";
-export interface Cloth { base: string; light: string; cut: string }
+export type Pose = "quieta" | "saluda" | "celebra" | "descansa" | "aplaude";
 interface Clip { fps: number; duration: number; bones: string[]; root: number[][]; com: number[][]; quats: number[][] }
 type Stance = Map<string, Quaternion>;
+/** Two bodies: the one of every girl and boy, and the one of whoever trains them. */
+export type Who = keyof typeof BIG;
 
-/** Her head is bigger than on a grown-up, as a girl's is. */
-const BIG = 1.24;
-const CUTS: Record<string, number> = { diag: 0, v: 1, side: 2, sun: 3, wave: 4, half: 5, band: 6, gems: 7 };
+/** A child's head is bigger for the body than the one of a grown-up. */
+const BIG = { child: 1.24, adult: 1.02 };
 /** Seen from the side, as an element is watched. */
 const TURN: Record<Move, number> = { mortal: -1.05, rueda: -1.2, pirueta: -1.05 };
 
 /** Which way each part of her points, in each pose: her left is +x, she looks to +z. */
-const POSES: Record<Pose, Record<string, [number, number, number]>> = {
+const POSES: Record<Pose | "palmada", Record<string, [number, number, number]>> = {
   quieta: {
     upperarm_l: [0.36, -0.93, -0.02], lowerarm_l: [0.16, -0.95, 0.25], hand_l: [0.02, -0.96, 0.24],
     upperarm_r: [-0.36, -0.93, -0.02], lowerarm_r: [-0.16, -0.95, 0.25], hand_r: [-0.02, -0.96, 0.24],
@@ -53,6 +52,15 @@ const POSES: Record<Pose, Record<string, [number, number, number]>> = {
   celebra: {
     upperarm_l: [0.6, 0.79, 0.04], lowerarm_l: [0.42, 0.9, 0.06], hand_l: [0.5, 0.86, 0.04],
     upperarm_r: [-0.6, 0.79, 0.04], lowerarm_r: [-0.42, 0.9, 0.06], hand_r: [-0.5, 0.86, 0.04],
+  },
+  aplaude: {
+    upperarm_l: [0.3, -0.78, 0.55], lowerarm_l: [-0.14, 0.42, 0.9], hand_l: [-0.12, 0.62, 0.78],
+    upperarm_r: [-0.3, -0.78, 0.55], lowerarm_r: [0.14, 0.42, 0.9], hand_r: [0.12, 0.62, 0.78],
+  },
+  /** Her hands together, when she claps. */
+  palmada: {
+    upperarm_l: [0.16, -0.8, 0.58], lowerarm_l: [-0.6, 0.38, 0.7], hand_l: [-0.24, 0.66, 0.72],
+    upperarm_r: [-0.16, -0.8, 0.58], lowerarm_r: [0.6, 0.38, 0.7], hand_r: [0.24, 0.66, 0.72],
   },
   descansa: {
     upperarm_l: [0.62, -0.77, -0.16], lowerarm_l: [-0.66, -0.58, 0.44], hand_l: [-0.75, -0.6, 0.1],
@@ -67,8 +75,8 @@ const NEXT: Record<string, string> = {
   upperarm_r: "lowerarm_r", lowerarm_r: "hand_r", hand_r: "middle_01_r", thigh_r: "calf_r", calf_r: "foot_r",
 };
 
-/** `public/gimnasta/cuerpo.bin` and `movimientos.json`. */
-export interface AvatarFiles { body: ArrayBuffer; moves: Record<Move, Clip> }
+/** `public/gimnasta/cuerpo.bin` and `movimientos.json`; or `adulto.bin` alone, who does no elements. */
+export interface AvatarFiles { body: ArrayBuffer; moves?: Record<Move, Clip> }
 
 function readBody(file: ArrayBuffer) {
   const words = new DataView(file).getUint32(0, true);
@@ -107,45 +115,14 @@ function readBody(file: ArrayBuffer) {
   return { geometry, rig, all, moved: bones.map((name) => all.find((bone) => bone.name === name)!) };
 }
 
-/** Her leotard is painted on her: the same eight cuts as `LEOTARD_CUTS`, with sleeves, a round neck and high legs. */
-function dress(material: MeshToonMaterial, uniforms: Record<string, IUniform>) {
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vP;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vP; uniform vec3 uA, uB; uniform int uCut;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        float s = abs(vP.x);
-        float leg = .706 + smoothstep(.0, .16, s) * .125 + .012 * step(vP.z, 0.) * (1. - smoothstep(.0, .1, s));
-        vec3 wrist = vec3(.405, .925, .153); vec3 arm = normalize(vec3(.106, -.114, .131));
-        bool isArm = s > .2;
-        bool on = isArm ? dot(vec3(s, vP.yz) - wrist, arm) < -.012 : vP.y > leg && length((vP - vec3(0., 1.3, .012)) * vec3(1., 1., 1.15)) > .118;
-        if (on) {
-          float x = vP.x / .29, y = (1.286 - vP.y) / .593; float k = 0.;
-          if (uCut == 0) k = step(abs(x * .55 + y - .5), .13);
-          else if (uCut == 1) k = step(abs(y - (.62 - abs(x) * 1.15)), .1);
-          else if (uCut == 2) k = step(.3, abs(x)) * step(abs(x), .62);
-          else if (uCut == 3) { float a = atan(x, 1.05 - y); k = step(0., sin(a * 13.)); }
-          else if (uCut == 4) k = step(abs(y - .5 - sin(x * 6.) * .06), .1);
-          else if (uCut == 5) k = step(0., x);
-          else if (uCut == 6) k = max(step(abs(y - .34), .07), step(abs(y - .5), .03));
-          else { vec2 c = fract(vec2(x * 7., y * 10.)) - .5; k = step(length(c), .25) * step(y, .66); }
-          diffuseColor.rgb = mix(uA, uB, k);
-        }`
-      );
-  };
-}
-
 export interface GymnastAvatar {
   readonly canvas: HTMLCanvasElement;
-  wear(look: GymnastLook, cloth: Cloth): void;
+  wear(look: GymnastLook | CoachLook, cloth: Cloth): void;
   pose(name: Pose): void;
   /** Does the element and salutes. */
   play(move: Move): void;
+  /** Stays in a pose for a moment and goes back to the one she had. */
+  gesture(name: Pose): void;
   readonly busy: boolean;
   /** 0 the whole of her, 1 only her face. */
   closeUp(amount: number): void;
@@ -161,7 +138,8 @@ export interface GymnastAvatar {
 }
 
 /** `calm`, for whoever asks for less movement: she only moves when an element is asked for. */
-export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: boolean } = {}): GymnastAvatar {
+export function createAvatar(files: AvatarFiles, { calm = false, who = "child" }: { calm?: boolean; who?: Who } = {}): GymnastAvatar {
+  const big = BIG[who];
   const { geometry, rig, all, moved } = readBody(files.body);
   const scene = new Scene();
   scene.add(new AmbientLight(0xffffff, 1.55));
@@ -184,8 +162,8 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
 
   const [skin, bodySkin, hairPaint, shinePaint, tiePaint, bowPaint, frame] = [toon(), toon(), toon(), new MeshBasicMaterial(), toon(), toon(), toon()];
   frame.color.set("#2a2340");
-  const cloth = { uA: { value: new Color() }, uB: { value: new Color() }, uCut: { value: 0 } };
-  dress(bodySkin, cloth);
+  const clothes = createClothes();
+  dress(bodySkin, clothes.uniforms, "body");
 
   const mesh = new SkinnedMesh(geometry, bodySkin);
   mesh.frustumCulled = false;
@@ -202,13 +180,14 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   const head = new Group();
   const holder = new Group();
   holder.quaternion.copy(restWorld.get("head")!).invert();
-  holder.position.copy(headBone.worldToLocal(new Vector3(0, 1.456, 0.03)));
-  head.scale.setScalar(BIG);
+  holder.position.copy(headBone.worldToLocal(restAt.get("head")!.clone().add(new Vector3(0, 0.067 * (who === "child" ? 1 : 0.9), -0.009))));
+  head.scale.setScalar(big);
   holder.add(head);
   headBone.add(holder);
-  const face = createFace(skin);
+  const face = createFace(skin, hairPaint, who === "child" ? 1 : 0.86);
   head.add(face.group);
 
+  let shorts: SkinnedMesh | null = null;
   let hair: Hair | null = null;
   let extras = new Group();
   let worn = "";
@@ -218,9 +197,9 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y";
 
   /* Poses: each part is turned until it points where it should. */
-  const stances = new Map<Pose, { stance: Stance; lift: number }>();
+  const stances = new Map<keyof typeof POSES, { stance: Stance; lift: number }>();
   const stand = () => rest.forEach((turned, name) => bone(name).quaternion.copy(turned));
-  for (const name of Object.keys(POSES) as Pose[]) {
+  for (const name of Object.keys(POSES) as Array<keyof typeof POSES>) {
     stand();
     bone("pelvis").position.copy(restPelvis);
     rig.updateMatrixWorld(true);
@@ -255,6 +234,7 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   let blinkAt = 2.2;
   let moving: { name: Move; at: number } | null = null;
   let held = 0;
+  let heldAs: Pose = "celebra";
   /** What she was doing, to go softly into the next thing. */
   let blend = { from: new Map<string, Quaternion>(), root: new Vector3(), along: 0, yaw: 0, left: 0, whole: 0.001 };
   const turnOf = new Vector3();
@@ -266,8 +246,9 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
     const seconds = calm && !moving ? 0.001 : much;
     blend = { from: new Map([...now].map(([name, turned]) => [name, turned.clone()])), root: root.clone(), along: -rig.position.z, yaw, left: seconds, whole: seconds };
   };
+  const clipOf = (name: Move) => files.moves![name];
   const begins = (name: Move) => {
-    const heights = files.moves[name].com.map((point) => point[1]!);
+    const heights = clipOf(name).com.map((point) => point[1]!);
     const run = heights.slice(0, 20);
     return heights[0]! > 1.1 ? run.indexOf(Math.min(...run)) / (heights.length - 1) : 0;
   };
@@ -275,7 +256,7 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   const goalRoot = new Vector3();
 
   function setClip(name: Move, at: number) {
-    const clip = files.moves[name];
+    const clip = clipOf(name);
     const last = clip.root.length - 1;
     const frameAt = Math.min(Math.max(at, 0), 1) * last;
     const i = Math.min(Math.floor(frameAt), last - 1);
@@ -300,6 +281,10 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
     goalRoot.z += lift;
     along = 0;
     if (still || (resting && held === 0)) return;
+    if (name === "aplaude") {
+      const near = 0.5 - 0.5 * Math.cos(clock * 15);
+      stances.get("palmada")!.stance.forEach((turned, part) => goals.get(part)!.slerp(turned, near));
+    }
     const breath = Math.sin(clock * 2.1);
     const sway = (part: string, x: number, y: number, z: number) =>
       goals.get(part)!.multiply(new Quaternion().setFromAxisAngle(turnOf.set(x, y, z).normalize(), Math.hypot(x, y, z)));
@@ -331,7 +316,7 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   }
 
   const solids = () => [
-    { at: head.getWorldPosition(new Vector3()), radius: 0.137 * BIG },
+    { at: head.getWorldPosition(new Vector3()), radius: 0.137 * big },
     { at: bone("neck_01").getWorldPosition(new Vector3()), radius: 0.07 },
     { at: bone("spine_03").localToWorld(new Vector3(0, 0, 0)).lerp(bone("neck_01").getWorldPosition(new Vector3()), 0.45), radius: 0.104 },
     { at: bone("spine_02").getWorldPosition(new Vector3()), radius: 0.105 },
@@ -364,9 +349,9 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
   function look(aspect: number) {
     const wide = 1.3 + 0.75 * room;
     const whole = Math.max((1.98 + 0.72 * room) / 2, wide / 2 / aspect) / Math.tan((camera.fov * Math.PI) / 360);
-    const near = Math.max(0.58 / 2, 0.56 / 2 / aspect) / Math.tan((camera.fov * Math.PI) / 360);
+    const near = Math.max((0.468 * big) / 2, (0.452 * big) / 2 / aspect) / Math.tan((camera.fov * Math.PI) / 360);
     const away = whole + (near - whole) * zoom;
-    const aim = new Vector3(0, 0.88 + 0.3 * room, 0).lerp(new Vector3(0, 1.475, 0), zoom);
+    const aim = new Vector3(0, 0.88 + 0.3 * room, 0).lerp(new Vector3(0, restAt.get("head")!.y + 0.0694 * big, 0), zoom);
     camera.aspect = aspect;
     camera.position.set(aim.x, aim.y + away * 0.06, away);
     camera.lookAt(aim);
@@ -386,7 +371,8 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
     get busy() {
       return Boolean(moving) || held > 0;
     },
-    wear(chosen, { base, light, cut }) {
+    wear(chosen, cloth) {
+      const { light, shape } = cloth;
       const tone = SKIN_TONES.find(({ id }) => id === chosen.skin)!.value;
       const color = HAIR_COLORS.find(({ id }) => id === chosen.hairColor)!.value;
       skin.color.set(tone);
@@ -395,11 +381,21 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
       shinePaint.color.set(color).offsetHSL(0, 0, 0.1);
       tiePaint.color.set(light);
       bowPaint.color.set(light);
-      cloth.uA.value.set(base);
-      cloth.uB.value.set(light);
-      cloth.uCut.value = CUTS[cut] ?? 0;
+      clothes.wear(cloth);
+      if (shape === "singlet" && !shorts) {
+        const paint = toon();
+        dress(paint, clothes.uniforms, "shorts");
+        shorts = new SkinnedMesh(cutShorts(geometry), paint);
+        shorts.frustumCulled = false;
+        // As the body was when it was put on, not as it stands now.
+        shorts.bind(mesh.skeleton, mesh.bindMatrix);
+        floor.add(shorts);
+      }
+      if (shorts) shorts.visible = shape === "singlet";
       face.paint(tone, color);
-      const wears = [chosen.hair, chosen.glasses, chosen.bow].join();
+      face.wear("face" in chosen ? chosen.face : shape === "singlet" ? "lisa" : "pestanas");
+      const bow = "bow" in chosen && chosen.bow === "si";
+      const wears = [chosen.hair, chosen.glasses, bow].join();
       if (wears === worn) return;
       worn = wears;
       extras.removeFromParent();
@@ -408,7 +404,7 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
       hair = createHair(chosen.hair, hairPaint, shinePaint, tiePaint);
       extras.add(hair.group, ...hair.tails.map(({ group }) => group));
       if (chosen.glasses !== "no") extras.add(createGlasses(chosen.glasses, frame));
-      if (chosen.bow === "si") extras.add(createBow(hair.bow.at, hair.bow.out, hair.bow.size, bowPaint));
+      if (bow) extras.add(createBow(hair.bow.at, hair.bow.out, hair.bow.size, bowPaint));
       extras.traverse((item) => (item.frustumCulled = false));
       head.add(extras);
     },
@@ -420,10 +416,16 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
       held = 0;
     },
     play(name) {
-      if (moving) return;
+      if (moving || !files.moves) return;
       startBlend(0.32);
       moving = { name, at: begins(name) };
       held = 0;
+    },
+    gesture(name) {
+      if (moving) return;
+      startBlend(0.3);
+      heldAs = name;
+      held = 2.4;
     },
     closeUp: (amount) => void (zoomTo = amount),
     turn(by, softly = false) {
@@ -442,18 +444,19 @@ export function createAvatar(files: AvatarFiles, { calm = false }: { calm?: bool
       const [entering, step] = [blend.left > 0, Math.min(seconds, 0.05)];
       blend.left = Math.max(0, blend.left - step);
       if (moving) {
-        if (!entering) moving.at += step / files.moves[moving.name].duration;
+        if (!entering) moving.at += step / clipOf(moving.name).duration;
         setClip(moving.name, moving.at);
         if (moving.at >= 0.93) {
           moving = null;
           held = 1.7;
+          heldAs = "celebra";
           startBlend(0.38);
         }
       }
       if (!moving) {
         held = Math.max(0, held - step);
         if (held > 0 && held <= step) startBlend(0.45);
-        setPose(held > 0 ? "celebra" : wanted);
+        setPose(held > 0 ? heldAs : wanted);
       }
       zoom += (zoomTo - zoom) * Math.min(1, step * 7);
       const turned = toTurn * Math.min(1, step * 8);

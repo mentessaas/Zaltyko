@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { isCoachAccountAvailable } from "@/modules/coach-account/application/coach-account";
+import { isStaffAvatarAvailable } from "@/modules/gymnast-avatar/application/staff-avatar-service";
+import { STAFF_AVATAR_PAGE } from "@/modules/gymnast-avatar/domain/staff-avatar";
 import { isCanonicalTeamAccessAvailableCached } from "@/modules/staff/application/canonical-team-access";
 import { isUserNoticesAvailable } from "@/modules/user-notices/application/user-notices";
 
@@ -45,6 +47,7 @@ export async function ClubShell({
       directorySite={wholeClub ? null : locationId}
       notices={Boolean(member) && (await isUserNoticesAvailable())}
       coachSpace={Boolean(member) && (await isCoachAccountAvailable())}
+      avatar={member && (await isStaffAvatarAvailable()) ? STAFF_AVATAR_PAGE : undefined}
     />
   );
 

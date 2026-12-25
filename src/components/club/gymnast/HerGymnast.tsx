@@ -3,26 +3,29 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Leotard } from "@/lib/club-ui/design";
-import type { GymnastAvatar, Move } from "@/lib/gymnast-avatar/gymnast";
-import type { GymnastLook } from "@/lib/gymnast-avatar/look";
+import type { GymnastAvatar, Move, Pose } from "@/lib/gymnast-avatar/gymnast";
 import { cn } from "@/lib/utils";
 
-import { clothOf, loadAvatarFiles } from "./useGymnast";
+import { theGymnast } from "./words";
+import { type AnyLook, clothOf, loadAvatarFiles, whoWears } from "./useGymnast";
 
 const MOVES: Move[] = ["mortal", "rueda", "pirueta"];
+const GESTURES: Pose[] = ["aplaude", "saluda", "celebra"];
 /** She greets and stands still: under five seconds, so there is nothing to stop. */
 const GREETING = 3200;
 const SETTLING = 900;
 
 /**
  * Her, small, on a profile. She greets once and then stands still, without
- * spending battery; a tap makes her do an element. While she comes, or if this
- * browser cannot show her, what is inside stays: the leotard of her group.
+ * spending battery; a tap makes her do an element, or a gesture if she is a
+ * coach. While she comes, or if this browser cannot show her, what is inside
+ * stays: the leotard of her group.
  */
 export function HerGymnast({ look, leotard, name, className, children }: {
-  look: GymnastLook;
+  look: AnyLook;
   leotard: Leotard;
-  name: string;
+  /** Whose she is. Without it she is the one of whoever is looking. */
+  name?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -32,6 +35,7 @@ export function HerGymnast({ look, leotard, name, className, children }: {
   /** Draws until this moment, and as long as she is moving. */
   const wake = useRef<(milliseconds: number) => void>(() => undefined);
   const next = useRef(0);
+  const who = whoWears(leotard);
   const [here, setHere] = useState(false);
 
   useEffect(() => {
@@ -42,10 +46,10 @@ export function HerGymnast({ look, leotard, name, className, children }: {
     let resting = 0;
     let watch: ResizeObserver | undefined;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles()])
+    void Promise.all([import("@/lib/gymnast-avatar/gymnast"), loadAvatarFiles(who)])
       .then(([{ createAvatar }, files]) => {
         if (gone || !place.current) return;
-        const avatar = createAvatar(files, { calm });
+        const avatar = createAvatar(files, { calm, who });
         her.current = avatar;
         avatar.wear(wears.current.look, clothOf(wears.current.leotard));
         avatar.canvas.setAttribute("aria-hidden", "true");
@@ -82,8 +86,9 @@ export function HerGymnast({ look, leotard, name, className, children }: {
       wake.current = () => undefined;
       her.current?.dispose();
       her.current = null;
+      setHere(false);
     };
-  }, []);
+  }, [who]);
   useEffect(() => {
     wears.current = { look, leotard };
     her.current?.wear(look, clothOf(leotard));
@@ -94,10 +99,16 @@ export function HerGymnast({ look, leotard, name, className, children }: {
     <button
       type="button"
       disabled={!here}
-      aria-label={`La gimnasta de ${name}. Pulsa para que haga un elemento.`}
+      aria-label={
+        name
+          ? `${theGymnast(leotard)} de ${name}. Pulsa para que haga un elemento.`
+          : "Tu avatar. Pulsa para que haga un gesto."
+      }
       onClick={() => {
         if (!her.current || her.current.busy) return;
-        her.current.play(MOVES[next.current++ % MOVES.length]!);
+        const turn = next.current++;
+        if (who === "adult") her.current.gesture(GESTURES[turn % GESTURES.length]!);
+        else her.current.play(MOVES[turn % MOVES.length]!);
         wake.current(SETTLING);
       }}
       className={cn("relative grid shrink-0 place-items-center overflow-clip rounded-[22px] bg-[color-mix(in_srgb,var(--group-light),#fff_38%)]", className)}

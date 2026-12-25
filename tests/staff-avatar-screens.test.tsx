@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const made = vi.hoisted(() => vi.fn());
+const one = vi.hoisted(() => ({
+  wear: vi.fn(), pose: vi.fn(), play: vi.fn(), gesture: vi.fn(), busy: false, closeUp: vi.fn(), turn: vi.fn(), rest: vi.fn(),
+  draw: vi.fn(), picture: vi.fn(() => "data:image/png;base64,AA=="), dispose: vi.fn(),
+}));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
+vi.mock("@/lib/gymnast-avatar/gymnast", () => ({
+  createAvatar: (_files: unknown, options: unknown) => (made(options), { ...one, canvas: document.createElement("canvas") }),
+}));
+vi.mock("@/lib/gymnast-avatar/card", () => ({ drawCard: async () => new Blob(["x"]) }));
+
+import { AccountMenu } from "@/components/club/AccountMenu";
+import { CoachCard } from "@/components/club/coach/CoachCard";
+import { MyAvatar } from "@/components/club/gymnast/MyAvatar";
+import { Team } from "@/components/club/home/Team";
+import { FIRST_COACH_LOOK } from "@/lib/gymnast-avatar/look";
+import { readStaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
+import type { TeamPerson } from "@/modules/owner-dashboard/application/club-home";
+
+const saved = readStaffAvatar({ ...FIRST_COACH_LOOK, face: "barba", color: "cielo", cut: "band" })!;
+const asked = vi.fn();
+const sent = () =>
+  asked.mock.calls.filter(([url]) => url === "/api/v1/staff/avatar").map(([, { method, body }]) => [method, body && JSON.parse(body)]);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  asked.mockImplementation(async () => new Response(JSON.stringify({ ok: true, data: {} })));
+  vi.stubGlobal("fetch", asked);
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("whoever coaches draws themself", () => {
+  it("saves the seven codes and goes back to where it came from", async () => {
+    render(<MyAvatar saved={null} back="/entrenadora/perfil" />);
+    fireEvent.click(screen.getByRole("button", { name: "Barba" }));
+    fireEvent.click(screen.getByRole("button", { name: "Onda" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cielo" }));
+    expect(screen.queryByRole("button", { name: "Borrar" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/entrenadora/perfil"));
+    expect(sent()).toEqual([["PUT", { look: { ...FIRST_COACH_LOOK, face: "barba" }, color: "cielo", cut: "wave" }]]);
+    expect(made).toHaveBeenCalledWith(expect.objectContaining({ who: "adult" }));
+  });
+
+  it("begins with the one of the public page only if it was a coach", () => {
+    const kept = { look: { hair: "afro", hairColor: "negro", skin: "t7", glasses: "no", bow: "no" }, coach: { ...FIRST_COACH_LOOK, hair: "rapado" }, color: "granate", cut: "v" };
+    localStorage.setItem("zaltyko:mi-gimnasta", JSON.stringify({ ...kept, shape: "leotard" }));
+    render(<MyAvatar saved={null} back="/owner" />);
+    expect(screen.getByRole("button", { name: "Melena" })).toHaveAttribute("aria-pressed", "true");
+    cleanup();
+    localStorage.setItem("zaltyko:mi-gimnasta", JSON.stringify({ ...kept, shape: "tracksuit" }));
+    render(<MyAvatar saved={null} back="/owner" />);
+    expect(screen.getByRole("button", { name: "Rapado" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Granate" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("asks before removing it", async () => {
+    render(<MyAvatar saved={saved} back="/owner" />);
+    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Sí, borrar" }));
+    await waitFor(() => expect(sent()).toEqual([["DELETE", undefined]]));
+  });
+
+  it("is on the card of her profile, and claps when it is tapped", async () => {
+    const account = { displayName: "Marta Prueba", disciplines: ["gaf" as const], countryCode: "ES", zone: null, revision: 1 };
+    render(<CoachCard account={account} avatar={saved} />);
+    const button = screen.getByRole("button", { name: /Tu avatar/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(one.gesture).toHaveBeenCalledWith("aplaude");
+    cleanup();
+    render(<CoachCard account={account} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("is offered in the menu of the account only when it is on", () => {
+    render(<AccountMenu />);
+    expect(screen.queryByText("Tu avatar")).not.toBeInTheDocument();
+    cleanup();
+    render(<AccountMenu avatar="/tu-avatar" />);
+    expect(screen.getByText("Tu avatar")).toHaveAttribute("href", "/tu-avatar");
+  });
+});
+
+describe("the faces of a team", () => {
+  const person = (key: string, name: string, extra: Partial<TeamPerson> = {}): TeamPerson => ({
+    key, name, role: "coach", you: false, staffProfileId: null, account: true, groupIds: [], accessChange: null, ...extra,
+  });
+  const show = (people: TeamPerson[]) =>
+    render(
+      <Team
+        organizationId="o" team={{ people, withoutAccess: [], invitations: [], invite: null }} groups={[]} readOnly
+        recordsHref={null} onAsk={vi.fn()} onSaved={vi.fn()} onFailed={vi.fn()}
+      />
+    );
+
+  it("stays as it was, and asks for nothing, when nobody has drawn themself", () => {
+    show([person("1", "Marta Prueba")]);
+    expect(screen.queryByText("MP")).not.toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("draws who has one, once, and gives the rest their initials", async () => {
+    show([person("1", "Marta Prueba", { avatar: saved }), person("2", "Luis Ensayo", { avatar: saved }), person("3", "Ana Muestra")]);
+    const [marta, luis, ana] = screen.getAllByRole("listitem");
+    await waitFor(() => expect(luis!.querySelector("img")).not.toBeNull());
+    expect(marta!.querySelector("img")).not.toBeNull();
+    expect(within(ana!).getByText("AM")).toBeInTheDocument();
+    await waitFor(() => expect(one.dispose).toHaveBeenCalledTimes(1));
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls.map(([url]) => url)).toEqual(["/gimnasta/adulto.bin"]);
+  });
+});

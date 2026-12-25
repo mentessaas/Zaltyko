@@ -1,6 +1,6 @@
 # Mi gimnasta: her 3D gymnast in her profile
 
-Each girl makes her own 3D gymnast in the family's area, and changes it whenever she wants. Elvis decided on 2026-12-24 that it is kept **in the account of the family**; before that the plan was to keep it only on the phone. The public page with the same creator is [crea-tu-gimnasta.md](crea-tu-gimnasta.md).
+Each girl or boy makes their own 3D gymnast in the family's area, and changes it whenever she wants. Elvis decided on 2026-12-24 that it is kept **in the account of the family**; before that the plan was to keep it only on the phone. The public page with the same creator is [crea-tu-gimnasta.md](crea-tu-gimnasta.md).
 
 - **Status:** off. It needs `ZALTYKO_GYMNAST_AVATAR_ENABLED=true` and `docs/deployment/candidates/20261224150000_athlete_avatars_candidate.sql`, applied only in staging (2026-12-24), where the switch is on too. Without either, every screen is as before.
 
@@ -17,7 +17,7 @@ Every adult of the family who may see the gymnast in the portal can change her: 
 ## Rules
 
 - **Five codes and nothing else:** hairstyle, hair colour, skin, glasses and bow. No picture and no free text. The body is the same for everybody.
-- **The leotard is the one of her group.** It is not stored: if she changes group, it changes.
+- **The leotard is the one of her group.** It is not stored: if she changes group, it changes. In a men's group it is a singlet with shorts, the drawing begins with short hair and no lashes, and the screens say "El gimnasta". Every hairstyle and the bow are offered to everybody.
 - **The club does not see her by default.** The table keeps who allowed it and when. The club stops seeing her at once when that is taken back, and also when that person may not see the gymnast any more: archived, out of the family, without access, or with the account erased. Then the other parent can allow it.
 - A page left open never decides again what the club sees: it is only sent when somebody changes it.
 - **She does not outlive the link that made her.** The daily job of the calendar (`/api/cron/session-horizon`) removes the ones whose saver may not see the gymnast any more. An academy that is only suspended keeps them, out of sight.
@@ -36,7 +36,6 @@ On a profile she greets once and then stands still, so she spends no battery; a 
 
 ## Not done
 
-- **Boys:** there is no gymnast in a singlet, so groups that wear one are not offered it.
 - The app for phones does not paint her, so `GET /api/v1/app/family` leaves her out: the app keeps on the phone what it is sent.
-- Coaches and directors with their own: they need an adult body.
+- Long trousers for the apparatus of men that need them: the singlet always goes with shorts.
 - The diploma, the notices and the widget (steps 2 and 3 of the plan).

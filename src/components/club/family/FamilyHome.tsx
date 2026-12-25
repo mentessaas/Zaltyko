@@ -209,8 +209,7 @@ export function FamilyHome({ home, now, makeHref }: FamilyHomeProps) {
                 {title}
               </h1>
               <p className="mt-2.5 text-lg leading-snug lg:text-xl">{detail}</p>
-              {/* There is no gymnast in a singlet yet: a boy is not offered one in a leotard. */}
-              {avatar && (avatar.look || look.shape === "leotard") ? (
+              {avatar ? (
                 <ClubButton asChild tone="onGroup" className="mt-4">
                   <Link
                     href={makeHref ?? `/familia/gimnastas/${athlete.athleteId}/su-gimnasta`}

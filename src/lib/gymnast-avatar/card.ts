@@ -3,7 +3,7 @@ import type { Leotard } from "@/lib/club-ui/design";
 export const CARD = { width: 1080, height: 1350 };
 
 /** The picture to share: her on the cloth of her leotard. It says nothing about who made her. */
-export async function drawCard(her: string, { color, cut }: Leotard, address: string): Promise<Blob> {
+export async function drawCard(her: string, { color, cut, shape }: Leotard, address: string): Promise<Blob> {
   const picture = new Image();
   picture.src = her;
   await Promise.all([picture.decode(), document.fonts.ready]);
@@ -33,11 +33,11 @@ export async function drawCard(her: string, { color, cut }: Leotard, address: st
   pen.textAlign = "center";
   pen.fillStyle = "#161a3a";
   pen.font = `800 112px ${family("--font-club-display")}`;
-  pen.fillText("Mi gimnasta", middle, 176);
+  pen.fillText(shape === "tracksuit" ? "Hoy entreno yo" : "Mi gimnasta", middle, 176);
   pen.drawImage(picture, 10, 170, 1060, 1060);
   pen.fillStyle = "#ffffff";
   pen.font = `700 44px ${family("--font-club-body")}`;
-  pen.fillText("Haz la tuya en", middle, 1236);
+  pen.fillText("Crea tu gimnasta en", middle, 1236);
   pen.font = `700 48px ${family("--font-club-display")}`;
   pen.fillText(address, middle, 1296);
   return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error("No picture"))), "image/png"));

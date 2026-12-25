@@ -3,15 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard } from "@/lib/club-ui/design";
-import { FIRST_LOOK, type GymnastLook } from "@/lib/gymnast-avatar/look";
+import { firstLook } from "@/lib/gymnast-avatar/look";
 import { cn } from "@/lib/utils";
 
 import { ClubButton, LeotardPicker } from "../controls";
-import { Cloth, groupVars } from "../Leotard";
+import { Cloth, groupVars, Leotard as Garment } from "../Leotard";
 import { webWidth } from "../web/WebFrame";
 import { belowHer, GymnastStage, staysOnTop } from "./GymnastStage";
-import { FIRST_LEOTARD, forgetKept, keep, readKept } from "./kept";
-import { anyLook, LookOptions, Part } from "./LookOptions";
+import { FIRST_MADE, forgetKept, keep, type Made, readKept } from "./kept";
+import { anyCoachLook, anyLook, chosen, LookOptions, Part } from "./LookOptions";
 import { Said } from "./Said";
 import { CARD_FAILED, ShareCard, useShareCard } from "./ShareCard";
 import { useCloseUp, useGymnast } from "./useGymnast";
@@ -33,10 +33,18 @@ const tell = (step: Step) =>
   }).catch(() => undefined);
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 
-/** A girl makes her gymnast: no account, no name, and nothing about her leaves the phone. */
+const CLOTHES: Array<{ shape: Leotard["shape"]; name: string; who: string }> = [
+  { shape: "leotard", name: "Maillot", who: "Gimnasta" },
+  { shape: "singlet", name: "Pantalón corto", who: "Gimnasta" },
+  { shape: "tracksuit", name: "Chándal", who: "Quien entrena" },
+];
+
+/** A gymnast, or whoever trains them: no account, no name, and nothing about them leaves the phone. */
 export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
-  const [look, setLook] = useState<GymnastLook>(FIRST_LOOK);
-  const [leotard, setLeotard] = useState(FIRST_LEOTARD);
+  const [all, setAll] = useState<Made>(FIRST_MADE);
+  const { leotard } = all;
+  const grownUp = leotard.shape === "tracksuit";
+  const look = grownUp ? all.coach : all.look;
   const [said, setSaid] = useState("");
   const told = useRef(new Set<Step>());
   const stage = useGymnast(look, leotard);
@@ -52,21 +60,24 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
 
   useEffect(() => {
     const kept = readKept();
-    if (!kept) return;
-    setLook(kept.look);
-    setLeotard(kept.leotard);
+    if (kept) setAll(kept);
   }, []);
 
-  const change = (next: { look?: GymnastLook; leotard?: Leotard }, close = false) => {
-    const now = { look: next.look ?? look, leotard: next.leotard ?? leotard };
-    setLook(now.look);
-    setLeotard(now.leotard);
+  const change = (next: Partial<Made>, close = false) => {
+    const now = { ...all, ...next };
+    setAll(now);
     clear();
     setSaid("");
     setNear(close);
     once("empezada");
-    keep(now.look, now.leotard);
+    keep(now);
   };
+  const dressAs = (shape: Leotard["shape"]) =>
+    change({
+      leotard: { ...leotard, shape },
+      // Nothing was chosen yet: each one begins with something that goes with the clothes.
+      ...(shape !== "tracksuit" && [firstLook("leotard"), firstLook("singlet")].includes(all.look) ? { look: firstLook(shape) } : {}),
+    });
   const finish = () =>
     make(look, leotard, (made) => {
       setSaid(made ? "" : CARD_FAILED);
@@ -76,10 +87,9 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
     });
   const forget = () => {
     forgetKept();
-    setLook(FIRST_LOOK);
-    setLeotard(FIRST_LEOTARD);
+    setAll(FIRST_MADE);
     clear();
-    setSaid("Borrada de este móvil.");
+    setSaid("Borrado de este móvil.");
   };
 
   return (
@@ -116,8 +126,30 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
         </div>
 
         <div className={cn("grid min-w-0 gap-7", belowHer)}>
-          <LookOptions stage={stage} look={look} leotard={leotard} onChange={(next) => change({ look: next }, true)} />
-          <Part title="El maillot de tu club">
+          <Part title="¿Qué ropa lleva?">
+            <div className="grid grid-cols-3 gap-2">
+              {CLOTHES.map(({ shape, name, who }) => (
+                <button
+                  key={shape}
+                  type="button"
+                  aria-pressed={shape === leotard.shape}
+                  onClick={() => dressAs(shape)}
+                  className={cn("grid content-start justify-items-center gap-1 rounded-2xl bg-club-fill px-1.5 py-3 text-center leading-tight", chosen)}
+                >
+                  <Garment look={{ ...leotard, shape }} className="mb-1 w-12" />
+                  <span className="text-[15px] font-semibold">{name}</span>
+                  <span className="text-sm text-club-soft">{who}</span>
+                </button>
+              ))}
+            </div>
+          </Part>
+          <LookOptions
+            stage={stage}
+            look={look}
+            leotard={leotard}
+            onChange={(next) => change("face" in next ? { coach: next } : { look: next }, true)}
+          />
+          <Part title={grownUp ? "El chándal de tu club" : "El maillot de tu club"}>
             <LeotardPicker look={leotard} onChange={(next) => change({ leotard: next })} />
           </Part>
 
@@ -127,7 +159,13 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
               className="min-h-14"
               disabled={!here}
               onClick={() =>
-                change({ look: anyLook(), leotard: { ...leotard, color: any(LEOTARD_COLORS), cut: any(LEOTARD_CUTS) } }, true)
+                change(
+                  {
+                    ...(grownUp ? { coach: anyCoachLook() } : { look: anyLook(leotard.shape) }),
+                    leotard: { ...leotard, color: any(LEOTARD_COLORS), cut: any(LEOTARD_CUTS) },
+                  },
+                  true
+                )
               }
             >
               Sorpréndeme
@@ -140,9 +178,9 @@ export function MakeGymnast({ title, lede }: { title: string; lede: string }) {
           {card ? <ShareCard card={card} onKept={() => once("guardada")} onFailed={setSaid} /> : null}
           <Said>{said}</Said>
           <p className="text-[15px] text-club-soft">
-            No te pedimos nombre ni correo. Tu gimnasta se guarda solo en este móvil.{" "}
+            No te pedimos nombre ni correo. Todo se guarda solo en este móvil.{" "}
             <button type="button" onClick={forget} className="min-h-11 font-semibold underline underline-offset-4">
-              Borrarla
+              Borrar
             </button>
           </p>
         </div>

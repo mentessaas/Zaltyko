@@ -20,12 +20,14 @@ interface AccountMenuProps {
   help?: HelpFor;
   /** Another place that is hers: her own space from a club, or a club from her space. */
   elsewhere?: { href: string; label: string };
+  /** Where she draws herself, when it is on. */
+  avatar?: string;
   /** Signing out ends her sessions on every device. */
   everywhere?: boolean;
 }
 
 /** Help, day or night, and leaving. The same for the club and for a family. */
-export function AccountMenu({ email, alwaysNight = false, help, elsewhere, everywhere = false }: AccountMenuProps) {
+export function AccountMenu({ email, alwaysNight = false, help, elsewhere, avatar, everywhere = false }: AccountMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [helping, setHelping] = useState(false);
   const hydrated = useHydrated();
@@ -76,6 +78,11 @@ export function AccountMenu({ email, alwaysNight = false, help, elsewhere, every
             >
               Ayuda
             </button>
+          ) : null}
+          {avatar ? (
+            <Link href={avatar} className={row}>
+              Tu avatar
+            </Link>
           ) : null}
           {elsewhere ? (
             <Link href={elsewhere.href} className={row}>

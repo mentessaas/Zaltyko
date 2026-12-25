@@ -12,8 +12,8 @@ import { getPublicSiteUrl } from "@/lib/seo/site-url";
 const baseUrl = getPublicSiteUrl();
 const title = "Crea tu gimnasta en 3D";
 const description =
-  "Elige su peinado, su piel, sus gafas y su maillot, y mira cómo hace un mortal, una rueda o una pirueta. Gratis, sin cuenta y sin dar tu nombre.";
-const images = [{ url: `${baseUrl}/gimnasta/crea-tu-gimnasta.png`, width: 1200, height: 630, alt: "Tres gimnastas en 3D, cada una distinta" }];
+  "Niña, niño o entrenadora: elige su pelo, su piel y su ropa, y mira cómo hace un mortal, una rueda o una pirueta. Gratis, sin cuenta y sin dar tu nombre.";
+const images = [{ url: `${baseUrl}/gimnasta/crea-tu-gimnasta.png`, width: 1200, height: 630, alt: "Una niña, un niño y su entrenadora dibujados en 3D" }];
 
 export const metadata: Metadata = {
   title,
@@ -29,12 +29,12 @@ export default function MakeGymnastPage() {
     <WebFrame>
       <MakeGymnast
         title="Crea tu gimnasta"
-        lede="Elige su pelo, su piel y su maillot, y mira cómo hace un mortal. Gratis y sin cuenta."
+        lede="Elige su pelo, su piel y su ropa, y mira cómo hace un mortal. Gratis y sin cuenta."
       />
       <WebClose
         id="crea-close"
         title="¿Llevas un club de gimnasia?"
-        text="Zaltyko lleva tus listas, clases, cuotas y niveles. Estamos preparando que cada niña tenga a su gimnasta en la app de su familia."
+        text="Zaltyko lleva tus listas, clases, cuotas y niveles. Estamos preparando que cada gimnasta tenga el suyo en el perfil de su familia."
         actions={
           <>
             <StartButton origin="gimnasta" />
