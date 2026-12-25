@@ -2,7 +2,7 @@
 
 - **Estado:** partes A y B construidas y apagadas (`ZALTYKO_COACH_ACCOUNT_ENABLED`). La A necesita la candidata
   `20261224170000_coach_accounts_candidate.sql`; la B, además, `20261224200000_coach_profile_candidate.sql`. **Ninguna
-  aplicada en producción.** Sin la segunda, no hay perfil y todo lo demás funciona. Decisión: ADR-0036.
+  aplicada en producción**; las dos, solo en staging. Sin la segunda, no hay perfil y todo lo demás funciona. Decisión: ADR-0036.
 - **Para quién:** una entrenadora sin club en Zaltyko, o que está en uno y quiere guardar lo suyo aparte.
 
 ## Qué puede hacer
