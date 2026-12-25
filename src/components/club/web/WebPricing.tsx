@@ -142,11 +142,11 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
             );
           })}
         </ul>
-        <p className="mt-6 max-w-[80ch] text-lg">
+        <p className="mt-6 max-w-[56ch] text-lg">
           Al acabar los 30 días no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí. Si tienes más de 30
           gimnastas, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran.
         </p>
-        <p className="mt-4 max-w-[80ch] text-club-soft">
+        <p className="mt-4 max-w-[56ch] text-club-soft">
           Precios finales, con IVA, para Península y Baleares. La primera sede va incluida; cada sede más cuesta{" "}
           {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.month)} al mes o {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.year)} al año.
           Los 10 primeros clubes de Málaga pagan 24,90 € al mes durante 12 meses. México todavía no publica precio.

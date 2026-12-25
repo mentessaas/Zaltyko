@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
@@ -17,12 +18,14 @@ interface AccountMenuProps {
   alwaysNight?: boolean;
   /** Whose questions the help answers. Without it there is no help. */
   help?: HelpFor;
+  /** Another place that is hers: her own space from a club, or a club from her space. */
+  elsewhere?: { href: string; label: string };
   /** Signing out ends her sessions on every device. */
   everywhere?: boolean;
 }
 
 /** Help, day or night, and leaving. The same for the club and for a family. */
-export function AccountMenu({ email, alwaysNight = false, help, everywhere = false }: AccountMenuProps) {
+export function AccountMenu({ email, alwaysNight = false, help, elsewhere, everywhere = false }: AccountMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [helping, setHelping] = useState(false);
   const hydrated = useHydrated();
@@ -73,6 +76,11 @@ export function AccountMenu({ email, alwaysNight = false, help, everywhere = fal
             >
               Ayuda
             </button>
+          ) : null}
+          {elsewhere ? (
+            <Link href={elsewhere.href} className={row}>
+              {elsewhere.label}
+            </Link>
           ) : null}
           {alwaysNight ? null : (
             <button

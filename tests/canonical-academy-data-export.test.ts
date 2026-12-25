@@ -19,6 +19,8 @@ import {
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
+  PERSONAL_ACCOUNT_TABLES,
+  PERSONAL_PROFILE_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   canonicalTableShapes,
   withLaterCandidateColumns,
@@ -373,6 +375,32 @@ describe("canonical export failure boundaries (database mocked)", () => {
     const queries = mocks.execute.mock.calls.slice(6).map(call => dialect.sqlToQuery(call[0]).sql).join("\n");
     for (const table of OPTIONAL_SHARED_CATALOG_TABLES) expect(queries).not.toContain(`zaltyko."${table.table}"`);
     expect(validateCanonicalAcademyArchive({ body: result.body, organizationId: actor.organizationId }).valid).toBe(true);
+  });
+
+  it("exports the same with the accounts of coaches installed, and does not even name them", async () => {
+    // The account alone, and with the profile that came after it.
+    for (const installed of [PERSONAL_ACCOUNT_TABLES, [...PERSONAL_ACCOUNT_TABLES, ...PERSONAL_PROFILE_TABLES]]) {
+      const personal = installed.flatMap(({ table, columns }) =>
+        columns.map(column_name => ({ table_name: table, column_name, data_type: "text" }))
+      );
+      mocks.execute.mockReset();
+      prepareExport({ modules: [], extraCatalogRows: personal, rows: {} });
+      const result = await exportCanonicalAcademyData(actor);
+      for (const { table } of installed) expect(result.body).not.toContain(table);
+      expect(validateCanonicalAcademyArchive({ body: result.body, organizationId: actor.organizationId }).valid).toBe(true);
+    }
+  });
+
+  it("fails closed when a table of a coach is missing or has a column nobody reviewed", async () => {
+    const [accounts, plans] = PERSONAL_ACCOUNT_TABLES.map(({ table, columns }) =>
+      columns.map(column_name => ({ table_name: table as string, column_name: column_name as string, data_type: "text" }))
+    );
+    for (const personal of [accounts!, [...accounts!, ...plans!, { table_name: "coach_plans", column_name: "athlete_id", data_type: "uuid" }]]) {
+      mocks.execute.mockReset();
+      prepareThroughMembership();
+      mocks.execute.mockResolvedValueOnce({ rows: [...catalogRows(), ...personal] });
+      await expect(exportCanonicalAcademyData(actor)).rejects.toMatchObject({ status: 503 });
+    }
   });
 
   it.each(["partial library catalogs", "unclassified library catalog column", "missing library catalog column"])("fails closed for %s", async kind => {

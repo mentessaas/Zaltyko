@@ -15,6 +15,31 @@ source:
 - Las marcas que no llegó a enviar no llevan nombres: se rechazan todas de una vez, no se reintentan y se borran en tres días como mucho. Si le devuelven el acceso antes, la clase se las enseña sin guardar. **Por confirmar con Elvis.**
 - Límite: a un dispositivo sin conexión, o en el que nadie abre Zaltyko, no se le puede avisar. Detalle en `docs/producto/hoy-y-pasar-lista.md`.
 
+## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
+
+- «Tu perfil»: trabajos, titulaciones, cursos y competiciones, con el año o el mes. De ahí sale su currículum, una hoja para imprimir o guardar en PDF.
+- Puede pedir a su club que confirme que entrena o entrenó allí. **Contesta solo quien dirige el club** (decisión de Elvis): sí o no, sin comentarios. Las fechas las pone Zaltyko, no ella. Un «no» solo lo ve ella.
+- Solo pueden confirmar los clubs que Zaltyko ha comprobado: se marcan en Super admin → Plan Fundadores.
+- Nadie más ve el perfil. Enseñarlo a otros es otro interruptor y espera el texto legal.
+- Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224200000_coach_profile_candidate.sql`, **sin aplicar**. Detalle en `docs/producto/cuenta-de-entrenadora.md` y ADR-0036.
+
+## 2026-12-24 — Repaso de toda la web, página a página
+
+- Elvis: `/impeccable` en toda la web. Medidas 55 páginas en móvil y ordenador, y 33 también de noche: contraste, tamaños, desbordes, títulos y texto.
+- **Portada:** de la mitad para abajo era blanca; ahora cada tramo lleva su maillot (`Room`).
+- **Móvil:** las tablas de las guías escondían las últimas columnas (en el calendario RFEG, la fecha límite de la licencia); ahora cada competición es una ficha. La calculadora salía cortada por la derecha.
+- **De noche:** no se leían el diploma de la portada, un botón de «Viste a tu grupo» ni las palabras de la página de España.
+- **Página perdida y de error:** ocupan toda la pantalla, con el logo y «Entrar en mi club».
+- **Legales:** índice al lado y los datos del titular sin caja dentro de caja. **Preguntas y ayuda:** se abre la primera y las demás enseñan la pregunta.
+- El corte «Rayos» del maillot pasa a ser «Zigzag»: los rayos recordaban a la bandera del sol naciente. Conserva su identificador `sun`, así que los grupos que lo llevan cambian solos.
+- Solo aspecto: los textos, los precios y los legales dicen lo mismo. **Sin SQL ni variables.**
+
+## 2026-12-24 — La cuenta propia de la entrenadora, parte A (apagada)
+
+- Fase 2 del plan de comunidad. Una entrenadora se da de alta sin que la invite un club: nombre, qué entrena y zona. Desde el primer día tiene la biblioteca y sus planes de clase, para el móvil o en papel.
+- Es suya: sin gimnastas, sin club y se la puede llevar o borrar. Quien ya está en un club la abre desde su menú y sigue entrando donde siempre.
+- Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224170000_coach_accounts_candidate.sql`, **sin aplicar**. Antes de encenderla hay tres cosas pendientes: ADR-0036, «Before switching it on». Detalle en `docs/producto/cuenta-de-entrenadora.md`.
+
 ## 2026-12-24 — Las páginas de dentro, con el color de la portada
 
 - Elvis: «se ven todas blancas, sin alma». La portada y la demo tenían la tela del maillot; de la cabecera para abajo, lo demás era blanco. La guía de diseño lo pedía así («fondo blanco»): regla cambiada en `docs/design/club-ui.md`.

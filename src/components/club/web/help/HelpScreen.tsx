@@ -112,7 +112,7 @@ export function QuestionsBand({
         {children}
       </div>
       <Sheet className="px-5 py-2 sm:px-8">
-        <WebFaqList idPrefix={idPrefix} items={items} className="[&>details:first-child]:border-t-0 [&>details:last-child]:border-b-0" />
+        <WebFaqList idPrefix={idPrefix} items={items} />
       </Sheet>
     </section>
   );

@@ -7,6 +7,7 @@ import {
 import { resolveUserHome } from "@/lib/auth/resolve-user-home";
 import { getRegistrationContinuationPath } from "@/lib/auth/registration-paths";
 import { isMissingCanonicalOwnerSchema } from "@/lib/auth/canonical-owner-schema";
+import { COACH_HOME, COACH_START } from "@/modules/coach-account/domain/coach-account";
 
 /**
  * Resuelve la entrada tras autenticar sin adelantarse a una invitación.
@@ -42,11 +43,13 @@ export async function resolveUserEntry(
   // interpretar initial_role, que solo sirve para continuar altas nuevas.
   let canonicalMembership = null;
   let coachOrFamily = null;
+  let managesClub = false;
   try {
-    const { findCanonicalCoachOrFamilyEntry, findCanonicalOwnerEntry } =
+    const { findCanonicalCoachOrFamilyEntry, findCanonicalOwnerEntry, managesAnyClub } =
       await import("@/modules/organizations/application/resolve-canonical-owner-entry");
     canonicalMembership = await findCanonicalOwnerEntry(user.id);
     if (!canonicalMembership) coachOrFamily = await findCanonicalCoachOrFamilyEntry(user.id);
+    if (!canonicalMembership && !coachOrFamily) managesClub = await managesAnyClub(user.id);
   } catch (error) {
     if (!isMissingCanonicalOwnerSchema(error)) throw error;
   }
@@ -69,6 +72,24 @@ export async function resolveUserEntry(
     return {
       ...coachOrFamily,
       destination: "academy_workspace" as const,
+      membershipRole: null,
+      activeAcademyId: null,
+    };
+  }
+  // A coach with an account of her own (ADR-0036). A club always goes first, and
+  // `findCoachEntry` never throws: if it cannot tell, she enters as everybody.
+  const { findCoachEntry, isCoachAccountAvailable } = await import(
+    "@/modules/coach-account/application/coach-account"
+  );
+  // Whoever is opening a club, or has one that is closed, goes on as always.
+  const coach =
+    initialRoleOverride === "owner" || managesClub ? ({ state: "none" } as const) : await findCoachEntry(user.id);
+  if (coach.state !== "none" || (!managesClub && requestedInitialRole === "coach" && (await isCoachAccountAvailable()))) {
+    return {
+      destination: "global_dashboard" as const,
+      redirectUrl: coach.state === "none" ? COACH_START : COACH_HOME,
+      reason: coach.state === "none" ? "coach-account-start" : "coach-account",
+      profileRole: "coach" as const,
       membershipRole: null,
       activeAcademyId: null,
     };

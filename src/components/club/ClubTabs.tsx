@@ -20,7 +20,7 @@ export function ClubTabs({ label, items }: ClubTabsProps) {
           key={item.href}
           href={item.href}
           aria-current={item.active ? "page" : undefined}
-          className="grid min-h-[54px] flex-1 content-center justify-items-center rounded-[18px] px-0.5 text-sm font-semibold text-club-soft hover:text-club-ink aria-[current=page]:bg-club-ink aria-[current=page]:text-club-bg lg:min-h-[46px] lg:rounded-[14px] lg:px-[18px] lg:text-base"
+          className="grid min-h-[54px] flex-1 content-center justify-items-center rounded-[18px] px-0.5 text-sm font-semibold text-club-soft hover:text-club-ink aria-[current=page]:bg-club-ink aria-[current=page]:text-club-bg lg:min-h-[46px] lg:whitespace-nowrap lg:rounded-[14px] lg:px-[18px] lg:text-base"
         >
           <Waiting>
             <ClubIcon name={item.icon} className="lg:hidden" />

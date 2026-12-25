@@ -31,18 +31,32 @@ export function WebFrame({
       <SkipLink href="#main-content">Saltar al contenido principal</SkipLink>
       <WebHeader />
       <main id="main-content" className={cn("overflow-x-clip", look && "club-dressed")} style={look && groupVars(look)}>
-        {look ? (
-          <div aria-hidden="true" className="club-dressed-cloth">
-            <div>
-              <Cloth look={look} />
-            </div>
-          </div>
-        ) : null}
+        {look ? <PageCloth look={look} /> : null}
         {children}
       </main>
       <WebFooter />
       {structuredData}
     </ClubRoot>
+  );
+}
+
+function PageCloth({ look }: { look: Leotard }) {
+  return (
+    <div aria-hidden="true" className="club-dressed-cloth">
+      <div>
+        <Cloth look={look} />
+      </div>
+    </div>
+  );
+}
+
+/** A stretch of a page in its own leotard, for a page that goes through several, as the home does. */
+export function Room({ look, children, className }: { look: Leotard; children: ReactNode; className?: string }) {
+  return (
+    <div style={groupVars(look)} className={cn("club-dressed", className)}>
+      <PageCloth look={look} />
+      {children}
+    </div>
   );
 }
 

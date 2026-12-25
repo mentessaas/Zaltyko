@@ -44,13 +44,6 @@ export const LEOTARD_COLORS = [
 
 export type LeotardColor = (typeof LEOTARD_COLORS)[number];
 
-const RAYS = Array.from({ length: 9 }, (_, i) => {
-  const from = (i - 4) * 0.36;
-  const point = (angle: number) =>
-    `${(32 + Math.sin(angle) * 90).toFixed(2)} ${(66 - Math.cos(angle) * 90).toFixed(2)}`;
-  return `M32 66L${point(from)}L${point(from + 0.16)}Z`;
-}).join("");
-
 const GEMS = ([
   [32, 20], [25, 23], [39, 23], [20, 30], [44, 30], [32, 28], [27, 45],
   [37, 45], [32, 51], [8, 30], [56, 30], [22, 40], [42, 40],
@@ -58,12 +51,16 @@ const GEMS = ([
   .map(([x, y]) => `M${x} ${y - 2.6}L${x + 2} ${y}L${x} ${y + 2.6}L${x - 2} ${y}Z`)
   .join("");
 
-/** SVG paths of the second cloth, drawn in a 64 x 72 box. */
+/**
+ * SVG paths of the second cloth, drawn in a 64 x 72 box. `sun` was a fan of
+ * rays; as big as a page it looked like the flag of the Rising Sun, so the same
+ * id is a zigzag now. The id stays: it is stored in the groups.
+ */
 export const LEOTARD_CUTS = [
   { id: "v", name: "Pico", path: "M8 3L32 38L56 3H66L32 53L-2 3Z" },
   { id: "diag", name: "Banda", path: "M-6 20L8 6L68 60L54 74Z" },
   { id: "wave", name: "Onda", path: "M-4 31Q14 19 32 31T68 31V43Q50 55 32 43T-4 43Z" },
-  { id: "sun", name: "Rayos", path: RAYS },
+  { id: "sun", name: "Zigzag", path: "M-8 36L8 22L24 38L40 22L56 38L72 22V37L56 53L40 37L24 53L8 37L-8 51Z" },
   { id: "gems", name: "Brillos", path: GEMS },
   { id: "band", name: "Franjas", path: "M-2 21H66V30H-2ZM-2 34H66V38H-2Z" },
   { id: "side", name: "Costados", path: "M-2 0H21V72H-2ZM43 0H66V72H43Z" },

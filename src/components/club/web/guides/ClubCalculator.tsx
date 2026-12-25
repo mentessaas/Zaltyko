@@ -115,7 +115,7 @@ export function ClubCalculator() {
         className="club-edge relative isolate mt-3 overflow-clip rounded-[30px] bg-group p-5 text-white [--club-focus:#fff] sm:p-8 lg:p-10"
       >
         <Cloth look={look} />
-        <div className="relative grid gap-7 lg:grid-cols-[330px_minmax(0,1fr)] lg:gap-12">
+        <div className="relative grid grid-cols-[minmax(0,1fr)] gap-7 lg:grid-cols-[330px_minmax(0,1fr)] lg:gap-12">
           <div>
             <label htmlFor="birth-year" className="text-lg font-semibold">
               Año de nacimiento

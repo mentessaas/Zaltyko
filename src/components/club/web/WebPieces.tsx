@@ -150,18 +150,15 @@ export function StartButton({ origin, onSunny = false }: { origin?: string; onSu
   );
 }
 
-/** Open from the start, as the structured data says the same. */
+/** On a sheet. The answers are in the page from the start, as the structured data says the same. */
 export function WebFaqList({
   idPrefix,
   items,
   className,
-  firstOnly = false,
 }: {
   idPrefix: string;
   items: readonly { question: string; answer: string }[];
   className?: string;
-  /** On the home page only the first is open: the page is short. */
-  firstOnly?: boolean;
 }) {
   return (
     <div className={className}>
@@ -169,14 +166,15 @@ export function WebFaqList({
         <details
           key={question}
           id={`${idPrefix}-${index}`}
-          open={!firstOnly || index === 0}
-          className="group border-t border-club-line last:border-b"
+          // The rest show their question: all of them fit in one look.
+          open={index === 0}
+          className="group border-t border-club-line first:border-t-0"
         >
           <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
             {question}
             <ClubIcon name="siguiente" className="shrink-0 transition-transform duration-150 group-open:rotate-180" />
           </summary>
-          <p className="max-w-[68ch] pb-5 text-club-soft">{answer}</p>
+          <p className="max-w-[56ch] pb-5 text-club-soft">{answer}</p>
         </details>
       ))}
     </div>

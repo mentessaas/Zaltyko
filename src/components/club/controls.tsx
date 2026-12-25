@@ -132,7 +132,7 @@ export function LeotardPicker({ look, onChange }: LeotardPickerProps) {
         <span aria-hidden="true" className="font-semibold">
           Color
         </span>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-fit grid-cols-4 gap-2 sm:grid-cols-8">
           {LEOTARD_COLORS.map((color) => (
             <button
               key={color.id}

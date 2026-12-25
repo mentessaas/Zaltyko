@@ -15,6 +15,8 @@ import {
   OPTIONAL_EXPORT_MODULE_GROUPS,
   OPTIONAL_INCLUDED_EXPORT_MODULES,
   OPTIONAL_SHARED_CATALOG_TABLES,
+  PERSONAL_ACCOUNT_TABLES,
+  PERSONAL_PROFILE_TABLES,
   canonicalTableShapes,
   type CanonicalExportTableSpec,
 } from "./catalog";
@@ -203,6 +205,16 @@ async function verifyCatalog(tx: TransactionClient) {
     if (!exactSetMatches(actualColumns.get(table.table) ?? [], table.columns)) throw failClosed();
   }
   const sharedCatalogs = sharedCatalogPresent.map(({ table, category, reason }) => ({ table, category, reason }));
+  // What belongs to a person: all or none, with its exact columns, and never in the bundle.
+  // Each candidate on its own: the profile came after the account.
+  const personalPresent = [PERSONAL_ACCOUNT_TABLES, PERSONAL_PROFILE_TABLES].flatMap(group => {
+    const present = group.filter(table => actualColumns.has(table.table));
+    if (present.length !== 0 && present.length !== group.length) throw failClosed();
+    return present;
+  });
+  for (const table of personalPresent) {
+    if (!exactSetMatches(actualColumns.get(table.table) ?? [], table.columns)) throw failClosed();
+  }
   // Activated academy modules: all of a module's tables or none. A partial
   // module or an unclassified column fails closed before any tenant read.
   const optionalIncludedTables = OPTIONAL_INCLUDED_EXPORT_MODULES.flatMap(module => {
@@ -213,6 +225,7 @@ async function verifyCatalog(tx: TransactionClient) {
   const requiredColumns = [...actualColumns.keys()].filter(name =>
     !optionalModules.some(table => table.table === name) &&
     !sharedCatalogs.some(table => table.table === name) &&
+    !personalPresent.some(table => table.table === name) &&
     !optionalIncludedTables.some(table => table.name === name)
   );
   if (

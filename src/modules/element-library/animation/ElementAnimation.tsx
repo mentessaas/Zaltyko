@@ -32,8 +32,9 @@ export function ElementAnimation({ elementId, edition, elementKey, organizationI
   elementId: string;
   edition: string;
   elementKey: string;
-  organizationId: string;
-  locationId: string;
+  /** The club whose library it is. Without one, the one of a coach's own account. */
+  organizationId?: string;
+  locationId?: string;
 }) {
   const container = useRef<HTMLElement>(null);
   const [data, setData] = useState<ElementAnimationData | null>(null);
@@ -44,8 +45,12 @@ export function ElementAnimation({ elementId, edition, elementKey, organizationI
 
   useEffect(() => {
     let live = true;
-    const query = new URLSearchParams({ organizationId, locationId });
-    void fetch(`/api/v1/owner/element-library/${encodeURIComponent(elementId)}/animation?${query}`, { cache: "no-store" })
+    const id = encodeURIComponent(elementId);
+    const url =
+      organizationId && locationId
+        ? `/api/v1/owner/element-library/${id}/animation?${new URLSearchParams({ organizationId, locationId })}`
+        : `/api/v1/coach/library/${id}/animation`;
+    void fetch(url, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
       .then((result: unknown) => {
         const candidate = result && typeof result === "object" && "data" in result ? result.data : null;

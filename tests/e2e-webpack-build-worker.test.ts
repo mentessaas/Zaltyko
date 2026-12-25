@@ -228,6 +228,7 @@ describe("synthetic webpack build worker experiment", () => {
       expect(config.tracing).toEqual({
         "/*": ["./certs/supabase-root-ca.crt"],
         "/api/v1/owner/element-library/*/animation": ["./src/modules/element-library/data/**/animaciones/*.json"],
+        "/api/v1/coach/library/*/animation": ["./src/modules/element-library/data/**/animaciones/*.json"],
       });
     }
     delete experiment.experimental.webpackBuildWorker;
@@ -252,6 +253,7 @@ describe("synthetic webpack build worker experiment", () => {
       expect(config.tracing).toEqual({
         "/*": ["./certs/supabase-root-ca.crt"],
         "/api/v1/owner/element-library/*/animation": ["./src/modules/element-library/data/**/animaciones/*.json"],
+        "/api/v1/coach/library/*/animation": ["./src/modules/element-library/data/**/animaciones/*.json"],
       });
       // Absence preserves Next's default; production must never inherit the
       // local/sandbox serverMinification:false override.

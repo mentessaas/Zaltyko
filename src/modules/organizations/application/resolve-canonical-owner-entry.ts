@@ -29,6 +29,22 @@ export async function findCanonicalOwnerEntry(userId: string) {
   return membership ?? null;
 }
 
+/** Also a club that is stopped or closed, which `findCanonicalOwnerEntry` does not open. */
+export async function managesAnyClub(userId: string): Promise<boolean> {
+  const [membership] = await db
+    .select({ organizationId: organizationMembers.organizationId })
+    .from(organizationMembers)
+    .where(
+      and(
+        eq(organizationMembers.userId, userId),
+        eq(organizationMembers.status, "active"),
+        inArray(organizationMembers.role, ["owner", "admin", "manager"])
+      )
+    )
+    .limit(1);
+  return Boolean(membership);
+}
+
 /**
  * Home of somebody who already belongs to a club without managing it: a coach
  * goes to her classes and a guardian to the family portal. It only chooses the

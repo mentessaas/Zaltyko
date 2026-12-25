@@ -7,6 +7,7 @@ import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { useOwnerOperationalPolicy } from "@/components/owner-dashboard/OwnerOperationalPolicy";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { clubSections } from "@/lib/club-ui/sections";
+import { COACH_HOME } from "@/modules/coach-account/domain/coach-account";
 import { clubRealPath } from "@/modules/demo/demo-routes";
 
 import { AccountMenu } from "./AccountMenu";
@@ -25,6 +26,8 @@ interface ClubNavProps {
   directorySite?: string | null;
   /** The bell, when it is on. */
   notices?: boolean;
+  /** Coaches may have a space of their own, without the club (ADR-0036). */
+  coachSpace?: boolean;
   /** The public demo: nobody is signed in and only the five sections exist. */
   demo?: boolean;
 }
@@ -36,6 +39,7 @@ export function ClubNav({
   locationId,
   directorySite,
   notices = false,
+  coachSpace = false,
   demo = false,
 }: ClubNavProps) {
   const pathname = clubRealPath(usePathname());
@@ -88,7 +92,12 @@ export function ClubNav({
             />
           ) : null}
           {notices && capabilities && !demo ? <ClubBell coach={capabilities.coachOperationsOnly} /> : null}
-          {demo ? null : <AccountMenu help={capabilities?.coachOperationsOnly ? "entrenadora" : "direccion"} />}
+          {demo ? null : (
+            <AccountMenu
+              help={capabilities?.coachOperationsOnly ? "entrenadora" : "direccion"}
+              elsewhere={coachSpace ? { href: COACH_HOME, label: "Mi espacio de entrenadora" } : undefined}
+            />
+          )}
         </div>
       </header>
       {current && current.links.length > 1 && !demo ? (

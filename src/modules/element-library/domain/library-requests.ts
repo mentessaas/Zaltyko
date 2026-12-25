@@ -55,16 +55,18 @@ const searchTextSchema = z
   .max(CATALOG_SEARCH_QUERY_MAX)
   .refine((value) => !CONTROL_CHARS.test(value), "Sin caracteres de control");
 
+/** What can be asked to the catalogue, by a club or by a person without one. */
+export const catalogFilterShape = {
+  discipline: z.enum(CATALOG_DISCIPLINES),
+  apparatus: optionalFilter(z.enum(CATALOG_APPARATUS)),
+  group: optionalFilter(groupSchema),
+  value: optionalFilter(valueSchema),
+  q: optionalFilter(searchTextSchema),
+  limit: optionalFilter(z.coerce.number().int().min(1).max(CATALOG_SEARCH_LIMIT_MAX)),
+};
+
 export const catalogSearchQuerySchema = z
-  .object({
-    ...scopeShape,
-    discipline: z.enum(CATALOG_DISCIPLINES),
-    apparatus: optionalFilter(z.enum(CATALOG_APPARATUS)),
-    group: optionalFilter(groupSchema),
-    value: optionalFilter(valueSchema),
-    q: optionalFilter(searchTextSchema),
-    limit: optionalFilter(z.coerce.number().int().min(1).max(CATALOG_SEARCH_LIMIT_MAX)),
-  })
+  .object({ ...scopeShape, ...catalogFilterShape })
   .strict()
   .superRefine((query, ctx) => {
     if (

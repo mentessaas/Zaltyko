@@ -17,7 +17,7 @@ export default function Error({
   if (useNewUi()) {
     return (
       <ClubRoot>
-        <ClubTrouble title="No hemos podido abrirla" home={{ href: "/", label: "Ir al inicio" }} onRetry={reset}>
+        <ClubTrouble page title="No hemos podido abrirla" home={{ href: "/", label: "Ir al inicio" }} onRetry={reset}>
           Ha fallado algo por nuestra parte. Suele arreglarse al probar otra vez.
         </ClubTrouble>
       </ClubRoot>

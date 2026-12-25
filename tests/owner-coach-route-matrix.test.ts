@@ -712,6 +712,8 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   // Acciones de la academia sobre el cobro automático (Fase 3): el servicio
   // exige propiedad o administración con todas las sedes antes de leer nada.
   "POST owner/payments/automatic-collection/route.ts": { guard: "resolveOwnerScope", via: "src/modules/family-collection/application/family-collection-academy-actions.ts" },
+  // The job of a coach (ADR-0036): only an active owner of that club, asked for inside the transaction.
+  "POST owner/club/job-questions/[entryId]/route.ts": { guard: "assertRunsClub", via: "src/modules/coach-account/application/coach-profile.ts" },
   "POST owner/staff/[staffProfileId]/archive/route.ts": { guard: "requireOwnerAllScope" },
   "POST owner/staff/[staffProfileId]/reactivate/route.ts": { guard: "requireOwnerAllScope" },
   "PATCH owner/staff/[staffProfileId]/route.ts": { guard: "requireOwnerAllScope" },
@@ -745,6 +747,21 @@ const outsideOwnerSurface: Record<string, string> = {
   "DELETE family/gymnasts/[athleteId]/avatar/route.ts": "la familia borra la gimnasta que ha hecho su hija (el SQL comprueba el vínculo)",
   "POST family/notices/answer/route.ts": "la familia contesta por sus gimnastas (el SQL comprueba el vínculo)",
   "POST family/absences/route.ts": "la familia avisa de que su gimnasta no va (el SQL comprueba el vínculo)",
+  // A coach's own space (ADR-0036): every handler goes through withCoach (tests/coach-account.test.tsx).
+  "PUT coach/account/route.ts": "la entrenadora abre o cambia su propia ficha",
+  "DELETE coach/account/route.ts": "la entrenadora borra su propio espacio",
+  "GET coach/plans/route.ts": "la entrenadora lee sus propios planes",
+  "POST coach/plans/route.ts": "la entrenadora guarda un plan suyo",
+  "GET coach/plans/[planId]/route.ts": "la entrenadora lee un plan suyo (el de otra es un 404)",
+  "PUT coach/plans/[planId]/route.ts": "la entrenadora cambia un plan suyo (el de otra es un 404)",
+  "DELETE coach/plans/[planId]/route.ts": "la entrenadora borra un plan suyo",
+  "POST coach/profile/route.ts": "la entrenadora escribe en su propio perfil",
+  "PUT coach/profile/[entryId]/route.ts": "la entrenadora cambia algo de su perfil (lo de otra es un 404)",
+  "DELETE coach/profile/[entryId]/route.ts": "la entrenadora borra algo de su perfil",
+  "POST coach/profile/clubs/route.ts": "la entrenadora pide a un club donde entrena que confirme su trabajo",
+  "GET coach/library/route.ts": "la entrenadora con espacio propio busca en la biblioteca, sin nada de ningún club",
+  "GET coach/library/[elementId]/route.ts": "la entrenadora con espacio propio lee un elemento, sin notas de ningún club",
+  "GET coach/library/[elementId]/animation/route.ts": "la entrenadora con espacio propio ve el movimiento de un elemento",
   "GET notices/route.ts": "cada cuenta lee su propia campana",
   "POST notices/read/route.ts": "cada cuenta marca como leída su propia campana",
   "POST family/payment-methods/route.ts": "la persona pagadora guarda o deja de usar su pago automático",

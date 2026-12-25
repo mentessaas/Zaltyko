@@ -438,17 +438,20 @@ export const DELETE = withSuperAdmin(async (request, context) => {
   let erasureSummary: AccountErasurePreparation | undefined;
 
   try {
-    const erasure = await eraseUserAccount(
-      {
-        transaction: withTransaction,
-        deleteAuthAccount: deleteAuthUserIfPresent,
-        deleteLegacyProfile: async (deletedProfileId) => {
-          await db.delete(profiles).where(eq(profiles.id, deletedProfileId));
+    const erase = () =>
+      eraseUserAccount(
+        {
+          transaction: withTransaction,
+          deleteAuthAccount: deleteAuthUserIfPresent,
+          deleteLegacyProfile: async (deletedProfileId) => {
+            await db.delete(profiles).where(eq(profiles.id, deletedProfileId));
+          },
         },
-      },
-      { profileId, userId: target.userId ?? null, actorUserId: context.userId }
-    );
-    erasureSummary = erasure;
+        { profileId, userId: target.userId ?? null, actorUserId: context.userId }
+      );
+    // If she had asked a club to confirm a job, that question goes with her.
+    const { withoutQuestions } = await import("@/modules/coach-account/application/coach-profile");
+    erasureSummary = target.userId ? await withoutQuestions(target.userId, erase) : await erase();
   } catch (error) {
     if (error instanceof AccountErasureError) {
       if (error.code === "ACCOUNT_ERASURE_AUTH_FAILED") {
