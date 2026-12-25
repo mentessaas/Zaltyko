@@ -167,20 +167,27 @@ export function createDemoFetch(options: DemoFetchOptions): typeof fetch {
   return demoFetch as typeof fetch;
 }
 
+const MARKER = "__zaltykoDemoFetch";
+
+/**
+ * ¿Contesta la demo en lugar del servidor? Sus negativas son iguales que las de
+ * verdad: lo que se queda en el dispositivo no debe fiarse de ellas.
+ */
+export const isDemoAnswering = (): boolean => typeof window !== "undefined" && MARKER in window;
+
 /**
  * Sustituye `window.fetch` por la guarda y devuelve la función que lo restaura.
  * Es idempotente: instalar dos veces no apila guardas.
  */
 export function installDemoFetch(target: { fetch: typeof fetch; location: { origin: string } }, options: Omit<DemoFetchOptions, "origin" | "baseFetch">): () => void {
-  const marker = "__zaltykoDemoFetch";
   const holder = target as unknown as Record<string, unknown>;
-  if (holder[marker]) return () => undefined;
+  if (holder[MARKER]) return () => undefined;
   const original = target.fetch;
   const baseFetch = ((input: RequestInfo | URL, init?: RequestInit) => original.call(target, input, init)) as typeof fetch;
   target.fetch = createDemoFetch({ ...options, origin: target.location.origin, baseFetch });
-  holder[marker] = true;
+  holder[MARKER] = true;
   return () => {
     target.fetch = original;
-    delete holder[marker];
+    delete holder[MARKER];
   };
 }

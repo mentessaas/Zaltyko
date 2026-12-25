@@ -37,8 +37,10 @@ const PARTS = { fees: 'las cuotas', notices: 'los avisos', skills: 'los niveles'
 /** The home of a family: how one of its gymnasts is today. */
 export default function FamilyScreen() {
   const { userId, session } = useWho();
-  const first = session.family?.academies.find(({ athletes }) => athletes.length)?.athletes[0]?.athleteId;
-  const [athleteId, setAthleteId] = useState(first);
+  const hers = session.family?.academies.flatMap(({ athletes }) => athletes.map((one) => one.athleteId)) ?? [];
+  const [chosen, setChosen] = useState<string>();
+  // One who has left the club gives way to the other.
+  const athleteId = chosen && hers.includes(chosen) ? chosen : hers[0];
   if (!athleteId) {
     return (
       <Screen>
@@ -47,7 +49,7 @@ export default function FamilyScreen() {
       </Screen>
     );
   }
-  return <Kid key={athleteId} userId={userId} athleteId={athleteId} onChoose={setAthleteId} />;
+  return <Kid key={athleteId} userId={userId} athleteId={athleteId} onChoose={setChosen} />;
 }
 
 function Kid({ userId, athleteId, onChoose }: { userId: string; athleteId: string; onChoose: (id: string) => void }) {
