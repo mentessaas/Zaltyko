@@ -29,6 +29,11 @@ source:
 - Las marcas que no llegó a enviar no llevan nombres: se rechazan todas de una vez, no se reintentan y se borran en tres días como mucho. Si le devuelven el acceso antes, la clase se las enseña sin guardar. **Decidido por Elvis (25 dic):** borrarlas al momento perdería una lista real si se quita el acceso por error.
 - Límite: a un dispositivo sin conexión, o en el que nadie abre Zaltyko, no se le puede avisar. Detalle en `docs/producto/hoy-y-pasar-lista.md`.
 
+## 2026-12-25 — Un aviso que no se pudo guardar se puede volver a enviar antes de la clase
+
+- Salió al probar en staging un «Quitar acceso» de verdad. Antes de la clase, con un aviso rechazado, la pantalla decía «Vuelve a intentarlo» y «Guardar avisos» estaba apagado hasta tocar a una gimnasta. Pasaba en la web y en la app, con cualquier rechazo, desde la PR 466. Con la clase a punto de empezar o empezada ya funcionaba.
+- Ahora el botón está encendido mientras quede un aviso rechazado. **Sin SQL ni variables.**
+
 ## 2026-12-24 — El perfil de la entrenadora y sus trabajos confirmados, parte B (apagado)
 
 - «Tu perfil»: trabajos, titulaciones, cursos y competiciones, con el año o el mes. De ahí sale su currículum, una hoja para imprimir o guardar en PDF.

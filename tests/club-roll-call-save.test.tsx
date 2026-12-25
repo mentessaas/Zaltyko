@@ -270,6 +270,27 @@ describe("a class that has not started", () => {
     expect(sent[0]).toEqual([expect.objectContaining({ enrollmentId: "Alevín/Irene Lara", status: "excused" })]);
     expect(screen.queryByRole("heading", { name: /Lista guardada/ })).toBeNull();
   });
+
+  it("can send again the notice the server refused, also after reloading and without tapping anybody", async () => {
+    const later = () => lesson("Alevín", 120, 180, ["Irene Lara", "Sara León"]);
+    answer = () => Response.json({ type: "https://zaltyko.com/problems/forbidden" }, { status: 403 });
+    const first = render(<ClubToday {...props([later()])} />);
+    await tap("Irene");
+    await save();
+    await screen.findByRole("alert");
+    first.unmount();
+
+    // Her access was given back.
+    answer = ok();
+    sent = [];
+    render(<ClubToday {...props([later()])} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Vuelve a intentarlo");
+    expect(screen.getByRole("button", { name: "Guardar avisos" })).toHaveProperty("disabled", false);
+    await save();
+    expect(await screen.findByText(/^Apuntado\./)).toBeTruthy();
+    expect(sent).toEqual([[expect.objectContaining({ enrollmentId: "Alevín/Irene Lara", status: "excused" })]]);
+    expect(await getOfflineStore().listQueued()).toHaveLength(0);
+  });
 });
 
 describe("after saving", () => {
