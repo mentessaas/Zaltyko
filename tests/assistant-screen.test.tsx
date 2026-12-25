@@ -71,6 +71,14 @@ describe("The screen of the assistant", () => {
     expect(screen.queryByRole("button", { name: /lista|gimnasta/u })).toBeNull();
   });
 
+  it("who comes from Avisos starts writing one, if she may", () => {
+    const { unmount } = render(<Assistant {...props({ start: "notice" })} />);
+    expect(screen.getByLabelText("Cuéntamelo como te salga")).toBeTruthy();
+    unmount();
+    render(<Assistant {...props({ start: "notice", tools: ["question"] })} />);
+    expect(screen.queryByLabelText("Cuéntamelo como te salga")).toBeNull();
+  });
+
   it("a coach has neither fees, nor notices, nor lists, nor the switch", () => {
     render(
       <Assistant
