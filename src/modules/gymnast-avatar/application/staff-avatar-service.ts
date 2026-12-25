@@ -44,7 +44,8 @@ export async function isStaffAvatarAvailable(ttlMs = 30_000): Promise<boolean> {
   }
 }
 
-const COLUMNS = sql.raw(`avatar.hair, avatar.hair_color as "hairColor", avatar.skin, avatar.glasses, avatar.face, avatar.color, avatar.cut`);
+/** Made when asked for: this file is loaded with every page of the club. */
+const columns = () => sql.raw(`avatar.hair, avatar.hair_color as "hairColor", avatar.skin, avatar.glasses, avatar.face, avatar.color, avatar.cut`);
 
 /** Coaches or runs a club that is open, or has a space of their own as a coach. */
 async function mayHaveOne(userId: string): Promise<boolean> {
@@ -69,7 +70,7 @@ export async function getMyAvatar(userId: string): Promise<{ saved: StaffAvatar 
   if (!isStaffAvatarFlagOn()) return null;
   try {
     if (!(await isInstalled())) return null;
-    const result = await db.execute(sql`select ${COLUMNS} from zaltyko.staff_avatars as avatar where avatar.user_id = ${userId}::uuid`);
+    const result = await db.execute(sql`select ${columns()} from zaltyko.staff_avatars as avatar where avatar.user_id = ${userId}::uuid`);
     const [row] = result.rows;
     return row || (await mayHaveOne(userId)) ? { saved: readStaffAvatar(row), stored: Boolean(row) } : null;
   } catch (error) {
@@ -109,7 +110,7 @@ export async function getTeamAvatars(organizationId: string): Promise<Map<string
   try {
     if (!(await isInstalled())) return found;
     const statement: SQL = sql`
-      select member.id::text as "memberId", ${COLUMNS} from zaltyko.staff_avatars as avatar
+      select member.id::text as "memberId", ${columns()} from zaltyko.staff_avatars as avatar
       join zaltyko.organization_members as member on member.user_id = avatar.user_id
       where member.organization_id = ${organizationId}::uuid and member.status = 'active'
         and member.role in ('owner', 'admin', 'manager', 'coach')
