@@ -222,7 +222,7 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
       )}
 
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="rounded-lg border bg-card shadow">
+        <div className="overflow-x-auto rounded-lg border bg-card shadow">
           <table className="min-w-full divide-y divide-border text-sm">
             <thead className="bg-muted/60">
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">

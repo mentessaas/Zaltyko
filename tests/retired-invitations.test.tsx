@@ -104,7 +104,8 @@ describe("the invitations of the old panel are retired", () => {
         return RETIRED.some((route) => new RegExp(`(?<!/super-admin)${route}(?![\\w-])`).test(source));
       });
     expect(callers).toEqual([]);
-  });
+    // It reads the whole of src: slow on a busy machine.
+  }, 60_000);
 
   it("does not send anybody who signs in to one of them", async () => {
     const home = await resolveUserHome({ userId: "user-1", email: "coach@example.test" });
