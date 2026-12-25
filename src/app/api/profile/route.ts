@@ -44,7 +44,7 @@ export async function PATCH(request: Request) {
       return apiError("PROFILE_NOT_FOUND", "Perfil no encontrado", 404);
     }
 
-    const body = UpdateProfileSchema.parse(await request.json());
+    const body = UpdateProfileSchema.parse(await request.json().catch(() => null));
     const updates: Partial<Pick<typeof currentProfile, "name" | "phone" | "bio" | "photoUrl">> = {};
     const currentEmail = user.email ?? null;
     const newEmail = body.email && body.email !== currentEmail?.toLowerCase() ? body.email : null;

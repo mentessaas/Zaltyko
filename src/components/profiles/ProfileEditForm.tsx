@@ -182,6 +182,9 @@ export function ProfileEditForm({ user, profile, onUpdated, onCancel }: ProfileE
         body: JSON.stringify(updates),
       });
 
+      if (response.status === 429) {
+        throw new Error("Has hecho muchos intentos seguidos. Espera unos minutos y prueba otra vez.");
+      }
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.message || data.error || "Error al actualizar el perfil");

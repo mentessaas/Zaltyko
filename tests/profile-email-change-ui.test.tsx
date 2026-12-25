@@ -42,6 +42,20 @@ describe("the email of the profile", () => {
     expect(onUpdated).not.toHaveBeenCalled();
   });
 
+  it("tells her to wait after too many attempts", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ message: "Demasiadas requests." }, { status: 429 })));
+    render(
+      <ProfileEditForm
+        user={{ id: "user-1", email: "marta@example.test" } as never}
+        profile={{ id: "profile-1", name: "Marta" } as never}
+      />
+    );
+    fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "nueva@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Espera unos minutos/);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it.each([
     ["her own profile", "user-1", undefined, 1],
     ["the profile of somebody else", "user-2", "profile-2", 0],

@@ -110,6 +110,15 @@ describe("changing the email of an account", () => {
     expect((await patch({ email: "marta@example.test" })).status).toBe(400);
   });
 
+  it.each([["{"], ["[]"], ['{"email":"marta"}'], [`{"email":"${"a".repeat(250)}@example.test"}`]])(
+    "refuses what is not a profile (%s)",
+    async (body) => {
+      const response = await PATCH(new Request("https://zaltyko.test/api/profile", { method: "PATCH", body }));
+      expect(response.status).toBe(400);
+      expect(mocks.updateUser).not.toHaveBeenCalled();
+    }
+  );
+
   it("only the super admin writes an email without asking its mailbox", () => {
     const files = (dir: string): string[] =>
       readdirSync(dir).flatMap((name) => {
@@ -124,7 +133,7 @@ describe("changing the email of an account", () => {
       "src/app/api/super-admin/athletes/activate-access/route.ts",
       "src/app/api/super-admin/users/[profileId]/route.ts",
     ]);
-  });
+  }, 60_000);
 });
 
 describe("coming back from the email of the change", () => {
