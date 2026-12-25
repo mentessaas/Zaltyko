@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
@@ -5,21 +6,16 @@ import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   academies,
-  academyLinkRequests,
   authUsers,
-  invitations,
   memberships,
   profileRoleEnum,
   profiles,
 } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
-import InviteUserForm from "@/components/admin/InviteUserForm";
-import { RequestUserLinkForm } from "@/components/admin/RequestUserLinkForm";
 import { UnlinkMembershipButton } from "@/components/admin/UnlinkMembershipButton";
-import { getRoleLabel } from "@/lib/roles";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatsCard } from "@/components/ui/stats-card";
-import { MailPlus, ShieldCheck, UserCog, Users as UsersIcon } from "lucide-react";
+import { ShieldCheck, UserCog, Users as UsersIcon } from "lucide-react";
 
 interface UsersPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -139,60 +135,6 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
     return acc;
   }, {} as Record<string, typeof listedMemberships>);
 
-  const pendingInvitations = hasTenant
-    ? await db
-        .select({
-          id: invitations.id,
-          email: invitations.email,
-          role: invitations.role,
-          status: invitations.status,
-          expiresAt: invitations.expiresAt,
-          createdAt: invitations.createdAt,
-        })
-        .from(invitations)
-        .where(
-          and(eq(invitations.tenantId, effectiveTenantId!), eq(invitations.status, "pending"))
-        )
-        .orderBy(sql`${invitations.createdAt} desc`)
-        .limit(50)
-    : [];
-
-  const pendingLinkRequests = hasTenant
-    ? await db
-        .select({
-          id: academyLinkRequests.id,
-          requestedProfileRole: academyLinkRequests.requestedProfileRole,
-          academyName: academies.name,
-          targetName: profiles.name,
-          targetEmail: authUsers.email,
-        })
-        .from(academyLinkRequests)
-        .innerJoin(academies, eq(academies.id, academyLinkRequests.academyId))
-        .innerJoin(profiles, eq(profiles.id, academyLinkRequests.targetProfileId))
-        .leftJoin(authUsers, eq(authUsers.id, profiles.userId))
-        .where(
-          and(eq(academyLinkRequests.tenantId, effectiveTenantId!), eq(academyLinkRequests.status, "pending"))
-        )
-        .orderBy(sql`${academyLinkRequests.createdAt} desc`)
-        .limit(50)
-    : [];
-
-  const academyOptions = hasTenant
-    ? await db
-        .select({
-          id: academies.id,
-          name: academies.name,
-        })
-        .from(academies)
-        .where(eq(academies.tenantId, effectiveTenantId!))
-        .orderBy(asc(academies.name))
-        .limit(500)
-    : [];
-
-  const availableRoles = validRoles.filter((role) =>
-    role === "super_admin" ? isSuperAdmin : true
-  );
-
   // Stats
   const roleStats = usersList.reduce((acc, user) => {
     const role = user.role ?? "unknown";
@@ -208,10 +150,10 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
           { label: "Equipo" },
         ]}
         title="Equipo"
-        description="Gestiona usuarios, roles e invitaciones dentro de tu tenant."
+        description="Quién tiene cuenta en tu academia y con qué rol."
       />
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <StatsCard
           title="Total usuarios"
           value={usersList.length}
@@ -229,12 +171,6 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
           value={roleStats.coach || 0}
           icon={<UserCog className="h-6 w-6" strokeWidth={1.5} />}
           variant="info"
-        />
-        <StatsCard
-          title="Invitaciones pendientes"
-          value={pendingInvitations.length}
-          icon={<MailPlus className="h-6 w-6" strokeWidth={1.5} />}
-          variant="warning"
         />
       </div>
 
@@ -281,12 +217,12 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
 
       {isSuperAdmin && !hasTenant && (
         <div className="rounded-md border border-dashed border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-          Selecciona un tenant en el filtro para visualizar usuarios e invitar nuevos miembros.
+          Selecciona un tenant en el filtro para ver sus usuarios.
         </div>
       )}
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="rounded-lg border bg-card shadow">
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="overflow-x-auto rounded-lg border bg-card shadow">
           <table className="min-w-full divide-y divide-border text-sm">
             <thead className="bg-muted/60">
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -346,83 +282,23 @@ export default async function UsersAdminPage({ searchParams }: UsersPageProps) {
           </table>
         </div>
 
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-4 shadow">
-            <h2 className="text-lg font-semibold">Vincular cuenta existente</h2>
-            <p className="text-sm text-muted-foreground">
-              Busca por email exacto y solicita permiso antes de dar acceso a la academia.
-            </p>
-            <RequestUserLinkForm academies={academyOptions} disabled={!hasTenant} />
-          </div>
-
-          <div className="rounded-lg border bg-card p-4 shadow">
-            <h2 className="text-lg font-semibold">Invitar nuevo usuario</h2>
-            <p className="text-sm text-muted-foreground">
-              Envía un acceso personalizado según el rol y academias disponibles.
-            </p>
-            <InviteUserForm
-              tenantId={effectiveTenantId ?? undefined}
-              availableRoles={availableRoles}
-              academies={academyOptions}
-              disabled={!hasTenant}
-              showTenantSelector={isSuperAdmin}
-              defaultTenant={tenantParam ?? profile.tenantId ?? ""}
-            />
-          </div>
-
-          <div className="rounded-lg border bg-card p-4 shadow">
-            <h2 className="text-lg font-semibold">Invitaciones pendientes</h2>
-            <ul className="mt-3 space-y-3 text-sm">
-              {pendingInvitations.length === 0 ? (
-                <li className="text-muted-foreground">No hay invitaciones activas.</li>
-              ) : (
-                pendingInvitations.map((invite) => (
-                  <li
-                    key={invite.id}
-                    className="rounded-md border border-dashed border-border bg-muted/30 p-3"
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-medium">{invite.email}</p>
-                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                          Rol: {getRoleLabel(invite.role)}
-                        </p>
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        Expira:{" "}
-                        {invite.expiresAt
-                          ? new Date(invite.expiresAt).toLocaleDateString("es-ES")
-                          : "—"}
-                      </span>
-                    </div>
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
-
-          <div className="rounded-lg border bg-card p-4 shadow">
-            <h2 className="text-lg font-semibold">Solicitudes de vinculo</h2>
-            <ul className="mt-3 space-y-3 text-sm">
-              {pendingLinkRequests.length === 0 ? (
-                <li className="text-muted-foreground">No hay solicitudes pendientes.</li>
-              ) : (
-                pendingLinkRequests.map((request) => (
-                  <li
-                    key={request.id}
-                    className="rounded-md border border-dashed border-border bg-muted/30 p-3"
-                  >
-                    <div className="space-y-1">
-                      <p className="font-medium">{request.targetEmail ?? request.targetName ?? "Usuario"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {request.academyName ?? "Academia"} · {getRoleLabel(request.requestedProfileRole)}
-                      </p>
-                    </div>
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
+        <div className="self-start rounded-lg border bg-card p-4 text-sm shadow">
+          <h2 className="text-lg font-semibold">Dar acceso a alguien</h2>
+          <p className="mt-1 text-muted-foreground">
+            Ahora se invita desde el panel del club.
+          </p>
+          <ul className="mt-3 space-y-2 font-medium">
+            <li>
+              <Link href="/owner/staff" className="underline underline-offset-4">
+                Invitar al equipo
+              </Link>
+            </li>
+            <li>
+              <Link href="/owner/familias" className="underline underline-offset-4">
+                Invitar a las familias
+              </Link>
+            </li>
+          </ul>
         </div>
       </section>
     </div>

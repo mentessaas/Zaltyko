@@ -28,6 +28,8 @@ interface ClubNavProps {
   notices?: boolean;
   /** Coaches may have a space of their own, without the club (ADR-0036). */
   coachSpace?: boolean;
+  /** Where whoever is looking draws themself, when it is on. */
+  avatar?: string;
   /** The public demo: nobody is signed in and only the five sections exist. */
   demo?: boolean;
 }
@@ -40,6 +42,7 @@ export function ClubNav({
   directorySite,
   notices = false,
   coachSpace = false,
+  avatar,
   demo = false,
 }: ClubNavProps) {
   const pathname = clubRealPath(usePathname());
@@ -96,6 +99,7 @@ export function ClubNav({
             <AccountMenu
               help={capabilities?.coachOperationsOnly ? "entrenadora" : "direccion"}
               elsewhere={coachSpace ? { href: COACH_HOME, label: "Mi espacio de entrenadora" } : undefined}
+              avatar={avatar}
             />
           )}
         </div>

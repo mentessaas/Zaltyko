@@ -328,10 +328,6 @@ const ROUTE_LIMITS: Record<string, { limit: number; window: number }> = {
   "/api/billing/checkout": { limit: 10, window: 60 },
   "/api/billing/portal": { limit: 10, window: 60 },
 
-  // Users and auth - moderate limits
-  "/api/admin/users": { limit: 20, window: 60 },
-  "/api/invitations": { limit: 20, window: 60 },
-
   // Write operations - more restrictive
   "/api/athletes": { limit: 60, window: 60 },
   "/api/assessments": { limit: 30, window: 60 },

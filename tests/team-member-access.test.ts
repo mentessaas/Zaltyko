@@ -42,6 +42,7 @@ const WITHOUT_ASKING: Record<string, [reads: number, why: string]> = {
   "src/modules/coach-assignment/application/coach-assignment/queries.ts": [1, "the name of who changed a class, also of who left"],
   "src/modules/coach-assignment/application/coach-assignment/access.ts": [1, "turns a refusal that has already happened into a 404"],
   "src/modules/coach-assignment/application/coach-assignment/warnings.ts": [1, "the sites of who was authorized in the same transaction"],
+  "src/modules/assistant/application/people.ts": [1, "names to hide before a notice leaves, also of who left"],
   "src/modules/habitual-use/application/academy-journeys.ts": [1, "counts accounts that never had a club, for the super admin"],
   "src/modules/saas-billing/application/contract-confirmation-email.ts": [1, "the email of who signed that contract"],
   "src/modules/coach-account/application/coach-profile.ts": [2, "where she coaches or did, for her own curriculum: it opens nothing, and who answers has to be active"],

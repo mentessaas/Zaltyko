@@ -34,8 +34,14 @@ function endsAt(line: Array<[number, number]>, angle: number): number {
   return low + (high - low) * t * t * (3 - 2 * t);
 }
 
+interface Cut {
+  /** Moves the edge, as a height on the head. */
+  edge?: (around: number) => number;
+  /** More hair in one direction. */
+  more?: (direction: Vector3) => number;
+}
 /** Hair close to her head, with a round edge. */
-function cap(kind: keyof typeof LINES, thick: number, material: Material, puff = 0): Mesh {
+function cap(kind: keyof typeof LINES, thick: number, material: Material, puff = 0, { edge, more }: Cut = {}): Mesh {
   const [turns, rings] = [96, 26];
   const position: number[] = [];
   const index: number[] = [];
@@ -45,15 +51,46 @@ function cap(kind: keyof typeof LINES, thick: number, material: Material, puff =
       const around = (i / turns) * 2 * Math.PI - Math.PI;
       const s = j / rings;
       // Rings gather at the edge, where the curve is.
-      const polar = (1 - (1 - s) ** 1.35) * Math.acos(endsAt(LINES[kind], around));
+      const polar = (1 - (1 - s) ** 1.35) * Math.acos(endsAt(LINES[kind], around) + (edge?.(around) ?? 0));
       direction.set(Math.sin(polar) * Math.sin(around), Math.cos(polar), Math.sin(polar) * Math.cos(around));
       const low = Math.max(0, -direction.y) * puff;
-      const lift = thick * Math.sqrt(Math.max(0, 1 - s ** 12)) + low - (j === rings ? 0.004 : 0);
+      const lift = (thick + (more?.(direction) ?? 0)) * Math.sqrt(Math.max(0, 1 - s ** 12)) + low - (j === rings ? 0.004 : 0);
       position.push(...on(direction, lift).toArray());
       if (j === rings || i === turns) continue;
       const a = j * (turns + 1) + i;
       index.push(a, a + turns + 1, a + 1, a + 1, a + turns + 1, a + turns + 2);
     }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return new Mesh(geometry, material);
+}
+const hill = (value: number, at: number, wide: number) => Math.exp(-(((value - at) / wide) ** 2));
+
+/** Loose hair down to the chin, open in front: it hangs from the widest part of her head. */
+function curtain(material: Material): Mesh {
+  const [turns, rings] = [60, 16];
+  const position: number[] = [];
+  const index: number[] = [];
+  for (const inside of [0, 1])
+    for (let j = 0; j <= rings; j += 1)
+      for (let i = 0; i <= turns; i += 1) {
+        const t = i / turns;
+        const around = 1.17 + t * (2 * Math.PI - 2.34);
+        const side = Math.sin(Math.PI * t);
+        const down = j / rings;
+        const top = on(toward(Math.sin(around), 0.12, Math.cos(around)), 0.02);
+        const wide = 1 + 0.1 * Math.sin(down * 2.5) - 0.07 * down ** 3;
+        const thick = inside ? 0.016 * Math.sqrt(Math.max(0, 1 - down ** 6)) * Math.min(1, side * 7) : 0;
+        const out = new Vector3(top.x, 0, top.z);
+        const reach = out.length() * wide - thick;
+        out.setLength(reach);
+        position.push(out.x, top.y - down * (0.172 + 0.02 * side) - (inside ? 0.004 * down : 0), out.z);
+        if (j === rings || i === turns) continue;
+        const a = inside * (rings + 1) * (turns + 1) + j * (turns + 1) + i;
+        index.push(a, a + turns + 1, a + 1, a + 1, a + turns + 1, a + turns + 2);
+      }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
   geometry.setIndex(index);
@@ -320,6 +357,31 @@ export function createHair(style: Style, hair: Material, light: Material, tie: M
       group.add(ball(hair, on(direction, (wide ? 0.05 : 0.014) + 0.006 * chance(i + 50)), size));
     }
     bow = { at: on(toward(0.66, 0.66, 0.36), wide ? 0.076 : 0.042), out: toward(0.6, 0.55, 0.6), size: 1 };
+  } else if (style === "melena") {
+    // Parted at one side, away from the face.
+    group.add(cap("up", 0.016, hair, 0, { edge: (around) => 0.05 * hill(around, 0.3, 0.3) - 0.1 * hill(Math.abs(around), 0.95, 0.4) }));
+    group.add(curtain(hair), shine(light, 0.0172));
+    bow = { at: on(toward(0.62, 0.68, 0.38), 0.024), out: toward(0.55, 0.55, 0.62), size: 0.9 };
+  } else if (style === "de-lado") {
+    // From the parting, on her left, everything is combed to the other side.
+    const swept: Cut = {
+      edge: (around) => 0.07 * hill(around, 0.5, 0.22) - 0.17 * hill(around, -0.45, 0.42),
+      more: ({ x, y, z }) => 0.03 * hill(x, -0.12, 0.42) * hill(z, 0.62, 0.42) * Math.max(0, y) - 0.007 * hill(x, 0.42, 0.05) * Math.max(0, z),
+    };
+    group.add(cap("up", 0.0125, hair, 0, swept));
+    bow = { at: on(toward(0.62, 0.68, 0.38), 0.02), out: toward(0.55, 0.55, 0.62), size: 0.9 };
+  } else if (style === "tupe") {
+    group.add(
+      cap("up", 0.0085, hair, 0, {
+        edge: (around) => 0.05 * hill(around, 0, 0.5),
+        // High in front, a little to one side, and flat behind.
+        more: ({ x, y, z }) => 0.047 * Math.exp(-(((x - 0.08) / 0.6) ** 4)) * Math.exp(-(((z - 0.5) / 0.46) ** 4)) * Math.max(0, y) ** 0.5,
+      })
+    );
+    bow = { at: on(toward(0.66, 0.6, 0.3), 0.018), out: toward(0.6, 0.5, 0.6), size: 0.85 };
+  } else if (style === "rapado") {
+    group.add(cap("up", 0.0035, hair));
+    bow = { at: on(toward(0.62, 0.72, 0.28), 0.01), out: toward(0.62, 0.72, 0.35), size: 0.85 };
   } else {
     group.add(cap("short", 0.0165, hair, 0.012), shine(light, 0.0178));
     bow = { at: on(toward(0.62, 0.68, 0.38), 0.024), out: toward(0.55, 0.55, 0.62), size: 0.9 };

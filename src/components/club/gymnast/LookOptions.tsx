@@ -3,21 +3,24 @@
 import { type ReactNode, useEffect, useState } from "react";
 
 import type { Leotard } from "@/lib/club-ui/design";
-import { BOWS, GLASSES, type GymnastLook, HAIR_COLORS, HAIR_STYLES, SKIN_TONES } from "@/lib/gymnast-avatar/look";
+import {
+  BOWS, type CoachLook, FACES, GLASSES, type GymnastLook, HAIR_COLORS, HAIR_STYLES, SKIN_TONES,
+} from "@/lib/gymnast-avatar/look";
 import { cn } from "@/lib/utils";
 
-import type { Picture, Stage } from "./useGymnast";
+import type { AnyLook, Picture, Stage } from "./useGymnast";
 
 const any = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
-export const anyLook = (): GymnastLook => ({
+const anyHead = () => ({
   hair: any(HAIR_STYLES).id,
   hairColor: any(HAIR_COLORS).id,
   skin: any(SKIN_TONES).id,
   glasses: any(GLASSES).id,
-  bow: any(BOWS).id,
 });
+export const anyLook = (shape: string): GymnastLook => ({ ...anyHead(), bow: shape === "singlet" ? "no" : any(BOWS).id });
+export const anyCoachLook = (): CoachLook => ({ ...anyHead(), face: any(FACES).id });
 
-const chosen =
+export const chosen =
   "aria-pressed:shadow-[0_0_0_3px_var(--club-ink)] forced-colors:aria-pressed:outline forced-colors:aria-pressed:outline-[3px] [--club-focus-offset:5px]";
 
 export function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -84,12 +87,12 @@ function Tries({ options, value, pictures = {}, onChoose, className }: {
   );
 }
 
-/** What she chooses: hair, skin, glasses and a bow. The leotard is not hers to choose in a club. */
-export function LookOptions({ stage, look, leotard, onChange }: {
+/** What is chosen: hair, skin, glasses, and a bow or the face of a grown-up. The leotard is the one of the group. */
+export function LookOptions<Look extends AnyLook>({ stage, look, leotard, onChange }: {
   stage: Stage;
-  look: GymnastLook;
+  look: Look;
   leotard: Leotard;
-  onChange: (look: GymnastLook) => void;
+  onChange: (look: Look) => void;
 }) {
   const [pictures, setPictures] = useState<Record<string, Record<string, string>>>({});
   const { picture, forgetPictures } = stage;
@@ -97,15 +100,16 @@ export function LookOptions({ stage, look, leotard, onChange }: {
   useEffect(() => {
     if (!here) return;
     forgetPictures();
-    const take = (group: string, id: string, worn: GymnastLook, how: Picture) =>
+    const take = (group: string, id: string, worn: AnyLook, how: Picture) =>
       picture(worn, leotard, 200, how, (source) =>
         setPictures((had) => ({ ...had, [group]: { ...had[group], [id]: source } }))
       );
     for (const { id } of HAIR_STYLES) take("hair", id, { ...look, hair: id }, { pose: "quieta", closeUp: 0.94, yaw: 1.02 });
     for (const { id } of GLASSES) take("glasses", id, { ...look, glasses: id }, { pose: "quieta", closeUp: 0.94, yaw: 0.22 });
-    for (const { id } of BOWS) take("bow", id, { ...look, bow: id }, { pose: "quieta", closeUp: 0.94, yaw: 0.22 });
+    if ("face" in look) for (const { id } of FACES) take("face", id, { ...look, face: id }, { pose: "quieta", closeUp: 0.94, yaw: 0.22 });
+    else for (const { id } of BOWS) take("bow", id, { ...look, bow: id }, { pose: "quieta", closeUp: 0.94, yaw: 0.22 });
   }, [here, look, leotard, picture, forgetPictures]);
-  const set = (what: keyof GymnastLook) => (id: string) => onChange({ ...look, [what]: id } as GymnastLook);
+  const set = (what: keyof GymnastLook | keyof CoachLook) => (id: string) => onChange({ ...look, [what]: id } as Look);
 
   return (
     <>
@@ -118,13 +122,19 @@ export function LookOptions({ stage, look, leotard, onChange }: {
       <Part title="Piel">
         <Dots options={SKIN_TONES} value={look.skin} onChoose={set("skin")} />
       </Part>
-      <div className="grid gap-7 sm:grid-cols-[3fr_2fr] sm:gap-4">
+      <div className={cn("grid gap-7 sm:gap-4", "face" in look ? "sm:grid-cols-2" : "sm:grid-cols-[3fr_2fr]")}>
         <Part title="Gafas">
           <Tries options={GLASSES} value={look.glasses} pictures={pictures.glasses} onChoose={set("glasses")} className="grid-cols-3" />
         </Part>
-        <Part title="Lazo">
-          <Tries options={BOWS} value={look.bow} pictures={pictures.bow} onChoose={set("bow")} className="grid-cols-3 sm:grid-cols-2" />
-        </Part>
+        {"face" in look ? (
+          <Part title="Cara">
+            <Tries options={FACES} value={look.face} pictures={pictures.face} onChoose={set("face")} className="grid-cols-3" />
+          </Part>
+        ) : (
+          <Part title="Lazo">
+            <Tries options={BOWS} value={look.bow} pictures={pictures.bow} onChoose={set("bow")} className="grid-cols-3 sm:grid-cols-2" />
+          </Part>
+        )}
       </div>
     </>
   );

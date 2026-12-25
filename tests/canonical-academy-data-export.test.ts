@@ -20,6 +20,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
   PERSONAL_ACCOUNT_TABLES,
+  PERSONAL_AVATAR_TABLES,
   PERSONAL_PROFILE_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   canonicalTableShapes,
@@ -379,7 +380,7 @@ describe("canonical export failure boundaries (database mocked)", () => {
 
   it("exports the same with the accounts of coaches installed, and does not even name them", async () => {
     // The account alone, and with the profile that came after it.
-    for (const installed of [PERSONAL_ACCOUNT_TABLES, [...PERSONAL_ACCOUNT_TABLES, ...PERSONAL_PROFILE_TABLES]]) {
+    for (const installed of [PERSONAL_ACCOUNT_TABLES, PERSONAL_AVATAR_TABLES, [...PERSONAL_ACCOUNT_TABLES, ...PERSONAL_PROFILE_TABLES]]) {
       const personal = installed.flatMap(({ table, columns }) =>
         columns.map(column_name => ({ table_name: table, column_name, data_type: "text" }))
       );

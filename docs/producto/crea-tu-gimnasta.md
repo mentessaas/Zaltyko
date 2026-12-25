@@ -1,11 +1,12 @@
 # Crea tu gimnasta
 
-A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and shares a picture of her. First step of "Mi gimnasta", approved on 2026-12-24. Behind `ZALTYKO_NEW_UI_ENABLED`, as the rest of the redesigned pages.
+A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and shares a picture of her. First step of "Mi gimnasta", approved on 2026-12-24. Since 2026-12-25 it also makes boys, in a singlet and shorts, and coaches, with a grown-up body and a tracksuit. Behind `ZALTYKO_NEW_UI_ENABLED`, as the rest of the redesigned pages.
 
 ## Rules
 
-- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. There is no gallery.
-- **One body for everybody,** soft and childlike. There is no choice of body and no words about it. Skin tones are numbered, never named after a people.
+- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. The body of a coach is another file, asked for without cookies when the tracksuit is chosen: a request log can tell that somebody drew a grown-up, and nothing else. There is no gallery.
+- **Clothes are chosen, not whether somebody is a girl or a boy:** leotard, singlet with shorts, or tracksuit. Every hairstyle goes with all of them.
+- **One body for every gymnast,** soft and childlike, and one for every coach. There is no choice of body and no words about it. Skin tones are numbered, never named after a people.
 - **Everything is free and open from the start.** Nothing is unlocked, bought, counted or compared, and she is never sad.
 - Sharing is somebody's tap, with the picture in sight. Under 14, with their parents: the page says so.
 
@@ -24,10 +25,11 @@ The error log (Sentry) does not learn it either: the browser SDK could send the 
 | Where | What |
 |---|---|
 | `src/lib/gymnast-avatar/look.ts` | What can be chosen, only ids. Reads what was kept and drops what it does not know |
-| `src/lib/gymnast-avatar/{head,hair,gymnast}.ts` | Her face and glasses, eight hairstyles, the scene, the poses and the still pictures. three.js, loaded only on this page |
+| `src/lib/gymnast-avatar/{head,hair,gymnast}.ts` | Her face and glasses, twelve hairstyles, the scene, the poses and the still pictures. three.js, loaded only on this page |
 | `src/lib/gymnast-avatar/card.ts` | The picture to share, 1080 x 1350 |
-| `public/gimnasta/cuerpo.bin` | Her body and skeleton, made by `scripts/gymnast-avatar/build-body.ts`. Run it again after changing the script |
-| `src/components/club/gymnast/` | `MakeGymnast` is this page. `useGymnast`, `GymnastStage`, `LookOptions` and `ShareCard` are shared with the profile of each girl ([mi-gimnasta.md](mi-gimnasta.md)) |
+| `src/lib/gymnast-avatar/clothes.ts` | What is worn, painted on the body: the eight cuts of the club, the shorts and the tracksuit |
+| `public/gimnasta/{cuerpo,adulto}.bin` | The two bodies and their skeleton, made by `scripts/gymnast-avatar/build-body.ts`. Run it again after changing the script |
+| `src/components/club/gymnast/` | `MakeGymnast` is this page. `useGymnast`, `GymnastStage`, `LookOptions` and `ShareCard` are shared with the profile of each girl ([mi-gimnasta.md](mi-gimnasta.md)) and with the one of whoever trains them ([tu-avatar.md](tu-avatar.md)) |
 
 The movements are the ones of the home (`public/gimnasta/movimientos.json`). With less movement asked for, she stands still and only moves when an element is pressed. Without WebGL the page says so.
 

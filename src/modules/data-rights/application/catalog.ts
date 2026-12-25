@@ -246,6 +246,18 @@ export const PERSONAL_PROFILE_TABLES = [
   },
 ] as const;
 
+/**
+ * How whoever coaches or runs a club draws themself (docs/producto/tu-avatar.md,
+ * candidate 20261225100000, not applied): seven codes of the account, with no
+ * academy in them. As above, the bundle of an academy does not name it.
+ */
+export const PERSONAL_AVATAR_TABLES = [
+  {
+    table: "staff_avatars",
+    columns: ["user_id", "hair", "hair_color", "skin", "glasses", "face", "color", "cut", "created_at", "updated_at"],
+  },
+] as const;
+
 export const OPTIONAL_SHARED_CATALOG_TABLES = [
   {
     table: "catalog_element_editions",

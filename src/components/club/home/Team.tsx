@@ -10,6 +10,7 @@ import type { TeamInvitationResult } from "@/modules/staff/domain/team-access-co
 import { ClubDialog } from "../ClubDialog";
 import { ClubButton } from "../controls";
 import { joinNames, longDay } from "../gymnasts/facts";
+import { TeamFace, useFaces } from "../gymnast/TeamFace";
 import { Leotard } from "../Leotard";
 import { InviteForm, ShareLink } from "./InviteForm";
 import { MemberAccess } from "./MemberAccess";
@@ -62,6 +63,7 @@ export function Team({
   const [link, setLink] = useState<{ name: string; token: string; email: string } | null>(null);
   const [changing, setChanging] = useState<TeamPerson | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
+  const faces = useFaces(team.people);
   const invite = readOnly ? null : team.invite;
   const ask = (who: TeamPerson | "new") => {
     onAsk();
@@ -83,6 +85,7 @@ export function Team({
               key={person.key}
               className="flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-club-line py-2.5 first:border-0"
             >
+              {faces ? <TeamFace person={person} face={faces[person.key]} /> : null}
               <p className="min-w-0 flex-1">
                 <b className="block break-words text-[17px] font-semibold leading-snug">
                   {person.name || (person.you ? "Tú" : person.role ? ROLES[person.role] : "Sin nombre")}

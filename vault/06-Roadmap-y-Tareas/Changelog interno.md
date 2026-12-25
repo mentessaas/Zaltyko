@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-25 — Los chicos y las entrenadoras, en 3D
+
+- **Chicos:** maillot sin mangas y pantalón corto, con el color y el corte de su grupo. Ya se ofrece en el perfil a los grupos masculinos, que antes no lo veían. Cuatro peinados nuevos para todos: melena, de lado, tupé y rapado.
+- **Entrenadoras y dirección:** cuerpo adulto con chándal, cara con pestañas, lisa o con barba, y gestos (saludar, aplaudir, «¡Vamos!») en vez de elementos.
+- **En la web:** `/crea-tu-gimnasta` pregunta qué ropa lleva: maillot, pantalón corto o chándal. Sigue sin salir nada del móvil.
+- **En la cuenta:** `/tu-avatar`, desde el menú. Sale en «Tu perfil» y, en pequeño, en la lista del equipo. Interruptor propio `ZALTYKO_STAFF_AVATAR_ENABLED`, apagado, y candidata `20261225100000_staff_avatars_candidate.sql`, **sin aplicar en ningún entorno**.
+- El corte «Zigzag» se ve también en 3D: el dibujo seguía pintando los rayos de antes.
+- Detalle en `docs/producto/tu-avatar.md` y `docs/producto/mi-gimnasta.md`.
+
 ## 2026-12-25 — El plan de la clase, con la pantalla nueva; y los planes de la entrenadora en su club, parte C (apagado)
 
 - **Plan de la clase:** pantalla propia con los colores del grupo, en `/owner/attendance/plan`. Antes estaba dentro de la asistencia antigua. Se escribe por partes, se lee en grande y durante la clase se marca lo hecho con un toque.
@@ -61,11 +70,27 @@ source:
 - El corte «Rayos» del maillot pasa a ser «Zigzag»: los rayos recordaban a la bandera del sol naciente. Conserva su identificador `sun`, así que los grupos que lo llevan cambian solos.
 - Solo aspecto: los textos, los precios y los legales dicen lo mismo. **Sin SQL ni variables.**
 
+## 2026-12-25 — El correo de tu cuenta cambia cuando lo confirmas
+
+- Al cambiar el correo en el perfil, Zaltyko escribe a la dirección nueva y el cambio se hace al pulsar el enlace. Hasta entonces se entra con el de siempre y la pantalla lo dice.
+- Si Supabase pregunta a los dos buzones, el de siempre y el nuevo, hacen falta los dos. El enlace vale desde otro móvil y acaba en `/correo-nuevo`, que cuenta cómo ha ido.
+- Cambiar solo el correo acababa en error; ya no.
+- Al mirar el perfil de otra persona, el superadministrador ya no ve los formularios de la cuenta: guardaban en la suya, no en la de ella.
+- **Sin SQL ni variables.** Probado contra Supabase Auth en local. Espera a Elvis: pegar en Supabase el correo en español (`supabase/templates/email_change.html`); mientras, sale el inglés. Detalle en `docs/auth/google-and-password-recovery.md`.
+
 ## 2026-12-24 — La cuenta propia de la entrenadora, parte A (apagada)
 
 - Fase 2 del plan de comunidad. Una entrenadora se da de alta sin que la invite un club: nombre, qué entrena y zona. Desde el primer día tiene la biblioteca y sus planes de clase, para el móvil o en papel.
 - Es suya: sin gimnastas, sin club y se la puede llevar o borrar. Quien ya está en un club la abre desde su menú y sigue entrando donde siempre.
 - Detrás de `ZALTYKO_COACH_ACCOUNT_ENABLED` y de la candidata `20261224170000_coach_accounts_candidate.sql`, **sin aplicar**. Antes de encenderla hay tres cosas pendientes: ADR-0036, «Before switching it on». Detalle en `docs/producto/cuenta-de-entrenadora.md`.
+
+## 2026-12-25 — Las invitaciones del panel antiguo, retiradas
+
+- Quedaban tres clases de invitación del panel retirado. Solo se podían crear en `/dashboard/users`, y no abrían ni `/owner` ni `/familia`. Responden 410 y su código está borrado (`/api/invitations`, `/api/athletes/invite`, `/api/link-requests` y `/api/admin/users`).
+- Quien abra un enlace viejo lee «Esta invitación ya no vale» y que pida otra a su club.
+- Al iniciar sesión ya no se manda a nadie a una de esas páginas.
+- `/dashboard/users` conserva la lista y «Quitar»; para invitar enlaza a Equipo y Familias.
+- **Sin SQL.** Las tres tablas siguen, sin uso; borrarlas es otra decisión. Detalle en `docs/producto/invitaciones-equipo.md`.
 
 ## 2026-12-24 — Las páginas de dentro, con el color de la portada
 
@@ -229,14 +254,14 @@ source:
 - `src/lib/supabase/middleware.ts` tenía `updateSession`, que nadie llamaba; lo sustituye `renewSession`. No decide permisos: cada página y API sigue comprobando quién es.
 - Las páginas públicas y quien no ha entrado no cambian. Sin SQL, variables ni cookies nuevas. Falta probarlo en un iPhone.
 
-## 2026-12-24 — La gimnasta de cada niña, en su perfil (rama `feat/gymnast-in-profile`, sin fusionar, apagada)
+## 2026-12-24 — La gimnasta de cada niña, en su perfil (apagada)
 
 - Decisión de Elvis en el chat: se guarda en la cuenta de la familia. Arriba en el perfil de la niña sale su gimnasta con el maillot de su grupo, y en `/familia/gimnastas/[id]/su-gimnasta` se crea, se cambia y se borra. El club solo la ve en su ficha si los padres lo activan.
 - Candidata `20261224150000_athlete_avatars_candidate.sql`: tabla nueva `zaltyko.athlete_avatars` con cinco códigos, sin foto ni texto libre. **Aplicada y encendida solo en staging** el 24-12-2026, con permiso de Elvis; en producción, ni la tabla ni el interruptor `ZALTYKO_GYMNAST_AVATAR_ENABLED`. Recorrido allí con una familia inventada: crear, guardar, enseñarla al club, retirarla y 404 con otra niña.
 - `PUT` y `DELETE /api/v1/family/gymnasts/[athleteId]/avatar`: el permiso se comprueba en la misma sentencia que escribe. La exportación de una academia solo cuenta las filas.
 - Falta el abogado, el móvil real, los chicos, la app y las entrenadoras. Detalle en `docs/producto/mi-gimnasta.md`.
 
-## 2026-12-24 — «Crea tu gimnasta», página pública (rama `feat/my-gymnast`, sin fusionar)
+## 2026-12-24 — «Crea tu gimnasta», página pública
 
 - Primer paso de «Mi gimnasta»: en `/crea-tu-gimnasta` una niña elige peinado, color de pelo, piel, gafas, lazo y maillot, ve a su gimnasta hacer un mortal, una rueda o una pirueta y guarda o comparte la imagen. Sin cuenta. Solo con `ZALTYKO_NEW_UI_ENABLED`.
 - Cuerpo, cara y pelo propios (`src/lib/gymnast-avatar/`, `scripts/gymnast-avatar/`) sobre el esqueleto y los movimientos que ya teníamos. No se elige el cuerpo.

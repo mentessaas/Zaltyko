@@ -61,12 +61,8 @@ este doc conserva los flujos técnicos 3.x para soporte fuera del piloto.
 - La API `/api/academies` persiste el tipo y permite listados filtrados vía `GET /api/academies?academyType=...`.
 
 ### 3.2 Administración de usuarios
-- Desde Dashboard → Usuarios.  
-- Secciones:
-  - Tabla de perfiles existentes (filtrable por rol/tenant).
-  - Invitaciones: requiere `super_admin` o `admin` con tenant activo.
-  - Invitaciones pendientes: reenvía/cancela tokens.
-- API relevante: `/api/admin/users` (POST invita), `/api/invitations/complete` (cliente).
+- Dashboard → Usuarios enseña los perfiles del panel antiguo (filtrable por rol/tenant) y permite quitar su acceso.
+- Para dar acceso a alguien: Equipo (`/owner/staff`) o Familias (`/owner/familias`). Las invitaciones del panel antiguo se retiraron el 25-12-2026: quien abra un enlace viejo lee que pida otro a su club.
 
 ### 3.3 Gestión de atletas y tutores
 - **Nueva vista**: `/app/[academyId]/athletes`

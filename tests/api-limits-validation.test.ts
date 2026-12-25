@@ -304,29 +304,6 @@ describe("API limits and feature contracts", () => {
     }
   });
 
-  it("checks capacity before athlete invitation delivery and profile completion", () => {
-    const invitationService = readFileSync(
-      join(process.cwd(), "src/lib/athletes/magic-link-invite-service.ts"),
-      "utf8"
-    );
-    expect(invitationService.indexOf("assertWithinPlanLimits(")).toBeLessThan(
-      invitationService.indexOf("for (const { original, email } of normalizedFull)")
-    );
-
-    const profileCompletion = readFileSync(
-      join(process.cwd(), "src/app/api/athletes/invite/complete-profile/route.ts"),
-      "utf8"
-    );
-    const lock = profileCompletion.indexOf("lockAcademyOperationalWrites(tx");
-    const writable = profileCompletion.indexOf("assertAcademyOperationalWritable(", lock);
-    const capacity = profileCompletion.indexOf('"athletes", tx', writable);
-    const write = profileCompletion.indexOf(".insert(athletes)", capacity);
-    expect(lock).toBeGreaterThanOrEqual(0);
-    expect(writable).toBeGreaterThan(lock);
-    expect(capacity).toBeGreaterThan(writable);
-    expect(write).toBeGreaterThan(capacity);
-  });
-
   it("guards the extra-class server action inside the class capacity transaction", () => {
     const action = readFileSync(
       join(process.cwd(), "src/app/actions/classes/create-extra-class.ts"),
