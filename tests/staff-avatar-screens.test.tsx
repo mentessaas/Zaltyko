@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+
 import { configure, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +23,7 @@ import { CoachCard } from "@/components/club/coach/CoachCard";
 import { MyAvatar } from "@/components/club/gymnast/MyAvatar";
 import { Team } from "@/components/club/home/Team";
 import { FIRST_COACH_LOOK } from "@/lib/gymnast-avatar/look";
+import { PERSONAL_AVATAR_TABLES } from "@/modules/data-rights/application/catalog";
 import { readStaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 import type { TeamPerson } from "@/modules/owner-dashboard/application/club-home";
 
@@ -135,5 +138,22 @@ describe("the faces of a team", () => {
     const [nobody, , ana] = screen.getAllByRole("listitem");
     expect(nobody!.querySelector("[aria-hidden] svg")).not.toBeNull();
     expect(ana!.querySelector("[aria-hidden] svg")).toBeNull();
+  });
+});
+
+describe("what the privacy policy says about it", () => {
+  const line = readFileSync("src/app/politica-privacidad/page.tsx", "utf8").split("\n").find((text) => text.includes("Avatar opcional")) ?? "";
+
+  it("names everything that is kept, and a new column needs a new word", () => {
+    const words = { hair: "peinado", hair_color: "color de pelo", skin: "tono de piel", glasses: "gafas", face: "cara", color: "color y el dibujo del chándal", cut: "dibujo del chándal" };
+    const kept = PERSONAL_AVATAR_TABLES[0].columns.filter((column) => !["user_id", "created_at", "updated_at"].includes(column));
+    expect(Object.keys(words).sort()).toEqual([...kept].sort());
+    for (const word of Object.values(words)) expect(line).toContain(word);
+  });
+
+  it("says who sees it, that it is voluntary and how it is removed, and the page leads there", () => {
+    for (const words of [/no es una foto/i, /quien gestiona el equipo/, /familias/, /voluntario/, /consentimiento hasta que lo borres/]) expect(line).toMatch(words);
+    render(<MyAvatar saved={null} stored={false} back="/owner" />);
+    expect(screen.getByRole("link", { name: /política de privacidad/i })).toHaveAttribute("href", "/politica-privacidad");
   });
 });
