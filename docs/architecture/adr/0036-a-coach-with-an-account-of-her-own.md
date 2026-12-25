@@ -66,6 +66,11 @@ In the plan of a session, a coach may start from one of her plans. It is a **cop
 and she keeps hers. It is written by the existing service with the permission of today (member of that site).
 There is no way back from a club to her account, because the plan of a club may name gymnasts.
 
+As built (2026-12-25): the page of the plan of a class reads her plans with the user of the session and opens the one
+she picks as a copy that is not saved yet. Saving it is the ordinary write of a plan, so the server did not change and
+nothing in the club says where the plan came from. Her title and her note stay behind: she wrote them for herself. If her
+account is off, stopped or does not answer, the plan of the class opens without this choice.
+
 ### 7. Profile and curriculum (slice B)
 
 - `coach_profile_entries`: jobs, qualifications, courses and events. Title, place, and a year or a month to begin
@@ -112,7 +117,7 @@ routes answer 404, the sign-up shows no coach and everybody enters as today.
 
 Threat model of 2026-12-24 (agent `threat-modeler`, read-only). What slice A already includes is above. Still open:
 
-- **An email registered by somebody else.** Whoever registers with the email of another person keeps his password if
+- **An email registered by somebody else.** *Answered by ADR-0037.* Whoever registers with the email of another person keeps his password if
   she opens the confirmation link, and would enter her club if she is invited later. It exists today for every
   sign-up; an open sign-up for coaches makes it likelier. Accepting an invitation with a password account older
   than the invitation has to ask for a new proof. It is a change of its own, before this switch.

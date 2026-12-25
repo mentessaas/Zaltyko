@@ -221,7 +221,7 @@ describe("what a coach writes down after the list", () => {
     const today = (from: number) => render(<ClubToday organizationId="org" classes={[lesson(from)]} tools={{ notes: true, levels: true, plan: true }} readAt={at(0)} timezone="Europe/Madrid" pending={null} links={{ schedule: "/h", requests: "/s", fees: "/c" }} />);
     today(-20);
     expect(screen.getByRole("button", { name: "Apuntar algo de Alma Vidal" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Plan de la clase" }).getAttribute("href")).toContain("vista=detalle");
+    expect(screen.getByRole("link", { name: "Plan de la clase" }).getAttribute("href")).toContain("/owner/attendance/plan?");
     cleanup();
     today(120);
     expect(screen.queryByRole("button", { name: /^Apuntar/ })).toBeNull();

@@ -36,13 +36,14 @@ async function expectPgCode(promise: Promise<unknown>, code: string) {
 
 /**
  * Synthetic Auth user plus its Auth identity. `provider: "email"` is the
- * email/password identity; OAuth identities state `email_verified`.
+ * email/password identity; OAuth identities state `email_verified`. It counts
+ * as opened after any link of the test: older accounts have their own cases.
  */
 async function identity(email?: string, confirmed = true, auth: { provider?: string; emailVerified?: boolean; identityEmail?: string } = {}) {
   const userId = randomUUID();
   const normalizedEmail = email ?? `team-${userId}@example.invalid`;
-  await db.execute(sql`insert into auth.users(id,email,email_confirmed_at)
-    values (${userId}::uuid,${normalizedEmail},${confirmed ? new Date().toISOString() : null}::timestamptz)`);
+  await db.execute(sql`insert into auth.users(id,email,email_confirmed_at,created_at)
+    values (${userId}::uuid,${normalizedEmail},${confirmed ? new Date().toISOString() : null}::timestamptz,now()+interval '1 hour')`);
   const provider = auth.provider ?? "email";
   if (provider !== "none") {
     const data = { sub: userId, email: auth.identityEmail ?? normalizedEmail, ...(auth.emailVerified === undefined ? {} : { email_verified: auth.emailVerified }) };
@@ -296,7 +297,7 @@ describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1")("canonical team acce
     const created = await invite(f, who); const waiting = await invite(f, unconfirmed);
     const before = await snapshot(f.organizationId);
     const inspection = await inspectCanonicalTeamInvitation({ userId: who.userId, token: created.token! });
-    expect(inspection).toEqual({ organization: { id: f.organizationId, name: "Club sintético de equipo" }, role: "coach", locations: created.invitation.requestedLocations, joinable: true });
+    expect(inspection).toEqual({ organization: { id: f.organizationId, name: "Club sintético de equipo" }, role: "coach", locations: created.invitation.requestedLocations, joinable: true, mailboxProofRequired: false });
     expect(JSON.stringify(inspection)).not.toContain(who.email); expect(JSON.stringify(inspection)).not.toContain(who.userId);
     for (const attempt of [{ userId: other.userId, token: created.token! }, { userId: unconfirmed.userId, token: waiting.token! }, { userId: who.userId, token: "a".repeat(43) }]) {
       await expect(inspectCanonicalTeamInvitation(attempt)).rejects.toMatchObject({ status: 404, message: expect.stringMatching(GENERIC_INVALID) });
@@ -609,9 +610,97 @@ describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1")("canonical team acce
     expect((await attempt(await identity(undefined, true, { provider: "google", emailVerified: true }))).membership.status).toBe("active");
   });
 
+  describe("an account opened by somebody else with the invited email", () => {
+    const openedAt = (userId: string, createdAt: string) => db.execute(sql`update auth.users set created_at=${createdAt}::timestamptz where id=${userId}::uuid`);
+    /** Somebody signed up with her email and a password of his own, and her mailbox confirmed it. */
+    const setPassword = (userId: string, createdAt: string) => db.execute(sql`update auth.users
+      set encrypted_password='$2a$10$synthetic-hash-of-somebody-else',created_at=${createdAt}::timestamptz where id=${userId}::uuid`);
+    const prove = (userId: string, email: string, at: Date) => db.execute(sql`update auth.users
+      set raw_app_meta_data=coalesce(raw_app_meta_data,'{}'::jsonb)||${JSON.stringify({ mailbox_proof: { email, at: at.toISOString() } })}::jsonb
+      where id=${userId}::uuid`);
+    const PROOF_NEEDED = { status: 403, code: "MAILBOX_PROOF_REQUIRED" };
+    const aMonthAgo = () => new Date(Date.now() - 30 * 86_400_000).toISOString();
+
+    it("does not enter the club until she proves the mailbox again", async () => {
+      const f = await fixture(); const who = await identity(); await setPassword(who.userId, aMonthAgo());
+      const created = await invite(f, who); const token = created.token!;
+      const accept = () => acceptCanonicalTeamInvitation({ userId: who.userId, token, idempotencyKey: key() });
+      const before = await snapshot(f.organizationId);
+
+      expect(await inspectCanonicalTeamInvitation({ userId: who.userId, token })).toMatchObject({ mailboxProofRequired: true });
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      // A proof from before this link, or of another mailbox, is worth nothing.
+      await prove(who.userId, who.email, new Date(Date.now() - 3_600_000));
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      await prove(who.userId, "otra@example.invalid", new Date());
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      expect(await snapshot(f.organizationId)).toEqual(before);
+
+      await prove(who.userId, who.email, new Date());
+      expect(await inspectCanonicalTeamInvitation({ userId: who.userId, token })).toMatchObject({ mailboxProofRequired: false });
+      expect((await accept()).membership.status).toBe("active");
+    });
+
+    it("asks too when she signs in with Google and the old password is still there", async () => {
+      const f = await fixture(); const who = await identity(undefined, true, { provider: "google", emailVerified: true });
+      await setPassword(who.userId, aMonthAgo());
+      const created = await invite(f, who);
+      await expect(acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() })).rejects.toMatchObject(PROOF_NEEDED);
+    });
+
+    it("asks too when he left the account without a password and keeps his session open", async () => {
+      // Opened with a link sent to his own mailbox, and its email changed to hers afterwards.
+      const f = await fixture(); const who = await identity(); await openedAt(who.userId, aMonthAgo());
+      const created = await invite(f, who);
+      const accept = () => acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() });
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      // She enters with her Google, which Supabase links to that same account.
+      await db.execute(sql`insert into auth.identities(provider_id,user_id,identity_data,provider)
+        values (${`google-${randomUUID()}`},${who.userId}::uuid,${JSON.stringify({ email: who.email, email_verified: true })}::jsonb,'google')`);
+      await expect(accept()).rejects.toMatchObject(PROOF_NEEDED);
+      await prove(who.userId, who.email, new Date());
+      expect((await accept()).membership.status).toBe("active");
+    });
+
+    it("does not ask an old account that only opens with the Google of that email", async () => {
+      const f = await fixture(); const who = await identity(undefined, true, { provider: "google", emailVerified: true });
+      await openedAt(who.userId, aMonthAgo());
+      const created = await invite(f, who);
+      expect(await inspectCanonicalTeamInvitation({ userId: who.userId, token: created.token! })).toMatchObject({ mailboxProofRequired: false });
+      expect((await acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() })).membership.status).toBe("active");
+    });
+
+    it("does not ask an account opened after the link, and a new link counts from the new link", async () => {
+      const f = await fixture(); const who = await identity();
+      const created = await invite(f, who);
+      await setPassword(who.userId, new Date().toISOString());
+      expect(await inspectCanonicalTeamInvitation({ userId: who.userId, token: created.token! })).toMatchObject({ mailboxProofRequired: false });
+      const again = await reissueCanonicalTeamInvitation({ ...f, invitationId: created.invitation.id, revision: 1, idempotencyKey: key() });
+      expect(await inspectCanonicalTeamInvitation({ userId: who.userId, token: again.token! })).toMatchObject({ mailboxProofRequired: true });
+      const other = await identity(); const second = await invite(f, other);
+      await setPassword(other.userId, new Date().toISOString());
+      expect((await acceptCanonicalTeamInvitation({ userId: other.userId, token: second.token!, idempotencyKey: key() })).membership.status).toBe("active");
+    });
+
+    it("refuses an account that somebody can enter with another person's Google or phone", async () => {
+      const f = await fixture();
+      for (const [provider, data] of [
+        ["google", { email: "somebody-else@example.invalid", email_verified: true }],
+        ["phone", { phone: "34600000000" }],
+      ] as const) {
+        const who = await identity(); const created = await invite(f, who);
+        await db.execute(sql`insert into auth.identities(provider_id,user_id,identity_data,provider)
+          values (${`${provider}-${randomUUID()}`},${who.userId}::uuid,${JSON.stringify(data)}::jsonb,${provider})`);
+        await prove(who.userId, who.email, new Date());
+        await expect(acceptCanonicalTeamInvitation({ userId: who.userId, token: created.token!, idempotencyKey: key() }))
+          .rejects.toMatchObject({ status: 404, message: expect.stringMatching(GENERIC_INVALID) });
+      }
+    });
+  });
+
   it("matches the invited email regardless of case and surrounding spaces", async () => {
     const f = await fixture(); const userId = randomUUID(); const base = `Mixed.${userId}@Example.Invalid`;
-    await db.execute(sql`insert into auth.users(id,email,email_confirmed_at) values (${userId}::uuid,${` ${base} `},now())`);
+    await db.execute(sql`insert into auth.users(id,email,email_confirmed_at,created_at) values (${userId}::uuid,${` ${base} `},now(),now()+interval '1 hour')`);
     await db.execute(sql`insert into auth.identities(provider_id,user_id,identity_data,provider)
       values (${`email-${userId}`},${userId}::uuid,${JSON.stringify({ sub: userId, email: base })}::jsonb,'email')`);
     const created = await createCanonicalTeamInvitation({ ...f, email: `  ${base.toUpperCase()} `, role: "coach", locationIds: [f.locationA],

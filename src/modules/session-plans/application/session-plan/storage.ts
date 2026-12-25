@@ -190,7 +190,7 @@ export async function isSessionPlanStorageAvailable(client: DatabaseClient): Pro
 export function sessionPlanStorageUnavailable(): OperationalError {
   return new OperationalError(
     "FEATURE_NOT_AVAILABLE",
-    "El guion de las sesiones todavía no está activado en esta academia.",
+    "El plan de las clases todavía no está activado en este club.",
     503,
     { reason: SESSION_PLANS_UNAVAILABLE_REASON }
   );

@@ -13,7 +13,16 @@ import { useProposal } from "./useProposal";
 const UNKNOWN = "Eso todavía no lo sé contestar. Prueba con una de las de arriba.";
 
 /** The usual ones are a touch and never leave Zaltyko. Written in her words, the model only says which one it is. */
-export function AskQuestion({ place, questions }: { place: Place; questions: Array<{ id: QuestionId; label: string }> }) {
+export function AskQuestion({
+  place,
+  questions,
+  typed,
+}: {
+  place: Place;
+  questions: Array<{ id: QuestionId; label: string }>;
+  /** Whether she can also ask in her own words. */
+  typed: boolean;
+}) {
   const [text, setText] = useState("");
   const { proposal, busy, error, ask } = useProposal<Answer | { id: "none" }>("question", place);
   const answer = proposal && proposal.id !== "none" ? proposal : null;
@@ -32,7 +41,7 @@ export function AskQuestion({ place, questions }: { place: Place; questions: Arr
           </li>
         ))}
       </ul>
-      <form
+      {typed ? <form
         className="mt-5 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
@@ -46,7 +55,7 @@ export function AskQuestion({ place, questions }: { place: Place; questions: Arr
         <ClubButton type="submit" disabled={busy || text.trim().length < 3}>
           Preguntar
         </ClubButton>
-      </form>
+      </form> : null}
       <div aria-live="polite" aria-busy={busy} className="mt-8 min-h-8">
         {busy ? "Mirando…" : null}
         {!busy && (error || proposal?.id === "none") ? <p className="font-semibold">{error || UNKNOWN}</p> : null}

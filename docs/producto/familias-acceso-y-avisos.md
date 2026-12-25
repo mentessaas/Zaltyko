@@ -50,6 +50,14 @@ cuenta al tutor (`guardians.auth_user_id`) y, si la academia lo confirmó, se
 marca `can_view_athletes` en sus vínculos activos. Desde ese momento ve en
 `/familia` solo a sus gimnastas (las reglas del portal de P2 #16 no cambian).
 
+**Desde el 24-12-2026, una cuenta que ya existía antes de este enlace, si no es
+solo de Google, elige primero una contraseña nueva**, desde un correo que manda Supabase
+a esa misma dirección. Así, quien se hubiera registrado antes con el correo de
+la madre no puede ver a su hija. Se cierran las demás sesiones y la invitación
+espera en la otra pestaña. «Reenviar» cuenta como un enlace nuevo. No se le pide
+a quien crea la cuenta después de recibirlo ni a quien entra solo con Google. Es
+la misma comprobación que en el equipo (`invitaciones-equipo.md`, ADR-0037).
+
 ### Avisos (`/owner/familias`, «Avisos a familias»)
 
 - **Cancelar o cambiar el horario** de una sesión de los próximos 14 días: se

@@ -168,8 +168,13 @@ describe("the plan editor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Poner 5 minutos más" }));
     expect(screen.getByText("4 partes, 95 minutos")).toBeTruthy();
     for (let tap = 0; tap < 5; tap += 1) fireEvent.click(screen.getByRole("button", { name: "Quitar 5 minutos" }));
-    expect((screen.getByLabelText("Minutos") as HTMLInputElement).value).toBe("");
+    const minutes = screen.getByLabelText("Minutos") as HTMLInputElement;
+    expect(minutes.value).toBe("");
     expect(screen.getByText("4 partes, 75 minutos")).toBeTruthy();
+    for (const [typed, kept] of [["12,5", "12"], ["12.5", "12"], ["999", "240"], ["veinte", ""], ["20", "20"]] as const) {
+      fireEvent.change(minutes, { target: { value: typed } });
+      expect(minutes.value, typed).toBe(kept);
+    }
   });
 
   it("saves in order, with the same key if it has to repeat", async () => {

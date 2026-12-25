@@ -9,7 +9,7 @@ import { db } from "@/db";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { createClient } from "@/lib/supabase/server";
 import { getAssistantStatus, isAssistantAvailable } from "@/modules/assistant/application/storage";
-import { assistantProvider, assistantTerms, ASSISTANT_TOOLS, isAssistantPhotoOn, mayUseTool } from "@/modules/assistant/domain/assistant";
+import { assistantProvider, assistantTerms, ASSISTANT_TOOLS, isAssistantNamesOn, isToolOpen, mayUseTool } from "@/modules/assistant/domain/assistant";
 import { QUESTIONS, questionsFor } from "@/modules/assistant/domain/questions";
 import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
 import { isAthleteProgressAvailableForPage } from "@/modules/athlete-progress/application/athlete-progress-service";
@@ -73,12 +73,12 @@ export default async function AssistantPage({
         siteId={scope.selectedLocationId}
         wholeClub={scope.canViewOrganizationAggregate}
         tools={ASSISTANT_TOOLS.filter(
-          (tool) => mayUseTool(tool, member) && (tool !== "photo" || isAssistantPhotoOn()) && (tool !== "progress_note" || notes)
+          (tool) => mayUseTool(tool, member) && isToolOpen(tool) && (tool !== "progress_note" || notes)
         )}
         questions={questionsFor(member.role).map((id) => ({ id, label: QUESTIONS[id].label }))}
         status={status}
         noticesPath={answers ? "/owner/avisos" : "/owner/familias"}
-        terms={{ version: assistantTerms(), provider: provider.id }}
+        terms={{ version: assistantTerms(), provider: provider.id, names: isAssistantNamesOn() }}
         may={{ accept: member.role === "owner", withdraw: member.role === "owner" || (member.role === "admin" && member.locationScopeMode === "all") }}
       />
     </ClubShell>

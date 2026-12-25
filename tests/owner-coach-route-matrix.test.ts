@@ -889,6 +889,8 @@ describe("inventario de /api/v1", () => {
       "src/app/api/v1/owner/operational-policy/route.ts",
       "src/app/owner/page.tsx",
       "src/app/owner/attendance/page.tsx",
+      // El plan de una clase; lo que se escribe pasa por session-plan-http.ts.
+      "src/app/owner/attendance/plan/page.tsx",
       // Rediseño: la lista nueva, con los mismos límites que sus lecturas. El
       // formulario anterior de esa página sigue pidiendo la de gestión
       // (tests/club-gymnasts-page.test.tsx).

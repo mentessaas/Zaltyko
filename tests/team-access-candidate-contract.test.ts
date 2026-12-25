@@ -58,10 +58,18 @@ describe("guardas del servicio de acceso de equipo", () => {
     expect(source).not.toMatch(/insert into zaltyko\.organization_member_invitations[\s\S]{0,200}\$\{token\}/);
   });
 
-  it("no se fía solo de email_confirmed_at: exige una identidad verificada para ese correo", () => {
-    expect(source).toContain("email_confirmed_at is not null");
-    expect(source).toContain("from auth.identities i");
-    expect(source).toContain("i.provider='email'");
-    expect(source).toContain("identity_data->>'email_verified'");
+  it("no se fía solo de email_confirmed_at: exige una identidad verificada, igual para el equipo y las familias", () => {
+    const account = readFileSync("src/modules/staff/application/invited-account.ts", "utf8");
+    expect(account).toContain("email_confirmed_at is not null");
+    expect(account).toContain("from auth.identities i");
+    expect(account).toContain("i.provider='email'");
+    expect(account).toContain("identity_data->>'email_verified'");
+    // Dos copias de esta comprobación fueron dos agujeros iguales: que no vuelva a haberlas.
+    const families = readFileSync("src/modules/family-access/application/guardian-invitations.ts", "utf8");
+    for (const service of [source, families]) {
+      expect(service).toContain("readInvitedAccount(tx, userId)");
+      expect(service).toContain("if (needsMailboxProof(account, row.updated_at)) throw mailboxProofRequired();");
+      expect(service).not.toContain("email_confirmed_at");
+    }
   });
 });
