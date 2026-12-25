@@ -104,7 +104,7 @@ export function ClassPanel({
   const at = { organizationId, locationId: item.locationId, sessionId: item.id };
   const more = [
     ...(tools.plan
-      ? [{ label: "Plan de la clase", href: `/owner/attendance?${new URLSearchParams({ ...at, vista: "detalle" })}` }]
+      ? [{ label: "Plan de la clase", href: `/owner/attendance/plan?${new URLSearchParams(at)}` }]
       : []),
     ...(tools.levels
       ? [{ label: "Niveles de todo el grupo", href: `/owner/skills/evaluate?${new URLSearchParams(at)}` }]

@@ -10,19 +10,20 @@ import { appendAuditEntry, assertIdempotencyPayload, lockCommand } from "@/modul
 import {
   canChangeMemberAccess, canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
   teamInvitationDelivery, teamInvitationIdSchema, teamInvitationTarget, teamInviterAuthorityFor,
-  teamOrganizationSchema, teamTokenSchema, TEAM_VERIFIED_EMAIL_OAUTH_PROVIDERS,
+  teamOrganizationSchema, teamTokenSchema,
   type TeamAccess, type TeamInvitation, type TeamInvitationAcceptance,
   type TeamInvitationInspection, type TeamInvitationResult, type TeamInvitationRevokeResult,
   type TeamInvitationTarget, type TeamInviterAuthority, type TeamLocation, type TeamMemberRole, type TeamMemberStatus,
 } from "@/modules/staff/domain/team-access-contract";
 import { assertOrganizationOperationalWritable, getOrganizationUsage } from "@/modules/saas-billing/application/organization-usage";
 import { assertCanonicalTeamAccessSchema } from "@/modules/staff/application/canonical-team-access-schema";
+import { mailboxProofRequired, needsMailboxProof, readInvitedAccount, type InvitedAccount } from "@/modules/staff/application/invited-account";
 
 type Tx = TransactionClient;
 type InvitationRow = {
   id: string; organization_id: string; normalized_email: string;
   role: "manager" | "coach"; status: "pending" | "accepted" | "revoked";
-  invited_by_member_id: string; expires_at: Date | string; revision: number;
+  invited_by_member_id: string; expires_at: Date | string; updated_at: Date | string; revision: number;
   expired: boolean; accepted_by_user_id: string | null; accepted_member_id: string | null;
   staff_profile_id: string | null; invitee_given_name: string | null; invitee_family_name: string | null;
 };
@@ -232,28 +233,10 @@ async function invitationLocationIds(tx: Tx, row: InvitationRow): Promise<string
   return result.rows.map(item => item.id);
 }
 
-async function confirmedEmail(tx: Tx, userId: string): Promise<string> {
-  // Auth-owned identity, never a body/session metadata email. The row lock keeps
-  // an email/confirmation change from racing acceptance in this transaction.
-  const result = await query<{ email: string }>(tx, sql`select lower(btrim(email)) as email from auth.users
-    where id=${userId}::uuid and email_confirmed_at is not null and email is not null
-      and btrim(email)<>'' for share`);
-  const email = result.rows[0]?.email;
-  if (!email) throw invalidInvitation();
-  // email_confirmed_at alone is not proof: OAuth sign-ins and auto-confirm can
-  // set it without the inbox being verified. Require an identity for exactly
-  // this email that is either the email/password provider (verified through
-  // Supabase's mandatory confirmation, see the activation checklist) or an
-  // allow-listed OAuth provider that states email_verified=true.
-  const providers = sql.join(TEAM_VERIFIED_EMAIL_OAUTH_PROVIDERS.map(provider => sql`${provider}`), sql`,`);
-  const verified = await query<{ ok: boolean }>(tx, sql`select exists (
-      select 1 from auth.identities i
-      where i.user_id=${userId}::uuid and lower(btrim(i.identity_data->>'email'))=${email}
-        and (i.provider='email'
-          or (i.provider in (${providers}) and lower(coalesce(i.identity_data->>'email_verified','false'))='true'))
-    ) as ok`);
-  if (verified.rows[0]?.ok !== true) throw invalidInvitation();
-  return email;
+async function invitedAccount(tx: Tx, userId: string): Promise<InvitedAccount> {
+  const account = await readInvitedAccount(tx, userId);
+  if (!account) throw invalidInvitation();
+  return account;
 }
 
 async function locationsFor(tx: Tx, row: InvitationRow, requireActive = false): Promise<TeamLocation[]> {
@@ -276,7 +259,7 @@ async function explicitLocations(tx: Tx, organizationId: string, ids: string[]):
 
 async function readInvitation(tx: Tx, organizationId: string, id: string, lock = false): Promise<InvitationRow> {
   const result = await query<InvitationRow>(tx, sql`select id::text,organization_id::text,normalized_email,role::text,status,
-    invited_by_member_id::text,expires_at,revision,(expires_at<=clock_timestamp()) as expired,
+    invited_by_member_id::text,expires_at,updated_at,revision,(expires_at<=clock_timestamp()) as expired,
     accepted_by_user_id::text,accepted_member_id::text,staff_profile_id::text,invitee_given_name,invitee_family_name
     from zaltyko.organization_member_invitations
     where organization_id=${organizationId}::uuid and id=${id}::uuid ${lock ? sql`for update` : sql``}`);
@@ -522,17 +505,18 @@ function assertPendingIdentity(row: InvitationRow, email: string): void {
 export async function inspectCanonicalTeamInvitation(input: { userId: string; token: string }): Promise<TeamInvitationInspection> {
   teamTokenSchema.parse(input.token);
   return teamTransaction(async tx => {
-    const email = await confirmedEmail(tx, input.userId);
+    const account = await invitedAccount(tx, input.userId);
     const target = await tokenTarget(tx, input.token);
     const row = await readInvitation(tx, target.organization_id, target.id);
     await assertTokenStillMatches(tx, row, input.token);
-    assertPendingIdentity(row, email);
+    assertPendingIdentity(row, account.email);
     const org = await assertOperationalOrganization(tx, row.organization_id);
     const locations = await locationsFor(tx, row, true);
     await assertInviter(tx, row, locations.map(location => location.id));
     // Read-only plan check, so the page can warn before the person accepts.
     const usage = await getOrganizationUsage(tx, row.organization_id);
-    return { organization: { id: org.id, name: org.name }, role: row.role, locations, joinable: !usage.readOnly };
+    return { organization: { id: org.id, name: org.name }, role: row.role, locations, joinable: !usage.readOnly,
+      mailboxProofRequired: needsMailboxProof(account, row.updated_at) };
   });
 }
 
@@ -574,8 +558,8 @@ export async function acceptCanonicalTeamInvitation(input: { userId: string; tok
     await lockCommand(tx, target.organization_id, `${input.userId}:team:${key}`);
     const row = await readInvitation(tx, target.organization_id, target.id, true);
     await assertTokenStillMatches(tx, row, input.token);
-    const email = await confirmedEmail(tx, input.userId);
-    if (row.normalized_email !== email) throw invalidInvitation();
+    const account = await invitedAccount(tx, input.userId);
+    if (row.normalized_email !== account.email) throw invalidInvitation();
     const hash = fingerprint({ operation: "accept", organizationId: row.organization_id, invitationId: row.id });
     const prior = await priorReceipt(tx, { organizationId: row.organization_id, userId: input.userId, key, operation: "accept", hash });
     if (prior) {
@@ -600,7 +584,7 @@ export async function acceptCanonicalTeamInvitation(input: { userId: string; tok
       if (!staffProfileId) throw conflict("La ficha del equipo vinculada ha cambiado. Consulta a la dirección de la academia.");
       return { membership: { id: prior.member_id, role: row.role, status: "active", locationScopeMode: "selected", locations: current.rows, staffProfileId }, replayed: true };
     }
-    assertPendingIdentity(row, email);
+    assertPendingIdentity(row, account.email);
     await assertOperationalOrganization(tx, row.organization_id);
     await assertPlanWritable(tx, row.organization_id, true);
     await assertFreeTeamSeatAvailable(tx, row.organization_id, row.id);
@@ -610,6 +594,7 @@ export async function acceptCanonicalTeamInvitation(input: { userId: string; tok
       where organization_id=${row.organization_id}::uuid and user_id=${input.userId}::uuid`);
     if (existing.rows[0]?.status === "suspended") throw conflict("Ya estuviste en el equipo de esta academia. Pide a la dirección que te devuelva el acceso: no hace falta otra invitación.");
     if (existing.rows.length) throw conflict("Esta identidad ya tiene una membresía en la organización.");
+    if (needsMailboxProof(account, row.updated_at)) throw mailboxProofRequired();
     const inserted = await query<{ id: string }>(tx, sql`insert into zaltyko.organization_members
       (organization_id,user_id,role,status,location_scope_mode) values
       (${row.organization_id}::uuid,${input.userId}::uuid,${row.role},'active','selected') returning id::text`);

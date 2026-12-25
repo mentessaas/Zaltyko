@@ -28,7 +28,7 @@ post or the whole batch.
 
 > La letra pequeña del calendario RFEG 2027: la licencia tiene que estar hecha 15 días antes de la inscripción, no de la competición.
 >
-> Nacional Base Individual de rítmica: inscripción el 16 de marzo, licencia como tarde el 1.
+> Nacional Base Individual de rítmica: inscripción el 16 de marzo, licencia como tarde el 1. Ese mismo día acaba también la inscripción provisional.
 >
 > Tienes todas las fechas de artística y rítmica en la guía. El calendario es provisional: confirma siempre con tu federación autonómica.
 >
@@ -66,10 +66,12 @@ post or the whole batch.
 
 > En 2021, la Agencia de Protección de Datos multó a un club de gimnasia. El permiso para publicar fotos iba dentro de la inscripción, sin poder decir que no, y tampoco explicaba bien qué hacían con los datos.
 >
-> Tres cosas que debe tener el tuyo:
+> Para hacerlo bien:
 > 1. Una hoja aparte de la matrícula.
 > 2. Un sí y un no por cada uso: web, redes, carteles.
 > 3. La misma plaza para quien dice que no.
+>
+> Si tiene menos de 14 años, mejor con la firma de la madre y del padre.
 >
 > Modelo en Word, gratis. Que lo mire tu asesoría antes de repartirlo.
 

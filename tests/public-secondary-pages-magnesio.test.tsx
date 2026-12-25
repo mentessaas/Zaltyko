@@ -200,11 +200,11 @@ describe("contenido visible y datos estructurados siguen diciendo lo mismo", () 
   });
 
   it.each([
-    ["src/app/terminos/page.tsx", TermsOfServicePage, "Condiciones de uso de Zaltyko"],
-    ["src/app/politica-privacidad/page.tsx", PrivacyPolicy, "Protegemos los datos que confías a Zaltyko"],
-  ] as const)("%s conserva el texto legal completo y la fecha", (file, Page, title) => {
+    ["src/app/terminos/page.tsx", TermsOfServicePage, "Condiciones de uso de Zaltyko", "26 de octubre de 2026"],
+    ["src/app/politica-privacidad/page.tsx", PrivacyPolicy, "Protegemos los datos que confías a Zaltyko", "25 de diciembre de 2026"],
+  ] as const)("%s conserva el texto legal completo y la fecha", (file, Page, title, updated) => {
     const source = read(file);
-    expect(source).toContain('const updatedAt = "26 de octubre de 2026";');
+    expect(source).toContain(`const updatedAt = "${updated}";`);
     const block = source.slice(source.indexOf("const sections = ["), source.indexOf("export const metadata"));
     const literals = [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => JSON.parse(`"${match[1]}"`) as string);
     expect(literals.length).toBeGreaterThan(20);
@@ -212,7 +212,7 @@ describe("contenido visible y datos estructurados siguen diciendo lo mismo", () 
     const html = renderToStaticMarkup(<Page />);
     const text = visibleText(html);
     for (const literal of literals) expect(text).toContain(normalize(literal));
-    expect(text).toContain("Última actualización: 26 de octubre de 2026");
+    expect(text).toContain(`Última actualización: ${updated}`);
     expect(text).toContain(title);
     expect(text).toContain("Volver al inicio");
     expect(html).not.toContain("floor-label");

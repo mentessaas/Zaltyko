@@ -29,7 +29,16 @@ Objetivo: que quien da la clase sepa qué toca hoy (foco y bloques), que lo pued
   - Marcar es idempotente: repetir el mismo estado no cambia la hora ni quién lo marcó.
   - Marcar no cambia la revisión del guion, así que no obliga a recargar a quien lo está editando.
   - La observación rápida de cada gimnasta es la de la primera parte: «Observación» en su fila de Pasar lista. El panel lo recuerda.
-- **Dónde se ve.** En Pasar lista (`/owner/attendance`), bajo la cabecera de la sesión elegida, está el panel «Guion de la sesión» (`OwnerSessionPlanPanel`, componente aislado).
+- **Pantalla del rediseño (25-12-2026): «Plan de la clase»**, en `/owner/attendance/plan` (`ClassPlan`). Se abre desde la clase en Hoy y desde la ficha de una clase en Horario, así que se puede preparar la de la semana que viene.
+  - Sin plan: «Escribirlo de cero», «El de siempre en esta clase» (el modelo) o **«Uno de tus planes»**, si quien mira tiene cuenta propia de entrenadora (ADR-0036 §6).
+  - Uno de los suyos se abre como copia sin guardar. Al guardar, es un guion normal de la clase, escrito por el mismo servicio y con el permiso de siempre; nada en él dice de dónde salió. Ni el nombre de su plan ni sus notas («notas para ti») se copian; lo segundo se lo dice. Un enlace a un elemento que ya no está en la biblioteca tampoco.
+  - Con plan: se lee en grande, y desde que empieza la clase un toque marca cada parte como hecha; lo hecho se apaga y destaca lo que toca. Si no se ha podido guardar, la parte vuelve a como estaba en el servidor y se dice. «Cambiarlo» usa el mismo editor que los planes de la entrenadora (`PlanForm`).
+  - Las partes llevan el maillot del grupo, no el del aparato: en un club el color dice de quién es la clase.
+  - Con algo sin guardar, un enlace del menú pregunta antes de salir. Cambiar el plan de siempre, también, si ya había uno.
+  - Los aparatos son los de lo que entrena el club, más los que el plan ya tenga.
+  - Con el club en solo lectura o la clase cancelada se puede leer, pero no hay botones para cambiar nada.
+  - Los textos dicen «plan de la clase», «parte» y «plan de siempre» (glosario). Lo que sigue describe el servicio, que no cambia, y la pantalla anterior.
+- **Dónde se ve en la pantalla anterior.** En Pasar lista (`/owner/attendance`), bajo la cabecera de la sesión elegida, está el panel «Guion de la sesión» (`OwnerSessionPlanPanel`, componente aislado).
   - Para el entrenador, Pasar lista es también su «Hoy», y cada sesión de Hoy enlaza a Pasar lista con esa sesión elegida.
   - El panel solo aparece si el servidor comprueba que existen las tablas.
 
@@ -121,7 +130,7 @@ Cada escritura deja una entrada de auditoría sin texto libre: solo revisiones y
 2. **Criterio de acceso del guion.** Es el de Pasar lista: la sede, no `session_staff`. Con O1 (PR 276) ya se sabe quién entrena cada sesión (titulares y sustituciones), pero el guion no lo usa todavía. ¿Debe restringirse la edición a quien da la sesión, dejando la lectura a toda la sede?
 3. **Vínculos con objetivos.** Solo se crean con objetivos *en curso*. Los vínculos ya hechos se conservan aunque cambien el objetivo o la participación, y los de sedes que no ves no se pueden quitar.
 4. **Marcar bloques.** Se permite desde la hora de inicio, sin límite posterior. Una sesión cancelada no se marca.
-5. **Hoy.** No hay vista del guion dentro de la tarjeta de Hoy: Hoy enlaza a Pasar lista, donde está el guion, junto a «Quién entrena» de O1. Añadirlo en la tarjeta es un paso posterior.
+5. **Hoy.** No hay vista del guion dentro de la tarjeta de Hoy: Hoy enlaza a «Plan de la clase».
 6. **Familias.** No ven nada del guion.
 
 ## Pruebas
@@ -130,6 +139,7 @@ Cada escritura deja una entrada de auditoría sin texto libre: solo revisiones y
 - `tests/session-plans-contract.test.ts`: candidato, espejo Drizzle y detección iguales; RLS y REVOKE; unicidad diferida; fuera de drizzle-kit; rutas con su guard; sin `session_staff`; objetivos leídos por la fachada.
 - `tests/session-plans-routes.test.ts`: orden de las comprobaciones, superficies, 503 con su motivo y 409 para los conflictos de PostgreSQL.
 - `tests/owner-session-plan-ui.test.tsx`: Pasar lista con y sin disponibilidad, y el panel en todos sus estados.
+- `tests/class-plan.test.tsx` y `tests/class-plan-page.test.tsx`: la pantalla del rediseño, la copia de un plan propio y quién puede abrirla.
 - `tests/owner-coach-attendance-page.test.tsx`, `tests/owner-coach-route-matrix.test.ts` y `tests/internal-module-boundaries.test.ts`.
 - `tests/session-plans-pg.test.ts` (PostgreSQL desechable):
   - funcionalidad dormida y dependencia del candidato de objetivos;

@@ -73,8 +73,8 @@ export default async function OwnerAttendancePage({
   });
   if (!query.success) notFound();
 
-  // Redesign: Hoy is also where the list is taken. `vista=detalle` keeps the
-  // notes, levels and plan of a class until their new screens exist.
+  // Redesign: Hoy is also where the list is taken. Everything in the
+  // previous screen has a new place; `vista=detalle` still opens it for an old link.
   if (isNewUiEnabled() && raw.vista !== "detalle") {
     let newUiScope: Awaited<ReturnType<typeof resolveOwnerScope>>;
     try {

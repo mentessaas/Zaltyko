@@ -8,14 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const auth = vi.hoisted(() => ({
-  resetPasswordForEmail: vi.fn(),
-  updateUser: vi.fn(),
-}));
-
-vi.mock("@/lib/supabase/client", () => ({
-  createClient: () => ({ auth }),
-}));
+const fetchMock = vi.hoisted(() => vi.fn());
+vi.stubGlobal("fetch", fetchMock);
 
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
@@ -24,9 +18,11 @@ afterEach(() => {
   cleanup();
 });
 
+const answer = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body }) as Response;
+const sent = () => fetchMock.mock.calls.map(([url, init]) => ({ url, body: JSON.parse(String(init.body)) }));
+
 beforeEach(() => {
-  auth.resetPasswordForEmail.mockReset().mockResolvedValue({ error: null });
-  auth.updateUser.mockReset().mockResolvedValue({ error: null });
+  fetchMock.mockReset().mockResolvedValue(answer(200, { ok: true, data: {} }));
 });
 
 describe("recuperación de contraseña", () => {
@@ -41,15 +37,9 @@ describe("recuperación de contraseña", () => {
     );
 
     await waitFor(() =>
-      expect(auth.resetPasswordForEmail).toHaveBeenCalledOnce()
-    );
-    const [email, options] = auth.resetPasswordForEmail.mock.calls[0];
-    expect(email).toBe("owner@example.com");
-    const callback = new URL(options.redirectTo);
-    expect(callback.origin).toBe(window.location.origin);
-    expect(callback.pathname).toBe("/auth/callback");
-    expect(callback.searchParams.get("next")).toBe(
-      "/reset-password?next=%2Fapp%2Facademy-1%2Fdashboard"
+      expect(sent()).toEqual([
+        { url: "/api/auth/password-recovery", body: { email: "owner@example.com", next: "/app/academy-1/dashboard" } },
+      ])
     );
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Si existe una cuenta con ese correo"
@@ -74,7 +64,7 @@ describe("recuperación de contraseña", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Las contraseñas no coinciden"
     );
-    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("actualiza la contraseña y ofrece continuar tras una respuesta correcta", async () => {
@@ -91,11 +81,7 @@ describe("recuperación de contraseña", () => {
       screen.getByRole("button", { name: "Guardar contraseña nueva" })
     );
 
-    await waitFor(() =>
-      expect(auth.updateUser).toHaveBeenCalledWith({
-        password: candidate,
-      })
-    );
+    await waitFor(() => expect(sent()).toEqual([{ url: "/api/auth/new-password", body: { password: candidate } }]));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "La contraseña se actualizó correctamente"
     );
@@ -103,5 +89,37 @@ describe("recuperación de contraseña", () => {
       "href",
       "/auth/redirect"
     );
+  });
+
+  it("dice por qué no vale la contraseña y deja probar otra vez", async () => {
+    fetchMock.mockResolvedValue(answer(400, { ok: false, code: "SAME_PASSWORD", message: "Esa es la contraseña que ya tenía la cuenta. Elige una distinta." }));
+    render(<ResetPasswordForm nextPath="/auth/redirect" />);
+    for (const label of ["Contraseña nueva", "Repite la contraseña"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: "fixture-value-same" } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña nueva" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Elige una distinta");
+    expect(screen.getByRole("button", { name: "Guardar contraseña nueva" })).toBeEnabled();
+  });
+
+  it("si viene de una invitación, la devuelve a la pestaña donde sigue abierta", async () => {
+    for (const path of ["/staff/accept", "/familia/aceptar"]) {
+      render(<ResetPasswordForm nextPath={path} />);
+      for (const label of ["Contraseña nueva", "Repite la contraseña"]) {
+        fireEvent.change(screen.getByLabelText(label), { target: { value: "fixture-value-new" } });
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña nueva" }));
+      expect(await screen.findByText(/Vuelve a tu invitación: sigue abierta en la otra pestaña/u)).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Continuar" })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("avisa si ha pedido demasiados correos, sin decir si existe la cuenta", async () => {
+    fetchMock.mockResolvedValue(answer(429, { ok: false }));
+    render(<ForgotPasswordForm nextPath="/owner" />);
+    fireEvent.change(screen.getByLabelText("Correo electrónico"), { target: { value: "ana@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace de recuperación" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Espera unos minutos");
   });
 });

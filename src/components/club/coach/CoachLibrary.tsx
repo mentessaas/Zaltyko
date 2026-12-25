@@ -26,6 +26,18 @@ const DISCIPLINE: Partial<Record<CatalogDiscipline, string>> = {
   artistic_male: "Masculina",
 };
 
+/** The club whose library it is, and the site she looks at it from. */
+export interface LibraryClub {
+  organizationId: string;
+  locationId: string;
+}
+
+/** Both doors give the same catalogue; the one of a club asks for her place in it. */
+const libraryUrl = (club: LibraryClub | undefined, path = "", query: Record<string, string> = {}) => {
+  const params = new URLSearchParams({ ...(club ?? {}), ...query }).toString();
+  return `/api/v1/${club ? "owner/element-library" : "coach/library"}${path}${params ? `?${params}` : ""}`;
+};
+
 export interface CoachLibraryProps {
   /** The ones with elements to show. */
   disciplines: readonly CatalogDiscipline[];
@@ -35,12 +47,14 @@ export interface CoachLibraryProps {
   fixed?: boolean;
   /** The title of the page, or of a dialog. */
   as?: "h1" | "h2";
+  /** Without it, the one of her own account. It has to be the same object while it is open. */
+  club?: LibraryClub;
   /** What to do with an element she has opened. */
   action?: (element: PersonElementSummary) => ReactNode;
 }
 
-/** The library of elements, without a club: find one, read it and see how it moves. */
-export function CoachLibrary({ disciplines, animations, start, fixed = false, as: Title = "h2", action }: CoachLibraryProps) {
+/** The library of elements: find one, read it and see how it moves. */
+export function CoachLibrary({ disciplines, animations, start, fixed = false, as: Title = "h2", club, action }: CoachLibraryProps) {
   const id = useId();
   const [discipline, setDiscipline] = useState(start?.discipline ?? disciplines[0]!);
   const [apparatus, setApparatus] = useState<CatalogApparatus>(
@@ -61,8 +75,8 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
 
   useEffect(() => {
     const stop = new AbortController();
-    const query = new URLSearchParams({ discipline, apparatus, limit: String(CATALOG_SEARCH_LIMIT_MAX), ...(asked.length > 1 ? { q: asked } : {}) });
-    clubRequest<PersonCatalogResult>(`/api/v1/coach/library?${query}`, { signal: stop.signal })
+    const query = { discipline, apparatus, limit: String(CATALOG_SEARCH_LIMIT_MAX), ...(asked.length > 1 ? { q: asked } : {}) };
+    clubRequest<PersonCatalogResult>(libraryUrl(club, "", query), { signal: stop.signal })
       .then((result) => {
         setFound(result);
         setFailed("");
@@ -71,7 +85,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
         if (!stop.signal.aborted) setFailed(errorText(cause));
       });
     return () => stop.abort();
-  }, [discipline, apparatus, asked, again]);
+  }, [discipline, apparatus, asked, again, club]);
 
   const change = (next: CatalogDiscipline) => {
     setDiscipline(next);
@@ -170,7 +184,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
 
       <ClubDialog open={Boolean(open)} label={open?.shortName ?? "Elemento"} onClose={() => setOpen(null)}>
         {open ? (
-          <ElementSheet key={open.id} element={open} animations={animations} onClose={() => setOpen(null)}>
+          <ElementSheet key={open.id} element={open} animations={animations} club={club} onClose={() => setOpen(null)}>
             {action?.(open)}
           </ElementSheet>
         ) : null}
@@ -182,11 +196,13 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
 function ElementSheet({
   element,
   animations,
+  club,
   onClose,
   children,
 }: {
   element: PersonElementSummary;
   animations: boolean;
+  club?: LibraryClub;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -194,13 +210,13 @@ function ElementSheet({
   const [failed, setFailed] = useState("");
   useEffect(() => {
     const stop = new AbortController();
-    clubRequest<PersonElementCard>(`/api/v1/coach/library/${element.id}`, { signal: stop.signal })
+    clubRequest<PersonElementCard>(libraryUrl(club, `/${element.id}`), { signal: stop.signal })
       .then(setCard)
       .catch((cause: unknown) => {
         if (!stop.signal.aborted) setFailed(errorText(cause));
       });
     return () => stop.abort();
-  }, [element.id]);
+  }, [element.id, club]);
 
   return (
     <article className="grid gap-4 p-5 sm:p-6">
@@ -223,7 +239,7 @@ function ElementSheet({
       </header>
       {failed ? <p role="alert">{failed}</p> : null}
       {card && animations ? (
-        <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} />
+        <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} {...club} />
       ) : null}
       {card?.description ? <p className="whitespace-pre-line text-lg leading-snug">{card.description}</p> : null}
       {card?.localVocabulary ? (

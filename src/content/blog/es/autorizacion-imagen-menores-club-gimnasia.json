@@ -3,7 +3,7 @@
   "title": "Autorización de imagen de menores para un club de gimnasia",
   "description": "Modelo en Word para pedir permiso de fotos y vídeos: una casilla por uso, quién firma según la edad y por qué no puede ser obligatorio.",
   "datePublished": "2026-12-24",
-  "dateModified": "2026-12-24",
+  "dateModified": "2026-12-25",
   "author": "Equipo Zaltyko",
   "excerpt": "Un modelo editable y lo que aprendimos de una multa real a un club de gimnasia.",
   "category": "Menores y papeles",
@@ -25,6 +25,14 @@
     {
       "title": "AEPD: resolución del recurso del mismo caso",
       "url": "https://www.aepd.es/documento/reposicion-ps-00468-2021.pdf"
+    },
+    {
+      "title": "AEPD: resolución PS/00104/2021 sobre un club de esquí",
+      "url": "https://www.aepd.es/documento/ps-00104-2021.pdf"
+    },
+    {
+      "title": "AEPD: recurso del club de esquí, estimado en parte",
+      "url": "https://www.aepd.es/documento/reposicion-ps-00104-2021.pdf"
     },
     {
       "title": "BOE: Ley Orgánica 3/2018 de protección de datos (artículos 7 y 92)",
@@ -55,9 +63,10 @@
     "La resolución lo resume así: no vale obligar a marcar la casilla en la inscripción sin dar opción a decir que no.",
     "## Quién firma",
     "| Edad de la gimnasta | Quién da el permiso |",
-    "| Menos de 14 años | Su madre, su padre o quien tenga la tutela |",
+    "| Menos de 14 años | Su madre y su padre, o quienes tengan la tutela |",
     "| 14 años o más | Ella misma |",
-    "Con 14 o más, nuestro modelo deja también un espacio para la firma de la familia. No lo pide la ley de protección de datos. Pero la ley de la propia imagen mira la madurez de cada gimnasta, y con las dos firmas vas más segura.",
+    "**Con menos de 14, pide las dos firmas.** En 2021 la Agencia vio una infracción en un club de esquí que publicó un vídeo de una niña con el permiso del padre, pero sin el de la madre. El club recurrió y hubo que repetir parte del expediente, así que no es una multa firme. El aviso sirve igual: si solo firma una persona, que marque en la hoja que es la única con la patria potestad o la tutela. Y si una de las dos dice que no, no publiques.",
+    "Con 14 o más, nuestro modelo deja también un espacio para la firma de la familia. No lo pide la ley de protección de datos. Pero la ley de la propia imagen mira la madurez de cada gimnasta, y con su firma y la de la familia vas más segura.",
     "## Qué tiene que llevar la hoja",
     "1. **Una casilla de sí y otra de no por cada uso:** el grupo privado de las familias, la web, las redes sociales, los carteles, la prensa y los vídeos para corregir la técnica. Todas vacías al entregarla.",
     "2. **Una frase clara** que diga que se puede entrenar igual aunque todo sea «no».",
