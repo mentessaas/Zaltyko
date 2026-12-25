@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -110,8 +111,12 @@ export function MyAvatar({ saved, stored, back }: {
 
         <div className="text-[15px] text-club-soft">
           <p>
-            Guardamos lo que has elegido aquí, en tu cuenta. Ninguna foto. Si estás en un club, quien lleva su equipo te ve
-            así en la lista. Las familias no lo ven.
+            Es voluntario. Guardamos en tu cuenta lo que has elegido aquí, sin ninguna foto. Si estás en un club, quien lleva
+            su equipo te ve así en la lista; las familias, no. Puedes borrarlo cuando quieras. Más en la{" "}
+            <Link href="/politica-privacidad" target="_blank" className="font-semibold underline underline-offset-4">
+              política de privacidad
+            </Link>
+            .
           </p>
           {stored ? <Remove question="¿Borramos tu avatar?" doing={doing} onRemove={() => send("remove")} /> : null}
         </div>

@@ -4,7 +4,7 @@ import { LEOTARD_COLORS, LEOTARD_CUTS, type Leotard } from "@/lib/club-ui/design
 import { type CoachLook, readCoachLook } from "@/lib/gymnast-avatar/look";
 
 /**
- * Exact switch, off by default. Apart from the one of the girls: here nobody is a minor and each one decides for
+ * Exact switch, off by default. Apart from the one of the girls: here nobody is a child and each one decides for
  * themself. The table needs its own authorization (docs/producto/tu-avatar.md).
  */
 export const STAFF_AVATAR_FLAG = "ZALTYKO_STAFF_AVATAR_ENABLED";

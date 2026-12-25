@@ -14,6 +14,7 @@ source:
 - **En la web:** `/crea-tu-gimnasta` pregunta qué ropa lleva: maillot, pantalón corto o chándal. Sigue sin salir nada del móvil.
 - **En la cuenta:** `/tu-avatar`, desde el menú. Sale en «Tu perfil» y, en pequeño, en la lista del equipo. Interruptor propio `ZALTYKO_STAFF_AVATAR_ENABLED`, apagado, y candidata `20261225100000_staff_avatars_candidate.sql`, **aplicada solo en staging**.
 - El corte «Zigzag» se ve también en 3D: el dibujo seguía pintando los rayos de antes.
+- Política de privacidad, apartado 2: qué se guarda del avatar, quién lo ve y cómo se borra. Tiene que estar publicada antes de encenderlo en producción. Escrita por una IA, **sin revisar por un abogado**.
 - En la lista del equipo, quien no tiene nombre lleva la figura de una persona, no un círculo vacío.
 - Detalle en `docs/producto/tu-avatar.md` y `docs/producto/mi-gimnasta.md`.
 
