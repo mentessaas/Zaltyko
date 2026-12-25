@@ -75,6 +75,17 @@ describe("la demo no llama a la API autenticada", () => {
   });
 });
 
+describe("la sesión de quien abre la demo", () => {
+  it("el servicio de acceso tampoco sale de la demo, y su respuesta es pasajera: 503", async () => {
+    const { baseFetch, onWriteBlocked, demoFetch, outcomes } = setup();
+    const response = await demoFetch("https://abc.supabase.co/auth/v1/token?grant_type=refresh_token", { method: "POST" });
+    expect(response.status).toBe(503);
+    expect(outcomes[0]?.outcome).toBe("database-blocked");
+    expect(baseFetch).not.toHaveBeenCalled();
+    expect(onWriteBlocked).not.toHaveBeenCalled();
+  });
+});
+
 describe("las acciones de la demo no escriben", () => {
   it.each(["POST", "PUT", "PATCH", "DELETE"])("%s a la API se rechaza, avisa y no llega a la red", async (method) => {
     const { baseFetch, onWriteBlocked, demoFetch } = setup();
