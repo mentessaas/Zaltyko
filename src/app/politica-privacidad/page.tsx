@@ -66,9 +66,9 @@ const sections = [
     title: "7. Ayudante de inteligencia artificial",
     content: [
       "El ayudante es opcional y está apagado hasta que la propiedad de la academia lo enciende. Ayuda al equipo a escribir avisos para las familias. No toma decisiones sobre nadie, no guarda ni envía nada por su cuenta y una persona revisa siempre el texto.",
-      "Para escribir un aviso enviamos a Anthropic lo que la persona del equipo escribe en esa pantalla. Antes sustituimos por marcas los nombres guardados en la academia, el nombre del club y los teléfonos, correos, direcciones, documentos y fechas completas que reconocemos, y no enviamos los textos en los que detectamos datos de salud. Estos filtros pueden no reconocerlo todo. No enviamos fichas, asistencia, cuotas ni ningún otro dato guardado.",
+      "Para escribir un aviso enviamos a Anthropic lo que la persona del equipo escribe en esa pantalla. Antes sustituimos por marcas lo que reconocemos: los nombres guardados en la academia, el nombre del club, los teléfonos, correos, direcciones, documentos y fechas completas, y no enviamos los textos en los que detectamos datos de salud. Estos filtros pueden no reconocerlo todo. No enviamos fichas, asistencia, cuotas ni ningún otro dato guardado.",
       "Anthropic trata esos textos en Estados Unidos, por cuenta nuestra y con las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puedes pedirnos una copia. No los usa para entrenar sus modelos y los borra en un máximo de 30 días. Si sus sistemas marcan un texto como contrario a sus normas de uso, puede conservarlo hasta 2 años, y su puntuación, hasta 7.",
-      "Los avisos escritos así llevan una línea que lo dice. La academia puede apagar el ayudante cuando quiera, y cualquier persona puede escribirnos para preguntar por sus datos u oponerse.",
+      "Al final de cada aviso escrito así añadimos una línea que lo dice; la academia puede quitarla al revisarlo. La academia puede apagar el ayudante cuando quiera, y cualquier persona puede escribirnos para preguntar por sus datos u oponerse.",
     ],
   },
   {

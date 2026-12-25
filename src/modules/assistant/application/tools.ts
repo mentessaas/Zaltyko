@@ -121,8 +121,7 @@ export const TOOLS: Readonly<Record<AssistantTool, Tool>> = {
       // The day and the place of an event come back in the draft: here they are marks, as a birth date and a home would be.
       // So is everybody the club has written down: a notice never needs to say who is in it.
       const people = knownPeople(await peopleOf(scope.organization.id));
-      const masked = mask(brief, { dates: true, addresses: true, people });
-      const source = { ...masked, text: maskPhrase(masked.text, scope.organization.name, CLUB_MARK) };
+      const source = mask(brief, { dates: true, addresses: true, people, club: { name: scope.organization.name, mark: CLUB_MARK } });
       return {
         request: noticeRequest(source),
         finish: (output: NoticeOutput | null) => (output ? readNotice(output, source, scope.organization.name) : null),

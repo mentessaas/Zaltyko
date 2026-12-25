@@ -61,7 +61,7 @@ describe("The screen of the assistant", () => {
   it("without names: only notices and buttons, and the text she accepts says so", () => {
     const narrow = { tools: ["question", "notice"] as AssistantProps["tools"], terms: { version: "v", provider: "anthropic" as const, names: false } };
     const { unmount } = render(<Assistant {...props({ ...narrow, status: { accepted: false, suspended: false, uses: 0, limit: 200 } })} />);
-    expect(screen.getByText(/tapamos los nombres que tienes guardados/u)).toBeTruthy();
+    expect(screen.getByText(/tapamos los nombres de gimnastas, familias y equipo/u)).toBeTruthy();
     expect(screen.queryByText(/ordenar una lista|Ordena la lista/u)).toBeNull();
     expect(screen.getByRole("link", { name: "política de privacidad" }).getAttribute("href")).toBe("/politica-privacidad");
     unmount();

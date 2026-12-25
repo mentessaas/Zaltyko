@@ -70,9 +70,11 @@ other `tests/assistant-*.test.ts`.
 ## First release (2026-12-25)
 
 Only the buttons and the notice are open. `ZALTYKO_ASSISTANT_NAMES_ENABLED` holds back `list`, `progress_note`, a typed `question`
-and, with its own flag, `photo`: the service refuses them, not only the screen. In a notice, everybody in `zaltyko.people` of that
-academy becomes a mark (tests: `domain`, `pg`). What escapes: a name that is not stored, a nickname, and a first name that is also
-a word, in lower case. The table below still holds for what is off.
+and, with its own flag, `photo`: the service refuses them, not only the screen. In a notice, the people of that academy become marks:
+`zaltyko.people`, who opened it, trial requests and invitations (tests: `domain`, `pg`). What escapes: a name that is not stored, a
+nickname, two names typed as one, and a name that is also a word (`EVERYDAY`, `CALENDAR` in `minimise.ts`), in lower case and with
+nothing around that makes it a person. The review of `security-reviewer` found lower case surnames, trial requests and the name of
+the club going out; corrected, with their cases as tests. The table below still holds for what is off.
 
 ## Before turning it on with real clubs
 

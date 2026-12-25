@@ -96,13 +96,13 @@ export function Assistant(props: AssistantProps) {
               {terms.names ? (
                 <li>
                   Los nombres que escribas sí salen: sin leerlos no se puede ordenar una lista. En un aviso tapamos los que tienes
-                  guardados.
+                  guardados y reconocemos.
                 </li>
               ) : (
                 <>
                   <li>
-                    En un aviso tapamos los nombres que tienes guardados, de gimnastas, familias y equipo. Uno que no esté guardado sí
-                    sale: no hace falta poner ninguno.
+                    En un aviso tapamos los nombres de gimnastas, familias y equipo que tienes guardados y reconocemos. Un mote o un
+                    nombre sin guardar sí sale, y alguno puede escaparse: no pongas ninguno.
                   </li>
                   <li>Las preguntas las contesta Zaltyko con tus datos, sin inteligencia artificial.</li>
                 </>

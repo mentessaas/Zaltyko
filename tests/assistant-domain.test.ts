@@ -20,6 +20,10 @@ describe("The people of the club in a notice", () => {
     { given: "Domingo", family: "Mayor", preferred: null },
     { given: "Ana", family: "García-Peña", preferred: null },
     { given: "Luna", family: "Sala", preferred: null },
+    { given: "Alma", family: "Sánchez Toledo", preferred: null },
+    { given: "Mar", family: "Vidal", preferred: null },
+    { given: "Nerea", family: "O'Connor", preferred: null },
+    { given: "Abril", family: "Campos", preferred: null },
   ]);
   it.each([
     ["Lucía Romero Vega compite el sábado", "{{PERSONA1}} compite el sábado"],
@@ -32,10 +36,24 @@ describe("The people of the club in a notice", () => {
     ["luna sala no puede, Luna tampoco", "{{PERSONA1}} no puede, {{PERSONA2}} tampoco"],
     ["el domingo no hay clase en la sala mayor", "el domingo no hay clase en la sala mayor"],
     ["mañana hay clase", "mañana hay clase"],
+    ["enhorabuena a las hermanas sánchez por el oro", "enhorabuena a las hermanas {{PERSONA1}} por el oro"],
+    ["la familia vidal trae la tarta el viernes", "la familia {{PERSONA1}} trae la tarta el viernes"],
+    ["enhorabuena a alma, luna y mar, que suben al podio", "enhorabuena a {{PERSONA1}}, {{PERSONA2}} y {{PERSONA3}}, que suben al podio"],
+    ["enhorabuena a lucía\nsánchez toledo", "enhorabuena a {{PERSONA1}}"],
+    ["nerea o'connor recoge", "{{PERSONA1}} recoge"],
+    ["felicitar a sanchez, lucía", "felicitar a {{PERSONA1}}, {{PERSONA2}}"],
+    ["abril campos compite en abril", "{{PERSONA1}} compite en abril"],
+    ["Domingo 12 no hay clase, el 3 de abril sí", "Domingo 12 no hay clase, el 3 de abril sí"],
+    ["los campos de verano son en el mar, si hace sol", "los campos de verano son en el mar, si hace sol"],
+    ["la clase de alma es a las 5", "la clase de alma es a las 5"],
   ])("«%s»", (text, sent) => {
     const masked = mask(text, { ...everything, people });
     expect(masked.text).toBe(sent);
     expect(masked.restore(masked.text)).toBe(text);
+  });
+  it("the club is hidden whole when a gymnast is called as its town", () => {
+    const club = { name: "Club Gimnasia Toledo", mark: "{{CLUB}}" };
+    expect(mask("el Club Gimnasia Toledo cierra, avisa Toledo", { ...everything, people, club }).text).toBe("el {{CLUB}} cierra, avisa {{PERSONA1}}");
   });
   it("is quick with a long text and a big club", () => {
     const many = knownPeople(Array.from({ length: 5000 }, (_, index) => ({ given: `Ana${"b".repeat(index % 50)}`, family: "Ruiz", preferred: null })));

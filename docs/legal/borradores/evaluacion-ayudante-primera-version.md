@@ -20,12 +20,12 @@ riesgo alto el art. 36 RGPD obliga al responsable, que es cada club, a
 
 ## Qué sale en un aviso
 
-Sale lo que la persona escribe, hasta 600 caracteres. Antes se cambian por marcas los nombres de gimnastas, familias y equipo que
-el club tiene guardados, el nombre del club, los teléfonos, correos, direcciones, documentos y fechas completas. Si el texto habla
+Sale lo que la persona escribe, hasta 600 caracteres. Antes se cambian por marcas los nombres de gimnastas, familias, equipo,
+invitaciones y solicitudes de prueba que el club tiene guardados, si se reconocen, el nombre del club, los teléfonos, correos, direcciones, documentos y fechas completas. Si el texto habla
 de salud y el filtro lo reconoce, no se envía. Al volver, Zaltyko repone lo tapado.
 
-**Lo que puede escaparse:** un nombre que no esté guardado, un mote, un nombre que también es palabra corriente escrito en
-minúscula («luna»), o una alusión a la salud que el filtro no conozca. La pantalla lo avisa.
+**Lo que puede escaparse:** un nombre que no esté guardado, un mote o diminutivo, dos nombres pegados, un nombre guardado que
+también es una palabra corriente y va en minúscula («campos», «abril»), o una alusión a la salud que el filtro no conozca. La pantalla lo avisa.
 
 ## Riesgos de esta versión
 
@@ -34,7 +34,7 @@ Con la escala de la guía de la AEPD (tabla 14). Es una propuesta de quien const
 | Riesgo | Queda en | Por qué |
 |---|---|---|
 | Nombres de menores en EE. UU. | Medio | No hace falta escribirlos, los guardados se tapan y el texto se borra en 30 días |
-| Un dato de salud de una menor | Medio | Haría falta que el filtro no lo reconociera **y** que el nombre no estuviera guardado. Sin nombre, casi siempre es anónimo |
+| Un dato de salud de una menor | Medio | Tendrían que fallar a la vez el filtro de salud y el de nombres. Aun sin nombre, en un grupo pequeño se podría saber quién es, por eso no baja más |
 | Un club ve datos de otro | Medio | La IA no tiene acceso a la base de datos |
 | Las familias no saben que se usa IA | Bajo | El aviso lleva una línea que lo dice y está en la política de privacidad. El club puede borrar la línea |
 | Un aviso con un dato equivocado | Bajo | Lo lee y lo envía una persona. La pantalla señala números y fechas dudosos |
@@ -50,7 +50,7 @@ Ninguno queda en alto, así que esta versión no parece exigir consulta previa.
    UE-EE. UU.; no se ha comprobado en la lista oficial. Análisis de la transferencia, abajo.
 3. **¿Con qué base y qué se dice a las familias?** La base la fija el club; la más razonable para ayudarse a redactar es el
    interés legítimo (art. 6.1.f). Se informa en la política de privacidad y en el propio aviso.
-4. **¿Es proporcionado enviar apellidos?** En esta versión no se envían los que el club tiene guardados.
+4. **¿Es proporcionado enviar apellidos?** No hace falta para un aviso, y se tapan los guardados que se reconocen.
 5. **¿Consulta a la AEPD?** Para esta versión, no lo parece. Para listas y notas, sí mientras el riesgo siga alto.
 
 ## Análisis de la transferencia
@@ -90,7 +90,7 @@ Aquí solo lo usa el personal del club, así que no parecen aplicar.
 
 | Caso | Pasos |
 |---|---|
-| Una familia pide que se borre | El aviso guardado se borra en Zaltyko como siempre. En Anthropic desaparece en 30 días. Si hay prisa, escribir a Anthropic con el identificador de la petición, que está en el registro |
+| Una familia pide que se borre | El aviso guardado se borra en Zaltyko como siempre. En Anthropic desaparece en 30 días. Si hay prisa, escribir a Anthropic con el identificador de la petición, que está en el registro, salvo si la llamada se cortó |
 | Una brecha | Apagar, anotar hora y alcance, y avisar al club **en 24 horas**. El club tiene 72 para la AEPD (art. 33) |
 | Hay que apagarlo | Un club: la pantalla, o `suspended_at` en `zaltyko.assistant_settings`. Todos: quitar `ZALTYKO_ASSISTANT_ENABLED` y publicar. De golpe: anular la clave en la consola de Anthropic |
 
