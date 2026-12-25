@@ -476,6 +476,12 @@ class Page:
 
 def image_consent():
     page = Page("Permiso para fotos y vídeos")
+    # One sheet, both sides of the signature together: smaller than the other documents.
+    normal = page.doc.styles["Normal"]
+    normal.font.size, normal.paragraph_format.space_after = Pt(10.5), Pt(4)
+    normal.paragraph_format.line_spacing = 1
+    page.doc.styles["Heading 1"].paragraph_format.space_before = Pt(8)
+    page.doc.sections[0].top_margin = page.doc.sections[0].bottom_margin = Cm(1.5)
     page.write("[[Antes de usarla: rellena lo amarillo, borra los usos que tu club no haga y esta línea. Es un modelo general: enséñaselo a tu asesoría.]]")
     page.write("Club: [[nombre completo]]. NIF: [[NIF]]. Correo: [[correo del club]]. [[Delegado de protección de datos: su correo. Si tu club no tiene, borra esta frase.]]")
     page.write("Gimnasta: ______________________________   Fecha de nacimiento: ___ / ___ / _____")
@@ -504,12 +510,20 @@ def image_consent():
         "Tus derechos: puedes pedir ver, corregir o borrar los datos, limitar su uso, oponerte a él o llevártelos en ese mismo correo. Si crees que no lo hemos hecho bien, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).",
     ):
         page.write(line, "List Bullet")
+    signature = len(page.doc.paragraphs)
     page.doc.add_heading("Firma", 1)
-    page.write("Si tiene menos de 14 años, firma su madre, su padre o quien tenga la tutela. Si tiene 14 o más, firma ella.")
+    page.write("Si tiene menos de 14 años, firman su madre y su padre, o las dos personas que tengan la patria potestad o la tutela. Si tiene 14 o más, firma ella.")
     page.write("[[Si la gimnasta no tiene madurez suficiente, la familia debe avisar a la Fiscalía antes de que uses su imagen. Consúltalo con tu asesoría y borra esta línea.]]")
     page.write("Fecha: ____ / ____ / ______")
     page.write("Gimnasta (14 años o más): ______________________________   Firma: __________________")
-    page.write("Madre, padre o tutor/a: ________________________________   Firma: __________________")
+    page.write("Madre, padre o tutor/a 1: ______________________________   Firma: __________________")
+    page.write("Madre, padre o tutor/a 2: ______________________________   Firma: __________________")
+    page.write("☐  Firmo sin otra persona porque soy la única con la patria potestad o la tutela.")
+    # If a club writes long answers above, the signatures move to the next page as one block.
+    for paragraph in page.doc.paragraphs[signature:-1]:
+        paragraph.paragraph_format.keep_with_next = True
+        if "Firma: ___" in paragraph.text:
+            paragraph.paragraph_format.space_before = Pt(12)
     page.save("autorizacion-imagen.docx")
 
 
