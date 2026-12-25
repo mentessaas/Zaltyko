@@ -68,6 +68,24 @@ El directorio y la búsqueda previa del alta se integraron en `main` mediante PR
 
 Referencias oficiales: [Supabase: Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Supabase: contraseñas](https://supabase.com/docs/guides/auth/passwords), [Supabase: URLs de redirección](https://supabase.com/docs/guides/auth/redirect-urls), [Google: OAuth web](https://developers.google.com/identity/protocols/oauth2/web-server).
 
+## Changing the email of an account — 2026-12-25
+
+`PATCH /api/profile` asks Supabase with the session of the person (`auth.updateUser({ email })`). The email changes when its mailbox confirms it, not before.
+
+- **What she sees:** the form says that the new email waits for its mailbox and keeps showing the one of today, which is the one that opens the account meanwhile.
+- **One or two emails:** with "Secure email change" on (the default of Supabase) both mailboxes have to confirm, in any order; off, only the new one.
+- **The way back** is `/auth/callback?email_change=1`, already in the allowed addresses of production (public request, no email sent). It opens no session, so it works on
+  another device, and ends in `/correo-nuevo`, which says "it is yours now", "the other mailbox is missing" or "this link is no good any more".
+- **The same answer** also when Supabase refuses: one of its reasons is that the email belongs to another account. Only our log has the reason, never the address.
+  Five requests in fifteen minutes for each account. Supabase itself does tell, to whoever asks it directly with a session.
+- **The super admin** writes an email directly from `/super-admin/users` (`updateAuthUserEmail`), to correct a wrong one or to open the access of a gymnast.
+  Nobody else does: a test says so. The profile of somebody else no longer shows her the forms of the account, which save in the account that is signed in.
+
+Checked against Supabase Auth 2.188.1 (local, Docker), with "Secure email change" on and off: nothing changes until the link is opened, the old email enters until
+then and the new one after, a used link says so, and asking for the email of somebody else sends nothing and changes nothing.
+
+`supabase/templates/email_change.html` is this email in Spanish. **Not set yet:** Supabase sends its English one until it is pasted in Authentication, Emails.
+
 ## The two emails, in Spanish — 2026-12-23
 
 `supabase/templates/confirmation.html` ("Confirma tu correo para entrar en Zaltyko") and `supabase/templates/recovery.html` ("Cambia tu contraseña de

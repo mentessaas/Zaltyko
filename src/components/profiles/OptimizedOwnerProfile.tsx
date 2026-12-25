@@ -228,7 +228,7 @@ export function OptimizedOwnerProfile({
                   Modo Super Admin: Viendo perfil de {profile?.name ?? "Usuario"}
                 </p>
                 <p className="text-sm text-amber-700 dark:text-amber-300">
-                  Estás viendo el perfil de este usuario. Los cambios que hagas afectarán a su cuenta.
+                  Estás viendo el perfil de este usuario. Su nombre y su correo se cambian en Super Admin.
                 </p>
               </div>
             </div>
@@ -420,32 +420,34 @@ export function OptimizedOwnerProfile({
         </Card>
       </div>
 
-      {/* Sección principal: Configuración de perfil */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-xl">Configuración de cuenta</CardTitle>
-              <CardDescription>
-                Gestiona tu información personal, seguridad y preferencias
-              </CardDescription>
+      {/* These forms save in the account that is signed in, so they are only for one's own profile. */}
+      {currentUser?.id === currentProfile?.userId && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-xl">Configuración de cuenta</CardTitle>
+                <CardDescription>
+                  Gestiona tu información personal, seguridad y preferencias
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="flex items-center gap-1">
+                <Settings className="h-3 w-3" />
+                Configuración
+              </Badge>
             </div>
-            <Badge variant="outline" className="flex items-center gap-1">
-              <Settings className="h-3 w-3" />
-              Configuración
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <ProfileTabs
-            user={currentUser}
-            profile={currentProfile}
-            onProfileUpdated={() => {
-              window.location.reload();
-            }}
-          />
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent>
+            <ProfileTabs
+              user={currentUser}
+              profile={currentProfile}
+              onProfileUpdated={() => {
+                window.location.reload();
+              }}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Sección de academia activa */}
       {academies.length > 0 && (

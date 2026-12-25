@@ -5,16 +5,18 @@ import { z } from "zod";
 import { db } from "@/db";
 import { profiles } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
-import { updateAuthUserEmail } from "@/lib/supabase/admin-operations";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { logger } from "@/lib/logger";
+import { rateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+
+const EMAIL_CHANGE_LIMIT = { limit: 5, window: 900 } as const;
 
 // PR 10 (Operate P2): `.nullable().optional()` en `name`/`email` para que el
 // form de perfil no devuelva 400 si el front manda `null` (clear field).
 // Phone/bio/photoUrl ya estaban correctos desde 2026-07-07.
 const UpdateProfileSchema = z.object({
   name: z.string().min(1).max(200).nullable().optional(),
-  email: z.string().email().nullable().optional(),
+  email: z.string().trim().toLowerCase().email().max(254).nullable().optional(),
   phone: z.string().max(50).optional().nullable(),
   bio: z.string().max(1000).optional().nullable(),
   photoUrl: z.string().url().refine((value) => value.startsWith("https://") || value.startsWith("http://"), "La URL de la foto debe usar HTTPS o HTTP").optional().nullable(),
@@ -42,42 +44,21 @@ export async function PATCH(request: Request) {
       return apiError("PROFILE_NOT_FOUND", "Perfil no encontrado", 404);
     }
 
-    const body = UpdateProfileSchema.parse(await request.json());
-    const updates: Record<string, unknown> = {};
-    let responseEmail = user.email ?? null;
+    const body = UpdateProfileSchema.parse(await request.json().catch(() => null));
+    const updates: Partial<Pick<typeof currentProfile, "name" | "phone" | "bio" | "photoUrl">> = {};
+    const currentEmail = user.email ?? null;
+    const newEmail = body.email && body.email !== currentEmail?.toLowerCase() ? body.email : null;
+
+    if (newEmail) {
+      const limit = await rateLimit({ identifier: `/api/profile:email:${user.id}`, ...EMAIL_CHANGE_LIMIT });
+      if (!limit.success) return rateLimitExceededResponse(limit);
+    }
 
     // Actualizar nombre si se proporciona
     if (body.name !== undefined && body.name !== null && body.name.trim().length > 0) {
       const trimmedName = body.name.trim();
       if (trimmedName !== currentProfile.name) {
         updates.name = trimmedName;
-      }
-    }
-
-    // Actualizar email si se proporciona
-    if (body.email !== undefined && body.email !== null && body.email.trim().length > 0) {
-      const trimmedEmail = body.email.trim();
-      const currentEmail = user.email;
-
-      if (trimmedEmail !== currentEmail) {
-        await updateAuthUserEmail({
-          userId: user.id,
-          email: trimmedEmail,
-          emailConfirm: false,
-        });
-        responseEmail = trimmedEmail;
-
-        // Enviar email de verificación
-        const { error: verificationError } = await supabase.auth.resend({
-          type: "signup",
-          email: trimmedEmail,
-        });
-
-        if (verificationError) {
-          logger.error("Error sending verification email", verificationError);
-          // No fallamos si el email de verificación no se puede enviar
-          // El usuario puede solicitar uno nuevo desde la UI
-        }
       }
     }
 
@@ -106,29 +87,34 @@ export async function PATCH(request: Request) {
     }
 
     // Si no hay cambios, retornar error
-    if (Object.keys(updates).length === 0 && !body.email) {
+    if (Object.keys(updates).length === 0 && !newEmail) {
       return apiError("NO_CHANGES", "No hay cambios", 400);
     }
 
-    // Actualizar perfil en la base de datos
-    const [updatedProfile] = await db
-      .update(profiles)
-      .set(updates)
-      .where(eq(profiles.id, currentProfile.id))
-      .returning({
-        id: profiles.id,
-        userId: profiles.userId,
-        name: profiles.name,
-        role: profiles.role,
-        createdAt: profiles.createdAt,
-        phone: profiles.phone,
-        bio: profiles.bio,
-        photoUrl: profiles.photoUrl,
-      });
+    if (Object.keys(updates).length > 0) {
+      await db.update(profiles).set(updates).where(eq(profiles.id, currentProfile.id));
+    }
 
+    if (newEmail) {
+      // Supabase writes to the mailbox and the email changes when it answers, not before.
+      const callback = new URL("/auth/callback?email_change=1", request.url);
+      const { error } = await supabase.auth.updateUser({ email: newEmail }, { emailRedirectTo: callback.toString() });
+      // The answer is the same: one of the reasons to refuse is that the email has an account.
+      if (error) logger.warn("auth.email_change_refused", { code: error.code ?? error.name, status: error.status });
+    }
+
+    const { id, userId, name, role, createdAt, phone, bio, photoUrl } = { ...currentProfile, ...updates };
     return apiSuccess({
-      ...updatedProfile,
-      email: responseEmail,
+      id,
+      userId,
+      name,
+      role,
+      createdAt,
+      phone,
+      bio,
+      photoUrl,
+      email: currentEmail,
+      emailChangeRequested: newEmail !== null,
     });
   } catch (error: unknown) {
     if (error instanceof z.ZodError) {
