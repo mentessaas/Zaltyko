@@ -33,17 +33,39 @@ interface EmptyStageProps {
   className?: string;
 }
 
+/** Its own colours, the same at night: the cloth is always the light one, as on the home page. */
+const SUNNY =
+  "club-sunny relative isolate overflow-clip rounded-[26px] [--club-bg:#ffffff] [--club-fill-2:#ffffff] [--club-fill:#ffffffb8] [--club-go-ink:#ffffff] [--club-go:#161a3a] [--club-ink:#161a3a] lg:rounded-[30px]";
+
+/** The heading of a screen that has no group to take its colour from: her cloth and her gymnast, and below it the work. */
+export function StageHeader({ of, title, children }: { of: keyof typeof STAGES; title: ReactNode; children?: ReactNode }) {
+  const who = STAGES[of];
+  return (
+    <header style={groupVars(who.look)} className={SUNNY}>
+      <Cloth look={who.look} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- six kilobytes, already in its size. */}
+      <img
+        src={stillOf(who)}
+        alt=""
+        width={656}
+        height={656}
+        className="pointer-events-none absolute -right-3 -top-3 h-auto w-[132px] sm:right-4 sm:top-1/2 sm:w-[230px] sm:-translate-y-1/2"
+      />
+      <div className="relative px-5 pb-5 pt-5 sm:flex sm:min-h-[196px] sm:flex-col sm:justify-center sm:py-7 sm:pl-8 sm:pr-[260px]">
+        <h1 className="max-w-[calc(100%-96px)] text-balance text-[31px] font-bold !leading-[1.05] sm:max-w-none lg:text-[44px]">{title}</h1>
+        {children}
+      </div>
+    </header>
+  );
+}
+
 /** A part of the panel with nothing in it yet: the stage of the home page, not a blank page. */
 export function EmptyStage({ of, title, children, actions, as: Title = "h2", className }: EmptyStageProps) {
   const who = STAGES[of];
   return (
     <section
       style={groupVars(who.look)}
-      className={cn(
-        // Its own colours, the same at night: the cloth is always the light one, as on the home page.
-        "club-sunny relative isolate overflow-clip rounded-[26px] [--club-fill-2:#ffffff] [--club-fill:#ffffffb8] [--club-go-ink:#ffffff] [--club-go:#161a3a] [--club-ink:#161a3a] lg:rounded-[30px]",
-        className
-      )}
+      className={cn(SUNNY, className)}
     >
       <Cloth look={who.look} />
       <div className="relative grid items-center gap-x-10 gap-y-4 px-6 pb-7 pt-6 sm:px-9 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:min-h-[min(56vh,500px)] lg:p-14">

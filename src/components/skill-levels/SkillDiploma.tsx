@@ -1,3 +1,7 @@
+import { clubScope } from "@/components/club/ClubRoot";
+import { Leotard } from "@/components/club/Leotard";
+import { webLook } from "@/components/club/web/looks";
+import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import {
   apparatusLabel,
   formatDiplomaDate,
@@ -5,17 +9,19 @@ import {
   type DiplomaView,
 } from "@/modules/skill-levels/domain/skill-levels";
 
-/** Colores del sistema «Magnesio sobre tapiz» (DESIGN.md), fijos para que el papel no dependa del tema. */
-const MAT = "#1E3FA8";
-const MAT_NIGHT = "#0B1430";
-const CHALK = "#F4F6F2";
-const CHALK_LINE = "#D5DAE3";
-const SIGNAL = "#E5482A";
-const OCHRE = "#C4851A";
-const RAMP = "#3E4A66";
+/** The leotard of each discipline, as on the website: the paper does not depend on the theme nor on a group. */
+const LOOK: Record<DiplomaView["discipline"], LeotardLook> = {
+  artistic_female: webLook("frambuesa", "v"),
+  artistic_male: { ...webLook("cielo", "band"), shape: "singlet" },
+  rhythmic: webLook("violeta", "wave"),
+};
+const INK = "#161a3a";
+const SOFT = "#5a5f80";
+const TITLE = 'var(--font-club-display), "Trebuchet MS", system-ui';
 
 /** Como mucho se listan estos logros en el diploma; el resto se resume. */
 const MAX_LISTED_ACHIEVEMENTS = 8;
+const PILL = { padding: "0.55cqw 1.1cqw", borderRadius: "1.2cqw", background: "#f1f1f7", maxWidth: "100%", overflowWrap: "anywhere" } as const;
 
 /**
  * Diploma de paso de nivel, pensado para A4 apaisado. Lleva el nombre de la
@@ -25,6 +31,7 @@ const MAX_LISTED_ACHIEVEMENTS = 8;
  * de impresión ocultan todo lo que no sea el diploma.
  */
 export function SkillDiploma({ diploma }: { diploma: DiplomaView }) {
+  const look = LOOK[diploma.discipline];
   const listed = diploma.achievements.slice(0, MAX_LISTED_ACHIEVEMENTS);
   const hidden = diploma.achievements.length - listed.length;
   return (
@@ -42,151 +49,105 @@ export function SkillDiploma({ diploma }: { diploma: DiplomaView }) {
         }
       `}</style>
       <article
-        className="skill-diploma-sheet mx-auto w-full max-w-[1123px]"
-        style={{ aspectRatio: "297 / 210", background: CHALK, color: MAT_NIGHT, position: "relative" }}
+        className={`${clubScope} skill-diploma-sheet mx-auto w-full max-w-[1123px]`}
+        // Every size is a share of the paper (cqw): the screen and the printer show the same.
+        style={{ aspectRatio: "297 / 210", position: "relative", overflow: "hidden", containerType: "inline-size", background: look.color.light, color: INK }}
         aria-label={`Diploma de ${diploma.athleteName}`}
       >
+        <svg aria-hidden="true" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+          <path d={look.cut.path} fill="#ffffff" fillOpacity={0.38} />
+        </svg>
         <div
           style={{
             position: "absolute",
-            inset: "3%",
-            border: `6px solid ${MAT}`,
-            outline: `2px solid ${CHALK_LINE}`,
-            outlineOffset: "-14px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "3.5% 6%",
-            textAlign: "center",
+            inset: 0,
+            display: "grid",
+            gridTemplateColumns: "27cqw minmax(0, 1fr)",
+            gap: "2.6cqw",
+            padding: "3.4cqw",
           }}
         >
-          <header style={{ display: "grid", gap: "0.4em", justifyItems: "center" }}>
-            {diploma.academyLogoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={diploma.academyLogoUrl}
-                alt={`Logo de ${diploma.academyName}`}
-                style={{ display: "block", maxWidth: "8rem", maxHeight: "3.5rem", width: "auto", height: "auto", objectFit: "contain" }}
-              />
-            ) : null}
-            <p
-              style={{
-                margin: 0,
-                fontFamily: "Archivo, ui-sans-serif, system-ui",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                letterSpacing: "0.12em",
-                fontSize: "clamp(0.8rem, 1.6vw, 1.15rem)",
-                color: MAT,
-              }}
-            >
-              {diploma.academyName}
-            </p>
-            <span aria-hidden="true" style={{ display: "block", width: "4.5rem", height: "4px", background: SIGNAL }} />
-            <h1
-              style={{
-                margin: 0,
-                fontFamily: "Archivo, ui-sans-serif, system-ui",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                lineHeight: 0.95,
-                fontSize: "clamp(1.8rem, 5.2vw, 3.9rem)",
-                color: MAT_NIGHT,
-              }}
-            >
-              Diploma de nivel
-            </h1>
-          </header>
-
-          <div style={{ display: "grid", gap: "0.5em", justifyItems: "center" }}>
-            <p style={{ margin: 0, fontSize: "clamp(0.75rem, 1.5vw, 1.05rem)", color: RAMP }}>Se otorga a</p>
-            <p
-              style={{
-                margin: 0,
-                fontFamily: "Archivo, ui-sans-serif, system-ui",
-                fontWeight: 900,
-                lineHeight: 1,
-                fontSize: "clamp(1.6rem, 4.6vw, 3.4rem)",
-                color: MAT,
-                overflowWrap: "anywhere",
-              }}
-            >
-              {diploma.athleteName}
-            </p>
-            <p style={{ margin: 0, fontSize: "clamp(0.8rem, 1.6vw, 1.15rem)", color: MAT_NIGHT }}>
-              por superar el nivel{" "}
-              <strong style={{ fontWeight: 800 }}>«{diploma.levelName}»</strong> de{" "}
-              <strong style={{ fontWeight: 800 }}>{diploma.templateName}</strong>
-            </p>
-            <p style={{ margin: 0, fontSize: "clamp(0.7rem, 1.3vw, 0.95rem)", color: RAMP }}>
-              {skillDisciplineLabels[diploma.discipline]} · {formatDiplomaDate(diploma.passedOn)}
-            </p>
+          <div style={{ display: "grid", alignContent: "space-between", justifyItems: "center", padding: "1.4cqw 0" }}>
+            <div style={{ display: "grid", gap: "0.9cqw", justifyItems: "center", textAlign: "center" }}>
+              {diploma.academyLogoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={diploma.academyLogoUrl}
+                  alt={`Logo de ${diploma.academyName}`}
+                  style={{ display: "block", maxWidth: "16cqw", maxHeight: "7cqw", width: "auto", height: "auto", objectFit: "contain" }}
+                />
+              ) : null}
+              <p style={{ margin: 0, fontFamily: TITLE, fontWeight: 700, lineHeight: 1.1, fontSize: "2.2cqw", overflowWrap: "anywhere" }}>
+                {diploma.academyName}
+              </p>
+            </div>
+            <Leotard look={look} name={diploma.athleteName} className="!w-[21cqw]" />
+            <span style={{ fontSize: "1.15cqw" }}>Generado con Zaltyko</span>
           </div>
 
-          {listed.length > 0 ? (
-            <section
-              aria-label="Elementos conseguidos"
-              style={{ width: "100%", borderTop: `1px solid ${CHALK_LINE}`, paddingTop: "0.8em" }}
-            >
-              <p
-                style={{
-                  margin: "0 0 0.4em",
-                  fontFamily: "Archivo, ui-sans-serif, system-ui",
-                  fontWeight: 800,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
-                  fontSize: "clamp(0.6rem, 1vw, 0.75rem)",
-                  color: OCHRE,
-                }}
-              >
-                Elementos conseguidos
-              </p>
-              <ul
-                style={{
-                  listStyle: "none",
-                  margin: 0,
-                  padding: 0,
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: "0.3em 1.2em",
-                  justifyContent: "center",
-                  fontSize: "clamp(0.62rem, 1.1vw, 0.82rem)",
-                  color: MAT_NIGHT,
-                }}
-              >
-                {listed.map((achievement, index) => (
-                  <li key={`${achievement.name}-${index}`}>
-                    {achievement.name}
-                    {achievement.apparatus ? ` (${apparatusLabel(achievement.apparatus)})` : ""}
-                  </li>
-                ))}
-                {hidden > 0 ? <li>y {hidden} más</li> : null}
-              </ul>
-            </section>
-          ) : null}
-
-          <footer
+          <div
             style={{
-              width: "100%",
               display: "flex",
+              flexDirection: "column",
               justifyContent: "space-between",
-              alignItems: "flex-end",
-              gap: "1em",
-              fontSize: "clamp(0.6rem, 1vw, 0.78rem)",
-              color: RAMP,
+              gap: "1.4cqw",
+              minWidth: 0,
+              padding: "3.6cqw 4cqw 3cqw",
+              borderRadius: "2.6cqw",
+              background: "#ffffff",
             }}
           >
-            <span style={{ display: "grid", gap: "0.2em", justifyItems: "center", minWidth: "30%" }}>
-              <span style={{ display: "block", width: "100%", borderTop: `1px solid ${MAT_NIGHT}` }} />
-              Dirección técnica
-            </span>
-            <span style={{ opacity: 0.8 }}>Generado con Zaltyko</span>
-            <span style={{ display: "grid", gap: "0.2em", justifyItems: "center", minWidth: "30%" }}>
-              <span style={{ display: "block", width: "100%", borderTop: `1px solid ${MAT_NIGHT}` }} />
-              Entrenadora o entrenador
-            </span>
-          </footer>
+            <h1 style={{ margin: 0, fontFamily: TITLE, fontWeight: 700, lineHeight: 1, fontSize: "3.2cqw", color: look.color.base }}>
+              Diploma de nivel
+            </h1>
+            <div style={{ display: "grid", gap: "1.1cqw" }}>
+              <p style={{ margin: 0, fontSize: "1.6cqw", color: SOFT }}>Se otorga a</p>
+              <p
+                style={{
+                  margin: 0,
+                  fontFamily: TITLE,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  letterSpacing: "-0.012em",
+                  // A long name takes a smaller letter instead of a third line.
+                  fontSize: diploma.athleteName.length > 26 ? "4.6cqw" : "6.2cqw",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {diploma.athleteName}
+              </p>
+              <p style={{ margin: 0, fontSize: "1.9cqw", lineHeight: 1.35 }}>
+                por superar el nivel <strong style={{ fontWeight: 700 }}>«{diploma.levelName}»</strong> de{" "}
+                <strong style={{ fontWeight: 700 }}>{diploma.templateName}</strong>
+              </p>
+              <p style={{ margin: 0, fontSize: "1.45cqw", color: SOFT }}>
+                {skillDisciplineLabels[diploma.discipline]}, {formatDiplomaDate(diploma.passedOn)}
+              </p>
+            </div>
+
+            {listed.length > 0 ? (
+              <section aria-label="Elementos conseguidos">
+                <p style={{ margin: "0 0 0.8cqw", fontSize: "1.35cqw", fontWeight: 600 }}>Elementos conseguidos</p>
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexWrap: "wrap", gap: "0.6cqw", fontSize: "1.2cqw", lineHeight: 1.2 }}>
+                  {listed.map((achievement, index) => (
+                    <li key={`${achievement.name}-${index}`} style={PILL}>
+                      {achievement.name}
+                      {achievement.apparatus ? ` (${apparatusLabel(achievement.apparatus)})` : ""}
+                    </li>
+                  ))}
+                  {hidden > 0 ? <li style={PILL}>y {hidden} más</li> : null}
+                </ul>
+              </section>
+            ) : null}
+
+            <footer style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4cqw", paddingTop: "3.4cqw", fontSize: "1.2cqw", color: SOFT }}>
+              {["Dirección técnica", "Entrenadora o entrenador"].map((who) => (
+                <span key={who} style={{ borderTop: `0.16cqw solid ${INK}`, paddingTop: "0.6cqw" }}>
+                  {who}
+                </span>
+              ))}
+            </footer>
+          </div>
         </div>
       </article>
     </>

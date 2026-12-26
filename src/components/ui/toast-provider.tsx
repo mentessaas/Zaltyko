@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { CheckCircle2, XCircle, Info, AlertTriangle, X } from "lucide-react";
+import { clubScope } from "@/components/club/ClubRoot";
 import { cn } from "@/lib/utils";
 
 type ToastVariant = "success" | "error" | "info" | "warning";
@@ -28,43 +29,12 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
-/**
- * Tonos de estado del sistema (DESIGN.md, «Tonos de estado»):
- * - success: lavado tapiz con texto zona de seguridad.
- * - info: polvo de magnesio con texto noche e icono tapiz.
- * - warning: aviso en ocre (tinta ocre oscura sobre lavado ocre claro).
- * - error: lavado señal con `signal-ink`. Solo error, deuda o borrado.
- * Los lavados y tintas se adaptan de noche por The Night Mat Rule.
- */
+/** The colour is in the round piece and in its icon; the words are always read on ink. The tones are the light cloths of DESIGN.md. */
 const variantConfig = {
-  success: {
-    icon: CheckCircle2,
-    borderColor: "border-mat/25",
-    bgColor: "bg-mat-wash",
-    textColor: "text-mat-deep",
-    iconColor: "text-mat dark:text-mat-lane",
-  },
-  error: {
-    icon: XCircle,
-    borderColor: "border-signal/30",
-    bgColor: "bg-signal-wash",
-    textColor: "text-signal-ink",
-    iconColor: "text-signal-ink",
-  },
-  warning: {
-    icon: AlertTriangle,
-    borderColor: "border-ochre-line",
-    bgColor: "bg-ochre-wash",
-    textColor: "text-ochre-ink",
-    iconColor: "text-ochre-ink",
-  },
-  info: {
-    icon: Info,
-    borderColor: "border-chalk-line",
-    bgColor: "bg-chalk-dust",
-    textColor: "text-mat-night",
-    iconColor: "text-mat dark:text-mat-lane",
-  },
+  success: { icon: CheckCircle2, tone: "bg-[#b8f36b]" },
+  error: { icon: XCircle, tone: "bg-[#ffb8d0]" },
+  warning: { icon: AlertTriangle, tone: "bg-[#ffd08a]" },
+  info: { icon: Info, tone: "bg-[#bfe6ff]" },
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -119,7 +89,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[2000] flex w-full max-w-md flex-col gap-3 px-4 sm:bottom-6 sm:right-6 sm:px-0">
+      <div className={cn(clubScope, "pointer-events-none fixed inset-x-3 bottom-4 z-[2000] flex flex-col gap-3 !bg-transparent sm:left-auto sm:right-6 sm:bottom-6 sm:w-full sm:max-w-md")}>
         <ToastLiveRegion
           aria-live="polite"
           toasts={toasts.filter((t) => t.variant === "info" || t.variant === "success")}
@@ -158,36 +128,22 @@ function ToastItem({ toast, onDismiss }: { toast: ToastDefinition; onDismiss: (i
   const Icon = config.icon;
 
   return (
-    <div
-      className={cn(
-        "pointer-events-auto animate-in slide-in-from-right-full overflow-hidden rounded-card border shadow-medium transition-colors duration-300",
-        config.borderColor,
-        config.bgColor
-      )}
-    >
-      <div className="flex items-start gap-3 px-4 py-3">
-        <Icon className={cn("h-5 w-5 shrink-0 mt-0.5", config.iconColor)} aria-hidden="true" />
-        <div className="flex-1 min-w-0">
-          <p className={cn("text-sm font-semibold", config.textColor)}>{toast.title}</p>
-          {toast.description && (
-            <p className={cn("mt-1 text-sm", config.textColor)}>
-              {toast.description}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => onDismiss(toast.id)}
-          className={cn(
-            "-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-mat-night/5 dark:hover:bg-white/10",
-            config.textColor,
-            "opacity-70 hover:opacity-100"
-          )}
-          aria-label="Cerrar aviso"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+    <div className="pointer-events-auto flex items-start gap-3 rounded-[20px] bg-club-ink py-3 pl-3.5 pr-1.5 text-club-bg shadow-[0_10px_30px_#0b0d2050] animate-in slide-in-from-bottom-4 [--club-focus:currentColor] motion-reduce:animate-none">
+      <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#161a3a]", config.tone)}>
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1 self-center text-base leading-snug">
+        <p className="font-semibold">{toast.title}</p>
+        {toast.description ? <p className="mt-0.5">{toast.description}</p> : null}
       </div>
+      <button
+        type="button"
+        onClick={() => onDismiss(toast.id)}
+        className="-mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full"
+        aria-label="Cerrar aviso"
+      >
+        <X className="h-5 w-5" aria-hidden="true" />
+      </button>
     </div>
   );
 }

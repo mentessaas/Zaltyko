@@ -14,59 +14,38 @@ export default function GlobalError({
     logger.error("Global error:", error);
   }, [error]);
 
-  // Sustituye al layout raíz, así que no hay Tailwind ni la fuente cargada:
-  // estilos en línea con valores de las escalas del mundo («Magnesio sobre
-  // tapiz») y la pila Archivo/sistema, sin dependencias externas.
+  // Sustituye al layout raíz, así que no hay Tailwind ni fuentes cargadas:
+  // los colores de DESIGN.md en línea y la pila del sistema, sin dependencias.
   return (
     <html lang="es">
       <head>
         <style>{`
           body {
-            margin: 0;
-            font-family: Archivo, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-            background: #F4F6F2;
-            color: #0B1430;
+            margin: 0; min-height: 100dvh; display: flex; flex-direction: column; box-sizing: border-box; padding: 20px;
+            font-family: Figtree, "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, Arial, sans-serif;
+            background: #ffb8d0 linear-gradient(135deg, transparent 38%, #ffcfdf 38% 62%, transparent 62%) fixed;
+            color: #161a3a;
           }
-          .zaltyko-global-error-retry { background: #1E3FA8; }
-          .zaltyko-global-error-retry:hover { background: #14307F; }
-          .zaltyko-global-error-retry:focus-visible { outline: 2px solid #1E3FA8; outline-offset: 2px; }
+          h1, .zaltyko-brand { font-family: Gabarito, "Trebuchet MS", ui-sans-serif, system-ui; font-weight: 700; letter-spacing: -0.012em; }
+          .zaltyko-global-error-retry {
+            min-height: 52px; padding: 0 22px; border: 0; border-radius: 16px; background: #161a3a; color: #ffffff;
+            font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
+          }
+          .zaltyko-global-error-retry:focus-visible { outline: 3px solid #161a3a; outline-offset: 3px; }
         `}</style>
       </head>
       <body>
-        <header style={{ background: "#14307F", height: "4rem", display: "flex", alignItems: "center", padding: "0 1.25rem" }}>
-          <span style={{ color: "#FFFFFF", fontWeight: 900, fontStretch: "72%", letterSpacing: "0.02em", fontSize: "1.125rem" }}>
-            ZALTYKO
-          </span>
-        </header>
-        <main style={{ display: "flex", minHeight: "calc(100vh - 4rem)", alignItems: "center", justifyContent: "center", padding: "2.5rem 1.5rem", boxSizing: "border-box" }}>
-          <div style={{ maxWidth: "36rem", width: "100%" }}>
-            <h1 style={{ margin: 0, fontSize: "clamp(2.25rem, 5vw, 4rem)", fontWeight: 900, fontStretch: "72%", lineHeight: 0.92, textTransform: "uppercase" }}>
-              Error crítico
-            </h1>
-            <p style={{ margin: "1.5rem 0 0", paddingTop: "1.25rem", borderTop: "3px solid #0B1430", color: "#3E4A66", lineHeight: 1.75 }}>
-              Ha ocurrido un error crítico en la aplicación. Por favor, recarga la página.
-            </p>
-            <button
-              type="button"
-              onClick={reset}
-              className="zaltyko-global-error-retry"
-              style={{
-                marginTop: "2rem",
-                minHeight: "44px",
-                borderRadius: "8px",
-                color: "#FFFFFF",
-                padding: "0.625rem 1.5rem",
-                fontSize: "0.875rem",
-                fontWeight: 600,
-                fontFamily: "inherit",
-                border: "none",
-                boxShadow: "0 1px 0 rgba(11,20,48,0.25)",
-                cursor: "pointer",
-              }}
-            >
-              Recargar
-            </button>
-          </div>
+        <span className="zaltyko-brand" style={{ fontSize: "19px" }}>
+          Zaltyko
+        </span>
+        <main style={{ width: "100%", maxWidth: "460px", margin: "auto" }}>
+          <h1 style={{ margin: 0, fontSize: "clamp(38px, 11vw, 56px)", lineHeight: 1.02 }}>Algo ha fallado</h1>
+          <p style={{ margin: "14px 0 26px", fontSize: "18px", lineHeight: 1.45 }}>
+            Vuelve a cargar la página. Si sigue igual, escríbenos a hola@zaltyko.com.
+          </p>
+          <button type="button" onClick={reset} className="zaltyko-global-error-retry">
+            Cargar otra vez
+          </button>
         </main>
       </body>
     </html>

@@ -71,8 +71,8 @@ Constraints:
 ## Brand Commitments
 
 - Name: Zaltyko. Domain: zaltyko.com.
-- Logo + paleta: «Magnesio sobre tapiz» en `DESIGN.md` (tapiz `#1E3FA8`, magnesio `#F4F6F2`, noche `#0B1430`, coral señal para errores y ocre para avisos). `docs/styleguide.md` describe la paleta anterior y no manda.
-- Fonts: Archivo variable en dos anchuras (condensada para titulares y rótulos, normal para trabajar), cargada desde `src/app/layout.tsx`. Las variables CSS conservan los nombres heredados `--font-inter` (`font-sans`) y `--font-space-grotesk` (`font-display`), pero las dos contienen Archivo. Manrope y Space Grotesk ya no se usan.
+- Visual identity: `DESIGN.md`, the only one that rules since 2026-12-23. Every group is recognised by its leotard: flat colour, cloth as the ground, white pieces. «Magnesio sobre tapiz» and the violet palette are retired.
+- Fonts: Gabarito for titles, Figtree for the rest (`src/components/club/ClubRoot.tsx`). Archivo is only in old screens not redrawn yet.
 - Language: Spanish (es_ES).
 - Voice: **flexible** — no binding constraints on tone from the user. Existing copy reads as a colleague dueña, not as corporate SaaS, but this is observation not policy.
 - Visual identity for badges, icons, illustration lives in `src/app/(site)/branding/` and `public/branding/zaltyko/`.
@@ -101,7 +101,7 @@ WCAG 2.2 AA is the product bar (validated in production on landing surfaces). Co
 ## Dirección visual y alcance público (2026-11-09)
 
 - **Usuario principal confirmado (2026-11-08):** la dirección de la academia, es decir, la dueña o el director. Lleva a la vez el negocio y el deporte, trabaja en el ordenador del despacho y consulta el móvil entre sesiones.
-- **Identidad única «Magnesio sobre tapiz»** en toda la plataforma: web pública, `/app` y el panel del club `/owner`. Sustituye a la dirección violeta del panel del club aprobada el 2026-11-07. El sistema está en `DESIGN.md` y `.impeccable/design.json`.
+- **Identidad única desde el 23-12-2026: la de `DESIGN.md`** (el maillot de cada grupo), en la web, el club, las familias, las entrenadoras, el superadmin y la app móvil. Sustituye a «Magnesio sobre tapiz», ya retirado.
 - **Lo que se publica sale de una sola fuente:** `src/lib/launch/essential-public-catalog.ts` (`ESSENTIAL_FEATURES`, `ESSENTIAL_FAQS`).
   - **Qué abarca:** gimnastas y familias, grupos y clases, asistencia por sesión, cuotas con registro manual de pagos y resumen de actividad.
   - **Dónde:** configuración administrativa para España y México.

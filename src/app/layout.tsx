@@ -35,15 +35,15 @@ const bodyFont = localFont({
   declarations: [{ prop: "font-stretch", value: "62% 125%" }],
 });
 
-// La tesis de dirección visual vive en DESIGN.md («Contrato de dirección»);
-// no se incrusta en el HTML que reciben las academias.
+// La marca vive en DESIGN.md y se enciende con ClubRoot. Estas dos fuentes son
+// las de las pantallas que aún no se han redibujado.
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  themeColor: "#14307F",
+  themeColor: "#2340d9",
   viewportFit: "cover",
 };
 

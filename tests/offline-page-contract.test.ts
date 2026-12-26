@@ -13,9 +13,11 @@ describe("public/offline.html", () => {
     expect(html).toMatch(/<a class="retry-btn" href="\/">/);
   });
 
-  it("usa los valores del mundo sin fuentes ni recursos externos", () => {
-    expect(html).toContain('<meta name="theme-color" content="#14307F">');
-    expect(html).toContain("#1E3FA8");
+  it("usa los colores de la marca sin fuentes ni recursos externos", () => {
+    expect(html).toContain('<meta name="theme-color" content="#ffd08a">');
+    expect(html).toContain("#161a3a");
+    // Nothing of the retired look (DESIGN.md).
+    expect(html).not.toMatch(/#1E3FA8|#0B1430|Archivo|uppercase/i);
     expect(html).not.toMatch(/Outfit|#0D47A1|#2196F3|#EF6B6B|linear-gradient/);
     expect(html).not.toMatch(/https?:\/\//);
   });

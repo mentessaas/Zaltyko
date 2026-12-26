@@ -82,43 +82,45 @@ export default async function OwnerInactiveAthletesPage({
       organizationName={scope.organization.name}
       locationId={scope.selectedLocationId}
     >
-      <PageHeader
-        title="Gimnastas sin venir"
-        description={`Con inscripción activa y sin ninguna asistencia en los últimos ${INACTIVE_ATHLETE_DAYS} días, en clases que sí han pasado lista.`}
-        className={ownerUi.pageHeader}
-      />
-      <section className={ownerUi.card} aria-labelledby="inactive-athletes-title">
-        <h2 id="inactive-athletes-title" className={ownerUi.sectionTitle}>
-          {total === 0 ? "Nadie" : total === 1 ? "1 gimnasta" : `${total} gimnastas`}
-        </h2>
-        {rows.length === 0 ? (
-          <p className={`${ownerUi.muted} mt-3`}>
-            Ahora mismo todas las gimnastas con inscripción activa han venido en las últimas dos semanas.
-          </p>
-        ) : (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {rows.map((row) => (
-              <li key={row.athleteId} className={ownerUi.listItem}>
-                <p className="font-semibold text-z-ink">{row.displayName}</p>
-                <p className={ownerUi.muted}>
-                  {row.lastPresentOn
-                    ? `Última vez: ${dateFormat.format(new Date(`${row.lastPresentOn}T00:00:00Z`))}`
-                    : "Sin asistencias registradas"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-        {total > rows.length ? (
-          <p className={`${ownerUi.muted} mt-4`}>Se muestran las primeras {rows.length} por apellido.</p>
-        ) : null}
-        <Link
-          href={`/owner/attendance?${new URLSearchParams({ organizationId: scope.organization.id })}`}
-          className={`${ownerUi.textLink} mt-4 inline-block`}
-        >
-          Ir a Pasar lista
-        </Link>
-      </section>
+      <main className={ownerUi.page}>
+        <PageHeader
+          title="Gimnastas sin venir"
+          description={`Con inscripción activa y sin ninguna asistencia en los últimos ${INACTIVE_ATHLETE_DAYS} días, en clases que sí han pasado lista.`}
+          className={ownerUi.pageHeader}
+        />
+        <section className={ownerUi.card} aria-labelledby="inactive-athletes-title">
+          <h2 id="inactive-athletes-title" className={ownerUi.sectionTitle}>
+            {total === 0 ? "Nadie" : total === 1 ? "1 gimnasta" : `${total} gimnastas`}
+          </h2>
+          {rows.length === 0 ? (
+            <p className={`${ownerUi.muted} mt-3`}>
+              Ahora mismo todas las gimnastas con inscripción activa han venido en las últimas dos semanas.
+            </p>
+          ) : (
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {rows.map((row) => (
+                <li key={row.athleteId} className={ownerUi.listItem}>
+                  <p className="font-semibold text-z-ink">{row.displayName}</p>
+                  <p className={ownerUi.muted}>
+                    {row.lastPresentOn
+                      ? `Última vez: ${dateFormat.format(new Date(`${row.lastPresentOn}T00:00:00Z`))}`
+                      : "Sin asistencias registradas"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {total > rows.length ? (
+            <p className={`${ownerUi.muted} mt-4`}>Se muestran las primeras {rows.length} por apellido.</p>
+          ) : null}
+          <Link
+            href={`/owner/attendance?${new URLSearchParams({ organizationId: scope.organization.id })}`}
+            className={`${ownerUi.textLink} mt-4 inline-block`}
+          >
+            Ir a Pasar lista
+          </Link>
+        </section>
+      </main>
     </OwnerWorkspacePageShell>
   );
 }

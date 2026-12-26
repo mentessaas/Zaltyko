@@ -1,5 +1,5 @@
 /**
- * Switch for the redesigned interface (docs/design/club-ui.md). Off by default
+ * Switch for the redesigned interface (DESIGN.md). Off by default
  * and only on with the exact text "true". Server-only: decide in a layout or a
  * page and pass the result down.
  */

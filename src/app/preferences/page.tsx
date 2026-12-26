@@ -2,7 +2,9 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
+
+import { ClubButton } from "@/components/club/controls";
+import { EntryShell } from "@/components/club/entry/EntryShell";
 
 type Status = "loading" | "ready" | "saving" | "saved" | "error";
 
@@ -23,6 +25,19 @@ interface Prefs {
   transactional: boolean;
   marketing: boolean;
 }
+
+const OPTIONS = [
+  {
+    key: "transactional",
+    name: "Los del servicio",
+    text: "Cobros, recordatorios de clase y enlaces para entrar. Si los quitas, puedes perderte avisos importantes.",
+  },
+  {
+    key: "marketing",
+    name: "Novedades",
+    text: "Lo nuevo de Zaltyko. Solo te las mandamos si lo marcas, y dejan de llegar en cuanto lo quitas.",
+  },
+] as const satisfies ReadonlyArray<{ key: keyof Prefs; name: string; text: string }>;
 
 /**
  * Pagina publica `/preferences` (ZAL-324 Gap 5).
@@ -75,14 +90,14 @@ function PreferencesInner() {
           setStatus("error");
           setErrorMessage(
             (body && !body.ok && body.message) ||
-              "El enlace de preferencias no es valido o ha expirado."
+              "El enlace no vale o ha caducado."
           );
         }
       })
       .catch(() => {
         if (!cancelled) {
           setStatus("error");
-          setErrorMessage("No se pudo cargar la pagina. Intentalo de nuevo.");
+          setErrorMessage("No se ha podido abrir. Inténtalo de nuevo.");
         }
       });
     return () => {
@@ -107,131 +122,74 @@ function PreferencesInner() {
         setStatus("error");
         setErrorMessage(
           (body && !body.ok && body.message) ||
-            "No se pudieron guardar los cambios. Intentalo de nuevo."
+            "No se ha podido guardar. Inténtalo de nuevo."
         );
       }
     } catch {
       setStatus("error");
-      setErrorMessage("Error de red. Intentalo de nuevo.");
+      setErrorMessage("No hay conexión. Inténtalo de nuevo.");
     }
   };
 
+  const shell = { title: "Qué correos quieres", backHref: "/", backLabel: "Ir al inicio" };
   if (status === "loading") {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-background px-4">
-        <div className="w-full max-w-lg rounded-lg border border-border bg-card p-8 shadow-sm">
-          <h1 className="text-2xl font-semibold text-foreground">
-            Preferencias de email
-          </h1>
-          <p className="mt-4 text-muted-foreground">Cargando...</p>
-        </div>
-      </main>
+      <EntryShell {...shell}>
+        <p role="status">Buscando lo que tienes elegido…</p>
+      </EntryShell>
     );
   }
 
-  if (status === "error") {
+  // Without an address there is nothing to choose; with it, a failed save keeps what she had marked.
+  if (status === "error" && !email) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-background px-4">
-        <div className="w-full max-w-lg rounded-lg border border-border bg-card p-8 shadow-sm">
-          <h1 className="text-2xl font-semibold text-foreground">
-            Preferencias de email
-          </h1>
-          <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-            <p className="font-medium">No pudimos cargar tus preferencias.</p>
-            {errorMessage && <p className="mt-1">{errorMessage}</p>}
-            <p className="mt-2">
-              Solicita un nuevo enlace desde el pie del ultimo email.
-            </p>
-          </div>
+      <EntryShell {...shell}>
+        <div role="alert">
+          <p className="font-semibold">No hemos podido abrir tus preferencias.</p>
+          {errorMessage ? <p className="mt-1">{errorMessage}</p> : null}
+          <p className="mt-3">Pide un enlace nuevo desde el pie del último correo.</p>
         </div>
-      </main>
+      </EntryShell>
     );
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-lg rounded-lg border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold text-foreground">
-          Preferencias de email
-        </h1>
-        {email && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Para: <span className="font-medium text-foreground">{email}</span>
-          </p>
-        )}
-
-        <fieldset className="mt-6 space-y-4">
-          <legend className="sr-only">Tipos de email</legend>
-
-          <label className="flex items-start gap-3 rounded-md border border-border p-4">
+    <EntryShell {...shell} description={email ? <p>Para {email}</p> : null}>
+      <fieldset className="grid gap-3">
+        <legend className="sr-only">Tipos de correo</legend>
+        {OPTIONS.map(({ key, name, text }) => (
+          <label key={key} className="flex items-start gap-3">
             <input
               type="checkbox"
-              checked={prefs.transactional}
-              onChange={(e) =>
-                setPrefs((p) => ({ ...p, transactional: e.target.checked }))
-              }
-              className="mt-1 h-4 w-4 rounded border-border"
-              aria-describedby="transactional-desc"
+              checked={prefs[key]}
+              onChange={(event) => setPrefs((current) => ({ ...current, [key]: event.target.checked }))}
+              className="mt-0.5 shrink-0"
+              aria-describedby={`${key}-text`}
             />
             <span>
-              <span className="block font-medium text-foreground">
-                Emails operativos
-              </span>
-              <span id="transactional-desc" className="block text-sm text-muted-foreground">
-                Avisos de cobros, recordatorios de clase, magic links de acceso.
-                Zaltyko los envia como parte del servicio: si los apagas aqui,
-                puedes perderte avisos importantes (RGPD Art. 6(1)(b)).
+              <span className="block font-semibold">{name}</span>
+              <span id={`${key}-text`} className="block">
+                {text}
               </span>
             </span>
           </label>
-
-          <label className="flex items-start gap-3 rounded-md border border-border p-4">
-            <input
-              type="checkbox"
-              checked={prefs.marketing}
-              onChange={(e) =>
-                setPrefs((p) => ({ ...p, marketing: e.target.checked }))
-              }
-              className="mt-1 h-4 w-4 rounded border-border"
-              aria-describedby="marketing-desc"
-            />
-            <span>
-              <span className="block font-medium text-foreground">
-                Emails comerciales
-              </span>
-              <span id="marketing-desc" className="block text-sm text-muted-foreground">
-                Novedades del producto, casos de exito, invitaciones a webinars.
-                Consentimiento explicito (RGPD Art. 6(1)(a)): si los apagas,
-                Zaltyko deja de enviarlos inmediatamente.
-              </span>
-            </span>
-          </label>
-        </fieldset>
-
-        <div className="mt-6 flex items-center justify-between gap-2">
-          <a
-            href={`/unsubscribe?token=${encodeURIComponent(token)}`}
-            className="text-sm text-muted-foreground underline"
-          >
-            Darme de baja de todo
-          </a>
-          <button
-            type="button"
-            onClick={() => void onSave(prefs)}
-            disabled={status === "saving"}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          >
-            {status === "saving" ? "Guardando..." : "Guardar preferencias"}
-          </button>
-        </div>
-
-        {status === "saved" && (
-          <p className="mt-4 text-sm text-emerald-700">
-            Preferencias guardadas. Gracias.
-          </p>
-        )}
-      </div>
-    </main>
+        ))}
+      </fieldset>
+      <ClubButton tone="go" className="mt-6 w-full" disabled={status === "saving"} onClick={() => void onSave(prefs)}>
+        {status === "saving" ? "Guardando…" : "Guardar"}
+      </ClubButton>
+      <p role="status" className="mt-3 font-semibold empty:hidden">
+        {status === "saved" ? "Guardado." : null}
+      </p>
+      {status === "error" ? (
+        <p role="alert" className="mt-3 font-semibold text-club-due">
+          {errorMessage}
+        </p>
+      ) : null}
+      <p className="mt-5">
+        <a href={`/unsubscribe?token=${encodeURIComponent(token)}`}>No quiero ninguno</a>
+      </p>
+    </EntryShell>
   );
 }
 
@@ -244,14 +202,9 @@ export default function PreferencesPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen flex items-center justify-center bg-background px-4">
-          <div className="w-full max-w-lg rounded-lg border border-border bg-card p-8 shadow-sm">
-            <h1 className="text-2xl font-semibold text-foreground">
-              Preferencias de email
-            </h1>
-            <p className="mt-4 text-muted-foreground">Cargando...</p>
-          </div>
-        </main>
+        <EntryShell title="Qué correos quieres" backHref="/" backLabel="Ir al inicio">
+          <p role="status">Buscando lo que tienes elegido…</p>
+        </EntryShell>
       }
     >
       <PreferencesInner />

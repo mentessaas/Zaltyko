@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { directoryFetch, buttonClass } from "./EntryEditor";
+import { ClubButton } from "@/components/club/controls";
+import { directoryFetch } from "./EntryEditor";
 export function ConsentLink({
   id,
   token,
@@ -19,8 +20,8 @@ export function ConsentLink({
           ? "Confirma para cancelar esta finalidad. No necesitas iniciar sesión."
           : "Confirma solo si solicitaste esta comunicación. No autoriza otras finalidades."}
       </p>
-      <button
-        className={buttonClass}
+      <ClubButton
+        className="w-full"
         disabled={done}
         onClick={async () => {
           try {
@@ -40,7 +41,7 @@ export function ConsentLink({
         }}
       >
         {withdraw ? "Darme de baja" : "Confirmar mi solicitud"}
-      </button>
+      </ClubButton>
       <p role="status">{message}</p>
     </div>
   );

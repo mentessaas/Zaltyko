@@ -2,6 +2,8 @@ import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { CLUB_COLORS } from "@/lib/club-ui/design";
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function pngSize(relativePath: string) {
@@ -41,10 +43,10 @@ describe("brand asset contract", () => {
       start_url: string;
       icons: Array<{ src: string }>;
     };
-    // «Magnesio sobre tapiz»: zona de seguridad como theme-color (la misma que
-    // `viewport.themeColor` del layout raíz) y magnesio como fondo de arranque.
-    expect(manifest.background_color).toBe("#F4F6F2");
-    expect(manifest.theme_color).toBe("#14307F");
+    // The blue of the brand (the same as `viewport.themeColor` of the root layout) on white (DESIGN.md).
+    expect(manifest.background_color).toBe(CLUB_COLORS.light.bg);
+    expect(manifest.theme_color).toBe(CLUB_COLORS.light.go);
+    expect(readFileSync(`${root}src/app/layout.tsx`, "utf8")).toContain(`themeColor: "${CLUB_COLORS.light.go}"`);
     // From the home screen each person goes to her own place, not to the public site.
     expect(manifest.start_url).toBe("/auth/redirect");
     for (const icon of manifest.icons) {

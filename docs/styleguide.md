@@ -1,3 +1,5 @@
+> **RETIRED. Do not use it.** The brand is in [DESIGN.md](../DESIGN.md).
+
 # Zaltyko Style Guide
 
 ## Paleta de Colores

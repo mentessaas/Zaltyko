@@ -4,6 +4,13 @@
 
 Before any relevant code, product, pricing, migration, security, roadmap, or documentation change, read `vault/00-Inicio/Guia de trabajo para agentes.md`. That note is the operational source for Zaltyko's active direction (pricing v3.0, limited family/athlete portal, migration discipline) **and** for multi-agent coordination — this repo is worked concurrently by Claude Code, Codex, and possibly other agents, and that guide's "Coordinacion entre agentes en paralelo" section has the concrete rules for not stepping on each other (check recent git log/changelog before touching a file, don't widen RLS to patch a symptom without confirming the request even goes through RLS, flag unapplied migrations explicitly, don't silently resolve contradictory decisions). `AGENTS.md` (which Codex reads) points to the same note — keep them in sync.
 
+## Brand (read before any screen, email, image or private page)
+
+`DESIGN.md` is the only guide, live since 2026-12-23: the leotard of each group, cloth as the ground, Gabarito and
+Figtree, pieces of `src/components/club/`. «Magnesio sobre tapiz» (blue mat, Archivo in capitals, `mat-*`,
+`chalk-*`, `font-display`) and the violet palette are retired: never use them for something new, even when the file
+next door still does. No page is white from top to bottom. `tests/brand-ratchet.test.ts` holds it.
+
 ## Stack
 
 - **Framework:** Next.js 15.5 (App Router)

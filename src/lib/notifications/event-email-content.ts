@@ -85,23 +85,23 @@ export function generateEventEmailContent(
   const subject = `Nuevo evento: ${event.title} - ${academyName}`;
 
   const html = `
-    <div style="font-family: Inter, Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #0D47A1; font-family: Poppins, sans-serif; font-weight: 700;">Nuevo evento de ${academyNameEscaped}</h2>
-      <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin: 20px 0;">
-        <h3 style="color: #1f2937; margin-top: 0;">${title}</h3>
-        ${description ? `<p style="color: #4b5563; line-height: 1.6;">${description}</p>` : ""}
-        <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #e5e7eb;">
-          <p style="color: #6b7280; margin: 8px 0;"><strong>Fecha:</strong> ${dateText}</p>
-          ${locationTextEscaped ? `<p style="color: #6b7280; margin: 8px 0;"><strong>Ubicación:</strong> ${locationTextEscaped}</p>` : ""}
-          ${contactEmail ? `<p style="color: #6b7280; margin: 8px 0;"><strong>Contacto:</strong> ${contactEmail}</p>` : ""}
-          ${contactPhone ? `<p style="color: #6b7280; margin: 8px 0;"><strong>Teléfono:</strong> ${contactPhone}</p>` : ""}
-          ${websiteUrl ? `<p style="color: #6b7280; margin: 8px 0;"><strong>Web:</strong> <a href="${websiteEscaped}" style="color: #0D47A1;">${websiteEscaped}</a></p>` : ""}
+    <div style="font-family: Figtree, 'Segoe UI', Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #2340d9; font-family: Gabarito, 'Trebuchet MS', sans-serif; font-weight: 700;">Nuevo evento de ${academyNameEscaped}</h2>
+      <div style="background-color: #f1f1f7; padding: 20px; border-radius: 8px; margin: 20px 0;">
+        <h3 style="color: #161a3a; margin-top: 0;">${title}</h3>
+        ${description ? `<p style="color: #5a5f80; line-height: 1.6;">${description}</p>` : ""}
+        <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid #e2e2ed;">
+          <p style="color: #5a5f80; margin: 8px 0;"><strong>Fecha:</strong> ${dateText}</p>
+          ${locationTextEscaped ? `<p style="color: #5a5f80; margin: 8px 0;"><strong>Ubicación:</strong> ${locationTextEscaped}</p>` : ""}
+          ${contactEmail ? `<p style="color: #5a5f80; margin: 8px 0;"><strong>Contacto:</strong> ${contactEmail}</p>` : ""}
+          ${contactPhone ? `<p style="color: #5a5f80; margin: 8px 0;"><strong>Teléfono:</strong> ${contactPhone}</p>` : ""}
+          ${websiteUrl ? `<p style="color: #5a5f80; margin: 8px 0;"><strong>Web:</strong> <a href="${websiteEscaped}" style="color: #2340d9;">${websiteEscaped}</a></p>` : ""}
         </div>
       </div>
-      <p style="color: #6b7280; font-size: 12px;">
+      <p style="color: #5a5f80; font-size: 12px;">
         Has recibido esta notificación porque formas parte del ${notificationTypeText} de ${academyNameEscaped}.
       </p>
-      <p style="color: #6b7280; font-size: 12px;">
+      <p style="color: #5a5f80; font-size: 12px;">
         Si tienes alguna pregunta, puedes responder a este correo o contactarnos en ${config.brevo.supportEmail}
       </p>
     </div>
