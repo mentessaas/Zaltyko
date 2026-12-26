@@ -31,6 +31,7 @@ import {
   type LibraryScope,
 } from "./element-library-client";
 import { elementGroupName, formatCatalogGroup, formatCatalogValue } from "./format";
+import { ElementSymbol } from "@/components/element-library/ElementSymbol";
 
 /** Por código de edición y aparato, los grupos con su nombre (de `data/editions.json`). */
 export type ElementLibraryGroupLabels = Record<string, Partial<Record<string, { key: string; label: string }[]>>>;
@@ -396,7 +397,8 @@ export function ElementLibraryBrowser({
                       )}
                       onClick={(event) => openCard(element, event.currentTarget)}
                     >
-                      <span className="grid min-w-0 gap-1">
+                      <ElementSymbol elementKey={element.elementKey} className="h-12 w-12 text-z-ink" />
+                      <span className="grid min-w-0 flex-1 gap-1">
                         <span className="font-semibold text-z-ink [overflow-wrap:anywhere]">{element.shortName}</span>
                         <span className="text-sm text-z-soft [overflow-wrap:anywhere]">{element.name}</span>
                         <span className="text-xs text-z-soft">

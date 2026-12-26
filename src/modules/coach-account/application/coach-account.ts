@@ -323,7 +323,7 @@ export async function getCoachPlan(userId: string, planId: string): Promise<Coac
         ...block,
         catalogLink:
           catalogElementId && view
-            ? { id: catalogElementId, name: view.name, status: view.status, replacementId: view.replacementId }
+            ? { id: catalogElementId, name: view.name, elementKey: view.elementKey, status: view.status, replacementId: view.replacementId }
             : null,
       };
     }),

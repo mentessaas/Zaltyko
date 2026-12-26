@@ -411,6 +411,29 @@ Quedan para más adelante los manejos de cada aparato, los elementos dinámicos
 con rotación y los preacrobáticos: no llevan un valor propio como estos, y hay
 que decidir antes cómo se enseñan.
 
+### 13. Símbolos de los jueces (enmienda del 26-12-2026)
+
+Elvis los pidió ese día: «las imágenes de los elementos como las utilizan los
+jueces» y «no los copies, adáptalos fielmente pero con nuestra marca y colores».
+
+1. **Qué son.** El Código dice que los jueces apuntan los elementos «en
+   notación de símbolos». Es una escritura: unos pocos trazos que se combinan
+   (cuerpo, medio giro, giro entero, círculo, lateral, ayuda, pierna de
+   impulso). No son los dibujos de la gimnasta, que siguen prohibidos (§5).
+2. **Cómo se hacen.** Los traza Zaltyko en código, con piezas propias en un
+   cuadrado de 64, grosor, proporciones y colores nuestros. No se usa, calca ni
+   guarda ningún archivo de la FIG. Aquí la comprobación es la contraria que en
+   los textos: otra sesión los compara uno a uno con el Código para que un juez
+   lea el mismo elemento.
+3. **El color ayuda y no es el único dato:** tinta, el cuerpo; frambuesa, el
+   giro; violeta, el círculo o la flexión atrás; azul, lo demás. La forma basta.
+4. **Accesibilidad.** El símbolo va siempre junto al nombre y es invisible para
+   un lector de pantalla.
+5. **Riesgo que decide Elvis.** El Código de la femenina y el cuaderno de
+   símbolos de la masculina reservan su contenido y prohíben copiarlo sin
+   permiso de la FIG. En el de rítmica no se encontró esa frase. No lo ha mirado
+   un abogado. Nada de esto se publica sin que Elvis lo decida.
+
 ## Consecuencias
 
 - Vocabulario común sin perder el texto libre; lo que existe no cambia.

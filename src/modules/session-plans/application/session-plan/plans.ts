@@ -252,7 +252,7 @@ async function readPlanView(
     const view = linkViews?.get(catalogId);
     // La clave foránea impide que desaparezca; si aun así faltara, se avisa como retirado.
     return view
-      ? { id: catalogId, name: view.name, status: view.status, replacementId: view.replacementId }
+      ? { id: catalogId, name: view.name, elementKey: view.elementKey, status: view.status, replacementId: view.replacementId }
       : { id: catalogId, name: "Elemento de la biblioteca", status: "withdrawn", replacementId: null };
   };
   return {

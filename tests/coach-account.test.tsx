@@ -239,7 +239,9 @@ describe("the plan editor", () => {
     expect(within(dialog).getByRole("heading", { name: "Dificultades corporales" })).toBeTruthy();
     const card = await within(dialog).findByRole("button", { name: /Zancada/ });
     // Its family says more than «Grupo 1», and its value is in points.
-    expect(card.textContent).toBe("0,30ZancadaSaltos");
+    expect(card.textContent).toBe("ZancadaSaltos0,30");
+    // The symbol a judge writes stands before the name, and the plan keeps it.
+    expect(card.querySelector("[data-symbol=rgj_split]")).toBeTruthy();
     expect(asked[0]).toContain("discipline=rhythmic&apparatus=body");
     fireEvent.click(card);
     // The document is a link with its name, not four lines of address.
@@ -247,7 +249,7 @@ describe("the plan editor", () => {
     expect(source.getAttribute("href")).toBe(documentUrl);
     expect(source.closest("p")?.textContent).not.toContain("https://");
     fireEvent.click(await screen.findByRole("button", { name: "Ponerlo en el plan" }));
-    expect(screen.getByText("De la biblioteca: Zancada")).toBeTruthy();
+    expect(screen.getByText("De la biblioteca: Zancada").parentElement?.querySelector("[data-symbol=rgj_split]")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cinta" }).getAttribute("aria-pressed")).toBe("true");
   });
 

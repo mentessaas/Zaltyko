@@ -12,6 +12,7 @@ import { ElementAttribution } from "./ElementAttribution";
 import dynamic from "next/dynamic";
 import { LIBRARY_UNAVAILABLE_MESSAGE, putElementNote, type LibraryScope } from "./element-library-client";
 import { formatCatalogGroup, formatCatalogValue, formatFigReference } from "./format";
+import { ElementSymbol, hasElementSymbol } from "@/components/element-library/ElementSymbol";
 
 const ElementAnimation = dynamic(
   () => import("@/modules/element-library/animation/ElementAnimation").then((module) => module.ElementAnimation),
@@ -74,6 +75,11 @@ export function ElementCard({
 
   return (
     <div className="grid gap-5">
+      {hasElementSymbol(card.elementKey) ? (
+        <div className="grid place-items-center rounded-2xl bg-z-brand-50 p-3 text-z-ink">
+          <ElementSymbol elementKey={card.elementKey} className="h-32 w-32" />
+        </div>
+      ) : null}
       {animationsEnabled ? (
         <ElementAnimation
           key={`${card.edition.code}:${card.elementKey}`}

@@ -5,6 +5,7 @@ import type { CoachPlanBlock } from "@/modules/coach-account/domain/coach-accoun
 import { ClubIcon } from "../ClubIcon";
 import { apparatusWord, kindWord, planLook } from "../coach/words";
 import { Cloth, groupVars } from "../Leotard";
+import { ElementSymbol, hasElementSymbol } from "@/components/element-library/ElementSymbol";
 
 /**
  * The parts of a class, to read in the gym or on paper. The ones with an apparatus are dressed: in her own plans
@@ -61,10 +62,18 @@ export function PlanParts<Block extends CoachPlanBlock & { done?: boolean }>({
               <h2 className="text-[17px] font-semibold [font-family:inherit]">{title}</h2>
               <p className="mt-1 whitespace-pre-line break-words text-xl leading-snug">{block.content}</p>
               {block.catalogLink ? (
-                <p className="mt-1.5">
-                  De la biblioteca: {block.catalogLink.name}
-                  {block.catalogLink.status === "withdrawn" ? " (ya no está)" : ""}
-                </p>
+                <div className="mt-2 flex items-center gap-3">
+                  {hasElementSymbol(block.catalogLink.elementKey) ? (
+                    <span className="rounded-2xl bg-club-bg p-1.5 text-club-ink">
+                      <ElementSymbol elementKey={block.catalogLink.elementKey} className="h-14 w-14" />
+                    </span>
+                  ) : null}
+                  <p>
+                    <span className={hasElementSymbol(block.catalogLink.elementKey) ? "sr-only" : undefined}>De la biblioteca: </span>
+                    {block.catalogLink.name}
+                    {block.catalogLink.status === "withdrawn" ? " (ya no está)" : ""}
+                  </p>
+                </div>
               ) : null}
               {block.done && !onDone ? <p className="mt-1.5 font-semibold">Hecho</p> : null}
             </div>

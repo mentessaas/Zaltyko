@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
+import { cn } from "@/lib/utils";
 import { elementGroupName, formatCatalogValue } from "@/components/element-library/format";
 import {
   CATALOG_APPARATUS_BY_DISCIPLINE,
@@ -18,6 +19,7 @@ import type {
   PersonElementSummary,
 } from "@/modules/element-library/application/person-reads";
 import { ElementAnimation } from "@/modules/element-library/animation/ElementAnimation";
+import { ElementSymbol, hasElementSymbol } from "@/components/element-library/ElementSymbol";
 import { toSessionPlanApparatus } from "@/modules/shared/domain/discipline-keys";
 
 import { ClubDialog } from "../ClubDialog";
@@ -176,13 +178,16 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
               onClick={() => setOpen(element)}
               className="flex min-h-[68px] w-full items-center gap-3.5 rounded-2xl bg-club-fill p-2.5 pr-4 text-left hover:bg-club-fill-2"
             >
-              <span className="grid h-12 w-14 shrink-0 place-items-center rounded-xl bg-club-bg font-club-display text-lg font-bold">
-                {element.valueLetter ?? formatCatalogValue(element).replace(" p.", "")}
-              </span>
+              {hasElementSymbol(element.elementKey) ? (
+                <ElementSymbol elementKey={element.elementKey} className="h-14 w-14 rounded-xl bg-club-bg p-1.5" />
+              ) : (
+                <Value element={element} className="grid h-12 w-14 place-items-center rounded-xl bg-club-bg" />
+              )}
               <span className="min-w-0 flex-1">
                 <b className="block font-semibold leading-snug">{element.shortName}</b>
                 <span className="block text-[15px] text-club-soft">{elementGroupName(element)}</span>
               </span>
+              {hasElementSymbol(element.elementKey) ? <Value element={element} /> : null}
             </button>
           </li>
         ))}
@@ -243,6 +248,11 @@ function ElementSheet({
           <ClubIcon name="cerrar" />
         </button>
       </header>
+      {hasElementSymbol(element.elementKey) ? (
+        <div className="grid place-items-center rounded-2xl bg-club-fill p-3">
+          <ElementSymbol elementKey={element.elementKey} className="h-36 w-36" />
+        </div>
+      ) : null}
       {failed ? <p role="alert">{failed}</p> : null}
       {card && animations ? (
         <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} {...club} />
@@ -255,13 +265,19 @@ function ElementSheet({
         </p>
       ) : null}
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
-      {card ? <Attribution text={card.attribution} url={card.edition.documentUrl} /> : null}
+      {card ? <Attribution text={card.attribution} url={card.edition.documentUrl} symbol={hasElementSymbol(card.elementKey)} /> : null}
     </article>
   );
 }
 
+const Value = ({ element, className }: { element: PersonElementSummary; className?: string }) => (
+  <span className={cn("shrink-0 font-club-display text-lg font-bold", className)}>
+    {element.valueLetter ?? formatCatalogValue(element).replace(" p.", "")}
+  </span>
+);
+
 /** The fixed footer, with the address of the official document behind its name: written out it takes four lines. */
-function Attribution({ text, url }: { text: string; url: string }) {
+function Attribution({ text, url, symbol }: { text: string; url: string; symbol: boolean }) {
   const name = "documento oficial";
   const [before, after] = text.split(`${name}: ${url}`);
   return (
@@ -278,6 +294,7 @@ function Attribution({ text, url }: { text: string; url: string }) {
       ) : (
         text
       )}
+      {symbol ? " El símbolo lo ha dibujado Zaltyko, con la notación que usan los jueces." : null}
     </p>
   );
 }

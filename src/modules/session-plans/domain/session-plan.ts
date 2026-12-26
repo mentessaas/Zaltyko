@@ -356,6 +356,8 @@ export type BlockCatalogLink = {
   id: string;
   /** Nombre del elemento en la biblioteca; el bloque conserva su propio contenido. */
   name: string;
+  /** Para su símbolo; falta si el elemento ya no se encuentra. */
+  elementKey?: string;
   status: BlockCatalogLinkStatus;
   replacementId: string | null;
 };

@@ -194,6 +194,7 @@ export type SaveElementNoteResult = {
 export type CatalogLinkStatus = "current" | "withdrawn" | "previous_edition";
 
 export type CatalogLinkView = {
+  elementKey: string;
   name: string;
   shortName: string;
   apparatus: CatalogApparatus;
