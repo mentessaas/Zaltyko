@@ -80,10 +80,10 @@ describe("data/editions.json", () => {
   it("rítmica: el valor es el que dice su número, y ningún nombre se repite", () => {
     const { elements } = files.find((file) => file.edition === "fig-rg-2025-2028")!;
     const count = (group: string) => elements.filter((element) => element.group === group).length;
-    expect({ saltos: count("1"), equilibrios: count("2") }).toEqual({ saltos: 70, equilibrios: 36 });
+    expect({ saltos: count("1"), equilibrios: count("2"), rotaciones: count("3") }).toEqual({ saltos: 70, equilibrios: 36, rotaciones: 33 });
     for (const { figReference, group, valuePoints, name, shortName, description } of elements) {
       // 1.2105 es el salto 21 de valor 0,5: las dos últimas cifras son décimas.
-      expect(figReference).toMatch(/^[12]\.\d{1,2}0\d$/);
+      expect(figReference).toMatch(/^[123]\.\d{1,2}0\d$/);
       expect(figReference![0]).toBe(group);
       expect(Math.round(valuePoints! * 10), figReference).toBe(Number(figReference!.slice(-2)));
       expect(`${name} ${shortName} ${description}`, figReference).not.toMatch(/anillo|\baros?\b|código|fig\b/i);

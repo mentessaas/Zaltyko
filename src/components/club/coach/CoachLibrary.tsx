@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
-import { BODY_GROUPS, elementGroupName, formatCatalogValue, isBalanceOnTheFoot } from "@/components/element-library/format";
+import { BODY_GROUPS, elementGroupName, formatCatalogValue, formatFigReference, valueNote } from "@/components/element-library/format";
 import {
   CATALOG_APPARATUS_BY_DISCIPLINE,
   catalogApparatusLabel,
@@ -148,7 +148,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
           </div>
         )}
         {apparatus === "body" && families.length > 1 ? (
-          <div role="group" aria-label="Familia" className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+          <div role="group" aria-label="Familia" className="relative flex flex-wrap gap-1.5 py-1">
             {[null, ...families].map((one) => (
               <button key={one ?? "all"} type="button" aria-pressed={one === family} onClick={() => setFamily(one)} className={CHIP}>
                 {one ? (BODY_GROUPS[one] ?? one) : "Todas"}
@@ -238,6 +238,7 @@ function ElementSheet({
   children?: ReactNode;
 }) {
   const [card, setCard] = useState<PersonElementCard | null>(null);
+  const note = valueNote(element);
   const [failed, setFailed] = useState("");
   useEffect(() => {
     const stop = new AbortController();
@@ -257,6 +258,7 @@ function ElementSheet({
           <p className="mt-1.5 text-club-soft">
             {catalogApparatusLabel(element.apparatus)}, {elementGroupName(element).toLowerCase()}, valor{" "}
             {formatCatalogValue(element)}
+            {element.figReference ? <span className="block">{formatFigReference(element.figReference)} del Código</span> : null}
           </p>
         </div>
         <button
@@ -278,7 +280,7 @@ function ElementSheet({
         <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} {...club} />
       ) : null}
       {card?.description ? <p className="whitespace-pre-line text-lg leading-snug">{card.description}</p> : null}
-      {isBalanceOnTheFoot(element) ? <p className="text-club-soft">Es su valor en relevé. En pie plano, 0,10 menos.</p> : null}
+      {note ? <p className="text-club-soft">{note}</p> : null}
       {card?.localVocabulary ? (
         <p className="text-club-soft">
           En {card.localVocabulary.countryName}:{" "}
