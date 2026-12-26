@@ -360,6 +360,16 @@ describe("filtro del catálogo", () => {
   const keys = (filter: Parameters<typeof filterCatalogElements>[1]) =>
     filterCatalogElements(catalog, filter).map((element) => element.elementKey);
 
+  it("encuentra por el número del Código, solo desde su principio", () => {
+    const numbered = [["a", "1.2103"], ["b", "1.2105"], ["c", "2.121"], ["d", null]].map(([elementKey, figReference]) => ({
+      elementKey: elementKey!, figReference: figReference ?? null, name: "Elemento", shortName: "Elemento", apparatus: "body", group: "1",
+    }));
+    const by = (query: string) => filterCatalogElements(numbered, { query }).map(({ elementKey }) => elementKey);
+    expect(by("1.21")).toEqual(["a", "b"]);
+    expect(by(" 1.2105 ")).toEqual(["b"]);
+    expect(by("21")).toEqual([]);
+  });
+
   it("sin filtros devuelve todo en el mismo orden", () => {
     expect(keys({})).toEqual(catalog.map((element) => element.elementKey));
   });

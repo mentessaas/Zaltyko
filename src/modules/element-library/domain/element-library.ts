@@ -450,6 +450,7 @@ export type CatalogElementFilterable = {
   valueLetter?: string | null;
   /** Número o el texto de `numeric` («4.20»). */
   valuePoints?: number | string | null;
+  figReference?: string | null;
 };
 
 export type CatalogElementFilter = {
@@ -496,6 +497,8 @@ export function filterCatalogElements<T extends CatalogElementFilterable>(
     if (value && !matchesValue(element, value)) return false;
     if (
       query &&
+      // El número del Código, desde su principio: «1.21» encuentra las zancadas.
+      !element.figReference?.startsWith(query) &&
       ![element.name, element.shortName, element.elementKey].some((text) => {
         const normalized = normalizeSearchText(text);
         return queries.some((candidate) => normalized.includes(candidate));
