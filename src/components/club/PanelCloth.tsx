@@ -3,9 +3,11 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { PortalLook } from "@/components/ui/portal-look";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { clubSections } from "@/lib/club-ui/sections";
 
+import { clubScope } from "./ClubRoot";
 import { STAGES } from "./EmptyStage";
 import { groupVars } from "./Leotard";
 
@@ -23,8 +25,10 @@ export function PanelCloth({
   const sections = clubSections({ capabilities, organizationId, locationId: null, pathname });
   const section = sections.find(({ active }) => active)?.id ?? "club";
   return (
-    <div style={groupVars(STAGES[section].look)} className="club-old club-panel">
-      {children}
-    </div>
+    <PortalLook scope={clubScope}>
+      <div style={groupVars(STAGES[section].look)} className="club-old club-panel">
+        {children}
+      </div>
+    </PortalLook>
   );
 }

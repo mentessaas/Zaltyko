@@ -1,5 +1,12 @@
 # Zaltyko - Sports Academy Management
 
+## Brand (read before any screen, email, image or private page)
+
+`DESIGN.md` is the only guide, live since 2026-12-23: the leotard of each group, cloth as the ground, Gabarito and
+Figtree, pieces of `src/components/club/`. «Magnesio sobre tapiz» (blue mat, Archivo in capitals, `mat-*`,
+`chalk-*`, `font-display`) and the violet palette are retired: never use them for something new, even when the file
+next door still does. No page is white from top to bottom. `tests/brand-ratchet.test.ts` holds it.
+
 ## Stack
 
 - **Framework:** Next.js 15.5 (App Router)

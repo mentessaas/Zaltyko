@@ -6,6 +6,8 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+import { usePortalLook } from "./portal-look"
+
 const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
@@ -32,9 +34,9 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
+>(({ className, children, ...props }, ref) => {
+  const dress = usePortalLook()
+  const window = (
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
@@ -49,8 +51,14 @@ const DialogContent = React.forwardRef<
         <span className="sr-only">Cerrar</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
-  </DialogPortal>
-))
+  )
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      {dress(window)}
+    </DialogPortal>
+  )
+})
 DialogContent.displayName = DialogPrimitive.Content.displayName
 
 const DialogHeader = ({

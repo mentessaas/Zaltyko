@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { ClubQuestion } from "@/modules/family-answers/domain/family-answers";
 
 import { ClubNotice } from "../ClubNotice";
+import { StageHeader } from "../EmptyStage";
 import { ClubButton, GroupChip } from "../controls";
 import { joinNames } from "../gymnasts/facts";
 import { Cloth, groupVars, Leotard as Dress } from "../Leotard";
@@ -79,13 +80,14 @@ export function ClubNotices({ organizationId, sites, groups, classes, sent, days
   );
 
   return (
-    <div className="pt-4">
-      <h1 className="text-[31px] font-bold lg:text-[40px]">Avisos a las familias</h1>
-      {waiting.length ? (
-        <ClubButton asChild className="mt-4 lg:hidden">
-          <a href="#escribir">Escribir un aviso</a>
-        </ClubButton>
-      ) : null}
+    <div className="pt-1">
+      <StageHeader of="familia" title="Avisos a las familias">
+        {waiting.length ? (
+          <ClubButton asChild className="mt-4 lg:hidden">
+            <a href="#escribir">Escribir un aviso</a>
+          </ClubButton>
+        ) : null}
+      </StageHeader>
       <ClubNotice ref={status} onClose={() => setSaid("")}>
         {said}
       </ClubNotice>

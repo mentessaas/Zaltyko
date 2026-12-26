@@ -1,18 +1,22 @@
-<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=block" rel="stylesheet">
+<!doctype html>
+<!-- The image of a shared link (public/og-image.png, 1200 x 630). Open this file in Chrome from the repository, with the
+     packages installed, and capture it at that size. The words and the cloth are those of the home page. -->
+<html lang="es"><head><meta charset="utf-8">
 <style>
+@font-face{font-family:Gabarito;src:url(../node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2);font-weight:400 900}
+@font-face{font-family:Figtree;src:url(../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2);font-weight:300 900}
 html,body{margin:0;width:1200px;height:630px;overflow:hidden}
-body{font-family:Archivo,sans-serif;color:#fff;background-color:#1E3FA8;
-background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),radial-gradient(120% 90% at 85% 10%,rgba(143,180,255,.22),transparent 60%);position:relative}
-.frame{position:absolute;inset:28px;border:4px solid rgba(255,255,255,.85)}
-.ghost{font-variation-settings:"wdth" 64;position:absolute;right:-20px;bottom:-70px;font-size:330px;font-weight:900;font-stretch:64%;color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.14);line-height:1}
-.wrap{position:absolute;left:84px;top:78px;right:84px}
-.brand{font-weight:900;font-stretch:80%;letter-spacing:.06em;font-size:30px;display:flex;align-items:center;gap:14px}
-.mark{width:40px;height:40px;background:#fff;color:#1E3FA8;display:grid;place-items:center;font-size:26px;border-radius:4px}
-h1{font-variation-settings:"wdth" 64;margin:46px 0 0;font-weight:900;font-stretch:64%;text-transform:uppercase;font-size:104px;line-height:.9;letter-spacing:-.01em}
-.tape{display:inline-block;background:#fff;color:#14307F;padding:.04em .16em .02em;transform:rotate(-1.4deg);box-shadow:0 .07em 0 rgba(11,20,48,.28);margin-top:.06em}
-p{margin:34px 0 0;font-size:28px;font-weight:600;color:rgba(255,255,255,.9)}
-</style></head><body><div class="frame"></div><div class="ghost">17:30</div>
-<div class="wrap"><div class="brand"><span class="mark">Z</span>ZALTYKO</div>
-<h1>La tarde entera<br>del club, <span class="tape">en un solo sitio.</span></h1>
-<p>Software para academias de gimnasia artística y rítmica</p></div></body></html>
+body{position:relative;background:#ffd23f;color:#161a3a;font-family:Figtree}
+.cloth{position:absolute;inset:0;width:100%;height:100%}
+.brand{position:absolute;left:72px;top:58px;display:flex;align-items:center;gap:16px;font:700 38px/1 Gabarito}
+.brand svg{width:56px;height:56px}
+h1{position:absolute;left:72px;top:176px;margin:0;font:700 98px/.98 Gabarito;letter-spacing:-.018em}
+p{position:absolute;left:72px;bottom:62px;margin:0;font-size:33px;font-weight:500}
+.she{position:absolute;right:-64px;top:-34px;width:748px}
+</style></head><body>
+<svg class="cloth" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#ffe388" d="M-4 31Q14 19 32 31T68 31V43Q50 55 32 43T-4 43Z"/></svg>
+<img class="she" src="../public/gimnasta/pirueta-violeta-quieta.webp" alt="">
+<div class="brand"><svg viewBox="8 8 50 46" fill="#161a3a"><path d="M19.4 13.8H47.1C50.8 13.8 52.9 18.1 50.6 21L29.7 49.4H16.8L37.8 22.7H14.2L19.4 13.8Z"/><path opacity=".82" d="M17.7 43.2C23.1 35.3 31.5 28.1 42.5 21.9H52C45.3 30.1 37.1 37.3 27.1 43.2H17.7Z"/><path d="M16.8 49.4H42.7C46.1 49.4 49.2 47.5 50.7 44.5L53 39.8H28.1L16.8 49.4Z"/></svg> Zaltyko</div>
+<h1>El software de<br>tu academia<br>de gimnasia</h1>
+<p>Grupos, clases, listas y cuotas en un solo sitio</p>
+</body></html>

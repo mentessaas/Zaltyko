@@ -198,6 +198,8 @@ describe("components/ui: el aviso nunca va en coral", () => {
     const offenders: string[] = [];
     let warningVariants = 0;
     for (const { file, source } of uiSources) {
+      // El aviso emergente ya lleva la marca nueva: se mira en «los errores siguen en señal».
+      if (file.endsWith("toast-provider.tsx")) continue;
       const entries = source.matchAll(/\bwarning\s*:\s*(\{[^{}]*\}|"[^"]*"|\n\s*"[^"]*")/g);
       for (const [, value] of entries) {
         warningVariants += 1;
@@ -205,8 +207,8 @@ describe("components/ui: el aviso nunca va en coral", () => {
       }
     }
     expect(offenders).toEqual([]);
-    // toast-provider, badge y stats-card (alert se retiró con /app).
-    expect(warningVariants).toBeGreaterThanOrEqual(3);
+    // badge y stats-card (alert se retiró con /app).
+    expect(warningVariants).toBeGreaterThanOrEqual(2);
   });
 
   it("ningún «pending» ni «tip» se pinta en coral", () => {
@@ -242,9 +244,11 @@ describe("components/ui: el aviso nunca va en coral", () => {
 
   it("los errores siguen en señal", () => {
     const toast = readFileSync(join(UI_DIR, "toast-provider.tsx"), "utf8");
-    const errorBlock = toast.match(/\berror\s*:\s*(\{[^{}]*\})/)?.[1] ?? "";
-    expect(errorBlock).toContain("bg-signal-wash");
-    expect(errorBlock).toContain("text-signal-ink");
+    // En el aviso emergente, cada tono tiene su icono y su color, y ninguno se repite.
+    const tones = [...toast.matchAll(/\b(success|error|warning|info): \{ icon: (\w+), tone: "([^"]+)" \}/g)];
+    expect(tones.map(([, name]) => name)).toEqual(["success", "error", "warning", "info"]);
+    expect(new Set(tones.map(([, , icon]) => icon)).size).toBe(4);
+    expect(new Set(tones.map(([, , , tone]) => tone)).size).toBe(4);
     const errorState = readFileSync(join(UI_DIR, "error-state.tsx"), "utf8");
     expect(errorState).toContain("bg-signal-wash");
   });
@@ -267,8 +271,8 @@ describe("errores heredados escritos en ámbar vuelven a la señal", () => {
   });
 });
 
-describe("DESIGN.md documenta los tonos de estado", () => {
-  const design = readFileSync("DESIGN.md", "utf8");
+describe("el diseño retirado documenta los tonos de estado de las pantallas viejas", () => {
+  const design = readFileSync("docs/design/magnesio-retirado.md", "utf8");
 
   it("incluye la tabla de éxito, información, aviso y error", () => {
     expect(design).toContain("### Tonos de estado");

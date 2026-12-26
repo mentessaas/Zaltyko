@@ -1,6 +1,6 @@
 /**
  * Design values shared by the new club interface on web and mobile
- * (docs/design/club-ui.md). Pure data and functions, no imports: the mobile app
+ * (DESIGN.md). Pure data and functions, no imports: the mobile app
  * keeps an exact copy in `mobile/lib/club-design.ts`, and
  * tests/club-ui-design.test.ts fails when the two differ.
  */

@@ -223,7 +223,7 @@ export function buildSaasContractConfirmationEmail(input: {
 
   const e = escapeHtml;
   const paragraph = (content: string) =>
-    `<p style="margin: 0 0 16px 0; color: #374151; font-size: 15px; line-height: 1.5;">${content}</p>`;
+    `<p style="margin: 0 0 16px 0; color: #161a3a; font-size: 15px; line-height: 1.5;">${content}</p>`;
   const html = `
 <!DOCTYPE html>
 <html lang="es">
@@ -232,14 +232,14 @@ export function buildSaasContractConfirmationEmail(input: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${e(subject)}</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f5f5f5;">
+<body style="margin: 0; padding: 0; font-family: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f1f1f7;">
   <table role="presentation" style="width: 100%; border-collapse: collapse;">
     <tr>
       <td style="padding: 32px 16px;">
         <table role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px;">
           <tr>
             <td style="padding: 32px 28px 8px 28px;">
-              <h1 style="margin: 0 0 16px 0; color: #111827; font-size: 22px; font-weight: 600;">Confirmación de tu contratación</h1>
+              <h1 style="margin: 0 0 16px 0; color: #161a3a; font-size: 22px; font-weight: 600;">Confirmación de tu contratación</h1>
               ${paragraph("Hola:")}
               ${paragraph(`${e(intro)} Guarda este correo como constancia.`)}
               ${testNotice ? paragraph(`<strong>${e(testNotice)}</strong>`) : ""}
@@ -247,23 +247,23 @@ export function buildSaasContractConfirmationEmail(input: {
                 ${rows
                   .map(
                     ([label, value]) => `<tr>
-                  <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; color: #6b7280; font-size: 14px;">${e(label)}</td>
-                  <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; color: #111827; font-size: 14px; text-align: right; font-weight: 600;">${e(value)}</td>
+                  <td style="padding: 8px 0; border-bottom: 1px solid #e2e2ed; color: #5a5f80; font-size: 14px;">${e(label)}</td>
+                  <td style="padding: 8px 0; border-bottom: 1px solid #e2e2ed; color: #161a3a; font-size: 14px; text-align: right; font-weight: 600;">${e(value)}</td>
                 </tr>`
                   )
                   .join("\n                ")}
               </table>
               ${paragraph(e(renewal))}
-              ${paragraph(`<strong>Cómo cancelar.</strong> ${e(cancel)} <a href="${e(panelUrl.toString())}" style="color: #2563eb;">Ir a Suscripción</a>`)}
+              ${paragraph(`<strong>Cómo cancelar.</strong> ${e(cancel)} <a href="${e(panelUrl.toString())}" style="color: #2340d9;">Ir a Suscripción</a>`)}
               ${paragraph(`<strong>Factura.</strong> ${e(invoiceNotice)}`)}
               ${consent ? paragraph(e(consent)) : ""}
-              ${paragraph(`La contratación se rige por los <a href="${e(termsUrl)}" style="color: #2563eb;">Términos y condiciones</a> vigentes y la <a href="${e(privacyUrl)}" style="color: #2563eb;">Política de privacidad</a>.`)}
-              ${paragraph(`¿Dudas? Escríbenos a <a href="mailto:${e(seller.supportEmail)}" style="color: #2563eb;">${e(seller.supportEmail)}</a>.`)}
+              ${paragraph(`La contratación se rige por los <a href="${e(termsUrl)}" style="color: #2340d9;">Términos y condiciones</a> vigentes y la <a href="${e(privacyUrl)}" style="color: #2340d9;">Política de privacidad</a>.`)}
+              ${paragraph(`¿Dudas? Escríbenos a <a href="mailto:${e(seller.supportEmail)}" style="color: #2340d9;">${e(seller.supportEmail)}</a>.`)}
             </td>
           </tr>
           <tr>
-            <td style="padding: 16px 28px; background-color: #f9fafb; border-radius: 0 0 8px 8px; border-top: 1px solid #e5e7eb;">
-              <p style="margin: 0; color: #6b7280; font-size: 12px; line-height: 1.5;">${e(sellerLine)}</p>
+            <td style="padding: 16px 28px; background-color: #f1f1f7; border-radius: 0 0 8px 8px; border-top: 1px solid #e2e2ed;">
+              <p style="margin: 0; color: #5a5f80; font-size: 12px; line-height: 1.5;">${e(sellerLine)}</p>
             </td>
           </tr>
         </table>
