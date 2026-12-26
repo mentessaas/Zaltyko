@@ -25,7 +25,7 @@ the words are ours. No sentence and no drawing of a manual. **An exercise withou
 - **How many goes** is almost never in a manual: it is a proposal of Zaltyko, and the screen says so. `ours` marks any other
   thing that no page says.
 - `hands`: she holds them, until it comes out or always. `near`: nobody is held, but it is not done without her next to it
-  (hanging, flying, and upside down with the little ones). `near` is our own caution, not of the manuals.
+  (hanging, flying, and upside down in the first two levels). `near` is our own caution, not of the manuals.
 - `before`: what has to come out first. A goal takes it for granted, and the screen says which ones.
 - Still missing, because no manual was found: the forward roll on beam, the walkover, the handspring vault and joining two
   elements. A coach has to write and sign those. With a page and not written yet: the full turn, the split leap, the jump with
