@@ -97,7 +97,7 @@ export const RHYTHMIC_JUMP_SYMBOLS: Readonly<Record<string, readonly SymbolStrok
   rgj_switch_stag_ring_or_backbend: [switchStag(25, 19), arch(17, 25, 23, 17)],
   rgj_fouette: fouette(20),
   rgj_fouette_ring_or_backbend: [...fouette(7, 8, 57, 8.5), ringShape("M39 13L17 51L34.5 41L49 50C59 39 57 20 39 13Z")],
-  rgj_fouette_cabriole: [...fouette(16, 6, 47, 10), body(28, 28, 28, 47), body(39, 28, 39, 47), arrowLeft(16, 55)],
+  rgj_fouette_cabriole: [...fouette(16, 5, 44, 10), body(28, 26, 28, 44), body(39, 26, 39, 44), arrowLeft(16, 55)],
   rgj_fouette_stag: [...fouette(35), body(35, 31, 14, 30, 35, 57)],
   rgj_fouette_stag_ring_or_backbend: [...fouette(26), body(26, 31, 6, 30, 26, 57), ringShape(line(26, 57, 58, 33))],
   rgj_entrelace: [...fouette(13), change(26, 30)],
