@@ -607,6 +607,7 @@ export function PlanForm({
       </ClubDialog>
       {building ? (
         <ClassBuilder
+          look={of?.look}
           minutes={builder?.minutes}
           girls={builder?.girls}
           replaces={parts.some(({ content }) => content.trim())}

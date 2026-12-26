@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 
+import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
+import { cn } from "@/lib/utils";
 import {
   ALONE_WITH_LITTLE_ONES,
   buildClass,
@@ -22,8 +24,9 @@ import { EXERCISES, type ExerciseLevel, type ExerciseWay } from "@/modules/class
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
-import { apparatusWord, kindWord } from "../coach/words";
+import { apparatusWord, kindWord, planLook } from "../coach/words";
 import { ClubButton } from "../controls";
+import { Cloth, groupVars } from "../Leotard";
 import { ExerciseCard } from "./ExerciseCard";
 import { Chips, Step } from "./pieces";
 
@@ -41,12 +44,15 @@ const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
  * It changes with every tap and nothing is kept until she puts it in the plan, which is still hers to change.
  */
 export function ClassBuilder({
+  look,
   minutes: planned = 60,
   girls: enrolled = 10,
   replaces,
   onUse,
   onClose,
 }: {
+  /** In a club, the leotard of the group. In her own space each apparatus has its own, as in the plan. */
+  look?: LeotardLook;
   minutes?: number;
   girls?: number;
   /** There is something written that this takes the place of. */
@@ -77,17 +83,21 @@ export function ClassBuilder({
   }, [girls, goals, level, minutes, without]);
   const known = level ? [...new Set(goals.flatMap((goal) => knownFor(goal, level).map(({ id }) => id)))].filter((id) => !goals.includes(id)) : [];
   const full = goals.length >= most;
+  const cloth = look ?? planLook(made?.parts.flatMap(({ apparatus }) => apparatus ?? []) ?? []);
 
   return (
     <ClubDialog open label="Prepárame la clase" keep onClose={onClose} className="w-[min(760px,calc(100%-24px))]">
+      <div
+        style={groupVars(cloth)}
+        className="relative isolate flex items-start justify-between gap-3 overflow-clip bg-group p-5 text-club-paper [--club-focus:#ffffff] sm:p-7"
+      >
+        <Cloth look={cloth} />
+        <h2 className="relative text-[28px] font-bold leading-tight lg:text-[34px]">Prepárame la clase</h2>
+        <ClubButton tone="onGroup" className="relative" onClick={onClose}>
+          Cerrar
+        </ClubButton>
+      </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-5 sm:p-7">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-[28px] font-bold leading-tight lg:text-[34px]">Prepárame la clase</h2>
-          <ClubButton tone="soft" onClick={onClose}>
-            Cerrar
-          </ClubButton>
-        </div>
-
         <section className="grid gap-2.5">
           <h3 className="text-xl font-semibold">¿Quiénes son?</h3>
           <div role="group" aria-label="¿Quiénes son?" className="grid gap-2 sm:grid-cols-3">
@@ -194,6 +204,7 @@ export function ClassBuilder({
                 <MadePart
                   key={index}
                   part={part}
+                  look={part.apparatus ? (look ?? planLook([part.apparatus])) : null}
                   level={level}
                   onWithout={(id) =>
                     goals.includes(id) ? setPicked(goals.filter((goal) => goal !== id)) : setWithout([...without, id])
@@ -286,13 +297,24 @@ function Amount({
   );
 }
 
-function MadePart({ part, level, onWithout }: { part: ClassPart; level: ExerciseLevel; onWithout: (id: string) => void }) {
+function MadePart({
+  part,
+  look,
+  level,
+  onWithout,
+}: {
+  part: ClassPart;
+  /** What it wears in the plan. Without an apparatus, nothing. */
+  look: LeotardLook | null;
+  level: ExerciseLevel;
+  onWithout: (id: string) => void;
+}) {
   const { kind, apparatus, minutes, groups, coach, circuit, laps } = part;
   const items = (all: readonly ClassItem[]) => (
     <ul className="grid gap-1.5">
       {all.map((item) => (
         <li key={item.id}>
-          <details className="rounded-[14px] bg-club-bg">
+          <details className="rounded-[14px] bg-club-bg text-club-ink [--club-focus:var(--club-go)]">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2 font-semibold [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">{itemText(item, level)}</span>
               <ClubIcon name="siguiente" className="text-club-soft" />
@@ -309,9 +331,16 @@ function MadePart({ part, level, onWithout }: { part: ClassPart; level: Exercise
     </ul>
   );
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-[22px] bg-club-fill p-4">
+    <li
+      style={look ? groupVars(look) : undefined}
+      className={cn(
+        "relative isolate grid grid-cols-[minmax(0,1fr)] gap-2 overflow-clip rounded-[22px] p-4 [&>*:not(svg)]:relative",
+        look ? "club-edge bg-group text-club-paper" : "bg-club-fill"
+      )}
+    >
+      {look ? <Cloth look={look} /> : null}
       <h4 className="flex items-baseline gap-2.5 text-lg font-semibold">
-        <span className="font-club-display text-[26px] font-bold leading-none">
+        <span className="shrink-0 whitespace-nowrap font-club-display text-[26px] font-bold leading-none">
           {minutes}
           <span className="text-sm font-medium"> min</span>
         </span>
