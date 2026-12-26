@@ -1094,7 +1094,7 @@ describe.skipIf(!disposablePgEnabled)("niveles y progresión en PostgreSQL desec
 
       const blank = await createSkillTemplate({
         actor: ownerC,
-        command: { ...sc(), clientRequestId: randomUUID(), source: "blank", discipline: "rhythmic", name: "GR con biblioteca" },
+        command: { ...sc(), clientRequestId: randomUUID(), source: "blank", discipline: "rhythmic", name: "GR con saltos de la biblioteca" },
       });
       const blankView = await getSkillTemplate({ actor: ownerC, templateId: blank.id, query: sc() });
       expect(blankView.levels).toHaveLength(1);
@@ -1430,7 +1430,7 @@ describe.skipIf(!disposablePgEnabled)("niveles y progresión en PostgreSQL desec
         });
         const { id } = await createSkillTemplate({
           actor: ownerC,
-          command: { ...sc(), clientRequestId: randomUUID(), source: "blank", discipline: "rhythmic", name: "GR con biblioteca" },
+          command: { ...sc(), clientRequestId: randomUUID(), source: "blank", discipline: "rhythmic", name: "GR con saltos de la biblioteca" },
         });
         const view = await get(id);
         expect(view.libraryAvailable).toBe(true);
