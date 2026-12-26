@@ -77,17 +77,19 @@ describe("data/editions.json", () => {
     });
   });
 
-  it("los saltos de rítmica: el valor es el que dice su número, y ningún nombre se repite", () => {
-    const jumps = files.find((file) => file.edition === "fig-rg-2025-2028")!.elements.filter(({ group }) => group === "1");
-    expect(jumps).toHaveLength(70);
-    for (const { figReference, valuePoints, name, shortName, description } of jumps) {
+  it("rítmica: el valor es el que dice su número, y ningún nombre se repite", () => {
+    const { elements } = files.find((file) => file.edition === "fig-rg-2025-2028")!;
+    const count = (group: string) => elements.filter((element) => element.group === group).length;
+    expect({ saltos: count("1"), equilibrios: count("2") }).toEqual({ saltos: 70, equilibrios: 36 });
+    for (const { figReference, group, valuePoints, name, shortName, description } of elements) {
       // 1.2105 es el salto 21 de valor 0,5: las dos últimas cifras son décimas.
-      expect(figReference).toMatch(/^1\.\d{1,2}0\d$/);
+      expect(figReference).toMatch(/^[12]\.\d{1,2}0\d$/);
+      expect(figReference![0]).toBe(group);
       expect(Math.round(valuePoints! * 10), figReference).toBe(Number(figReference!.slice(-2)));
       expect(`${name} ${shortName} ${description}`, figReference).not.toMatch(/anillo|\baros?\b|código|fig\b/i);
     }
-    expect(new Set(jumps.map(({ name }) => name)).size).toBe(70);
-    expect(new Set(jumps.map(({ shortName }) => shortName)).size).toBe(70);
+    expect(new Set(elements.map(({ name }) => name)).size).toBe(elements.length);
+    expect(new Set(elements.map(({ shortName }) => shortName)).size).toBe(elements.length);
   });
 
   it("la edición GAF 2025-2028, publicada, con los grupos de salto", () => {

@@ -29,3 +29,7 @@ export function elementGroupName(element: { apparatus: string; group: string }):
 export function formatCatalogGroup(group: string, label?: string | null): string {
   return label ? `Grupo ${group} · ${label}` : `Grupo ${group}`;
 }
+
+/** Los equilibrios sobre el pie (filas 1 a 14 de su tabla) valen 0,10 menos en pie plano: se dice una vez, no en cada ficha. */
+export const isBalanceOnTheFoot = ({ apparatus, figReference }: { apparatus: string; figReference: string | null }): boolean =>
+  apparatus === "body" && /^2\.([1-9]|1[0-4])0\d$/.test(figReference ?? "");
