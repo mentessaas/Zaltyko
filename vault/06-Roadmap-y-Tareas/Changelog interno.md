@@ -1,19 +1,36 @@
 ---
 status: active
 owner: producto
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-26
 source:
   - ../docs/audits/2026-10-03-launch-and-auth-followup.md
   - ../docs/architecture/zaltyko-domain-model.md
 ---
+
+## 2026-12-26 — La biblioteca de rítmica, primera tanda: 70 saltos (sin aplicar)
+
+- La biblioteca de elementos admite rítmica: una lista, «Dificultades corporales», con los 70 saltos del Código 2025-2028 (versión vigente desde el 1 de abril de 2025), su valor y una descripción propia. Vienen después equilibrios y rotaciones.
+- En un plan, un salto se pone en una parte de cualquier aparato de rítmica y esa parte conserva su aparato. También en los niveles y en el plan de la clase.
+- Cada salto lleva su **símbolo de juez**, con la misma forma y nuestro trazo y colores, en la lista, en la ficha y en los planes (idea de Elvis; decidió publicarlos ese día). ADR-0029 §13.
+- La entrenadora que solo lleva rítmica veía siempre «La de rítmica aún no está»: ahora solo donde de verdad no está.
+- Candidatas `20261226120000_element_library_rhythmic_candidate.sql` (admite la edición) y `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (los saltos). **Sin aplicar en ningún entorno.** Los saltos los revisó Elvis el 26-12-2026. Las páginas públicas siguen diciendo que rítmica no tiene biblioteca hasta entonces.
+- ADR-0029 §12 y `docs/producto/biblioteca-de-elementos.md`, «Rítmica».
+
+## 2026-12-25 — El avatar puede ser de mujer o de hombre
+
+- Elvis, al probar el suyo: «solo se puede elegir mujer». Ahora se elige lo primero, y cada uno tiene su cuerpo, su peinado y su cara de entrada. Lo ya elegido se conserva al cambiar.
+- En `/crea-tu-gimnasta` se elige quién es: niña, niño, entrenadora o entrenador.
+- La candidata `20261225100000_staff_avatars_candidate.sql` suma la columna `body` (no estaba aplicada en producción; en staging hay que ponerla al día). La política de privacidad lo dice.
 
 ## 2026-12-25 — Los chicos y las entrenadoras, en 3D
 
 - **Chicos:** maillot sin mangas y pantalón corto, con el color y el corte de su grupo. Ya se ofrece en el perfil a los grupos masculinos, que antes no lo veían. Cuatro peinados nuevos para todos: melena, de lado, tupé y rapado.
 - **Entrenadoras y dirección:** cuerpo adulto con chándal, cara con pestañas, lisa o con barba, y gestos (saludar, aplaudir, «¡Vamos!») en vez de elementos.
 - **En la web:** `/crea-tu-gimnasta` pregunta qué ropa lleva: maillot, pantalón corto o chándal. Sigue sin salir nada del móvil.
-- **En la cuenta:** `/tu-avatar`, desde el menú. Sale en «Tu perfil» y, en pequeño, en la lista del equipo. Interruptor propio `ZALTYKO_STAFF_AVATAR_ENABLED`, apagado, y candidata `20261225100000_staff_avatars_candidate.sql`, **sin aplicar en ningún entorno**.
+- **En la cuenta:** `/tu-avatar`, desde el menú. Sale en «Tu perfil» y, en pequeño, en la lista del equipo. Interruptor propio `ZALTYKO_STAFF_AVATAR_ENABLED`, apagado, y candidata `20261225100000_staff_avatars_candidate.sql`, **aplicada solo en staging**.
 - El corte «Zigzag» se ve también en 3D: el dibujo seguía pintando los rayos de antes.
+- Política de privacidad, apartado 2: qué se guarda del avatar, quién lo ve y cómo se borra. Tiene que estar publicada antes de encenderlo en producción. Escrita por una IA, **sin revisar por un abogado**.
+- En la lista del equipo, quien no tiene nombre lleva la figura de una persona, no un círculo vacío.
 - Detalle en `docs/producto/tu-avatar.md` y `docs/producto/mi-gimnasta.md`.
 
 ## 2026-12-25 — El plan de la clase, con la pantalla nueva; y los planes de la entrenadora en su club, parte C (apagado)

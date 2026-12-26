@@ -3,8 +3,15 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
-import { formatCatalogGroup, formatCatalogValue } from "@/components/element-library/format";
-import type { CatalogApparatus, CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import { cn } from "@/lib/utils";
+import { elementGroupName, formatCatalogValue } from "@/components/element-library/format";
+import {
+  CATALOG_APPARATUS_BY_DISCIPLINE,
+  catalogApparatusLabel,
+  isOfficialDocumentUrl,
+  type CatalogApparatus,
+  type CatalogDiscipline,
+} from "@/modules/element-library/domain/element-library";
 import { CATALOG_SEARCH_LIMIT_MAX } from "@/modules/element-library/domain/library-requests";
 import type {
   PersonCatalogResult,
@@ -12,8 +19,8 @@ import type {
   PersonElementSummary,
 } from "@/modules/element-library/application/person-reads";
 import { ElementAnimation } from "@/modules/element-library/animation/ElementAnimation";
+import { ElementSymbol, hasElementSymbol } from "@/components/element-library/ElementSymbol";
 import { toSessionPlanApparatus } from "@/modules/shared/domain/discipline-keys";
-import { SKILL_APPARATUS_BY_DISCIPLINE, skillApparatusLabels } from "@/modules/skill-levels/domain/skill-levels";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
@@ -21,9 +28,10 @@ import { ClubButton, Segmented } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { planLook } from "./words";
 
-const DISCIPLINE: Partial<Record<CatalogDiscipline, string>> = {
+const DISCIPLINE: Record<CatalogDiscipline, string> = {
   artistic_female: "Femenina",
   artistic_male: "Masculina",
+  rhythmic: "Rítmica",
 };
 
 /** The club whose library it is, and the site she looks at it from. */
@@ -58,7 +66,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
   const id = useId();
   const [discipline, setDiscipline] = useState(start?.discipline ?? disciplines[0]!);
   const [apparatus, setApparatus] = useState<CatalogApparatus>(
-    start?.apparatus ?? (SKILL_APPARATUS_BY_DISCIPLINE[discipline][0] as CatalogApparatus)
+    start?.apparatus ?? CATALOG_APPARATUS_BY_DISCIPLINE[discipline][0]
   );
   const look = planLook([toSessionPlanApparatus(apparatus) ?? apparatus]);
   const [text, setText] = useState("");
@@ -89,7 +97,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
 
   const change = (next: CatalogDiscipline) => {
     setDiscipline(next);
-    setApparatus(SKILL_APPARATUS_BY_DISCIPLINE[next][0] as CatalogApparatus);
+    setApparatus(CATALOG_APPARATUS_BY_DISCIPLINE[next][0]);
     setFound(null);
   };
 
@@ -101,20 +109,20 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
       >
         <Cloth look={look} />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
-          <Title className="text-[clamp(30px,5vw,52px)] font-bold leading-none">{skillApparatusLabels[apparatus]}</Title>
+          <Title className="text-[clamp(30px,5vw,52px)] font-bold leading-none">{catalogApparatusLabel(apparatus)}</Title>
           {fixed || disciplines.length < 2 ? null : (
             <Segmented
               onGroup
               label="Disciplina"
-              options={disciplines.map((value) => ({ value, label: DISCIPLINE[value] ?? value }))}
+              options={disciplines.map((value) => ({ value, label: DISCIPLINE[value] }))}
               value={discipline}
               onChange={change}
             />
           )}
         </div>
-        {fixed ? null : (
+        {fixed || CATALOG_APPARATUS_BY_DISCIPLINE[discipline].length < 2 ? null : (
           <div role="group" aria-label="Aparato" className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
-            {(SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[]).map((one) => (
+            {(CATALOG_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[]).map((one) => (
               <button
                 key={one}
                 type="button"
@@ -125,7 +133,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
                 }}
                 className="min-h-11 shrink-0 rounded-[14px] bg-black/20 px-4 font-semibold aria-pressed:bg-club-paper aria-pressed:text-club-paper-ink"
               >
-                {skillApparatusLabels[one]}
+                {catalogApparatusLabel(one)}
               </button>
             ))}
           </div>
@@ -170,13 +178,16 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
               onClick={() => setOpen(element)}
               className="flex min-h-[68px] w-full items-center gap-3.5 rounded-2xl bg-club-fill p-2.5 pr-4 text-left hover:bg-club-fill-2"
             >
-              <span className="grid h-12 w-14 shrink-0 place-items-center rounded-xl bg-club-bg font-club-display text-lg font-bold">
-                {element.valueLetter ?? formatCatalogValue(element).replace(" p.", "")}
-              </span>
+              {hasElementSymbol(element.elementKey) ? (
+                <ElementSymbol elementKey={element.elementKey} className="h-14 w-14 rounded-xl bg-club-bg p-1.5" />
+              ) : (
+                <Value element={element} className="grid h-12 w-14 place-items-center rounded-xl bg-club-bg" />
+              )}
               <span className="min-w-0 flex-1">
                 <b className="block font-semibold leading-snug">{element.shortName}</b>
-                <span className="block text-[15px] text-club-soft">{formatCatalogGroup(element.group)}</span>
+                <span className="block text-[15px] text-club-soft">{elementGroupName(element)}</span>
               </span>
+              {hasElementSymbol(element.elementKey) ? <Value element={element} /> : null}
             </button>
           </li>
         ))}
@@ -224,7 +235,7 @@ function ElementSheet({
         <div>
           <h2 className="text-2xl font-bold leading-tight">{element.name}</h2>
           <p className="mt-1.5 text-club-soft">
-            {skillApparatusLabels[element.apparatus]}, {formatCatalogGroup(element.group).toLowerCase()}, valor{" "}
+            {catalogApparatusLabel(element.apparatus)}, {elementGroupName(element).toLowerCase()}, valor{" "}
             {formatCatalogValue(element)}
           </p>
         </div>
@@ -237,6 +248,11 @@ function ElementSheet({
           <ClubIcon name="cerrar" />
         </button>
       </header>
+      {hasElementSymbol(element.elementKey) ? (
+        <div className="grid place-items-center rounded-2xl bg-club-fill p-3">
+          <ElementSymbol elementKey={element.elementKey} className="h-36 w-36" />
+        </div>
+      ) : null}
       {failed ? <p role="alert">{failed}</p> : null}
       {card && animations ? (
         <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} {...club} />
@@ -249,7 +265,36 @@ function ElementSheet({
         </p>
       ) : null}
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
-      {card ? <p className="text-sm text-club-soft [overflow-wrap:anywhere]">{card.attribution}</p> : null}
+      {card ? <Attribution text={card.attribution} url={card.edition.documentUrl} symbol={hasElementSymbol(card.elementKey)} /> : null}
     </article>
+  );
+}
+
+const Value = ({ element, className }: { element: PersonElementSummary; className?: string }) => (
+  <span className={cn("shrink-0 font-club-display text-lg font-bold", className)}>
+    {element.valueLetter ?? formatCatalogValue(element).replace(" p.", "")}
+  </span>
+);
+
+/** The fixed footer, with the address of the official document behind its name: written out it takes four lines. */
+function Attribution({ text, url, symbol }: { text: string; url: string; symbol: boolean }) {
+  const name = "documento oficial";
+  const [before, after] = text.split(`${name}: ${url}`);
+  return (
+    <p className="text-sm text-club-soft [overflow-wrap:anywhere]">
+      {after !== undefined && isOfficialDocumentUrl(url) ? (
+        <>
+          {before}
+          <a href={url} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">
+            {name}
+            <span className="sr-only"> (se abre en otra pestaña)</span>
+          </a>
+          {after}
+        </>
+      ) : (
+        text
+      )}
+      {symbol ? " El símbolo lo ha dibujado Zaltyko, con la notación que usan los jueces." : null}
+    </p>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 
@@ -48,6 +49,8 @@ export interface ClubNoticesProps {
   sent: SentNotice[];
   /** First and last day a question may close on, and the one it starts with. */
   days: { first: string; last: string; usual: string };
+  /** The assistant is offered to this person: it can write the first draft. */
+  assistant?: boolean;
 }
 
 type Target = {
@@ -57,7 +60,7 @@ type Target = {
   name: string;
 };
 
-export function ClubNotices({ organizationId, sites, groups, classes, sent, days }: ClubNoticesProps) {
+export function ClubNotices({ organizationId, sites, groups, classes, sent, days, assistant = false }: ClubNoticesProps) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [said, setSaid] = useState("");
@@ -100,6 +103,7 @@ export function ClubNotices({ organizationId, sites, groups, classes, sent, days
           groups={groups}
           classes={classes}
           days={days}
+          assistant={assistant}
           onSent={done}
         />
         {told.length || !waiting.length ? (
@@ -123,6 +127,7 @@ function Write({
   groups,
   classes,
   days,
+  assistant,
   onSent,
 }: Omit<ClubNoticesProps, "sent"> & { onSent: (text: string) => void }) {
   const id = useId();
@@ -213,6 +218,17 @@ function Write({
       <h2 id={`${id}-title`} className="text-2xl font-bold">
         Escribir un aviso
       </h2>
+      {assistant ? (
+        <p className="-mt-2 text-club-soft">
+          ¿No sabes cómo decirlo?{" "}
+          <Link
+            href={`/owner/ayudante?${new URLSearchParams({ organizationId, hacer: "aviso" })}`}
+            className="inline-block py-1.5 font-semibold text-club-ink underline underline-offset-4"
+          >
+            Que lo escriba el ayudante
+          </Link>
+        </p>
+      ) : null}
       <fieldset ref={chips} className="grid min-w-0 gap-4">
         <legend className="mb-2 text-lg font-semibold">¿Para quién?</legend>
         {target ? null : problem}

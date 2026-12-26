@@ -1,10 +1,10 @@
 /**
- * Makes the two bodies of "Mi gimnasta": a soft and childlike one, the same for every girl and boy, and a grown-up
- * one in a tracksuit for whoever trains or runs a club. Round shapes along the bones of
+ * Makes the bodies of "Mi gimnasta": a soft and childlike one, the same for every girl and boy, and two grown-up ones
+ * in a tracksuit, a woman and a man, for whoever trains or runs a club. Round shapes along the bones of
  * public/gimnasta/gimnasta.glb, melted together, so that our own movements fit the child without a change.
  * The head is not here: it is built in the browser (src/lib/gymnast-avatar/head.ts).
  *
- *   npx tsx scripts/gymnast-avatar/build-body.ts   writes public/gimnasta/cuerpo.bin and adulto.bin
+ *   npx tsx scripts/gymnast-avatar/build-body.ts   writes public/gimnasta/{cuerpo,adulto,hombre}.bin
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -204,34 +204,51 @@ make("cuerpo.bin", () => 1, (put, at) => {
   }
 });
 
-/** Taller, with a waist and shoulders of her own size: jacket, trousers and trainers. She does no elements. */
-const TALLER: Record<string, number> = { pelvis: 1.086, calf: 1.09, foot: 1.09, spine_02: 1.12, spine_03: 1.12, neck_01: 1.04, upperarm: 1.12, lowerarm: 1.07, hand: 1.05 };
-make("adulto.bin", (bone) => TALLER[bone] ?? TALLER[bone.replace(/_[lr]$/, "")] ?? 1, (put, at) => {
-  const [hips, waist, chest, neck, head] = [at("pelvis"), at("spine_02"), at("spine_03"), at("neck_01"), at("head")];
-  put("pelvis", v(-0.05, hips.y - 0.02, 0.004), v(0.05, hips.y - 0.02, 0.004), 0.1, 0.1, 0.86);
-  // The jacket ends over the trousers, with an edge that is seen.
-  put("pelvis", v(-0.04, hips.y + 0.03, 0.006), v(0.04, hips.y + 0.03, 0.006), 0.114, 0.114, 0.86);
-  put("spine_01", v(-0.02, hips.y + 0.07, 0.008), v(0.02, waist.y, 0.01), 0.118, 0.12, 0.84);
-  put("spine_02", v(-0.015, waist.y, 0.012), v(0.015, chest.y, 0.013), 0.12, 0.122, 0.84);
-  put("spine_03", v(0, chest.y, 0.013), v(0, neck.y - 0.13, 0.012), 0.12, 0.122, 0.8);
-  put("spine_03", v(-0.095, neck.y - 0.115, 0.008), v(0.095, neck.y - 0.115, 0.008), 0.072, 0.072, 0.92);
-  put("neck_01", v(0, neck.y - 0.1, 0.004), v(0, neck.y - 0.005, 0.008), 0.074, 0.064);
-  put("neck_01", v(0, neck.y, 0.006), v(0, head.y - 0.05, 0.012), 0.047, 0.045);
-  put("head", v(0, head.y - 0.07, 0.014), v(0, head.y + 0.01, 0.022), 0.043, 0.048);
-  for (const side of ["l", "r"]) {
-    const x = side === "l" ? 1 : -1;
-    const [shoulder, elbow, wrist] = [at(`upperarm_${side}`), at(`lowerarm_${side}`), at(`hand_${side}`)];
-    put(`clavicle_${side}`, v(0.07 * x, neck.y - 0.108, 0.012), shoulder.clone().add(v(-0.014 * x, -0.01, 0)), 0.062, 0.06);
-    put(`upperarm_${side}`, shoulder, elbow, 0.059, 0.05);
-    put(`lowerarm_${side}`, elbow, elbow.clone().lerp(wrist, 0.82), 0.05, 0.046);
-    put(`lowerarm_${side}`, elbow.clone().lerp(wrist, 0.86), wrist.clone().lerp(elbow, 0.04), 0.037, 0.034);
-    hand(put, at, side, 1.08);
+/** Jacket, trousers and trainers. They do no elements, so their bones may be longer than the ones of our movements. */
+interface Adult {
+  /** How many times each bone is as far from the one above as in the child. */
+  longer: Record<string, number>;
+  /** Half of the shoulders and how round they are, the chest, the waist, the edge of the jacket and the hips. */
+  shoulders: [number, number]; chest: number; waist: number; edge: number; hips: number;
+  neck: number; arm: [number, number]; leg: [number, number]; hand: number;
+}
+function adult(file: string, size: Adult) {
+  make(file, (bone) => size.longer[bone] ?? size.longer[bone.replace(/_[lr]$/, "")] ?? 1, (put, at) => {
+    const { shoulders, chest: wide, waist: middle, edge, arm, leg } = size;
+    const [hips, waist, chest, neck, head] = [at("pelvis"), at("spine_02"), at("spine_03"), at("neck_01"), at("head")];
+    put("pelvis", v(-0.05, hips.y - 0.02, 0.004), v(0.05, hips.y - 0.02, 0.004), size.hips, size.hips, 0.86);
+    // The jacket ends over the trousers, with an edge that is seen.
+    put("pelvis", v(-0.04, hips.y + 0.03, 0.006), v(0.04, hips.y + 0.03, 0.006), edge, edge, 0.86);
+    put("spine_01", v(-0.02, hips.y + 0.07, 0.008), v(0.02, waist.y, 0.01), edge + 0.004, middle, 0.84);
+    put("spine_02", v(-0.015, waist.y, 0.012), v(0.015, chest.y, 0.013), middle, wide, 0.84);
+    put("spine_03", v(0, chest.y, 0.013), v(0, neck.y - 0.13, 0.012), wide - 0.002, wide, 0.8);
+    put("spine_03", v(-shoulders[0], neck.y - 0.115, 0.008), v(shoulders[0], neck.y - 0.115, 0.008), shoulders[1], shoulders[1], 0.92);
+    put("neck_01", v(0, neck.y - 0.1, 0.004), v(0, neck.y - 0.005, 0.008), size.neck + 0.027, size.neck + 0.017);
+    put("neck_01", v(0, neck.y, 0.006), v(0, head.y - 0.05, 0.012), size.neck, size.neck - 0.002);
+    put("head", v(0, head.y - 0.07, 0.014), v(0, head.y + 0.01, 0.022), size.neck - 0.004, 0.048);
+    for (const side of ["l", "r"]) {
+      const x = side === "l" ? 1 : -1;
+      const [shoulder, elbow, wrist] = [at(`upperarm_${side}`), at(`lowerarm_${side}`), at(`hand_${side}`)];
+      put(`clavicle_${side}`, v(0.07 * x, neck.y - 0.108, 0.012), shoulder.clone().add(v(-0.014 * x, -0.01, 0)), 0.062, arm[0] + 0.001);
+      put(`upperarm_${side}`, shoulder, elbow, arm[0], arm[1]);
+      put(`lowerarm_${side}`, elbow, elbow.clone().lerp(wrist, 0.82), arm[1], arm[1] - 0.004);
+      put(`lowerarm_${side}`, elbow.clone().lerp(wrist, 0.86), wrist.clone().lerp(elbow, 0.04), 0.037 * size.hand / 1.08, 0.034 * size.hand / 1.08);
+      hand(put, at, side, size.hand);
 
-    const [hip, knee, ankle, ball] = [at(`thigh_${side}`), at(`calf_${side}`), at(`foot_${side}`), at(`ball_${side}`)];
-    put(`thigh_${side}`, hip.clone().add(v(-0.006 * x, 0, -0.004)), knee, 0.092, 0.066);
-    put(`calf_${side}`, knee, ankle.clone().add(v(0, 0.045, 0)), 0.066, 0.055);
-    put(`foot_${side}`, ankle.clone().add(v(0, -0.02, -0.022)), ball.clone().add(v(0, 0.032, -0.012)), 0.043, 0.041);
-    put(`foot_${side}`, ankle.clone().add(v(0, 0.01, 0)), ankle.clone().add(v(0, -0.01, 0.03)), 0.042, 0.04);
-    put(`ball_${side}`, ball.clone().add(v(0, 0.028, 0)), ball.clone().add(v(0.002 * x, 0.022, 0.045)), 0.04, 0.034);
-  }
+      const [hip, knee, ankle, ball] = [at(`thigh_${side}`), at(`calf_${side}`), at(`foot_${side}`), at(`ball_${side}`)];
+      put(`thigh_${side}`, hip.clone().add(v(-0.006 * x, 0, -0.004)), knee, leg[0], leg[1]);
+      put(`calf_${side}`, knee, ankle.clone().add(v(0, 0.045, 0)), leg[1], leg[1] - 0.011);
+      put(`foot_${side}`, ankle.clone().add(v(0, -0.02, -0.022)), ball.clone().add(v(0, 0.032, -0.012)), 0.043, 0.041);
+      put(`foot_${side}`, ankle.clone().add(v(0, 0.01, 0)), ankle.clone().add(v(0, -0.01, 0.03)), 0.042, 0.04);
+      put(`ball_${side}`, ball.clone().add(v(0, 0.028, 0)), ball.clone().add(v(0.002 * x, 0.022, 0.045)), 0.04, 0.034);
+    }
+  });
+}
+adult("adulto.bin", {
+  longer: { pelvis: 1.086, calf: 1.09, foot: 1.09, spine_02: 1.12, spine_03: 1.12, neck_01: 1.04, upperarm: 1.08, lowerarm: 1.07, hand: 1.05 },
+  shoulders: [0.088, 0.068], chest: 0.116, waist: 0.107, edge: 0.113, hips: 0.1, neck: 0.045, arm: [0.055, 0.047], leg: [0.092, 0.066], hand: 1.08,
+});
+adult("hombre.bin", {
+  longer: { pelvis: 1.1, calf: 1.106, foot: 1.106, spine_02: 1.16, spine_03: 1.16, neck_01: 1.05, upperarm: 1.4, lowerarm: 1.1, hand: 1.09 },
+  shoulders: [0.136, 0.077], chest: 0.137, waist: 0.124, edge: 0.109, hips: 0.095, neck: 0.056, arm: [0.066, 0.057], leg: [0.09, 0.068], hand: 1.17,
 });

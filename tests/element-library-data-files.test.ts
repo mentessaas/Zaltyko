@@ -11,6 +11,7 @@ import {
   loadElementDataFiles,
 } from "@/modules/element-library/domain/data-files";
 import { ELEMENT_DATA_NOTICE, type ElementRecord } from "@/modules/element-library/domain/element-library";
+import { BODY_GROUPS } from "@/components/element-library/format";
 import { ELEMENT_SEED_FILE_PATTERN, renderElementSeedSql } from "@/modules/element-library/domain/seed-sql";
 
 /**
@@ -56,8 +57,37 @@ function elementsByBatch() {
 }
 
 describe("data/editions.json", () => {
-  it("las ediciones GAF y GAM 2025-2028, publicadas, en ese orden", () => {
-    expect(editions.map((edition) => edition.code)).toEqual(["fig-wag-2025-2028", "fig-mag-2025-2028"]);
+  it("las ediciones GAF, GAM y GR 2025-2028, publicadas, en ese orden", () => {
+    expect(editions.map((edition) => edition.code)).toEqual(["fig-wag-2025-2028", "fig-mag-2025-2028", "fig-rg-2025-2028"]);
+  });
+
+  it("la edición de rítmica: el Código vigente desde el 1-04-2025 (erratas del 6-02-2025), con los grupos del cuerpo", () => {
+    expect(editions[2]).toEqual({
+      code: "fig-rg-2025-2028",
+      discipline: "rhythmic",
+      cycleStart: 2025,
+      cycleEnd: 2028,
+      title: "Código de Puntuación de Gimnasia Rítmica 2025-2028",
+      documentUrl:
+        "https://www.gymnastics.sport/publicdir/rules/files/en_1.1%20-%20RG%20Code%20of%20Points%202025-2028%20-%20valid%20from%201st%20April%202025.pdf",
+      coverDate: "2025-02-06",
+      status: "published",
+      // Los mismos nombres que enseña la pantalla.
+      groups: { body: Object.entries(BODY_GROUPS).map(([key, label]) => ({ key, label })) },
+    });
+  });
+
+  it("los saltos de rítmica: el valor es el que dice su número, y ningún nombre se repite", () => {
+    const jumps = files.find((file) => file.edition === "fig-rg-2025-2028")!.elements.filter(({ group }) => group === "1");
+    expect(jumps).toHaveLength(70);
+    for (const { figReference, valuePoints, name, shortName, description } of jumps) {
+      // 1.2105 es el salto 21 de valor 0,5: las dos últimas cifras son décimas.
+      expect(figReference).toMatch(/^1\.\d{1,2}0\d$/);
+      expect(Math.round(valuePoints! * 10), figReference).toBe(Number(figReference!.slice(-2)));
+      expect(`${name} ${shortName} ${description}`, figReference).not.toMatch(/anillo|\baros?\b|código|fig\b/i);
+    }
+    expect(new Set(jumps.map(({ name }) => name)).size).toBe(70);
+    expect(new Set(jumps.map(({ shortName }) => shortName)).size).toBe(70);
   });
 
   it("la edición GAF 2025-2028, publicada, con los grupos de salto", () => {

@@ -23,6 +23,7 @@ const fieldClassName =
 const editionLabels: Record<EditionCode, string> = {
   "fig-wag-2025-2028": "Artística femenina 2025-2028",
   "fig-mag-2025-2028": "Artística masculina 2025-2028",
+  "fig-rg-2025-2028": "Rítmica 2025-2028",
 };
 
 const stateStyles: Record<ElementReviewState, string> = {

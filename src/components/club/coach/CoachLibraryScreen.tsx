@@ -6,18 +6,19 @@ import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
 import { CoachLibrary, type CoachLibraryProps } from "./CoachLibrary";
 
-/** Never a blank page: whoever coaches only rhythmic is told that hers is not here yet. */
+/** Never a blank page: where there is no rhythmic edition yet, whoever coaches only rhythmic is told so. */
 export function CoachLibraryScreen({
   disciplines,
   animations,
   onlyRhythmic,
 }: Pick<CoachLibraryProps, "disciplines" | "animations"> & { onlyRhythmic: boolean }) {
-  if (!disciplines.length || onlyRhythmic) {
+  const missing = onlyRhythmic && !disciplines.includes("rhythmic");
+  if (!disciplines.length || missing) {
     return (
       <EmptyStage
         of="entrenadora"
         as="h1"
-        title={onlyRhythmic ? "La de rítmica aún no está" : "La biblioteca no se puede abrir ahora"}
+        title={missing ? "La de rítmica aún no está" : "La biblioteca no se puede abrir ahora"}
         className="mt-2"
         actions={
           <ClubButton asChild>
@@ -26,7 +27,7 @@ export function CoachLibraryScreen({
         }
       >
         <p>
-          {onlyRhythmic
+          {missing
             ? "De momento solo hay elementos de artística. Tus planes de rítmica sí los puedes hacer, con sus aparatos."
             : "Inténtalo dentro de un rato. Tus planes sí se pueden abrir."}
         </p>

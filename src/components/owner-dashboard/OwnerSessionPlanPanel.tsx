@@ -93,7 +93,7 @@ function toBlockDraft({ catalogLink, linkChanged, ...block }: DraftBlock): Block
   return linkChanged ? { ...block, catalogElementId: catalogLink?.id ?? null } : block;
 }
 
-/** Disciplina de la biblioteca del bloque: solo artística con aparato elegido. */
+/** Disciplina de la biblioteca del bloque, con aparato elegido. */
 function blockCatalogDiscipline(block: Pick<DraftBlock, "discipline" | "apparatus">): CatalogDiscipline | null {
   const discipline = blockCatalogTarget(block)?.discipline ?? null;
   return discipline && (CATALOG_DISCIPLINES as readonly string[]).includes(discipline)
@@ -826,7 +826,8 @@ function PlanEditor({
               catalogLink: { id: picked.id, name: picked.name, status: "current", replacementId: null },
               linkChanged: true,
               // El aparato de la biblioteca vuelve a la clave del guion (ADR-0029 §5).
-              apparatus: planApparatusOf(picked.apparatus) ?? block.apparatus,
+              // En rítmica el elemento es del cuerpo: el bloque sigue siendo de aro, de cinta…
+              apparatus: block.discipline === "gr" ? block.apparatus : (planApparatusOf(picked.apparatus) ?? block.apparatus),
               // El contenido es del guion: solo se rellena si está vacío, con el
               // nombre corto si dice algo (dos letras o más) o, si no, el nombre.
               content:

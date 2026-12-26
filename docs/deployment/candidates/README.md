@@ -1,13 +1,35 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
-## 2026-12-25 — The drawing of whoever coaches or runs a club (not applied)
+## 2026-12-26 — Rhythmic elements in the library, first batch: 70 jumps (not applied)
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261225100000_staff_avatars_candidate.sql` | `2e65b17a3c0061fecd12a16a55f08ac5683de2e31b992a2a184ac2931d1b78f3` | Sin aplicar en ningún entorno. Espera la autorización de Elvis |
+| `20261226120000_element_library_rhythmic_candidate.sql` | `669ea0a7490c44eef608b2ca21e0bebdb37070e0c2d8226076265af3ccfb7ec2` | No aplicada en ningún entorno |
+| `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (semilla de la tanda 1 de rítmica, revisada por Elvis el 26-12-2026; en borrador era `5bdfb620…`) | `b5e3985f4116e0cfc44ea78add69b90811e9657e23e6e5f5148879445e3d8ca9` | No aplicada en ningún entorno |
+
+In that order, after `20261119120000_element_library_candidate.sql` (ADR-0029 §12).
+The first widens six CHECK constraints of the two tables of the catalogue, so that they
+take the edition `fig-rg-2025-2028`, the discipline `rhythmic` with its apparatus, and
+points instead of a letter. No column, row or privilege changes, and it can be repeated.
+The second creates the edition and its 70 jumps, reviewed: whoever has the library on sees
+them as soon as it is applied.
+
+Runtime compatibility: without them, rhythmic is planned as before and nothing of a
+library is offered for it. `tests/element-library-pg.test.ts` checks both states.
+
+To undo it, while nothing links to a jump: `delete from zaltyko.catalog_elements where
+discipline = 'rhythmic'; delete from zaltyko.catalog_element_editions where code =
+'fig-rg-2025-2028';`. The wider constraints do no harm; to narrow them, put back the six
+expressions of `20261119120000_element_library_candidate.sql`.
+
+## 2026-12-25 — The drawing of whoever coaches or runs a club (staging only)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261225100000_staff_avatars_candidate.sql` | `6d48592e348353557ca2d94969c96c016abe20bfaf7ce7a78ee12878c417238e` | No aplicada en producción. En staging se aplicó el 25-12-2026 (autorización de Elvis) una versión anterior, sin la columna `body`; abajo, cómo ponerla al día |
 
 Adds one table, `zaltyko.staff_avatars`: one row for each account that saved the
-3D drawing of itself (docs/producto/tu-avatar.md). Seven short codes: hairstyle,
+3D drawing of itself (docs/producto/tu-avatar.md). Eight short codes: woman or man, hairstyle,
 hair colour, skin, glasses, face, and the colour and cut of the tracksuit. No
 picture, no free text and no club. RLS is forced, with no policy and no grant for
 any client role. It goes with the account (`on delete cascade`), and the return of
@@ -20,6 +42,14 @@ and removes the table afterwards.
 
 To undo it: `drop table zaltyko.staff_avatars;` (the drawings are lost, nothing
 else).
+
+Staging only, to bring the first version up to this one (who had a beard was a man):
+
+```sql
+alter table zaltyko.staff_avatars add column body text check (body ~ '^[a-z0-9-]{1,20}$');
+update zaltyko.staff_avatars set body = case when face = 'barba' then 'hombre' else 'mujer' end;
+alter table zaltyko.staff_avatars alter column body set not null;
+```
 
 ## 2026-12-24 — The gymnast of each family (staging only)
 
@@ -74,7 +104,7 @@ To undo it: `alter table zaltyko.groups drop column color, drop column leotard_c
 | `20261223130000_group_monthly_fee_candidate.sql` | `1a2fdf7f1efcdf74df70a76d923a1710fb059aebbaea511ff9fe2f79c04c97ab` | Aplicada en staging y en producción el 23-12-2026 (autorización de Elvis para cada una) |
 | `20261224120000_user_notices_candidate.sql` | `50dfe466fde6238f5c6a95d3ee1d1a66723c75b40d09522cffaad6fd76745261` | Aplicada en staging y en producción el 24-12-2026 (autorización de Elvis). La campana (`docs/producto/campana.md`): una tabla nueva, sin tocar lo que hay |
 | `20261224130000_family_answers_candidate.sql` | `ff1ba34944950f740a3dc66f9c38abe9d2db0e18044c141177d9b7d9324556ee` | Aplicada en staging y en producción el 24-12-2026 (autorización de Elvis). Avisos con «Sí» o «No» (`docs/producto/avisos-con-respuesta.md`): dos tablas nuevas y dos comprobaciones de `family_notices` que ahora admiten más. Exige la de avisos de las familias |
-| `20261224160000_assistant_candidate.sql` | `b046859db17aa602165bcf75f686523b8b0c797bb4648128fbfed5d30408f2ba` | Aplicada en staging el 24-12-2026 (autorización de Elvis). No aplicada en producción. El ayudante (`docs/producto/ayudante.md`): dos tablas nuevas, una de ellas en `zaltyko_domain_private`, sin tocar lo que hay |
+| `20261224160000_assistant_candidate.sql` | `b046859db17aa602165bcf75f686523b8b0c797bb4648128fbfed5d30408f2ba` | Aplicada en staging el 24-12-2026 y en producción el 25-12-2026 (autorización de Elvis). El ayudante (`docs/producto/ayudante.md`): dos tablas nuevas, una de ellas en `zaltyko_domain_private`, sin tocar lo que hay |
 | `20261224170000_coach_accounts_candidate.sql` | `475bcbdc468f1101ff0f061f69349a4a59f839bdd96e800ea20cc8586919596e` | Aplicada solo en staging el 24-12-2026 con el sí de Elvis; en producción, sin aplicar. La cuenta propia de la entrenadora (`docs/producto/cuenta-de-entrenadora.md`, ADR-0036): dos tablas nuevas de la persona, sin tocar lo que hay |
 | `20261224200000_coach_profile_candidate.sql` | `0e2184201b2c8c64a2dee023d0a28b0a1e00235233bebe5bfd0711b1903e99cb` | Aplicada solo en staging el 25-12-2026 con el sí de Elvis; en producción, sin aplicar. El perfil de la entrenadora (ADR-0036, parte B): `coach_profile_entries`, lo que cuenta de sí misma y los trabajos que confirma la dirección de un club, y `club_checks`, qué clubs ha comprobado Zaltyko. Va después de `20261224170000`. Tablas nuevas, RLS forzada y sin permisos para clientes directos. Sin ella no hay perfil y todo lo demás sigue igual. |
 

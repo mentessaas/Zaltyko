@@ -43,6 +43,8 @@ describe("the drawing of whoever coaches or runs a club", () => {
   it.each([
     [{ ...good, look: { ...FIRST_COACH_LOOK, face: "otra" } }],
     [{ ...good, look: FIRST_LOOK }],
+    [{ ...good, look: { ...FIRST_COACH_LOOK, body: "otro" } }],
+    [{ ...good, look: { ...FIRST_COACH_LOOK, body: undefined } }],
     [{ ...good, look: { ...FIRST_COACH_LOOK, name: "Marta" } }],
     [{ ...good, color: "beige" }],
     [{ ...good, cut: "<svg>" }],

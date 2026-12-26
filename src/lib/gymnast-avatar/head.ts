@@ -128,8 +128,8 @@ function createBeard(material: Material): Group {
   return beard;
 }
 
-/** `eye`: how big her eyes are. The ones of a grown-up are smaller for the face. */
-export function createFace(skin: Material, hair: Material, eye = 1): Face {
+/** The eyes of a grown-up are smaller for the face. */
+export function createFace(skin: Material, hair: Material, { eye, brow: thick, blush: rosy }: { eye: number; brow: number; blush: number }): Face {
   const group = new Group();
   const [turns, rings] = [56, 40];
   const position: number[] = [];
@@ -190,7 +190,7 @@ export function createFace(skin: Material, hair: Material, eye = 1): Face {
     shut.visible = false;
     group.add(open, shut);
     eyes.push({ open, shut });
-    group.add(line([[x - side * 0.013, y + 0.039], [x + side * 0.002, y + 0.0435], [x + side * 0.017, y + 0.0385]], 0.0028, 0.0012, brow));
+    group.add(line([[x - side * 0.013, y + 0.039], [x + side * 0.002, y + 0.0435], [x + side * 0.017, y + 0.0385]], 0.0028 * thick, 0.0012, brow));
     group.add(patch(oval(side * 0.078, -0.047, 0.0165, 0.0115), [side * 0.078, -0.047], 0.0009, blush));
   }
   const smile = line([[-0.0225, -0.0605], [-0.0115, -0.0685], [0, -0.071], [0.0115, -0.0685], [0.0225, -0.0605]], 0.0023, 0.0012, lips);
@@ -223,7 +223,7 @@ export function createFace(skin: Material, hair: Material, eye = 1): Face {
     paint(tone, hair) {
       const base = new Color(tone);
       const light = (base.r + base.g + base.b) / 3;
-      blush.color.copy(base).lerp(new Color("#ff4d6d"), 0.14 + 0.24 * Math.min(1, light * 1.6));
+      blush.color.copy(base).lerp(new Color("#ff4d6d"), (0.14 + 0.24 * Math.min(1, light * 1.6)) * rosy);
       lips.color.copy(base).lerp(new Color("#5a1626"), 0.62);
       brow.color.set(hair).lerp(new Color("#1a1016"), 0.25);
     },

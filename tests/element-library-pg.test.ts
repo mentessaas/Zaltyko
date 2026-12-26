@@ -77,6 +77,7 @@ const PLANS = "20261111200000_session_plans_candidate.sql";
 const LEVELS = "20261114121000_skill_levels_candidate.sql";
 const LIBRARY = "20261119120000_element_library_candidate.sql";
 const NOTES = "20261119120500_element_library_notes_candidate.sql";
+const RHYTHMIC = "20261226120000_element_library_rhythmic_candidate.sql";
 
 const LIBRARY_ALREADY =
   "Element library candidate requires zaltyko.catalog_element_editions, zaltyko.catalog_elements, zaltyko.content_notices, zaltyko.content_withdrawals, skill_elements.catalog_element_id and session_plan_blocks.catalog_element_id absent; inspect existing schema before promotion";
@@ -414,6 +415,49 @@ describe.skipIf(!disposablePgEnabled)("biblioteca de elementos en PostgreSQL des
     // Una letra sola en barra sí vale.
     await insert("beam", "D", null);
     await db.execute(sql`delete from zaltyko.catalog_elements where element_key = 'ci_check_element'`);
+  });
+
+  it("la candidata de rítmica admite su edición, con puntos y sus aparatos, sin tocar la artística", async () => {
+    const editions = JSON.parse(readFileSync(resolve(process.cwd(), "src/modules/element-library/data/editions.json"), "utf8")) as EditionFile[];
+    const rhythmic = editions.find(({ code }) => code === "fig-rg-2025-2028")!;
+    const jump = (change: Partial<ElementRecord> = {}, apparatus: ElementDataFile["apparatus"] = "body"): ElementDataFile => ({
+      aviso: ELEMENT_DATA_NOTICE,
+      edition: rhythmic.code,
+      apparatus,
+      elements: [{ ...vaultFile().elements[0]!, elementKey: "ci_jump", valuePoints: 0.3, figReference: "1.2103", ...change }],
+    });
+    const seedJump = (...input: Parameters<typeof jump>) => runOnOwnConnection(renderElementSeedSql(rhythmic, [jump(...input)], 1));
+
+    // Sin ella, la edición no entra y no queda nada a medias.
+    const before = await catalogSnapshot();
+    expect((await failureOf(seedJump()))?.code).toBe("23514");
+    expect(await catalogSnapshot()).toEqual(before);
+
+    await runOnOwnConnection(candidate(RHYTHMIC));
+    // Repetirla deja lo mismo.
+    await runOnOwnConnection(candidate(RHYTHMIC));
+    await seedJump();
+    expect((await catalogSnapshot()).elements.find((row) => (row as { element_key: string }).element_key === "ci_jump")).toMatchObject({
+      discipline: "rhythmic",
+      apparatus: "body",
+      value_letter: null,
+      value_points: 0.3,
+    });
+    expect((await failureOf(seedJump({ elementKey: "ci_jump_two" }, "beam")))?.constraint).toBe("catalog_elements_apparatus_check");
+    // En artística, los puntos siguen siendo solo de salto.
+    const beam = await failureOf(
+      db.execute(sql`
+        insert into zaltyko.catalog_elements
+          (edition_id, element_key, discipline, apparatus, element_group, value_points, name, short_name, source_page,
+           source_checked_on, drafted_by, drafted_on, batch)
+        select id, 'ci_check_beam', 'artistic_female', 'beam', '1', 0.3, 'Elemento de prueba', 'Prueba', 1, '2026-12-26', 'Claude', '2026-12-26', 1
+          from zaltyko.catalog_element_editions where code = 'fig-wag-2025-2028'
+      `)
+    );
+    expect(beam?.constraint).toBe("catalog_elements_value_points_vault_check");
+    await db.execute(sql`delete from zaltyko.catalog_elements where element_key = 'ci_jump'`);
+    await db.execute(sql`delete from zaltyko.catalog_element_editions where code = 'fig-rg-2025-2028'`);
+    expect(await catalogSnapshot()).toEqual(before);
   });
 
   it("una retirada sobrevive a recargar la semilla, aunque cambie el texto del borrador", async () => {

@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import { SKILL_APPARATUS_BY_DISCIPLINE } from "@/modules/skill-levels/domain/skill-levels";
-
 import {
   CATALOG_APPARATUS,
+  CATALOG_APPARATUS_BY_DISCIPLINE,
   CATALOG_DISCIPLINES,
   CATALOG_ELEMENT_GROUP_MAX,
   ELEMENT_NOTE_MAX,
@@ -71,7 +70,7 @@ export const catalogSearchQuerySchema = z
   .superRefine((query, ctx) => {
     if (
       query.apparatus &&
-      !(SKILL_APPARATUS_BY_DISCIPLINE[query.discipline] as readonly string[]).includes(query.apparatus)
+      !(CATALOG_APPARATUS_BY_DISCIPLINE[query.discipline] as readonly string[]).includes(query.apparatus)
     ) {
       ctx.addIssue({ code: "custom", path: ["apparatus"], message: "El aparato no es de esa disciplina" });
     }
@@ -195,6 +194,7 @@ export type SaveElementNoteResult = {
 export type CatalogLinkStatus = "current" | "withdrawn" | "previous_edition";
 
 export type CatalogLinkView = {
+  elementKey: string;
   name: string;
   shortName: string;
   apparatus: CatalogApparatus;

@@ -196,6 +196,9 @@ export function renderElementSeedSql(edition: EditionFile, files: readonly Eleme
     "-- borrador y aborta sin cambiar nada si un elemento revisado cambiaría sin un",
     "-- reviewed_on posterior al guardado. Repetirla con los mismos datos no cambia",
     "-- ninguna fila. Requiere 20261119120000_element_library_candidate.sql.",
+    ...(edition.discipline === "rhythmic"
+      ? ["-- Y, por ser de rítmica, 20261226120000_element_library_rhythmic_candidate.sql."]
+      : []),
     "",
     "begin;",
     "",

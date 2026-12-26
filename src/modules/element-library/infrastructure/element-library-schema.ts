@@ -21,7 +21,8 @@ import { organizationMembers, organizations, zaltyko } from "@/db/schema/zaltyko
  * Espejo de las candidatas SQL
  * docs/deployment/candidates/20261119120000_element_library_candidate.sql y
  * docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql,
- * que requieren autorización de Elvis y no están aplicadas en ningún entorno.
+ * que requieren autorización de Elvis, con las seis restricciones que amplía
+ * docs/deployment/candidates/20261226120000_element_library_rhythmic_candidate.sql.
  *
  * Igual que los demás candidatos, NO se exporta desde `src/db/schema/index.ts`
  * ni desde `src/db/zaltyko-schema.ts`, y `drizzle.config.ts` no lo lee: un
@@ -61,12 +62,12 @@ export const catalogElementEditions = zaltyko.table(
   },
   (table) => [
     unique("catalog_element_editions_code_uq").on(table.code),
-    check("catalog_element_editions_code_check", raw("code in ('fig-wag-2025-2028', 'fig-mag-2025-2028')")),
-    check("catalog_element_editions_discipline_check", raw("discipline in ('artistic_female', 'artistic_male')")),
+    check("catalog_element_editions_code_check", raw("code in ('fig-wag-2025-2028', 'fig-mag-2025-2028', 'fig-rg-2025-2028')")),
+    check("catalog_element_editions_discipline_check", raw("discipline in ('artistic_female', 'artistic_male', 'rhythmic')")),
     check(
       "catalog_element_editions_code_discipline_check",
       raw(
-        "(code = 'fig-wag-2025-2028' and discipline = 'artistic_female') or (code = 'fig-mag-2025-2028' and discipline = 'artistic_male')"
+        "(code = 'fig-wag-2025-2028' and discipline = 'artistic_female') or (code = 'fig-mag-2025-2028' and discipline = 'artistic_male') or (code = 'fig-rg-2025-2028' and discipline = 'rhythmic')"
       )
     ),
     check("catalog_element_editions_cycle_check", raw("cycle_end > cycle_start")),
@@ -115,18 +116,18 @@ export const catalogElements = zaltyko.table(
     unique("catalog_elements_edition_key_uq").on(table.editionId, table.elementKey),
     index("catalog_elements_browse_idx").on(table.editionId, table.apparatus, table.elementGroup),
     check("catalog_elements_key_check", raw("element_key ~ '^[a-z][a-z0-9_]{2,63}$'")),
-    check("catalog_elements_discipline_check", raw("discipline in ('artistic_female', 'artistic_male')")),
+    check("catalog_elements_discipline_check", raw("discipline in ('artistic_female', 'artistic_male', 'rhythmic')")),
     check(
       "catalog_elements_apparatus_check",
       raw(
-        "(discipline = 'artistic_female' and apparatus in ('vault', 'uneven_bars', 'beam', 'floor')) or (discipline = 'artistic_male' and apparatus in ('floor', 'pommel_horse', 'rings', 'vault', 'parallel_bars', 'high_bar'))"
+        "(discipline = 'artistic_female' and apparatus in ('vault', 'uneven_bars', 'beam', 'floor')) or (discipline = 'artistic_male' and apparatus in ('floor', 'pommel_horse', 'rings', 'vault', 'parallel_bars', 'high_bar')) or (discipline = 'rhythmic' and apparatus in ('body', 'rope', 'hoop', 'ball', 'clubs', 'ribbon'))"
       )
     ),
     check("catalog_elements_group_check", raw("element_group ~ '^[A-Za-z0-9_-]{1,20}$'")),
     check("catalog_elements_value_letter_check", raw("value_letter is null or value_letter ~ '^[A-J]$'")),
     check("catalog_elements_value_points_check", raw("value_points is null or value_points > 0")),
     check("catalog_elements_value_one_check", raw("(value_letter is null) <> (value_points is null)")),
-    check("catalog_elements_value_points_vault_check", raw("value_points is null or apparatus = 'vault'")),
+    check("catalog_elements_value_points_vault_check", raw("value_points is null or apparatus = 'vault' or discipline = 'rhythmic'")),
     check(
       "catalog_elements_fig_reference_check",
       raw(

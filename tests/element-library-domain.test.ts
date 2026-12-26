@@ -4,6 +4,8 @@ import {
   type BatchRecord,
   batchRecordSchema,
   CATALOG_APPARATUS,
+  CATALOG_APPARATUS_BY_DISCIPLINE,
+  catalogApparatusLabel,
   CATALOG_DISCIPLINES,
   type EditionFile,
   editionFileSchema,
@@ -126,10 +128,14 @@ describe("banderas", () => {
 });
 
 describe("constantes", () => {
-  it("solo artística, con los aparatos de skill-levels", () => {
-    expect(CATALOG_DISCIPLINES).toEqual(["artistic_female", "artistic_male"]);
-    const fromSkillLevels = new Set(CATALOG_DISCIPLINES.flatMap((d) => [...SKILL_APPARATUS_BY_DISCIPLINE[d]]));
-    expect(new Set(CATALOG_APPARATUS)).toEqual(fromSkillLevels);
+  it("artística con los aparatos de skill-levels y, en rítmica, solo el cuerpo", () => {
+    expect(CATALOG_DISCIPLINES).toEqual(["artistic_female", "artistic_male", "rhythmic"]);
+    for (const discipline of ["artistic_female", "artistic_male"] as const) {
+      expect(CATALOG_APPARATUS_BY_DISCIPLINE[discipline]).toEqual(SKILL_APPARATUS_BY_DISCIPLINE[discipline]);
+    }
+    expect(CATALOG_APPARATUS_BY_DISCIPLINE.rhythmic).toEqual(["body"]);
+    expect(new Set(CATALOG_APPARATUS)).toEqual(new Set(CATALOG_DISCIPLINES.flatMap((d) => [...CATALOG_APPARATUS_BY_DISCIPLINE[d]])));
+    expect([catalogApparatusLabel("beam"), catalogApparatusLabel("body")]).toEqual(["Barra de equilibrio", "Dificultades corporales"]);
     expect(VALUE_LETTERS).toBe("ABCDEFGHIJ");
   });
 

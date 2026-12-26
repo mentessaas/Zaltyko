@@ -528,9 +528,8 @@ function TemplateEditor({
   const discipline = template.discipline;
   const apparatusOptions = SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly SkillApparatus[];
   const editable = writable && !template.archived;
-  const catalogDiscipline = discipline === "artistic_female" || discipline === "artistic_male" ? discipline : null;
   // La API solo lo indica con la biblioteca activa y una disciplina con catálogo.
-  const libraryEditable = editable && template.libraryAvailable && catalogDiscipline !== null;
+  const libraryEditable = editable && template.libraryAvailable;
 
   function updateLevel(index: number, patch: Partial<DraftLevel>) {
     setLevels((list) => list.map((level, i) => (i === index ? { ...level, ...patch } : level)));
@@ -876,11 +875,11 @@ function TemplateEditor({
         </div>
       ) : null}
 
-      {libraryEditable && catalogDiscipline && pickerLevel !== null && levels[pickerLevel] ? (
+      {libraryEditable && pickerLevel !== null && levels[pickerLevel] ? (
         <CatalogElementPicker
           organizationId={scope.organizationId}
           locationId={scope.locationId}
-          discipline={catalogDiscipline}
+          discipline={discipline}
           apparatus={levelApparatus(levels[pickerLevel]!)}
           onClose={() => setPickerLevel(null)}
           onSelect={(picked) => {

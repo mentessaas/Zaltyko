@@ -12,7 +12,7 @@ interface Screen {
   label: string;
   /** Works for one site: keeps the site chosen. */
   site?: boolean;
-  allowed: (can: OwnerWorkspaceCapabilities) => boolean;
+  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean }) => boolean;
 }
 
 const management = (can: OwnerWorkspaceCapabilities) => !can.coachOperationsOnly;
@@ -67,7 +67,10 @@ const SECTIONS: ReadonlyArray<{
   {
     id: "club",
     label: "Club",
-    screens: [{ path: "/owner/club", label: "Club", allowed: management }],
+    screens: [
+      { path: "/owner/club", label: "Club", allowed: management },
+      { path: "/owner/ayudante", label: "Ayudante", allowed: (can, on) => management(can) && on.assistant },
+    ],
     also: [
       "/owner/subscription",
       "/owner/staff",
@@ -96,13 +99,15 @@ export function clubSections(input: {
   organizationId: string | null | undefined;
   locationId: string | null | undefined;
   pathname: string;
+  /** The assistant is offered to this person (assistant/application/menu.ts). */
+  assistant?: boolean;
 }): ClubSection[] {
-  const { capabilities, organizationId, locationId, pathname } = input;
+  const { capabilities, organizationId, locationId, pathname, assistant = false } = input;
   // Without a checked academy and role there is nothing to offer.
   if (!capabilities || !organizationId) return [];
   return SECTIONS.flatMap((section) => {
     const links = section.screens
-      .filter((screen) => screen.allowed(capabilities))
+      .filter((screen) => screen.allowed(capabilities, { assistant }))
       .map((screen) => {
         const query = new URLSearchParams({ organizationId });
         if (screen.site && locationId) query.set("locationId", locationId);

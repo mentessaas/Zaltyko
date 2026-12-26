@@ -297,6 +297,7 @@ export async function getCatalogElement(
 
 type LinkRow = {
   id: string;
+  element_key: string;
   name: string;
   short_name: string;
   apparatus: string;
@@ -329,7 +330,7 @@ export async function getCatalogLinkView(
   const views = new Map<string, CatalogLinkView>();
   if (unique.length === 0) return views;
   const result = await client.execute(sql`
-    select e.id, e.name, e.short_name, e.apparatus, e.discipline, e.review_status,
+    select e.id, e.element_key, e.name, e.short_name, e.apparatus, e.discipline, e.review_status,
       e.withdrawn_at is not null as withdrawn,
       edition.status as edition_status,
       (
@@ -353,6 +354,7 @@ export async function getCatalogLinkView(
   `);
   for (const row of result.rows as LinkRow[]) {
     views.set(row.id, {
+      elementKey: row.element_key,
       name: row.name,
       shortName: row.short_name,
       apparatus: row.apparatus as CatalogApparatus,

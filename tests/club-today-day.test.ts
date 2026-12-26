@@ -151,6 +151,16 @@ describe("the five sections", () => {
     }
   });
 
+  it("shows the assistant inside Club when it is offered, and never to a coach", () => {
+    const labels = (role: string, assistant: boolean) =>
+      clubSections({ capabilities: ownerWorkspaceCapabilitiesFor({ role, locationScopeMode: "all" }), organizationId: "org", locationId: "site", pathname: "/owner/ayudante", assistant })
+        .find(({ label }) => label === "Club")?.links.map(({ label, active }) => [label, active]);
+    expect(labels("owner", true)).toEqual([["Club", false], ["Ayudante", true]]);
+    expect(labels("manager", true)).toEqual([["Club", false], ["Ayudante", true]]);
+    expect(labels("owner", false)).toEqual([["Club", false]]);
+    expect(labels("coach", true)).toBeUndefined();
+  });
+
   it("offers nothing without a checked academy and role", () => {
     expect(clubSections({ capabilities: undefined, organizationId: "org", locationId: null, pathname: "/owner" })).toEqual([]);
     expect(

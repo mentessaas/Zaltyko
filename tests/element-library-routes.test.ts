@@ -189,7 +189,9 @@ describe("búsqueda", () => {
   it("exige la disciplina y no admite un aparato de otra disciplina ni un límite mayor de 100", async () => {
     for (const path of [
       `/api/v1/owner/element-library?${scopeQuery}`,
-      `/api/v1/owner/element-library?${scopeQuery}&discipline=rhythmic`,
+      `/api/v1/owner/element-library?${scopeQuery}&discipline=trampoline`,
+      // En rítmica los elementos son del cuerpo, no del aro.
+      `/api/v1/owner/element-library?${scopeQuery}&discipline=rhythmic&apparatus=hoop`,
       `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&apparatus=rings`,
       `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&limit=101`,
       `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&value=Z`,
@@ -197,6 +199,12 @@ describe("búsqueda", () => {
       expect((await call(search, { path })).status, path).toBe(400);
     }
     expect(mocks.search).not.toHaveBeenCalled();
+  });
+
+  it("rítmica se busca por el cuerpo, con sus puntos", async () => {
+    const response = await call(search, { path: `/api/v1/owner/element-library?${scopeQuery}&discipline=rhythmic&apparatus=body&value=0,5` });
+    expect(response.status).toBe(200);
+    expect(mocks.search.mock.calls[0]![0].query).toMatchObject({ discipline: "rhythmic", apparatus: "body", value: "0,5" });
   });
 
   it("los filtros vacíos cuentan como sin filtro", async () => {

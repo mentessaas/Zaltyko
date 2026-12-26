@@ -2,7 +2,7 @@
 -- Not applied in any environment.
 -- The 3D drawing that whoever coaches or runs a club makes of themself (docs/producto/tu-avatar.md).
 --
--- One new table and nothing else: no change to existing tables, rows, roles or grants. Seven short codes say what
+-- One new table and nothing else: no change to existing tables, rows, roles or grants. Eight short codes say what
 -- it looks like and which tracksuit it wears; there is no picture and no free text. It belongs to a person and not
 -- to a club: there is no organization, gymnast or family here. It goes with the account when that is erased.
 --
@@ -27,6 +27,8 @@ $staff_avatars_candidate_preflight$;
 -- the ones it does not know: a new hairstyle needs no change here.
 create table zaltyko.staff_avatars (
   user_id uuid primary key references auth.users(id) on delete cascade,
+  -- The drawing of a woman or of a man.
+  body text not null check (body ~ '^[a-z0-9-]{1,20}$'),
   hair text not null check (hair ~ '^[a-z0-9-]{1,20}$'),
   hair_color text not null check (hair_color ~ '^[a-z0-9-]{1,20}$'),
   skin text not null check (skin ~ '^[a-z0-9-]{1,20}$'),

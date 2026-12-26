@@ -86,6 +86,14 @@ const write = async () => {
 };
 
 describe("writing to the families", () => {
+  it("offers the assistant only when it is there", () => {
+    const { unmount } = render(<ClubNotices {...props()} />);
+    expect(screen.queryByRole("link", { name: /ayudante/u })).toBeNull();
+    unmount();
+    render(<ClubNotices {...props({ assistant: true })} />);
+    expect(screen.getByRole("link", { name: "Que lo escriba el ayudante" }).getAttribute("href")).toBe("/owner/ayudante?organizationId=org&hacer=aviso");
+  });
+
   it("to the whole club, and says how many it reached", async () => {
     render(<ClubNotices {...props()} />);
     await press("Todo el club");

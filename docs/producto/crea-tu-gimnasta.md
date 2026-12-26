@@ -4,9 +4,9 @@ A public page (`/crea-tu-gimnasta`) where a girl makes her own 3D gymnast and sh
 
 ## Rules
 
-- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. The body of a coach is another file, asked for without cookies when the tracksuit is chosen: a request log can tell that somebody drew a grown-up, and nothing else. There is no gallery.
-- **Clothes are chosen, not whether somebody is a girl or a boy:** leotard, singlet with shorts, or tracksuit. Every hairstyle goes with all of them.
-- **One body for every gymnast,** soft and childlike, and one for every coach. There is no choice of body and no words about it. Skin tones are numbered, never named after a people.
+- **Nothing about her leaves the phone.** The choices live in `localStorage` (`zaltyko:mi-gimnasta`) and "Borrarla" removes them. The picture is drawn in the browser and carries no name. The body of a coach is another file, asked for without cookies when a coach is chosen: a request log can tell that somebody drew a woman or a man, and nothing else. There is no gallery.
+- **First, who it is:** a girl in a leotard, a boy in a singlet and shorts, or a woman or a man in a tracksuit who trains them. Every hairstyle goes with all of them.
+- **One body for every gymnast,** soft and childlike, one for every woman who trains them and one for every man. There is no choice of body and no words about it. Skin tones are numbered, never named after a people.
 - **Everything is free and open from the start.** Nothing is unlocked, bought, counted or compared, and she is never sad.
 - Sharing is somebody's tap, with the picture in sight. Under 14, with their parents: the page says so.
 
@@ -28,7 +28,7 @@ The error log (Sentry) does not learn it either: the browser SDK could send the 
 | `src/lib/gymnast-avatar/{head,hair,gymnast}.ts` | Her face and glasses, twelve hairstyles, the scene, the poses and the still pictures. three.js, loaded only on this page |
 | `src/lib/gymnast-avatar/card.ts` | The picture to share, 1080 x 1350 |
 | `src/lib/gymnast-avatar/clothes.ts` | What is worn, painted on the body: the eight cuts of the club, the shorts and the tracksuit |
-| `public/gimnasta/{cuerpo,adulto}.bin` | The two bodies and their skeleton, made by `scripts/gymnast-avatar/build-body.ts`. Run it again after changing the script |
+| `public/gimnasta/{cuerpo,adulto,hombre}.bin` | The three bodies and their skeleton, made by `scripts/gymnast-avatar/build-body.ts`. Run it again after changing the script |
 | `src/components/club/gymnast/` | `MakeGymnast` is this page. `useGymnast`, `GymnastStage`, `LookOptions` and `ShareCard` are shared with the profile of each girl ([mi-gimnasta.md](mi-gimnasta.md)) and with the one of whoever trains them ([tu-avatar.md](tu-avatar.md)) |
 
 The movements are the ones of the home (`public/gimnasta/movimientos.json`). With less movement asked for, she stands still and only moves when an element is pressed. Without WebGL the page says so.

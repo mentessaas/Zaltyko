@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
+import { BODIES, withBody } from "@/lib/gymnast-avatar/look";
 import { cn } from "@/lib/utils";
 import type { StaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 
-import { ClubButton, LeotardPicker } from "../controls";
+import { ClubButton, LeotardPicker, Segmented } from "../controls";
 import { groupVars } from "../Leotard";
 import { belowHer, GymnastStage, staysOnTop } from "./GymnastStage";
 import { FIRST_MADE, readKept } from "./kept";
@@ -75,6 +77,15 @@ export function MyAvatar({ saved, stored, back }: {
       </div>
 
       <div className={cn("grid min-w-0 gap-7", belowHer)}>
+        <Part title="¿Mujer u hombre?">
+          <Segmented
+            label="¿Mujer u hombre?"
+            options={BODIES.map(({ id, name }) => ({ value: id, label: name }))}
+            value={look.body}
+            onChange={(body) => change({ look: withBody(look, body) })}
+            className="w-full max-w-[360px] [&>button]:min-h-12 [&>button]:flex-1 [&>button]:text-lg"
+          />
+        </Part>
         <LookOptions stage={stage} look={look} leotard={leotard} onChange={(next) => change({ look: next }, true)} />
         <Part title="Tu chándal">
           <LeotardPicker look={leotard} onChange={(next) => change({ leotard: next })} />
@@ -89,7 +100,7 @@ export function MyAvatar({ saved, stored, back }: {
           >
             Guardar
           </ClubButton>
-          <ClubButton tone="soft" className="min-h-14" onClick={() => change({ look: anyCoachLook() })}>
+          <ClubButton tone="soft" className="min-h-14" onClick={() => change({ look: anyCoachLook(look.body) })}>
             Sorpréndeme
           </ClubButton>
         </div>
@@ -110,8 +121,12 @@ export function MyAvatar({ saved, stored, back }: {
 
         <div className="text-[15px] text-club-soft">
           <p>
-            Guardamos lo que has elegido aquí, en tu cuenta. Ninguna foto. Si estás en un club, quien lleva su equipo te ve
-            así en la lista. Las familias no lo ven.
+            Es voluntario. Guardamos en tu cuenta lo que has elegido aquí, sin ninguna foto. Si estás en un club, quien lleva
+            su equipo te ve así en la lista; las familias, no. Puedes borrarlo cuando quieras. Más en la{" "}
+            <Link href="/politica-privacidad" target="_blank" className="font-semibold underline underline-offset-4">
+              política de privacidad
+            </Link>
+            .
           </p>
           {stored ? <Remove question="¿Borramos tu avatar?" doing={doing} onRemove={() => send("remove")} /> : null}
         </div>

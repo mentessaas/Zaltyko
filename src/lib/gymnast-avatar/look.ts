@@ -46,6 +46,10 @@ export const BOWS = [
 ] as const;
 
 /** Only for whoever trains or runs a club, who have a grown-up body and no bow. */
+export const BODIES = [
+  { id: "mujer", name: "Mujer" },
+  { id: "hombre", name: "Hombre" },
+] as const;
 export const FACES = [
   { id: "pestanas", name: "Pestañas" },
   { id: "lisa", name: "Lisa" },
@@ -60,14 +64,22 @@ export interface GymnastLook {
   bow: (typeof BOWS)[number]["id"];
 }
 
-export type CoachLook = Omit<GymnastLook, "bow"> & { face: (typeof FACES)[number]["id"] };
+export type CoachLook = Omit<GymnastLook, "bow"> & { body: (typeof BODIES)[number]["id"]; face: (typeof FACES)[number]["id"] };
 
 export const FIRST_LOOK: GymnastLook = { hair: "coleta", hairColor: "castano", skin: "t3", glasses: "no", bow: "si" };
 
 /** In a singlet he begins with short hair. Everything can be chosen by everybody. */
 export const FIRST_BOY_LOOK: GymnastLook = { ...FIRST_LOOK, hair: "tupe", bow: "no" };
 export const firstLook = (shape: string): GymnastLook => (shape === "singlet" ? FIRST_BOY_LOOK : FIRST_LOOK);
-export const FIRST_COACH_LOOK: CoachLook = { hair: "melena", hairColor: "castano", skin: "t3", glasses: "no", face: "pestanas" };
+export const FIRST_COACH_LOOK: CoachLook = { body: "mujer", hair: "melena", hairColor: "castano", skin: "t3", glasses: "no", face: "pestanas" };
+export const FIRST_MAN_LOOK: CoachLook = { ...FIRST_COACH_LOOK, body: "hombre", hair: "de-lado", face: "lisa" };
+/** The same person with the other body: what was chosen stays, and what nobody touched changes to what goes with it. */
+export function withBody(look: CoachLook, body: CoachLook["body"]): CoachLook {
+  if (body === look.body) return look;
+  const [was, is] = body === "hombre" ? [FIRST_COACH_LOOK, FIRST_MAN_LOOK] : [FIRST_MAN_LOOK, FIRST_COACH_LOOK];
+  const beard = body === "mujer" && look.face === "barba";
+  return { ...look, body, hair: look.hair === was.hair ? is.hair : look.hair, face: beard || look.face === was.face ? is.face : look.face };
+}
 
 const known = (list: ReadonlyArray<{ id: string }>, id: unknown) => list.some((item) => item.id === id);
 function readHead(value: unknown): Omit<GymnastLook, "bow"> | null {
@@ -83,8 +95,10 @@ export function readLook(value: unknown): GymnastLook | null {
   const bow = (value as { bow?: unknown } | null)?.bow;
   return head && known(BOWS, bow) ? ({ ...head, bow } as GymnastLook) : null;
 }
+/** Without a body it was kept before there were two: a beard says which. */
 export function readCoachLook(value: unknown): CoachLook | null {
   const head = readHead(value);
-  const face = (value as { face?: unknown } | null)?.face;
-  return head && known(FACES, face) ? ({ ...head, face } as CoachLook) : null;
+  if (!head) return null;
+  const { face, body = face === "barba" ? "hombre" : "mujer" } = value as { face?: unknown; body?: unknown };
+  return known(FACES, face) && known(BODIES, body) ? ({ ...head, face, body } as CoachLook) : null;
 }

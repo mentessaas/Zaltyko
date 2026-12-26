@@ -10,7 +10,7 @@ vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
 import { LEOTARD_COLORS, LEOTARD_CUTS } from "@/lib/club-ui/design";
-import { FACES, FIRST_COACH_LOOK, GLASSES, HAIR_COLORS, HAIR_STYLES, SKIN_TONES } from "@/lib/gymnast-avatar/look";
+import { BODIES, FACES, FIRST_COACH_LOOK, GLASSES, HAIR_COLORS, HAIR_STYLES, SKIN_TONES } from "@/lib/gymnast-avatar/look";
 import { exportCanonicalAcademyData } from "@/modules/data-rights/application/canonical-academy-return";
 import { getMyAvatar, getTeamAvatars, removeMyAvatar, saveMyAvatar } from "@/modules/gymnast-avatar/application/staff-avatar-service";
 import type { SaveStaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
@@ -31,7 +31,7 @@ async function run(statement: string) {
   }
 }
 const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261225100000_staff_avatars_candidate.sql"), "utf8");
-const MINE: SaveStaffAvatar = { look: { ...FIRST_COACH_LOOK, face: "barba", hair: "rapado" }, color: "cielo", cut: "band" };
+const MINE: SaveStaffAvatar = { look: { ...FIRST_COACH_LOOK, body: "hombre", face: "barba", hair: "rapado" }, color: "cielo", cut: "band" };
 
 describe.skipIf(!disposablePgEnabled)("the drawing of the team on disposable PostgreSQL", () => {
   let academy: Academy;
@@ -90,7 +90,7 @@ describe.skipIf(!disposablePgEnabled)("the drawing of the team on disposable Pos
 
   it("keeps every choice of the app", async () => {
     const me = academy.owner.userId;
-    const lists = { hair: HAIR_STYLES, hairColor: HAIR_COLORS, skin: SKIN_TONES, glasses: GLASSES, face: FACES } as const;
+    const lists = { body: BODIES, hair: HAIR_STYLES, hairColor: HAIR_COLORS, skin: SKIN_TONES, glasses: GLASSES, face: FACES } as const;
     for (const [what, list] of Object.entries(lists)) {
       for (const { id } of list) await saveMyAvatar(me, { ...MINE, look: { ...MINE.look, [what]: id } });
     }

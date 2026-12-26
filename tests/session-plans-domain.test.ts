@@ -243,6 +243,11 @@ describe("bloques guardados en la plantilla", () => {
       discipline: "rhythmic",
       apparatus: "body",
     });
+    // Un salto de rítmica se hace con aro, con cinta o con nada: es el mismo.
+    for (const apparatus of ["hoop", "ribbon", "rope", "ball", "clubs"] as const) {
+      expect(blockCatalogTarget({ discipline: "gr", apparatus })).toEqual({ discipline: "rhythmic", apparatus: "body" });
+    }
+    expect(blockCatalogTarget({ discipline: "gr", apparatus: null })).toBeNull();
     expect(blockCatalogTarget({ discipline: "gaf", apparatus: null })).toBeNull();
     expect(blockCatalogTarget({ discipline: null, apparatus: null })).toBeNull();
   });

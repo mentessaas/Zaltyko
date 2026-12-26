@@ -9,7 +9,7 @@ import type { TransactionClient } from "@/lib/db-transactions";
 import { findLinkableCatalogElement, getCatalogLinkView } from "@/modules/element-library/application/catalog-reads";
 import { catalogElementEditions, catalogElements } from "@/modules/element-library/infrastructure/element-library-schema";
 import { elementLibraryUnavailable, isElementLibraryAvailable } from "@/modules/element-library/application/storage";
-import { CATALOG_DISCIPLINES } from "@/modules/element-library/domain/element-library";
+import { listPublishedCatalogDisciplines } from "@/modules/element-library/application/page-data";
 import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
@@ -235,8 +235,9 @@ async function attachCatalogLinks(
   }));
 }
 
-function isCatalogDiscipline(discipline: SkillDiscipline): boolean {
-  return (CATALOG_DISCIPLINES as readonly string[]).includes(discipline);
+/** La biblioteca está activa y ya tiene lista de esa disciplina: sin ella no hay nada que añadir. */
+async function hasCatalog(tx: TransactionClient, discipline: SkillDiscipline): Promise<boolean> {
+  return (await isElementLibraryAvailable(tx)) && (await listPublishedCatalogDisciplines(tx)).includes(discipline);
 }
 
 function summary(
@@ -348,7 +349,7 @@ export async function getSkillTemplate(
       levels,
       canEdit: canManageTemplates(access.role),
       // Sin la bandera de la biblioteca no consulta nada más.
-      libraryAvailable: isCatalogDiscipline(row.discipline as SkillDiscipline) && (await isElementLibraryAvailable(tx)),
+      libraryAvailable: await hasCatalog(tx, row.discipline as SkillDiscipline),
     };
   });
 }

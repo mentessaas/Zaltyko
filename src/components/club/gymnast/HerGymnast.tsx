@@ -7,7 +7,7 @@ import type { GymnastAvatar, Move, Pose } from "@/lib/gymnast-avatar/gymnast";
 import { cn } from "@/lib/utils";
 
 import { theGymnast } from "./words";
-import { type AnyLook, clothOf, loadAvatarFiles, whoWears } from "./useGymnast";
+import { type AnyLook, clothOf, loadAvatarFiles, whoIs } from "./useGymnast";
 
 const MOVES: Move[] = ["mortal", "rueda", "pirueta"];
 const GESTURES: Pose[] = ["aplaude", "saluda", "celebra"];
@@ -35,7 +35,7 @@ export function HerGymnast({ look, leotard, name, className, children }: {
   /** Draws until this moment, and as long as she is moving. */
   const wake = useRef<(milliseconds: number) => void>(() => undefined);
   const next = useRef(0);
-  const who = whoWears(leotard);
+  const who = whoIs(look);
   const [here, setHere] = useState(false);
 
   useEffect(() => {
@@ -107,8 +107,8 @@ export function HerGymnast({ look, leotard, name, className, children }: {
       onClick={() => {
         if (!her.current || her.current.busy) return;
         const turn = next.current++;
-        if (who === "adult") her.current.gesture(GESTURES[turn % GESTURES.length]!);
-        else her.current.play(MOVES[turn % MOVES.length]!);
+        if (who === "child") her.current.play(MOVES[turn % MOVES.length]!);
+        else her.current.gesture(GESTURES[turn % GESTURES.length]!);
         wake.current(SETTLING);
       }}
       className={cn("relative grid shrink-0 place-items-center overflow-clip rounded-[22px] bg-[color-mix(in_srgb,var(--group-light),#fff_38%)]", className)}

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   SKILL_APPARATUS_BY_DISCIPLINE,
+  skillApparatusLabels,
   type SkillApparatus,
   type SkillDiscipline,
 } from "@/modules/skill-levels/domain/skill-levels";
@@ -48,11 +49,11 @@ export const ELEMENT_LIBRARY_UNAVAILABLE_REASON = "element_library_unavailable";
 /* Disciplinas, ediciones, aparatos y límites                                */
 /* ------------------------------------------------------------------------ */
 
-/** Solo artística: la rítmica no tiene catálogo en esta fase. */
-export const CATALOG_DISCIPLINES = ["artistic_female", "artistic_male"] as const satisfies readonly SkillDiscipline[];
+/** Artística y, desde el 26-12-2026, rítmica (ADR-0029 §12). */
+export const CATALOG_DISCIPLINES = ["artistic_female", "artistic_male", "rhythmic"] as const satisfies readonly SkillDiscipline[];
 export type CatalogDiscipline = (typeof CATALOG_DISCIPLINES)[number];
 
-/** Aparatos de artística (unión de las dos disciplinas de `skill-levels`). */
+/** Aparatos de artística (unión de las dos disciplinas de `skill-levels`) y, en rítmica, el cuerpo. */
 export const CATALOG_APPARATUS = [
   "vault",
   "uneven_bars",
@@ -62,16 +63,39 @@ export const CATALOG_APPARATUS = [
   "rings",
   "parallel_bars",
   "high_bar",
+  "body",
 ] as const satisfies readonly SkillApparatus[];
 export type CatalogApparatus = (typeof CATALOG_APPARATUS)[number];
 
-export const EDITION_CODES = ["fig-wag-2025-2028", "fig-mag-2025-2028"] as const;
+/**
+ * Los aparatos con catálogo de cada disciplina. En rítmica solo está `body`:
+ * saltos, equilibrios y giros son dificultades del cuerpo y valen lo mismo con
+ * cualquier aparato.
+ */
+export const CATALOG_APPARATUS_BY_DISCIPLINE = {
+  artistic_female: SKILL_APPARATUS_BY_DISCIPLINE.artistic_female,
+  artistic_male: SKILL_APPARATUS_BY_DISCIPLINE.artistic_male,
+  rhythmic: ["body"],
+} as const satisfies Record<CatalogDiscipline, readonly CatalogApparatus[]>;
+
+/** En la biblioteca, lo que en un nivel o en un plan se llama «Manos libres» son las dificultades del cuerpo. */
+export function catalogApparatusLabel(apparatus: CatalogApparatus): string {
+  return apparatus === "body" ? "Dificultades corporales" : skillApparatusLabels[apparatus];
+}
+
+/** Salto y rítmica llevan puntos; el resto, letra. */
+export function isValuedInPoints(discipline: CatalogDiscipline, apparatus: string): boolean {
+  return apparatus === "vault" || discipline === "rhythmic";
+}
+
+export const EDITION_CODES = ["fig-wag-2025-2028", "fig-mag-2025-2028", "fig-rg-2025-2028"] as const;
 export type EditionCode = (typeof EDITION_CODES)[number];
 
 /** Cada edición pertenece a una sola disciplina. */
 export const EDITION_DISCIPLINE = {
   "fig-wag-2025-2028": "artistic_female",
   "fig-mag-2025-2028": "artistic_male",
+  "fig-rg-2025-2028": "rhythmic",
 } as const satisfies Record<EditionCode, CatalogDiscipline>;
 
 export const EDITION_STATUSES = ["draft", "published", "retired"] as const;
@@ -163,7 +187,7 @@ const elementKeySchema = z.string().regex(ELEMENT_KEY_PATTERN);
 const groupKeySchema = z.string().regex(new RegExp(`^[A-Za-z0-9_-]{1,${CATALOG_ELEMENT_GROUP_MAX}}$`));
 
 function apparatusBelongsToCatalogDiscipline(discipline: CatalogDiscipline, apparatus: string): boolean {
-  return (SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly string[]).includes(apparatus);
+  return (CATALOG_APPARATUS_BY_DISCIPLINE[discipline] as readonly string[]).includes(apparatus);
 }
 
 const editionGroupSchema = z
@@ -216,7 +240,7 @@ export const editionsFileSchema = z.array(editionFileSchema).superRefine((editio
 
 /**
  * Un elemento de `data/<edición>/<aparato>.json`. Lleva letra de valor o
- * puntos (solo salto; lo comprueba el archivo), exactamente uno.
+ * puntos (salto y rítmica; lo comprueba el archivo), exactamente uno.
  */
 export const elementRecordSchema = z
   .object({
@@ -271,8 +295,12 @@ export const elementDataFileSchema = z
     }
     const seen = new Set<string>();
     file.elements.forEach((element, index) => {
-      if (element.valuePoints !== undefined && file.apparatus !== "vault") {
-        ctx.addIssue({ code: "custom", path: ["elements", index, "valuePoints"], message: "Puntos solo en salto" });
+      const inPoints = isValuedInPoints(EDITION_DISCIPLINE[file.edition], file.apparatus);
+      if (element.valuePoints !== undefined && !inPoints) {
+        ctx.addIssue({ code: "custom", path: ["elements", index, "valuePoints"], message: "Puntos solo en salto y en rítmica" });
+      }
+      if (element.valueLetter !== undefined && EDITION_DISCIPLINE[file.edition] === "rhythmic") {
+        ctx.addIssue({ code: "custom", path: ["elements", index, "valueLetter"], message: "La rítmica no tiene letras" });
       }
       if (seen.has(element.elementKey)) {
         ctx.addIssue({ code: "custom", path: ["elements", index, "elementKey"], message: "Clave repetida" });
