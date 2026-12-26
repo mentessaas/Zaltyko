@@ -35,7 +35,7 @@ interface EmptyStageProps {
 
 /** Its own colours, the same at night: the cloth is always the light one, as on the home page. */
 const SUNNY =
-  "club-sunny relative isolate overflow-clip rounded-[26px] [--club-fill-2:#ffffff] [--club-fill:#ffffffb8] [--club-go-ink:#ffffff] [--club-go:#161a3a] [--club-ink:#161a3a] lg:rounded-[30px]";
+  "club-sunny relative isolate overflow-clip rounded-[26px] [--club-bg:#ffffff] [--club-fill-2:#ffffff] [--club-fill:#ffffffb8] [--club-go-ink:#ffffff] [--club-go:#161a3a] [--club-ink:#161a3a] lg:rounded-[30px]";
 
 /** The heading of a screen that has no group to take its colour from: her cloth and her gymnast, and below it the work. */
 export function StageHeader({ of, title, children }: { of: keyof typeof STAGES; title: ReactNode; children?: ReactNode }) {
@@ -51,7 +51,7 @@ export function StageHeader({ of, title, children }: { of: keyof typeof STAGES; 
         height={656}
         className="pointer-events-none absolute -right-3 -top-3 h-auto w-[132px] sm:right-4 sm:top-1/2 sm:w-[230px] sm:-translate-y-1/2"
       />
-      <div className="relative px-5 pb-5 pt-5 sm:px-8 sm:pb-8 sm:pr-[260px] sm:pt-8">
+      <div className="relative px-5 pb-5 pt-5 sm:flex sm:min-h-[196px] sm:flex-col sm:justify-center sm:py-7 sm:pl-8 sm:pr-[260px]">
         <h1 className="max-w-[calc(100%-96px)] text-balance text-[31px] font-bold !leading-[1.05] sm:max-w-none lg:text-[44px]">{title}</h1>
         {children}
       </div>

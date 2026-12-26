@@ -259,6 +259,8 @@ body:has([data-offline-strip]) .club-top {
   border: 0;
   border-radius: 26px;
   background: var(--club-bg);
+  /* At night the page behind has the same colour: the edge says where the window ends. */
+  box-shadow: 0 0 0 1px var(--club-line), 0 24px 60px -20px #0b0d2080;
   color: var(--club-ink);
 }
 
