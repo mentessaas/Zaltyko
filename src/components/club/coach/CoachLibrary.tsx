@@ -148,7 +148,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
           </div>
         )}
         {apparatus === "body" && families.length > 1 ? (
-          <div role="group" aria-label="Familia" className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+          <div role="group" aria-label="Familia" className="relative flex flex-wrap gap-1.5 py-1">
             {[null, ...families].map((one) => (
               <button key={one ?? "all"} type="button" aria-pressed={one === family} onClick={() => setFamily(one)} className={CHIP}>
                 {one ? (BODY_GROUPS[one] ?? one) : "Todas"}
