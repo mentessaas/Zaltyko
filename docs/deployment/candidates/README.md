@@ -4,10 +4,10 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261226120000_element_library_rhythmic_candidate.sql` | `669ea0a7490c44eef608b2ca21e0bebdb37070e0c2d8226076265af3ccfb7ec2` | Aplicada solo en staging el 26-12-2026 con el sí de Elvis; en producción, sin aplicar |
-| `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (semilla de la tanda 1 de rítmica, revisada por Elvis el 26-12-2026; en borrador era `5bdfb620…`) | `b5e3985f4116e0cfc44ea78add69b90811e9657e23e6e5f5148879445e3d8ca9` | Aplicada solo en staging el 26-12-2026 con el sí de Elvis; en producción, sin aplicar |
-| `20261226130000_element_catalog_seed_fig-rg-2025-2028_2.sql` (semilla de la tanda 2 de rítmica, 36 equilibrios, revisada por Claude el 26-12-2026 por encargo de Elvis; en borrador era `3982e177…`) | `c3000019f00703394454f22d10a8f15014aa3a3299ab9561347a8202075981b1` | Aplicada solo en staging el 26-12-2026 con el sí de Elvis; en producción, sin aplicar |
-| `20261226140000_element_catalog_seed_fig-rg-2025-2028_3.sql` (semilla de la tanda 3 de rítmica, 33 rotaciones, revisada por Claude el 26-12-2026 por encargo de Elvis) | `ca6a5f0b9c6ce33efc5c6f6ff975ee507a6e7784b310e2a8824b37dfd80eccda` | Aplicada solo en staging el 26-12-2026 con el sí de Elvis; en producción, sin aplicar |
+| `20261226120000_element_library_rhythmic_candidate.sql` | `669ea0a7490c44eef608b2ca21e0bebdb37070e0c2d8226076265af3ccfb7ec2` | Aplicada en staging y en producción el 26-12-2026, con un sí de Elvis para cada una |
+| `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (semilla de la tanda 1 de rítmica, revisada por Elvis el 26-12-2026; en borrador era `5bdfb620…`) | `b5e3985f4116e0cfc44ea78add69b90811e9657e23e6e5f5148879445e3d8ca9` | Aplicada en staging y en producción el 26-12-2026, con un sí de Elvis para cada una |
+| `20261226130000_element_catalog_seed_fig-rg-2025-2028_2.sql` (semilla de la tanda 2 de rítmica, 36 equilibrios, revisada por Claude el 26-12-2026 por encargo de Elvis; en borrador era `3982e177…`) | `c3000019f00703394454f22d10a8f15014aa3a3299ab9561347a8202075981b1` | Aplicada en staging y en producción el 26-12-2026, con un sí de Elvis para cada una |
+| `20261226140000_element_catalog_seed_fig-rg-2025-2028_3.sql` (semilla de la tanda 3 de rítmica, 33 rotaciones, revisada por Claude el 26-12-2026 por encargo de Elvis) | `ca6a5f0b9c6ce33efc5c6f6ff975ee507a6e7784b310e2a8824b37dfd80eccda` | Aplicada en staging y en producción el 26-12-2026, con un sí de Elvis para cada una |
 
 In that order, after `20261119120000_element_library_candidate.sql` (ADR-0029 §12).
 The first widens six CHECK constraints of the two tables of the catalogue, so that they

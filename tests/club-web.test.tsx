@@ -24,18 +24,22 @@ import ExcelPage from "@/app/pasar-de-excel/page";
 import PricingPage from "@/app/pricing/page";
 import { AfternoonClock } from "@/components/club/web/AfternoonClock";
 import { DressGroup } from "@/components/club/web/DressGroup";
+import { BODY_SAMPLE } from "@/components/club/web/story/LandingPieces";
 import { HomePrices } from "@/components/club/web/HomePrices";
 import { OPENING } from "@/components/club/web/story/gymnast-types";
 import { TryFees } from "@/components/club/web/TryFees";
 import { TryLevel } from "@/components/club/web/TryLevel";
 import { TryList } from "@/components/club/web/TryList";
 import { TryWeek } from "@/components/club/web/TryWeek";
+import { hasElementSymbol } from "@/components/element-library/ElementSymbol";
+import { BODY_GROUPS } from "@/components/element-library/format";
 import { NEW_UI_FLAG } from "@/lib/club-ui/flag";
 import { helpArticles } from "@/lib/help/articles";
 import { clubHelpCategories, clubHelpFaqs } from "@/lib/help/club-articles";
 import { ESSENTIAL_FAQS } from "@/lib/launch/essential-public-catalog";
 import { homeStructuredData } from "@/lib/launch/home-structured-data";
 import { CLUB_FAQS, CLUB_SALE_NOTE, publicFaqs } from "@/lib/launch/public-faqs";
+import body from "@/modules/element-library/data/fig-rg-2025-2028/body.json";
 
 const user = userEvent.setup();
 /** Whether the visitor accepts movement. */
@@ -250,6 +254,16 @@ describe("the landing pages, as stories", () => {
       expect(html, copy.slug).toContain(copy.lead);
       for (const picture of html.match(/\/gimnasta\/[\w-]+\.webp/g)!) expect(existsSync(`public${picture}`), picture).toBe(true);
     }
+  });
+
+  it("show rhythmic elements as they are in the library, and say how many there are", () => {
+    const { elements } = body;
+    for (const { key, shortName, family, value } of BODY_SAMPLE) {
+      const real = elements.find(({ elementKey }) => elementKey === key)!;
+      expect([shortName, family, value]).toEqual([real.shortName, BODY_GROUPS[real.group], real.valuePoints.toFixed(2).replace(".", ",")]);
+      expect(hasElementSymbol(key)).toBe(true);
+    }
+    expect(renderToStaticMarkup(<RhythmicPage />)).toContain(`${elements.length} saltos, equilibrios y rotaciones`);
   });
 
   it("show only the element that rhythmic gymnasts do too", () => {

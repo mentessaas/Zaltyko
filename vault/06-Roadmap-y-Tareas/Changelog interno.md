@@ -7,12 +7,20 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-26 — La biblioteca de rítmica, en producción
+
+- Las cuatro candidatas de rítmica (`20261226120000`, `121000`, `130000` y `140000`) están aplicadas en producción con el sí de Elvis: 139 elementos, con la misma huella que el repositorio. Los 1.301 de artística no cambian.
+- La web pública ya lo dice: `/gimnasia-ritmica` tiene una escena con tres símbolos reales, y cambian sus hechos y sus preguntas, el producto y México. Sigue diciendo lo que no hay: manejos de aparato y preacrobáticos.
+- En los niveles, un elemento de rítmica se puede poner en cualquier aparato. Antes quedaba fijo en «Manos libres».
+- La biblioteca de la academia abre por lo que entrena el club; en rítmica va derecha a saltos, equilibrios y rotaciones, y la ficha dice con qué condición vale (en relevé, con una vuelta entera…). El selector enseña el símbolo.
+- La cuenta de entrenadora sigue apagada en producción.
+
 ## 2026-12-26 — La biblioteca de rítmica, tercera tanda: 33 rotaciones
 
 - 33 rotaciones con su símbolo de juez, su valor y una descripción propia. Con ellas están los tres grupos de dificultades corporales del Código: 139 elementos.
 - La ficha dice lo que el valor no dice solo: si es con media vuelta o con una entera, y lo que suma cada vuelta más.
 - La ficha de la entrenadora enseña el número del Código («Nº 3.1405 del Código»); ya se podía buscar por él.
-- Las comprobó y aprobó Claude por encargo de Elvis. Semilla `20261226140000_element_catalog_seed_fig-rg-2025-2028_3.sql`, **aplicada solo en staging** (PR 519 publicada).
+- Las comprobó y aprobó Claude por encargo de Elvis. Semilla `20261226140000_element_catalog_seed_fig-rg-2025-2028_3.sql`, aplicada ese día en staging (PR 519 publicada).
 - No están los manejos de aparato, los elementos dinámicos con rotación ni los preacrobáticos: hay que decidir antes cómo se enseñan.
 
 ## 2026-12-26 — La biblioteca de rítmica, segunda tanda: 36 equilibrios

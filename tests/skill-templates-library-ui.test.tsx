@@ -261,6 +261,35 @@ describe("plantillas de niveles con la biblioteca", () => {
     for (const element of sent.slice(0, 3)) expect(element).not.toHaveProperty("catalogElementId");
   });
 
+  it("en rítmica el elemento entra con el aparato del nivel y se puede cambiar, pero no quitar", async () => {
+    const base = templateView(true);
+    const jump = { ...search.elements[0]!, elementKey: "rgj_stag", apparatus: "body" as const, valuePoints: 0.2, name: "Corza simple", shortName: "Corza" };
+    routeFetch(true, { ...search, elements: [jump] }, {
+      ...base,
+      discipline: "rhythmic",
+      levels: [{ ...base.levels[0]!, elements: [{ id: E_PLAIN, name: "Rodar el aro", apparatus: "hoop", description: null, required: true }] }],
+    });
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Añadir desde la biblioteca" }));
+    const dialog = await screen.findByRole("dialog", { name: "Añadir desde la biblioteca" });
+    const option = await within(dialog).findByRole("button", { name: /Corza/ });
+    expect(option.querySelector("[data-symbol=rgj_stag]")).toBeTruthy();
+    // Hay una sola lista: no se pregunta por el aparato.
+    expect(within(dialog).queryByLabelText("Aparato")).toBeNull();
+    fireEvent.click(option);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    const [written, added] = screen.getAllByLabelText("Aparato") as HTMLSelectElement[];
+    expect([...written!.options].map((one) => one.value)).toContain("");
+    expect(added!.value).toBe("hoop");
+    expect(added!.disabled).toBe(false);
+    expect([...added!.options].map((one) => one.value)).toEqual(["body", "rope", "hoop", "ball", "clubs", "ribbon"]);
+    fireEvent.change(added!, { target: { value: "ribbon" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
+    expect(putBody().levels[0]!.elements[1]).toMatchObject({ name: "Corza", apparatus: "ribbon", catalogElementId: CAT_VAULT });
+  });
+
   it("si el nombre corto tiene menos de 2 caracteres, el elemento se añade con el nombre completo", async () => {
     routeFetch(true, shortOnly);
     await openEditor();

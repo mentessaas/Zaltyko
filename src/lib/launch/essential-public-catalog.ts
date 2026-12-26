@@ -65,12 +65,12 @@ export const ESSENTIAL_FAQS = [
  * ZALTYKO_TEAM_ACCESS_ENABLED is on.
  */
 export const IMPLEMENTED_HIGHLIGHTS = [
-  // Element library: applied in production on 27-11-2026 (candidates 20261119120000 and 20261119120500, flags ELEMENT_LIBRARY and DESCRIPTIONS on), in every plan. Announced from 04-12-2026; animations stay off and are never claimed.
+  // Element library: applied in production on 27-11-2026 (candidates 20261119120000 and 20261119120500, flags ELEMENT_LIBRARY and DESCRIPTIONS on), in every plan. Announced from 04-12-2026; rhythmic (candidates 20261226120000, 121000, 130000 and 140000) from 26-12-2026; animations stay off and are never claimed.
   {
     id: "biblioteca",
     title: "Biblioteca de elementos",
-    featureName: "Biblioteca de 1.301 elementos de artística femenina y masculina con grupo, valor y descripción en español",
-    text: "Busca entre los 1.301 elementos del Código de Puntuación de artística femenina y masculina, cada uno con su grupo, su valor y una descripción en español. Los añades a tus niveles o a los bloques del guion de una sesión. Está en todos los planes, también en Gratis.",
+    featureName: "Biblioteca de 1.301 elementos de artística femenina y masculina y 139 de rítmica, con grupo, valor y descripción en español",
+    text: "Busca entre los 1.301 elementos del Código de Puntuación de artística femenina y masculina, cada uno con su grupo, su valor y una descripción en español. En rítmica, 139 saltos, equilibrios y rotaciones, también con su símbolo. Los añades a tus niveles o a los bloques del guion de una sesión. Está en todos los planes, también en Gratis.",
     evidence: {
       route: "/owner/skills/biblioteca, /owner/skills (niveles) y el guion de la sesión",
       files: [
@@ -80,6 +80,7 @@ export const IMPLEMENTED_HIGHLIGHTS = [
         "src/app/owner/skills/biblioteca/page.tsx",
         "docs/deployment/candidates/20261119120000_element_library_candidate.sql",
         "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
+        "docs/deployment/candidates/20261226120000_element_library_rhythmic_candidate.sql",
       ],
     },
   },

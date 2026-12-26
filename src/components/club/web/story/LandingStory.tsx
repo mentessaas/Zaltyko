@@ -3,6 +3,7 @@
 import { webLook } from "../looks";
 import {
   ApparatusScene,
+  BodyScene,
   LibraryScene,
   MexicoClocks,
   PreviewScene,
@@ -85,13 +86,23 @@ const REST: Record<Slug, readonly StoryScene[]> = {
   ],
   "gimnasia-ritmica": [
     {
+      id: "elementos",
+      short: "Los elementos",
+      clip: "rueda",
+      look: webLook("mandarina", "sun"),
+      title: "139 elementos, con su símbolo",
+      text: "Saltos, equilibrios y rotaciones del Código, con su valor.",
+      Piece: BodyScene,
+      steps: 2,
+    },
+    {
       id: "aparatos",
       short: "Los aparatos",
       clip: "rueda",
       look: webLook("turquesa", "wave"),
       yaw: 180,
       title: "Un nivel para cada aparato",
-      text: "Tu equipo escribe qué pide cada uno.",
+      text: "Tu equipo decide qué pide cada uno.",
       Piece: ApparatusScene,
       steps: 6,
     },

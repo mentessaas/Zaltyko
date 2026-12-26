@@ -87,7 +87,13 @@ export function ElementLibraryBrowser({
   };
 
   const [discipline, setDiscipline] = useState<CatalogDiscipline | null>(disciplines[0] ?? null);
-  const [apparatus, setApparatus] = useState<CatalogApparatus | "">("");
+  const [chosenApparatus, setApparatus] = useState<CatalogApparatus | "">("");
+  const apparatusOptions = discipline
+    ? (CATALOG_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[])
+    : [];
+  // En rítmica hay una sola lista, la del cuerpo: no se elige aparato, se va derecho a saltos, equilibrios o rotaciones.
+  const oneList = apparatusOptions.length === 1;
+  const apparatus = oneList ? apparatusOptions[0]! : chosenApparatus;
   const [group, setGroup] = useState("");
   const [queryDraft, setQueryDraft] = useState("");
   const [valueDraft, setValueDraft] = useState("");
@@ -149,9 +155,6 @@ export function ElementLibraryBrowser({
   const shownEdition = discipline ? (editions[discipline] ?? null) : null;
   const editionGroups = shownEdition ? groupLabels[shownEdition.code] : undefined;
 
-  const apparatusOptions = discipline
-    ? (CATALOG_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[])
-    : [];
   const labelledGroups = apparatus ? (editionGroups?.[apparatus] ?? []) : [];
   const groupOptions =
     labelledGroups.length > 0
@@ -160,7 +163,7 @@ export function ElementLibraryBrowser({
           .sort((left, right) => left.localeCompare(right, "es", { numeric: true }))
           .map((key) => ({ key, label: "" }));
 
-  const hasFilters = Boolean(apparatus || group || applied.q || applied.value);
+  const hasFilters = Boolean(chosenApparatus || group || applied.q || applied.value);
 
   function applySearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -241,27 +244,29 @@ export function ElementLibraryBrowser({
               ))}
             </select>
           </div>
-          <div className="grid gap-1.5">
-            <label htmlFor={ids.apparatus} className={ownerUi.label}>
-              Aparato
-            </label>
-            <select
-              id={ids.apparatus}
-              className={ownerUi.field}
-              value={apparatus}
-              onChange={(event) => {
-                setApparatus(event.target.value as CatalogApparatus | "");
-                setGroup("");
-              }}
-            >
-              <option value="">Todos los aparatos</option>
-              {apparatusOptions.map((entry) => (
-                <option key={entry} value={entry}>
-                  {catalogApparatusLabel(entry)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {oneList ? null : (
+            <div className="grid gap-1.5">
+              <label htmlFor={ids.apparatus} className={ownerUi.label}>
+                Aparato
+              </label>
+              <select
+                id={ids.apparatus}
+                className={ownerUi.field}
+                value={apparatus}
+                onChange={(event) => {
+                  setApparatus(event.target.value as CatalogApparatus | "");
+                  setGroup("");
+                }}
+              >
+                <option value="">Todos los aparatos</option>
+                {apparatusOptions.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {catalogApparatusLabel(entry)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid gap-1.5">
             <label htmlFor={ids.group} className={ownerUi.label}>
               Grupo
@@ -300,7 +305,7 @@ export function ElementLibraryBrowser({
               className={ownerUi.field}
               value={queryDraft}
               maxLength={80}
-              placeholder="Por ejemplo, Yurchenko o rondada"
+              placeholder={oneList ? "Por ejemplo, corza o cosaco" : "Por ejemplo, Yurchenko o rondada"}
               onChange={(event) => setQueryDraft(event.target.value)}
             />
           </div>
@@ -314,7 +319,7 @@ export function ElementLibraryBrowser({
               className={ownerUi.field}
               value={valueDraft}
               maxLength={5}
-              placeholder="D o 4,20"
+              placeholder={oneList ? "0,40" : "D o 4,20"}
               aria-invalid={valueError ? true : undefined}
               aria-describedby={valueError ? ids.valueError : undefined}
               onChange={(event) => setValueDraft(event.target.value)}

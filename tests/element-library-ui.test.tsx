@@ -131,7 +131,7 @@ function routeFetch(options: { cards?: Record<string, CatalogElementCard>; searc
   });
 }
 
-function renderBrowser(disciplines: ("artistic_female" | "artistic_male")[] = ["artistic_female"]) {
+function renderBrowser(disciplines: ("artistic_female" | "artistic_male" | "rhythmic")[] = ["artistic_female"]) {
   return render(
     <ElementLibraryBrowser organizationId={ORG} locationId={SITE} disciplines={disciplines} groupLabels={groupLabels} />
   );
@@ -173,6 +173,22 @@ describe("pantalla de la biblioteca", () => {
     const groupSelect = screen.getByLabelText("Grupo") as HTMLSelectElement;
     expect(groupSelect.disabled).toBe(false);
     expect(screen.getByRole("option", { name: "Grupo 4 · Yurchenko: rondada y mortal atrás" })).toBeTruthy();
+  });
+
+  it("en rítmica no pregunta por el aparato, y la ficha dice con qué condición vale", async () => {
+    const rg = { ...edition, code: "fig-rg-2025-2028", discipline: "rhythmic" as const };
+    const passe: CatalogElementSummary = {
+      ...vault, elementKey: "rgb_passe", apparatus: "body", group: "2", valuePoints: 0.1, figReference: "2.301", name: "Equilibrio en passé", shortName: "Passé",
+    };
+    routeFetch({ search: { edition: rg, elements: [passe], truncated: false }, cards: { [VAULT]: card(passe, { discipline: "rhythmic", edition: rg }) } });
+    renderBrowser(["rhythmic", "artistic_female"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Equilibrio en passé/ }));
+    expect(new URL(String(fetchMock.mock.calls[0]![0]), "http://localhost").searchParams.get("apparatus")).toBe("body");
+    expect(await screen.findByText("Es su valor en relevé. En pie plano, 0,10 menos.")).toBeTruthy();
+    expect(screen.queryByLabelText("Aparato")).toBeNull();
+    expect((screen.getByLabelText("Grupo", { selector: "select" }) as HTMLSelectElement).disabled).toBe(false);
+    expect(screen.queryByText("Quitar filtros")).toBeNull();
   });
 
   it("el pie de atribución sigue a la vista mientras se repite la búsqueda o si falla", async () => {

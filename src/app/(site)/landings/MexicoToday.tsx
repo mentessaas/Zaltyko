@@ -13,7 +13,7 @@ const ITEMS = [
   ],
   [
     "Niveles y biblioteca",
-    "Niveles con diploma, guiones de sesión y la biblioteca de elementos de artística.",
+    "Niveles con diploma, guiones de sesión y la biblioteca de elementos de artística y de rítmica.",
   ],
 ] as const;
 

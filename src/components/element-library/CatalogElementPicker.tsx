@@ -17,6 +17,7 @@ import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 import { elementGroupName, formatCatalogValue } from "./format";
+import { ElementSymbol } from "./ElementSymbol";
 
 /** Lo que recibe quien abre el selector al elegir un elemento. */
 export type CatalogPickerElement = {
@@ -133,24 +134,26 @@ export function CatalogElementPicker({
         </DialogDescription>
 
         <form className="flex flex-wrap items-end gap-3" onSubmit={search}>
-          <div className="grid min-w-40 gap-1">
-            <label htmlFor={apparatusId} className={ownerUi.smallLabel}>
-              Aparato
-            </label>
-            <select
-              id={apparatusId}
-              className={ownerUi.field}
-              value={apparatus ?? ""}
-              onChange={(event) => setApparatus((event.target.value || null) as CatalogApparatus | null)}
-            >
-              <option value="">Todos los aparatos</option>
-              {apparatusOptions.map((option) => (
-                <option key={option} value={option}>
-                  {catalogApparatusLabel(option)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {apparatusOptions.length < 2 ? null : (
+            <div className="grid min-w-40 gap-1">
+              <label htmlFor={apparatusId} className={ownerUi.smallLabel}>
+                Aparato
+              </label>
+              <select
+                id={apparatusId}
+                className={ownerUi.field}
+                value={apparatus ?? ""}
+                onChange={(event) => setApparatus((event.target.value || null) as CatalogApparatus | null)}
+              >
+                <option value="">Todos los aparatos</option>
+                {apparatusOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {catalogApparatusLabel(option)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="grid min-w-0 flex-1 gap-1">
             <label htmlFor={searchId} className={ownerUi.smallLabel}>
               Buscar por nombre
@@ -195,7 +198,7 @@ export function CatalogElementPicker({
               <li key={element.id}>
                 <button
                   type="button"
-                  className={`${ownerTone.innerPanel} grid w-full gap-1 text-left hover:bg-z-canvas`}
+                  className={`${ownerTone.innerPanel} flex w-full items-center gap-3 text-left hover:bg-z-canvas`}
                   onClick={() =>
                     onSelect({
                       id: element.id,
@@ -205,10 +208,13 @@ export function CatalogElementPicker({
                     })
                   }
                 >
-                  <span className="font-semibold text-z-ink">{element.shortName}</span>
-                  <span className={ownerUi.help}>
-                    {element.name} · {catalogApparatusLabel(element.apparatus)} · {elementGroupName(element)} ·{" "}
-                    {formatCatalogValue(element)}
+                  <ElementSymbol elementKey={element.elementKey} className="h-11 w-11 text-z-ink" />
+                  <span className="grid min-w-0 gap-1">
+                    <span className="font-semibold text-z-ink">{element.shortName}</span>
+                    <span className={ownerUi.help}>
+                      {element.name} · {catalogApparatusLabel(element.apparatus)} · {elementGroupName(element)} ·{" "}
+                      {formatCatalogValue(element)}
+                    </span>
                   </span>
                 </button>
               </li>

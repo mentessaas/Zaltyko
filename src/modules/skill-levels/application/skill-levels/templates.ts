@@ -227,7 +227,8 @@ async function attachCatalogLinks(
             name: view.name,
             status: view.status,
             replacementId: view.replacementId,
-            apparatusMismatch: view.apparatus !== element.apparatus,
+            // Los de rítmica son del cuerpo y valen con cualquier aparato (ADR-0029 §12).
+            apparatusMismatch: view.apparatus !== "body" && view.apparatus !== element.apparatus,
           }
         : { id: catalogId, name: element.name, status: "withdrawn", replacementId: null, apparatusMismatch: false };
       return { ...element, catalogLink };
@@ -702,8 +703,8 @@ export async function saveSkillTemplate(
         const stored = element.id ? storedLinks.get(element.id) : undefined;
         const sameApparatus = element.id ? storedApparatus.get(element.id) === apparatus : false;
         if (element.catalogElementId === undefined) {
-          // Se conserva el enlace guardado, pero no con otro aparato.
-          if (stored && !sameApparatus) throw catalogLinkMismatch();
+          // Se conserva el enlace guardado, pero no con otro aparato, salvo en rítmica.
+          if (stored && !sameApparatus && !(discipline === "rhythmic" && apparatus)) throw catalogLinkMismatch();
           continue;
         }
         if (element.catalogElementId === null) continue;
@@ -715,7 +716,10 @@ export async function saveSkillTemplate(
         let linkable = checked.get(key);
         if (linkable === undefined) {
           linkable =
-            (await findLinkableCatalogElement(tx, element.catalogElementId, { discipline, apparatus })) !== null;
+            (await findLinkableCatalogElement(tx, element.catalogElementId, {
+              discipline,
+              apparatus: discipline === "rhythmic" ? "body" : apparatus,
+            })) !== null;
           checked.set(key, linkable);
         }
         if (!linkable) throw catalogLinkMismatch();

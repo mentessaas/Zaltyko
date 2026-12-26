@@ -14,6 +14,9 @@ import {
   listPublishedCatalogDisciplines,
 } from "@/modules/element-library/application/element-library-service";
 
+import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
+import { fromSessionPlanDiscipline } from "@/modules/shared/domain/discipline-keys";
+
 import { requireSkillsScope } from "../_lib/skills-scope";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +38,11 @@ export default async function OwnerElementLibraryPage({
   });
   // Sin la bandera, sin las tablas o sin las columnas de enlace, la página no existe.
   if (!(await isElementLibraryAvailableForPage(db))) notFound();
-  const disciplines = await listPublishedCatalogDisciplines(db);
   const organizationId = scope.organization.id;
+  const [published, own] = await Promise.all([listPublishedCatalogDisciplines(db), clubPlanDisciplines(organizationId)]);
+  // Primero lo que entrena el club: uno de rítmica no empieza por el salto de artística.
+  const trained = new Set<string | null>(own.map(fromSessionPlanDiscipline));
+  const disciplines = [...published].sort((left, right) => Number(trained.has(right)) - Number(trained.has(left)));
   const context = new URLSearchParams({ organizationId, locationId }).toString();
 
   return (
