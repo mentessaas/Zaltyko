@@ -228,11 +228,13 @@ describe("components/ui: el aviso nunca va en coral", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("sin conexión es un aviso en ocre, no un error", () => {
+  it("sin conexión es un aviso, no un error", () => {
+    // La barra ya lleva la marca nueva: la tela clara de mandarina, con tinta.
     const offline = readFileSync(join(UI_DIR, "offline-banner.tsx"), "utf8");
-    expect(offline).toContain("bg-ochre-wash");
-    expect(offline).toContain("text-ochre-ink");
+    expect(offline).toContain("bg-[#ffd08a]");
+    expect(offline).toContain("text-[#161a3a]");
     expect(offline).not.toMatch(CORAL);
+    expect(offline).not.toMatch(/club-due|role="alert"/);
 
     const errorState = readFileSync(join(UI_DIR, "error-state.tsx"), "utf8");
     const offlineState = errorState.slice(errorState.indexOf("export function OfflineState"));
