@@ -21,7 +21,8 @@ import type { LocalTermMatch } from "./local-vocabulary";
  */
 
 /** Tope de resultados de una búsqueda y valor por defecto. */
-export const CATALOG_SEARCH_LIMIT_MAX = 100;
+/** Caben enteras las dificultades corporales de rítmica, que van todas juntas. */
+export const CATALOG_SEARCH_LIMIT_MAX = 200;
 export const CATALOG_SEARCH_LIMIT_DEFAULT = 50;
 /** Longitud máxima del texto que se busca. */
 export const CATALOG_SEARCH_QUERY_MAX = 80;

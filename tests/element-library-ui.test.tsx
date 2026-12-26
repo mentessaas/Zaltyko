@@ -168,7 +168,7 @@ describe("pantalla de la biblioteca", () => {
     expect(url.searchParams.get("locationId")).toBe(SITE);
     expect(url.searchParams.get("discipline")).toBe("artistic_female");
     expect(url.searchParams.get("apparatus")).toBe("vault");
-    expect(url.searchParams.get("limit")).toBe("100");
+    expect(url.searchParams.get("limit")).toBe("200");
 
     const groupSelect = screen.getByLabelText("Grupo") as HTMLSelectElement;
     expect(groupSelect.disabled).toBe(false);

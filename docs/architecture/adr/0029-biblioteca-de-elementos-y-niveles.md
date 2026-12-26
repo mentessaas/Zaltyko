@@ -402,7 +402,10 @@ anterior, con estas diferencias, que vienen de cómo es ese Código:
    círculo», «flexión de tronco atrás»).
 5. **Sin movimiento.** No hay animaciones de rítmica: la ficha sale sin ella.
 6. **Quién revisa:** Elvis, por tandas, como dice el plan de comunidad; la
-   comprobación contra el Código la hace antes una sesión que no redactó.
+   comprobación contra el Código la hace antes una sesión que no redactó. Los
+   equilibrios (tanda 2) los delegó en Claude el 26-12-2026 («Compruébalos tú y
+   apruébalos si es así»), con las condiciones de la enmienda del 23-11-2026
+   (§1.7): `reviewedBy: "Claude"`.
 7. **SQL:** `20261226120000_element_library_rhythmic_candidate.sql` amplía seis
    CHECK de las dos tablas del catálogo. Va antes que la primera semilla y
    necesita su permiso por entorno, como las demás.
