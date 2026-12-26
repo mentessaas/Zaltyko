@@ -437,7 +437,12 @@ describe.skipIf(!disposablePgEnabled)("biblioteca de elementos en PostgreSQL des
     // Repetirla deja lo mismo.
     await runOnOwnConnection(candidate(RHYTHMIC));
     await seedJump();
-    expect(await elementRow("ci_jump")).toMatchObject({ discipline: "rhythmic", apparatus: "body", value_letter: null, value_points: 0.3 });
+    expect((await catalogSnapshot()).elements.find((row) => (row as { element_key: string }).element_key === "ci_jump")).toMatchObject({
+      discipline: "rhythmic",
+      apparatus: "body",
+      value_letter: null,
+      value_points: 0.3,
+    });
     expect((await failureOf(seedJump({ elementKey: "ci_jump_two" }, "beam")))?.constraint).toBe("catalog_elements_apparatus_check");
     // En artística, los puntos siguen siendo solo de salto.
     const beam = await failureOf(
