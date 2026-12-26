@@ -10,7 +10,7 @@ import oldFiles from "./fixtures/old-brand-files.json";
  * can only get shorter. Something new that uses the old look fails here.
  */
 const OLD_LOOK =
-  /\b(?:bg|text|border|ring|from|to|via|fill|stroke|outline|divide|decoration)-(?:mat|chalk|signal|ochre|ramp)\b|\bfont-display\b|\bfloor-label\b|#(?:1E3FA8|14307F|0B1430|F4F6F2|E5482A)\b|font-?family[^;\n]*\bArchivo\b/i;
+  /\b(?:bg|text|border|ring|from|to|via|fill|stroke|outline|divide|decoration)-(?:mat|chalk|signal|ochre|ramp|z)\b|\bfont-display\b|\bfloor-label\b|#(?:1E3FA8|14307F|0B1430|F4F6F2|E5482A)\b|font-?family[^;\n]*\bArchivo\b/i;
 
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {

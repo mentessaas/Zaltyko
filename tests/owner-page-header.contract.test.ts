@@ -33,7 +33,6 @@ const ALL_SOURCES = listSources("src").map((file) => ({ file, source: readFileSy
 
 /** Pantallas cuya cabecera es `PageHeader` (título h1 incluido). */
 const PAGE_HEADER_SCREENS = [
-  "src/app/owner/error.tsx",
   "src/app/owner/payments/page.tsx",
   "src/app/owner/setup/page.tsx",
   "src/app/owner/setup/preview/page.tsx",

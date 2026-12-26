@@ -1,38 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { ClubRoot } from "@/components/club/ClubRoot";
+import { ClubTrouble } from "@/components/club/ClubTrouble";
+import { useReportedError } from "@/lib/use-reported-error";
 
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
-import { logger } from "@/lib/logger";
-
-export default function OwnerDashboardError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    logger.error("Owner dashboard render failed", error);
-  }, [error]);
-
+/** Nothing is shown in place of what failed: neither zeros nor an empty list. */
+export default function OwnerError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useReportedError(error);
   return (
-    <main className="grid min-h-screen place-items-center bg-z-canvas px-5 py-16 text-z-ink">
-      <section className="max-w-xl rounded-md border border-z-line border-t-[3px] border-t-signal-ink bg-white p-8">
-        <PageHeader
-          title="No hemos podido cargar este cierre"
-          description="No sustituimos el fallo por ceros ni por una vista vacía. Puedes volver a intentarlo sin perder el filtro actual."
-          className="border-b-0 pb-0"
-        />
-        <button
-          type="button"
-          onClick={reset}
-          className={`${ownerUi.primaryButton} mt-7`}
-        >
-          Reintentar
-        </button>
-      </section>
-    </main>
+    <ClubRoot>
+      <ClubTrouble page title="No hemos podido abrirla" home={{ href: "/owner", label: "Ir a Hoy" }} onRetry={reset}>
+        Ha fallado algo por nuestra parte. Lo que tenías guardado sigue ahí.
+      </ClubTrouble>
+    </ClubRoot>
   );
 }

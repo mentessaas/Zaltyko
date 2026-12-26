@@ -1,19 +1,29 @@
-export default function OwnerDashboardLoading() {
+import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
+import { ClubFrame } from "@/components/club/ClubFrame";
+
+/** What is there between two screens of the club: the same frame, so that nothing jumps when the page arrives. */
+export default function OwnerLoading() {
+  const piece = "animate-pulse bg-club-fill motion-reduce:animate-none";
   return (
-    <main
-      className="min-h-screen bg-z-canvas px-5 py-12 text-z-ink"
-      aria-busy="true"
-    >
-      <div className="mx-auto max-w-[92rem] animate-pulse motion-reduce:animate-none">
-        <p className="text-sm font-semibold text-z-soft">
-          Preparando la mesa de dirección…
-        </p>
-        <div className="mt-6 h-16 max-w-xl bg-slate-300" />
-        <div className="mt-10 grid gap-6 lg:grid-cols-3">
-          <div className="h-72 bg-white lg:col-span-1" />
-          <div className="h-72 bg-white lg:col-span-2" />
+    <ClubFrame
+      nav={
+        <div aria-hidden="true" className="flex items-center gap-3 px-4 py-2.5 lg:px-7 lg:py-3">
+          <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
+          <span className={`${piece} h-5 w-28 rounded-full`} />
+          <span className={`${piece} ml-auto h-12 w-12 rounded-full`} />
+          <span className={`${piece} h-12 w-12 rounded-full`} />
         </div>
+      }
+    >
+      <p role="status" className="sr-only">
+        Cargando…
+      </p>
+      <div aria-hidden="true" className="grid gap-4 pt-3">
+        <span className={`${piece} h-9 w-56 rounded-xl lg:h-11`} />
+        <span className={`${piece} h-52 rounded-[26px] lg:h-72`} />
+        <span className={`${piece} h-16 rounded-[18px]`} />
+        <span className={`${piece} h-16 rounded-[18px]`} />
       </div>
-    </main>
+    </ClubFrame>
   );
 }
