@@ -17,7 +17,7 @@ SUPABASE_SERVICE_ROLE_KEY=eyJ...
 ### Authentication
 ```env
 INTERNAL_AUTH_SECRET=your-long-random-secret-here
-NEXTAUTH_URL=http://localhost:3000  # Production: https://zaltyko.com
+NEXT_PUBLIC_APP_URL=http://localhost:3000  # Production: https://zaltyko.com
 ```
 
 ### Stripe

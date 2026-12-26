@@ -370,7 +370,7 @@ export default EventCard;
 | `react@18.3` | UI |
 | `drizzle-orm` | ORM Database |
 | `@supabase/supabase-js` | Database Client |
-| `next-auth@5.0.0-beta` | Authentication |
+| `@supabase/ssr` | Authentication (Supabase Auth) |
 | `stripe` | Payments |
 | `@radix-ui/*` | UI primitives |
 | `tailwindcss` | Styling |
