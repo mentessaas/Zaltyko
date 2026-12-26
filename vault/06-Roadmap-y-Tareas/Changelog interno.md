@@ -10,7 +10,7 @@ source:
 ## 2026-12-26 — La biblioteca de rítmica, segunda tanda: 36 equilibrios (en borrador)
 
 - 36 equilibrios con su símbolo de juez, su valor en relevé y una descripción propia. La ficha dice que en pie plano son 0,10 menos.
-- En la biblioteca de la entrenadora se elige entre «Todas», «Saltos» y «Equilibrios». La lista se cortaba en 100; ahora caben 200.
+- En la biblioteca de la entrenadora se elige entre «Todas», «Saltos» y «Equilibrios». La lista se cortaba en 100; ahora caben 200. Se puede buscar también por el número del Código («1.2105»).
 - Semilla `20261226130000_element_catalog_seed_fig-rg-2025-2028_2.sql`, **sin aplicar en ningún entorno**: la revisa Elvis antes. Falta la tercera tanda, las rotaciones.
 
 ## 2026-12-26 — La biblioteca de rítmica, primera tanda: 70 saltos (sin aplicar)
@@ -19,7 +19,7 @@ source:
 - En un plan, un salto se pone en una parte de cualquier aparato de rítmica y esa parte conserva su aparato. También en los niveles y en el plan de la clase.
 - Cada salto lleva su **símbolo de juez**, con la misma forma y nuestro trazo y colores, en la lista, en la ficha y en los planes (idea de Elvis; decidió publicarlos ese día). ADR-0029 §13.
 - La entrenadora que solo lleva rítmica veía siempre «La de rítmica aún no está»: ahora solo donde de verdad no está.
-- Candidatas `20261226120000_element_library_rhythmic_candidate.sql` (admite la edición) y `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (los saltos). **Sin aplicar en ningún entorno.** Los saltos los revisó Elvis el 26-12-2026. Las páginas públicas siguen diciendo que rítmica no tiene biblioteca hasta entonces.
+- Candidatas `20261226120000_element_library_rhythmic_candidate.sql` (admite la edición) y `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (los saltos). **Aplicadas solo en staging** (PR 516 publicada). Los saltos los revisó Elvis el 26-12-2026. Las páginas públicas siguen diciendo que rítmica no tiene biblioteca hasta entonces.
 - ADR-0029 §12 y `docs/producto/biblioteca-de-elementos.md`, «Rítmica».
 
 ## 2026-12-25 — El avatar puede ser de mujer o de hombre

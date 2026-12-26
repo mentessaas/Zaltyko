@@ -165,7 +165,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
             maxLength={80}
             autoComplete="off"
             onChange={(event) => setText(event.target.value)}
-            placeholder="Busca por su nombre"
+            placeholder="Busca por nombre o número"
             className="min-h-[54px] min-w-0 flex-1 bg-transparent text-club-paper-ink outline-none [--club-focus:transparent] placeholder:text-club-paper-ink/70"
           />
         </label>

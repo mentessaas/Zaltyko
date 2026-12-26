@@ -252,7 +252,7 @@ Edición `fig-rg-2025-2028`: Código de Puntuación de Gimnasia Rítmica 2025-20
 
 | Tanda | Qué trae | Estado |
 |---|---|---|
-| 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. Sin aplicar en ningún entorno |
+| 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. **Aplicada en staging ese día; en producción, no** |
 | 2 | 36 equilibrios | Comprobada contra el Código el 26-12-2026. **En borrador: la revisa Elvis.** Sin aplicar en ningún entorno |
 | 3 | Rotaciones | Por hacer |
 
