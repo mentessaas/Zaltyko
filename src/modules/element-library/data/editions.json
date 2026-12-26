@@ -89,5 +89,22 @@
         { "key": "IV", "label": "Salidas" }
       ]
     }
+  },
+  {
+    "code": "fig-rg-2025-2028",
+    "discipline": "rhythmic",
+    "cycleStart": 2025,
+    "cycleEnd": 2028,
+    "title": "Código de Puntuación de Gimnasia Rítmica 2025-2028",
+    "documentUrl": "https://www.gymnastics.sport/publicdir/rules/files/en_1.1%20-%20RG%20Code%20of%20Points%202025-2028%20-%20valid%20from%201st%20April%202025.pdf",
+    "coverDate": "2025-02-06",
+    "status": "published",
+    "groups": {
+      "body": [
+        { "key": "1", "label": "Saltos" },
+        { "key": "2", "label": "Equilibrios" },
+        { "key": "3", "label": "Rotaciones" }
+      ]
+    }
   }
 ]

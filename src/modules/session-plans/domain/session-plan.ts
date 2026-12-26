@@ -115,6 +115,8 @@ export function blockCatalogTarget(block: {
 }): { discipline: CanonicalDiscipline; apparatus: SkillApparatus } | null {
   const discipline = block.discipline ? fromSessionPlanDiscipline(block.discipline) : null;
   const apparatus = block.apparatus ? fromSessionPlanApparatus(block.apparatus) : null;
+  // Un salto o un equilibrio de rítmica se hace con cualquier aparato: su biblioteca es una para todos.
+  if (discipline === "rhythmic" && apparatus) return { discipline, apparatus: "body" };
   return discipline && apparatus ? { discipline, apparatus } : null;
 }
 
@@ -354,6 +356,8 @@ export type BlockCatalogLink = {
   id: string;
   /** Nombre del elemento en la biblioteca; el bloque conserva su propio contenido. */
   name: string;
+  /** Para su símbolo; falta si el elemento ya no se encuentra. */
+  elementKey?: string;
   status: BlockCatalogLinkStatus;
   replacementId: string | null;
 };

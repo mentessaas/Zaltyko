@@ -394,10 +394,11 @@ describe("bloques enlazados con la biblioteca de elementos (ADR-0029 §3.2 y §3
     const pick = { name: "Elegir elemento de la biblioteca (bloque 1)" };
     expect(screen.queryByRole("button", pick)).not.toBeInTheDocument();
 
-    // Rítmica: sin catálogo, sin selector.
+    // Rítmica: con aparato, un elemento del cuerpo vale para cualquiera.
     fireEvent.change(screen.getByLabelText("Disciplina"), { target: { value: "gr" } });
-    fireEvent.change(screen.getByLabelText("Aparato"), { target: { value: "hoop" } });
     expect(screen.queryByRole("button", pick)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Aparato"), { target: { value: "hoop" } });
+    expect(screen.getByRole("button", pick)).toBeInTheDocument();
 
     // Artística sin aparato: todavía no.
     fireEvent.change(screen.getByLabelText("Disciplina"), { target: { value: "gaf" } });

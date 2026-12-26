@@ -20,9 +20,10 @@ Hasta ahora cada academia escribía a mano el nombre de cada elemento de sus niv
 
 ## Qué hay
 
-- **Catálogo por edición.** Una edición por disciplina y ciclo: hoy `fig-wag-2025-2028` (artística femenina, Código 2025-2028, portada del 14-10-2026). La artística masculina (`fig-mag-2025-2028`) llegará con sus tandas. La rítmica queda fuera de esta fase.
+- **Catálogo por edición.** Una edición por disciplina y ciclo: hoy `fig-wag-2025-2028` (artística femenina, Código 2025-2028, portada del 14-10-2026). La artística masculina (`fig-mag-2025-2028`) llegará con sus tandas. La rítmica tiene la suya desde el 26-12-2026 (`fig-rg-2025-2028`), en tandas que revisa Elvis: ver «Rítmica».
 - **Ficha de cada elemento.** Nombre y nombre corto en español (los epónimos se conservan como nombre técnico, por ejemplo «Tsukahara»), aparato, grupo, valor (letra `A`–`J`, o puntos en salto) y el número del Código solo como referencia. Con la bandera de descripciones, una o dos frases propias.
-- **Sin vídeo y sin imágenes.** La biblioteca no muestra ni guarda vídeos, enlaces de YouTube, dibujos ni direcciones de terceros (decisiones 9 y 4 de Elvis). Si se quiere más adelante, irá en otro ADR, después de que el abogado responda L15 y L16.
+- **Símbolo de los jueces, en rítmica.** Cada salto lleva el símbolo con el que se apunta, dibujado por Zaltyko con su trazo y sus colores (ADR-0029 §13). Sale en la lista, en la ficha y en los planes.
+- **Sin vídeo y sin imágenes.** Aparte de esos símbolos y de las animaciones propias, la biblioteca no muestra ni guarda vídeos, enlaces de YouTube, dibujos ni direcciones de terceros (decisiones 9 y 4 de Elvis). Si se quiere más adelante, irá en otro ADR, después de que el abogado responda L15 y L16.
 - **Nota de la academia.** Cada academia puede escribir una nota técnica por elemento (hasta 500 caracteres): progresiones, ayudas, errores típicos de su club. La lee todo el equipo de la academia; las familias no la ven.
 - **Pie de atribución fijo**, en la lista y en cada ficha, con el título y la fecha de la edición:
 
@@ -238,6 +239,23 @@ Las tandas son de unos 50 elementos. Orden (decisión 12 de Elvis): toda la art�
 - Barra fija, grupos II (elementos de vuelo) y IV (salidas): **72 elementos, revisados el 23-11-2026** (revisión delegada en Claude), redactados el 22-11-2026. Con ella la barra fija queda completa (131 elementos) y **la biblioteca masculina queda completa: 737 elementos en los seis aparatos**, revisados por delegación de Elvis.
 - Registro: `src/modules/element-library/data/fig-mag-2025-2028/tandas/14.json`. Comprobación entre idiomas con umbral 0,5 y máximo 0,45; 28 elementos se volvieron a redactar. Muestra manual: 8 elementos, comprobada el 23-11-2026.
 - Semilla: `docs/deployment/candidates/20261122230000_element_catalog_seed_fig-mag-2025-2028_14.sql`, regenerada con la revisión y sin aplicar en ningún entorno.
+
+## Rítmica
+
+Edición `fig-rg-2025-2028`: Código de Puntuación de Gimnasia Rítmica 2025-2028, en la versión vigente desde el 1 de abril de 2025. Decisión: ADR-0029 §12.
+
+- **Una sola lista, «Dificultades corporales»**, con tres familias: saltos, equilibrios y rotaciones. En el Código son las mismas con cualquier aparato, así que en un plan se eligen dentro de una parte de cuerda, aro, pelota, mazas, cinta o manos libres, y esa parte conserva su aparato.
+- **Cada casilla de la tabla es una dificultad**, con su valor en puntos (de 0,10 a 0,80 en los saltos). El valor sale del número: los dos últimos dígitos son décimas.
+- **El símbolo** está en `src/modules/element-library/symbols/rhythmic-jumps.ts`: tinta, el cuerpo; frambuesa, el giro; violeta, el círculo o la flexión atrás; azul, lo demás. El palito de las zancadas laterales con cambio lo leemos como un cuarto de giro; el Código no lo explica. Un salto nuevo sin símbolo hace fallar `tests/element-symbols.test.tsx`.
+- **No están:** las dificultades de aparato (AD), los elementos dinámicos con rotación (R), los pasos de baile ni los preacrobáticos. No tienen una casilla con valor propio, o dependen de cómo se combinan. Se deciden aparte.
+
+| Tanda | Qué trae | Estado |
+|---|---|---|
+| 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. Sin aplicar en ningún entorno |
+| 2 | Equilibrios | Por hacer |
+| 3 | Rotaciones | Por hacer |
+
+Necesita la candidata `20261226120000_element_library_rhythmic_candidate.sql` antes que su semilla. Sin ellas, la rítmica se comporta como siempre: se planifica, y la pantalla dice que su biblioteca aún no está. Cuando se aplique en producción hay que cambiar a la vez lo que dicen `/gimnasia-ritmica` y sus preguntas («Todavía no hay biblioteca de elementos de rítmica»).
 
 ## Retiradas y avisos sobre contenido
 

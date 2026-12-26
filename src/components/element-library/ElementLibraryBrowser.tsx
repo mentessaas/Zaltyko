@@ -5,7 +5,12 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import type { CatalogApparatus, CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import {
+  CATALOG_APPARATUS_BY_DISCIPLINE,
+  catalogApparatusLabel,
+  type CatalogApparatus,
+  type CatalogDiscipline,
+} from "@/modules/element-library/domain/element-library";
 import type {
   CatalogElementCard,
   CatalogElementSummary,
@@ -14,8 +19,6 @@ import type {
   ElementNoteView,
 } from "@/modules/element-library/domain/library-requests";
 import {
-  SKILL_APPARATUS_BY_DISCIPLINE,
-  skillApparatusLabels,
   skillDisciplineLabels,
 } from "@/modules/skill-levels/domain/skill-levels";
 
@@ -27,7 +30,8 @@ import {
   searchCatalog,
   type LibraryScope,
 } from "./element-library-client";
-import { formatCatalogGroup, formatCatalogValue } from "./format";
+import { elementGroupName, formatCatalogGroup, formatCatalogValue } from "./format";
+import { ElementSymbol } from "@/components/element-library/ElementSymbol";
 
 /** Por código de edición y aparato, los grupos con su nombre (de `data/editions.json`). */
 export type ElementLibraryGroupLabels = Record<string, Partial<Record<string, { key: string; label: string }[]>>>;
@@ -146,7 +150,7 @@ export function ElementLibraryBrowser({
   const editionGroups = shownEdition ? groupLabels[shownEdition.code] : undefined;
 
   const apparatusOptions = discipline
-    ? (SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[])
+    ? (CATALOG_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[])
     : [];
   const labelledGroups = apparatus ? (editionGroups?.[apparatus] ?? []) : [];
   const groupOptions =
@@ -253,7 +257,7 @@ export function ElementLibraryBrowser({
               <option value="">Todos los aparatos</option>
               {apparatusOptions.map((entry) => (
                 <option key={entry} value={entry}>
-                  {skillApparatusLabels[entry]}
+                  {catalogApparatusLabel(entry)}
                 </option>
               ))}
             </select>
@@ -393,11 +397,12 @@ export function ElementLibraryBrowser({
                       )}
                       onClick={(event) => openCard(element, event.currentTarget)}
                     >
-                      <span className="grid min-w-0 gap-1">
+                      <ElementSymbol elementKey={element.elementKey} className="h-12 w-12 text-z-ink" />
+                      <span className="grid min-w-0 flex-1 gap-1">
                         <span className="font-semibold text-z-ink [overflow-wrap:anywhere]">{element.shortName}</span>
                         <span className="text-sm text-z-soft [overflow-wrap:anywhere]">{element.name}</span>
                         <span className="text-xs text-z-soft">
-                          {skillApparatusLabels[element.apparatus]} · Grupo {element.group}
+                          {catalogApparatusLabel(element.apparatus)} · {elementGroupName(element)}
                         </span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1.5">

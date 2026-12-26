@@ -28,6 +28,8 @@ vi.mock("@/modules/coach-account/application/coach-account", () => ({
 }));
 
 import { GET, POST } from "@/app/api/v1/coach/plans/route";
+import { CoachLibrary } from "@/components/club/coach/CoachLibrary";
+import { CoachLibraryScreen } from "@/components/club/coach/CoachLibraryScreen";
 import { PlanEditor } from "@/components/club/coach/PlanEditor";
 import { coachAccountSchema, COACH_TERMS_VERSION, isCoachAccountFlagOn, planMinutes, saveCoachPlanSchema } from "@/modules/coach-account/domain/coach-account";
 
@@ -213,9 +215,62 @@ describe("the plan editor", () => {
     const hoop = within(screen.getByRole("group", { name: "Aparato, rítmica" })).getByRole("button", { name: "Aro" });
     fireEvent.click(hoop);
     expect(hoop.getAttribute("aria-pressed")).toBe("true");
-    // Rhythmic has no elements in the library yet: nothing is offered that is not there.
+    // Where the library has no rhythmic edition, nothing is offered that is not there.
+    expect(screen.queryByRole("button", { name: "Elegir de la biblioteca" })).toBeNull();
     fireEvent.click(hoop);
     expect(hoop.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("a jump of the body goes in a part of any rhythmic apparatus, which stays as it was", async () => {
+    const jump = { id: "j1", elementKey: "rgj_split", apparatus: "body", group: "1", valueLetter: null, valuePoints: 0.3, figReference: "1.2103", name: "Zancada simple", shortName: "Zancada" };
+    const asked: string[] = [];
+    const documentUrl = "https://www.gymnastics.sport/publicdir/rules/files/rg.pdf";
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ data: String(url).includes("library?") ? { edition: null, elements: [jump], truncated: false }
+        : { ...jump, discipline: "rhythmic", description: null, localVocabulary: null, edition: { code: "x", documentUrl },
+          attribution: `Manda el documento oficial: ${documentUrl}. Fin.` } }));
+    }));
+    render(<PlanEditor plan={null} disciplines={["gr"]} library={["rhythmic"]} animations={false} onSaved={vi.fn()} />);
+    openPart(/Técnica/);
+    fireEvent.click(screen.getByRole("button", { name: "Cinta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Elegir de la biblioteca" }));
+    const dialog = screen.getByRole("dialog", { name: "Elegir de la biblioteca" });
+    expect(within(dialog).getByRole("heading", { name: "Dificultades corporales" })).toBeTruthy();
+    const card = await within(dialog).findByRole("button", { name: /Zancada/ });
+    // Its family says more than «Grupo 1», and its value is in points.
+    expect(card.textContent).toBe("ZancadaSaltos0,30");
+    // The symbol a judge writes stands before the name, and the plan keeps it.
+    expect(card.querySelector("[data-symbol=rgj_split]")).toBeTruthy();
+    expect(asked[0]).toContain("discipline=rhythmic&apparatus=body");
+    fireEvent.click(card);
+    // The document is a link with its name, not four lines of address.
+    const source = await screen.findByRole("link", { name: /^documento oficial/ });
+    expect(source.getAttribute("href")).toBe(documentUrl);
+    expect(source.closest("p")?.textContent).not.toContain("https://");
+    fireEvent.click(await screen.findByRole("button", { name: "Ponerlo en el plan" }));
+    expect(screen.getByText("De la biblioteca: Zancada").parentElement?.querySelector("[data-symbol=rgj_split]")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cinta" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("tells who coaches only rhythmic that there is no library only where there is none", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { edition: null, elements: [], truncated: false } }))));
+    const { rerender } = render(<CoachLibraryScreen disciplines={["artistic_female"]} animations={false} onlyRhythmic />);
+    expect(screen.getByRole("heading", { name: "La de rítmica aún no está" })).toBeTruthy();
+    rerender(<CoachLibraryScreen disciplines={["rhythmic", "artistic_female"]} animations={false} onlyRhythmic />);
+    expect(screen.getByRole("heading", { name: "Dificultades corporales" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/No hay ninguno/));
+  });
+
+  it("has one list in rhythmic: there is no apparatus to choose", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: { edition: null, elements: [], truncated: false } }))));
+    render(<CoachLibrary disciplines={["rhythmic", "artistic_female"]} animations={false} />);
+    expect(screen.queryByRole("group", { name: "Aparato" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Femenina" }));
+    expect(within(screen.getByRole("group", { name: "Aparato" })).getAllByRole("button")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Rítmica" }));
+    expect(screen.getByRole("heading", { name: "Dificultades corporales" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/No hay ninguno/));
   });
 
   it("puts an element of the library in a part of that apparatus", async () => {

@@ -702,6 +702,7 @@ describe.skipIf(!disposablePgEnabled)("biblioteca de elementos: servicio en Post
     const views = await getCatalogLinkView(db, [vaultOne, vaultWithdrawn, vaultDraft, maleFloor, randomUUID(), "no-es-un-id"]);
     expect(views.size).toBe(4);
     expect(views.get(vaultOne)).toEqual({
+      elementKey: expect.any(String),
       name: "Rondada con medio giro de prueba",
       shortName: "Rondada con medio giro de prueba",
       apparatus: "vault",

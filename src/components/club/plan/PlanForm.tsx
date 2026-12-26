@@ -27,6 +27,7 @@ import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { CoachLibrary, type LibraryClub } from "../coach/CoachLibrary";
 import { apparatusWord, disciplineWords, kindWord, planLook, planSize } from "../coach/words";
+import { ElementSymbol } from "@/components/element-library/ElementSymbol";
 
 type Part = {
   key: number;
@@ -37,7 +38,7 @@ type Part = {
   apparatus: PlanApparatus | null;
   content: string;
   minutes: string;
-  element: { id: string; name: string } | null;
+  element: { id: string; name: string; elementKey?: string } | null;
 };
 
 /** What the form starts with. */
@@ -154,7 +155,7 @@ export function PlanForm({
           apparatus: block.apparatus,
           content: block.content,
           minutes: block.durationMinutes ? String(block.durationMinutes) : "",
-          element: block.catalogLink ? { id: block.catalogLink.id, name: block.catalogLink.name } : null,
+          element: block.catalogLink ? { id: block.catalogLink.id, name: block.catalogLink.name, elementKey: block.catalogLink.elementKey } : null,
         }))
       : START.map(([kind, minutes]) => part(kind, minutes, null))
   );
@@ -429,6 +430,7 @@ export function PlanForm({
               ))}
               {one.element ? (
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <ElementSymbol elementKey={one.element.elementKey} className="h-14 w-14 rounded-2xl bg-club-bg p-1.5" />
                   <span className="font-semibold">De la biblioteca: {one.element.name}</span>
                   {keepLinks ? null : (
                     <button
@@ -574,7 +576,7 @@ export function PlanForm({
                 <ClubButton
                   onClick={() => {
                     change(chosen.key, {
-                      element: { id: element.id, name: element.shortName },
+                      element: { id: element.id, name: element.shortName, elementKey: element.elementKey },
                       content: chosen.content.trim() ? chosen.content : element.shortName,
                     });
                     setPicking(null);
