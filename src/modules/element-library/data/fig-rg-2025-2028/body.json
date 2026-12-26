@@ -1136,7 +1136,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_leg_front_bent",
@@ -1151,7 +1152,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_leg_front",
@@ -1166,7 +1168,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_leg_front_trunk_back",
@@ -1181,7 +1184,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_front_split_help",
@@ -1196,7 +1200,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_front_split",
@@ -1211,7 +1216,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_front_split_trunk_back_help",
@@ -1226,7 +1232,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_front_split_trunk_back",
@@ -1241,7 +1248,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_front_split_trunk_low",
@@ -1256,7 +1264,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_leg_side",
@@ -1271,7 +1280,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_leg_side_trunk_side",
@@ -1286,7 +1296,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_side_split_help",
@@ -1301,7 +1312,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_side_split",
@@ -1316,7 +1328,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_side_split_trunk_side_help",
@@ -1331,7 +1344,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_side_split_trunk_side",
@@ -1346,7 +1360,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_arabesque",
@@ -1361,7 +1376,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_arabesque_trunk_front",
@@ -1376,7 +1392,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_arabesque_backbend",
@@ -1391,7 +1408,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_back_split_help",
@@ -1406,7 +1424,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_foot_high_back",
@@ -1421,7 +1440,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_back_split_trunk_front_help",
@@ -1436,7 +1456,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_back_split_trunk_front",
@@ -1451,7 +1472,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_attitude",
@@ -1466,7 +1488,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_ring_help",
@@ -1481,7 +1504,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_ring_or_attitude_backbend",
@@ -1496,7 +1520,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_cossack",
@@ -1511,7 +1536,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_cossack_high_help",
@@ -1526,7 +1552,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_cossack_high",
@@ -1541,7 +1568,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_prone_trunk_up",
@@ -1556,7 +1584,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_kabaeva_help",
@@ -1571,7 +1600,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_kabaeva",
@@ -1586,7 +1616,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_prone_to_chest",
@@ -1601,7 +1632,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_kneeling_to_standing",
@@ -1616,7 +1648,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_fouette_horizontal",
@@ -1631,7 +1664,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_fouette_high",
@@ -1646,7 +1680,8 @@
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     },
     {
       "elementKey": "rgb_utyascheva",
@@ -1655,13 +1690,14 @@
       "figReference": "2.1904",
       "name": "Utyascheva: de espagat atrás con ayuda a espagat frontal con flexión de tronco atrás",
       "shortName": "Utyascheva",
-      "description": "Un espagat sobre cada pie, enlazados en un equilibrio dinámico, fluido y seguido: atrás con ayuda y frontal con flexión de tronco atrás, en el orden que se quiera. Volver al primer pie y girar 180° o más son opcionales y pueden ir juntos; en relevé o en pie plano cuenta igual.",
+      "description": "En relevé o en pie plano cuenta igual. Es un equilibrio dinámico, fluido y seguido, con un espagat sobre cada pie: atrás con ayuda y frontal con flexión de tronco atrás, en cualquier orden. Se puede volver al primer espagat, girar 180° o más, o las dos cosas, con la pierna de apoyo siempre estirada.",
       "sourcePage": 90,
       "sourceCheckedOn": "2026-12-26",
       "draftedBy": "Claude",
       "draftedOn": "2026-12-26",
       "batch": 2,
-      "reviewStatus": "draft"
+      "reviewStatus": "reviewed",
+      "reviewedOn": "2026-12-26"
     }
   ]
 }

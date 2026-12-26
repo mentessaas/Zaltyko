@@ -49,7 +49,7 @@
       "Extracción de hechos: una sesión lee el PDF oficial y guarda solo número, valor, epónimo, página y un desglose técnico con valores cerrados, sin frases del Código.",
       "Redacción en sala limpia: otro subagente, que no ve el Código, redacta nombre, nombre corto y descripción en español a partir solo de esos hechos.",
       "Comprobación: un tercer subagente, con el Código delante, compara los datos de las 36 fichas con las tablas y cada descripción con el texto; lo que supera el umbral se vuelve a redactar en sala limpia.",
-      "Revisión de Elvis, por tandas (plan de comunidad, fase 2, parte D)."
+      "Revisión delegada en Claude (decisión de Elvis, 26-12-2026): una sesión distinta de la que redacta comparó las 36 fichas y sus símbolos con el Código, y los nombres con la traducción española del anterior; la corrección volvió como hecho a la sala limpia y se comprobó de nuevo."
     ]
   },
   "factsExtractedOn": "2026-12-26",
@@ -64,7 +64,8 @@
       "rgb_front_split_trunk_low",
       "rgb_fouette_horizontal",
       "rgb_kabaeva_help",
-      "rgb_prone_to_chest"
+      "rgb_prone_to_chest",
+      "rgb_utyascheva"
     ],
     "checkedOn": "2026-12-26",
     "checkedBy": "Claude"
@@ -110,9 +111,9 @@
     ],
     "checkedBy": "Claude",
     "checkedOn": "2026-12-26",
-    "result": "Las 36 fichas leídas una a una contra las tablas y las reglas del Código (número, valor, página y desglose). Corregidas antes de guardarlas: siete con algún dato mal, sobre todo por decir que un fallo anula el equilibrio, y los dos fouettés, que callaban una condición."
+    "result": "Las 36 fichas leídas una a una contra las tablas y las reglas del Código (número, valor, página y desglose). Corregidas antes de guardarlas: siete con algún dato mal, sobre todo por decir que un fallo anula el equilibrio, y los dos fouettés, que callaban una condición. En la revisión final, una más: el Utyascheva no decía que la pierna de apoyo va estirada."
   },
-  "reviewedBy": null,
-  "reviewedOn": null,
+  "reviewedBy": "Claude",
+  "reviewedOn": "2026-12-26",
   "aviso": "Datos: número, grupo y valor tomados del Código de Puntuación de la FIG como hechos. Nombres y descripciones redactados por Zaltyko; no son texto oficial ni traducción. © Zaltyko. No copiar el texto del Código."
 }
