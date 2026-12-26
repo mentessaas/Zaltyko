@@ -432,7 +432,8 @@ jueces» y «no los copies, adáptalos fielmente pero con nuestra marca y colore
 5. **Riesgo que decide Elvis.** El Código de la femenina y el cuaderno de
    símbolos de la masculina reservan su contenido y prohíben copiarlo sin
    permiso de la FIG. En el de rítmica no se encontró esa frase. No lo ha mirado
-   un abogado. Nada de esto se publica sin que Elvis lo decida.
+   un abogado. Elvis decidió publicar los de rítmica el 26-12-2026 («Sí,
+   publícalos»). Los de artística no se publican sin otra decisión suya.
 
 ## Consecuencias
 

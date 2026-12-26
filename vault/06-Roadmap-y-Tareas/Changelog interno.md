@@ -11,6 +11,7 @@ source:
 
 - La biblioteca de elementos admite rítmica: una lista, «Dificultades corporales», con los 70 saltos del Código 2025-2028 (versión vigente desde el 1 de abril de 2025), su valor y una descripción propia. Vienen después equilibrios y rotaciones.
 - En un plan, un salto se pone en una parte de cualquier aparato de rítmica y esa parte conserva su aparato. También en los niveles y en el plan de la clase.
+- Cada salto lleva su **símbolo de juez**, con la misma forma y nuestro trazo y colores, en la lista, en la ficha y en los planes (idea de Elvis; decidió publicarlos ese día). ADR-0029 §13.
 - La entrenadora que solo lleva rítmica veía siempre «La de rítmica aún no está»: ahora solo donde de verdad no está.
 - Candidatas `20261226120000_element_library_rhythmic_candidate.sql` (admite la edición) y `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (los saltos). **Sin aplicar en ningún entorno.** Los saltos los revisó Elvis el 26-12-2026. Las páginas públicas siguen diciendo que rítmica no tiene biblioteca hasta entonces.
 - ADR-0029 §12 y `docs/producto/biblioteca-de-elementos.md`, «Rítmica».
