@@ -169,7 +169,7 @@ export function ElementLibraryBrowser({
     event.preventDefault();
     const value = valueDraft.trim();
     if (value && !VALUE_PATTERN.test(value)) {
-      setValueError("Escribe una letra de la A a la J o unos puntos, por ejemplo 4,20.");
+      setValueError(oneList ? "Escribe los puntos, por ejemplo 0,30." : "Escribe una letra de la A a la J o unos puntos, por ejemplo 4,20.");
       return;
     }
     setValueError(null);

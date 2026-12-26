@@ -154,7 +154,7 @@ export function CatalogElementPicker({
               </select>
             </div>
           )}
-          <div className="grid min-w-0 flex-1 gap-1">
+          <div className="grid min-w-40 flex-1 grid-cols-1 gap-1">
             <label htmlFor={searchId} className={ownerUi.smallLabel}>
               Buscar por nombre
             </label>
@@ -223,7 +223,7 @@ export function CatalogElementPicker({
         ) : null}
 
         {state.status === "ready" && state.result.edition ? (
-          <p className={ownerUi.help}>{state.result.edition.attribution}</p>
+          <p className={`${ownerUi.help} [overflow-wrap:anywhere]`}>{state.result.edition.attribution}</p>
         ) : null}
       </DialogContent>
     </Dialog>
