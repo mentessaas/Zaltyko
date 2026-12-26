@@ -45,10 +45,10 @@ export default function RhythmicLandingPage(): JSX.Element {
             ghost="CINTA"
             title={
               <>
-                Tú escribes <Tape>cada nivel.</Tape>
+                Tú montas <Tape>cada nivel.</Tape>
               </>
             }
-            body="En rítmica no hay biblioteca cargada: escribes los elementos de cada nivel con tus palabras, los repartes por aparato y marcas cuáles son obligatorios. Cada gimnasta lleva su progreso y, al completar el nivel, su diploma."
+            body="Eliges saltos, equilibrios y rotaciones de la biblioteca o escribes los tuyos, los repartes por aparato y marcas cuáles son obligatorios. Cada gimnasta lleva su progreso y, al completar el nivel, su diploma."
           >
             <ApparatusWall />
           </LandingStatement>

@@ -253,11 +253,13 @@ Edición `fig-rg-2025-2028`: Código de Puntuación de Gimnasia Rítmica 2025-20
 
 | Tanda | Qué trae | Estado |
 |---|---|---|
-| 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. **Aplicada en staging ese día; en producción, no** |
-| 2 | 36 equilibrios | Comprobada contra el Código y revisada por Claude el 26-12-2026, por encargo de Elvis. **Aplicada en staging ese día; en producción, no** |
-| 3 | 33 rotaciones | Comprobada contra el Código y revisada por Claude, por encargo de Elvis. Sin aplicar en ningún entorno |
+| 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. **Aplicada en staging y en producción ese día** |
+| 2 | 36 equilibrios | Comprobada contra el Código y revisada por Claude el 26-12-2026, por encargo de Elvis. **Aplicada en staging y en producción ese día** |
+| 3 | 33 rotaciones | Comprobada contra el Código y revisada por Claude el 26-12-2026, por encargo de Elvis. **Aplicada en staging y en producción ese día** |
 
-Necesita la candidata `20261226120000_element_library_rhythmic_candidate.sql` antes que su semilla. Sin ellas, la rítmica se comporta como siempre: se planifica, y la pantalla dice que su biblioteca aún no está. Cuando se aplique en producción hay que cambiar a la vez lo que dicen `/gimnasia-ritmica` y sus preguntas («Todavía no hay biblioteca de elementos de rítmica»).
+Necesita la candidata `20261226120000_element_library_rhythmic_candidate.sql` antes que su semilla. Donde falten, la rítmica se comporta como siempre: se planifica, y la pantalla dice que su biblioteca aún no está.
+
+En los niveles pasa lo mismo que en los planes: un elemento de la biblioteca entra con el aparato de su nivel y se puede poner en cualquiera, pero no se queda sin aparato. Y la biblioteca de la academia abre por lo que entrena el club, va derecha a saltos, equilibrios y rotaciones, y su ficha lleva las mismas aclaraciones del valor que la de la entrenadora.
 
 ## Retiradas y avisos sobre contenido
 

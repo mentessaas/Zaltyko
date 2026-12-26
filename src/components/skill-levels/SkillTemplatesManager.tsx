@@ -739,14 +739,15 @@ function TemplateEditor({
                         id={`${element.key}-app`}
                         className={ownerUi.field}
                         value={element.apparatus ?? ""}
-                        disabled={!editable || (libraryEditable && element.catalogLink !== null)}
+                        // En rítmica el elemento es del cuerpo: vale con cualquier aparato, pero con uno.
+                        disabled={!editable || (libraryEditable && element.catalogLink !== null && discipline !== "rhythmic")}
                         onChange={(event) =>
                           updateElement(levelIndex, elementIndex, {
                             apparatus: (event.target.value || null) as SkillApparatus | null,
                           })
                         }
                       >
-                        <option value="">{GENERAL_APPARATUS_LABEL}</option>
+                        {discipline === "rhythmic" && element.catalogLink ? null : <option value="">{GENERAL_APPARATUS_LABEL}</option>}
                         {apparatusOptions.map((apparatus) => (
                           <option key={apparatus} value={apparatus}>
                             {apparatusLabel(apparatus)}
@@ -897,7 +898,7 @@ function TemplateEditor({
                           id: null,
                           // El nombre de la academia exige 2 caracteres: si el corto no llega, el largo.
                           name: picked.shortName.trim().length >= 2 ? picked.shortName : picked.name,
-                          apparatus: picked.apparatus,
+                          apparatus: discipline === "rhythmic" ? (levelApparatus(level) ?? picked.apparatus) : picked.apparatus,
                           description: null,
                           required: true,
                           catalogLink: {

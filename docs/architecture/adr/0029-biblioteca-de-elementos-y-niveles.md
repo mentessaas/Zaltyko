@@ -394,6 +394,7 @@ anterior, con estas diferencias, que vienen de cómo es ese Código:
    `body`, con los grupos 1, 2 y 3. En la pantalla se llaman «Dificultades
    corporales». Un bloque de un plan de aro, pelota, mazas, cinta, cuerda o
    manos libres puede enlazar cualquiera de ellas, y sigue siendo de su aparato.
+   En los niveles, igual: es la excepción de rítmica a lo que pide §3.1.
 3. **Puntos y no letras.** El valor es de 0,10 a 0,80. Una casilla de las tablas
    es una dificultad, y todos sus dibujos son la misma: cada casilla es una
    ficha, que nombra sus formas.

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { LIBRARY_SAMPLE } from "@/app/(site)/landings/library-sample";
+import { ElementSymbol } from "@/components/element-library/ElementSymbol";
 import { cn } from "@/lib/utils";
 
 import { card, eases, type PieceProps, soft, Tick } from "./ScenePieces";
@@ -79,6 +80,33 @@ export function ScriptScene({ step }: PieceProps) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Real entries of the rhythmic library, one of each family: `tests/club-web.test.tsx` holds them to the data. */
+export const BODY_SAMPLE = [
+  { key: "rgj_stag", shortName: "Corza", family: "Saltos", value: "0,20" },
+  { key: "rgb_attitude", shortName: "Equilibrio en attitude", family: "Equilibrios", value: "0,20" },
+  { key: "rgr_fouette_passe", shortName: "Giro fouetté en passé", family: "Rotaciones", value: "0,10" },
+] as const;
+
+/** One of each family comes in with what a judge writes for it. */
+export function BodyScene({ step }: PieceProps) {
+  return (
+    <div className={cn(card, "!py-1.5")}>
+      {BODY_SAMPLE.map(({ key, shortName, family, value }, index) => (
+        <p key={key} className={cn(line, "min-h-[72px] first:border-0")}>
+          <span className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#f1f1f7]", eases, index > step && "scale-75 opacity-0")}>
+            <ElementSymbol elementKey={key} className="h-11 w-11 text-[#161a3a]" />
+          </span>
+          <span className="min-w-0 flex-1 leading-tight">
+            <b className="block truncate font-semibold">{shortName}</b>
+            <span className={soft}>{family}</span>
+          </span>
+          <b className="grid h-9 place-items-center rounded-full bg-[#161a3a] px-3 font-club-display text-white">{value}</b>
+        </p>
+      ))}
     </div>
   );
 }

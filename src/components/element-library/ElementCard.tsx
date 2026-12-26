@@ -11,7 +11,7 @@ import { catalogApparatusLabel } from "@/modules/element-library/domain/element-
 import { ElementAttribution } from "./ElementAttribution";
 import dynamic from "next/dynamic";
 import { LIBRARY_UNAVAILABLE_MESSAGE, putElementNote, type LibraryScope } from "./element-library-client";
-import { formatCatalogGroup, formatCatalogValue, formatFigReference } from "./format";
+import { formatCatalogGroup, formatCatalogValue, formatFigReference, valueNote } from "./format";
 import { ElementSymbol, hasElementSymbol } from "@/components/element-library/ElementSymbol";
 
 const ElementAnimation = dynamic(
@@ -106,6 +106,7 @@ export function ElementCard({
         <div className="grid gap-0.5">
           <dt className={ownerUi.smallLabel}>Valor</dt>
           <dd className="text-sm font-semibold tabular-nums text-z-ink">{formatCatalogValue(card)}</dd>
+          {valueNote(card) ? <dd className={ownerUi.help}>{valueNote(card)}</dd> : null}
         </div>
         {card.figReference ? (
           <div className="grid gap-0.5">

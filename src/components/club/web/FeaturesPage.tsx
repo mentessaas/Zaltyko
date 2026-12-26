@@ -61,7 +61,7 @@ export function FeaturesPage() {
       <Row
         id="feature-levels"
         title="Niveles con sus elementos, y diploma"
-        text="Con la biblioteca de 1.301 elementos de artística o con los tuyos. Cuando tiene los obligatorios, pasa de nivel e imprimes su diploma."
+        text="Con la biblioteca, 1.301 elementos de artística y 139 de rítmica, o con los tuyos. Cuando tiene los obligatorios, pasa de nivel e imprimes su diploma."
         piece={<TryLevel />}
         flip
       />

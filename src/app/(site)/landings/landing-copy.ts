@@ -122,8 +122,10 @@ export const ARTISTIC: LandingCopy = {
 
 /**
  * Rhythmic: skill levels support the apparatus body/rope/hoop/ball/clubs/
- * ribbon (SKILL_APPARATUS_BY_DISCIPLINE, label «Manos libres» for body). There
- * is no rhythmic element library: elements are written by the academy.
+ * ribbon (SKILL_APPARATUS_BY_DISCIPLINE, label «Manos libres» for body). The
+ * element library has the 139 body difficulties of the Code (70 jumps, 36
+ * balances, 33 rotations; data/fig-rg-2025-2028), which go in a level or a
+ * session of any apparatus. Apparatus handling is not in it: never claim it.
  */
 export const RHYTHMIC: LandingCopy = {
   slug: "gimnasia-ritmica",
@@ -148,11 +150,15 @@ export const RHYTHMIC: LandingCopy = {
     },
     {
       kind: "yes",
+      text: "Biblioteca con 139 saltos, equilibrios y rotaciones del Código 2025-2028, cada uno con su símbolo, su valor y una descripción en español.",
+    },
+    {
+      kind: "yes",
       text: "Grupos y conjuntos con su horario, pase de lista desde el móvil y cuotas de cada familia.",
     },
     {
       kind: "not-yet",
-      text: "Todavía no hay biblioteca de elementos de rítmica: los elementos de cada nivel los escribe tu equipo.",
+      text: "La biblioteca de rítmica todavía no trae los manejos de aparato ni los preacrobáticos: esos los escribe tu equipo.",
     },
     {
       kind: "not-yet",
@@ -173,7 +179,7 @@ export const RHYTHMIC: LandingCopy = {
     {
       question: "¿Hay biblioteca de elementos de rítmica?",
       answer:
-        "Todavía no. La biblioteca de hoy es de artística femenina y masculina; en rítmica escribes tú los elementos de tus niveles, con tus palabras.",
+        "Sí. Trae 139 saltos, equilibrios y rotaciones del Código 2025-2028, cada uno con su símbolo, su valor y una descripción en español. Los añades a tus niveles o al guion de una sesión, con el aparato que toque. Los manejos de aparato y los preacrobáticos los escribes tú.",
     },
   ],
   closeTitle: "Tu primer nivel de aro, hoy",

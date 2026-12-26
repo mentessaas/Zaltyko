@@ -108,6 +108,7 @@ const PROGRESS = "20261111120000_athlete_progress_candidate.sql";
 const PLANS = "20261111200000_session_plans_candidate.sql";
 const LIBRARY = "20261119120000_element_library_candidate.sql";
 const NOTES = "20261119120500_element_library_notes_candidate.sql";
+const RHYTHMIC_LIBRARY = "20261226120000_element_library_rhythmic_candidate.sql";
 
 /**
  * Las candidatas abren su propia transacción (`begin; … commit;`): se
@@ -1420,6 +1421,29 @@ describe.skipIf(!disposablePgEnabled)("niveles y progresión en PostgreSQL desec
         expect((await get(copy.id)).levels[0]!.elements.at(-1)).toMatchObject({
           catalogLink: { id: toWithdraw, status: "withdrawn" },
         });
+      });
+
+      it("en rítmica un salto vale con cualquier aparato, pero con uno (ADR-0029 §12)", async () => {
+        await runOnOwnConnection(candidateFile(RHYTHMIC_LIBRARY));
+        const jump = await catalogElement(await catalogEdition("fig-rg-2025-2028", "rhythmic"), {
+          key: "ci_skl_jump", discipline: "rhythmic", apparatus: "body", points: "0.20", name: "Corza de prueba",
+        });
+        const { id } = await createSkillTemplate({
+          actor: ownerC,
+          command: { ...sc(), clientRequestId: randomUUID(), source: "blank", discipline: "rhythmic", name: "GR con saltos de la biblioteca" },
+        });
+        const view = await get(id);
+        expect(view.libraryAvailable).toBe(true);
+        await saveElements(view, [{ name: "Corza con cinta", apparatus: "ribbon", catalogElementId: jump }]);
+        const [first] = (await get(id)).levels[0]!.elements;
+        expect(first).toMatchObject({ apparatus: "ribbon", catalogLink: { id: jump, status: "current", apparatusMismatch: false } });
+
+        // Pasa a aro sin volver a mandar el enlace; sin aparato, o un elemento de artística, no.
+        await saveElements(await get(id), [{ ...keep(first!), apparatus: "hoop" }]);
+        const hoop = await get(id);
+        expect(hoop.levels[0]!.elements[0]).toMatchObject({ apparatus: "hoop", catalogLink: { id: jump, apparatusMismatch: false } });
+        await expectMismatch(saveElements(hoop, [{ ...keep(first!), apparatus: null }]));
+        await expectMismatch(saveElements(hoop, [{ ...keep(first!), apparatus: "hoop", catalogElementId: vault }]));
       });
 
       it("con la biblioteca apagada los enlaces se ven, pedir uno es 503 y null no toca nada", async () => {
