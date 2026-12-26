@@ -145,7 +145,10 @@ export default function TodayScreen() {
             saving={calls.isSaving(current.id)}
             saved={saved}
             startsAt={ahead && !saved ? clock(current.startsAt, current.timezone) : undefined}
-            unchanged={ahead && !saved && !calls.hasTaps(current.id)}
+            // A notice the server refused is still to be sent, though nobody has tapped anything since.
+            unchanged={
+              ahead && !saved && !calls.hasTaps(current.id) && calls.noticeOf(current)?.kind !== 'rejected'
+            }
             notice={noticeText(calls.noticeOf(current))}
             onCancel={
               editing === current.id

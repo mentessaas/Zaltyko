@@ -165,7 +165,8 @@ export function ClassPanel({
             saved={saved}
             onCancel={editing ? onCancel : undefined}
             startsAt={ahead && !saved ? clock(item.startsAt, item.timezone) : undefined}
-            unchanged={ahead && !saved && !changed}
+            // A notice the server refused is still to be sent, though nobody has tapped anything since.
+            unchanged={ahead && !saved && !changed && notice?.kind !== "rejected"}
             notice={text}
           />
         )}
