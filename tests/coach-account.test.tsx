@@ -248,7 +248,9 @@ describe("the plan editor", () => {
     const source = await screen.findByRole("link", { name: /^documento oficial/ });
     expect(source.getAttribute("href")).toBe(documentUrl);
     expect(source.closest("p")?.textContent).not.toContain("https://");
-    expect(screen.queryByText(/En pie plano/)).toBeNull();
+    // She can look for it by its number, so its card says it. A jump has no note about its value.
+    expect(screen.getByText("Nº 1.2103 del Código")).toBeTruthy();
+    expect(screen.queryByText(/Es su valor/)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Ponerlo en el plan" }));
     expect(screen.getByText("De la biblioteca: Zancada").parentElement?.querySelector("[data-symbol=rgj_split]")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cinta" }).getAttribute("aria-pressed")).toBe("true");

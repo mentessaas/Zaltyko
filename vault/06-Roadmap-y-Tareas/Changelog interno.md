@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-26 — La biblioteca de rítmica, tercera tanda: 33 rotaciones
+
+- 33 rotaciones con su símbolo de juez, su valor y una descripción propia. Con ellas están los tres grupos de dificultades corporales del Código: 139 elementos.
+- La ficha dice lo que el valor no dice solo: si es con media vuelta o con una entera, y lo que suma cada vuelta más.
+- La ficha de la entrenadora enseña el número del Código («Nº 3.1405 del Código»); ya se podía buscar por él.
+- Las comprobó y aprobó Claude por encargo de Elvis. Semilla `20261226140000_element_catalog_seed_fig-rg-2025-2028_3.sql`, **sin aplicar en ningún entorno**.
+- No están los manejos de aparato, los elementos dinámicos con rotación ni los preacrobáticos: hay que decidir antes cómo se enseñan.
+
 ## 2026-12-26 — La biblioteca de rítmica, segunda tanda: 36 equilibrios
 
 - 36 equilibrios con su símbolo de juez, su valor en relevé y una descripción propia. La ficha dice que en pie plano son 0,10 menos.

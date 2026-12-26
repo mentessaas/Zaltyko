@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 
 import { RHYTHMIC_BALANCE_SYMBOLS } from "@/modules/element-library/symbols/rhythmic-balances";
 import { RHYTHMIC_JUMP_SYMBOLS, type SymbolStroke } from "@/modules/element-library/symbols/rhythmic-jumps";
+import { RHYTHMIC_ROTATION_SYMBOLS } from "@/modules/element-library/symbols/rhythmic-rotations";
 
 const COLOUR: Record<SymbolStroke[0], string> = {
   body: "stroke-current",
@@ -10,8 +11,12 @@ const COLOUR: Record<SymbolStroke[0], string> = {
   mark: "stroke-[#2340d9] dark:stroke-[#a9b6ff]",
 };
 
-// ponytail: every symbol travels with the page (6 KB for 106); load them by edition when artistic arrives.
-export const ELEMENT_SYMBOLS: Readonly<Record<string, readonly SymbolStroke[]>> = { ...RHYTHMIC_JUMP_SYMBOLS, ...RHYTHMIC_BALANCE_SYMBOLS };
+// ponytail: every symbol travels with the page (8 KB for 139); load them by edition when artistic arrives.
+export const ELEMENT_SYMBOLS: Readonly<Record<string, readonly SymbolStroke[]>> = {
+  ...RHYTHMIC_JUMP_SYMBOLS,
+  ...RHYTHMIC_BALANCE_SYMBOLS,
+  ...RHYTHMIC_ROTATION_SYMBOLS,
+};
 
 export const hasElementSymbol = (elementKey: string | undefined): elementKey is string =>
   Boolean(elementKey && Object.hasOwn(ELEMENT_SYMBOLS, elementKey));
