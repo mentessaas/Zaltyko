@@ -255,7 +255,7 @@ Edición `fig-rg-2025-2028`: Código de Puntuación de Gimnasia Rítmica 2025-20
 |---|---|---|
 | 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. **Aplicada en staging ese día; en producción, no** |
 | 2 | 36 equilibrios | Comprobada contra el Código y revisada por Claude el 26-12-2026, por encargo de Elvis. **Aplicada en staging ese día; en producción, no** |
-| 3 | 33 rotaciones | Comprobada contra el Código y revisada por Claude, por encargo de Elvis. Sin aplicar en ningún entorno |
+| 3 | 33 rotaciones | Comprobada contra el Código y revisada por Claude el 26-12-2026, por encargo de Elvis. **Aplicada en staging ese día; en producción, no** |
 
 Necesita la candidata `20261226120000_element_library_rhythmic_candidate.sql` antes que su semilla. Sin ellas, la rítmica se comporta como siempre: se planifica, y la pantalla dice que su biblioteca aún no está. Cuando se aplique en producción hay que cambiar a la vez lo que dicen `/gimnasia-ritmica` y sus preguntas («Todavía no hay biblioteca de elementos de rítmica»).
 
