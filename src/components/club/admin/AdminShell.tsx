@@ -9,7 +9,9 @@ import { getSuperAdminNavigation } from "@/lib/navigation/registry";
 
 import { AccountMenu } from "../AccountMenu";
 import { ClubIcon } from "../ClubIcon";
-import { ClubRoot } from "../ClubRoot";
+import { PortalLook } from "@/components/ui/portal-look";
+
+import { ClubRoot, clubScope } from "../ClubRoot";
 import { adminGroups, currentItem } from "./sections";
 
 interface AdminShellProps {
@@ -89,7 +91,9 @@ export function AdminShell({ email, off = [], children }: AdminShellProps) {
             <div className="sticky top-4 max-h-[calc(100dvh-32px)] overflow-y-auto">{links}</div>
           </aside>
           <main id="super-admin-content" tabIndex={-1} className="club-old min-w-0 text-club-ink outline-none">
-            {children}
+            <PortalLook scope={clubScope} night>
+              {children}
+            </PortalLook>
           </main>
         </div>
       </ClubRoot>

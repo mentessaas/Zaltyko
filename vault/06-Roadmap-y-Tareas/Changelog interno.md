@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-26 — Una sola marca, y un control que la vigila
+
+Elvis avisó de que varias sesiones hacían pantallas sin seguir la marca elegida. La causa: `DESIGN.md` y `PRODUCT.md` decían que «Magnesio sobre tapiz» seguía mandando, y `.impeccable/design.json` lo daba como diseño a cada sesión.
+
+- `DESIGN.md` es ahora la marca nueva, con una lista de comprobación antes de enseñar una pantalla. La anterior queda en `docs/design/magnesio-retirado.md`, solo para entender las clases viejas. `AGENTS.md` y `CLAUDE.md` lo dicen al principio.
+- `tests/brand-ratchet.test.ts` falla si un archivo que no usaba el diseño viejo empieza a usarlo. La lista de los que quedan solo puede acortarse.
+- Con la marca nueva: la imagen al compartir un enlace, las ventanas del panel, los avisos emergentes, el diploma, «Sin conexión», el error general, los correos y las páginas de baja, preferencias y directorio.
+- Ayudante y Avisos dejan de ser páginas en blanco: llevan tela y gimnasta (`StageHeader`). «Gimnastas sin venir» recupera sus márgenes.
+- Sin decidir: el icono de la app, que sigue con el degradado oscuro.
+
 ## 2026-12-26 — La biblioteca de rítmica, en producción
 
 - Las cuatro candidatas de rítmica (`20261226120000`, `121000`, `130000` y `140000`) están aplicadas en producción con el sí de Elvis: 139 elementos, con la misma huella que el repositorio. Los 1.301 de artística no cambian.

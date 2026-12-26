@@ -21,7 +21,7 @@ export function EventInvitationTemplate({
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Invitación a Evento</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f5f5f5;">
+<body style="margin: 0; padding: 0; font-family: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f1f1f7;">
   <table role="presentation" style="width: 100%; border-collapse: collapse;">
     <tr>
       <td style="padding: 40px 20px; text-align: center;">
@@ -33,31 +33,31 @@ export function EventInvitationTemplate({
           </tr>
           <tr>
             <td style="padding: 30px;">
-              <p style="margin: 0 0 20px 0; color: #374151; font-size: 16px; line-height: 1.5;">
+              <p style="margin: 0 0 20px 0; color: #161a3a; font-size: 16px; line-height: 1.5;">
                 Hola,
               </p>
-              <p style="margin: 0 0 20px 0; color: #374151; font-size: 16px; line-height: 1.5;">
+              <p style="margin: 0 0 20px 0; color: #161a3a; font-size: 16px; line-height: 1.5;">
                 <strong>${academyName}</strong> te invita a participar en:
               </p>
               <div style="background-color: #f0fdf4; border-left: 4px solid #10b981; border-radius: 6px; padding: 20px; margin: 20px 0;">
-                <h2 style="margin: 0 0 15px 0; color: #111827; font-size: 20px; font-weight: 600;">${eventName}</h2>
-                <p style="margin: 5px 0; color: #111827; font-size: 16px;"><strong>📅 Fecha:</strong> ${eventDate}</p>
-                ${eventTime ? `<p style="margin: 5px 0; color: #111827; font-size: 16px;"><strong>🕐 Hora:</strong> ${eventTime}</p>` : ""}
-                ${eventLocation ? `<p style="margin: 5px 0; color: #111827; font-size: 16px;"><strong>📍 Ubicación:</strong> ${eventLocation}</p>` : ""}
+                <h2 style="margin: 0 0 15px 0; color: #161a3a; font-size: 20px; font-weight: 600;">${eventName}</h2>
+                <p style="margin: 5px 0; color: #161a3a; font-size: 16px;"><strong>📅 Fecha:</strong> ${eventDate}</p>
+                ${eventTime ? `<p style="margin: 5px 0; color: #161a3a; font-size: 16px;"><strong>🕐 Hora:</strong> ${eventTime}</p>` : ""}
+                ${eventLocation ? `<p style="margin: 5px 0; color: #161a3a; font-size: 16px;"><strong>📍 Ubicación:</strong> ${eventLocation}</p>` : ""}
               </div>
               ${rsvpUrl ? `
               <div style="text-align: center; margin: 30px 0;">
                 <a href="${rsvpUrl}" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">Confirmar Asistencia</a>
               </div>
               ` : ""}
-              <p style="margin: 20px 0 0 0; color: #6b7280; font-size: 14px; line-height: 1.5;">
+              <p style="margin: 20px 0 0 0; color: #5a5f80; font-size: 14px; line-height: 1.5;">
                 Esperamos verte allí. Si tienes alguna pregunta, no dudes en contactarnos.
               </p>
             </td>
           </tr>
           <tr>
-            <td style="padding: 20px 30px; text-align: center; background-color: #f9fafb; border-radius: 0 0 8px 8px; border-top: 1px solid #e5e7eb;">
-              <p style="margin: 0; color: #6b7280; font-size: 12px;">
+            <td style="padding: 20px 30px; text-align: center; background-color: #f1f1f7; border-radius: 0 0 8px 8px; border-top: 1px solid #e2e2ed;">
+              <p style="margin: 0; color: #5a5f80; font-size: 12px;">
                 Este es un mensaje automático de ${academyName}. Por favor no respondas a este correo.
               </p>
             </td>

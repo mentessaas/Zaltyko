@@ -96,7 +96,8 @@ describe("The screen of the assistant", () => {
     const { container } = render(<Assistant {...props()} />);
     press("¿Qué clases hay hoy?");
     await screen.findByText("<img src=x onerror=alert(1)>");
-    expect(container.querySelector("img, strong")).toBeNull();
+    // The only picture is the gymnast of the heading.
+    expect(container.querySelector("img:not([src^='/gimnasta/']), strong")).toBeNull();
     expect([...container.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual(["/owner/attendance"]);
     expect(sent[0]).toMatchObject({ url: expect.stringContaining("locationId=todas"), body: { id: "today" } });
   });

@@ -1,3 +1,4 @@
+import { EntryShell } from "@/components/club/entry/EntryShell";
 import { ConsentLink } from "@/components/directory/ConsentLink";
 export const metadata = {
   title: "Confirmar solicitud | Zaltyko",
@@ -10,13 +11,12 @@ export default async function Page({
 }) {
   const params = await searchParams;
   return (
-    <main className="mx-auto max-w-xl space-y-5 px-4 py-12">
-      <h1 className="text-3xl font-bold">Confirmar solicitud</h1>
+    <EntryShell title="Confirmar solicitud" backHref="/" backLabel="Ir al inicio">
       <ConsentLink
         id={params.id ?? ""}
         token={params.token ?? ""}
         withdraw={false}
       />
-    </main>
+    </EntryShell>
   );
 }

@@ -4,6 +4,9 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
+import { ClubButton } from "@/components/club/controls";
+import { EntryShell } from "@/components/club/entry/EntryShell";
+
 type Status = "idle" | "loading" | "success" | "error";
 
 interface ApiError {
@@ -60,14 +63,14 @@ function UnsubscribeInner() {
           setStatus("error");
           setErrorMessage(
             (body && !body.ok && body.message) ||
-              "El enlace de baja no es valido o ha expirado."
+              "El enlace de baja no vale o ha caducado."
           );
         }
       })
       .catch(() => {
         if (!cancelled) {
           setStatus("error");
-          setErrorMessage("No se pudo validar el enlace. Intentalo de nuevo.");
+          setErrorMessage("No se ha podido comprobar el enlace. Inténtalo de nuevo.");
         }
       });
     return () => {
@@ -91,82 +94,63 @@ function UnsubscribeInner() {
         setStatus("error");
         setErrorMessage(
           (body && !body.ok && body.message) ||
-            "No se pudo procesar la baja. Intentalo de nuevo."
+            "No hemos podido darte de baja. Inténtalo de nuevo."
         );
       }
     } catch {
       setStatus("error");
-      setErrorMessage("Error de red. Intentalo de nuevo.");
+      setErrorMessage("No hay conexión. Inténtalo de nuevo.");
     }
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-lg rounded-lg border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold text-foreground">
-          Baja de comunicaciones
-        </h1>
+    <EntryShell
+      title={status === "success" ? "Ya no te escribimos" : "Dejar de recibir correos"}
+      description={email && status !== "success" ? <p>Vas a dar de baja {email}.</p> : null}
+      backHref="/"
+      backLabel="Ir al inicio"
+    >
+      {status === "loading" && !email ? <p role="status">Comprobando el enlace…</p> : null}
 
-        {status === "loading" && !email && (
-          <p className="mt-4 text-muted-foreground">Validando enlace...</p>
-        )}
+      {status === "error" && !email ? (
+        <div role="alert">
+          <p className="font-semibold">No hemos podido comprobar tu enlace.</p>
+          {errorMessage ? <p className="mt-1">{errorMessage}</p> : null}
+          <p className="mt-3">
+            Los enlaces duran 30 días. Pide uno nuevo desde el pie del último correo o <Link href="/contact">escríbenos</Link>.
+          </p>
+        </div>
+      ) : null}
 
-        {status === "error" && !email && (
-          <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-            <p className="font-medium">No pudimos validar tu enlace.</p>
-            {errorMessage && <p className="mt-1">{errorMessage}</p>}
-            <p className="mt-2">
-              Si tu enlace expiro (30 dias), solicita uno nuevo desde el pie del
-              ultimo email o contactanos en{" "}
-              <Link className="underline" href="/contact">
-                nuestra pagina de soporte
-              </Link>
-              .
+      {email && status !== "success" ? (
+        <>
+          <p>
+            Te mandaremos un correo para confirmarlo. Si solo quieres recibir menos,{" "}
+            <a href={`/preferences?token=${encodeURIComponent(token)}`}>elige qué correos quieres</a>.
+          </p>
+          {errorMessage ? (
+            <p role="alert" className="mt-3 font-semibold text-club-due">
+              {errorMessage}
             </p>
-          </div>
-        )}
+          ) : null}
+          <ClubButton
+            tone="go"
+            className="mt-6 w-full"
+            disabled={status === "loading"}
+            onClick={() => void onConfirm()}
+          >
+            {status === "loading" ? "Un momento…" : "Darme de baja"}
+          </ClubButton>
+        </>
+      ) : null}
 
-        {email && status !== "success" && (
-          <>
-            <p className="mt-4 text-muted-foreground">
-              Estas a punto de darte de baja de los emails de Zaltyko para{" "}
-              <span className="font-medium text-foreground">{email}</span>.
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Recibiras un email de confirmacion. Si solo quieres reducir la
-              frecuencia, cambia tus{" "}
-              <a className="underline" href={`/preferences?token=${encodeURIComponent(token)}`}>
-                preferencias
-              </a>{" "}
-              en lugar de darte de baja.
-            </p>
-            <button
-              type="button"
-              onClick={() => void onConfirm()}
-              disabled={status === "loading"}
-              className="mt-6 inline-flex w-full items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
-            >
-              {status === "loading" ? "Procesando..." : "Confirmar baja"}
-            </button>
-          </>
-        )}
-
-        {status === "success" && (
-          <div className="mt-4 rounded-md border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
-            <p className="font-medium">Listo. Te has dado de baja.</p>
-            <p className="mt-1">
-              No volveras a recibir emails de Zaltyko salvo los operativos
-              directamente relacionados con el servicio (cobros, seguridad,
-              magic links). Si fue un error, contactanos en{" "}
-              <Link className="underline" href="/contact">
-                soporte
-              </Link>
-              .
-            </p>
-          </div>
-        )}
-      </div>
-    </main>
+      {status === "success" ? (
+        <p role="status">
+          Solo te llegarán los correos necesarios para usar el servicio: cobros, seguridad y enlaces para entrar. Si ha sido un
+          error, <Link href="/contact">escríbenos</Link>.
+        </p>
+      ) : null}
+    </EntryShell>
   );
 }
 
@@ -179,14 +163,9 @@ export default function UnsubscribePage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen flex items-center justify-center bg-background px-4">
-          <div className="w-full max-w-lg rounded-lg border border-border bg-card p-8 shadow-sm">
-            <h1 className="text-2xl font-semibold text-foreground">
-              Darse de baja de emails
-            </h1>
-            <p className="mt-4 text-muted-foreground">Cargando...</p>
-          </div>
-        </main>
+        <EntryShell title="Dejar de recibir correos" backHref="/" backLabel="Ir al inicio">
+          <p role="status">Comprobando el enlace…</p>
+        </EntryShell>
       }
     >
       <UnsubscribeInner />

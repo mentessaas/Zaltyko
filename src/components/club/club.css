@@ -1,5 +1,5 @@
 /*
- * Redesigned interface (docs/design/club-ui.md). Everything lives under `.club`,
+ * Redesigned interface (DESIGN.md). Everything lives under `.club`,
  * so importing this file changes nothing on the current screens.
  * The values mirror CLUB_COLORS in src/lib/club-ui/design.ts; a test compares them.
  */
@@ -251,6 +251,15 @@ body:has([data-offline-strip]) .club-top {
 
 .club .club-old :is(button, a)[class~="border-ramp-300"]:hover {
   background: var(--club-fill-2);
+}
+
+/* A window: `ui/dialog` puts the look on again, because it is drawn outside. */
+.club .club-old [role="dialog"] {
+  width: calc(100% - 24px);
+  border: 0;
+  border-radius: 26px;
+  background: var(--club-bg);
+  color: var(--club-ink);
 }
 
 /* Only in the door: there the old inks are the ones of a white sheet. */

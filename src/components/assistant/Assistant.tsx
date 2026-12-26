@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ClubButton, GroupChip, Segmented } from "@/components/club/controls";
+import { StageHeader } from "@/components/club/EmptyStage";
 import { errorText } from "@/lib/club-ui/request";
 import type { AssistantStatus, AssistantTool, ProviderId } from "@/modules/assistant/domain/assistant";
 import type { QuestionId } from "@/modules/assistant/domain/questions";
@@ -134,10 +135,14 @@ export function Assistant(props: AssistantProps) {
   }
 
   return (
-    <Frame title="¿En qué te ayudo?">
-      {tasks.length > 1 ? (
-        <Segmented label="Qué quieres hacer" options={tasks} value={task} onChange={setTask} className="max-w-full" />
-      ) : null}
+    <Frame
+      title="¿En qué te ayudo?"
+      top={
+        tasks.length > 1 ? (
+          <Segmented label="Qué quieres hacer" options={tasks} value={task} onChange={setTask} className="mt-6 max-w-full" />
+        ) : null
+      }
+    >
       {sites.length > 1 && (task === "question" || task === "progress_note") ? (
         <div role="group" aria-label="Sede" className="mt-4 flex flex-wrap gap-1.5">
           {props.wholeClub && task === "question" ? (
@@ -173,11 +178,13 @@ export function Assistant(props: AssistantProps) {
   );
 }
 
-function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+function Frame({ title, top, children }: { title: string; top?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="max-w-[720px] pt-4 text-lg leading-snug">
-      <h1 className="mb-5 text-[31px] font-bold leading-tight lg:text-[40px]">{title}</h1>
-      {children}
+    <div className="max-w-[860px] pt-1 text-lg leading-snug">
+      <StageHeader of="club" title={title}>
+        {top}
+      </StageHeader>
+      <div className="mt-6 max-w-[720px]">{children}</div>
     </div>
   );
 }
