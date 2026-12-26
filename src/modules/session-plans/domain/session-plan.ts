@@ -115,6 +115,8 @@ export function blockCatalogTarget(block: {
 }): { discipline: CanonicalDiscipline; apparatus: SkillApparatus } | null {
   const discipline = block.discipline ? fromSessionPlanDiscipline(block.discipline) : null;
   const apparatus = block.apparatus ? fromSessionPlanApparatus(block.apparatus) : null;
+  // Un salto o un equilibrio de rítmica se hace con cualquier aparato: su biblioteca es una para todos.
+  if (discipline === "rhythmic" && apparatus) return { discipline, apparatus: "body" };
   return discipline && apparatus ? { discipline, apparatus } : null;
 }
 

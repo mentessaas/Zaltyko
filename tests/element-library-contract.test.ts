@@ -55,6 +55,8 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 const LIBRARY_FILE = "20261119120000_element_library_candidate.sql";
 const NOTES_FILE = "20261119120500_element_library_notes_candidate.sql";
+/** Amplía seis CHECK de la primera para la rítmica (ADR-0029 §12); no crea ni quita nada más. */
+const RHYTHMIC_FILE = "20261226120000_element_library_rhythmic_candidate.sql";
 const LIBRARY = `docs/deployment/candidates/${LIBRARY_FILE}`;
 const NOTES = `docs/deployment/candidates/${NOTES_FILE}`;
 const SCHEMA = "src/modules/element-library/infrastructure/element-library-schema.ts";
@@ -141,9 +143,31 @@ const drizzleTables = new Map(
   })
 );
 const dialect = new PgDialect();
-const checksOf = (table: string) => candidateChecks(blocks.get(table)!);
+const rhythmicSql = stripSqlComments(read(`docs/deployment/candidates/${RHYTHMIC_FILE}`));
+/** Los CHECK que la candidata de rítmica vuelve a crear en una tabla. */
+const widened = (table: string) =>
+  candidateChecks(new RegExp(`alter table zaltyko\\.${table}\\n([\\s\\S]*?);\\n`).exec(rhythmicSql)?.[1] ?? "");
+/** Lo que queda con las candidatas aplicadas en su orden. */
+const checksOf = (table: string) => new Map([...candidateChecks(blocks.get(table)!), ...widened(table)]);
 
 describe("candidatas SQL de la biblioteca de elementos", () => {
+  it("la de rítmica solo quita y vuelve a poner más anchos seis CHECK que ya existen", () => {
+    const base = new Map(["catalog_element_editions", "catalog_elements"].flatMap((table) => [...candidateChecks(blocks.get(table)!)]));
+    const dropped = [...rhythmicSql.matchAll(/drop constraint ([a-z_]+)/g)].map((match) => match[1]!).sort();
+    const added = new Map([...widened("catalog_element_editions"), ...widened("catalog_elements")]);
+    expect(dropped).toHaveLength(6);
+    expect([...added.keys()].sort()).toEqual(dropped);
+    for (const [name, expression] of added) {
+      // Lo de antes sigue valiendo: cada valor o condición de la primera candidata sigue en la nueva.
+      const before = base.get(name)!;
+      expect(before, name).toBeDefined();
+      for (const value of before.match(/'[^']+'/g)!) expect(expression, name).toContain(value);
+      expect(expression.length, name).toBeGreaterThan(before.length);
+    }
+    expect(rhythmicSql).not.toMatch(/\b(create|insert|update|delete|grant|revoke|truncate)\b|drop (table|column|index|policy)|add column/i);
+    expect(rhythmicSql.trim().startsWith("begin;") && rhythmicSql.trim().endsWith("commit;")).toBe(true);
+  });
+
   it("se marcan como pendientes de autorización y no están en el historial aplicable", () => {
     for (const [file, sql] of [
       [LIBRARY_FILE, librarySql],
@@ -280,9 +304,11 @@ describe("candidatas SQL de la biblioteca de elementos", () => {
     expect(elements.get("catalog_elements_value_letter_check")).toBe(
       normalize(`value_letter is null or value_letter ~ '^[${VALUE_LETTERS[0]}-${VALUE_LETTERS.at(-1)}]$'`)
     );
-    // Letra o puntos, exactamente uno; puntos solo en salto.
+    // Letra o puntos, exactamente uno; puntos solo en salto y en rítmica.
     expect(elements.get("catalog_elements_value_one_check")).toBe("(value_letter is null) <> (value_points is null)");
-    expect(elements.get("catalog_elements_value_points_vault_check")).toBe("value_points is null or apparatus = 'vault'");
+    expect(elements.get("catalog_elements_value_points_vault_check")).toBe(
+      "value_points is null or apparatus = 'vault' or discipline = 'rhythmic'"
+    );
     expect(elements.get("catalog_elements_name_check")).toContain(
       `length(btrim(name)) >= ${CATALOG_ELEMENT_NAME_MIN} and length(name) <= ${CATALOG_ELEMENT_NAME_MAX}`
     );

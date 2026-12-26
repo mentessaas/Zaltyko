@@ -10,8 +10,8 @@
 1. **Entrar sin invitación.** «Crea tu cuenta» → «Abre tu cuenta de entrenadora» → nombre, qué entrena, país y zona.
 2. **Hacer planes de clase** por partes (calentamiento, técnica…), con minutos, disciplina y aparato. Un plan nuevo
    empieza con cuatro partes y 90 minutos; lo que se hace en cada una lo escribe ella.
-3. **Poner elementos de la biblioteca** en un plan, si son de ese aparato. Rítmica se puede planificar, pero todavía no
-   tiene biblioteca, y la pantalla lo dice.
+3. **Poner elementos de la biblioteca** en un plan, si son de ese aparato. En rítmica, los saltos valen con cualquier
+   aparato (parte D). Donde aún no esté aplicada su semilla, se planifica igual y la pantalla dice que no hay biblioteca.
 4. **Leerlo en el gimnasio** en el móvil, con letra grande, o imprimirlo.
 5. **Cambiar su ficha y borrar su espacio** sin pedírselo a nadie.
 6. **Contar lo que ha hecho** en «Tu perfil»: trabajos, titulaciones, cursos, competiciones y eventos, con el año o el mes.
@@ -45,7 +45,7 @@ legal de la cuenta personal; captcha del registro en Supabase. Detalle en el ADR
 
 ## Lo que falta de la fase 2
 
-Enseñar el perfil a otros (interruptor aparte, espera el texto legal); elementos de rítmica, en tandas que revisa Elvis (parte D).
+Enseñar el perfil a otros (interruptor aparte, espera el texto legal); las tandas 2 y 3 de rítmica, equilibrios y rotaciones (parte D; `docs/producto/biblioteca-de-elementos.md`, «Rítmica»).
 
 ## Pruebas
 

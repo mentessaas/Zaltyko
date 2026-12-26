@@ -354,7 +354,7 @@ externas que decide Elvis tras la revisión del abogado (§7.1 del informe).
 
 ### 10. Fuera de alcance
 
-La rítmica en la biblioteca; el análisis de pose o de vídeo; cualquier dato,
+(La rítmica estaba fuera hasta el 26-12-2026; ahora, §12.) El análisis de pose o de vídeo; cualquier dato,
 imagen o selección de vídeos de GymPro Atlas o de Upgrade Gymnastics; imágenes
 de terceros y pictogramas en la primera versión; cualquier vídeo o enlace de
 vídeo por elemento; la biblioteca en
@@ -377,6 +377,39 @@ desde los objetivos.
   `to_regclass('public.usage_events')` es nulo (`20261114130000` puede no
   estar en todos los entornos). Sin la restricción nueva, la biblioteca
   funciona sin contar.
+
+### 12. Rítmica (enmienda del 26-12-2026)
+
+Elvis pidió la biblioteca de rítmica el 24-12-2026 (fase 2 del plan de
+comunidad, parte D) y dio el paso el 26-12-2026 («Sí, empieza»). Vale todo lo
+anterior, con estas diferencias, que vienen de cómo es ese Código:
+
+1. **Edición** `fig-rg-2025-2028`: el Código de Puntuación de Gimnasia Rítmica
+   vigente desde el 1-04-2025 (portada con erratas del 6-02-2025), que era el
+   último en la web de la FIG el 26-12-2026. El folleto de dificultades
+   corporales de la FIG es de septiembre de 2024: solo sirve para entender un
+   dibujo; el número y el valor salen de las tablas del Código.
+2. **Dificultades corporales primero.** Saltos, equilibrios y rotaciones son
+   del cuerpo y valen lo mismo con cualquier aparato: van todas en el aparato
+   `body`, con los grupos 1, 2 y 3. En la pantalla se llaman «Dificultades
+   corporales». Un bloque de un plan de aro, pelota, mazas, cinta, cuerda o
+   manos libres puede enlazar cualquiera de ellas, y sigue siendo de su aparato.
+3. **Puntos y no letras.** El valor es de 0,10 a 0,80. Una casilla de las tablas
+   es una dificultad, y todos sus dibujos son la misma: cada casilla es una
+   ficha, que nombra sus formas.
+4. **Palabras de sala de España:** las de la traducción española del Código
+   anterior y las de la RFEG («corza», «zancada», «cosaco», «volada», «con
+   círculo», «flexión de tronco atrás»).
+5. **Sin movimiento.** No hay animaciones de rítmica: la ficha sale sin ella.
+6. **Quién revisa:** Elvis, por tandas, como dice el plan de comunidad; la
+   comprobación contra el Código la hace antes una sesión que no redactó.
+7. **SQL:** `20261226120000_element_library_rhythmic_candidate.sql` amplía seis
+   CHECK de las dos tablas del catálogo. Va antes que la primera semilla y
+   necesita su permiso por entorno, como las demás.
+
+Quedan para más adelante los manejos de cada aparato, los elementos dinámicos
+con rotación y los preacrobáticos: no llevan un valor propio como estos, y hay
+que decidir antes cómo se enseñan.
 
 ## Consecuencias
 

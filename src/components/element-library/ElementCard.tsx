@@ -6,7 +6,7 @@ import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { cn } from "@/lib/utils";
 import { ELEMENT_NOTE_MAX } from "@/modules/element-library/domain/element-library";
 import type { CatalogElementCard, ElementNoteView } from "@/modules/element-library/domain/library-requests";
-import { skillApparatusLabels } from "@/modules/skill-levels/domain/skill-levels";
+import { catalogApparatusLabel } from "@/modules/element-library/domain/element-library";
 
 import { ElementAttribution } from "./ElementAttribution";
 import dynamic from "next/dynamic";
@@ -91,7 +91,7 @@ export function ElementCard({
         </div>
         <div className="grid gap-0.5">
           <dt className={ownerUi.smallLabel}>Aparato</dt>
-          <dd className="text-sm text-z-ink">{skillApparatusLabels[card.apparatus]}</dd>
+          <dd className="text-sm text-z-ink">{catalogApparatusLabel(card.apparatus)}</dd>
         </div>
         <div className="grid gap-0.5">
           <dt className={ownerUi.smallLabel}>Grupo</dt>

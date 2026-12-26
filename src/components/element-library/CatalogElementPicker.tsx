@@ -4,21 +4,19 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
   CATALOG_APPARATUS,
+  CATALOG_APPARATUS_BY_DISCIPLINE,
+  catalogApparatusLabel,
   ELEMENT_LIBRARY_UNAVAILABLE_REASON,
   type CatalogApparatus,
   type CatalogDiscipline,
 } from "@/modules/element-library/domain/element-library";
 import type { CatalogSearchResult } from "@/modules/element-library/domain/library-requests";
-import {
-  apparatusLabel,
-  SKILL_APPARATUS_BY_DISCIPLINE,
-  skillDisciplineLabels,
-} from "@/modules/skill-levels/domain/skill-levels";
+import { skillDisciplineLabels } from "@/modules/skill-levels/domain/skill-levels";
 
 import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
-import { formatCatalogValue } from "./format";
+import { elementGroupName, formatCatalogValue } from "./format";
 
 /** Lo que recibe quien abre el selector al elegir un elemento. */
 export type CatalogPickerElement = {
@@ -83,7 +81,7 @@ export function CatalogElementPicker({
   title = DEFAULT_TITLE,
   description = DEFAULT_DESCRIPTION,
 }: CatalogElementPickerProps) {
-  const apparatusOptions = SKILL_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[];
+  const apparatusOptions = CATALOG_APPARATUS_BY_DISCIPLINE[discipline] as readonly CatalogApparatus[];
   const [apparatus, setApparatus] = useState<CatalogApparatus | null>(
     isCatalogApparatus(initialApparatus) && apparatusOptions.includes(initialApparatus) ? initialApparatus : null
   );
@@ -148,7 +146,7 @@ export function CatalogElementPicker({
               <option value="">Todos los aparatos</option>
               {apparatusOptions.map((option) => (
                 <option key={option} value={option}>
-                  {apparatusLabel(option)}
+                  {catalogApparatusLabel(option)}
                 </option>
               ))}
             </select>
@@ -209,7 +207,7 @@ export function CatalogElementPicker({
                 >
                   <span className="font-semibold text-z-ink">{element.shortName}</span>
                   <span className={ownerUi.help}>
-                    {element.name} · {apparatusLabel(element.apparatus)} · Grupo {element.group} ·{" "}
+                    {element.name} · {catalogApparatusLabel(element.apparatus)} · {elementGroupName(element)} ·{" "}
                     {formatCatalogValue(element)}
                   </span>
                 </button>
