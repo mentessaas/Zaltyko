@@ -303,6 +303,7 @@ export function ClassPlan(props: ClassPlanProps) {
 
   if (!plan) {
     const shown = all ? mine : mine.slice(0, SOME);
+    const canBuild = Boolean(builder) && props.disciplines.includes("gaf");
     return (
       <>
         {goBack}
@@ -323,12 +324,12 @@ export function ClassPlan(props: ClassPlanProps) {
                   {busy ? "Copiando…" : "El de siempre en esta clase"}
                 </ClubButton>
               ) : null}
-              {builder && props.disciplines.includes("gaf") ? (
+              {canBuild ? (
                 <ClubButton tone="onGroup" onClick={() => setEditing({ revision: null, build: true })} disabled={busy}>
                   Prepárame la clase
                 </ClubButton>
               ) : null}
-              <ClubButton tone={template.exists || builder ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
+              <ClubButton tone={template.exists || canBuild ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
                 Escribirlo de cero
               </ClubButton>
             </div>

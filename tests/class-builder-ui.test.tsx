@@ -55,6 +55,8 @@ describe("«Prepárame la clase»", () => {
   it("is not offered to a club that does not train women's artistic", () => {
     show({ disciplines: ["gr", "gam"] });
     expect(screen.queryByRole("button", { name: "Prepárame la clase" })).toBeNull();
+    // The only thing to do there still looks like a button.
+    expect(screen.getByRole("button", { name: "Escribirlo de cero" }).className).toContain("bg-club-paper");
     press("Escribirlo de cero");
     expect(screen.queryByRole("button", { name: "Prepárame la clase" })).toBeNull();
   });
