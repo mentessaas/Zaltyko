@@ -1,11 +1,12 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
-## 2026-12-26 — Rhythmic elements in the library, first batch: 70 jumps (not applied)
+## 2026-12-26 — Rhythmic elements in the library: 70 jumps and 36 balances (not applied)
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
 | `20261226120000_element_library_rhythmic_candidate.sql` | `669ea0a7490c44eef608b2ca21e0bebdb37070e0c2d8226076265af3ccfb7ec2` | No aplicada en ningún entorno |
 | `20261226121000_element_catalog_seed_fig-rg-2025-2028_1.sql` (semilla de la tanda 1 de rítmica, revisada por Elvis el 26-12-2026; en borrador era `5bdfb620…`) | `b5e3985f4116e0cfc44ea78add69b90811e9657e23e6e5f5148879445e3d8ca9` | No aplicada en ningún entorno |
+| `20261226130000_element_catalog_seed_fig-rg-2025-2028_2.sql` (semilla de la tanda 2 de rítmica, 36 equilibrios, **en borrador**: la revisa Elvis) | `3982e177f6b8ba616c77c082d3ecbb2ea46b5a0efc677e243786beea73bdfd38` | No aplicada en ningún entorno |
 
 In that order, after `20261119120000_element_library_candidate.sql` (ADR-0029 §12).
 The first widens six CHECK constraints of the two tables of the catalogue, so that they

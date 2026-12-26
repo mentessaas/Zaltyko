@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
-import { elementGroupName, formatCatalogValue } from "@/components/element-library/format";
+import { BODY_GROUPS, elementGroupName, formatCatalogValue, isBalanceOnTheFoot } from "@/components/element-library/format";
 import {
   CATALOG_APPARATUS_BY_DISCIPLINE,
   catalogApparatusLabel,
@@ -33,6 +33,9 @@ const DISCIPLINE: Record<CatalogDiscipline, string> = {
   artistic_male: "Masculina",
   rhythmic: "Rítmica",
 };
+
+const CHIP =
+  "min-h-11 shrink-0 rounded-[14px] bg-black/20 px-4 font-semibold aria-pressed:bg-club-paper aria-pressed:text-club-paper-ink";
 
 /** The club whose library it is, and the site she looks at it from. */
 export interface LibraryClub {
@@ -75,6 +78,10 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
   const [failed, setFailed] = useState("");
   const [again, setAgain] = useState(0);
   const [open, setOpen] = useState<PersonElementSummary | null>(null);
+  /** Rhythmic has one list: jumps, balances… are what she chooses between. They stay while she searches. */
+  const [families, setFamilies] = useState<string[]>([]);
+  const [family, setFamily] = useState<string | null>(null);
+  const shown = (found?.elements ?? []).filter(({ group }) => !family || group === family);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setAsked(text.trim()), 300);
@@ -88,6 +95,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
       .then((result) => {
         setFound(result);
         setFailed("");
+        if (apparatus === "body" && asked.length < 2) setFamilies([...new Set(result.elements.map(({ group }) => group))].sort());
       })
       .catch((cause: unknown) => {
         if (!stop.signal.aborted) setFailed(errorText(cause));
@@ -99,6 +107,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
     setDiscipline(next);
     setApparatus(CATALOG_APPARATUS_BY_DISCIPLINE[next][0]);
     setFound(null);
+    setFamily(null);
   };
 
   return (
@@ -131,13 +140,22 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
                   setApparatus(one);
                   setFound(null);
                 }}
-                className="min-h-11 shrink-0 rounded-[14px] bg-black/20 px-4 font-semibold aria-pressed:bg-club-paper aria-pressed:text-club-paper-ink"
+                className={CHIP}
               >
                 {catalogApparatusLabel(one)}
               </button>
             ))}
           </div>
         )}
+        {apparatus === "body" && families.length > 1 ? (
+          <div role="group" aria-label="Familia" className="relative -mx-5 flex gap-1.5 overflow-x-auto px-5 py-1 lg:mx-0 lg:flex-wrap lg:px-0">
+            {[null, ...families].map((one) => (
+              <button key={one ?? "all"} type="button" aria-pressed={one === family} onClick={() => setFamily(one)} className={CHIP}>
+                {one ? (BODY_GROUPS[one] ?? one) : "Todas"}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <label className="relative flex items-center gap-2.5 rounded-2xl bg-club-paper px-4 text-club-paper-ink focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-club-paper">
           <ClubIcon name="buscar" />
           <span className="sr-only">Buscar un elemento</span>
@@ -164,14 +182,16 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
         <p id={`${id}-count`} role="status" className="mt-4 text-club-soft">
           {!found
             ? "Buscando…"
-            : found.elements.length
-              ? `${found.elements.length === 1 ? "1 elemento" : `${found.elements.length} elementos`}${found.truncated ? ". Hay más: escribe parte del nombre" : ""}`
-              : "No hay ninguno con ese nombre en este aparato."}
+            : shown.length
+              ? `${shown.length === 1 ? "1 elemento" : `${shown.length} elementos`}${found.truncated ? ". Hay más: escribe parte del nombre" : ""}`
+              : family && found.elements.length
+                ? `Ninguno con ese nombre en ${(BODY_GROUPS[family] ?? "").toLowerCase()}. Mira en «Todas».`
+                : "No hay ninguno con ese nombre en este aparato."}
         </p>
       )}
 
       <ul aria-describedby={`${id}-count`} className="mt-2 grid gap-1.5 lg:grid-cols-2 lg:gap-2">
-        {(failed ? [] : (found?.elements ?? [])).map((element) => (
+        {(failed ? [] : shown).map((element) => (
           <li key={element.id} className="[contain-intrinsic-size:auto_72px] [content-visibility:auto]">
             <button
               type="button"
@@ -258,6 +278,7 @@ function ElementSheet({
         <ElementAnimation elementId={card.id} edition={card.edition.code} elementKey={card.elementKey} {...club} />
       ) : null}
       {card?.description ? <p className="whitespace-pre-line text-lg leading-snug">{card.description}</p> : null}
+      {isBalanceOnTheFoot(element) ? <p className="text-club-soft">Es su valor en relevé. En pie plano, 0,10 menos.</p> : null}
       {card?.localVocabulary ? (
         <p className="text-club-soft">
           En {card.localVocabulary.countryName}:{" "}

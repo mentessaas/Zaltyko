@@ -193,7 +193,7 @@ describe("búsqueda", () => {
       // En rítmica los elementos son del cuerpo, no del aro.
       `/api/v1/owner/element-library?${scopeQuery}&discipline=rhythmic&apparatus=hoop`,
       `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&apparatus=rings`,
-      `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&limit=101`,
+      `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&limit=201`,
       `/api/v1/owner/element-library?${scopeQuery}&discipline=artistic_female&value=Z`,
     ]) {
       expect((await call(search, { path })).status, path).toBe(400);

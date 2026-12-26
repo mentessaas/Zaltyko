@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 
+import { RHYTHMIC_BALANCE_SYMBOLS } from "@/modules/element-library/symbols/rhythmic-balances";
 import { RHYTHMIC_JUMP_SYMBOLS, type SymbolStroke } from "@/modules/element-library/symbols/rhythmic-jumps";
 
 const COLOUR: Record<SymbolStroke[0], string> = {
@@ -9,9 +10,11 @@ const COLOUR: Record<SymbolStroke[0], string> = {
   mark: "stroke-[#2340d9] dark:stroke-[#a9b6ff]",
 };
 
-// ponytail: every symbol travels with the page (4 KB for 70); load them by edition when artistic arrives.
+// ponytail: every symbol travels with the page (6 KB for 106); load them by edition when artistic arrives.
+export const ELEMENT_SYMBOLS: Readonly<Record<string, readonly SymbolStroke[]>> = { ...RHYTHMIC_JUMP_SYMBOLS, ...RHYTHMIC_BALANCE_SYMBOLS };
+
 export const hasElementSymbol = (elementKey: string | undefined): elementKey is string =>
-  Boolean(elementKey && Object.hasOwn(RHYTHMIC_JUMP_SYMBOLS, elementKey));
+  Boolean(elementKey && Object.hasOwn(ELEMENT_SYMBOLS, elementKey));
 
 /** What a judge writes for this element. It goes next to its name, which is what is read aloud. */
 export function ElementSymbol({ elementKey, className }: { elementKey: string | undefined; className?: string }) {
@@ -28,7 +31,7 @@ export function ElementSymbol({ elementKey, className }: { elementKey: string | 
       data-symbol={elementKey}
       className={cn("shrink-0", className)}
     >
-      {RHYTHMIC_JUMP_SYMBOLS[elementKey]!.map(([role, path], index) => (
+      {ELEMENT_SYMBOLS[elementKey]!.map(([role, path], index) => (
         <path key={index} d={path} className={COLOUR[role]} />
       ))}
     </svg>

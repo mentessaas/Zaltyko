@@ -246,13 +246,14 @@ Edición `fig-rg-2025-2028`: Código de Puntuación de Gimnasia Rítmica 2025-20
 
 - **Una sola lista, «Dificultades corporales»**, con tres familias: saltos, equilibrios y rotaciones. En el Código son las mismas con cualquier aparato, así que en un plan se eligen dentro de una parte de cuerda, aro, pelota, mazas, cinta o manos libres, y esa parte conserva su aparato.
 - **Cada casilla de la tabla es una dificultad**, con su valor en puntos (de 0,10 a 0,80 en los saltos). El valor sale del número: los dos últimos dígitos son décimas.
-- **El símbolo** está en `src/modules/element-library/symbols/rhythmic-jumps.ts`: tinta, el cuerpo; frambuesa, el giro; violeta, el círculo o la flexión atrás; azul, lo demás. El palito de las zancadas laterales con cambio lo leemos como un cuarto de giro; el Código no lo explica. Un salto nuevo sin símbolo hace fallar `tests/element-symbols.test.tsx`.
+- **Los equilibrios sobre el pie** llevan su valor en relevé; la ficha dice que en pie plano son 0,10 menos.
+- **El símbolo** está en `src/modules/element-library/symbols/` (`rhythmic-jumps.ts`, `rhythmic-balances.ts`): tinta, el cuerpo; frambuesa, el giro; violeta, el círculo o la flexión atrás; azul, lo demás. El palito de las zancadas laterales con cambio lo leemos como un cuarto de giro; el Código no lo explica. Un salto nuevo sin símbolo hace fallar `tests/element-symbols.test.tsx`.
 - **No están:** las dificultades de aparato (AD), los elementos dinámicos con rotación (R), los pasos de baile ni los preacrobáticos. No tienen una casilla con valor propio, o dependen de cómo se combinan. Se deciden aparte.
 
 | Tanda | Qué trae | Estado |
 |---|---|---|
 | 1 | 70 saltos | Comprobada contra el Código y revisada por Elvis el 26-12-2026. Sin aplicar en ningún entorno |
-| 2 | Equilibrios | Por hacer |
+| 2 | 36 equilibrios | Comprobada contra el Código el 26-12-2026. **En borrador: la revisa Elvis.** Sin aplicar en ningún entorno |
 | 3 | Rotaciones | Por hacer |
 
 Necesita la candidata `20261226120000_element_library_rhythmic_candidate.sql` antes que su semilla. Sin ellas, la rítmica se comporta como siempre: se planifica, y la pantalla dice que su biblioteca aún no está. Cuando se aplique en producción hay que cambiar a la vez lo que dicen `/gimnasia-ritmica` y sus preguntas («Todavía no hay biblioteca de elementos de rítmica»).

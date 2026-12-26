@@ -248,6 +248,7 @@ describe("the plan editor", () => {
     const source = await screen.findByRole("link", { name: /^documento oficial/ });
     expect(source.getAttribute("href")).toBe(documentUrl);
     expect(source.closest("p")?.textContent).not.toContain("https://");
+    expect(screen.queryByText(/En pie plano/)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Ponerlo en el plan" }));
     expect(screen.getByText("De la biblioteca: Zancada").parentElement?.querySelector("[data-symbol=rgj_split]")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cinta" }).getAttribute("aria-pressed")).toBe("true");
@@ -260,6 +261,26 @@ describe("the plan editor", () => {
     rerender(<CoachLibraryScreen disciplines={["rhythmic", "artistic_female"]} animations={false} onlyRhythmic />);
     expect(screen.getByRole("heading", { name: "Dificultades corporales" })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/No hay ninguno/));
+  });
+
+  it("chooses between jumps and balances, and says where the ones she looks for are", async () => {
+    const one = (id: string, group: string, shortName: string) => ({ id, elementKey: id, apparatus: "body", group, valueLetter: null, valuePoints: 0.3, figReference: null, name: shortName, shortName });
+    const all = [one("a", "1", "Zancada"), one("b", "2", "Arabesque")];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const q = new URL(String(url), "https://x.test").searchParams.get("q")?.toLowerCase() ?? "";
+      return new Response(JSON.stringify({ data: { edition: null, elements: all.filter(({ name }) => name.toLowerCase().includes(q)), truncated: false } }));
+    }));
+    render(<CoachLibrary disciplines={["rhythmic"]} animations={false} />);
+    const families = await screen.findByRole("group", { name: "Familia" });
+    expect(within(families).getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Todas", "Saltos", "Equilibrios"]);
+    fireEvent.click(within(families).getByRole("button", { name: "Equilibrios" }));
+    expect(screen.queryByRole("button", { name: /Zancada/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Arabesque/ })).toBeTruthy();
+    // She looks for a jump while she is in the balances: the families stay, and she is told where to look.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zancada" } });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Ninguno con ese nombre en equilibrios. Mira en «Todas»."));
+    fireEvent.click(screen.getByRole("button", { name: "Todas" }));
+    expect(screen.getByRole("button", { name: /Zancada/ })).toBeTruthy();
   });
 
   it("has one list in rhythmic: there is no apparatus to choose", async () => {

@@ -7,6 +7,12 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-26 — La biblioteca de rítmica, segunda tanda: 36 equilibrios (en borrador)
+
+- 36 equilibrios con su símbolo de juez, su valor en relevé y una descripción propia. La ficha dice que en pie plano son 0,10 menos.
+- En la biblioteca de la entrenadora se elige entre «Todas», «Saltos» y «Equilibrios». La lista se cortaba en 100; ahora caben 200.
+- Semilla `20261226130000_element_catalog_seed_fig-rg-2025-2028_2.sql`, **sin aplicar en ningún entorno**: la revisa Elvis antes. Falta la tercera tanda, las rotaciones.
+
 ## 2026-12-26 — La biblioteca de rítmica, primera tanda: 70 saltos (sin aplicar)
 
 - La biblioteca de elementos admite rítmica: una lista, «Dificultades corporales», con los 70 saltos del Código 2025-2028 (versión vigente desde el 1 de abril de 2025), su valor y una descripción propia. Vienen después equilibrios y rotaciones.
