@@ -72,7 +72,6 @@ export async function createAcademy(
 ) {
   const { profile } = context;
   const client = context.tx ?? db;
-  const isAdmin = profile.role === "admin" || profile.role === "super_admin";
   const requesterRole = profile.role;
 
   if (!["owner", "admin", "super_admin"].includes(requesterRole)) {
@@ -83,6 +82,14 @@ export async function createAcademy(
         403
       ),
     };
+  }
+
+  // Only the super admin opens a club for somebody else, or inside a tenant that exists.
+  if (
+    requesterRole !== "super_admin" &&
+    (body.tenantId || (body.ownerProfileId && body.ownerProfileId !== profile.id))
+  ) {
+    return { error: apiError("FORBIDDEN", "Solo puedes crear tu propia academia", 403) };
   }
 
   const ownerProfile = body.ownerProfileId
@@ -142,7 +149,7 @@ export async function createAcademy(
   }
 
   const tenantId =
-    (isAdmin && body.tenantId) || ownerProfile.tenantId || crypto.randomUUID();
+    body.tenantId || ownerProfile.tenantId || crypto.randomUUID();
 
   const academyId = crypto.randomUUID();
   const disciplineVariant = body.disciplineVariant ?? "rhythmic";

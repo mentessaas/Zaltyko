@@ -82,8 +82,6 @@ describe("the invitations of the old panel are retired", () => {
       expect(isRetiredLaunchApi(path), path).toBe(true);
     }
     for (const path of [
-      "/api/athletes",
-      "/api/athletes/import",
       "/api/super-admin/users",
       "/api/academy-memberships/11111111-1111-4111-8111-111111111111",
       "/api/v1/owner/staff/invitations",

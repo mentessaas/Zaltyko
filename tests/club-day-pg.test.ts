@@ -130,7 +130,7 @@ describe.skipIf(!disposablePgEnabled)("Hoy on disposable PostgreSQL", () => {
       const response = await sync(
         new Request("https://zaltyko.test/api/v1/owner/attendance/sync", {
           method: "POST",
-          headers: { "content-type": "application/json", "x-ci-user": actor.userId },
+          headers: { "content-type": "application/json", origin: "https://zaltyko.test", "x-ci-user": actor.userId },
           body: JSON.stringify({
             organizationId: mine.academy.organizationId,
             sentAt: new Date().toISOString(),

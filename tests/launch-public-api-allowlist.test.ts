@@ -15,7 +15,6 @@ const PUBLIC_API_ALLOWLIST: Record<string, string> = {
   "GET /api/health": "Uptime monitor; no personal data.",
   "GET /api/health/live": "Liveness for the uptime monitor; no database, no personal data.",
   "GET /api/plans": "Public pricing shown on the website.",
-  "POST /api/leads": "Website email capture, rate limited.",
   "POST /api/growth/events": "First-party measurement behind consent, rate limited.",
   "GET /api/preferences": "Email preferences behind a signed link token.",
   "POST /api/preferences": "Email preferences behind a signed link token.",
@@ -23,8 +22,6 @@ const PUBLIC_API_ALLOWLIST: Record<string, string> = {
   "POST /api/habitual-use/preferences": "Habitual-use notice preferences behind a signed link token.",
   "GET /api/unsubscribe": "One-click unsubscribe behind a signed link token.",
   "POST /api/unsubscribe": "One-click unsubscribe behind a signed link token.",
-  "GET /api/public/academies/filter-options": "Read-only filter values, no personal data.",
-  "GET /api/public/events/filter-options": "Read-only filter values, no personal data.",
 };
 
 const OPEN_CLASSES = new Set(["public", "unknown"]);
@@ -79,6 +76,22 @@ describe("launch public API allowlist", () => {
     for (const handler of Object.keys(PUBLIC_API_ALLOWLIST)) {
       expect(open, handler).toContain(handler);
       expect(isRetiredLaunchApi(handler.slice(handler.indexOf(" ") + 1)), handler).toBe(false);
+    }
+  });
+
+  it("retires the API of the old panel, and not what a screen or a payment provider still calls", () => {
+    for (const route of [
+      "/api/notifications/send", "/api/whatsapp/send", "/api/assessments/export", "/api/athletes/export",
+      "/api/athletes/x/guardians/y", "/api/transactions/export", "/api/public/academies/x/contact", "/api/me/schedule",
+    ]) {
+      expect(isRetiredLaunchApi(route), route).toBe(true);
+    }
+    for (const route of [
+      "/api/notifications", "/api/notifications/x/read", "/api/messages/conversations", "/api/search", "/api/academies",
+      "/api/attendance", "/api/public/trial-requests", "/api/stripe/webhook", "/api/stripe/connect/accounts-webhook",
+      "/api/webhooks/brevo-directory", "/api/cron/family-notices", "/api/v1/owner/athletes", "/api/v1/coach/library",
+    ]) {
+      expect(isRetiredLaunchApi(route), route).toBe(false);
     }
   });
 

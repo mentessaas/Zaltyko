@@ -41,6 +41,25 @@ export const RETIRED_LAUNCH_API_PREFIXES = [
   "/api/admin/users",
 ] as const;
 
+/**
+ * The rest of the API of the old panel (27-12-2026). The club works on /api/v1
+ * and no screen that still opens, nor the phone app, calls these any more. Before
+ * taking one out of the list, review its guard as if it were new.
+ */
+export const RETIRED_OLD_PANEL_API_PREFIXES = [
+  "/api/academy-diagnostics", "/api/academy-expenses", "/api/admin/verify-supabase",
+  "/api/alerts", "/api/analytics", "/api/assessments", "/api/athletes",
+  "/api/billing-items", "/api/charges", "/api/class-enrollments", "/api/class-sessions",
+  "/api/class-waiting-list", "/api/classes", "/api/coach-compensation", "/api/coaches",
+  "/api/communication", "/api/dashboard", "/api/discounts", "/api/events", "/api/groups",
+  "/api/leads", "/api/leak-actions", "/api/limits", "/api/me", "/api/messages/send",
+  "/api/metrics", "/api/migrations", "/api/notifications/history", "/api/notifications/send",
+  "/api/payments", "/api/public/academies", "/api/public/clusters", "/api/public/events",
+  "/api/push", "/api/push-tokens", "/api/quick-actions", "/api/rate-limit-test",
+  "/api/receipts", "/api/reports", "/api/stripe/checkout", "/api/templates",
+  "/api/transactions", "/api/user-preferences", "/api/users", "/api/whatsapp",
+] as const;
+
 function atSegment(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -52,7 +71,7 @@ function decodedPath(pathname: string): string {
 /** Historical API answered with 410 before any rate limiter or handler runs. */
 export function isRetiredLaunchApi(pathname: string): boolean {
   pathname = decodedPath(pathname);
-  return RETIRED_LAUNCH_API_PREFIXES.some(prefix => atSegment(pathname, prefix));
+  return [...RETIRED_LAUNCH_API_PREFIXES, ...RETIRED_OLD_PANEL_API_PREFIXES].some(prefix => atSegment(pathname, prefix));
 }
 
 /** Historical page answered with a real 404 before App Router renders it. */

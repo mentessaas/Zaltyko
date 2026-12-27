@@ -58,11 +58,11 @@ function entry(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function post(body: unknown) {
+function post(body: unknown, origin = "https://example.invalid") {
   return POST(
     new Request("https://example.invalid/api/v1/owner/attendance/sync", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", origin },
       body: JSON.stringify(body),
     })
   );
@@ -85,6 +85,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("POST /api/v1/owner/attendance/sync", () => {
+  it("refuses a list sent from another site, also a sister one, before asking who it is", async () => {
+    for (const origin of ["https://evil.example", "https://staging.example.invalid"]) {
+      expect((await post({}, origin)).status).toBe(403);
+    }
+    expect(mocks.currentUser).not.toHaveBeenCalled();
+    expect(mocks.record).not.toHaveBeenCalled();
+  });
+
   it("exige una persona verificada antes de validar el cuerpo", async () => {
     mocks.currentUser.mockResolvedValue(null);
     expect((await post({ nada: true })).status).toBe(401);

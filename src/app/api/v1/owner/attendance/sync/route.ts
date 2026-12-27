@@ -16,6 +16,7 @@ import {
 } from "@/lib/rate-limit";
 import { recordOfflineAttendance } from "@/modules/attendance/application/attendance-service";
 import { resolveSessionAttendanceAccess } from "@/modules/attendance/application/owner-session-attendance";
+import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { isRetryableDbConflict } from "@/modules/shared/infrastructure/retryable-db-conflict";
 
@@ -52,6 +53,16 @@ function withPrivateNoStore(response: NextResponse): NextResponse {
 
 // @auth-flexible route-guard-reason: the actor is the verified session user, never the body; for every session in the batch the session's site is read inside the requested organization and resolveSessionAttendanceAccess checks active membership, role and site scope (a coach is bounded to their sites and another site answers as a missing session), and each write repeats role/session/enrollment validation transactionally in recordOfflineAttendance.
 export async function POST(request: Request) {
+  if (!hasSameOrigin(request)) {
+    return withPrivateNoStore(
+      problemResponse({
+        status: 403,
+        title: "Origen no válido",
+        detail: "La lista debe enviarse desde la misma web.",
+        type: "invalid-origin",
+      })
+    );
+  }
   const user = await getCurrentUser(request);
   if (!user) {
     return problemResponse({

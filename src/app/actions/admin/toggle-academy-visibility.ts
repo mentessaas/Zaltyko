@@ -63,7 +63,7 @@ export async function toggleAcademyVisibility(
   }
 
   // Solo super_admin puede cambiar visibilidad
-  if (profile.role !== "super_admin") {
+  if (profile.role !== "super_admin" || profile.isSuspended) {
     return {
       success: false,
       error: "FORBIDDEN",

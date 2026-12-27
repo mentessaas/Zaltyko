@@ -123,6 +123,24 @@ describe("API /api/academies", () => {
     process.env = { ...originalEnv };
   });
 
+  it.each([
+    ["owner", { ownerProfileId: "11111111-1111-4111-8111-111111111111" }],
+    ["owner", { tenantId: "22222222-2222-4222-8222-222222222222" }],
+    ["admin", { tenantId: "22222222-2222-4222-8222-222222222222" }],
+  ])("does not let an %s open a club for somebody else or inside another tenant", async (role, foreign) => {
+    currentProfileRole = role;
+    const response = await POST(
+      new Request("http://localhost/api/academies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Academia Aurora", country: "ES", region: "Madrid", city: "Madrid", ...foreign }),
+      }),
+      {} as never
+    );
+    expect(response.status).toBe(403);
+    expect([...insertCalls, ...updateCalls]).toEqual([]);
+  });
+
   it("crea una academia con su tipo", async () => {
     selectQueue.push(
       createSelectChain({

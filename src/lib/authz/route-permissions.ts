@@ -93,6 +93,8 @@ const ROUTE_PERMISSIONS: Array<{ prefix: string; permissions: MethodPermissions 
       DELETE: "athletes:update",
     },
   },
+  // Names, level and group of every gymnast of the club.
+  { prefix: "/api/search", permissions: { GET: "athletes:read" } },
   {
     prefix: "/api/coaches",
     permissions: {
