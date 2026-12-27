@@ -21,6 +21,7 @@ import {
   type ClassPart,
 } from "@/modules/class-builder/domain/build-class";
 import { EXERCISES, type ExerciseLevel, type ExerciseWay } from "@/modules/class-builder/domain/exercises";
+import type { BuilderSeason } from "@/modules/group-season/domain/class-day";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
@@ -47,6 +48,7 @@ export function ClassBuilder({
   look,
   minutes: planned = 60,
   girls: enrolled = 10,
+  season,
   replaces,
   onUse,
   onClose,
@@ -55,14 +57,15 @@ export function ClassBuilder({
   look?: LeotardLook;
   minutes?: number;
   girls?: number;
+  season?: BuilderSeason;
   /** There is something written that this takes the place of. */
   replaces: boolean;
   onUse: (made: MadeClass) => void;
   onClose: () => void;
 }) {
-  const [level, setLevel] = useState<ExerciseLevel | null>(null);
+  const [level, setLevel] = useState<ExerciseLevel | null>(season?.level ?? null);
   const [way, setWay] = useState<ExerciseWay | null>(null);
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [picked, setPicked] = useState<readonly string[]>(season?.goals ?? []);
   const [minutes, setMinutes] = useState(() => within(planned, CLASS_MINUTES));
   const [girls, setGirls] = useState(() => within(enrolled || 10, CLASS_GIRLS));
   const [without, setWithout] = useState<readonly string[]>([]);
@@ -122,6 +125,7 @@ export function ClassBuilder({
         {level ? (
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
             <h3 className="text-xl font-semibold">¿Qué quieres que salga hoy?</h3>
+            {season ? <p>{season.said}</p> : null}
             <div className="rounded-[18px] bg-club-fill p-4">
               <Chips
                 label="De qué"
@@ -212,6 +216,18 @@ export function ClassBuilder({
                 />
               ))}
             </ol>
+            {season?.extra.length ? (
+              <div className="rounded-[22px] bg-club-fill p-4">
+                <p className="text-lg font-semibold">Y además, de la temporada</p>
+                <ul className="mt-1 grid gap-1">
+                  {season.extra.map(({ apparatus, content }) => (
+                    <li key={content}>
+                      <b className="font-semibold">{apparatusWord(apparatus)}:</b> {content}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {made.later.length ? (
               <p className="font-semibold text-club-due">
                 En {minutes} minutos y con {girls} gimnastas no cabe todo bien. Se queda para otro día:{" "}
@@ -257,7 +273,7 @@ export function ClassBuilder({
       </div>
       {made ? (
         <div className="sticky bottom-0 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-club-line bg-club-bg px-5 py-3 sm:px-7">
-          <ClubButton onClick={() => onUse({ ...made.plan, focusStart: FOCUS_START })}>Ponerlo en el plan</ClubButton>
+          <ClubButton onClick={() => onUse({ ...made.plan, blocks: withSeason(made.plan.blocks, season?.extra ?? [], made.free), focusStart: FOCUS_START })}>Ponerlo en el plan</ClubButton>
           <p className="min-w-0 flex-1 basis-40 text-[15px] leading-snug text-club-soft">
             {replaces ? "Quita lo que hay escrito en las partes. " : ""}Baja para verla entera. Después puedes cambiar lo que quieras.
           </p>
@@ -265,6 +281,14 @@ export function ClassBuilder({
       ) : null}
     </ClubDialog>
   );
+}
+
+/** What the season adds goes before the calm end, and shares the minutes that were free. */
+function withSeason(blocks: MadeClass["blocks"], extra: BuilderSeason["extra"], free: number): MadeClass["blocks"] {
+  if (!extra.length) return blocks;
+  const each = Math.max(10, Math.floor(free / extra.length));
+  const more = extra.map(({ apparatus, content }) => ({ kind: "technique" as const, discipline: "gaf" as const, apparatus, content, durationMinutes: each }));
+  return [...blocks.slice(0, -1), ...more, ...blocks.slice(-1)];
 }
 
 function Amount({
@@ -297,7 +321,8 @@ function Amount({
   );
 }
 
-function MadePart({
+/** One part of a class, with how each exercise is done. Also in the season of a group, where nothing is taken out. */
+export function MadePart({
   part,
   look,
   level,
@@ -307,7 +332,7 @@ function MadePart({
   /** What it wears in the plan. Without an apparatus, nothing. */
   look: LeotardLook | null;
   level: ExerciseLevel;
-  onWithout: (id: string) => void;
+  onWithout?: (id: string) => void;
 }) {
   const { kind, apparatus, minutes, groups, coach, circuit, laps } = part;
   const items = (all: readonly ClassItem[]) => (
@@ -321,9 +346,11 @@ function MadePart({
             </summary>
             <div className="grid gap-3 px-3.5 pb-3.5 pt-1">
               <ExerciseCard exercise={by.get(item.id)!} />
-              <ClubButton tone="soft" className="justify-self-start" onClick={() => onWithout(item.id)}>
-                No, este no
-              </ClubButton>
+              {onWithout ? (
+                <ClubButton tone="soft" className="justify-self-start" onClick={() => onWithout(item.id)}>
+                  No, este no
+                </ClubButton>
+              ) : null}
             </div>
           </details>
         </li>

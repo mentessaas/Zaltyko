@@ -30,6 +30,8 @@ export interface ClubHomeProps {
   canWrite?: boolean;
   /** Coaches who ask whether their job here is true: only for who runs the club. */
   questions?: JobQuestion[];
+  /** The groups that can have a season, and whether they have one. Null when it is not offered. */
+  seasons?: ReadonlyMap<string, boolean> | null;
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -39,7 +41,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, canWrite = false, questions = [] }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, canWrite = false, questions = [], seasons = null }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -106,6 +108,14 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, c
           canDress={home.canDress && !readOnly}
           open={group}
           onOpen={setGroup}
+          seasonOf={
+            seasons
+              ? ({ groupId, locationId }) =>
+                  seasons.has(groupId)
+                    ? { href: `/owner/attendance/temporada?${new URLSearchParams({ organizationId, locationId, groupId })}`, ready: seasons.get(groupId)! }
+                    : null
+              : undefined
+          }
           refreshing={refreshing}
           onAdd={readOnly || !home.programs.length || !home.sites.length ? undefined : () => ask("group")}
           onSaved={saved}

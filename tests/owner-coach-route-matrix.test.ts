@@ -806,6 +806,9 @@ const coachAllowed = new Set([
   "GET owner/sessions/[sessionId]/plan/route.ts",
   "PUT owner/sessions/[sessionId]/plan/route.ts",
   "PUT owner/sessions/[sessionId]/plan/blocks/[blockId]/route.ts",
+  // The season of a group: whoever writes the plans of its classes, at a site of theirs (tests/group-season-*).
+  "PUT owner/groups/[groupId]/season/route.ts",
+  "DELETE owner/groups/[groupId]/season/route.ts",
   // Niveles y progresión (A6): el equipo técnico lee plantillas y evalúa con el
   // criterio de Pasar lista (sede asignada, gimnasta con inscripción o grupo
   // abierto). Crear y editar plantillas lo deniega el servicio a los

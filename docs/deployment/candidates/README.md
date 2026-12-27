@@ -1,5 +1,25 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-27 — The season of each group (not applied anywhere)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261227160000_group_seasons_candidate.sql` | `85c9ca7489f19f7b53c938bf181daf650d3fc745614a3e2a4720e0cb00460c01` | No aplicada en ningún entorno. Espera la autorización de Elvis |
+
+Adds one table, `zaltyko.group_seasons`: one row for each group that has a season, with what
+its coach answered (docs/producto/temporada-del-grupo.md): level, days, dates, holidays, how
+many gymnasts there are, the age of the youngest and which exercises come out to nearly all of
+them. No gymnast is named and the year itself is not kept, because it is made again from the
+answers. RLS is forced, with no policy and no grant for any client role. It goes with the group
+and with the academy, and it is in what a club takes with it. **Deploy the code first:** that
+return of data stops at a table it does not know.
+
+Runtime compatibility: without the table nothing is offered and saving answers 503.
+`tests/group-season-pg.test.ts` checks both states on a disposable database and removes the
+table afterwards.
+
+To undo it: `drop table zaltyko.group_seasons;` (the seasons are lost; the plans of the classes stay).
+
 ## 2026-12-26 — Rhythmic elements in the library: 70 jumps, 36 balances and 33 rotations (staging only)
 
 | Candidata | SHA-256 | Estado |

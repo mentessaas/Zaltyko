@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   mine: vi.fn(),
   one: vi.fn(),
   execute: vi.fn(),
+  season: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({}) }));
@@ -30,6 +31,7 @@ vi.mock("@/app/entrenadora/_lib/library", () => ({ libraryFor: async () => ({ li
 vi.mock("@/modules/owner-dashboard/application/owner-scope", () => ({ resolveOwnerScope: mocks.scope }));
 vi.mock("@/modules/owner-dashboard/application/club-day", () => ({ getClubDay: mocks.day }));
 vi.mock("@/modules/session-plans/application/session-plan-service", () => ({ getSessionPlan: mocks.plan }));
+vi.mock("@/modules/group-season/application/season-service", () => ({ getSeasonOfClass: mocks.season }));
 vi.mock("@/modules/coach-account/application/coach-account", () => ({
   isCoachAccountAvailable: async () => mocks.account,
   listCoachPlans: mocks.mine,
@@ -38,6 +40,7 @@ vi.mock("@/modules/coach-account/application/coach-account", () => ({
 
 import ClassPlanPage from "@/app/owner/attendance/plan/page";
 import type { ClassPlanProps } from "@/components/club/plan/ClassPlan";
+import { USUAL_KNOWN } from "@/modules/group-season/domain/levels";
 import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
@@ -64,6 +67,7 @@ beforeEach(() => {
     id: CLASS, name: "Base 3", look: {}, startsAt: "2026-12-25T16:00:00Z", endsAt: "2026-12-25T17:00:00Z", timezone: "Europe/Madrid", place: "Pista 1", coachNames: ["Ana"], gymnasts: [{}, {}, {}],
   }]);
   mocks.mine.mockReset().mockResolvedValue([{ id: MINE }]);
+  mocks.season.mockReset().mockResolvedValue(null);
   mocks.one.mockReset().mockResolvedValue({
     id: MINE, title: "Martes de aro", focus: null, note: "Solo para mí",
     blocks: ["current", "withdrawn"].map((status) => ({ kind: "technique", content: "x", catalogLink: link(status) })),
@@ -87,6 +91,29 @@ describe("the page of the plan of a class", () => {
     expect((await open()).builder).toBeUndefined();
     vi.stubEnv("ZALTYKO_CLASS_BUILDER_ENABLED", "true");
     expect((await open()).builder).toEqual({ minutes: 60, girls: 3 });
+    vi.unstubAllEnvs();
+  });
+
+  it("opens the builder with what the season of the group has for that day, and only while the plan is not written", async () => {
+    vi.stubEnv("ZALTYKO_CLASS_BUILDER_ENABLED", "true");
+    const answers = {
+      who: "base3", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [], days: [1, 3, 5], minutes: 60, girls: 10, youngest: 9,
+      known: [...USUAL_KNOWN.base3], wish: [], out: [], more: {}, since: null, started: [],
+    };
+    mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers });
+    const { builder, season } = await open();
+    expect(mocks.season).toHaveBeenCalledWith({ organizationId: ORG, locationId: SITE, sessionId: CLASS });
+    expect(season).toMatchObject({ groupName: "Base 3", ready: true, day: { title: "Semana fuerte" } });
+    expect(season!.href).toBe(`/owner/attendance/temporada?organizationId=${ORG}&locationId=${SITE}&groupId=g1&sessionId=${CLASS}`);
+    expect(builder!.season!.goals.length).toBeGreaterThan(0);
+    // A day that is not theirs, a plan already written, and a group without a season: only the way to it.
+    mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-15", answers });
+    expect(await open()).toMatchObject({ season: { ready: true, day: null }, builder: { minutes: 60, girls: 3 } });
+    mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers: null });
+    expect((await open()).season).toMatchObject({ ready: false, day: null });
+    mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers });
+    mocks.plan.mockResolvedValue(view({ plan: { id: "p" } }));
+    expect((await open()).season).toMatchObject({ ready: true, day: null });
     vi.unstubAllEnvs();
   });
 

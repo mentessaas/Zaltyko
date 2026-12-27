@@ -12,6 +12,8 @@ import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { isClassBuilderEnabled } from "@/modules/class-builder/config";
 import { getCoachPlan, isCoachAccountAvailable, listCoachPlans } from "@/modules/coach-account/application/coach-account";
+import { getSeasonOfClass } from "@/modules/group-season/application/season-service";
+import { classDay as seasonDay } from "@/modules/group-season/domain/class-day";
 import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
@@ -61,16 +63,17 @@ async function readClassPlan(
     const scope = await resolveOwnerScope({ userId, ...at, surface: "coach_operations" });
     const view = await getSessionPlan({ actor: { userId, memberId: scope.member.id }, sessionId, query: at });
     const startable = !view.plan && !view.session.cancelled;
-    const [classes, disciplines, mine, copied] = await Promise.all([
+    const [classes, disciplines, mine, copied, season] = await Promise.all([
       getClubDay({ scope, sessionIds: [sessionId] }),
       clubPlanDisciplines(at.organizationId),
       startable ? fromHerAccount(() => listCoachPlans(userId), []) : [],
       startable && mio ? fromHerAccount(() => getCoachPlan(userId, mio), null) : null,
+      getSeasonOfClass({ ...at, sessionId }),
     ]);
     const item = classes.find(({ id }) => id === sessionId);
     if (!item) return null;
     const library = view.libraryAvailable ? await libraryFor(disciplines) : { library: [], animations: false };
-    return { scope, view, item, disciplines, library, mine, copied };
+    return { scope, view, item, disciplines, library, mine, copied, season };
   } catch (error) {
     // Not her club, not her site, no such class or no plans here: the same page for all of them.
     if (error instanceof OperationalError) return null;
@@ -102,7 +105,10 @@ export default async function ClassPlanPage({
   const readAt = new Date();
   const found = await readClassPlan(user.id, query.data);
   if (!found) notFound();
-  const { scope, view, item, copied } = found;
+  const { scope, view, item, copied, season } = found;
+  const minutes = Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000);
+  // Only while the class is still to be written: what was done is in its plan.
+  const today = season?.answers && !view.plan && !view.session.cancelled ? seasonDay(season.answers, season.date, minutes) : null;
   return (
     <ClubShell
       member={scope.member}
@@ -125,8 +131,16 @@ export default async function ClassPlanPage({
         {...found.library}
         builder={
           isClassBuilderEnabled()
-            ? { minutes: Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000), girls: item.gymnasts.length }
+            ? { minutes: today?.minutes ?? minutes, girls: item.gymnasts.length, ...(today?.builder ? { season: today.builder } : {}) }
             : undefined
+        }
+        season={
+          season && {
+            groupName: season.groupName,
+            href: `/owner/attendance/temporada?${new URLSearchParams({ ...at, groupId: season.groupId, sessionId: query.data.sessionId })}`,
+            ready: season.answers !== null,
+            day: today,
+          }
         }
         mine={found.mine}
         copied={
