@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261227220000_trial_30_days_candidate.sql` | `522ac0e858642906e7048afd24a33b8ef9ed995aca5e6a7da1157b93ddab1bb0` | Sin aplicar |
+| `20261227220000_trial_30_days_candidate.sql` | `522ac0e858642906e7048afd24a33b8ef9ed995aca5e6a7da1157b93ddab1bb0` | Aplicada en staging y en producción el 27-12-2026, con el sí de Elvis |
 
 The guard of `zaltyko.organization_saas_trials` writes its own dates, whatever the server
 asks for, and it still wrote 7 days, from before the prices of November. It changes that

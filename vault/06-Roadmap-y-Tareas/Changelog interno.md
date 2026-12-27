@@ -11,7 +11,7 @@ source:
 
 - El guardián de la tabla de pruebas pone sus propias fechas y seguía en 7 días, de antes de los precios de noviembre. La web, el panel y el código ya decían 30.
 - Se vio al hacer la primera compra completa del plan Club con una sede extra en staging, que activó el plan y ajustó el importe al abrir y cerrar otra sede.
-- Cambia un número en `guard_organization_saas_trial()`: `20261227220000_trial_30_days_candidate.sql`, sin aplicar. Ningún club había empezado una prueba en producción.
+- Cambia un número en `guard_organization_saas_trial()`: `20261227220000_trial_30_days_candidate.sql`, aplicada en staging y en producción el 27-12-2026. Ningún club había empezado una prueba en producción.
 
 ## 2026-12-27 — El macrociclo de quien compite, según el programa de su federación (apagado en producción)
 
