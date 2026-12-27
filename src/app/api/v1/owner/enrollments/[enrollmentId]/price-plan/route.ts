@@ -13,6 +13,7 @@ import {
 import { assignEnrollmentPrice } from "@/modules/enrollments/application/enrollment-price-service";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { seesMoney } from "@/modules/owner-directory/application/access";
 
 const paramsSchema = z.object({ enrollmentId: z.guid() });
 const bodySchema = z
@@ -95,8 +96,7 @@ export async function PATCH(
         id: assignment.id,
         enrollmentId: assignment.enrollmentId,
         pricePlanId: assignment.pricePlanId,
-        unitAmountCents: assignment.unitAmountCents,
-        currency: assignment.currency,
+        ...(seesMoney(scope) ? { unitAmountCents: assignment.unitAmountCents, currency: assignment.currency } : {}),
         startsOn: assignment.startsOn,
         endsOn: assignment.endsOn,
       })

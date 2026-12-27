@@ -17,6 +17,7 @@ import type { TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { auditInvoiceCustomerTaxIds } from "../domain/customer-billing-details";
+import { linePriceId, planAndLocations } from "../domain/plan-lines";
 import {
   saasContractConfirmationFromPaidInvoice,
   sendSaasContractConfirmationEmail,
@@ -26,12 +27,14 @@ import {
   grantOrganizationEntitlement,
   lockOrganizationForSaasMutation,
 } from "./entitlement-service";
+import { syncOrganizationLocationAddon } from "./location-addon-service";
 import {
   createSaasStripeClient,
   type SaasBillingInterval,
   type SaasStripeConfig,
   type SelfServePlanCode,
 } from "./saas-billing-config";
+import { retrieveWholeInvoice } from "./stripe-invoice";
 
 const WEBHOOK_LEASE_MS = 60_000;
 
@@ -49,6 +52,7 @@ type EventProcessingResult = {
   quarantineReason?: "ambiguous_event_order" | "missing_order_evidence";
   /** Primera factura pagada de una suscripción: se confirma tras el commit. */
   contractConfirmation?: SaasContractConfirmation;
+  sitesToCount?: boolean;
 };
 
 /** Strong routing hint written only by the server into Stripe metadata. */
@@ -242,6 +246,7 @@ export async function processSaasBillingWebhook(input: {
   let committed: {
     response: { duplicate: boolean; ignored?: boolean; quarantined?: boolean };
     contractConfirmation?: SaasContractConfirmation;
+    countSitesOf?: string;
   };
   try {
     const prepared = await prepareCanonicalEvent(event, config);
@@ -298,6 +303,8 @@ export async function processSaasBillingWebhook(input: {
         },
         contractConfirmation:
           result.outcome === "processed" ? result.contractConfirmation : undefined,
+        countSitesOf:
+          result.outcome === "processed" && result.sitesToCount ? result.organizationId : undefined,
       };
     });
   } catch (error) {
@@ -336,6 +343,22 @@ export async function processSaasBillingWebhook(input: {
       });
     }
   }
+  // The checkout counted the sites when it was opened: one opened or closed
+  // while it was being paid had no subscription to go to until now. Counted
+  // again with every paid invoice, so a failure here lasts one period at most.
+  if (committed.countSitesOf) {
+    try {
+      await syncOrganizationLocationAddon({
+        organizationId: committed.countSitesOf,
+        idempotencyKey: event.id,
+      });
+    } catch (error) {
+      logger.error("saas_billing.location_addon_sync_failed", error, {
+        eventId: event.id,
+        organizationId: committed.countSitesOf,
+      });
+    }
+  }
   return committed.response;
 }
 
@@ -358,9 +381,7 @@ async function prepareCanonicalEvent(
   if (event.type === "invoice.paid") {
     const invoiceId = stringId(eventObject.id);
     if (!invoiceId) return {};
-    const invoice = (await stripe.invoices.retrieve(invoiceId, {
-      expand: ["lines.data.price"],
-    })) as unknown as Record<string, unknown>;
+    const invoice = await retrieveWholeInvoice(stripe, invoiceId);
     if (invoice.status !== "paid") return { invoice };
     const subscriptionId = invoiceSubscriptionReference(invoice);
     if (!subscriptionId) return { invoice };
@@ -454,16 +475,15 @@ async function processCanonicalEvent(input: {
     ) {
       return { outcome: "quarantined" };
     }
-    const lines = (
-      session.line_items as
-        { data?: Array<Record<string, unknown>> } | undefined
-    )?.data;
-    const itemPrice = lines?.[0]?.price;
+    const lines = planAndLocations(
+      (session.line_items as { data?: unknown } | undefined)?.data,
+      config.locationPrices
+    );
+    const itemPrice = lines?.plan.price;
     const expiresAt = new Date(Number(session.expires_at ?? 0) * 1000);
     if (
       !lines ||
-      lines.length !== 1 ||
-      lines[0]?.quantity !== 1 ||
+      lines.extraLocations !== (operation.extraLocationQuantity ?? 0) ||
       typeof itemPrice !== "object" ||
       itemPrice === null ||
       !Number.isFinite(expiresAt.getTime()) ||
@@ -737,16 +757,14 @@ async function processPaidInvoice(input: {
   ) {
     return { outcome: "quarantined" };
   }
-  const subscriptionItems = subscription.items as
-    { data?: Array<Record<string, unknown>> } | undefined;
-  if (
-    !subscriptionItems?.data ||
-    subscriptionItems.data.length !== 1 ||
-    subscriptionItems.data[0]?.quantity !== 1
-  ) {
+  const subscriptionItems = planAndLocations(
+    (subscription.items as { data?: unknown } | undefined)?.data,
+    config.locationPrices
+  );
+  if (!subscriptionItems) {
     return { outcome: "quarantined" };
   }
-  const priceObject = subscriptionItems.data[0]?.price;
+  const priceObject = subscriptionItems.plan.price;
   if (typeof priceObject !== "object" || priceObject === null) {
     return { outcome: "quarantined" };
   }
@@ -769,7 +787,7 @@ async function processPaidInvoice(input: {
   const invoiceLines = invoice.lines as
     { data?: Array<Record<string, unknown>> } | undefined;
   const paidLine = invoiceLines?.data?.find(
-    (line) => getPriceId(line) === priceId
+    (line) => linePriceId(line) === priceId
   );
   const period = paidLine?.period as
     { start?: unknown; end?: unknown } | undefined;
@@ -1112,6 +1130,8 @@ async function processPaidInvoice(input: {
     outcome: "processed",
     organizationId,
     ...(contractConfirmation ? { contractConfirmation } : {}),
+    // Only Club is one plan plus its extra sites: older contracts keep what they had.
+    ...(priceId === config.prices.starter[billingInterval] ? { sitesToCount: true } : {}),
   };
 }
 
@@ -1269,18 +1289,6 @@ function isCanonicalPrice(
     recurring.interval_count === 1 &&
     price.unit_amount === expectedAmount
   );
-}
-
-function getPriceId(line: Record<string, unknown>): string | null {
-  const legacyPrice = line.price as { id?: string } | string | undefined;
-  if (typeof legacyPrice === "string") return legacyPrice;
-  if (legacyPrice?.id) return legacyPrice.id;
-  const pricing = line.pricing as
-    { price_details?: { price?: string | { id?: string } } } | undefined;
-  const currentPrice = pricing?.price_details?.price;
-  return typeof currentPrice === "string"
-    ? currentPrice
-    : (currentPrice?.id ?? null);
 }
 
 function metadataFrom(object: Record<string, unknown>): Record<string, string> {

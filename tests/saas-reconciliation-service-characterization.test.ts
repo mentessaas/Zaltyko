@@ -87,6 +87,7 @@ const config: SaasStripeConfig = {
     growth: { month: "price_growth_month", year: "price_growth_year" },
   },
   legacyPrices: { starter: { month: "price_starter_month", year: "price_starter_year" } },
+  locationPrices: { month: "price_location_month", year: "price_location_year" },
 };
 
 const epoch = (iso: string) => Date.parse(iso) / 1000;
@@ -1024,6 +1025,14 @@ describe("previewSaasReconciliation: subscription snapshot", () => {
     await expectFailure(preview(), PROVIDER_EVIDENCE);
   });
 
+  it("reads the plan of a club that also pays for extra sites", async () => {
+    world.stripeSubscription = stripeSubscription({
+      items: { data: [{ quantity: 2, price: { id: "price_location_month" } }, { quantity: 1, price: stripePrice() }] },
+    });
+    const { evidence } = await preview();
+    expect(evidence.subscription).toEqual(expectedSubscriptionEvidence);
+  });
+
   it("rejects a subscription whose id differs from the requested one", async () => {
     world.stripeSubscription = stripeSubscription({ id: "sub_other" });
     await expectFailure(preview(), PROVIDER_EVIDENCE);
@@ -1151,6 +1160,14 @@ describe("previewSaasReconciliation: invoices", () => {
     invoiceEvent("invoice.paid");
     world.stripeInvoice = stripeInvoice(override);
     await expectFailure(preview(), PROVIDER_EVIDENCE);
+  });
+
+  it("reads the plan's period in an invoice with extra sites and their prorations", async () => {
+    invoiceEvent("invoice.paid");
+    const site = { price: { id: "price_location_month" }, period: { start: epoch(periodStart) - 900, end: epoch(periodStart) } };
+    world.stripeInvoice = stripeInvoice({ lines: { data: [site, ...stripeInvoice().lines.data, site] } });
+    const { evidence } = await preview();
+    expect(evidence.invoice).toEqual(expectedPaidInvoiceEvidence);
   });
 
   it("rejects an invoice that does not match the signed event", async () => {

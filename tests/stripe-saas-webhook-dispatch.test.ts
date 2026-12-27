@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   updateBillingEventStatus: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
 vi.mock("stripe", () => ({
   default: class StripeMock {
     webhooks = { constructEvent: mocks.constructSaasEvent };

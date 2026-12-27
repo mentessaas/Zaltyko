@@ -23,6 +23,7 @@ import { searchGroupAthleteOptions } from "@/modules/groups/application/group-ma
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { seesMoney } from "@/modules/owner-directory/application/access";
 
 const paramsSchema = z.object({ groupId: z.guid() });
 const querySchema = z.object({
@@ -188,7 +189,7 @@ export async function POST(
         ? await createAthleteForGroupWithClasses(newAthlete)
         : await addGroupMembershipWithClasses(existingAthlete!);
       return withPrivateNoStore(
-        apiCreated({ ...toResponse(joined.result), enrollments: joined.enrollments, fee: joined.fee })
+        apiCreated({ ...toResponse(joined.result), enrollments: joined.enrollments, ...(seesMoney(scope) ? { fee: joined.fee } : {}) })
       );
     }
     const membership = newAthlete

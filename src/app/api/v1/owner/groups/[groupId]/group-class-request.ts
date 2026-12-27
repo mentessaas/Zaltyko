@@ -14,6 +14,7 @@ import {
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { seesMoney } from "@/modules/owner-directory/application/access";
 import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -37,7 +38,7 @@ export const invalid = (detail: string) =>
 async function withScope(
   request: Request,
   input: { userId: string; organizationId: string; groupId: string },
-  work: (scope: GroupClassScope) => Promise<NextResponse>
+  work: (scope: GroupClassScope, money: boolean) => Promise<NextResponse>
 ): Promise<NextResponse> {
   try {
     const scope = await resolveOwnerScope({ userId: input.userId, organizationId: input.organizationId });
@@ -51,7 +52,7 @@ async function withScope(
         organizationId: scope.organization.id,
         groupId: input.groupId,
         actor: { userId: input.userId, memberId: scope.member.id },
-      })
+      }, seesMoney(scope))
     );
   } catch (error) {
     if (error instanceof OperationalError) return noStore(operationalProblem(error));
@@ -74,7 +75,8 @@ type Context = { params: Promise<{ groupId: string }> };
 export async function handleGroupClassRead(
   request: Request,
   context: Context,
-  work: (scope: GroupClassScope) => Promise<NextResponse>
+  /** `money`: whether who asks may read amounts. */
+  work: (scope: GroupClassScope, money: boolean) => Promise<NextResponse>
 ): Promise<NextResponse> {
   const user = await getCurrentUser(request);
   if (!user) return unauthenticated();
@@ -92,7 +94,7 @@ export async function handleGroupClassWrite<T extends { organizationId: string }
   request: Request,
   context: Context,
   bodySchema: z.ZodType<T>,
-  work: (scope: GroupClassScope & { idempotencyKey: string }, body: T) => Promise<NextResponse>
+  work: (scope: GroupClassScope & { idempotencyKey: string }, body: T, money: boolean) => Promise<NextResponse>
 ): Promise<NextResponse> {
   const user = await getCurrentUser(request);
   if (!user) return unauthenticated();
@@ -115,6 +117,6 @@ export async function handleGroupClassWrite<T extends { organizationId: string }
   return withScope(
     request,
     { userId: user.id, organizationId: body.data.organizationId, groupId: params.data.groupId },
-    (scope) => work({ ...scope, idempotencyKey: key.data }, body.data)
+    (scope, money) => work({ ...scope, idempotencyKey: key.data }, body.data, money)
   );
 }
