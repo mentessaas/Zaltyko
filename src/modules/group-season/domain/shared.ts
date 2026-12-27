@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CLASS_GIRLS } from "@/modules/class-builder/domain/build-class";
 
-import { plus } from "./dates";
+import { isDay, plus } from "./dates";
 
 /** What the two kinds of season ask in the same way. */
 /** From the first of May, a season goes until the summer of the year after. */
@@ -44,6 +44,8 @@ export function datesProblems({ from, to, off, main }: {
   off: ReadonlyArray<{ from: string; to: string }>;
   main: string | null;
 }): Array<[path: string, message: string]> {
+  // It is asked too when one of them is half written: that is said by its own field.
+  if (!isDay(from) || !isDay(to)) return [];
   return [
     ...(to <= from ? [["to", "La temporada tiene que acabar después de empezar."] as [string, string]] : []),
     ...(to > plus(from, SEASON_DAYS_MOST) ? [["to", "Son demasiados meses: una temporada es un curso."] as [string, string]] : []),

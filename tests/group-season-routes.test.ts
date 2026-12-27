@@ -58,7 +58,7 @@ describe("saving the season of a group", () => {
     ["{"], [null], [{ ...good, answers: null }], [{ ...good, extra: 1 }], [{ ...good, expectedRevision: 0 }], [{ ...good, organizationId: "x" }],
     [{ ...good, answers: { ...answers, gimnasta: "Alba" } }], [{ ...good, answers: { ...answers, days: [8] } }],
     [{ ...good, answers: { ...competing, gimnasta: "Alba" } }], [{ ...good, answers: { ...competing, controls: [{ on: "2027-01-20", marks: { "fx-arco": 5 } }] } }],
-    [{ ...good, answers: { ...competing, main: null } }], [{ ...good, answers: { ...answers, who: "base2" } }],
+    [{ ...good, answers: { ...competing, main: null } }], [{ ...good, answers: { ...competing, from: "" } }], [{ ...good, answers: { ...answers, from: "ayer" } }], [{ ...good, answers: { ...answers, from: "2026-13-45" } }], [{ ...good, answers: { ...answers, who: "base2" } }],
   ])("refuses %j", async (body) => {
     expect((await call("PUT", body)).status).toBe(400);
     expect(service.saveGroupSeason).not.toHaveBeenCalled();

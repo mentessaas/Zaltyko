@@ -210,6 +210,14 @@ describe("the macrocycle of a group that competes", () => {
     expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object/);
   });
 
+  it("opens on the week of the next class, also on a Sunday and in the holidays", () => {
+    for (const [today, week] of [["2027-01-24", 21], ["2026-12-28", 18], ["2026-09-01", 1], ["2027-09-01", 45]] as const) {
+      const { unmount } = render(<GroupSeason {...macro({ today })} />);
+      expect(screen.getByRole("button", { name: new RegExp(`^Microciclo ${week}\\.`) }).getAttribute("aria-pressed"), today).toBe("true");
+      unmount();
+    }
+  });
+
   it("goes from week to week with the arrows of the keyboard, over the holidays", async () => {
     render(<GroupSeason {...macro({ today: "2026-12-15" })} />);
     const week = (n: number) => screen.getByRole("button", { name: new RegExp(`^Microciclo ${n}\\.`) });
@@ -264,6 +272,23 @@ describe("the macrocycle of a group that competes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
     expect(screen.getByText(/Los niveles de México son de USA Gymnastics/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Base 2" })).toBeNull();
+  });
+
+  it("brings the holidays of the months that are added, and not the ones that she took out", () => {
+    render(<GroupSeason {...props({ saved: null })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
+    const form = within(screen.getByRole("dialog"));
+    const off = () => form.getAllByLabelText("Qué es").map((one) => (one as HTMLInputElement).value);
+    expect(off()).toEqual(["Semana Santa"]);
+    fireEvent.change(form.getByLabelText("Empiezan"), { target: { value: "2026-09-07" } });
+    expect(off()).toEqual(["Fiesta del 12 de octubre", "Puente de diciembre", "Navidad", "Semana Santa"]);
+    fireEvent.click(form.getByRole("button", { name: "Quitar Puente de diciembre" }));
+    // A date that is being written, letter by letter, changes nothing.
+    fireEvent.change(form.getByLabelText("Empiezan"), { target: { value: "" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    expect(form.getByRole("alert").textContent).toBe("Falta una fecha, o no está entera.");
+    for (const value of ["0002-09-14", "2026-09-14"]) fireEvent.change(form.getByLabelText("Empiezan"), { target: { value } });
+    expect(off()).toEqual(["Fiesta del 12 de octubre", "Navidad", "Semana Santa"]);
   });
 
   it("keeps what is behind when the data changes", async () => {

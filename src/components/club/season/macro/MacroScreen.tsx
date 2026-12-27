@@ -50,7 +50,8 @@ export function MacroScreen({
   const at = weeks.findIndex(({ sunday }) => sunday >= today);
   /** The week of today; before it starts, the first one, and once it is over, the last one. */
   const now = at < 0 ? weeks.length - 1 : at;
-  const next = weeks.findIndex((week) => week.sunday >= today && isLive(week));
+  // On a Sunday, the classes that are coming are the ones of the week after.
+  const next = weeks.findIndex(({ dates, meets: of }) => [...dates, ...of.map(({ date }) => date)].some((date) => date >= today));
   const [chosen, setChosen] = useState<number | null>(null);
   const week = Math.min(chosen ?? (next < 0 ? weeks.findLastIndex(isLive) : next), weeks.length - 1);
 

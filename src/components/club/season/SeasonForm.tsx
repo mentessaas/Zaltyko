@@ -13,15 +13,16 @@ import {
   savedFrom,
   SEASON_WISH_MOST,
   seasonAnswersSchema,
+  usualHolidays,
   type SeasonAnswers,
   type SeasonDraft,
 } from "@/modules/group-season/domain/answers";
-import { mondayOf, plus } from "@/modules/group-season/domain/dates";
+import { isDay, mondayOf, plus } from "@/modules/group-season/domain/dates";
 import { BASE_LEVELS, buildMacroSeason, isBase, MEETS_MOST } from "@/modules/group-season/domain/macro/answers";
 import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import { macroHeadline } from "@/modules/group-season/domain/macro/words";
 import { buildSeason, LEVEL, stepsOf, withSteps, type Who } from "@/modules/group-season/domain/season";
-import { OFF_NAME_MOST, SEASON_AGES, SEASON_OFF_MOST } from "@/modules/group-season/domain/shared";
+import { OFF_NAME_MOST, SEASON_AGES, SEASON_DAYS_MOST, SEASON_OFF_MOST } from "@/modules/group-season/domain/shared";
 import { headline, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
 
 import { ClubDialog } from "../ClubDialog";
@@ -85,14 +86,22 @@ export function SeasonForm({
   const known = withSteps(draft.known);
   const base = isBase(draft.who);
   const without = whyNoProgramme(country);
-  const going = Boolean(draft.from) && mondayOf(today) > mondayOf(draft.from);
+  const going = isDay(draft.from) && mondayOf(today) > mondayOf(draft.from);
   const choose = (who: SeasonDraft["who"]) => {
     const { min, max } = minutesFor(who);
     change({ who, minutes: Math.min(max, Math.max(min, draft.minutes)), wish: who === "iniciacion" ? draft.wish : [] });
   };
+  /** A season that starts before, or ends after, brings the holidays there are in between: the ones that she took out stay out. */
+  const move = (dates: Partial<Pick<SeasonDraft, "from" | "to">>) => {
+    const { from, to } = { from: draft.from, to: draft.to, ...dates };
+    const whole = [from, to, draft.from, draft.to].every((date) => isDay(date) && date.startsWith("20")) && from < to && to <= plus(from, SEASON_DAYS_MOST);
+    const more = whole ? usualHolidays(from, to, country).filter((one) => one.to < draft.from || one.from > draft.to) : [];
+    const off = [...draft.off, ...more.filter((one) => !draft.off.some((other) => other.from <= one.to && other.to >= one.from))];
+    change({ ...dates, ...(more.length ? { off: off.sort((one, other) => (one.from < other.from ? -1 : 1)).slice(0, SEASON_OFF_MOST) } : {}) });
+  };
   /** After competing there are some weeks more: the season is not over that day. */
   const compete = (main: string) => {
-    const after = /^20\d\d-/.test(main) ? plus(main, 25) : "";
+    const after = isDay(main) && main.startsWith("20") ? plus(main, 25) : "";
     change({ main: main || null, ...(base && after > draft.to ? { to: after } : {}) });
   };
 
@@ -195,8 +204,8 @@ export function SeasonForm({
         </Part>
         <Part title="¿Qué fechas tenéis?">
           <div className="grid gap-3 sm:grid-cols-2">
-            <DateField label="Empiezan" value={draft.from} onChange={(from) => change({ from })} />
-            <DateField label="Terminan" value={draft.to} onChange={(to) => change({ to })} />
+            <DateField label="Empiezan" value={draft.from} onChange={(from) => move({ from })} />
+            <DateField label="Terminan" value={draft.to} onChange={(to) => move({ to })} />
             {draft.who === "peques" ? null : <DateField label={base ? "Día que compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={compete} />}
             {base ? <TextField label="Competición principal" value={draft.name} onChange={(name) => change({ name })} /> : null}
           </div>
@@ -246,7 +255,7 @@ export function SeasonForm({
               tone="soft"
               className="justify-self-start"
               onClick={() => {
-                const day = plus(draft.from > today ? draft.from : today, 14);
+                const day = plus(isDay(draft.from) && draft.from > today ? draft.from : today, 14);
                 change({ off: [...draft.off, { name: "Sin clase", from: day, to: day }] });
               }}
             >
