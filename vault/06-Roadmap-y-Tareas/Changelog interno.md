@@ -21,6 +21,7 @@ source:
 
 - En «Plan y facturación», quien paga, conserva días pagados o debe un pago ya no ve los precios ni el formulario de la factura: el servidor no le deja contratar otra vez.
 - Junto a «Gestionar suscripción» se dice para qué sirve, solo cuando se puede usar: tarjeta, pagos y baja.
+- Una baja hecha en la página de Stripe llega como fecha de fin (`cancel_at`) y no con la marca de siempre: el panel seguía diciendo «Suscripción activa» sin avisar de que no se renueva. Ahora entiende las dos (`endsWithThePeriod`).
 
 ## 2026-12-27 — Clubes con varias sedes, importes y direcciones del panel antiguo
 

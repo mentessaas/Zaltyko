@@ -17,7 +17,7 @@ import type { TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { auditInvoiceCustomerTaxIds } from "../domain/customer-billing-details";
-import { linePriceId, planAndLocations } from "../domain/plan-lines";
+import { endsWithThePeriod, linePriceId, planAndLocations } from "../domain/plan-lines";
 import {
   saasContractConfirmationFromPaidInvoice,
   sendSaasContractConfirmationEmail,
@@ -1002,7 +1002,7 @@ async function processPaidInvoice(input: {
     const delta = event.created * 1000 - previous.createdAt.getTime();
     const canceledAt = typeof subscription.canceled_at === "number" ? subscription.canceled_at * 1000 : null;
     if (delta === 0 && (current.providerStatus !== providerStatus ||
-        current.cancelAtPeriodEnd !== (subscription.cancel_at_period_end === true) ||
+        current.cancelAtPeriodEnd !== endsWithThePeriod(subscription) ||
         (current.canceledAt?.getTime() ?? null) !== canceledAt)) {
       return { outcome: "quarantined", organizationId, quarantineReason: "ambiguous_event_order" };
     }
@@ -1021,7 +1021,7 @@ async function processPaidInvoice(input: {
     billingInterval,
     currentPeriodStartedAt: periodStartedAt,
     currentPeriodEndsAt: periodEndsAt,
-    cancelAtPeriodEnd: preserveStatus ? current!.cancelAtPeriodEnd : subscription.cancel_at_period_end === true,
+    cancelAtPeriodEnd: preserveStatus ? current!.cancelAtPeriodEnd : endsWithThePeriod(subscription),
     canceledAt:
       preserveStatus ? current!.canceledAt : typeof subscription.canceled_at === "number"
         ? new Date(subscription.canceled_at * 1000)
@@ -1206,7 +1206,7 @@ async function syncSubscriptionStatus(input: {
     if (delta < 0) return { outcome: "ignored", organizationId: locked.organizationId };
     const canceledAt = typeof subscription.canceled_at === "number" ? subscription.canceled_at * 1000 : null;
     if (delta === 0 && (locked.providerStatus !== providerStatus ||
-        locked.cancelAtPeriodEnd !== (subscription.cancel_at_period_end === true) ||
+        locked.cancelAtPeriodEnd !== endsWithThePeriod(subscription) ||
         (locked.canceledAt?.getTime() ?? null) !== canceledAt)) {
       return { outcome: "quarantined", organizationId: locked.organizationId, quarantineReason: "ambiguous_event_order" };
     }
@@ -1215,7 +1215,7 @@ async function syncSubscriptionStatus(input: {
     .update(organizationSaasSubscriptions)
     .set({
       providerStatus,
-      cancelAtPeriodEnd: subscription.cancel_at_period_end === true,
+      cancelAtPeriodEnd: endsWithThePeriod(subscription),
       canceledAt:
         typeof subscription.canceled_at === "number"
           ? new Date(subscription.canceled_at * 1000)
