@@ -805,6 +805,22 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
   where jsonb_typeof(element.value) = 'object'
 ), '[]'::jsonb)`;
 
+/** What whoever coaches a group answered about its season (group_seasons.answers): days, dates and exercises, and nobody's name. */
+export const GROUP_SEASON_ANSWER_FIELDS = [
+  "who", "from", "to", "main", "trials", "off", "days", "minutes", "girls", "youngest", "known", "wish", "out", "more", "since", "started",
+] as const;
+
+/** Only the classified fields, and of each holiday only its dates and its name. Any other key is dropped in SQL. */
+const GROUP_SEASON_ANSWERS_PROJECTION = `(
+  select coalesce(jsonb_object_agg(field.key, case when field.key = 'off' then coalesce((
+    select jsonb_agg(jsonb_build_object('from', item.value ->> 'from', 'to', item.value ->> 'to', 'name', item.value ->> 'name') order by item.ordinality)
+    from jsonb_array_elements(case when jsonb_typeof(field.value) = 'array' then field.value else '[]'::jsonb end) with ordinality as item(value, ordinality)
+    where jsonb_typeof(item.value) = 'object'
+  ), '[]'::jsonb) else field.value end), '{}'::jsonb)
+  from jsonb_each(case when jsonb_typeof("answers") = 'object' then "answers" else '{}'::jsonb end) as field(key, value)
+  where field.key in (${GROUP_SEASON_ANSWER_FIELDS.map((field) => `'${field}'`).join(", ")})
+)`;
+
 /**
  * Academy operating modules installed from reviewed candidates (activated in
  * production on 2026-11-12). Each module is absent or fully installed, never
@@ -823,7 +839,7 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -1019,6 +1035,18 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
         expectedColumns:
           "organization_id accepted_at accepted_by_member_id accepted_version suspended_at month uses cost_micros updated_at",
         orderBy: ["organization_id"],
+      }),
+    ],
+  },
+  {
+    // The season of each group (candidate 20261227160000, not applied): one row per group with what its coach answered.
+    module: "group_season",
+    tables: [
+      includedTable({
+        name: "group_seasons",
+        expectedColumns: "organization_id group_id answers rules revision updated_by_member_id created_at updated_at",
+        orderBy: ["group_id"],
+        projections: { answers: GROUP_SEASON_ANSWERS_PROJECTION },
       }),
     ],
   },

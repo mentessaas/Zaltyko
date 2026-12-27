@@ -8,6 +8,13 @@ source:
 
 # Decisiones
 
+## 2026-12-27 — La temporada se guarda como respuestas, no como calendario
+
+- Elvis vio la muestra de la temporada de un grupo y pidió llevarla a Zaltyko. Se construye apagada; la tabla y encenderla se piden aparte.
+- Se guardan las respuestas de la entrenadora y el año se vuelve a repartir cada vez. Una regla mejor llega a todos los grupos sin tocar la base de datos, y no hay un calendario viejo que corregir a mano.
+- Cambiada a mitad de curso, cuenta desde el lunes de esa semana con lo que ya les sale. Lo pasado no se reescribe.
+- Por grupo, no por gimnasta: no se guarda quién sabe hacer qué. Eso ya está en Niveles.
+
 ## 2026-12-26 — La clase la montan reglas con una biblioteca de ejercicios, no la IA
 
 - Elvis pidió que el ayudante prepare clases y «lo saque de ahí y no se invente nada», y aceptó las primeras 50 fichas como punto de partida («Se pueden mejorar pero avancemos con eso»).

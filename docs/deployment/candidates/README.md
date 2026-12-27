@@ -13,6 +13,27 @@ or policy changes. A new table that the browser must read needs its own `grant s
 and a policy that asks who the person is, not only of which club.
 `tests/close-data-api-pg.test.ts` checks it.
 
+## 2026-12-27 — The season of each group (not applied anywhere)
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261227160000_group_seasons_candidate.sql` | `39b4694e18b5f9c44a0b3b8a086876390598384c63d5eedf4d145d7433955115` | No aplicada en ningún entorno. Espera la autorización de Elvis |
+
+Adds one table, `zaltyko.group_seasons`: one row for each group that has a season, with what
+its coach answered (docs/producto/temporada-del-grupo.md): level, days, dates, holidays, how
+many gymnasts there are, the age of the youngest and which exercises come out to nearly all of
+them. No gymnast is named and the year itself is not kept, because it is made again from the
+answers. RLS is forced, with no policy and no grant for any client role. It goes with the group
+and with the academy, and it is in what a club takes with it. **Deploy the code first:** that
+return of data stops at a table it does not know.
+
+Runtime compatibility: without the table nothing is offered and saving answers 503.
+`tests/group-season-pg.test.ts` checks both states on a disposable database and removes the
+table afterwards.
+
+To undo it: turn `ZALTYKO_GROUP_SEASON_ENABLED` off first, because a running server remembers that the table is there. Then
+`drop table zaltyko.group_seasons;` (the seasons are lost; the plans of the classes stay).
+
 ## 2026-12-26 — Rhythmic elements in the library: 70 jumps, 36 balances and 33 rotations (staging only)
 
 | Candidata | SHA-256 | Estado |

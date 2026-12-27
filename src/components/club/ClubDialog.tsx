@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+
+// On the server there is nothing to open, and React complains of the other one.
+const useBrowserEffect = typeof document === "undefined" ? useEffect : useLayoutEffect;
 
 interface ClubDialogProps {
   open: boolean;
@@ -21,7 +24,8 @@ interface ClubDialogProps {
 export function ClubDialog({ open, onClose, keep = false, label, children, className }: ClubDialogProps) {
   const box = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
+  // Before the browser takes the dialog away: closed after that, it does not give the focus back.
+  useBrowserEffect(() => {
     const dialog = box.current;
     if (!dialog || !open) return;
     const page = document.documentElement;

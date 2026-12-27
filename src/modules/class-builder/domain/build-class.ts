@@ -202,6 +202,18 @@ export function buildClass(request: ClassRequest): ClassDraft {
   return { ...rest, later: [last, ...rest.later] };
 }
 
+/** The least that something else takes in a class: a piece of the routine, or an exercise that she puts herself. */
+export const OTHER_MINUTES = 10;
+
+/** The class, leaving room for `others` things that are not of the library, as long as its goals still fit well. */
+export function buildClassWith(request: ClassRequest, others: number): ClassDraft {
+  const whole = buildClass(request);
+  const need = others * OTHER_MINUTES;
+  if (whole.free >= need || request.minutes - need < CLASS_MINUTES.min) return whole;
+  const less = buildClass({ ...request, minutes: request.minutes - need });
+  return less.tight || less.later.length > whole.later.length ? whole : { ...less, free: less.free + need };
+}
+
 function assemble(request: ClassRequest, pressed: boolean): ClassDraft {
   const { level } = request;
   const minutes = whole(request.minutes, CLASS_MINUTES);

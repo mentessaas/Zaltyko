@@ -28,6 +28,7 @@ vi.mock("@/lib/auth/current-user", () => ({
 }));
 
 import { GET } from "@/app/api/v1/owner/data-export/route";
+import { firstAnswers } from "@/modules/group-season/domain/answers";
 
 const describeDisposablePg = describe.skipIf(
   process.env.ZALTYKO_PG_INTEGRATION !== "1"
@@ -803,6 +804,8 @@ const ACTIVATED_CANDIDATES = [
   "20261224130000_family_answers_candidate.sql",
   // The included assistant (not applied yet).
   "20261224160000_assistant_candidate.sql",
+  // The season of each group (not applied yet).
+  "20261227160000_group_seasons_candidate.sql",
   // Biblioteca de elementos (sin aplicar): exige niveles y guiones ya instalados
   // con su forma exacta; luego las notas de la academia.
   "20261119120000_element_library_candidate.sql",
@@ -1065,6 +1068,17 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
     values (${organizationId}::uuid, now(), ${memberId}::uuid, '2026-12-24:anthropic', 3, 9900)
   `);
   await db.execute(sql`
+    with academy_group as (
+      insert into zaltyko.groups (organization_id, location_id, name, status)
+      values (${organizationId}::uuid, ${locationId}::uuid, ${`${marker}_GROUP`}, 'active') returning id
+    )
+    insert into zaltyko.group_seasons (organization_id, group_id, answers, rules, updated_by_member_id)
+    select ${organizationId}::uuid, id, ${JSON.stringify({
+      ...firstAnswers({ today: "2026-12-27", country: "ES", days: [2, 4], minutes: 60, girls: 9, youngest: 7 }),
+      nota: `${marker}_UNCLASSIFIED_KEY`,
+    })}::jsonb, 1, ${memberId}::uuid from academy_group
+  `);
+  await db.execute(sql`
     insert into zaltyko.guardian_notification_preferences (organization_id, guardian_id, email_manual_notices)
     values (${organizationId}::uuid, ${guardianId}::uuid, false)
   `);
@@ -1106,7 +1120,7 @@ describeDisposablePg("academy export with the modules activated on 2026-11-12", 
       for (const table of [
         "academy_element_notes", "content_withdrawals", "content_notices", "catalog_elements", "catalog_element_editions",
         "athlete_level_passes", "athlete_skill_progress", "skill_elements", "skill_levels", "skill_templates",
-        "payment_reminders", "payment_reminder_settings", "assistant_settings",
+        "payment_reminders", "payment_reminder_settings", "assistant_settings", "group_seasons",
         "family_notice_athletes", "family_notice_questions", "family_notice_recipients", "family_notices", "guardian_notification_preferences", "guardian_access_invitations",
         "admission_requests", "admission_links",
         "session_plan_objectives", "session_plan_blocks", "session_plans", "class_plan_templates",

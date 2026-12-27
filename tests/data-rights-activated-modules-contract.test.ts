@@ -62,6 +62,7 @@ const CANDIDATES = {
   family_access: "docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql",
   family_answers: "docs/deployment/candidates/20261224130000_family_answers_candidate.sql",
   assistant: "docs/deployment/candidates/20261224160000_assistant_candidate.sql",
+  group_season: "docs/deployment/candidates/20261227160000_group_seasons_candidate.sql",
   element_library: "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
 } as const;
 /**
@@ -527,8 +528,8 @@ describe("inventario de derechos de datos frente al SQL", () => {
     // El enlace solo se añade si el bloque guardado lo trae.
     expect(projection).toContain("case when jsonb_typeof(element.value -> 'catalogElementId') in ('string', 'null')");
     expect(projection).toContain("else '{}'::jsonb end");
-    // Ninguna otra tabla proyecta columnas a mano.
-    expect(OPTIONAL_INCLUDED_EXPORT_TABLES.filter((table) => table.projections).map((table) => table.name)).toEqual(["class_plan_templates"]);
+    // Solo otra tabla proyecta columnas a mano: las respuestas de la temporada (tests/group-season-candidate.test.ts).
+    expect(OPTIONAL_INCLUDED_EXPORT_TABLES.filter((table) => table.projections).map((table) => table.name)).toEqual(["class_plan_templates", "group_seasons"]);
   });
 
   it("marca las tablas ci_* como catálogo interno sin datos de clientes", () => {
