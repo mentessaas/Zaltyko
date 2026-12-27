@@ -19,7 +19,7 @@ const look = resolveLeotards([{ id: "g" }]).get("g")!;
 const TODAY = "2027-01-20";
 const answers: SeasonAnswers = {
   who: "base3", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }, { from: "2027-03-22", to: "2027-03-29", name: "Semana Santa" }],
-  days: [1, 3, 5], minutes: 120, girls: 10, youngest: 9, known: [...USUAL_KNOWN.base3], wish: [], out: [], more: {}, since: null, started: [],
+  days: [1, 3, 5], minutes: 120, girls: 10, youngest: 9, known: [...USUAL_KNOWN.base3], wish: [], out: {}, more: {}, since: null, started: [],
 };
 const start = firstAnswers({ today: TODAY, country: "ES", days: [1, 3, 5], minutes: 120, girls: 10, youngest: 9 });
 const props = (change: Partial<GroupSeasonProps> = {}): GroupSeasonProps => ({
@@ -83,7 +83,7 @@ describe("the season of a group", () => {
     free(answer(5));
     await waitFor(() => expect(calls()).toHaveLength(2));
     expect(calls()[0]).toMatchObject({ url: "/api/v1/owner/groups/g/season", method: "PUT", body: { expectedRevision: 4, answers: { more: { "bar-rondada": 1 } } } });
-    expect(calls()[1]!.body).toMatchObject({ expectedRevision: 5, answers: { out: [], more: {} } });
+    expect(calls()[1]!.body).toMatchObject({ expectedRevision: 5, answers: { out: {}, more: {} } });
   });
 
   it("goes back to what is saved when it could not be kept, and says why", async () => {
@@ -113,7 +113,7 @@ describe("the season of a group", () => {
     fireEvent.click(form.getByRole("button", { name: "viernes" }));
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
-    expect(calls()[0]!.body.answers).toMatchObject({ days: [1, 3], since: "2027-01-18", out: [], more: {} });
+    expect(calls()[0]!.body.answers).toMatchObject({ days: [1, 3], since: "2027-01-18", out: {}, more: {} });
     expect(calls()[0]!.body.answers.known).toContain("bar-vertical");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("status").textContent).toBe("Temporada guardada.");

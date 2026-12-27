@@ -223,7 +223,7 @@ export function ClassBuilder({
                 <p className="text-lg font-semibold">Y además, de la temporada</p>
                 <ul className="mt-1 grid gap-1">
                   {season.extra.map(({ apparatus, content }) => (
-                    <li key={content}>
+                    <li key={`${apparatus} ${content}`}>
                       <b className="font-semibold">{apparatusWord(apparatus)}:</b> {content}
                     </li>
                   ))}

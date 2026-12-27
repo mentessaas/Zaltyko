@@ -11,20 +11,24 @@ import { buildSeason, LEVEL, mondayOf, plus, reached, type Season, type SeasonRe
  * gymnast in it: days, dates, how many they are, the age of the youngest and what comes out to nearly all of them.
  */
 export const SEASON_LEVELS = ["peques", "iniciacion", "base1", "base2", "base3"] as const satisfies readonly Who[];
-/** The rules that made the year. When they change, a season already going keeps the ones it began with. */
+/** The version of these answers. Raise it only if the old ones can no longer be read: that season is prepared again. */
 export const SEASON_RULES = 1;
-export const SEASON_DAYS_MOST = 400;
+/** From the first of May, a season goes until the summer of the year after. */
+export const SEASON_DAYS_MOST = 430;
 export const SEASON_OFF_MOST = 20;
 export const SEASON_WISH_MOST = 3;
 export const SEASON_AGES = { min: 3, max: 18 } as const;
 export const OFF_NAME_MOST = 40;
 
-const day = z.iso.date("Escribe la fecha entera.");
+/** A year with fewer or more than four digits stops the sums of days, and the season would never end. */
+const day = z.iso.date("Escribe la fecha entera.").refine((date) => date >= "2000" && date < "2100", "Revisa el año de las fechas.");
 const exercises = new Set(EXERCISES.map(({ id }) => id));
 const own = new Set(Object.values(NO_CARD).flatMap((all) => all.map(({ id }) => id)));
 /** A card that is no longer in the library is dropped, and does not close the season of the group. */
 const known = (ids: ReadonlySet<string>) =>
   z.array(z.string().max(40)).max(120).transform((all) => [...new Set(all)].filter((id) => ids.has(id)));
+const marks = <T extends z.ZodType>(value: T) =>
+  z.record(z.string().max(40), value).transform((all) => Object.fromEntries(Object.entries(all).filter(([id]) => exercises.has(id))) as Record<string, z.output<T>>);
 
 export const seasonAnswersSchema = z
   .object({
@@ -34,7 +38,7 @@ export const seasonAnswersSchema = z
     main: day.nullable(),
     trials: z.array(day).max(2),
     off: z
-      .array(z.object({ from: day, to: day, name: z.string().trim().min(1).max(OFF_NAME_MOST) }).strict())
+      .array(z.object({ from: day, to: day, name: z.string().trim().min(1, "Pon un nombre a los días sin clase.").max(OFF_NAME_MOST) }).strict())
       .max(SEASON_OFF_MOST, `Hasta ${SEASON_OFF_MOST} vacaciones o fiestas.`),
     days: z.array(z.number().int().min(1).max(7)).min(1, "Di qué días entrenan.").max(7),
     minutes: z.number().int().min(CLASS_MINUTES.min).max(CLASS_MINUTES.max),
@@ -42,10 +46,9 @@ export const seasonAnswersSchema = z
     youngest: z.number().int().min(SEASON_AGES.min).max(SEASON_AGES.max),
     known: known(exercises),
     wish: known(exercises).pipe(z.array(z.string()).max(SEASON_WISH_MOST, `Hasta ${SEASON_WISH_MOST} cosas.`)),
-    out: known(exercises),
-    more: z
-      .record(z.string().max(40), z.number().int().min(1).max(3))
-      .transform((all) => Object.fromEntries(Object.entries(all).filter(([id]) => exercises.has(id)))),
+    /** «Ya sale», and the day she said it. */
+    out: marks(day),
+    more: marks(z.number().int().min(1).max(3)),
     since: day.nullable(),
     started: known(own),
   })
@@ -53,7 +56,7 @@ export const seasonAnswersSchema = z
   .superRefine(({ from, to, main, trials, off, days }, context) => {
     const wrong = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
     if (to <= from) wrong("to", "La temporada tiene que acabar después de empezar.");
-    else if (to > plus(from, SEASON_DAYS_MOST)) wrong("to", "Una temporada dura un año como mucho.");
+    else if (to > plus(from, SEASON_DAYS_MOST)) wrong("to", "Son demasiados meses: una temporada es un curso.");
     if (main && (main < from || main > to)) wrong("main", "Ese día queda fuera de la temporada.");
     if (trials.some((trial) => trial < from || trial > to)) wrong("trials", "El ensayo queda fuera de la temporada.");
     if (off.some((one) => one.to < one.from)) wrong("off", "Unas vacaciones acaban antes de empezar.");
@@ -128,7 +131,7 @@ export function firstAnswers(input: {
     youngest: within(input.youngest ?? before?.youngest ?? 7, SEASON_AGES),
     known: last?.known ?? [...USUAL_KNOWN.iniciacion],
     wish: [],
-    out: [],
+    out: {},
     more: {},
     since: null,
     started: [],
@@ -152,12 +155,12 @@ export function answersFrom(form: SeasonAnswers, today: string): SeasonAnswers {
   const wish = form.who === "iniciacion" ? form.wish.filter(suits) : [];
   const going = mondayOf(today) > mondayOf(form.from) && today <= form.to;
   const base = { ...form, wish, main: form.who === "peques" ? null : form.main, trials: form.who.startsWith("base") ? form.trials : [] };
-  if (!going) return { ...base, since: null, out: [], more: {}, started: [] };
+  if (!going) return { ...base, since: null, out: {}, more: {}, started: [] };
   const own = new Set((NO_CARD[form.who] ?? []).map(({ id }) => id));
   return {
     ...base,
     since: mondayOf(today),
-    out: [],
+    out: {},
     more: Object.fromEntries(Object.entries(form.more).filter(([id]) => !form.known.includes(id) && suits(id))),
     started: form.started.filter((id) => own.has(id)),
   };

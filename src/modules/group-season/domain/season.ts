@@ -32,8 +32,8 @@ export interface SeasonRequest {
   known: readonly string[];
   /** What she would like to come out this season, when nobody asks for anything. */
   wish: readonly string[];
-  /** Marked by the coach on the way. */
-  out: readonly string[];
+  /** «Ya sale», and the day she said it: it changes what comes after, and never the weeks behind. */
+  out: Readonly<Record<string, string>>;
   /** «Todavía no»: one more block with it, each time. */
   more: Readonly<Record<string, number>>;
   /**
@@ -278,7 +278,12 @@ export function buildSeason(request: SeasonRequest): Season {
     done.add(id);
     if (!learntIn.has(id)) learntIn.set(id, n);
   };
-  const marked = withSteps(request.out);
+  const marked = new Map<string, string>();
+  for (const [id, date] of Object.entries(request.out)) {
+    for (const one of withSteps([id])) if (!marked.has(one) || date < marked.get(one)!) marked.set(one, date);
+  }
+  /** She had already said by the end of that week that it comes out. */
+  const isMarked = (id: string, n: number) => marked.has(id) && marked.get(id)! <= weeks[n]!.sunday;
   const left = new Map<string, number>();
   const need = (id: string) => Math.max(1, units(id) + (request.more[id] ?? 0));
   /** Week in which each thing was last done, as a goal, as the step before one or inside the routine. */
@@ -448,7 +453,7 @@ export function buildSeason(request: SeasonRequest): Season {
         familyAt.set(card(id).way, block.n);
         // Seen once or never does not count as worked on.
         const rest = (left.get(id) ?? need(id)) - (seen.get(id)! < 2 ? 0 : 1);
-        if (rest <= 0 || marked.has(id)) {
+        if (rest <= 0 || isMarked(id, piece.at(-1)!)) {
           left.delete(id);
           learnt(id, piece.at(-1)!);
         } else left.set(id, rest);
@@ -652,7 +657,7 @@ export function buildSeason(request: SeasonRequest): Season {
       const seen = routine(of, missing);
       for (const id of missing) {
         const rest = (left.get(id) ?? need(id)) - Math.floor((seen.get(id) ?? 0) / LEAST_TIMES);
-        if (rest <= 0 || marked.has(id)) {
+        if (rest <= 0 || isMarked(id, of.at(-1)!)) {
           left.delete(id);
           learnt(id, of.at(-1)!);
         } else left.set(id, rest);
@@ -770,7 +775,7 @@ export function classOf(request: SeasonRequest, goals: readonly string[], load: 
 export function reached(request: SeasonRequest, season: Season, day: string): { known: string[]; started: string[] } {
   const now = season.weeks.findIndex(({ sunday }) => sunday >= day);
   const before = (when: number) => now < 0 || when < now;
-  const known = withSteps([...request.known, ...request.out, ...[...season.learntIn].filter(([, n]) => before(n)).map(([id]) => id)]);
+  const known = withSteps([...request.known, ...Object.keys(request.out), ...[...season.learntIn].filter(([, n]) => before(n)).map(([id]) => id)]);
   return {
     known: EXERCISES.map(({ id }) => id).filter((id) => known.has(id)),
     started: [...new Set([...request.started, ...[...season.startedIn].filter(([, n]) => before(n)).map(([id]) => id)])],

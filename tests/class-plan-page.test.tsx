@@ -98,7 +98,7 @@ describe("the page of the plan of a class", () => {
     vi.stubEnv("ZALTYKO_CLASS_BUILDER_ENABLED", "true");
     const answers = {
       who: "base3", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [], days: [1, 3, 5], minutes: 60, girls: 10, youngest: 9,
-      known: [...USUAL_KNOWN.base3], wish: [], out: [], more: {}, since: null, started: [],
+      known: [...USUAL_KNOWN.base3], wish: [], out: {}, more: {}, since: null, started: [],
     };
     mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers });
     const { builder, season } = await open();

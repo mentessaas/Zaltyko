@@ -40,7 +40,7 @@ const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/can
 
 const answers: SeasonAnswers = {
   who: "base1", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }],
-  days: [2, 4], minutes: 90, girls: 9, youngest: 8, known: ["rod-adelante", "stl-carrera"], wish: [], out: [], more: { "rod-atras": 1 }, since: null, started: ["lanzar"],
+  days: [2, 4], minutes: 90, girls: 9, youngest: 8, known: ["rod-adelante", "stl-carrera"], wish: [], out: {}, more: { "rod-atras": 1 }, since: null, started: ["lanzar"],
 };
 
 describe.skipIf(!disposablePgEnabled)("the season of a group on disposable PostgreSQL", () => {
@@ -114,22 +114,23 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
   });
 
   it("is written by the direction and by the coaches of the site, and reads back the same", async () => {
-    expect(await save(coach)).toEqual({ revision: 1, replayed: false });
+    const { revision, replayed } = await save(coach);
+    expect(replayed).toBe(false);
     // The answer was lost and she sends it again.
-    expect(await save(coach)).toEqual({ revision: 1, replayed: true });
-    expect((await open(academy.owner)).saved).toEqual({ answers, revision: 1 });
-    expect(await save(academy.owner, { expectedRevision: 1, answers: { ...answers, days: [1, 2, 4] } })).toEqual({ revision: 2, replayed: false });
+    expect(await save(coach)).toEqual({ revision, replayed: true });
+    expect((await open(academy.owner)).saved).toEqual({ answers, revision });
+    expect(await save(academy.owner, { expectedRevision: revision, answers: { ...answers, days: [1, 2, 4] } })).toEqual({ revision: revision + 1, replayed: false });
     const audit = await db.execute(sql`select action, after from zaltyko.audit_log where organization_id = ${academy.organizationId}::uuid and target_type = 'group_season' order by created_at`);
     expect(audit.rows.map(({ action }) => action)).toEqual(["group_season.created", "group_season.updated"]);
     expect(JSON.stringify(audit.rows)).not.toContain("rod-adelante");
   });
 
   it("does not cover what somebody else changed", async () => {
-    await save(coach);
-    await save(academy.owner, { expectedRevision: 1, answers: { ...answers, minutes: 120 } });
-    await expect(save(coach, { expectedRevision: 1, answers: { ...answers, minutes: 60 } })).rejects.toMatchObject({ code: "VERSION_CONFLICT", status: 409 });
+    const { revision } = await save(coach);
+    await save(academy.owner, { expectedRevision: revision, answers: { ...answers, minutes: 120 } });
+    await expect(save(coach, { expectedRevision: revision, answers: { ...answers, minutes: 60 } })).rejects.toMatchObject({ code: "VERSION_CONFLICT", status: 409 });
     await expect(save(coach, { answers: { ...answers, minutes: 60 } })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect((await open(coach)).saved).toMatchObject({ revision: 2, answers: { minutes: 120 } });
+    expect((await open(coach)).saved).toMatchObject({ revision: revision + 1, answers: { minutes: 120 } });
   });
 
   it("does not exist for another site, another club or a group that is over", async () => {
@@ -155,22 +156,26 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
   });
 
   it("is prepared again when what is stored is no longer understood", async () => {
-    await save(coach);
+    const { revision } = await save(coach);
     await db.execute(sql`update zaltyko.group_seasons set answers = '{"who":"otro"}'::jsonb`);
-    expect((await open(coach)).saved).toEqual({ answers: null, revision: 1 });
-    expect(await save(coach, { expectedRevision: 1 })).toEqual({ revision: 2, replayed: false });
+    expect((await open(coach)).saved).toEqual({ answers: null, revision });
+    expect(await save(coach, { expectedRevision: revision })).toEqual({ revision: revision + 1, replayed: false });
     await db.execute(sql`update zaltyko.group_seasons set rules = 2`);
     expect((await open(coach)).saved!.answers).toBeNull();
   });
 
-  it("is removed by who sees the last version, and once", async () => {
+  it("is removed by who sees the last version, and an old page does not write over the next one", async () => {
     await save(coach);
     const remove = (expectedRevision: number) => removeGroupSeason({ actor: coach, groupId: group, command: { ...at(), expectedRevision } });
-    await expect(remove(3)).rejects.toMatchObject({ status: 409 });
-    await remove(1);
-    await remove(1);
+    // It was made a while ago, and a page is still open with it.
+    const { rows: [old] } = await db.execute<{ revision: number }>(sql`update zaltyko.group_seasons set revision = revision - 10 returning revision`);
+    await expect(remove(old!.revision + 1)).rejects.toMatchObject({ status: 409 });
+    await remove(old!.revision);
+    await remove(old!.revision);
     expect(await rows()).toBe(0);
-    expect(await save(coach)).toEqual({ revision: 1, replayed: false });
+    expect(await save(academy.owner, { answers: { ...answers, minutes: 60 } })).toMatchObject({ replayed: false });
+    await expect(save(coach, { expectedRevision: old!.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await open(coach)).saved).toMatchObject({ answers: { minutes: 60 } });
   });
 
   it("is nobody else's: no client reads it, and it goes with its group", async () => {
@@ -194,7 +199,7 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     await save(coach);
     await db.execute(sql`update zaltyko.group_seasons set answers = answers || '{"nota":"sin clasificar"}'::jsonb`);
     const { body } = await exportCanonicalAcademyData({ userId: academy.owner.userId, organizationId: academy.organizationId });
-    expect(JSON.parse(body).data.group_seasons).toEqual([expect.objectContaining({ group_id: group, revision: 1, answers })]);
+    expect(JSON.parse(body).data.group_seasons).toEqual([expect.objectContaining({ group_id: group, revision: expect.any(Number), answers })]);
     expect(body).not.toContain("sin clasificar");
     expect(validateCanonicalAcademyArchive({ body, organizationId: academy.organizationId })).toMatchObject({ valid: true });
   });

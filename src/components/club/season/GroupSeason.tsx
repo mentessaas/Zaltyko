@@ -116,10 +116,13 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
 
   const mark = (id: string, kind: "out" | "more") => {
     if (!answers || !season) return;
-    const was = kind === "out" ? answers.out.includes(id) : Boolean(answers.more[id]);
-    const more = Object.fromEntries(Object.entries(answers.more).filter(([one]) => one !== id));
-    const out = answers.out.filter((one) => one !== id);
-    const next = { ...answers, out: !was && kind === "out" ? [...out, id] : out, more: !was && kind === "more" ? { ...more, [id]: 1 } : more };
+    const was = kind === "out" ? id in answers.out : Boolean(answers.more[id]);
+    const without = <T,>(marks: Record<string, T>) => Object.fromEntries(Object.entries(marks).filter(([one]) => one !== id));
+    const next = {
+      ...answers,
+      out: { ...without(answers.out), ...(!was && kind === "out" ? { [id]: today } : {}) },
+      more: { ...without(answers.more), ...(!was && kind === "more" ? { [id]: 1 } : {}) },
+    };
     const before = new Set(season.later.map((one) => one.id));
     const lost = buildSeason(next).later.filter((one) => !before.has(one.id)).map((one) => lower(nameOf(one.id)));
     const pressed = `${id} ${kind}`;

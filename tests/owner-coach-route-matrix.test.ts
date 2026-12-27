@@ -894,6 +894,8 @@ describe("inventario de /api/v1", () => {
       "src/app/owner/attendance/page.tsx",
       // El plan de una clase; lo que se escribe pasa por session-plan-http.ts.
       "src/app/owner/attendance/plan/page.tsx",
+      // La temporada de un grupo de su sede, con el mismo acceso que el plan de sus clases.
+      "src/app/owner/attendance/temporada/page.tsx",
       // Rediseño: la lista nueva, con los mismos límites que sus lecturas. El
       // formulario anterior de esa página sigue pidiendo la de gestión
       // (tests/club-gymnasts-page.test.tsx).

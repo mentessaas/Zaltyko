@@ -17,7 +17,7 @@ export function SeasonAsked({ request, season }: { request: SeasonRequest; seaso
   const notes = seasonNotes(request, season);
   const wanted = need ?? request.wish;
   if (!wanted.length && !notes.length) return null;
-  const known = withSteps([...request.known, ...request.out]);
+  const known = withSteps([...request.known, ...Object.keys(request.out)]);
   const late = new Set(season.later.map(({ id }) => id));
   const started = new Set(request.started);
   const state = (id: string) => (late.has(id) ? "no llega" : known.has(id) ? "ya sale" : (monthsOf(season, id) ?? "ya sale"));
@@ -92,7 +92,8 @@ export function SeasonBlocks({
     const again = block.goals.filter(({ kind }) => kind === "repaso").map(({ id }) => lower(nameOf(id)));
     const day = block.stage === "competir";
     const head = HEAD[block.stage] ?? (day ? (competes(request.who) ? "La competición" : "La clase abierta") : null);
-    const marks = onMark && (block.stage === "aprender" || block.stage === "seguir" || block.stage === "partes");
+    // What is behind is not dealt again: there, nothing to mark.
+    const marks = onMark && block.to >= today && (block.stage === "aprender" || block.stage === "seguir" || block.stage === "partes");
     return (
       <li
         key={block.n}
@@ -117,7 +118,7 @@ export function SeasonBlocks({
                 </p>
                 {marks ? (
                   <div role="group" aria-label={nameOf(id)} className="col-start-2 flex flex-wrap gap-1.5">
-                    {([["out", "Ya sale", request.out.includes(id)], ["more", "Todavía no", Boolean(request.more[id])]] as const).map(([mark, text, on]) => (
+                    {([["out", "Ya sale", id in request.out], ["more", "Todavía no", Boolean(request.more[id])]] as const).map(([mark, text, on]) => (
                       <button
                         key={mark}
                         type="button"

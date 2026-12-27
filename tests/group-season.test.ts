@@ -15,7 +15,7 @@ const OFF = [
 const BASE3 = ["stl-pino-caer", "stl-batida", "stl-carrera", "par-vuelos", "par-subida", "par-impulso", "par-escuadra", "bar-salto", "bar-passe", "bar-paseos", "bar-medio-giro", "rue-antesalto", "rue-lateral", "rod-atras", "pin-voltereta"];
 const base: SeasonAnswers = {
   who: "base3", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: ["2027-04-24"], off: OFF, days: [1, 3, 5], minutes: 120, girls: 10, youngest: 9,
-  known: BASE3, wish: [], out: [], more: {}, since: null, started: [],
+  known: BASE3, wish: [], out: {}, more: {}, since: null, started: [],
 };
 const beginners: SeasonAnswers = {
   ...base, who: "iniciacion", to: "2027-06-18", main: "2027-06-17", trials: [], days: [2, 4], minutes: 60, girls: 12, youngest: 7,
@@ -222,7 +222,7 @@ describe("what she marks changes the year", () => {
     const last = (season: typeof before) => season.blocks.filter(({ goals }) => goals.some(({ id, kind }) => id === "rue-rondada" && kind !== "repaso")).at(-1)!.n;
     expect(last(later)).toBeGreaterThan(last(before));
     expect(later.later.map(({ id }) => id)).toContain("bar-rondada");
-    const sooner = buildSeason({ ...base, out: ["rue-rondada"] });
+    const sooner = buildSeason({ ...base, out: { "rue-rondada": "2026-09-14" } });
     expect(last(sooner)).toBeLessThan(last(before));
   });
 
@@ -232,12 +232,34 @@ describe("what she marks changes the year", () => {
     const block = before.blocks.find(({ goals }) => goals.some(({ id, kind }) => id === "bar-rondada" && kind === "nuevo"))!.n;
     expect(after.blocks.slice(0, block)).toEqual(before.blocks.slice(0, block));
   });
+
+  it("whatever she taps today, the weeks behind stay as they were", { timeout: 30_000 }, () => {
+    const three: SeasonAnswers = { ...base, who: "base1", minutes: 90, known: [...USUAL_KNOWN.base1], trials: [] };
+    let taps = 0;
+    for (const answers of [three, beginners]) {
+      for (const today of ["2026-11-18", "2027-01-19", "2027-03-10"]) {
+        const before = buildSeason(answers);
+        const behind = (season: typeof before) => JSON.stringify(season.weeks.filter(({ sunday }) => sunday < today).map(({ load, classes }) => ({ load, classes })));
+        const here = before.blocks.find(({ to, goals }) => to >= today && goals.some(({ kind }) => kind !== "repaso"))!;
+        for (const { id } of here.goals.filter(({ kind }) => kind !== "repaso")) {
+          for (const mark of [{ out: { [id]: today } }, { more: { [id]: 1 } }]) {
+            taps += 1;
+            const after = buildSeason({ ...answers, ...mark });
+            expect(behind(after), `${id} on ${today}`).toBe(behind(before));
+            // The button that she pressed is still there, to take it back.
+            expect(after.blocks[here.n]!.goals.some((one) => one.id === id && one.kind !== "repaso"), `${id} on ${today}`).toBe(true);
+          }
+        }
+      }
+    }
+    expect(taps).toBeGreaterThan(10);
+  });
 });
 
 describe("the answers", () => {
   it("are read back as they were saved, and drop a card that is no longer in the library", () => {
     expect(readAnswers(JSON.parse(JSON.stringify(base)))).toEqual(base);
-    expect(readAnswers({ ...base, known: ["rod-atras", "retirado", "rod-atras"], out: ["retirado"], more: { retirado: 1 }, started: ["paloma", "otra"] })).toMatchObject({ known: ["rod-atras"], out: [], more: {}, started: ["paloma"] });
+    expect(readAnswers({ ...base, known: ["rod-atras", "retirado", "rod-atras"], out: { retirado: "2026-10-01" }, more: { retirado: 1 }, started: ["paloma", "otra"] })).toMatchObject({ known: ["rod-atras"], out: {}, more: {}, started: ["paloma"] });
     expect(readAnswers({ ...base, name: "Ana" })).toBeNull();
     expect(readAnswers(null)).toBeNull();
   });
@@ -246,6 +268,9 @@ describe("the answers", () => {
     ["to", { to: "2026-09-14" }], ["to", { to: "2028-01-01" }], ["main", { main: "2027-07-01" }], ["trials", { trials: ["2026-01-01"] }],
     ["off", { off: [{ from: "2027-01-02", to: "2027-01-01", name: "x" }] }], ["days", { days: [] }], ["days", { days: [1, 1] }], ["minutes", { minutes: 10 }],
     ["girls", { girls: 0 }], ["wish", { wish: ["rod-atras", "bar-salto", "pin-pared", "rue-lateral"] }], ["from", { from: "2026-02-30" }],
+    // Without four digits the days stop adding up: the year would never end, and the server with it.
+    ["from", { from: "0000-01-01", to: "0000-06-01", main: null, trials: [] }], ["to", { from: "9998-11-26", to: "9999-12-31", main: null, trials: [] }],
+    ["off", { off: [{ from: "0002-01-02", to: "2027-01-01", name: "x" }] }], ["out", { out: { "rod-atras": "0000-01-01" } }], ["since", { since: "0000-01-01" }],
   ])("refuse a wrong %s", (path, change) => {
     const read = seasonAnswersSchema.safeParse({ ...base, ...change });
     expect(read.success).toBe(false);
@@ -263,6 +288,10 @@ describe("the answers", () => {
     expect(first).toMatchObject({ from: "2026-12-27", to: "2027-06-25", days: [2, 4], minutes: 90, girls: 24, youngest: 3, main: null });
     expect(seasonAnswersSchema.safeParse(first).success).toBe(true);
     expect(firstAnswers({ today: "2027-05-03", country: null, days: [], minutes: null, girls: 0, youngest: null }).to).toBe("2028-06-25");
+    // Any day of the year, what the form opens with can be saved.
+    for (let date = "2027-01-01"; date <= "2027-12-31"; date = plus(date, 3)) {
+      expect(seasonAnswersSchema.safeParse(firstAnswers({ today: date, country: "ES", days: [2], minutes: 60, girls: 9, youngest: 8 })).success, date).toBe(true);
+    }
   });
 
   it("the next season starts where the last one ended", () => {
@@ -278,7 +307,7 @@ describe("the answers", () => {
     expect(form.known).not.toContain("bar-rondada");
     expect(form.started).toEqual(expect.arrayContaining(["paloma", "puente", "rol", "arco"]));
     const saved = answersFrom({ ...form, days: [1, 3] }, today);
-    expect(saved).toMatchObject({ since: "2027-01-18", out: [], days: [1, 3] });
+    expect(saved).toMatchObject({ since: "2027-01-18", out: {}, days: [1, 3] });
     const season = buildSeason(saved);
     expect(season.weeks.filter(({ over }) => over).every(({ sunday, block, classes }) => sunday < "2027-01-18" && block === null && classes.every(({ goals }) => !goals.length))).toBe(true);
     // The stages do not move: it is not September again.
@@ -290,8 +319,8 @@ describe("the answers", () => {
   });
 
   it("a season that has not begun is saved as it is written", () => {
-    const saved = answersFrom({ ...base, from: "2027-01-11", out: ["rod-atras"], more: { "rod-atras": 1 } }, "2026-12-27");
-    expect(saved).toMatchObject({ since: null, out: [], more: {}, started: [] });
+    const saved = answersFrom({ ...base, from: "2027-01-11", out: { "rod-atras": "2027-01-12" }, more: { "rod-atras": 1 } }, "2026-12-27");
+    expect(saved).toMatchObject({ since: null, out: {}, more: {}, started: [] });
     expect(answersToday(base, "2026-09-16")).toBe(base);
   });
 

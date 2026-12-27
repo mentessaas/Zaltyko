@@ -197,10 +197,11 @@ export async function saveGroupSeason({ actor, groupId, command }: Actor & { com
     const stored = answersOf(row);
     // The same answers sent again after losing the first response.
     const same = stored !== null && JSON.stringify(sorted(stored)) === JSON.stringify(sorted(answers));
-    if (row && same && row.revision === (expectedRevision ?? 0) + 1) return { revision: row.revision, replayed: true };
+    if (row && same && (expectedRevision === null || row.revision === expectedRevision + 1)) return { revision: row.revision, replayed: true };
     if ((row?.revision ?? null) !== expectedRevision) throw stale();
     await assertOrganizationOperationalWritable(tx, organizationId);
-    const revision = (row?.revision ?? 0) + 1;
+    // A new one starts at the minute it is made: a page left open with the one that was removed can never overwrite it.
+    const revision = row ? row.revision + 1 : Math.floor(Date.now() / 60_000);
     await tx.execute(sql`
       insert into zaltyko.group_seasons (organization_id, group_id, answers, rules, revision, updated_by_member_id)
       values (${organizationId}::uuid, ${groupId}::uuid, ${JSON.stringify(answers)}::jsonb, ${SEASON_RULES}, ${revision}, ${member.id}::uuid)
@@ -246,7 +247,7 @@ const audit = (
     action: input.action,
     targetType: "group_season",
     targetId: input.groupId,
-    // A season can be removed and prepared again: its revisions repeat, and this does not.
+    // A season can be removed and prepared again in the same minute: its revisions repeat, and this does not.
     idempotencyKey: `group-season:${input.groupId}:${randomUUID()}`,
     after: { revision: input.revision, ...(input.who ? { level: input.who } : {}) },
   });

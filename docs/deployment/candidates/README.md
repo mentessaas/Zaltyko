@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261227160000_group_seasons_candidate.sql` | `85c9ca7489f19f7b53c938bf181daf650d3fc745614a3e2a4720e0cb00460c01` | No aplicada en ningún entorno. Espera la autorización de Elvis |
+| `20261227160000_group_seasons_candidate.sql` | `39b4694e18b5f9c44a0b3b8a086876390598384c63d5eedf4d145d7433955115` | No aplicada en ningún entorno. Espera la autorización de Elvis |
 
 Adds one table, `zaltyko.group_seasons`: one row for each group that has a season, with what
 its coach answered (docs/producto/temporada-del-grupo.md): level, days, dates, holidays, how
@@ -18,7 +18,8 @@ Runtime compatibility: without the table nothing is offered and saving answers 5
 `tests/group-season-pg.test.ts` checks both states on a disposable database and removes the
 table afterwards.
 
-To undo it: `drop table zaltyko.group_seasons;` (the seasons are lost; the plans of the classes stay).
+To undo it: turn `ZALTYKO_GROUP_SEASON_ENABLED` off first, because a running server remembers that the table is there. Then
+`drop table zaltyko.group_seasons;` (the seasons are lost; the plans of the classes stay).
 
 ## 2026-12-26 — Rhythmic elements in the library: 70 jumps, 36 balances and 33 rotations (staging only)
 

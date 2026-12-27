@@ -29,7 +29,7 @@ create table zaltyko.group_seasons (
   group_id uuid not null,
   -- What she answered. Its shape is checked by the app when it is written and when it is read.
   answers jsonb not null check (jsonb_typeof(answers) = 'object' and octet_length(answers::text) <= 16000),
-  -- The rules that made the year: a season already going keeps the ones it began with.
+  -- The version of those answers: with one the app no longer reads, the season is prepared again.
   rules smallint not null check (rules > 0),
   revision integer not null default 1 check (revision > 0),
   updated_by_member_id uuid not null,

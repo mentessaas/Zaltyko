@@ -27,11 +27,11 @@ candidate is **not applied** in any environment. Without any of the four nothing
 ## What is stored
 
 Only her answers (`seasonAnswersSchema`), in `zaltyko.group_seasons`: one row for each group, with a revision. The year is made
-again from them every time it is opened, so a better rule reaches every group without a migration. `rules` says with which version
-they were written. No gymnast is in it: how many they are and the age of the youngest, never who.
+again from them every time it is opened, so a better rule reaches every group without a migration. `rules` is the version of the
+answers, not of the rules: raise it only if the old ones can no longer be read. No gymnast is in it: how many they are and the age of the youngest, never who.
 
 Changed once the year is going, it starts from the Monday of that week (`since`) with what they had learnt until then: the past is
-not dealt again.
+not dealt again. «Ya sale» keeps the day it was said, for the same reason, and what is behind has nothing to mark.
 
 - Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.
