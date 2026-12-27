@@ -15,14 +15,6 @@ source:
 - **Los importes son de la dirección:** la coordinación apunta a clases eligiendo la tarifa por su nombre, y ni su resumen ni las respuestas al apuntar llevan importes.
 - Las direcciones del panel antiguo contestan 410 desde la PR 525, y también las de la analítica avanzada, que no tiene pantallas.
 
-## 2026-12-27 — Dependencias al día y acciones de GitHub fijadas
-
-- **Web:** `pnpm audit` no encuentra nada. Vite 6.4.6 y, con `overrides`, `hono`, `@hono/node-server`, `basic-ftp`, `glob`, `minimatch`, `parse5`, `postcss-selector-parser`, `semver`, `terser` y `ws`.
-- **App móvil:** Vite 8.3.7, `cross-spawn`, `minimatch`, `node-forge`, `semver`, `terser` y `ws`, en sus dos ficheros de bloqueo. Quedan los avisos de `react-native-svg` (`css-select` 5) y uno del revisor de código.
-- Las acciones de GitHub van fijadas a un commit, con su versión al lado; `tests/ci-actions-pinned.test.ts` lo vigila y Dependabot las sigue subiendo.
-- Análisis de código (CodeQL) en `main` y una vez por semana. Lo que encuentre solo se ve en la pestaña de seguridad.
-- Retirado el proyector de Vite 6.4.3 a 6.4.5 (tres scripts, tres pruebas y su trabajo manual): ya cumplió y ataba la versión.
-
 ## 2026-12-27 — La temporada de un grupo (apagada)
 
 - Página nueva, «La temporada» de cada grupo de artística femenina, desde Club y desde el plan de una clase. Dice quiénes son, qué días entrenan y qué fechas tienen, y sale el año semana a semana: aprender, unir, ejercicio entero y competir, con sus semanas suaves y sus vacaciones.
@@ -33,6 +25,14 @@ source:
 - Se guardan solo sus respuestas, una fila por grupo y sin ninguna gimnasta. Entra en la exportación y en el borrado del club.
 - Las ventanas del panel devuelven el foco al botón que las abrió: en las que se quitaban de golpe se perdía.
 - Interruptor `ZALTYKO_GROUP_SEASON_ENABLED`, apagado en todos los entornos. La candidata `20261227160000_group_seasons_candidate.sql` **no está aplicada en ninguno**. `docs/producto/temporada-del-grupo.md`.
+
+## 2026-12-27 — Dependencias al día y acciones de GitHub fijadas
+
+- **Web:** `pnpm audit` no encuentra nada. Vite 6.4.6 y, con `overrides`, `hono`, `@hono/node-server`, `basic-ftp`, `glob`, `minimatch`, `parse5`, `postcss-selector-parser`, `semver`, `terser` y `ws`.
+- **App móvil:** Vite 8.3.7, `cross-spawn`, `minimatch`, `node-forge`, `semver`, `terser` y `ws`, en sus dos ficheros de bloqueo. Quedan los avisos de `react-native-svg` (`css-select` 5) y uno del revisor de código.
+- Las acciones de GitHub van fijadas a un commit, con su versión al lado; `tests/ci-actions-pinned.test.ts` lo vigila y Dependabot las sigue subiendo.
+- Análisis de código (CodeQL) en `main` y una vez por semana. Lo que encuentre solo se ve en la pestaña de seguridad.
+- Retirado el proyector de Vite 6.4.3 a 6.4.5 (tres scripts, tres pruebas y su trabajo manual): ya cumplió y ataba la versión.
 
 ## 2026-12-26 — «Prepárame la clase» (apagado)
 
