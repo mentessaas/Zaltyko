@@ -17,7 +17,14 @@ describe("decodificación de consultas de inscripción", () => {
     expect(enrollmentCandidates(payload)).toBeNull();
   });
   it("conserva importe y moneda recibidos sin recalcularlos", () => {
-    expect(enrollmentPricePlans(plans([plan]), scope)).toEqual([plan]);
+    const { amountCents, currency, ...named } = plan;
+    expect(enrollmentPricePlans(plans([plan]), scope)).toEqual([{ ...named, price: { amountCents, currency } }]);
+  });
+  it("takes a tariff with no amount, for whoever does not see money, and never half of one", () => {
+    const { amountCents, currency, ...named } = plan;
+    expect(enrollmentPricePlans(plans([named]), scope)).toEqual([{ ...named, price: null }]);
+    expect(enrollmentPricePlans(plans([{ ...named, amountCents }]), scope)).toBeNull();
+    expect(enrollmentPricePlans(plans([{ ...named, currency }]), scope)).toBeNull();
   });
   it.each([{ organizationId: "other", locationId: scope.locationId }, { organizationId: scope.organizationId, locationId: "other" }])("rechaza tarifas de otro alcance: %j", other => {
     expect(enrollmentPricePlans(plans([plan]), other)).toBeNull();
