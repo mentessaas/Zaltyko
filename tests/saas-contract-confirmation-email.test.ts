@@ -102,7 +102,7 @@ describe("contenido del correo de confirmación de la contratación", () => {
   it("explica cómo cancelar desde el panel y que la factura llega aparte por FacturaDirecta", () => {
     const { text, html } = build();
     const panel = `https://staging.zaltyko.test/owner/subscription?organizationId=${organizationId}`;
-    expect(text).toContain("cancelar cuando quieras en el panel desde el panel");
+    expect(text).toContain("cancelar cuando quieras en el panel, en «Plan y facturación»");
     expect(text).toContain("el plan sigue activo hasta el final del periodo pagado");
     expect(text).toContain(panel);
     expect(html).toContain(`href="${panel}"`);
