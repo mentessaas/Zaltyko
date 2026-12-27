@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-26 — «Prepárame la clase» (apagado)
+
+- En el plan de una clase, y en los planes propios de la entrenadora, un botón nuevo: dice quiénes son y qué quiere que salga, y la clase aparece entera con calentamiento, pasos previos, turnos con ella, lo que hacen los demás mientras, fuerza y vuelta a la calma. Después la cambia como cualquier plan.
+- **Sin IA, sin SQL y sin gasto:** la montan reglas a partir de 50 fichas de ejercicios de artística femenina, cada una con su manual y su página. No puede poner un ejercicio que no tenga ficha.
+- Lo que necesita manos, colgarse, ponerse boca abajo (en los dos primeros niveles) o volar se hace siempre con ella. Nadie pasa del calentamiento al objetivo sin un paso previo.
+- «Cómo se hace» en cada parte de un plan que nombre un ejercicio de la biblioteca, lo haya escrito quien lo haya escrito.
+- Si no cabe todo bien, el último objetivo se queda para otro día, y lo dice. Con más de 12 peques pide otra persona en la sala.
+- Cuántas veces se hace cada ejercicio lo propone Zaltyko, porque los manuales casi nunca lo dicen; la pantalla lo dice. Ninguna entrenadora ha revisado aún las fichas.
+- Interruptor `ZALTYKO_CLASS_BUILDER_ENABLED`, apagado en todos los entornos. `docs/producto/preparar-la-clase.md`.
+
 ## 2026-12-26 — Una sola marca, y un control que la vigila
 
 Elvis avisó de que varias sesiones hacían pantallas sin seguir la marca elegida. La causa: `DESIGN.md` y `PRODUCT.md` decían que «Magnesio sobre tapiz» seguía mandando, y `.impeccable/design.json` lo daba como diseño a cada sesión.

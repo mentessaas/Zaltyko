@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
@@ -28,6 +29,11 @@ import { Cloth, groupVars } from "../Leotard";
 import { CoachLibrary, type LibraryClub } from "../coach/CoachLibrary";
 import { apparatusWord, disciplineWords, kindWord, planLook, planSize } from "../coach/words";
 import { ElementSymbol } from "@/components/element-library/ElementSymbol";
+import type { MadeClass } from "./ClassBuilder";
+import { Chips, Step } from "./pieces";
+
+/** With it come all the exercises: only whoever asks for a class downloads them. */
+const ClassBuilder = dynamic(() => import("./ClassBuilder").then((module) => module.ClassBuilder), { ssr: false });
 
 type Part = {
   key: number;
@@ -47,6 +53,14 @@ export interface PlanContent {
   focus: string | null;
   note: string | null;
   blocks: ReadonlyArray<CoachPlanBlock & { id?: string }>;
+}
+
+/** What is known of the class that is being prepared. */
+export interface BuilderStart {
+  minutes?: number;
+  girls?: number;
+  /** She came here to have it made: it opens by itself. */
+  open?: boolean;
 }
 
 /** What the form ends with. */
@@ -79,6 +93,8 @@ interface PlanFormProps {
   club?: LibraryClub;
   /** The library is off and these links are kept as they are: so is the apparatus they are of. */
   keepLinks?: boolean;
+  /** «Prepárame la clase» is on. It only knows women's artistic. */
+  builder?: BuilderStart;
   noteLabel: string;
   noteHint: string;
   /** Said under the title: where this comes from. */
@@ -132,6 +148,7 @@ export function PlanForm({
   animations,
   club,
   keepLinks = false,
+  builder,
   noteLabel,
   noteHint,
   children,
@@ -162,6 +179,11 @@ export function PlanForm({
   /** One part open at a time: the rest of the class stays in sight. */
   const [open, setOpen] = useState<number | null>(null);
   const [picking, setPicking] = useState<number | null>(null);
+  const canBuild = Boolean(builder) && disciplines.includes("gaf");
+  const [building, setBuilding] = useState(canBuild && Boolean(builder?.open));
+  /** Where she is left when the class is made, and when she closes it without one. */
+  const size = useRef<HTMLParagraphElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [missing, setMissing] = useState<number | null>(null);
@@ -214,6 +236,28 @@ export function PlanForm({
   const look = of?.look ?? planLook(parts.flatMap(({ apparatus }) => (apparatus ? [apparatus] : [])));
   const chosen = parts.find(({ key }) => key === picking);
   const target = chosen ? blockCatalogTarget(chosen) : null;
+
+  const useMade = (made: MadeClass) => {
+    dirty.current = true;
+    setBuilding(false);
+    setOpen(null);
+    setMissing(null);
+    setError("");
+    setParts(
+      made.blocks.map((block) => ({
+        ...part(block.kind, String(block.durationMinutes), block.discipline),
+        apparatus: block.apparatus,
+        content: block.content,
+      }))
+    );
+    // Her own words stay; the ones of the class made before, no.
+    setFocus((now) => (!now.trim() || now.startsWith(made.focusStart) ? made.focus : now));
+    setTitle((now) => (now.trim() ? now : made.title));
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      size.current?.focus({ preventScroll: true });
+    });
+  };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -314,11 +358,19 @@ export function PlanForm({
             </span>
           ))}
         </div>
-        <p role="status" className="relative font-semibold">
+        <p ref={size} tabIndex={-1} role="status" className="relative font-semibold outline-none">
           {planSize(parts.length, minutes)}
         </p>
       </div>
       {children}
+      {canBuild ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-club-fill p-4 sm:px-5">
+          <p className="min-w-0 flex-1 basis-56 text-lg leading-snug">Dime qué quieres que salga y te monto la clase entera.</p>
+          <ClubButton ref={opener} tone="soft" className="bg-club-bg" onClick={() => setBuilding(true)}>
+            Prepárame la clase
+          </ClubButton>
+        </div>
+      ) : null}
 
       <ol className="grid grid-cols-[minmax(0,1fr)] gap-2.5 lg:gap-3">
         {parts.map((one, index) => {
@@ -553,6 +605,19 @@ export function PlanForm({
           </div>
         </div>
       </ClubDialog>
+      {building ? (
+        <ClassBuilder
+          look={of?.look}
+          minutes={builder?.minutes}
+          girls={builder?.girls}
+          replaces={parts.some(({ content }) => content.trim())}
+          onUse={useMade}
+          onClose={() => {
+            setBuilding(false);
+            requestAnimationFrame(() => opener.current?.focus());
+          }}
+        />
+      ) : null}
       <ClubDialog
         open={Boolean(target)}
         label="Elegir de la biblioteca"
@@ -590,57 +655,6 @@ export function PlanForm({
         ) : null}
       </ClubDialog>
     </form>
-  );
-}
-
-/** Short words to choose one, without a list to open. */
-function Chips<T extends string>({
-  label,
-  shown = false,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  shown?: boolean;
-  options: readonly { value: T; label: string }[];
-  value: T | null;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label}>
-      {shown ? (
-        <p aria-hidden="true" className="mb-1.5 text-[15px] text-club-soft">
-          {label}
-        </p>
-      ) : null}
-      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0">
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={option.value === value}
-            onClick={() => onChange(option.value)}
-            className="min-h-11 shrink-0 rounded-[14px] bg-club-bg px-3.5 font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Step({ label, sign, onClick }: { label: string; sign: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="grid h-14 w-14 place-items-center rounded-full bg-club-bg font-club-display text-[28px] font-bold leading-none"
-    >
-      {sign}
-    </button>
   );
 }
 

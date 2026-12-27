@@ -8,6 +8,12 @@ source:
 
 # Decisiones
 
+## 2026-12-26 — La clase la montan reglas con una biblioteca de ejercicios, no la IA
+
+- Elvis pidió que el ayudante prepare clases y «lo saque de ahí y no se invente nada», y aceptó las primeras 50 fichas como punto de partida («Se pueden mejorar pero avancemos con eso»).
+- Probado antes con IA, solo con esas fichas: no inventaba, pero metía de 35 a 39 ejercicios en dos horas y tardaba minutos. Con reglas sale al momento, no cuesta y se puede comprobar entera. La IA queda para entender lo que alguien escriba con sus palabras, si hace falta.
+- Un ejercicio sin página de un manual no tiene ficha: lo escribe y lo firma una entrenadora, o no está.
+
 ## 2026-12-23 — Primero que se use: orden del trabajo, límites e IA (decisión de Elvis)
 
 - Tras una auditoría de uso, orden aprobado: tapar fugas, encender la web nueva, que el producto se explique solo, motivos para volver, captar, y después app y América.

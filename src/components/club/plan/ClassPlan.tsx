@@ -27,7 +27,7 @@ import { planCard, PlanFace } from "../coach/PlanFace";
 import { kindWord, planSize } from "../coach/words";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
-import { PlanForm, type PlanContent, type PlanDraft } from "./PlanForm";
+import { PlanForm, type BuilderStart, type PlanContent, type PlanDraft } from "./PlanForm";
 import { PlanParts } from "./PlanParts";
 
 export interface ClassPlanProps {
@@ -42,6 +42,8 @@ export interface ClassPlanProps {
   disciplines: readonly PlanDiscipline[];
   library: readonly CatalogDiscipline[];
   animations: boolean;
+  /** «Prepárame la clase» is on, with what is known of this class. */
+  builder?: BuilderStart;
   /** The plans of whoever is looking, from her own account. Empty without one. */
   mine: readonly CoachPlanSummary[];
   /** The one of hers that this class starts with: a copy, not saved yet. */
@@ -57,14 +59,14 @@ const SOME = 6;
 
 /** What a class does today: read it in the gym, mark what is done, write it or start from another plan. */
 export function ClassPlan(props: ClassPlanProps) {
-  const { organizationId, locationId, name, look, when, view, library, animations, mine, copied, here, back } = props;
+  const { organizationId, locationId, name, look, when, view, library, animations, builder, mine, copied, here, back } = props;
   const { session, plan, template } = view;
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
   const closed = session.cancelled || (policy.status === "ready" && policy.readOnly);
   /** The form is open, over the plan of that revision: a change of somebody else is not covered without saying it. */
-  const [editing, setEditing] = useState<{ revision: number | null } | null>(null);
+  const [editing, setEditing] = useState<{ revision: number | null; build?: boolean } | null>(null);
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -274,6 +276,7 @@ export function ClassPlan(props: ClassPlanProps) {
           animations={animations}
           club={club}
           keepLinks={!view.libraryAvailable}
+          builder={builder && { ...builder, open: editing?.build }}
           noteLabel="Notas para el equipo"
           noteHint="Lo lee el equipo del club. Las familias no lo ven."
           extra={<Objectives options={view.objectiveOptions} chosen={objectives} onChange={setChosen} />}
@@ -300,6 +303,7 @@ export function ClassPlan(props: ClassPlanProps) {
 
   if (!plan) {
     const shown = all ? mine : mine.slice(0, SOME);
+    const canBuild = Boolean(builder) && props.disciplines.includes("gaf");
     return (
       <>
         {goBack}
@@ -320,7 +324,12 @@ export function ClassPlan(props: ClassPlanProps) {
                   {busy ? "Copiando…" : "El de siempre en esta clase"}
                 </ClubButton>
               ) : null}
-              <ClubButton tone={template.exists ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
+              {canBuild ? (
+                <ClubButton tone="onGroup" onClick={() => setEditing({ revision: null, build: true })} disabled={busy}>
+                  Prepárame la clase
+                </ClubButton>
+              ) : null}
+              <ClubButton tone={template.exists || canBuild ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
                 Escribirlo de cero
               </ClubButton>
             </div>
@@ -398,7 +407,7 @@ export function ClassPlan(props: ClassPlanProps) {
         </div>
       )}
       {alert}
-      <PlanParts blocks={blocks} look={look} onDone={marking ? (block) => mark(block, !block.done) : undefined} />
+      <PlanParts blocks={blocks} look={look} explain={Boolean(builder)} onDone={marking ? (block) => mark(block, !block.done) : undefined} />
       {plan.objectives.length ? (
         <section className="mt-7">
           <h2 className="text-2xl font-bold">Quién trabaja qué</h2>

@@ -1,3 +1,5 @@
+import dynamic from "next/dynamic";
+
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
 import type { CoachPlanBlock } from "@/modules/coach-account/domain/coach-account";
@@ -7,6 +9,8 @@ import { apparatusWord, kindWord, planLook } from "../coach/words";
 import { Cloth, groupVars } from "../Leotard";
 import { ElementSymbol, hasElementSymbol } from "@/components/element-library/ElementSymbol";
 
+const PartExercises = dynamic(() => import("./PartExercises").then((module) => module.PartExercises), { ssr: false });
+
 /**
  * The parts of a class, to read in the gym or on paper. The ones with an apparatus are dressed: in her own plans
  * each apparatus has its leotard; in a club the leotard is always the one of the group.
@@ -14,10 +18,13 @@ import { ElementSymbol, hasElementSymbol } from "@/components/element-library/El
 export function PlanParts<Block extends CoachPlanBlock & { done?: boolean }>({
   blocks,
   look,
+  explain = false,
   onDone,
 }: {
   blocks: readonly Block[];
   look?: LeotardLook;
+  /** «Prepárame la clase» is on: what is in its library can be read from here. */
+  explain?: boolean;
   /** Once the class has begun: a tap says that the part is done, and another one that it is not. */
   onDone?: (block: Block) => void;
 }) {
@@ -75,6 +82,7 @@ export function PlanParts<Block extends CoachPlanBlock & { done?: boolean }>({
                   </p>
                 </div>
               ) : null}
+              {explain ? <PartExercises content={block.content} /> : null}
               {block.done && !onDone ? <p className="mt-1.5 font-semibold">Hecho</p> : null}
             </div>
             {onDone ? (

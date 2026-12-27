@@ -8,7 +8,7 @@ import { NO_GYMNAST_NAMES, type CoachPlan } from "@/modules/coach-account/domain
 import type { CatalogDiscipline } from "@/modules/element-library/domain/element-library";
 import type { PlanDiscipline } from "@/modules/session-plans/domain/session-plan";
 
-import { PlanForm } from "../plan/PlanForm";
+import { PlanForm, type BuilderStart } from "../plan/PlanForm";
 
 export interface PlanEditorProps {
   /** Null for a new one. */
@@ -18,6 +18,8 @@ export interface PlanEditorProps {
   /** The disciplines with a library, or none if it is off. */
   library: readonly CatalogDiscipline[];
   animations: boolean;
+  /** «Prepárame la clase» is on. */
+  builder?: BuilderStart;
   onSaved: (id: string) => void;
   onCancel?: () => void;
 }

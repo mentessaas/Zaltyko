@@ -10,6 +10,7 @@ import { classDay, clock } from "@/components/club/today/day";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { isClassBuilderEnabled } from "@/modules/class-builder/config";
 import { getCoachPlan, isCoachAccountAvailable, listCoachPlans } from "@/modules/coach-account/application/coach-account";
 import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -122,6 +123,11 @@ export default async function ClassPlanPage({
         view={view}
         disciplines={found.disciplines}
         {...found.library}
+        builder={
+          isClassBuilderEnabled()
+            ? { minutes: Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000), girls: item.gymnasts.length }
+            : undefined
+        }
         mine={found.mine}
         copied={
           copied && {

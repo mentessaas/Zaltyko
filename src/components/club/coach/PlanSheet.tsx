@@ -77,7 +77,7 @@ export function PlanSheet({
         </ClubButton>
       </div>
 
-      <PlanParts blocks={plan.blocks} />
+      <PlanParts blocks={plan.blocks} explain={Boolean(editor.builder)} />
       {plan.note ? (
         <section className="mt-7">
           <h2 className="text-2xl font-bold">Notas</h2>

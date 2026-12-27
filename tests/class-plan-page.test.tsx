@@ -61,7 +61,7 @@ beforeEach(() => {
   mocks.scope.mockReset().mockResolvedValue({ organization: { id: ORG, name: "Club" }, member: { id: "m1", role: "coach" }, locations: [], selectedLocationId: SITE });
   mocks.plan.mockReset().mockResolvedValue(view());
   mocks.day.mockReset().mockResolvedValue([{
-    id: CLASS, name: "Base 3", look: {}, startsAt: "2026-12-25T16:00:00Z", endsAt: "2026-12-25T17:00:00Z", timezone: "Europe/Madrid", place: "Pista 1", coachNames: ["Ana"],
+    id: CLASS, name: "Base 3", look: {}, startsAt: "2026-12-25T16:00:00Z", endsAt: "2026-12-25T17:00:00Z", timezone: "Europe/Madrid", place: "Pista 1", coachNames: ["Ana"], gymnasts: [{}, {}, {}],
   }]);
   mocks.mine.mockReset().mockResolvedValue([{ id: MINE }]);
   mocks.one.mockReset().mockResolvedValue({
@@ -81,6 +81,13 @@ describe("the page of the plan of a class", () => {
     expect(props).toMatchObject({ name: "Base 3", mine: [{ id: MINE }], copied: null, disciplines: ["gr"], library: ["artistic_female"] });
     expect(props.when).toMatch(/18:00, Pista 1, con Ana$/);
     expect(props.back).toMatch(/^\/owner\/attendance\?/);
+  });
+
+  it("prepares the class only with the switch on, from its minutes and its gymnasts", async () => {
+    expect((await open()).builder).toBeUndefined();
+    vi.stubEnv("ZALTYKO_CLASS_BUILDER_ENABLED", "true");
+    expect((await open()).builder).toEqual({ minutes: 60, girls: 3 });
+    vi.unstubAllEnvs();
   });
 
   it("copies one of hers without her notes, and only the links that still stand", async () => {

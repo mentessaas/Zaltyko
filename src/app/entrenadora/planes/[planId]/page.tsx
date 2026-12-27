@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { CoachShell } from "@/components/club/coach/CoachShell";
 import { PlanSheet } from "@/components/club/coach/PlanSheet";
+import { isClassBuilderEnabled } from "@/modules/class-builder/config";
 import { getCoachPlan } from "@/modules/coach-account/application/coach-account";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -19,7 +20,7 @@ export default async function CoachPlanPage({ params }: { params: Promise<{ plan
   });
   return (
     <CoachShell active="plans" email={user.email} club={club}>
-      <PlanSheet key={plan.revision} plan={plan} disciplines={account.disciplines} {...await libraryFor(account.disciplines)} />
+      <PlanSheet key={plan.revision} plan={plan} builder={isClassBuilderEnabled() ? {} : undefined} disciplines={account.disciplines} {...await libraryFor(account.disciplines)} />
     </CoachShell>
   );
 }
