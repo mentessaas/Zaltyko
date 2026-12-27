@@ -28,7 +28,7 @@ vi.mock("@/lib/auth/current-user", () => ({
 }));
 
 import { GET } from "@/app/api/v1/owner/data-export/route";
-import { firstAnswers } from "@/modules/group-season/domain/answers";
+import { answersOf, firstAnswers } from "@/modules/group-season/domain/answers";
 
 const describeDisposablePg = describe.skipIf(
   process.env.ZALTYKO_PG_INTEGRATION !== "1"
@@ -1074,9 +1074,9 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
     )
     insert into zaltyko.group_seasons (organization_id, group_id, answers, rules, updated_by_member_id)
     select ${organizationId}::uuid, id, ${JSON.stringify({
-      ...firstAnswers({ today: "2026-12-27", country: "ES", days: [2, 4], minutes: 60, girls: 9, youngest: 7 }),
+      ...(answersOf(firstAnswers({ today: "2026-12-27", country: "ES", days: [2, 4], minutes: 60, girls: 9, youngest: 7 })) as object),
       nota: `${marker}_UNCLASSIFIED_KEY`,
-    })}::jsonb, 1, ${memberId}::uuid from academy_group
+    })}::jsonb, 2, ${memberId}::uuid from academy_group
   `);
   await db.execute(sql`
     insert into zaltyko.guardian_notification_preferences (organization_id, guardian_id, email_manual_notices)

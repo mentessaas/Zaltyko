@@ -17,7 +17,7 @@ and a policy that asks who the person is, not only of which club.
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261227160000_group_seasons_candidate.sql` | `39b4694e18b5f9c44a0b3b8a086876390598384c63d5eedf4d145d7433955115` | No aplicada en ningún entorno. Espera la autorización de Elvis |
+| `20261227160000_group_seasons_candidate.sql` | `39b4694e18b5f9c44a0b3b8a086876390598384c63d5eedf4d145d7433955115` | Aplicada solo en staging el 27-12-2026, con la autorización de Elvis. En producción, no |
 
 Adds one table, `zaltyko.group_seasons`: one row for each group that has a season, with what
 its coach answered (docs/producto/temporada-del-grupo.md): level, days, dates, holidays, how

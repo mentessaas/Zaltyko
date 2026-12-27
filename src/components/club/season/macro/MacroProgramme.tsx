@@ -1,0 +1,261 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
+import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { choicesFor } from "@/modules/group-season/domain/macro/code";
+import { dScore, phaseOf, type Macro, type Phase, type Track } from "@/modules/group-season/domain/macro/macro";
+import { APPS, FOR_ALL, SKILL, type App, type Req } from "@/modules/group-season/domain/macro/programme";
+import { APP_WORDS, decimal, PHASE_WORDS } from "@/modules/group-season/domain/macro/words";
+import { dayNumber, monthOf } from "@/modules/group-season/domain/words-of-days";
+
+import { PlaceIcon } from "../PlaceIcon";
+import { PLACE } from "./SessionParts";
+
+const PHASE_TONE: Record<Phase, string> = {
+  aprendizaje: "bg-[--step-1] shadow-[inset_0_0_0_1.5px_var(--step-3)]",
+  perfeccionamiento: "bg-[--step-2]",
+  consolidacion: "bg-[repeating-linear-gradient(90deg,var(--step-2)_0_5px,transparent_5px_9px)]",
+  enlace: "bg-[--step-3]",
+  medio: "bg-[color-mix(in_srgb,var(--step-4)_70%,var(--club-bg))]",
+  completo: "bg-[--step-4]",
+};
+const PHASE_LEGEND: ReadonlyArray<readonly [Phase, string]> = [
+  ["aprendizaje", "Aprendizaje"],
+  ["perfeccionamiento", "Perfeccionamiento"],
+  ["consolidacion", "Consolidación"],
+  ["enlace", "Enlaces"],
+  ["medio", "½ ejercicios"],
+  ["completo", "Ejercicios completos"],
+];
+const MARKS = [0, 1, 2, 3, 4] as const;
+const short = (date: string) => `${dayNumber(date)} ${monthOf(date).slice(0, 3)}`;
+const field = "min-h-11 min-w-0 rounded-[12px] bg-club-fill px-2 font-semibold disabled:opacity-100 print:min-h-0 print:appearance-none print:bg-transparent print:p-0";
+/** Code, element, number, mark, weeks and date. On a phone, the weeks go under the rest. */
+const ROW =
+  "grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[58px_minmax(0,1.25fr)_104px_64px_minmax(0,1.5fr)_84px] print:grid-cols-[58px_minmax(0,1.25fr)_104px_64px_minmax(0,1.5fr)_84px]";
+
+/** What the programme asks for, apparatus by apparatus: how each element is, and when it is worked on. */
+export function MacroProgramme({
+  season,
+  now,
+  onMark,
+  onPick,
+}: {
+  season: MacroSeason;
+  /** The week that the marks are of. */
+  now: number;
+  /** Missing for who cannot change it now. */
+  onMark?: (track: Track, mark: number) => void;
+  onPick?: (track: Track, fig: string) => void;
+}) {
+  const { plan, weeks, answers } = season;
+  const { level, levels } = plan.input;
+  /** What each element is worked for, week by week, with the plan there was in each one. */
+  const phasesOf = (id: string): Array<Phase | null> =>
+    weeks.map(({ n, plan: then }) => {
+      const track = n <= plan.main ? then.tracks.find((one) => one.id === id) : undefined;
+      return track ? phaseOf(then, track, n) : null;
+    });
+  /** When it gets to 3 out of 4, from now on. */
+  const arrival = (track: Track): { text: string; late?: boolean } => {
+    if (track.state[now] === "listo") return { text: "listo" };
+    const n = track.state.findIndex((state, i) => i > now && i <= plan.main && state === "listo");
+    if (n > 0) return { text: short(weeks[n - 1]!.sunday) };
+    if (track.late) return { text: "no llega", late: true };
+    return { text: track.state.some((state, i) => i >= now && state !== "espera") ? "curso siguiente" : "sin hueco" };
+  };
+  const markedOn = (id: string) => {
+    // What was marked of the element there was before is not of this one.
+    const changed = [...answers.past].reverse().find(({ was }) => was.picks && was.picks[id] !== answers.picks[id])?.until ?? "";
+    return [...answers.controls].reverse().find(({ on, marks }) => on >= changed && Object.hasOwn(marks, id))?.on;
+  };
+
+  const row = (track: Track, code: string, note = "") => {
+    const { id, name, said, fig, value } = track;
+    if (SKILL[id]!.open) {
+      return (
+        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
+          <b className="font-club-display text-[17px]">{code}</b>
+          <p className="col-span-2 leading-snug lg:col-span-5 print:col-span-5">
+            <b className="font-semibold">{name}</b>
+            <span className="block text-sm text-club-soft">{[note, "Se planifican cuando compongas el ejercicio"].filter(Boolean).join(". ")}</span>
+          </p>
+        </li>
+      );
+    }
+    const next = track.kind === "next";
+    const choices = next ? [] : choicesFor(id, level);
+    const { text, late } = arrival(track);
+    const mark = Math.floor(track.mark[now]! + 0.001);
+    const on = markedOn(id);
+    return (
+      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
+        <b className="font-club-display text-[17px]">{code}</b>
+        <div className="min-w-0 leading-snug">
+          <b className={cn("font-semibold", late && "text-club-due")}>{next ? said : name}</b>
+          {note ? <span className="block text-sm text-club-soft">{note}</span> : null}
+          {choices.length ? (
+            <select
+              aria-label={`Elemento para ${name}`}
+              data-mark={`${id} pick`}
+              value={fig}
+              disabled={!onPick}
+              onChange={(event) => onPick?.(track, event.target.value)}
+              className={cn(field, "mt-1.5 w-full")}
+            >
+              {choices.map((one) => (
+                <option key={one.fig} value={one.fig}>
+                  {one.fig} {one.name}, {one.value}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+        <p className="col-start-2 row-start-2 text-[15px] tabular-nums text-club-soft empty:hidden lg:col-start-3 lg:row-start-1 lg:text-club-ink print:col-start-3 print:row-start-1">
+          {fig ? <>{fig} </> : null}
+          {value ? <b className="font-semibold">{value}</b> : null}
+        </p>
+        <div className="col-start-3 row-start-1 lg:col-start-4 print:col-start-4">
+          <select
+            aria-label={`Dominio de ${said}, de 0 a 4`}
+            data-mark={`${id} mark`}
+            value={mark}
+            disabled={!onMark}
+            onChange={(event) => onMark?.(track, Number(event.target.value))}
+            className={cn(field, "w-14 text-center")}
+          >
+            {MARKS.map((one) => (
+              <option key={one}>{one}</option>
+            ))}
+          </select>
+        </div>
+        <Weeks phases={phasesOf(id)} main={plan.main} now={now} said={said} />
+        <p className={cn("col-start-3 row-start-2 text-right text-[15px] leading-tight lg:col-start-6 lg:row-start-1 lg:text-left print:col-start-6 print:row-start-1 print:text-left", late ? "font-semibold text-club-due" : "font-semibold")}>
+          {text}
+          {on ? <span className="block text-[13px] font-medium text-club-soft">marcado {short(on)}</span> : null}
+        </p>
+      </li>
+    );
+  };
+
+  return (
+    <section className="mt-9 print:mt-0 print:break-before-page print:[zoom:0.74]">
+      <h2 className="text-[26px] font-bold lg:text-[32px]">Requisitos del programa, por aparato</h2>
+      <p className="mt-2 max-w-[76ch] print:hidden">
+        El dominio va de 0 a 4, en la escala de la FIG: con 3, el elemento está listo para competir en el país; con 4, a nivel internacional. Es
+        el que prevé el plan hasta que lo marcas tú. Cámbialo cuando lo veas y el plan se rehace desde esta semana.
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-club-soft">
+        {PHASE_LEGEND.map(([phase, text]) => (
+          <li key={phase} className="flex items-center gap-2">
+            <span className={cn("h-3.5 w-6 rounded", PHASE_TONE[phase])} />
+            {text}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">
+        {APPS.map((app) => (
+          <Sheet key={app} plan={plan} app={app} up={levels[plan.rank + 1]?.id ?? ""} span={`De ${monthOf(weeks[0]!.sunday)} a ${monthOf(weeks[plan.main]!.sunday)}`} row={row} />
+        ))}
+      </div>
+      <div className="mt-3 rounded-[22px] bg-club-fill p-4 sm:p-5 print:break-inside-avoid">
+        <h3 className="text-xl font-bold">En los diez niveles Base</h3>
+        <ul className="mt-2 grid gap-1.5">
+          {FOR_ALL.map((one) => (
+            <li key={one}>{one}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string; span: string; row: (track: Track, code: string, note?: string) => ReactNode }) {
+  const { level } = plan.input;
+  const spec = level.spec[app];
+  const mine = plan.tracks.filter((track) => track.app === app);
+  const by = new Map(plan.tracks.map((track) => [track.id, track]));
+  const { points, rc, of, bonus } = dScore(plan, app);
+  const about = [
+    ...spec.gear,
+    ...(spec.vd ? [`Valor máximo ${spec.vd}`] : []),
+    ...((app === "BB" || app === "FX") && level.time ? [`Máximo ${level.time}`] : []),
+    ...(spec.order ? ["En este orden"] : []),
+    spec.d,
+    ...(spec.notes ?? []),
+    ...spec.bonus.map(({ text }) => text),
+  ];
+  const steps = mine.filter(({ kind, id }) => kind === "step" || (kind === "option" && !plan.shown.has(id)));
+  const bonuses = mine.filter(({ kind }) => kind === "bonus");
+  const next = mine.filter(({ kind, state }) => kind === "next" && state.some((one) => one !== "espera"));
+  const noteOf = ({ choice, limit }: Req) => [choice, limit].filter(Boolean).join(". ");
+  const group = (title: string, rows: ReactNode[]) =>
+    rows.length ? (
+      <>
+        <h4 className="mt-4 text-base font-semibold text-club-soft">{title}</h4>
+        <ul className="mt-1.5">{rows}</ul>
+      </>
+    ) : null;
+  return (
+    <article className="rounded-[22px] border-[1.5px] border-club-line p-4 sm:p-5 print:break-inside-avoid print:border-0 print:p-0">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h3 className="flex items-center gap-2.5 text-2xl font-bold">
+          <PlaceIcon place={PLACE[app]} />
+          {APP_WORDS[app]}
+        </h3>
+        <p>
+          {points === null ? "Requisitos a tiempo" : "Nota D que se prepara"}{" "}
+          <b className="font-club-display text-2xl font-bold tabular-nums">{points === null ? `${rc} de ${of}` : decimal(points)}</b>
+          {bonus ? ` y ${decimal(bonus)} de bonificación` : ""}
+        </p>
+      </header>
+      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug">
+        {about.map((one) => (
+          <li key={one} className="rounded-[10px] bg-club-fill px-2.5 py-1 print:border print:border-club-line print:text-xs">
+            {one}
+          </li>
+        ))}
+      </ul>
+      <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid")}>
+        <span>RC</span>
+        <span>Elemento</span>
+        <span>Código FIG</span>
+        <span>Dominio</span>
+        <span>{span}</span>
+        <span>A 3 sobre 4</span>
+      </div>
+      {group("Pasos previos que faltan", steps.map((track) => row(track, "Previo")))}
+      {group("Requisitos del nivel", spec.reqs.flatMap((req) => req.skills.map((id, i) => row(by.get(id)!, req.code, i ? "" : noteOf(req)))))}
+      {group("Para completar el valor del ejercicio", (spec.comp ?? []).map((id) => row(by.get(id)!, "Salida", by.get(id)!.state[plan.main] === "listo" ? "" : "Mientras no llegue, se compite con la que ya hacen")))}
+      {group("Para la bonificación", bonuses.map((track) => row(track, "+0,30")))}
+      {group("Con el tiempo que queda, hacia el nivel siguiente", next.map((track) => row(track, up)))}
+    </article>
+  );
+}
+
+/** The weeks of one element, up to the competition. */
+function Weeks({ phases, main, now, said }: { phases: ReadonlyArray<Phase | null>; main: number; now: number; said: string }) {
+  const total = main + 1;
+  const pieces: Array<{ phase: Phase; from: number; to: number }> = [];
+  phases.slice(0, total).forEach((phase, n) => {
+    const last = pieces.at(-1);
+    // A week without class inside a stretch does not cut it.
+    if (phase && last?.phase === phase && n - last.to <= 3 && phases.slice(last.to + 1, n).every((one) => !one)) last.to = n;
+    else if (phase) pieces.push({ phase, from: n, to: n });
+  });
+  const words = pieces.length ? pieces.map(({ phase, from, to }) => `${PHASE_WORDS[phase].toLowerCase()}, semanas ${from + 1} a ${to + 1}`).join("; ") : "sin trabajo previsto";
+  return (
+    <div
+      role="img"
+      aria-label={`${said}: ${words}`}
+      className="relative col-span-3 h-5 overflow-hidden rounded-md bg-club-fill lg:col-span-1 lg:col-start-5 lg:row-start-1 print:col-span-1 print:col-start-5 print:row-start-1"
+    >
+      {pieces.map(({ phase, from, to }) => (
+        <span key={from} style={{ left: `${(100 * from) / total}%`, width: `${(100 * (to - from + 1)) / total}%` }} className={cn("absolute inset-y-0", PHASE_TONE[phase])} />
+      ))}
+      {now > 0 && now < total ? <span style={{ left: `${(100 * now) / total}%` }} className="absolute inset-y-0 w-0.5 bg-club-ink" /> : null}
+    </div>
+  );
+}

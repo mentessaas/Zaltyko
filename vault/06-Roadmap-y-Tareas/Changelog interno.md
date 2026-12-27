@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-27 — El macrociclo de quien compite, según el programa de su federación (apagado en producción)
+
+- Sustituye a la temporada de Base 1, 2 y 3 de esta misma mañana, que tenía los niveles escritos a mano y planificaba a cualquier país con el español. Peques e Iniciación siguen igual.
+- **Base 1 a 10 enteros**, del programa técnico de la RFEG 2027: requisitos R1 a R4 por aparato, número y valor en el Código FIG, alturas, bonificaciones y penalizaciones. Donde el programa deja elegir, se elige el elemento del Código.
+- **Plan gráfico** con períodos, mesociclos, tipos de microciclo, contenido, volumen, intensidad y controles; cada semana, sesión a sesión con fases, series, preparación física y tope de recepciones. Se imprime en A4.
+- El dominio de cada elemento va de 0 a 4, en la escala de la FIG. Al marcarlo, el plan se rehace desde esa semana y dice qué deja de llegar. Lo que ya ha pasado no cambia, tampoco al cambiar los días, el nivel o la fecha.
+- **En el plan de la clase**, «Usar la sesión del macrociclo» la pone entera en el formulario, para cambiarla y guardarla.
+- Fuera de España el formulario dice por qué todavía no hay niveles, y no ofrece los españoles.
+- Sin SQL nuevo: usa la tabla `group_seasons`, aplicada solo en staging. Una temporada guardada con la versión anterior se prepara otra vez. Ninguna entrenadora ha revisado aún los tiempos ni las dosis. `docs/producto/temporada-del-grupo.md`.
+
 ## 2026-12-27 — Clubes con varias sedes, importes y direcciones del panel antiguo
 
 - **Un club con varias sedes recibe el plan que paga.** El pago lleva dos líneas (plan y sedes extra) y las comprobaciones solo admitían una. Ahora las leen todas en un mismo sitio, `src/modules/saas-billing/domain/plan-lines.ts`. Los cobros reales de Zaltyko siguen cerrados: no ha afectado a nadie.
@@ -24,7 +34,7 @@ source:
 - Sin IA y sin gasto: reglas sobre la misma biblioteca de ejercicios. Lo que pide el nivel y la biblioteca no sabe enseñar sale como «lo pones tú», con su fecha.
 - Se guardan solo sus respuestas, una fila por grupo y sin ninguna gimnasta. Entra en la exportación y en el borrado del club.
 - Las ventanas del panel devuelven el foco al botón que las abrió: en las que se quitaban de golpe se perdía.
-- Interruptor `ZALTYKO_GROUP_SEASON_ENABLED`, apagado en todos los entornos. La candidata `20261227160000_group_seasons_candidate.sql` **no está aplicada en ninguno**. `docs/producto/temporada-del-grupo.md`.
+- Interruptor `ZALTYKO_GROUP_SEASON_ENABLED`, apagado en todos los entornos. La candidata `20261227160000_group_seasons_candidate.sql` está aplicada solo en staging. `docs/producto/temporada-del-grupo.md`.
 
 ## 2026-12-27 — Dependencias al día y acciones de GitHub fijadas
 

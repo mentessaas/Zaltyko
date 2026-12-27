@@ -7,7 +7,7 @@ import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { isGroupSeasonEnabled } from "@/modules/group-season/config";
-import { firstAnswers, readAnswers, SEASON_RULES, seasonAnswersSchema, type SeasonAnswers } from "@/modules/group-season/domain/answers";
+import { firstAnswers, readAnswers, SEASON_RULES, seasonAnswersSchema, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
 import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { SESSION_PLAN_ROLES } from "@/modules/session-plans/domain/session-plan";
 import type { OperationalActor } from "@/modules/shared/application/actor";
@@ -323,5 +323,5 @@ export async function listSeasonGroups(organizationId: string): Promise<Map<stri
 }
 
 /** The answers that the form opens with when there is no season, or when the last one is over. */
-export const startingAnswers = ({ today, known, saved }: GroupSeasonView): SeasonAnswers =>
+export const startingAnswers = ({ today, known, saved }: GroupSeasonView): SeasonDraft =>
   firstAnswers({ today, ...known, before: saved?.answers && saved.answers.to < today ? saved.answers : null });

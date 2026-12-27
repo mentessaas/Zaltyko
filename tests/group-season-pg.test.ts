@@ -39,8 +39,13 @@ async function run(statement: string) {
 const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261227160000_group_seasons_candidate.sql"), "utf8");
 
 const answers: SeasonAnswers = {
-  who: "base1", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }],
-  days: [2, 4], minutes: 90, girls: 9, youngest: 8, known: ["rod-adelante", "stl-carrera"], wish: [], out: {}, more: { "rod-atras": 1 }, since: null, started: ["lanzar"],
+  who: "base1", programme: "rfeg-2027", from: "2026-09-14", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [{ date: "2027-05-08", name: "Autonómico" }],
+  off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }], days: [2, 4], minutes: 90, girls: 9, youngest: 8, picks: {},
+  controls: [{ on: "2026-10-20", marks: { "f-pino": 2, subir: 1 } }], past: [{ until: "2026-11-02", was: { days: [2] } }],
+};
+/** They do not compete. */
+const playing: SeasonAnswers = {
+  who: "iniciacion", from: "2026-09-14", to: "2027-06-25", main: null, off: [], days: [2, 4], minutes: 60, girls: 9, youngest: 7, known: ["rod-adelante"], wish: ["rue-lateral"], out: {}, more: { "rod-atras": 1 }, since: null,
 };
 
 describe.skipIf(!disposablePgEnabled)("the season of a group on disposable PostgreSQL", () => {
@@ -122,7 +127,7 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     expect(await save(academy.owner, { expectedRevision: revision, answers: { ...answers, days: [1, 2, 4] } })).toEqual({ revision: revision + 1, replayed: false });
     const audit = await db.execute(sql`select action, after from zaltyko.audit_log where organization_id = ${academy.organizationId}::uuid and target_type = 'group_season' order by created_at`);
     expect(audit.rows.map(({ action }) => action)).toEqual(["group_season.created", "group_season.updated"]);
-    expect(JSON.stringify(audit.rows)).not.toContain("rod-adelante");
+    expect(JSON.stringify(audit.rows)).not.toMatch(/f-pino|Autonómico/);
   });
 
   it("does not cover what somebody else changed", async () => {
@@ -160,7 +165,7 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     await db.execute(sql`update zaltyko.group_seasons set answers = '{"who":"otro"}'::jsonb`);
     expect((await open(coach)).saved).toEqual({ answers: null, revision });
     expect(await save(coach, { expectedRevision: revision })).toEqual({ revision: revision + 1, replayed: false });
-    await db.execute(sql`update zaltyko.group_seasons set rules = 2`);
+    await db.execute(sql`update zaltyko.group_seasons set rules = rules - 1`);
     expect((await open(coach)).saved!.answers).toBeNull();
   });
 
@@ -201,6 +206,12 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     const { body } = await exportCanonicalAcademyData({ userId: academy.owner.userId, organizationId: academy.organizationId });
     expect(JSON.parse(body).data.group_seasons).toEqual([expect.objectContaining({ group_id: group, revision: expect.any(Number), answers })]);
     expect(body).not.toContain("sin clasificar");
+    // The other kind of season goes whole too.
+    const { revision } = (await open(coach)).saved!;
+    await save(coach, { expectedRevision: revision, answers: playing });
+    const again = await exportCanonicalAcademyData({ userId: academy.owner.userId, organizationId: academy.organizationId });
+    expect(JSON.parse(again.body).data.group_seasons[0].answers).toEqual(playing);
+    expect(validateCanonicalAcademyArchive({ body: again.body, organizationId: academy.organizationId })).toMatchObject({ valid: true });
     expect(validateCanonicalAcademyArchive({ body, organizationId: academy.organizationId })).toMatchObject({ valid: true });
   });
 });

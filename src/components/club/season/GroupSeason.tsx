@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
-import { answersToday, type SeasonAnswers } from "@/modules/group-season/domain/answers";
+import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
+import { buildMacroSeason, withMark, withPick, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import { elementOf } from "@/modules/group-season/domain/macro/code";
 import { buildSeason } from "@/modules/group-season/domain/season";
 import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
 
@@ -15,9 +17,11 @@ import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
+import { MacroScreen } from "./macro/MacroScreen";
 import { SeasonAsked, SeasonBlocks } from "./SeasonBlocks";
 import { SeasonClassDialog } from "./SeasonClassDialog";
 import { SeasonForm } from "./SeasonForm";
+import { SeasonSources, type Source } from "./SeasonSources";
 import { WeekDays, WeekPanel } from "./SeasonWeek";
 import { SeasonYear } from "./SeasonYear";
 
@@ -30,7 +34,9 @@ export interface GroupSeasonProps {
   /** What is saved. `answers` is null when it is no longer understood. */
   saved: { answers: SeasonAnswers | null; revision: number } | null;
   /** What the form opens with when there is no season, or when the last one is over. */
-  start: SeasonAnswers;
+  start: SeasonDraft;
+  /** Where the club is: each federation has its own programme. */
+  country: string | null;
   /** The next classes of the group that are in the timetable. */
   sessions: ReadonlyArray<{ id: string; date: string }>;
   back: { href: string; label: string };
@@ -39,7 +45,7 @@ export interface GroupSeasonProps {
 const json = { "content-type": "application/json" };
 
 /** The year of a group: what is worked on each week, and what of it arrives in time. */
-export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, sessions, back }: GroupSeasonProps) {
+export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sessions, back }: GroupSeasonProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
@@ -67,7 +73,9 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     setAnswers(kept.current);
   }, [saved]);
 
-  const season = useMemo(() => (answers ? buildSeason(answers) : null), [answers]);
+  // One kind of season or the other, by the level that she said.
+  const season = useMemo(() => (answers && !competes(answers) ? buildSeason(answers) : null), [answers]);
+  const macro = useMemo(() => (answers && competes(answers) ? buildMacroSeason(answers) : null), [answers]);
 
   // The year is dealt again and the button that was pressed may be drawn in another block: whoever goes with the keyboard goes with it.
   useEffect(() => {
@@ -115,7 +123,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   };
 
   const mark = (id: string, kind: "out" | "more") => {
-    if (!answers || !season) return;
+    if (!answers || competes(answers) || !season) return;
     const was = kind === "out" ? id in answers.out : Boolean(answers.more[id]);
     const without = <T,>(marks: Record<string, T>) => Object.fromEntries(Object.entries(marks).filter(([one]) => one !== id));
     const next = {
@@ -136,8 +144,22 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     send(next, pressed);
   };
 
-  const saveForm = async (next: SeasonAnswers) => {
+  /** Of who competes: she marks an element, or chooses another one, and the plan is made again from this week. */
+  const remake = (next: MacroAnswers, pressed: string, said: string) => {
+    if (!macro) return;
+    const lateIn = ({ plan }: typeof macro) => new Map(plan.tracks.filter(({ late }) => late).map((track) => [track.id, lower(track.said)]));
+    const [was, is] = [lateIn(macro), lateIn(buildMacroSeason(next))];
+    const lost = [...is].filter(([id]) => !was.has(id)).map(([, name]) => name);
+    const won = [...was].filter(([id]) => !is.has(id)).map(([, name]) => name);
+    marked.current = pressed;
+    setAnswers(next);
+    setNotice([said, lost.length ? `Ahora no llega ${listed(lost)}.` : "", won.length ? `Ahora sí llega ${listed(won)}.` : ""].filter(Boolean).join(" "));
+    send(next, pressed);
+  };
+
+  const saveForm = async (written: SeasonAnswers) => {
     await sending.current;
+    const next = savedFrom(written, form === "now" ? kept.current : null, today);
     try {
       await put(next);
     } catch (cause) {
@@ -172,17 +194,39 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     const session = sessions.find((one) => one.date === date);
     return session ? `/owner/attendance/plan?${new URLSearchParams({ organizationId, locationId, sessionId: session.id })}` : null;
   };
-  const request = answers;
+  const request = answers && !competes(answers) ? answers : null;
   const one = season?.weeks[shown];
+  const about = answers
+    ? `${group.name}${group.name.toLowerCase() === WHO_WORDS[answers.who].toLowerCase() ? "" : `, ${WHO_WORDS[answers.who]}`}. ${upper(listed(answers.days.map((day) => WEEKDAYS[day - 1]!)))}, ${answers.minutes} minutos, ${answers.girls === 1 ? "1 gimnasta" : `${answers.girls} gimnastas`}.${over ? ` Terminó el ${dayText(answers.to)}.` : ""}`
+    : "";
+  const change = { label: over ? "Preparar la siguiente" : "Cambiar los datos", open: () => setForm(over ? "next" : "now") };
 
   return (
     <>
-      <p className="mb-2">
+      <p className="mb-2 print:hidden">
         <Link href={back.href} className="inline-flex min-h-11 items-center gap-1.5 px-1 font-semibold underline-offset-4 hover:underline">
           <ClubIcon name="anterior" className="-rotate-90" />
           {back.label}
         </Link>
       </p>
+      {macro ? (
+        <MacroScreen
+          season={macro}
+          look={look}
+          about={about}
+          today={today}
+          titleRef={title}
+          planOf={planOf}
+          onChange={closed ? undefined : change.open}
+          changeLabel={change.label}
+          onMark={
+            closed || over
+              ? undefined
+              : ({ id, said }, mark) => remake(withMark(macro.answers, id, mark, today), `${id} mark`, `${said}: ${mark} sobre 4. El plan sigue desde ahí.`)
+          }
+          onPick={closed || over ? undefined : ({ id }, fig) => remake(withPick(macro.answers, id, fig, today), `${id} pick`, `${elementOf(id, fig)?.name ?? fig}, en su sitio.`)}
+        />
+      ) : (
       <section
         style={groupVars(look)}
         className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-4 pt-5 text-club-paper [--club-focus:#ffffff] sm:p-7 lg:rounded-[30px] lg:p-10 data-[empty=true]:flex data-[empty=true]:min-h-[52vh] data-[empty=true]:flex-col data-[empty=true]:justify-center"
@@ -194,16 +238,11 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
         </h1>
         {request && season ? (
           <>
-            <p className="relative mt-3 text-lg">
-              {group.name}
-              {group.name.toLowerCase() === WHO_WORDS[request.who].toLowerCase() ? "" : `, ${WHO_WORDS[request.who]}`}.{" "}
-              {upper(listed(request.days.map((day) => WEEKDAYS[day - 1]!)))}, {request.minutes} minutos, {request.girls === 1 ? "1 gimnasta" : `${request.girls} gimnastas`}.
-              {over ? ` Terminó el ${dayText(request.to)}.` : ""}
-            </p>
+            <p className="relative mt-3 text-lg">{about}</p>
             {closed ? null : (
               <div className="relative mt-5 flex flex-wrap gap-2">
-                <ClubButton tone="onGroup" onClick={() => setForm(over ? "next" : "now")}>
-                  {over ? "Preparar la siguiente" : "Cambiar los datos"}
+                <ClubButton tone="onGroup" onClick={change.open}>
+                  {change.label}
                 </ClubButton>
               </div>
             )}
@@ -226,6 +265,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           </>
         )}
       </section>
+      )}
 
       {request && season && one ? (
         <>
@@ -243,7 +283,10 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
               title.current?.focus({ preventScroll: true });
             }}
           />
-          <WhereItComesFrom />
+          <SeasonSources
+            ours="cuántas semanas se trabaja cada cosa, no más de tres cosas nuevas a la vez y solo una boca abajo, la voltereta antes que el pino, y que lo que ya sale vuelva por turnos."
+            sources={SOURCES}
+          />
         </>
       ) : null}
 
@@ -252,7 +295,9 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
         <SeasonForm
           name={group.name}
           look={look}
-          answers={form === "now" && answers ? answersToday(answers, today) : start}
+          answers={form === "now" && answers ? draftOf(competes(answers) ? answers : answersToday(answers, today)) : start}
+          country={country}
+          kept={form === "now" ? answers : null}
           today={today}
           fresh={form === "next"}
           onSave={saveForm}
@@ -267,42 +312,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   );
 }
 
-const SOURCES: ReadonlyArray<readonly [string, string, string, string]> = [
-  ["Se cuenta hacia atrás desde el día que compiten.", "Consejo de un entrenador, no un estudio.", "Dave Tilley", "https://shiftmovementscience.com/periodization2/"],
-  ["Primero los pasos, después el elemento, luego unir y al final el ejercicio.", "", "Special Olympics, página 14", "https://special-olympics.be/wp-content/uploads/2022/08/specialolympics_artisticgymnastics.pdf#page=14"],
+const SOURCES: readonly Source[] = [
+  ["Primero los pasos, después el elemento.", "", "Special Olympics, página 14", "https://special-olympics.be/wp-content/uploads/2022/08/specialolympics_artisticgymnastics.pdf#page=14"],
   ["Unas semanas que suben y una suave.", "Lo hacen muchos entrenadores; está poco estudiado.", "Dave Tilley", "https://shiftmovementscience.com/periodization2/"],
-  ["Medio ejercicio, de 2 a 4 veces por semana, antes de los enteros.", "Para gimnastas que compiten.", "Gymnastics BC, página 6", "https://www.gymbc.org/media/lipd1gyc/strength-and-conditioning-manual-2020.pdf#page=6"],
-  ["El ejercicio, decidido unas semanas antes, y la última semana, menos veces.", "Fuente floja: una web comercial.", "CalifGym", "https://califgymnastics.com/gymnastics-meet-preparation/"],
-  ["Lo que no está casi dominado no compite.", "", "Programa de la FIG, página 122", "https://gymnastics.sport/site/pages/education/agegroup-wag-manual-e.pdf#page=122"],
-  ["Lo que pide cada nivel Base, y el punto que resta lo que falta.", "", "RFEG, programa 2027, páginas 4 a 7", "https://rfegimnasia.es/wp-content/uploads/2026/11/GAF_PROGRAMA-TECNICO_2027-14oct.pdf#page=4"],
   ["Los peques, por bloques de unas ocho semanas.", "", "Clases GymFun, federación australiana", "https://www.sportaus.gov.au/__data/assets/pdf_file/0019/1004473/GymFun-Skills-Release-1-LessonPlans.pdf"],
 ];
-
-/** What a manual says, and what is only ours: she has to know which is which. */
-function WhereItComesFrom() {
-  return (
-    <details className="mt-9 rounded-[22px] bg-club-fill p-4 sm:p-5">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-bold [&::-webkit-details-marker]:hidden">
-        De dónde sale el reparto
-        <ClubIcon name="siguiente" />
-      </summary>
-      <p className="mt-3 max-w-[76ch] text-lg">
-        <b className="font-semibold">Lo propone Zaltyko, y es donde más falta hace tu ojo:</b> cuántas semanas se trabaja cada cosa, no más de tres
-        cosas nuevas a la vez y solo una boca abajo, la voltereta antes que el pino, y que lo que ya sale vuelva por turnos.
-      </p>
-      <ul className="mt-4 grid gap-x-10 gap-y-4 md:grid-cols-2">
-        {SOURCES.map(([rule, note, name, href]) => (
-          <li key={rule}>
-            <b className="block font-semibold">{rule}</b>
-            <span className="text-club-soft">
-              {note ? `${note} ` : ""}
-              <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-                {name}
-              </a>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}

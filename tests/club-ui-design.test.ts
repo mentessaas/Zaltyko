@@ -85,6 +85,21 @@ describe("club colours", () => {
     }
   });
 
+  it("ink reads on the first three steps of a group, and its own ink on the last one, day and night", () => {
+    const css = readFileSync("src/components/club/club.css", "utf8");
+    for (const [theme, selector, tone, onLast] of [["light", ".club-scale", "base", "#ffffff"], ["dark", ".dark .club .club-scale", "light", "#161a3a"]] as const) {
+      const rule = css.slice(css.indexOf(`\n${selector} {`), css.indexOf("}", css.indexOf(`\n${selector} {`)));
+      const steps = [...rule.matchAll(/--step-[123]: color-mix\(in srgb, var\(--group(?:-light)?\) (\d+)%/g)].map(([, share]) => Number(share) / 100);
+      expect(steps).toHaveLength(3);
+      expect(rule).toContain(`--on-4: ${onLast}`);
+      const c = CLUB_COLORS[theme];
+      for (const color of LEOTARD_COLORS) {
+        for (const share of steps) expect(contrast(c.ink, mix(color[tone], c.bg, share)), `${color.name} ${theme} ${share}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(onLast, color[tone]), `${color.name} ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("the stylesheet uses the same values", () => {
     const css = readFileSync("src/components/club/club.css", "utf8");
     const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf("}", css.indexOf(`${selector} {`)));

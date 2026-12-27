@@ -147,6 +147,30 @@
   --mark: var(--group-light);
 }
 
+/* Four steps of the group, for the plan of a year: our ink reads on the first three and `--on-4` on the last one. */
+.club-scale {
+  --step-1: color-mix(in srgb, var(--group) 14%, var(--club-bg));
+  --step-2: color-mix(in srgb, var(--group) 28%, var(--club-bg));
+  --step-3: color-mix(in srgb, var(--group) 42%, var(--club-bg));
+  --step-4: var(--group);
+  --on-4: #ffffff;
+}
+
+.dark .club .club-scale {
+  --step-1: color-mix(in srgb, var(--group-light) 14%, var(--club-bg));
+  --step-2: color-mix(in srgb, var(--group-light) 28%, var(--club-bg));
+  --step-3: color-mix(in srgb, var(--group-light) 42%, var(--club-bg));
+  --step-4: var(--group-light);
+  --on-4: #161a3a;
+}
+
+@media print {
+  .club-scale {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 /* The place a missing gymnast leaves on the rack. */
 .club-absent {
   background: color-mix(in srgb, var(--group) 14%, var(--club-bg));

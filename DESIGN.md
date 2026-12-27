@@ -114,7 +114,8 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | `ClassBlock` | A class on the day or on the week (`wrap`: the whole name on narrow blocks) |
 | `PlanForm`, `PlanParts` | A class by its parts, to write and to read. In a club all of them wear the leotard of the group; in a coach's own space, the one of the apparatus |
 | `ClassBuilder` | «Prepárame la clase»: the cloth of the group on top and on each part with an apparatus, as in the plan it ends in |
-| `SeasonYear`, `SeasonBlocks` | The year of a group: one bar for each week on its cloth, and what is worked in each stretch. What is behind steps back |
+| `SeasonYear`, `SeasonBlocks` | The year of a group that does not compete: one bar for each week on its cloth, and what is worked in each stretch. What is behind steps back |
+| `MacroChart`, `MacroWeek`, `MacroProgramme` | The macrocycle of a group that competes: the plan of the year, each week by sessions and what its programme asks for. Technical words, because whoever reads it has the title. Its four tones come from the leotard, with `club-scale` |
 | `EmptyStage` | A part of the club with nothing in it: cloth, a gymnast and the one thing to do now |
 | `StageHeader` | The heading of a screen that has no group to take its colour from (Ayudante, Avisos) |
 | `PanelCloth` | The colour of the section for the headings of the screens not redrawn yet |
