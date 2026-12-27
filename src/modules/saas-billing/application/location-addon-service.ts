@@ -49,6 +49,7 @@ export async function syncOrganizationLocationAddon(input: {
   const item = subscriptionObject.items.data.find((candidate) =>
     (typeof candidate.price === "string" ? candidate.price : candidate.price.id) === price
   );
+  if (item && item.quantity === quantity) return;
   const key = createHash("sha256").update(
     `${input.organizationId}:${input.idempotencyKey}:${quantity}:${price}`
   ).digest("hex");

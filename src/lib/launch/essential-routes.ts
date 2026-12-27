@@ -58,6 +58,9 @@ export const RETIRED_OLD_PANEL_API_PREFIXES = [
   "/api/push", "/api/push-tokens", "/api/quick-actions", "/api/rate-limit-test",
   "/api/receipts", "/api/reports", "/api/stripe/checkout", "/api/templates",
   "/api/transactions", "/api/user-preferences", "/api/users", "/api/whatsapp",
+  // Advanced analytics: its screens are outside the launch. Before opening it
+  // again, what it says about money is for owner and admin (`canSeeMoney`).
+  "/api/v1/capacity", "/api/v1/health-scores", "/api/v1/insights", "/api/v1/metrics", "/api/v1/retention",
 ] as const;
 
 function atSegment(pathname: string, prefix: string): boolean {

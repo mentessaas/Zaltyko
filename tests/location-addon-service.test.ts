@@ -58,6 +58,13 @@ describe("sincronización de sedes adicionales", () => {
     }, { idempotencyKey: expect.stringMatching(/^[a-f0-9]{64}$/) });
   });
 
+  it("leaves the line alone when it already has those sites", async () => {
+    mocks.retrieve.mockResolvedValue({ items: { data: [{ id: "si_existing", quantity: 2, price: { id: "price_location_month" } }] } });
+    await syncOrganizationLocationAddon({ organizationId: orgA, idempotencyKey: "same-sites-123" });
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("elimina el concepto cuando queda una sola sede activa", async () => {
     mocks.execute.mockReset().mockResolvedValueOnce({ rows: [subscription] }).mockResolvedValueOnce({ rows: [{ count: 1 }] });
     mocks.retrieve.mockResolvedValue({ items: { data: [{ id: "si_existing", price: { id: "price_location_month" } }] } });

@@ -10,6 +10,7 @@ const mockStripe = {
 };
 
 // Mock del cliente de Stripe
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/stripe/client", () => ({
   getStripeClient: vi.fn(() => mockStripe),
 }));

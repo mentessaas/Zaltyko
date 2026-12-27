@@ -9,8 +9,8 @@ export type Candidate = { id: string; name: string };
 export type PricePlanOption = {
   id: string;
   name: string;
-  amountCents: number;
-  currency: string;
+  /** Only for whoever sees money in the academy. */
+  price: { amountCents: number; currency: string } | null;
   cadence: string;
 };
 

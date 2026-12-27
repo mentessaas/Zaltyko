@@ -27,6 +27,9 @@ export type DirectoryAccess = Readonly<{
   canSeeMoney: boolean;
 }>;
 
+/** Money is for owner and admin. For answers that need no more than this. */
+export const seesMoney = ({ member }: Pick<OwnerScope, "member">) => member.role === "owner" || member.role === "admin";
+
 export function directoryAccess(scope: OwnerScope): DirectoryAccess {
   const { role, locationScopeMode } = scope.member;
   const isCoach = role === "coach";
@@ -38,7 +41,7 @@ export function directoryAccess(scope: OwnerScope): DirectoryAccess {
     wholeAcademy: scope.canViewOrganizationAggregate && scope.selectedLocationId === null,
     isCoach,
     canSeeFamily: !isCoach && locationScopeMode === "all",
-    canSeeMoney: role === "owner" || role === "admin",
+    canSeeMoney: seesMoney(scope),
   };
 }
 

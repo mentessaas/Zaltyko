@@ -4,6 +4,7 @@
  * canonical price and hashes the snapshot.
  */
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { linePriceId, planAndLocations, withoutLocationLines } from "@/modules/saas-billing/domain/plan-lines";
 import { sameInstant } from "../reconciliation-time";
 import type { SaasBillingInterval, SaasStripeConfig } from "../saas-billing-config";
 import { dateIso, record, stringId, canonicalJson, sha256 } from "./canonical";
@@ -110,19 +111,6 @@ export function epochFrom(value: unknown): string {
  * @internal Uso exclusivo de reconciliation/*; la API pública está en
  * reconciliation-service.ts.
  */
-export function linePriceReference(line: Record<string, unknown>): string | null {
-  const legacy = line.price;
-  const legacyId = stringId(legacy);
-  if (legacyId) return legacyId;
-  const pricing = record(line.pricing);
-  const details = record(pricing?.price_details);
-  return stringId(details?.price);
-}
-
-/**
- * @internal Uso exclusivo de reconciliation/*; la API pública está en
- * reconciliation-service.ts.
- */
 export function toSubscriptionEvidence(
   value: unknown,
   config: SaasStripeConfig
@@ -130,15 +118,12 @@ export function toSubscriptionEvidence(
   const subscription = record(value);
   const reference = typeof subscription?.id === "string" ? subscription.id : null;
   const customerReference = stringId(subscription?.customer);
-  const items = record(subscription?.items);
-  const itemRows = Array.isArray(items?.data) ? items.data : [];
-  const item = record(itemRows[0]);
+  const item = planAndLocations(record(subscription?.items)?.data, config.locationPrices)?.plan;
   if (
     !reference ||
     !customerReference ||
     subscription?.livemode !== (config.environment === "live") ||
-    itemRows.length !== 1 ||
-    item?.quantity !== 1
+    !item
   ) {
     throw fail("UNVERIFIED_PROVIDER_EVENT", "La suscripción no coincide con la cuenta SaaS", 409);
   }
@@ -311,11 +296,14 @@ export async function retrieveProviderEvidence(input: {
     const invoiceSub = subscriptionReferenceFromInvoice(invoice);
     const lines = record(invoice.lines);
     const lineRows = Array.isArray(lines?.data) ? lines.data : [];
-    const matchingLines = lineRows
-      .map((entry) => record(entry))
-      .filter((entry): entry is Record<string, unknown> => entry !== null);
+    const matchingLines = withoutLocationLines(
+      lineRows
+        .map((entry) => record(entry))
+        .filter((entry): entry is Record<string, unknown> => entry !== null),
+      config.locationPrices
+    );
     const paidLine = matchingLines.length === 1 ? matchingLines[0] : null;
-    const priceReference = paidLine ? linePriceReference(paidLine) : null;
+    const priceReference = paidLine ? linePriceId(paidLine) : null;
     const period = record(paidLine?.period);
     const periodStartedAt = dateIso(period?.start);
     const periodEndsAt = dateIso(period?.end);

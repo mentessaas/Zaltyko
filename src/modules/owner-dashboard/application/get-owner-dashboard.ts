@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
@@ -209,6 +209,7 @@ export async function getOwnerDashboard(
       ])
     ).values()
   );
+  const { canSeeMoney } = directoryAccess(scope);
   const insightLocationCondition = selectedLocationId
     ? eq(insights.locationId, selectedLocationId)
     : undefined;
@@ -229,7 +230,8 @@ export async function getOwnerDashboard(
       and(
         eq(insights.organizationId, organizationId),
         inArray(insights.status, ["open", "viewed"]),
-        insightLocationCondition
+        insightLocationCondition,
+        canSeeMoney ? undefined : ne(insightRuleVersions.key, "overdue_collections")
       )
     )
     .orderBy(desc(insights.priorityScore), desc(insights.lastSeenAt))
@@ -345,9 +347,10 @@ export async function getOwnerDashboard(
     contributionRows.map((item) => [item.metricKey, item])
   );
 
-  const visibleValues = directoryAccess(scope).canSeeMoney
+  const visibleValues = canSeeMoney
     ? runValues
-    : runValues.filter((value) => definitionByKey.get(value.metricKey)?.unit !== "currency_minor");
+    : // A rate of collection also carries both amounts: any value with a currency is money.
+      runValues.filter((value) => value.currency === null && definitionByKey.get(value.metricKey)?.unit !== "currency_minor");
   const metrics = visibleValues.map((value) => {
     const definition = definitionByKey.get(value.metricKey);
     const contribution = contributionByKey.get(value.metricKey);
