@@ -126,6 +126,23 @@ describe("opciones de tarifas y clases con alcance Owner", () => {
     );
   });
 
+  it.each([
+    ["owner", true],
+    ["admin", true],
+    ["manager", false],
+  ])("a %s sees what a tariff costs: %s", async (role, sees) => {
+    vi.mocked(resolveOwnerScope).mockResolvedValue({
+      organization: { id: organizationId },
+      member: { id: memberId, role },
+      locations: [],
+      selectedLocationId: locationId,
+    } as never);
+    const plan = { id: "plan", name: "Dos días", amountCents: 3500, currency: "EUR", cadence: "monthly" };
+    mocks.limit.mockResolvedValueOnce([plan]).mockResolvedValueOnce([]);
+    const { data } = await (await GET(request())).json();
+    expect(data.items).toEqual([sees ? plan : { id: "plan", name: "Dos días", cadence: "monthly" }]);
+  });
+
   it("explicita el truncado sin convertir un catálogo parcial en completo", async () => {
     mocks.limit.mockResolvedValueOnce([]).mockResolvedValueOnce(
       Array.from({ length: 101 }, (_, index) => ({

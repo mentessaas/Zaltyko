@@ -95,6 +95,14 @@ describe("consultas de inscripción sin respuestas obsoletas", () => {
     expect(date).toHaveAttribute("max", "2027-06-30");
     expect(fetchMock.mock.calls.filter(([, options]) => options.method === "POST")).toHaveLength(0);
   });
+  it("offers a tariff by its name to whoever does not see money", async () => {
+    fetchMock.mockImplementation(async (url: string) => url.startsWith("/api/v1/owner/price-plans/options?")
+      ? response({ ok: true, data: { organizationId, locationId: new URL(url, "https://synthetic.invalid").searchParams.get("locationId"), items: [{ id: "price-1", name: "Tarifa A", cadence: "monthly" }] } })
+      : response({ ok: true, data: { items: [] } }));
+    render(<OwnerEnrollmentsManager bundle={bundle} selectedStatus="all" />);
+    await tick();
+    expect(screen.getByRole("option", { name: "Tarifa A" })).toHaveValue("price-1");
+  });
   it("envía la fecha ajustada cuando se confirma un alta para una clase futura", async () => {
     const futureClass = {
       ...classBase,

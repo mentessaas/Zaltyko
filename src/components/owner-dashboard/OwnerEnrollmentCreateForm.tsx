@@ -443,7 +443,7 @@ export function OwnerEnrollmentCreateForm({
               <option value="">Sin tarifa asignada</option>
               {pricePlans.map((plan) => (
                 <option key={plan.id} value={plan.id}>
-                  {plan.name} · {formatMoney(plan.amountCents, plan.currency)}
+                  {plan.price ? `${plan.name} · ${formatMoney(plan.price.amountCents, plan.price.currency)}` : plan.name}
                 </option>
               ))}
             </select>

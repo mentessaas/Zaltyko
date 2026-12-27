@@ -18,6 +18,7 @@ import {
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { directoryAccess } from "@/modules/owner-directory/application/access";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -63,6 +64,7 @@ export async function GET(request: Request) {
       organizationId: query.data.organizationId,
       locationId: query.data.locationId,
     });
+    const { canSeeMoney } = directoryAccess(scope);
     const limit = await rateLimit({
       identifier: getVerifiedTenantRateLimitIdentifier(
         request,
@@ -121,7 +123,8 @@ export async function GET(request: Request) {
       return {
         organizationId: scope.organization.id,
         locationId: query.data.locationId,
-        items: plans,
+        // Whoever does not see money picks the tariff by its name.
+        items: canSeeMoney ? plans : plans.map(({ id, name, cadence }) => ({ id, name, cadence })),
         classTemplates: classes.slice(0, 100),
         classTemplatesHasMore: classes.length > 100,
       };

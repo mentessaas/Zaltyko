@@ -83,6 +83,8 @@ describe("launch public API allowlist", () => {
     for (const route of [
       "/api/notifications/send", "/api/whatsapp/send", "/api/assessments/export", "/api/athletes/export",
       "/api/athletes/x/guardians/y", "/api/transactions/export", "/api/public/academies/x/contact", "/api/me/schedule",
+      "/api/v1/insights/x/actions", "/api/v1/metrics/active_athletes", "/api/v1/health-scores/current", "/api/v1/capacity/heatmap",
+      "/api/v1/retention/cohorts",
     ]) {
       expect(isRetiredLaunchApi(route), route).toBe(true);
     }
