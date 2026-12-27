@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
+import { notSuspended } from "@/lib/authz/not-suspended";
 import { db } from "@/db";
 import {
   athletes,
@@ -69,6 +70,7 @@ export async function resolveFamilyPortalAccess(input: {
       and(
         eq(guardians.authUserId, input.userId),
         eq(guardians.isActive, true),
+        notSuspended(guardians.authUserId),
         inArray(organizations.status, [...FAMILY_PORTAL_ORGANIZATION_STATUSES])
       )
     )

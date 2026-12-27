@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 
+import { notSuspended } from "@/lib/authz/not-suspended";
 import { db } from "@/db";
 import {
   locations,
@@ -87,7 +88,8 @@ export async function resolveOwnerScope(input: {
     .where(
       and(
         eq(organizationMembers.userId, input.userId),
-        eq(organizationMembers.status, "active")
+        eq(organizationMembers.status, "active"),
+        notSuspended(organizationMembers.userId)
       )
     )
     .orderBy(asc(organizations.name))

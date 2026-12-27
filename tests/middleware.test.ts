@@ -212,14 +212,14 @@ describe("middleware", () => {
     expect(body).not.toMatch(/<script|<link|https?:\/\//);
   });
 
-  it.each(["/pricing", "/auth/callback", "/owner", "/owner/subscription", "/api/v1/owner/saas/usage", "/marketplaces", "/owner/insights-extra", "/api/productsx", "/api/public/academies"])("keeps essential or distinct segment %s on its existing route", async path => {
+  it.each(["/pricing", "/auth/callback", "/owner", "/owner/subscription", "/api/v1/owner/saas/usage", "/marketplaces", "/owner/insights-extra", "/api/productsx", "/api/public/trial-requests"])("keeps essential or distinct segment %s on its existing route", async path => {
     const response = await middleware(new NextRequest(`https://zaltyko.test${path}`));
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
   it("allows an API mutation when the rate limit succeeds", async () => {
     const response = await middleware(
-      new NextRequest("https://zaltyko.test/api/athletes", { method: "POST" })
+      new NextRequest("https://zaltyko.test/api/academies", { method: "POST" })
     );
 
     expect(response.status).toBe(200);
@@ -234,7 +234,7 @@ describe("middleware", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://jegxfahsvugilbthbked.supabase.co";
     try {
       const response = await middleware(
-        new NextRequest("https://zaltyko-preview.vercel.app/api/athletes", { method: "POST" })
+        new NextRequest("https://zaltyko-preview.vercel.app/api/academies", { method: "POST" })
       );
 
       expect(response.status).toBe(503);
@@ -258,7 +258,7 @@ describe("middleware", () => {
     delete process.env.DATABASE_URL_POOL;
     try {
       const response = await middleware(
-        new NextRequest("https://zaltyko-preview.vercel.app/api/athletes", { method: "POST" })
+        new NextRequest("https://zaltyko-preview.vercel.app/api/academies", { method: "POST" })
       );
 
       expect(response.status).toBe(200);
@@ -284,7 +284,7 @@ describe("middleware", () => {
       "postgresql://postgres.jegxfahsvugilbthbked:placeholder@aws-0-eu-north-1.pooler.supabase.com:6543/postgres";
     try {
       const response = await middleware(
-        new NextRequest("https://zaltyko-preview.vercel.app/api/athletes", { method: "POST" })
+        new NextRequest("https://zaltyko-preview.vercel.app/api/academies", { method: "POST" })
       );
 
       expect(response.status).toBe(503);
@@ -309,7 +309,7 @@ describe("middleware", () => {
     });
 
     const response = await middleware(
-      new NextRequest("https://zaltyko.test/api/athletes", { method: "POST" })
+      new NextRequest("https://zaltyko.test/api/academies", { method: "POST" })
     );
 
     expect(response.status).toBe(429);

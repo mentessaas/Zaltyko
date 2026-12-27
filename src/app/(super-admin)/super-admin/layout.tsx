@@ -26,7 +26,8 @@ export default async function SuperAdminLayout({ children }: { children: ReactNo
     redirect("/auth/login");
   }
 
-  const profile = user ? await getCurrentProfile(user.id) : null;
+  const found = user ? await getCurrentProfile(user.id) : null;
+  const profile = found?.isSuspended ? null : found;
   const effectiveProfile = profile ?? (devSession
     ? {
         id: devSession.profileId,

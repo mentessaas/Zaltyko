@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { metricDefinitions, metricRunValues, metricRuns } from "@/db/zaltyko-schema";
 import { getPipelineFreshness } from "@/modules/analytics/application/pipeline-freshness";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { directoryAccess } from "@/modules/owner-directory/application/access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 export const metricSeriesQuerySchema = z.object({
@@ -62,7 +63,9 @@ export async function getMetricSeries(input: {
     locationId: scope.selectedLocationId,
   });
   const [definition] = await db.select().from(metricDefinitions).where(eq(metricDefinitions.key, metricKey)).limit(1);
-  if (!definition) throw new OperationalError("NOT_FOUND", "Métrica no encontrada", 404);
+  if (!definition || (definition.unit === "currency_minor" && !directoryAccess(scope).canSeeMoney)) {
+    throw new OperationalError("NOT_FOUND", "Métrica no encontrada", 404);
+  }
 
   const locationCondition = scope.selectedLocationId
     ? eq(metricRunValues.locationId, scope.selectedLocationId)

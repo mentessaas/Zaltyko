@@ -17,6 +17,7 @@ import {
   type PipelineFreshness,
 } from "@/modules/analytics/application/pipeline-freshness";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { directoryAccess } from "@/modules/owner-directory/application/access";
 
 export type DashboardDataState = "ready" | "empty" | "stale" | "insufficient";
 
@@ -344,7 +345,10 @@ export async function getOwnerDashboard(
     contributionRows.map((item) => [item.metricKey, item])
   );
 
-  const metrics = runValues.map((value) => {
+  const visibleValues = directoryAccess(scope).canSeeMoney
+    ? runValues
+    : runValues.filter((value) => definitionByKey.get(value.metricKey)?.unit !== "currency_minor");
+  const metrics = visibleValues.map((value) => {
     const definition = definitionByKey.get(value.metricKey);
     const contribution = contributionByKey.get(value.metricKey);
     return {

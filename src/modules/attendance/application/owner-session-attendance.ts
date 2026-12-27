@@ -1,6 +1,7 @@
 import { and, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { notSuspended } from "@/lib/authz/not-suspended";
 import { db } from "@/db";
 import {
   attendanceRecords,
@@ -102,7 +103,8 @@ export async function resolveSessionAttendanceAccess(command: {
       and(
         eq(organizationMembers.organizationId, input.organizationId),
         eq(organizationMembers.userId, input.userId),
-        eq(organizationMembers.status, "active")
+        eq(organizationMembers.status, "active"),
+        notSuspended(organizationMembers.userId)
       )
     )
     .limit(1);
