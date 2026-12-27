@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { linePriceId, planAndLocations, withoutLocationLines } from "@/modules/saas-billing/domain/plan-lines";
+import { endsWithThePeriod, linePriceId, planAndLocations, withoutLocationLines } from "@/modules/saas-billing/domain/plan-lines";
 
 const sites = { month: "price_site_month", year: "price_site_year" };
 const plan = { price: { id: "price_plan" }, quantity: 1 };
@@ -36,5 +36,22 @@ describe("the plan and the extra sites of a payment", () => {
     const newer = { pricing: { price_details: { price: "price_site_year" } } };
     expect(withoutLocationLines([extra(1), plan, newer, extra(1)], sites)).toEqual([plan]);
     expect([linePriceId({ price: "a" }), linePriceId(plan), linePriceId(newer), linePriceId({})]).toEqual(["a", "price_plan", "price_site_year", null]);
+  });
+});
+
+describe("whether a contract ends with the period already paid", () => {
+  const items = { data: [{ current_period_end: 1799914953 }, { current_period_end: 1799914953 }] };
+
+  it.each([
+    ["the old flag", { cancel_at_period_end: true, cancel_at: null, items }, true],
+    // What Stripe's own page left on 2026-12-27 when an invented club cancelled there.
+    ["a date to end on, the end of the period", { cancel_at_period_end: false, cancel_at: 1799914953, items }, true],
+    ["the period on the contract itself", { cancel_at_period_end: false, cancel_at: 1799914953, current_period_end: 1799914953 }, true],
+    ["a later date: it still renews", { cancel_at_period_end: false, cancel_at: 1802593353, items }, false],
+    ["nothing", { cancel_at_period_end: false, cancel_at: null, items }, false],
+    ["a date without any period", { cancel_at_period_end: false, cancel_at: 1799914953 }, false],
+    ["a flag that is not one", { cancel_at_period_end: "true", items }, false],
+  ])("%s", (_label, subscription, ends) => {
+    expect(endsWithThePeriod(subscription)).toBe(ends);
   });
 });

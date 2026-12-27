@@ -33,6 +33,12 @@ source:
 - Fuera de España el formulario dice por qué todavía no hay niveles, y no ofrece los españoles.
 - Sin SQL nuevo: usa la tabla `group_seasons`, aplicada solo en staging. Una temporada guardada con la versión anterior se prepara otra vez. Ninguna entrenadora ha revisado aún los tiempos ni las dosis. `docs/producto/temporada-del-grupo.md`.
 
+## 2026-12-27 — Quien ya paga no ve el formulario para contratar
+
+- En «Plan y facturación», quien paga, conserva días pagados o debe un pago ya no ve los precios ni el formulario de la factura: el servidor no le deja contratar otra vez.
+- Junto a «Gestionar suscripción» se dice para qué sirve, solo cuando se puede usar: tarjeta, pagos y baja.
+- Una baja hecha en la página de Stripe llega como fecha de fin (`cancel_at`) y no con la marca de siempre: el panel seguía diciendo «Suscripción activa» sin avisar de que no se renueva. Ahora entiende las dos (`endsWithThePeriod`).
+
 ## 2026-12-27 — Clubes con varias sedes, importes y direcciones del panel antiguo
 
 - **Un club con varias sedes recibe el plan que paga.** El pago lleva dos líneas (plan y sedes extra) y las comprobaciones solo admitían una. Ahora las leen todas en un mismo sitio, `src/modules/saas-billing/domain/plan-lines.ts`. Los cobros reales de Zaltyko siguen cerrados: no ha afectado a nadie.
