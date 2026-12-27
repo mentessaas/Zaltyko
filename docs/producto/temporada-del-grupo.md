@@ -64,7 +64,8 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
    back from a holiday, nor once there are whole routines. At most two that turn over in the same week.
 3. What the level asks for goes first on its apparatus; then a dismount that is missing, a bonus and the next level, and only if they
    can be there in time.
-4. In the week of a competition, only what is ready. The last class before it is an hour, the four apparatus once.
+4. In the week of a competition, only what was in the rehearsal, vault included, and never a vault that she has not marked. The last
+   class before it is an hour, the four apparatus once.
 5. After ten days without class, the first two classes on each apparatus have no saltos, no whole routines and nothing new that
    lands. In the first two weeks of the season, neither.
 6. A limit of landings for each day (four for each year of age, less in easy weeks and coming back) and for each week (a third more

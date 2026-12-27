@@ -183,7 +183,7 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
         ok(app === "VT" || work.every(({ ids, sets, reps }) => !ids.some((id) => SKILL[id]!.impact) || sets * reps <= 12), `${at} ${app} too many falls`);
         ok(app !== "VT" || work.reduce((sum, { sets, ids }) => sum + sets * ids.length, 0) <= 16, `${at} too many vaults`);
         ok(!work.some(({ kind }) => kind === "next") || week.content === "elementos" || week.content === "enlaces", `${at} the next level beside routines`);
-        ok(!(eve || week.micro === "C") || !work.some(({ phase }) => phase === "aprendizaje" || phase === "perfeccionamiento"), `${at} something not ready in the week of a competition`);
+        ok(app === "VT" || !(eve || week.micro === "C") || !work.some(({ phase }) => phase === "aprendizaje" || phase === "perfeccionamiento"), `${at} something not ready in the week of a competition`);
         const times = (done.get(`${app} ${back(session.date)}`) ?? 0) + 1;
         done.set(`${app} ${back(session.date)}`, times);
         if (away >= 14 || times > 2) continue;
@@ -268,6 +268,22 @@ describe("the macrocycle of any group, counted from outside", () => {
       for (const week of weeks.filter(({ n }) => n <= macro.main && n > macro.main - 5)) {
         const ready = new Set(macro.tracks.filter(({ state }) => state[week.n] === "listo").map(({ said }) => said));
         for (const { date, blocks } of sessionsOf(macro, week.n)) for (const { app, without } of blocks) ok(!without.some((name) => ready.has(name)), `${date} ${app} without ${without.filter((name) => ready.has(name))}`);
+      }
+    }
+    // What was not in the rehearsal does not come in that week, neither in the routine nor by itself.
+    for (const week of weeks.filter(({ micro }) => micro === "A")) {
+      const rehearsal = sessionsOf(macro, week.n).find((one) => one.rehearsal);
+      for (let n = week.n + 1; rehearsal && macro.weeks[n]?.micro === "C"; n += 1) {
+        for (const { date, blocks } of sessionsOf(macro, n)) {
+          const vaults = (of: typeof blocks) => of.filter(({ app }) => app === "VT").flatMap(({ work }) => work.flatMap(({ names }) => names));
+          ok(vaults(blocks).every((name) => vaults(rehearsal.blocks).includes(name)), `${date} vaults ${vaults(blocks)}, and the rehearsal was with ${vaults(rehearsal.blocks)}`);
+          for (const { app, without, half, full, work } of blocks.filter((one) => one.app !== "VT")) {
+            for (const name of rehearsal.blocks.find((one) => one.app === app)!.without) {
+              ok(!(half || full) || without.includes(name), `${date} ${name} in the routine, and it was not in the rehearsal`);
+              ok(!work.some(({ names, code }) => names.includes(name) && code !== "Salida"), `${date} ${name} drilled, and it was not in the rehearsal`);
+            }
+          }
+        }
       }
     }
     // Nobody competes without having trained a dismount.

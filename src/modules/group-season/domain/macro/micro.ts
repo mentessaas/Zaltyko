@@ -202,6 +202,13 @@ function makeWeek(macro: Macro, n: number): Session[] {
   const sessions = deal(macro, n);
   /** Coming back, the first two classes on each apparatus; and the first two weeks of the season, all of them. */
   const easing = easingOf(macro, n, sessions);
+  /** What competes is what was in the rehearsal: in the week of a competition, it counts what there was in the one before. */
+  let at = n;
+  while (macro.weeks[at]?.micro === "C" && at > 0) at -= 1;
+  if (week.micro !== "C" || macro.weeks[at]!.micro !== "A") at = n;
+  const rehearsed = at < n ? sessionsOf(macro, at).find(({ rehearsal }) => rehearsal) : undefined;
+  const heldBack = (track: Track) =>
+    at < n && (track.state[at] !== "listo" || Boolean(rehearsed?.blocks.find(({ app }) => app === track.app)?.without.includes(track.said)));
   const by = new Map(macro.tracks.map((track) => [track.id, track]));
   const stage = week.content!;
   const say = (id: string) => by.get(id)?.said ?? skillAs(id, level).said;
@@ -211,11 +218,11 @@ function makeWeek(macro: Macro, n: number): Session[] {
     if (!mine.length) continue;
     const spec = level.spec[app];
     const routines = stage === "medio" || stage === "completo";
-    const vault = app === "VT" ? vaultAt(macro, n) : null;
+    const vault = app === "VT" ? vaultAt(macro, at) : null;
     /** What is judged this year. */
     const all = [...spec.reqs, ...(spec.comp ?? []).map((id) => ({ code: "Salida", skills: [id] as readonly string[] }))];
     const codeOf = (id: string) => all.find(({ skills }) => skills.includes(id))?.code;
-    const tracks = macro.tracks.filter((track) => track.app === app).map((track) => ({ track, phase: phaseOf(macro, track, n) }));
+    const tracks = macro.tracks.filter((track) => track.app === app).map((track) => ({ track, phase: heldBack(track) ? null : phaseOf(macro, track, n) }));
 
     // ---------- What is being learnt
     const learning = tracks.filter(({ phase }) => phase === "aprendizaje" || phase === "perfeccionamiento");
@@ -240,7 +247,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
     const isOpen = ({ skills }: { skills: readonly string[] }) => skills.some((id) => SKILL[id]!.open);
     const pending = spec.reqs.filter(isOpen).map(({ code }) => code);
     const chosen = (code: string) => !vault || code === vault || (stage === "elementos" && code === "a");
-    const phaseIn = (id: string) => phaseOf(macro, by.get(id)!, n);
+    const phaseIn = (id: string) => (heldBack(by.get(id)!) ? null : phaseOf(macro, by.get(id)!, n));
     const held = [
       ...all.filter(({ code }) => chosen(code)).map(({ code, skills }) => ({
         code,
@@ -260,15 +267,15 @@ function makeWeek(macro: Macro, n: number): Session[] {
     // Until the new dismount or vault is there, the best of the ones before that they already do.
     const oldVault = Object.values(input.levels[rank - 1]?.propose ?? {})[0];
     /** The new vault is there by the plan and not by her mark: the one before stays beside it. */
-    const newVault = app === "VT" ? tracks.find(({ track }) => (vault ? codeOf(track.id) === "b" : track.kind === "own") && isForeseen(macro, track, n))?.track : undefined;
+    const newVault = app === "VT" ? tracks.find(({ track }) => (vault ? codeOf(track.id) === "b" : track.kind === "own") && isForeseen(macro, track, at))?.track : undefined;
     if (newVault && vault === "b") {
       const [first] = spec.reqs[0]!.skills;
       held.unshift({ code: "a", ids: [first!], names: [say(first!)], kind: "own", phase: routines ? (stage as Phase) : "consolidacion", weight: 1 });
     }
     for (const { code, skills } of routines ? all.filter((one) => one.code === "Salida" || one.code === "Salto") : []) {
-      if (skills.every((id) => isReadyAt(macro, id, n)) && !(newVault && code === "Salto")) continue;
+      if (skills.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!)) && !(newVault && code === "Salto")) continue;
       const before = DISMOUNTS[app].slice(0, Math.max(0, DISMOUNTS[app].indexOf(skills[0]!)));
-      const usual = before.reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, n) : macro.past.has(id)));
+      const usual = before.reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, at) : macro.past.has(id)));
       const name = app === "VT" && oldVault ? skillAs("vt-fig", level, oldVault).said : usual && SKILL[usual]!.name;
       if (name) held.unshift({ code, ids: [usual ?? "vt-paloma"], names: [name], kind: "own", phase: stage as Phase, weight: 1 });
     }
@@ -287,7 +294,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
     }
     /** What the routine should have: asked for, or the dismount that its value needs. */
     const wanted = tracks.filter(({ track }) => track.kind === "own" || (track.kind === "option" && app !== "VT" && macro.shown.has(track.id))).map(({ track }) => track);
-    const missing = wanted.filter((track) => track.state[n] !== "listo").map(({ said }) => said);
+    const missing = wanted.filter((track) => track.state[n] !== "listo" || heldBack(track)).map(({ said }) => said);
     const waiting = wanted.filter((track) => track.state[n] === "listo" && FLIES.test(track.id)).map(({ said }) => said);
     const unseen = app === "VT" ? (newVault ? [newVault.said] : []) : wanted.filter((track) => isForeseen(macro, track, n)).map(({ said }) => said);
 
@@ -303,7 +310,9 @@ function makeWeek(macro: Macro, n: number): Session[] {
       const careful = easing(app, date);
       block.pending = pending;
       // Just back: what flies or ends in a salto waits, and there are no whole routines.
-      const ready = held.filter(({ ids }) => !(careful && ids.some((id) => FLIES.test(id))));
+      // And before competing, a vault that she has not marked is not vaulted: only the one of the rehearsal.
+      const untold = newVault && (week.micro === "A" || week.micro === "C") ? newVault.said : null;
+      const ready = held.filter(({ ids, names }) => !(careful && ids.some((id) => FLIES.test(id))) && !(untold && names.includes(untold)));
       // SOURCED as a ceiling: 39 whole routines in 23 h near the competition (Nanu and Savu). OURS: two on each apparatus,
       // one in the week before, and only every other day in the last one.
       const eveOfDay = eve && input.meets.some((meet) => meet.date === plus(date, 1));
@@ -316,7 +325,6 @@ function makeWeek(macro: Macro, n: number): Session[] {
       } else if (app !== "VT" && !eve && stage === "medio") block.half = week.micro === "R" ? 1 : 2;
       if (app !== "VT" && (block.half || block.full)) {
         block.without = careful ? [...missing, ...waiting] : missing;
-        block.unseen = unseen.filter((name) => !block.without.includes(name));
       }
 
       // Each thing once a week: first the dismount and what lands, and of the rest, what does not fit is not always the same.
@@ -341,7 +349,13 @@ function makeWeek(macro: Macro, n: number): Session[] {
       const dismount = others.filter(({ code }) => code === "Salida");
       const take = [...due, ...dismount, ...news, ...others.filter((one) => !dismount.includes(one))].slice(0, Math.max(most, due.length));
       for (const { ids } of take) for (const id of ids) drilled.set(id, date);
-      if (app === "VT") block.unseen = unseen.filter((name) => take.some(({ names }) => names.includes(name)));
+      const inside = block.half + block.full > 0;
+      block.unseen = unseen.filter((name) => !block.without.includes(name) && (inside || take.some(({ names }) => names.includes(name))));
+      // The vault of the level, although it is not ready: it is the one they compete with, and with the help it needs.
+      if (!take.length && app === "VT" && !careful) {
+        const own = macro.tracks.find((track) => track.app === app && track.kind === "own" && track.state[at] !== "listo" && track.state[at] !== "espera");
+        if (own) take.push({ ids: [own.id], names: [own.said], code: codeOf(own.id) ?? "Salto", kind: "own", phase: "perfeccionamiento", weight: 1 });
+      }
       if (!take.length && !pending.length) {
         const id = spec.reqs[0]!.skills[0]!;
         const ids = [SKILL[id]!.after?.[0] ?? id];
@@ -381,7 +395,9 @@ function makeWeek(macro: Macro, n: number): Session[] {
   for (const session of sessions) spare(session, level);
   const total = () => sessions.reduce((sum, { landings }) => sum + landings, 0);
   const before = [1, 2, 3].flatMap((k) => sessionsOf(macro, n - k).length ? [sessionsOf(macro, n - k).reduce((sum, { landings }) => sum + landings, 0)] : []);
-  const cap = Math.max(landingsOf(input.youngest), RISE * Math.max(0, ...before));
+  const most = Math.max(0, ...before);
+  // A week to recover has its own, lower.
+  const cap = week.micro === "R" && week.period !== "transitorio" && most ? Math.max(landingsOf(input.youngest) / 2, 0.7 * most) : Math.max(landingsOf(input.youngest), RISE * most);
   if (total() > cap) {
     const share = cap / total();
     for (const session of sessions) {
