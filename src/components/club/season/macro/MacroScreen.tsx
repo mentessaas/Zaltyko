@@ -131,10 +131,10 @@ export function MacroScreen({
         <MacroLegend />
       </section>
 
-      <MacroWeek season={season} week={week} planOf={planOf} onWeek={setChosen} />
+      <MacroWeek season={season} week={week} today={today} planOf={planOf} onWeek={setChosen} />
       <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} />
 
-      <section className="mt-9 print:break-inside-avoid">
+      <section className="mt-9 print:break-inside-avoid print:[zoom:0.8]">
         <h2 className="text-[26px] font-bold lg:text-[32px]">Controles y competiciones</h2>
         <ol className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-4">
           {spots.map(({ n, kind, when, name, what }) => (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
@@ -17,11 +18,13 @@ import { SessionParts } from "./SessionParts";
 export function MacroWeek({
   season,
   week,
+  today,
   planOf,
   onWeek,
 }: {
   season: MacroSeason;
   week: number;
+  today: string;
   /** Where the plan of the class of that day is, if it is already in the timetable. */
   planOf: (date: string) => string | null;
   onWeek: (week: number) => void;
@@ -31,6 +34,9 @@ export function MacroWeek({
   const { plan } = one;
   const sessions = sessionsOf(plan, one.n);
   const { elements, half, full } = sumsOf(plan.input.level, sessions);
+  /** On a phone, one session at a time: the next one there is. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = [picked, today].flatMap((date) => (date && sessions.find((session) => session.date >= date && (date !== picked || session.date === picked))) || [])[0]?.date ?? sessions[0]?.date;
   const next = (by: 1 | -1) => {
     let to = week + by;
     while (weeks[to] && !isLive(weeks[to]!)) to += by;
@@ -57,9 +63,9 @@ export function MacroWeek({
   ];
   const what = [...one.meets.map(({ name, date }) => `${name}, el ${fullDay(date)}`), ...one.controls];
   return (
-    <section className="mt-9 print:break-before-page">
-      <h2 className="text-[26px] font-bold lg:text-[32px]">El microciclo, sesión a sesión</h2>
-      <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 sm:gap-4">
+    <section className="mt-9 print:mt-0 print:break-before-page">
+      <h2 className="text-[26px] font-bold lg:text-[32px] print:hidden">El microciclo, sesión a sesión</h2>
+      <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] print:mt-0 print:grid-cols-1 items-center gap-3 sm:gap-4">
         {step(-1)}
         <div aria-live="polite" className="min-w-0">
           <h3 className="text-xl font-bold sm:text-2xl">
@@ -76,7 +82,7 @@ export function MacroWeek({
         {step(1)}
       </div>
       {what.length ? <p className="mt-3 rounded-[14px] bg-[--step-1] px-4 py-2.5 font-semibold">{what.join(". ")}.</p> : null}
-      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
+      <dl className="mt-4 grid grid-cols-2 print:mt-2 print:[zoom:0.7] gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
         {facts.map(([name, value, unit]) => (
           <div key={name} className="rounded-[14px] bg-club-fill px-3 py-2.5">
             <dt className="text-sm font-semibold">{name}</dt>
@@ -87,10 +93,34 @@ export function MacroWeek({
           </div>
         ))}
       </dl>
+      {sessions.length > 1 ? (
+        <div role="group" aria-label="Día" className="mt-4 flex flex-wrap gap-1.5 md:hidden print:hidden">
+          {sessions.map(({ date }) => (
+            <button
+              key={date}
+              type="button"
+              aria-pressed={date === day}
+              onClick={() => setPicked(date)}
+              className="min-h-12 flex-1 rounded-[14px] bg-club-fill px-2.5 font-semibold first-letter:uppercase aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+            >
+              <span className="sr-only">{fullDay(date)}</span>
+              <span aria-hidden="true">
+                {weekdayOf(date).slice(0, 3)} {dayNumber(date)}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {sessions.length ? (
-        <ol aria-label="Sesiones" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(auto-fit,minmax(252px,1fr))] print:grid-cols-3">
+        <ol aria-label="Sesiones" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(auto-fit,minmax(232px,1fr))] print:auto-cols-fr print:grid-flow-col print:grid-cols-none print:gap-1 print:mt-1 print:[zoom:0.56]">
           {sessions.map((session) => (
-            <li key={session.date} className="grid content-start gap-3 rounded-[22px] border-[1.5px] border-club-line p-4 print:rounded-none print:border-0 print:border-l print:p-2">
+            <li
+              key={session.date}
+              className={cn(
+                "grid content-start gap-3 rounded-[22px] border-[1.5px] border-club-line p-4 print:grid print:rounded-none print:border-0 print:border-l print:p-2",
+                session.date !== day && "max-md:hidden"
+              )}
+            >
               <h4 className="text-[21px] font-bold leading-tight first-letter:uppercase">
                 {weekdayOf(session.date)} <span className="font-semibold text-club-soft">{dayNumber(session.date)}</span>
               </h4>

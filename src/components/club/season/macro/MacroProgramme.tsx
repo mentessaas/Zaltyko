@@ -72,7 +72,7 @@ export function MacroProgramme({
     const { id, name, said, fig, value } = track;
     if (SKILL[id]!.open) {
       return (
-        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5")}>
+        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
           <b className="font-club-display text-[17px]">{code}</b>
           <p className="col-span-2 leading-snug lg:col-span-5 print:col-span-5">
             <b className="font-semibold">{name}</b>
@@ -81,22 +81,23 @@ export function MacroProgramme({
         </li>
       );
     }
-    const choices = choicesFor(id, level);
+    const next = track.kind === "next";
+    const choices = next ? [] : choicesFor(id, level);
     const { text, late } = arrival(track);
     const mark = Math.floor(track.mark[now]! + 0.001);
     const on = markedOn(id);
     return (
-      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5")}>
+      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
         <b className="font-club-display text-[17px]">{code}</b>
         <div className="min-w-0 leading-snug">
-          <b className={cn("font-semibold", late && "text-club-due")}>{name}</b>
+          <b className={cn("font-semibold", late && "text-club-due")}>{next ? said : name}</b>
           {note ? <span className="block text-sm text-club-soft">{note}</span> : null}
           {choices.length ? (
             <select
               aria-label={`Elemento para ${name}`}
               data-mark={`${id} pick`}
               value={fig}
-              disabled={!onPick || track.kind === "next"}
+              disabled={!onPick}
               onChange={(event) => onPick?.(track, event.target.value)}
               className={cn(field, "mt-1.5 w-full")}
             >
@@ -136,9 +137,9 @@ export function MacroProgramme({
   };
 
   return (
-    <section className="mt-9 print:break-before-page">
+    <section className="mt-9 print:mt-0 print:break-before-page print:[zoom:0.74]">
       <h2 className="text-[26px] font-bold lg:text-[32px]">Requisitos del programa, por aparato</h2>
-      <p className="mt-2 max-w-[76ch]">
+      <p className="mt-2 max-w-[76ch] print:hidden">
         El dominio va de 0 a 4, en la escala de la FIG: con 3, el elemento está listo para competir en el país; con 4, a nivel internacional. Es
         el que prevé el plan hasta que lo marcas tú. Cámbialo cuando lo veas y el plan se rehace desde esta semana.
       </p>

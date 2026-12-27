@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { plus } from "@/modules/group-season/domain/dates";
@@ -32,7 +32,7 @@ const CONTENT_TONE: Record<Content, string> = {
   completo: "bg-[--step-4] text-[--on-4]",
   activo: "bg-club-fill",
 };
-const CONTENT_SHORT: Record<Content, string> = { elementos: "El.", enlaces: "Enl.", medio: "½", completo: "Compl.", activo: "Desc." };
+const CONTENT_SHORT: Record<Content, string> = { elementos: "El.", enlaces: "Enl.", medio: "½", completo: "1", activo: "Desc." };
 
 /** What comes one after the other and is the same, and how many weeks it has. */
 function runs<T>(all: readonly T[]): Array<{ of: T; weeks: number }> {
@@ -64,6 +64,8 @@ export function Mark({ kind }: { kind: "principal" | "control" | "test" }) {
   );
 }
 
+/** Width of the names of the rows. */
+const NAMES = 124;
 const band = "overflow-hidden rounded-[7px] px-1 text-center text-[13px] font-semibold leading-[1.1]";
 
 /** The whole macrocycle in one table, a column for each week, as it is drawn on paper. */
@@ -82,6 +84,14 @@ export function MacroChart({
   onWeek: (week: number, focus?: boolean) => void;
 }) {
   const { weeks } = season;
+  const box = useRef<HTMLDivElement>(null);
+  // It does not fit in a phone: the week that is being looked at is always in sight.
+  useEffect(() => {
+    const cell = box.current?.querySelector<HTMLElement>(`[data-week="${week}"]`)?.closest("td");
+    if (!box.current || !cell) return;
+    const { scrollLeft, clientWidth } = box.current;
+    if (cell.offsetLeft < scrollLeft + NAMES + 20 || cell.offsetLeft > scrollLeft + clientWidth - 40) box.current.scrollLeft = cell.offsetLeft - (NAMES + clientWidth) / 2;
+  }, [week]);
   const top = Math.max(1, ...volumes);
   const now = weeks.findIndex(({ monday, sunday }) => today >= monday && today <= sunday);
   const go = (from: number, by: 1 | -1) => {
@@ -111,11 +121,11 @@ export function MacroChart({
   const parts = runs(filled(weeks, ({ period, plan }) => (period ? `${plan.rank} ${period}` : undefined)));
 
   return (
-    <div role="region" aria-label="Plan gráfico, semana a semana" tabIndex={0} className="overflow-x-auto overscroll-x-contain print:overflow-visible">
-      <table className="w-full table-fixed border-separate border-spacing-x-0.5 border-spacing-y-[3px]" style={{ minWidth: 126 + weeks.length * 20 }}>
+    <div ref={box} role="region" aria-label="Plan gráfico, semana a semana" tabIndex={0} className="relative overflow-x-auto overscroll-x-contain print:overflow-visible">
+      <table className="w-full table-fixed border-separate border-spacing-x-0.5 border-spacing-y-[3px]" style={{ minWidth: NAMES + weeks.length * 20 }}>
         <caption className="sr-only">Plan gráfico del macrociclo, semana a semana</caption>
         <colgroup>
-          <col className="w-[124px]" />
+          <col style={{ width: NAMES }} />
           <col span={weeks.length} />
         </colgroup>
         <tbody>
@@ -128,7 +138,7 @@ export function MacroChart({
               </td>
             ))
           )}
-          {row("Período", "", periods.map(({ of, weeks: many }, i) => <td key={i} colSpan={many} className={cn(band, "h-9", of && PERIOD_TONE[of])}>{of ? PERIOD_WORDS[of] : null}</td>))}
+          {row("Período", "", periods.map(({ of, weeks: many }, i) => <td key={i} colSpan={many} className={cn(band, "h-9 [hyphens:auto]", of && PERIOD_TONE[of])}>{of ? PERIOD_WORDS[of] : null}</td>))}
           {row(
             "Mesociclo",
             "",
@@ -179,7 +189,7 @@ export function MacroChart({
                   go(one.n, by);
                 }}
                 className={cn(
-                  "block h-9 w-full rounded-[7px] text-[13px] font-bold aria-pressed:outline aria-pressed:outline-[3px] aria-pressed:outline-club-ink",
+                  "relative block h-9 w-full rounded-[7px] text-[13px] font-bold aria-pressed:z-[1] aria-pressed:shadow-[0_0_0_2px_var(--club-bg),0_0_0_4px_var(--club-ink)]",
                   one.micro ? MICRO_TONE[one.micro] : "border border-dashed border-club-line"
                 )}
               >
@@ -235,7 +245,7 @@ export function MacroChart({
           {row(
             "Semana",
             "",
-            each(({ n }) => <span className={cn("whitespace-nowrap text-[13px]", n === now ? "font-bold" : "text-club-soft")}>{n === now ? "hoy" : n === 0 || (n + 1) % 4 === 0 ? n + 1 : ""}</span>)
+            each(({ n }) => <span className={cn("whitespace-nowrap text-[13px]", n === now ? "font-bold" : "text-club-soft")}>{n === now ? "hoy" : (n === 0 || (n + 1) % 4 === 0) && Math.abs(n - now) !== 1 ? n + 1 : ""}</span>)
           )}
         </tbody>
       </table>
@@ -259,6 +269,7 @@ export function MacroLegend() {
           {text}
         </li>
       ))}
+      <li>½, medio ejercicio. 1, ejercicio completo.</li>
       <li>F, física. T, técnica. A, artística.</li>
     </ul>
   );

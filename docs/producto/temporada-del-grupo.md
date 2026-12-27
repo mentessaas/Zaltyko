@@ -1,63 +1,83 @@
 # The season of a group
 
-Elvis asked on 26 December 2026 for the whole season to be carried, not only one class, and saw a sample page the day after.
-This is that sample inside Zaltyko: the year of one group, week by week, made by rules from the library of exercises of
-«Prepárame la clase» (`preparar-la-clase.md`). Women's artistic, from five years old to Base 3.
+Elvis asked on 26 December 2026 for the whole season to be carried, not only one class. He tried the first version in staging on
+the 27th and turned it down: it has to come from **what the programme of each country and federation asks for**, and it did not look
+professional or technical. The same day he saw a new sample made from the official programme and said «sí, sustitúyela». This is it.
 
-**Off by default and off everywhere.** It needs `ZALTYKO_GROUP_SEASON_ENABLED=true`, `ZALTYKO_CLASS_BUILDER_ENABLED=true`,
-`ZALTYKO_NEW_UI_ENABLED=true` and the table of `docs/deployment/candidates/20261227160000_group_seasons_candidate.sql`. That
-candidate is **not applied** in any environment. Without any of the four nothing of this is seen. No AI and no cost.
+There are two kinds of season, by the level that she says:
 
-## What she sees
+| Who | What she gets | From |
+|---|---|---|
+| Little ones and beginners, who do not compete | A year by exercises, in plain words, as in the first version | The library of «Prepárame la clase» (`preparar-la-clase.md`) |
+| Base 1 to 10 | A macrocycle: periods, mesocycles, kinds of week, volume, intensity, doses, controls | The women's artistic technical programme of the RFEG for 2027 |
 
-- **`/owner/attendance/temporada`**, from two places: Club, in «Los maillots del club», and the plan of a class. The heading
-  answers the question that matters: whether everything can be worked before they compete, and if not, what does not arrive.
-- **The form.** Who they are, the days, the minutes, how many, the dates, the days off (the usual ones come written: she looks at
-  them in her own calendar) and what they already do. The days, the minutes and the gymnasts come from the timetable of the club.
-- **The year**, one bar for each week: how strong it is, what it is for and what day it is today. With the arrows of the keyboard too.
-- **What the level asks for**, each thing with its month. «Lo pones tú» is what the level asks for and the library cannot teach
-  yet: it has its date, and she writes the exercise.
-- **Block by block**, with «Ya sale» and «Todavía no». Each tap deals the rest of the year again and says what is lost. What is
-  behind is folded.
-- **Each class**, as the builder makes it. Only to look at: it is written in its plan.
-- **In the plan of a class** of that group, what the season has for that day. «Prepárame la clase» opens with the level, the
-  minutes and what has to come out already chosen, and the routine or her own thing goes in the plan as one more part. She can
-  change all of it.
+It needs `ZALTYKO_GROUP_SEASON_ENABLED=true`, `ZALTYKO_CLASS_BUILDER_ENABLED=true`, `ZALTYKO_NEW_UI_ENABLED=true` and the table of
+`docs/deployment/candidates/20261227160000_group_seasons_candidate.sql`, applied only in staging. Without any of the four nothing
+of this is seen. **Off in production.** No AI and no cost.
+
+## The macrocycle: what she sees
+
+- **`/owner/attendance/temporada`**, from Club and from the plan of a class. The heading says whether the requirements of the level
+  arrive by the main competition; under it, the D score that is being prepared and the hours.
+- **Plan gráfico**: a column for each week with its month, period, mesocycle, content, competitions, kind of week, volume in
+  elements, intensity and share of physical, technical and artistic work. With the arrows of the keyboard too.
+- **The week, by sessions**: warm-up, two or three apparatus with their elements, phase, sets and repetitions, whole and half
+  routines, artistic work, strength, and the landings of the day against their limit. On a phone, one day at a time.
+- **The requirements by apparatus**, as the programme numbers them (R1 to R4), with the number and value in the FIG Code, heights,
+  bonuses and penalties. Each element has its mark from 0 to 4 (FIG scale) and its weeks. The mark is what the plan foresees until
+  she marks it. Where the programme leaves the element open she picks it from the Code.
+- **Controls and competitions**, and where each rule comes from: what a document says and what is only ours.
+- **Print or PDF**, in A4 landscape.
+- **In the plan of a class**, the session of that day. «Usar la sesión del macrociclo» puts it in the form, part by part; nothing is
+  kept until she saves it.
+
+## Countries
+
+Only Spain has its programme loaded. In the other countries the form says why, and offers no Base level: planning a club in Mexico
+with the Spanish levels was one of the faults of the first version. What is of USA Gymnastics (Mexico, United States, Colombia,
+Canada, Peru, Venezuela, Chile, Costa Rica) cannot be copied nor summarised without written permission (ADR-0029). The next step
+there is that the club writes the requirements of its level once.
 
 ## What is stored
 
-Only her answers (`seasonAnswersSchema`), in `zaltyko.group_seasons`: one row for each group, with a revision. The year is made
-again from them every time it is opened, so a better rule reaches every group without a migration. `rules` is the version of the
-answers, not of the rules: raise it only if the old ones can no longer be read. No gymnast is in it: how many they are and the age of the youngest, never who.
+Only her answers, in `zaltyko.group_seasons`: one row for each group, with a revision. The plan is made again from them every time
+it is opened, so a better rule reaches every group without a migration. `rules` is the version of the answers, not of the rules.
+No gymnast is in it: how many they are, the age of the youngest and what nearly all of them do, never who.
 
-Changed once the year is going, it starts from the Monday of that week (`since`) with what they had learnt until then: the past is
-not dealt again. «Ya sale» keeps the day it was said, for the same reason, and what is behind has nothing to mark.
-
+- `controls`: what she marked and the day. It counts from that week on, and the weeks behind do not change.
+- `past`: when the data change with the season going, what was different until that Monday. The weeks behind are drawn with the
+  data there was then, and the plan goes on from what they did by then. `buildMacroSeason` joins them.
+- They always fit in the 16,000 bytes of the table: with too many days of controls, the two oldest become one.
 - Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.
 - The table has forced RLS and no grants: only the server reads it. It goes in the export of the club and is erased with it.
 
-## The rules
+## The rules of the macrocycle
 
-`buildSeason` in `src/modules/group-season/domain/season.ts`.
+`src/modules/group-season/domain/macro/`: `programme.ts` (what is asked for, as facts and in our words), `macro.ts` (the year),
+`micro.ts` (the week), `answers.ts` (what is kept). In each comment SOURCED is a document that was opened and OURS a proposal.
 
-1. Counted backwards from the day that they compete: learning, joining, whole routines, competing, and then going on.
-2. An element is never put before what has to come out first (`before` in the library).
-3. At most three new things at once, and one of them upside down. Never something new in a week after a holiday or in the last weeks.
-4. Weeks that go up and then an easy one, with two thirds of the minutes. The first one and the ones after a holiday are easy too.
-5. What already comes out comes back in turns, so that nothing is forgotten.
-6. A class is never given goals that the builder says do not fit well in it. What goes besides them has ten minutes kept, if the
-   goals still fit.
-7. What does not arrive is said, and it is never pressed in.
-8. The little ones go by blocks of about eight weeks, one movement each week, and do not compete.
+1. Counted backwards from the main competition. Before every other one the load goes down and there are whole routines.
+2. No element is started before its steps have a 3 out of 4, and nothing new once there are whole routines.
+3. In the week of a competition and the day before, only what is ready. The day before is an hour, the four apparatus once.
+4. After a holiday and in the first two weeks, what flies or ends in a salto waits, and what is hard is done with help.
+5. A limit of landings for each day, lower in the easy weeks. A new element that lands, never two days in a row.
+6. The help is never taken away by the calendar.
+7. A dismount that is missing goes before a bonus and before the next level. Meanwhile they compete with the one they have.
+8. What does not arrive is said, with what is lost.
 
-Which of these a page says and which are only ours is on the screen, in «De dónde sale el reparto». What each Base level asks for is
-in `levels.ts`, from the technical programme of the RFEG for 2027.
+`tests/group-season-macro.test.ts` counts hundreds of plans again from the outside, and checks the programme against the template of
+the club and the elements against the library. Three cold readings with the eye of a head coach and of a judge, done by Claude and
+not by a coach, shaped the rules. **Nobody who coaches has reviewed it yet:** how long each element takes, the doses, the limit of
+landings and the order of the elements are ours.
 
-`tests/group-season.test.ts` counts the year of many groups again from the outside. Three cold readings with the eye of a head
-coach, done by Claude and not by a coach, shaped the rules. **Nobody who coaches has reviewed it yet.**
+## The rules of who does not compete
+
+`buildSeason` in `src/modules/group-season/domain/season.ts`: steps before each element (`before` in the library), at most three new
+things at once and one of them upside down, weeks that go up and then an easy one, nothing new after a holiday, what comes out comes
+back in turns, and the little ones by blocks of about eight weeks. `tests/group-season.test.ts` counts it from the outside.
 
 ## Not here yet
 
-Routines written element by element, more than two competitions, a season for the whole club, each gymnast on her own, men's
-artistic, rhythmic, gymnasts of four, and the levels after Base 3.
+Vía Olímpica 1 to 10 (pages 17 to 26 of the same document), the requirements written by the club for the other countries, each
+gymnast on her own, routines of composition from Base 9, a season for the whole club, men's artistic, rhythmic and gymnasts of four.
