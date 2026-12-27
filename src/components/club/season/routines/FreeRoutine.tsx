@@ -25,6 +25,11 @@ import { cell, Checks, DScore, field, MarkSelect, NUMBER, Questions, Raises, Req
 const kindOf = ({ cls, kind }: El): Dot["kind"] => (cls === "giro" ? "giro" : kind);
 /** With a stop after it. */
 const loose = ({ link: _link, ...line }: Line): Line => line;
+/** How she does an element that is already in another line. */
+const markIn = (lines: readonly Line[], id: string, other?: number): Pick<Line, "mark"> => {
+  const mark = (lines.find((line) => line.id === id) ?? { mark: other }).mark;
+  return mark === undefined ? {} : { mark };
+};
 /** A line put, taken out or moved keeps the stops of its place. */
 function moved(lines: readonly Line[], n: number, to: number): Line[] {
   const next = [...lines];
@@ -35,11 +40,12 @@ const taken = (lines: readonly Line[], n: number): Line[] =>
   lines.flatMap((line, k) => (k === n ? [] : [(k === n - 1 && !lines[n]!.link) || k === lines.length - 1 || (n === lines.length - 1 && k === n - 1) ? loose(line) : line]));
 function added(app: Free, lines: readonly Line[], id: string): Line[] {
   const { cls } = EL[app][id]!;
-  if (cls === "entrada") return [{ id }, ...lines];
+  const line: Line = { id, ...markIn(lines, id) };
+  if (cls === "entrada") return [line, ...lines];
   const off = lines.findIndex((line) => EL[app][line.id]!.cls === "salida");
-  if (cls === "salida" || off < 0) return [...lines, { id }];
+  if (cls === "salida" || off < 0) return [...lines, line];
   // On bars nothing stops; on beam and floor she says what goes in a row.
-  return [...lines.slice(0, off), { id, ...(app === "UB" ? { link: true } : {}) }, ...lines.slice(off)];
+  return [...lines.slice(0, off), { ...line, ...(app === "UB" ? { link: true } : {}) }, ...lines.slice(off)];
 }
 
 /** A routine of Base 6 to 10: she composes it, and it is judged at once. */
@@ -66,7 +72,10 @@ export function FreeRoutine({
   const marks = useMemo(() => lines.map((line) => markOfLine(plan, app, line, week)), [lines, plan, app, week]);
   const whole = useMemo(() => score(level, app, lines), [level, app, lines]);
   const day = useMemo(() => today(level, app, lines, new Map(marks.flatMap((mark, n) => (mark < SURE ? [[n, mark] as const] : [])))), [level, app, lines, marks]);
-  const raises = useMemo(() => (broken(app, lines) ? [] : ideas(level, app, lines, (n) => marks[n]! >= SURE)), [level, app, lines, marks]);
+  const raises = useMemo(
+    () => (broken(app, lines) ? [] : ideas(level, app, lines, (n) => marks[n]! >= SURE).filter(({ steps }) => steps.length <= LINES_IN_ROUTINE)),
+    [level, app, lines, marks]
+  );
 
   const now = showing === "now";
   const one = now ? day.score : whole;
@@ -88,6 +97,8 @@ export function FreeRoutine({
   });
   /** What is on the screen, one line after the other. */
   const there = now ? kept(day.steps, day.gone) : lines;
+  /** What she only tries is there, and does not count. */
+  const tries = new Set(shown.flatMap(({ n }, k) => (now && day.tries.has(n) ? [k] : [])));
   const loses = day.score.neutral.map(({ text, points }) => `${text}: ${signed(-points)} de la nota final.`);
   const below = Number(level.slice(1)) - 1;
   const said = (idea: Idea) => {
@@ -114,7 +125,7 @@ export function FreeRoutine({
     const shift = idea.kind === "añade" ? 1 : 0;
     const next = idea.steps.map((step, k): Line => {
       const old = shift && k === idea.n + 1 ? undefined : lines[shift && k > idea.n ? k - shift : k];
-      return old?.id === step.id ? { ...loose(old), ...(step.link ? { link: true } : {}) } : { ...step, mark: SURE - 1 };
+      return old?.id === step.id ? { ...loose(old), ...(step.link ? { link: true } : {}) } : { ...step, ...markIn(lines, step.id, SURE - 1) };
     });
     onLines?.(next, `line ${idea.n + shift} id`, `${EL[app][idea.id]!.name}, en la hoja.`);
   };
@@ -248,7 +259,7 @@ export function FreeRoutine({
                       value={el.id}
                       onChange={(event) =>
                         onLines(
-                          lines.map((line, i) => (i === n ? { ...loose(line), id: event.target.value, mark: undefined, ...(line.link ? { link: true } : {}) } : line)),
+                          lines.map((line, i) => (i === n ? { id: event.target.value, ...markIn(lines, event.target.value), ...(line.link ? { link: true } : {}) } : line)),
                           `line ${n} id`,
                           `${EL[app][event.target.value]!.name}, en la línea ${k + 1}.`
                         )
@@ -349,7 +360,7 @@ export function FreeRoutine({
         </label>
       )}
       <div className="mt-9 grid gap-x-12 gap-y-8 lg:grid-cols-2 print:mt-3">
-        <Checks checks={checksOf(level, app, there, now ? score(level, app, there) : whole, (n) => n + 1)} />
+        <Checks checks={checksOf(level, app, there, now ? score(level, app, there, tries, new Set()) : whole, (n) => n + 1)} />
         <Questions questions={questionsOf(level, app)} />
       </div>
     </>

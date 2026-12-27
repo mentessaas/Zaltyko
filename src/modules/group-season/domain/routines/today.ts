@@ -118,6 +118,9 @@ export function today(level: string, app: Free, steps: readonly Step[], marks: R
     }
     for (const k of best?.lines ?? []) {
       extra.add(k);
+      // Whatever was said of it before, now it goes out: one thing about each line.
+      const said = changes.findIndex(({ n }) => n === k);
+      if (said >= 0) changes.splice(said, 1);
       changes.push({ n: k, id: null, how: "enlace", asked: false });
     }
     return Boolean(best);

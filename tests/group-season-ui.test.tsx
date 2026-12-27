@@ -429,6 +429,72 @@ describe("the routines of a group that competes", () => {
     expect(calls()[0]!.body.answers.routines).toEqual(own);
   });
 
+  it("take the focus along with the line that moves, and leave it on something that can be pressed", () => {
+    routines({}, { who: "base6" });
+    const press = (name: string) => {
+      const button = sheet().getByRole("button", { name });
+      button.focus();
+      fireEvent.click(button);
+      return document.activeElement?.getAttribute("aria-label");
+    };
+    expect(press("Subir la línea 3, Salto split a dos pies")).toBe("Subir la línea 2, Salto split a dos pies");
+    // Already the first one: the button that is left goes back down.
+    expect(press("Subir la línea 2, Salto split a dos pies")).toBe("Bajar la línea 1, Salto split a dos pies");
+    cleanup();
+    routines();
+    expect(press("Subir R2")).toBe("Bajar R2");
+  });
+
+  it("stay on their feet the day that nothing is ready, and count the same above and below", () => {
+    const { unmount } = routines({}, { who: "base6", routines: { who: "base6", free: { BB: "6.104=0" } } });
+    fireEvent.click(panel().getByRole("button", { name: /Con lo que domina/ }));
+    expect(sheet().queryAllByRole("listitem")).toHaveLength(0);
+    expect(panel().getByText("Sin salida: −0,50 y cuentan 7 elementos.")).toBeTruthy();
+    unmount();
+    // What she only tries is on the sheet and does not count: in the D, nor in what is checked.
+    routines({}, { who: "base7" });
+    tab(/Suelo/);
+    fireEvent.change(sheet().getAllByLabelText(/^Dominio de/)[1]!, { target: { value: "2" } });
+    fireEvent.click(panel().getByRole("button", { name: /Con lo que domina/ }));
+    expect(sheet().getByText(/que lo intente; si no sale, no suma/)).toBeTruthy();
+    const all = screen.getByRole("tabpanel").textContent!;
+    const [, acro, dance] = /Cuentan (\d) de acrobacia y (\d) de danza/.exec(all)!;
+    expect(Number(acro) + Number(dance)).toBe(Number(/Valor de (\d) elementos/.exec(all)![1]));
+  });
+
+  it("do not undo over somebody else, nor what was not saved", async () => {
+    routines({}, { who: "base6" });
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ detail: "Alguien ha cambiado la temporada." }, { status: 409 }));
+    fireEvent.click(panel().getAllByRole("button", { name: "Probar" })[0]!);
+    const undo = () => panel().getByRole("button", { name: "Deshacer" }) as HTMLButtonElement;
+    expect(undo().disabled).toBe(false);
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Alguien ha cambiado la temporada."));
+    expect([undo().disabled, screen.getByRole("tab", { name: /Barra/ }).textContent]).toEqual([true, "Barra3,40"]);
+  });
+
+  it("know what she already does when it is repeated, and do not grow past what is kept", () => {
+    routines({}, { who: "base6", routines: { who: "base6", free: { BB: "1.201 2.101+2.202+2.112=4 4.107 3.101 4.109 5.208+6.104" } } });
+    fireEvent.change(panel().getByLabelText("Añadir un elemento"), { target: { value: "2.112" } });
+    expect(sheet().getAllByLabelText("Dominio de Salto lobo").map((one) => (one as HTMLSelectElement).value)).toEqual(["4", "4"]);
+    cleanup();
+    const full = ["1.201", ...Array.from({ length: 22 }, () => "4.107"), "6.104"].join(" ");
+    routines({}, { who: "base6", routines: { who: "base6", free: { BB: full } } });
+    expect(sheet().getAllByRole("listitem")).toHaveLength(24);
+    expect((panel().getByLabelText("Añadir un elemento") as HTMLSelectElement).disabled).toBe(true);
+    for (const text of screen.getByRole("tabpanel").querySelectorAll("li p")) expect(text.textContent).not.toMatch(/^(Añade|Repite)/);
+  });
+
+  it("say that hers start again also when the next season is of another level", () => {
+    const today = "2027-09-06";
+    const before = { ...competing, who: "base6" as const, routines: { who: "base6", free: { BB: "1.201 6.104" } } };
+    render(<GroupSeason {...props({ today, saved: { answers: before, revision: 4 }, start: firstAnswers({ today, country: "ES", days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 11, before }) })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preparar la siguiente" }));
+    const form = within(screen.getByRole("dialog"));
+    expect(form.queryByText(/empiezan de nuevo/)).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Base 7" }));
+    expect(form.getByText(/son de Base 6. Con otro nivel empiezan de nuevo/)).toBeTruthy();
+  });
+
   it("choose the vault that the season trains, and never offer another entry as the next one", async () => {
     routines({}, { who: "base6" });
     tab(/Salto/);

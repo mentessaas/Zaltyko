@@ -86,9 +86,11 @@ export function checksOf(level: string, app: Free, steps: readonly Step[], one: 
     // RFEG 10 and 11 let her jump from one bar to the other; from Base 8 the Code takes 0.50 for it (COP 11.5).
     if (jump >= 0 && !["B6", "B7"].includes(level)) checks.push(eye(`Línea ${line(jump)}: saltar de la inferior a la superior son −0,50 de ejecución en este nivel.`));
   }
-  if (app === "BB") {
-    if (els[0]!.cls !== "entrada") checks.push(bad("La primera línea tiene que ser la entrada."));
-    else if (!els[0]!.value) checks.push(eye("Entrada sin valor: −0,10."));
+  // With what they do today there may be none left.
+  const [first] = els;
+  if (app === "BB" && first) {
+    if (first.cls !== "entrada") checks.push(bad("La primera línea tiene que ser la entrada."));
+    else if (!first.value) checks.push(eye("Entrada sin valor: −0,10."));
   }
   if (app === "FX") {
     if (!one.acroLines) checks.push(bad("Ninguna línea acrobática con mortal: no suma nada de acrobacia."));
@@ -98,8 +100,8 @@ export function checksOf(level: string, app: Free, steps: readonly Step[], one: 
     if (one.acroLines > LINES_MOST) checks.push(bad(`Más de ${LINES_MOST} líneas acrobáticas: lo que pasa de la cuarta no suma.`));
     const late = one.dismount === null ? [] : els.flatMap(({ kind, value }, n) => (kind === "acro" && value && n > one.dismount! ? [String(line(n))] : []));
     if (late.length) checks.push(bad(`${late.length === 1 ? `La línea ${late[0]} va` : `Las líneas ${listed(late)} van`} después de la última con mortal: no ${late.length === 1 ? "suma" : "suman"}.`));
-    if (els[0]!.kind === "acro") checks.push(eye("Empieza con acrobacia: −0,10 si no hay coreografía antes."));
-    if (els.at(-1)!.kind === "acro") checks.push(eye("Termina con acrobacia: deja coreografía para el final, o −0,10."));
+    if (first?.kind === "acro") checks.push(eye("Empieza con acrobacia: −0,10 si no hay coreografía antes."));
+    if (els.at(-1)?.kind === "acro") checks.push(eye("Termina con acrobacia: deja coreografía para el final, o −0,10."));
   }
   return [...checks, ...NOT_SEEN[app]];
 }

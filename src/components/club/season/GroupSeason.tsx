@@ -67,6 +67,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   const sending = useRef<Promise<void> | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const marked = useRef<string | null>(null);
+  /** A line that moves takes the focus with it, although its place still has a button. */
+  const follows = useRef(false);
   const url = `/api/v1/owner/groups/${group.id}/season`;
 
   // The page was read again and somebody else has changed it: what is on the screen is theirs now.
@@ -85,10 +87,14 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   // The year is dealt again and the button that was pressed may be drawn in another block: whoever goes with the keyboard goes with it.
   useEffect(() => {
     const mark = marked.current;
+    const moves = follows.current && document.activeElement instanceof HTMLElement && document.activeElement.dataset.mark;
     marked.current = null;
-    if (!mark || (document.activeElement && document.activeElement !== document.body)) return;
+    follows.current = false;
+    if (!mark || (document.activeElement && document.activeElement !== document.body && !moves)) return;
     const [same] = Array.from(document.querySelectorAll<HTMLElement>(`[data-mark="${mark}"]`)).filter((one) => !one.closest("details:not([open])"));
-    (same ?? title.current)?.focus({ preventScroll: !same });
+    // At the end of its way, the button that goes back.
+    const here = same?.matches(":disabled") ? same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)") : same;
+    (here ?? title.current)?.focus({ preventScroll: !here });
   }, [answers]);
   const over = answers !== null && today > answers.to;
   // The week of the next class there is.
@@ -165,6 +171,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   /** A routine: the plan of the year stays as it was. */
   const compose = (next: MacroAnswers, pressed: string, said: string) => {
     marked.current = pressed;
+    follows.current = true;
     setAnswers(next);
     setNotice(said);
     send(next, pressed);

@@ -55,8 +55,11 @@ export function RoutineScreen({
   const { level } = plan.input;
   const week = weekAt(season, today);
   const [app, setApp] = useState<App>("BB");
-  /** What there was before each change of this visit. */
-  const [before, setBefore] = useState<Array<SavedRoutines | undefined>>([]);
+  /** Each change of this visit, to undo it. */
+  const [changes, setChanges] = useState<Array<{ was: SavedRoutines | undefined; is: SavedRoutines | undefined }>>([]);
+  // Only while what is on the screen is hers: if it was not saved, or somebody else has changed it, there is nothing of hers to undo.
+  const last = changes.at(-1);
+  const undoes = last && JSON.stringify(last.is) === JSON.stringify(answers.routines) ? last : undefined;
   const tabs = useRef<HTMLDivElement>(null);
 
   const trackOf = (skill: string) => plan.tracks.find(({ id }) => id === skill);
@@ -75,14 +78,14 @@ export function RoutineScreen({
 
   const save = onRoutines
     ? (routines: SavedRoutines | undefined, pressed: string, said: string) => {
-        setBefore((all) => [...all, answers.routines].slice(-40));
+        setChanges((all) => [...(undoes ? all : []), { was: answers.routines, is: routines }].slice(-40));
         onRoutines(routines, pressed, said);
       }
     : undefined;
   const undo = () => {
-    const last = before.at(-1);
-    setBefore((all) => all.slice(0, -1));
-    onRoutines?.(last, "undo", "Como estaba.");
+    if (!undoes) return;
+    setChanges((all) => all.slice(0, -1));
+    onRoutines?.(undoes.was, "undo", "Como estaba.");
   };
   const takeVault = (next: Vault) => {
     if (!free) return save?.(changeRoutines(answers, { vault: next.id as "a" | "b" }), `vault ${next.id}`, `${next.name}.`);
@@ -150,7 +153,7 @@ export function RoutineScreen({
           </h2>
           {save ? (
             <div className="flex flex-wrap gap-2 print:hidden">
-              <ClubButton tone="soft" className="min-h-11 px-4" data-mark="undo" disabled={!before.length} onClick={undo}>
+              <ClubButton tone="soft" className="min-h-11 px-4" data-mark="undo" disabled={!undoes} onClick={undo}>
                 Deshacer
               </ClubButton>
               {own ? (

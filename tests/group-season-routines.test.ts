@@ -14,6 +14,7 @@ import { changeRoutines, linesOf, LINES_IN_ROUTINE, type SavedRoutines } from "@
 import { round, score, shortExercise } from "@/modules/group-season/domain/routines/score";
 import { blocksOf, readLines, startOf, vaultsOf, writeLines } from "@/modules/group-season/domain/routines/start";
 import { kept, today } from "@/modules/group-season/domain/routines/today";
+import { checksOf } from "@/modules/group-season/domain/routines/words";
 
 const LEVELS = ["B6", "B7", "B8", "B9", "B10"];
 const whoOf = (level: string) => `base${level.slice(1)}` as MacroAnswers["who"];
@@ -226,6 +227,27 @@ describe("any routine at all", () => {
       expect(day.score.counted.some((k) => day.tries.has(k) || day.gone.has(k))).toBe(false);
     }
   });
+
+  it("say one thing about each line however many are not ready, also with none left", () => {
+    // Found in a cold reading: on bars, a line that she tried went out too, and was told both.
+    const bars = start("B7", "UB");
+    const at = (name: RegExp) => bars.findIndex(({ id }) => name.test(EL.UB[id]!.name));
+    const two = today("B7", "UB", bars, new Map([[at(/^Quinta a 45/), 1], [at(/^Olímpico/), 2]]));
+    expect(two.changes.map(({ n }) => n).filter((n, k, all) => all.indexOf(n) !== k)).toEqual([]);
+    expect(two.changes.length).toBeGreaterThan(1);
+    for (let k = 0; k < 1500; k += 1) {
+      const [level, app] = [LEVELS[random(5)]!, FREE_APPS[random(3)]!];
+      const steps = start(level, app);
+      const day = today(level, app, steps, new Map(steps.flatMap((_, n) => (random(2) ? [] : [[n, random(3)] as const]))));
+      expect(new Set(day.changes.map(({ n }) => n)).size, `${level} ${app}`).toBe(day.changes.length);
+      const there = kept(day.steps, day.gone);
+      expect(() => checksOf(level, app, there, score(level, app, there), (n) => n + 1)).not.toThrow();
+    }
+    for (const app of FREE_APPS) {
+      const none = today("B6", app, [start("B6", app).at(-1)!], new Map([[0, 0]]));
+      expect(checksOf("B6", app, kept(none.steps, none.gone), none.score, (n) => n + 1).some(({ how }) => how === "mal")).toBe(true);
+    }
+  });
 });
 
 const OFF = [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }];
@@ -260,6 +282,7 @@ describe("the routines of a group, kept with its season", () => {
     const full = answers("B8", { controls: Array.from({ length: 300 }, (_, i) => ({ on: `2026-${10 + Math.floor(i / 100)}-${String(1 + (i % 28)).padStart(2, "0")}`, marks: { [`k${i}`]: 3 } })) });
     const heavy = { who: "base8", free: Object.fromEntries(FREE_APPS.map((app) => [app, Array.from({ length: LINES_IN_ROUTINE }, () => Object.keys(EL[app]).at(-1)).join(" ")])) } as SavedRoutines;
     expect(bytesOf(withRoutines(full, heavy))).toBeLessThan(15_500);
+    expect(withRoutines(full, heavy).routines).toEqual(heavy);
     const base = answers("B8");
     const mine = withRoutines(base, changeRoutines(base, { app: "FX", lines: start("B8", "FX").slice(0, 3) }));
     const changed = macroAnswersFrom({ ...mine, girls: 9 }, mine, "2027-02-03");
