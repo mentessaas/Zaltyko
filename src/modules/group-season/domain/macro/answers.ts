@@ -3,7 +3,7 @@ import { z } from "zod";
 import { mondayOf } from "../dates";
 import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from "../shared";
 import { choicesFor } from "./code";
-import { buildMacro, marksAt, READY, type Control, type Macro, type Week } from "./macro";
+import { buildMacro, isForeseen, marksAt, READY, type Control, type Macro, type Week } from "./macro";
 import { RFEG_BASE, SKILL, type Level } from "./programme";
 
 /**
@@ -34,6 +34,8 @@ const planShape = {
   youngest: groupShape.youngest,
   main: daySchema,
   name,
+  /** A holiday ahead moves the weeks before it too: with the plan, so that what is behind stays. */
+  off: datesShape.off,
   meets: z.array(z.object({ date: daySchema, name }).strict()).max(MEETS_MOST, `Hasta ${MEETS_MOST} competiciones antes de la principal.`),
   /** Number in the Code of what she chose where the programme leaves it open. */
   picks: z.record(z.string().max(20), z.string().max(8)),
@@ -45,7 +47,8 @@ const PLAN_KEYS = Object.keys(planShape) as Array<keyof PlanAnswers>;
 export const macroAnswersSchema = z
   .object({
     ...planShape,
-    ...datesShape,
+    from: datesShape.from,
+    to: datesShape.to,
     programme: z.literal("rfeg-2027"),
     controls: z
       .array(z.object({ on: daySchema, marks: z.record(z.string().max(20), z.number().int().min(0).max(4)) }).strict())
@@ -96,7 +99,7 @@ export interface MacroSeason {
 
 /** Each plan with the data there was then, and what they did by then as what the next one starts from. */
 export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
-  const { from, off, controls, past } = answers;
+  const { from, controls, past } = answers;
   const now = pickPlan(answers);
   // Backwards: what was before each change is what came after it, with what was different.
   const plans: Array<{ data: PlanAnswers; until: string | null }> = [{ data: now, until: null }];
@@ -105,6 +108,8 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
   const weeks: SeasonWeek[] = [];
   let marks: Record<string, number> = {};
   let since: string | undefined;
+  /** Learnt by the plan and not by her mark, also in the plans before. */
+  const foreseen = new Set<string>();
   for (const { data, until } of plans) {
     // The season began later than that, or its competition was before: it has nothing to say.
     if (until && (until <= mondayOf(from) || data.main < from)) continue;
@@ -117,7 +122,7 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
         ...data.meets.filter(({ date }) => date < data.main).map((meet) => ({ ...meet, kind: "control" as const })),
         { date: data.main, name: data.name, kind: "principal" },
       ],
-      off,
+      off: data.off,
       days: data.days,
       minutes: data.minutes,
       girls: data.girls,
@@ -126,11 +131,13 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
       controls,
       marks,
       ...(since ? { since } : {}),
+      foreseen: [...foreseen],
     });
     made.push(plan);
     const next = until ? plan.weeks.findIndex(({ monday }) => monday >= until) : plan.weeks.length;
     for (let n = weeks.length; n < (next < 0 ? plan.weeks.length : next); n += 1) weeks.push({ ...plan.weeks[n]!, plan });
     marks = { ...marks, ...marksAt(plan, weeks.length) };
+    for (const track of plan.tracks) if (weeks.length < plan.weeks.length && isForeseen(plan, track, weeks.length)) foreseen.add(track.id);
     // Another element in the same place starts from its own mark.
     const after = plans[plans.findIndex((one) => one.data === data) + 1]?.data.picks ?? data.picks;
     for (const id of Object.keys({ ...data.picks, ...after })) if (data.picks[id] !== after[id]) delete marks[id];
@@ -169,21 +176,34 @@ export function withMark(answers: MacroAnswers, id: string, mark: number, today:
 /** She chooses the element of the Code: what was marked of the one before does not count for this one. */
 export function withPick(answers: MacroAnswers, id: string, fig: string, today: string): MacroAnswers {
   const next = macroAnswersFrom({ ...answers, picks: { ...answers.picks, [id]: fig } }, answers, today);
-  // What is behind was with the other one, and it stays.
-  const from = next.past.at(-1)?.until ?? "";
+  // What is behind was with the other one, and it stays: only what was marked this week goes.
+  const monday = mondayOf(today);
+  const from = monday > mondayOf(answers.from) ? monday : "";
   const without = (marks: Control["marks"]) => Object.fromEntries(Object.entries(marks).filter(([one]) => one !== id));
   const controls = next.controls.map(({ on, marks }) => ({ on, marks: on >= from ? without(marks) : marks }));
   return { ...next, controls: controls.filter(({ marks }) => Object.keys(marks).length) };
 }
 
-/** Never more than what fits in the table: the two oldest days of controls become one. */
+/**
+ * Never more than what fits in the table. Two days of the same week count the same as one. After that, which takes marking
+ * every element for months, the two oldest controls become one, and then the oldest change of data goes: the first weeks
+ * may be drawn a little different.
+ */
 function folded(answers: MacroAnswers): MacroAnswers {
-  let { controls } = answers;
-  while (controls.length > 1 && (controls.length > CONTROLS_MOST || bytesOf({ ...answers, controls }) > ANSWERS_BYTES_MOST - 500)) {
-    const [first, second, ...rest] = controls;
-    controls = [{ on: first!.on, marks: { ...first!.marks, ...second!.marks } }, ...rest];
+  const next = { ...answers };
+  const over = () => next.controls.length > CONTROLS_MOST || bytesOf(next) > ANSWERS_BYTES_MOST - 500;
+  const join = (i: number) => {
+    const [one, other] = [next.controls[i]!, next.controls[i + 1]!];
+    next.controls = [...next.controls.slice(0, i), { on: one.on, marks: { ...one.marks, ...other.marks } }, ...next.controls.slice(i + 2)];
+  };
+  while (over()) {
+    const pair = next.controls.findIndex(({ on }, i) => i + 1 < next.controls.length && mondayOf(on) === mondayOf(next.controls[i + 1]!.on));
+    if (pair >= 0) join(pair);
+    else if (next.controls.length > 1) join(0);
+    else if (next.past.length) next.past = next.past.slice(1);
+    else break;
   }
-  return { ...answers, controls };
+  return next;
 }
 
 /** What they end the season with, for the next one: whole marks, and only what is worth keeping. */

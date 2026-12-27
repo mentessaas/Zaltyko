@@ -66,7 +66,11 @@ export function MacroProgramme({
     if (track.late) return { text: "no llega", late: true };
     return { text: track.state.some((state, i) => i >= now && state !== "espera") ? "curso siguiente" : "sin hueco" };
   };
-  const markedOn = (id: string) => [...answers.controls].reverse().find(({ marks }) => Object.hasOwn(marks, id))?.on;
+  const markedOn = (id: string) => {
+    // What was marked of the element there was before is not of this one.
+    const changed = [...answers.past].reverse().find(({ was }) => was.picks && was.picks[id] !== answers.picks[id])?.until ?? "";
+    return [...answers.controls].reverse().find(({ on, marks }) => on >= changed && Object.hasOwn(marks, id))?.on;
+  };
 
   const row = (track: Track, code: string, note = "") => {
     const { id, name, said, fig, value } = track;

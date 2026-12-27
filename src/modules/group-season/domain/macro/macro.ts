@@ -4,7 +4,7 @@
  *
  * SOURCED marks what comes from a document that was opened; OURS, what is only a proposal. The page says the same.
  */
-import { mondayOf, plus, weekday } from "../dates";
+import { daysBetween, mondayOf, plus, weekday } from "../dates";
 import { elementOf, lengthOf } from "./code";
 import { APPS, SKILL, skillsOf, type App, type Level, type Skill } from "./programme";
 
@@ -46,6 +46,8 @@ export interface MacroInput {
   picks: Readonly<Record<string, string>>;
   /** The data changed that Monday, with the season already going: what is behind belongs to the plan before. */
   since?: string;
+  /** What had been learnt by then, by the plan and not by her mark. */
+  foreseen?: readonly string[];
 }
 
 export interface Week {
@@ -107,6 +109,8 @@ export interface Macro {
   shown: ReadonlySet<string>;
   /** What the levels before already asked for. */
   past: ReadonlySet<string>;
+  /** First class of the season, and the ones after ten days or more without any. */
+  returns: ReadonlyArray<{ date: string; long: boolean }>;
 }
 
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
@@ -174,6 +178,21 @@ function weeksOf(input: MacroInput, principal: Meet): Week[] {
     if (live(week) && gap && gap < i) week.rest = gap;
   });
   return weeks;
+}
+
+/** OURS. Ten days without class is a holiday for the body, whatever weeks they fall in. */
+const BREAK = 10;
+function returnsOf(weeks: readonly Week[]): Macro["returns"] {
+  const dates = weeks.flatMap((week) => week.dates);
+  return dates.flatMap((date, i) => {
+    const gap = i ? daysBetween(dates[i - 1]!, date) : Infinity;
+    return gap >= BREAK ? [{ date, long: gap >= 28 }] : [];
+  });
+}
+/** Days since they came back, and whether they had been a month or more away. */
+export function backAt({ returns }: Pick<Macro, "returns">, date: string): { days: number; long: boolean } {
+  const last = [...returns].reverse().find((one) => one.date <= date);
+  return last ? { days: daysBetween(last.date, date), long: last.long } : { days: Infinity, long: false };
 }
 
 /** Cut in blocks of about four weeks, and never through a holiday. */
@@ -272,7 +291,8 @@ export function buildMacro(input: MacroInput): Macro {
       const week = weeks[n]!;
       // Not when a holiday or another easy week is just ahead: there would be too few to work in.
       const easySoon = [1, 2].some((k) => weeks[n + k] && (!live(weeks[n + k]) || kind.get(n + k) === "R" || kind.get(n + k) === "C"));
-      const ends = i === of.length - 1 && of.length > 2 && name !== "Precompetitivo" && !easySoon;
+      const easyBefore = weeks[step(weeks, n, -1)]?.micro === "R" || [1, 2].some((k) => weeks[n - k]?.rest);
+      const ends = i === of.length - 1 && of.length > 2 && name !== "Precompetitivo" && !easySoon && !easyBefore;
       const shock = name === "Básico desarrollador" && rank >= 3 && i === of.length - 2;
       week.micro = kind.get(n) ?? (name === "Recuperación" || (week.rest ?? 0) >= 2 || ends ? "R" : shock ? "CH" : "O");
     });
@@ -282,7 +302,7 @@ export function buildMacro(input: MacroInput): Macro {
   for (const n of lead) {
     const week = weeks[n]!;
     if (week.micro === "R" || week.micro === "C" || week.rest) row = 0;
-    else if ((row += 1) > 4 && !kind.has(n)) {
+    else if ((row += 1) > 4 && !kind.has(n) && !["R", "C"].includes(weeks[step(weeks, n, 1)]?.micro ?? "")) {
       week.micro = "R";
       row = 0;
     }
@@ -323,16 +343,23 @@ export function buildMacro(input: MacroInput): Macro {
     week.load = Math.round(100 * LOAD[week.micro!] * grow * (week.rest && period !== "transitorio" ? 0.8 : 1));
   }
 
-  // ---------- Controls. OURS when; the tests are the ones of the FIG manual.
+  // ---------- Controls. OURS when; the tests are the ones of the FIG manual, and never in the three weeks before a competition.
+  const farFromMeets = ({ monday, dates }: Week) => dates.length > 0 && !input.meets.some(({ date }) => date >= monday && date < plus(monday, 28));
+  const testsBy = (n: number) => {
+    let k = n;
+    while (weeks[k] && !farFromMeets(weeks[k]!)) k -= 1;
+    if (weeks[k] && n - k <= 6 && !weeks[k]!.controls.includes("Tests físicos")) weeks[k]!.controls.push("Tests físicos");
+  };
   for (const { weeks: of, name, n } of mesos) {
     if (name === "Recuperación" || name === "Competitivo") continue;
     const spot = weeks[[...of].reverse().find((k) => weeks[k]!.micro === "R" && weeks[k]!.dates.length) ?? of.at(-1)!]!;
     if (n > 0 || of.length > 1) spot.controls.push("Control técnico");
-    if (n === 0) weeks[of[0]!]!.controls.push("Tests físicos");
-    else if (of.includes(runs.general.at(-1) ?? -1) || of.includes(runs.especial.at(-1) ?? -1)) spot.controls.push("Tests físicos");
+    if (n === 0) testsBy(of[0]!);
+    else if (of.includes(runs.general.at(-1) ?? -1) || of.includes(runs.especial.at(-1) ?? -1)) testsBy(spot.n);
   }
 
-  const learning = learn(input, { rank, weeks, lead, main, full, closing: runs.competitivo[0] ?? main });
+  const returns = returnsOf(weeks);
+  const learning = learn(input, { rank, weeks, lead, main, full, closing: runs.competitivo[0] ?? main, returns });
   const by = new Map(learning.tracks.map((track) => [track.id, track]));
   const reqs = APPS.flatMap((app) =>
     level.spec[app].reqs
@@ -346,7 +373,7 @@ export function buildMacro(input: MacroInput): Macro {
         late: skills.some((id) => by.get(id)!.late),
       }))
   );
-  return { input, rank, weeks, mesos, ...learning, reqs, main, lead, hours: (input.days.length * input.minutes) / 60 };
+  return { input, rank, weeks, mesos, ...learning, reqs, main, lead, returns, hours: (input.days.length * input.minutes) / 60 };
 }
 
 interface Year {
@@ -357,10 +384,11 @@ interface Year {
   /** First week of whole routines, and first one of the competitive period. */
   full: number;
   closing: number;
+  returns: Macro["returns"];
 }
 
 /** What there is to learn, in which order, and how each thing goes week by week. */
-function learn(input: MacroInput, { rank, weeks, lead, main, full, closing }: Year): Pick<Macro, "tracks" | "past" | "shown"> {
+function learn(input: MacroInput, { rank, weeks, lead, main, full, closing, returns }: Year): Pick<Macro, "tracks" | "past" | "shown"> {
   const { level, levels } = input;
   const lower = levels.slice(0, rank);
   const start = Math.max(0, input.since ? weeks.findIndex(({ sunday }) => sunday >= input.since!) : 0);
@@ -458,20 +486,29 @@ function learn(input: MacroInput, { rank, weeks, lead, main, full, closing }: Ye
   const acro = (track: Track) => SKILL[track.id]!.family === "acro" && long(track);
   const inLead = new Set(lead);
   let going: Track[] = [];
+  let begun = 0;
+  /** In the first seven days back nothing starts and nothing gets harder. */
+  const settling = ({ dates }: Week) => dates.some((date) => backAt({ returns }, date).days < 7);
+  /** First week with halves or whole routines from there on. */
+  const routinesFrom = (n: number) => lead.find((k) => k >= n && (weeks[k]!.content === "medio" || weeks[k]!.content === "completo")) ?? main;
+  /** With the pace of a normal week, it is there before the whole routines begin. */
+  const arrives = (track: Track, week: Week) => lead.filter((k) => k >= week.n && k < full).length * Math.min(1, pace(week)) >= weeksLeft(track);
 
   /** SOURCED: nothing new until the step before has a 3 (FIG, page 92). OURS: how many at once, and nothing new once there are whole routines. */
   const canStart = (track: Track, week: Week): boolean => {
     const beside = going.filter(({ app }) => app === track.app);
     const alike = beside.filter((one) => dance(one) === dance(track) && long(one) === long(track));
-    if (alike.length >= (!long(track) ? 2 : dance(track) ? 1 : MOST[track.app])) return false;
-    if (acro(track) && ((week.n < firstNew && !track.id.startsWith("f-")) || going.filter(acro).length >= mostAcro(rank))) return false;
+    if (alike.length >= (long(track) && !dance(track) ? MOST[track.app] : 2)) return false;
+    if (acro(track) && ((week.n < firstNew && !track.id.startsWith("f-")) || going.filter(acro).length >= mostAcro(rank) || begun >= 2)) return false;
+    if (track.kind === "own" || track.kind === "step") return true;
+    // What the level asks for goes first on that apparatus, then a dismount that is missing, then a bonus, and then the next level.
     const waiting = tracks.filter(({ id, app }) => app === track.app && !isReady(id) && !going.some((one) => one.id === id));
-    // The next level only while this one leaves room.
-    if (track.kind === "next") {
-      if (week.period !== "general" || lead.indexOf(week.n) < 6 || waiting.some(({ kind }) => kind !== "next" && kind !== "bonus")) return false;
-    }
-    // A dismount that is waiting goes before a bonus or the next level on that apparatus.
-    return !(((track.kind === "bonus" && long(track)) || track.kind === "next") && track.app !== "VT" && waiting.some(({ kind }) => kind === "option"));
+    if (waiting.some(({ kind }) => kind === "own" || kind === "step")) return false;
+    if (track.kind === "option") return track.app !== "VT" || arrives(track, week);
+    if (track.app !== "VT" && waiting.some(({ kind }) => kind === "option")) return false;
+    if (track.kind === "bonus") return arrives(track, week);
+    // Fewer than four weeks of something are not worth starting.
+    return week.period === "general" && lead.indexOf(week.n) >= 6 && !waiting.some(({ kind }) => kind === "option") && lead.filter((k) => k >= week.n && k < routinesFrom(week.n)).length >= 4;
   };
 
   for (const week of weeks) {
@@ -482,14 +519,22 @@ function learn(input: MacroInput, { rank, weeks, lead, main, full, closing }: Ye
     if (n >= closing) going = [];
     // With routines to do, the next level waits for the summer.
     if (week.content && week.content !== "elementos" && week.content !== "enlaces") going = going.filter(({ kind }) => kind !== "next");
-    if (works && n < full) {
+    begun = 0;
+    // Only in an ordinary week: not when it is hard, nor easy, nor when they have just come back.
+    if (works && n < full && week.micro === "O" && (!settling(week) || lead.indexOf(n) < 2)) {
       const ready = tracks.filter((track) => !isReady(track.id) && !going.includes(track) && (SKILL[track.id]!.after ?? []).every(isReady));
-      for (const track of ready.sort((a, b) => order(a) - order(b) || depth(b) - depth(a))) if (canStart(track, week)) going.push(track);
+      for (const track of ready.sort((a, b) => order(a) - order(b) || depth(b) - depth(a))) {
+        if (!canStart(track, week)) continue;
+        going.push(track);
+        if (acro(track)) begun += 1;
+      }
     }
+    const still = n > start && (week.micro === "CH" || settling(week));
     for (const track of tracks) {
       const mark = now.get(track.id)!;
       track.mark.push(mark);
-      track.state.push(mark >= READY ? "listo" : !going.includes(track) ? "espera" : mark < READY / 2 ? "aprendizaje" : "perfeccionamiento");
+      const real = mark >= READY ? "listo" : !going.includes(track) ? "espera" : mark < READY / 2 ? "aprendizaje" : "perfeccionamiento";
+      track.state.push(still && real === "perfeccionamiento" && track.state.at(-1) === "aprendizaje" ? "aprendizaje" : real);
     }
     if (!works) continue;
     for (const track of going) {
@@ -512,6 +557,14 @@ export function skillAs(id: string, level: Level, hers?: string): Skill & { said
 
 /** It is at 3 out of 4 when that week begins. What is not being followed is taken for done. */
 export const isReadyAt = (macro: Macro, id: string, n: number) => (macro.tracks.find((one) => one.id === id)?.state[n] ?? "listo") === "listo";
+
+/** Learnt this season and never marked by her at 3: she has to see it before it goes in a routine. */
+export function isForeseen({ input, weeks }: Macro, { id, state }: Track, n: number): boolean {
+  if (state[n] !== "listo") return false;
+  const learnt = input.foreseen?.includes(id) || state.slice(0, n).some((one) => one === "aprendizaje" || one === "perfeccionamiento");
+  const said = [...input.controls].filter(({ on, marks }) => on <= weeks[n]!.sunday && Object.hasOwn(marks, id)).sort((a, b) => (a.on < b.on ? 1 : -1))[0];
+  return learnt && !((said?.marks[id] ?? 0) >= READY);
+}
 
 /** What there is on the first day of a week: what a plan made again goes on from. */
 export const marksAt = (macro: Macro, n: number): Record<string, number> =>

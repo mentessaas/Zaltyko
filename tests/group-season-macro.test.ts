@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { mondayOf, plus, weekday } from "@/modules/group-season/domain/dates";
+import { daysBetween, mondayOf, plus, weekday } from "@/modules/group-season/domain/dates";
 import { choicesFor } from "@/modules/group-season/domain/macro/code";
 import list from "@/modules/group-season/domain/macro/code-elements.json";
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/modules/group-season/domain/macro/answers";
 import { lengthOf, macroDay } from "@/modules/group-season/domain/macro/day";
 import { buildMacro, dScore, partsOf, phaseOf, type Macro, type MacroInput, type Period } from "@/modules/group-season/domain/macro/macro";
-import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
+import { FLIES, landingsOf, sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
 import { APPS, RFEG_BASE, SKILL, skillsOf } from "@/modules/group-season/domain/macro/programme";
 import { BLOCK_CONTENT_MAX, BLOCKS_MAX } from "@/modules/session-plans/domain/session-plan";
 
@@ -134,8 +134,20 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
     ok(track.state.length === macro.weeks.length, `${tag}: ${track.id} without all its weeks`);
     if (start < 0) continue;
     ok((SKILL[track.id]!.after ?? []).every((one) => (macro.tracks.find(({ id }) => id === one)?.state[start] ?? "listo") === "listo"), `${tag}: ${track.id} before its steps`);
-    ok(macro.weeks[start]!.period !== "competitivo", `${tag}: ${track.id} starts in the competitive period`);
+    ok(macro.weeks[start]!.micro === "O" && macro.weeks[start]!.period !== "competitivo", `${tag}: ${track.id} starts in a week ${macro.weeks[start]!.micro}`);
+    // What the level asks for goes first on its apparatus.
+    if (track.kind === "own" || track.kind === "step" || track.app === "FX") continue;
+    const waiting = macro.tracks.filter((one) => one.app === track.app && (one.kind === "own" || one.kind === "step") && one.state[start] === "espera" && one.state.slice(0, start).every((state) => state === "espera"));
+    ok(!waiting.some((one) => (SKILL[one.id]!.after ?? []).every((id) => (macro.tracks.find((other) => other.id === id)?.state[start] ?? "listo") === "listo")), `${tag}: ${track.id} before ${waiting[0]?.id}`);
   }
+  const lives = macro.weeks.filter((week) => week.dates.length && week.period !== "transitorio");
+  ok(!lives.some((week, i) => i && !week.rest && week.micro === "R" && lives[i - 1]!.micro === "R"), `${tag}: two weeks to recover in a row`);
+  ok(!macro.weeks.some(({ controls, sunday }) => controls.includes("Tests físicos") && input.meets.some(({ date }) => date > sunday && daysBetween(sunday, date) < 21)), `${tag}: physical tests just before competing`);
+  // From outside: how many times each apparatus has been done since ten days or more without class.
+  const dates = macro.weeks.flatMap((week) => week.dates);
+  const back = (date: string) => dates.filter((one, i) => one <= date && (!i || daysBetween(dates[i - 1]!, one) >= 10)).at(-1)!;
+  const done = new Map<string, number>();
+  const nextMeet = (date: string) => input.meets.map((meet) => meet.date).filter((one) => one > date).sort()[0];
   const load: Record<string, number[]> = {};
   for (const week of macro.weeks.filter(({ dates }) => dates.length)) {
     const sessions = sessionsOf(macro, week.n);
@@ -147,6 +159,10 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
     for (const session of sessions) {
       const { eve, landings, limit, blocks, physical, strength } = session;
       const at = `${tag}: ${session.date}`;
+      const away = daysBetween(back(session.date), session.date);
+      const meet = nextMeet(session.date);
+      ok(eve === Boolean(meet && daysBetween(session.date, meet) <= 4 && !dates.some((date) => date > session.date && date < meet)), `${at} is ${eve ? "" : "not "}the last one before competing`);
+      ok(limit <= landingsOf(input.youngest) * (away < 7 ? 0.31 : away < 14 ? 0.46 : away < 21 ? 0.61 : 1) + 1, `${at} a limit of ${limit} after ${away} days`);
       ok(landings <= limit + 1, `${at} ${landings} landings of ${limit}`);
       ok(!eve || !blocks.some(({ full, half }) => full || half), `${at} routines the day before`);
       ok(lengthOf(session) === (eve ? 60 : input.minutes), `${at} lasts ${lengthOf(session)}`);
@@ -160,8 +176,11 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
         ok(app !== "VT" || work.reduce((sum, { sets, ids }) => sum + sets * ids.length, 0) <= 16, `${at} too many vaults`);
         ok(!work.some(({ kind }) => kind === "next") || week.content === "elementos" || week.content === "enlaces", `${at} the next level beside routines`);
         ok(!(eve || week.micro === "C") || !work.some(({ phase }) => phase === "aprendizaje" || phase === "perfeccionamiento"), `${at} something not ready in the week of a competition`);
-        const easing = (week.rest || macro.lead.indexOf(week.n) === 0) && week.period !== "transitorio";
-        ok(!easing || !work.some(({ ids }) => ids.some((id) => /salida$|mortal|vuelo$/.test(id) && macro.tracks.find((one) => one.id === id)?.state[week.n] === "listo")), `${at} saltos just after a holiday`);
+        const times = (done.get(`${app} ${back(session.date)}`) ?? 0) + 1;
+        done.set(`${app} ${back(session.date)}`, times);
+        if (away >= 14 || times > 2) continue;
+        ok(!full && !work.some(({ ids }) => ids.some((id) => FLIES.test(id))), `${at} ${app} flies or does whole routines just back`);
+        ok(!work.some(({ ids, phase }) => (phase === "aprendizaje" || phase === "perfeccionamiento") && ids.some((id) => SKILL[id]!.impact)), `${at} ${app} learns to land just back`);
       }
     }
     if (working.length >= 2) ok(APPS.every((app) => sessions.some(({ blocks }) => blocks.some((one) => one.app === app))), `${tag}: ${week.monday} an apparatus missing`);
@@ -219,8 +238,8 @@ describe("the macrocycle of any group, counted from outside", () => {
       ok(full("O") > full("A") && full("A") > full("C"), "whole routines do not go down towards the day");
       for (const week of weeks) {
         const before = macro.weeks[week.n - 1];
-        if (week.micro !== "R" || week.period === "transitorio" || !before || before.micro === "C" || before.dates.length !== week.dates.length) continue;
-        ok(volume(week.n).elements <= volume(before.n).elements * 0.9, `${week.monday} recovers with as much as the week before`);
+        if (week.micro !== "R" || week.period === "transitorio" || !before || before.micro === "C" || before.rest || before.dates.length !== week.dates.length) continue;
+        ok(volume(week.n).elements <= volume(before.n).elements * 0.75, `${week.monday} recovers with as much as the week before`);
       }
       for (const { date } of input.meets) ok(weeks.some((week) => week.sunday < date && week.content === "completo"), `${date} without whole routines before`);
     }
@@ -235,13 +254,24 @@ describe("the macrocycle of any group, counted from outside", () => {
     if (input.days.length > 3) ok(vaults.at(-1)!.date >= plus("2027-06-21", -4), `last vault on ${vaults.at(-1)!.date}`);
     const middle = weeks.filter(({ monday }) => monday >= "2027-01-11" && monday <= "2027-04-26");
     ok(middle.filter(({ micro }) => micro === "O" || micro === "CH").length >= middle.length / 2, `too many easy weeks: ${middle.map(({ micro }) => micro).join("-")}`);
+        // A dismount is trained every week that there are routines, if there is time for two days or more.
+    for (const week of weeks.filter(({ content, dates }) => (content === "medio" || content === "completo") && dates.length > 1)) {
+      const sessions = sessionsOf(macro, week.n);
+      for (const app of ["UB", "BB"] as const) {
+        const spec = input.level.spec[app];
+        if (!spec.comp && !spec.reqs.some(({ code }) => code === "Salida")) continue;
+        const blocks = sessions.filter(({ eve }) => !eve).flatMap((session) => session.blocks.filter((one) => one.app === app));
+        if (week.rest || week.micro === "C" || !blocks.length) continue;
+        ok(blocks.some(({ work }) => work.some(({ code }) => code === "Salida")), `${week.monday} ${app} without its dismount`);
+      }
+    }
     expect([...bad]).toEqual([]);
   });
 
   it("adds up the D score of what arrives, and leaves out what does not", () => {
     const macro = buildMacro(usual(3));
     expect(APPS.map((app) => dScore(macro, app).points)).toEqual([2.5, 2, 2, 2]);
-    expect(APPS.reduce((sum, app) => sum + dScore(macro, app).bonus, 0)).toBeCloseTo(0.6);
+    expect(APPS.reduce((sum, app) => sum + dScore(macro, app).bonus, 0)).toBeCloseTo(0.3);
     const late = buildMacro(usual(3, { from: "2027-05-24", days: [2] }));
     expect(late.tracks.some((track) => track.late)).toBe(true);
     expect(APPS.reduce((sum, app) => sum + dScore(late, app).points!, 0)).toBeLessThan(8.5);
@@ -299,6 +329,63 @@ describe("the season of a group that competes", () => {
     expect(third.past).toHaveLength(2);
     expect(shape(third, mondayOf(later))).toEqual(shape(changed, mondayOf(later)));
     expect(buildMacroSeason(third).plan.input.level.id).toBe("B3");
+  });
+
+  it("keeps what is behind when the holidays ahead change, and when she tries one element and goes back", () => {
+    const more = { from: "2027-02-01", to: "2027-02-14", name: "Obras" };
+    for (const off of [[...OFF, more], OFF.slice(0, 3), []]) {
+      const changed = macroAnswersFrom({ ...base4, off }, base4, today);
+      expect(shape(changed, now)).toEqual(shape(base4, now));
+      expect(changed.past).toEqual([{ until: now, was: { off: OFF } }]);
+    }
+    let answers = withPick({ ...base4, who: "base8" }, "vt-fig", "1.02", "2026-09-08");
+    answers = withMark(withMark(answers, "vt-fig", 2, "2026-10-06"), "vt-fig", 3, "2026-11-10");
+    const there = withPick(answers, "vt-fig", "1.21", today);
+    const back = withPick(there, "vt-fig", "1.02", today);
+    expect(back.controls).toEqual(answers.controls);
+    for (const one of [there, back]) expect(shape(one, now)).toEqual(shape(answers, now));
+  });
+
+  it("whatever she does in the year, one thing after another, the weeks behind stay", () => {
+    const { bad, ok } = rules();
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const roll = dice(seed);
+      let answers: MacroAnswers = { ...base4, who: BASE_LEVELS[roll(10)]! };
+      let date = "2026-09-20";
+      for (let k = 0; k < 9; k += 1) {
+        date = plus(date, 1 + roll(24));
+        const monday = mondayOf(date);
+        const { tracks } = buildMacroSeason(answers).plan;
+        const track = tracks[roll(tracks.length)]!;
+        const choices = choicesFor(track.id, buildMacroSeason(answers).plan.input.level);
+        const change = (form: Partial<MacroAnswers>) => macroAnswersFrom({ ...answers, ...form }, answers, date);
+        const next = [
+          () => withMark(answers, track.id, roll(5), date),
+          () => (choices.length ? withPick(answers, track.id, choices[roll(choices.length)]!.fig, date) : withMark(answers, track.id, 3, date)),
+          () => change({ days: [[1, 3], [2, 4, 6], [1, 2, 3, 4, 5]][roll(3)]! }),
+          () => change({ off: [...answers.off.slice(roll(3)), { from: plus(date, 10), to: plus(date, 10 + roll(20)), name: "Sin clase" }] }),
+          () => change({ who: BASE_LEVELS[roll(10)]!, youngest: 6 + roll(9) }),
+          () => change({ main: plus("2027-05-20", roll(50)), meets: roll(2) ? [] : [{ date: "2027-03-13", name: "Otra" }] }),
+        ][roll(6)]!();
+        const what = `${seed}.${k} ${date}`;
+        ok(macroAnswersSchema.safeParse(next).success, `${what}: cannot be saved`);
+        ok(JSON.stringify(shape(next, monday)) === JSON.stringify(shape(answers, monday)), `${what}: what is behind changed`);
+        answers = next;
+      }
+    }
+    expect([...bad]).toEqual([]);
+  }, 30_000);
+
+  it("asks her to see what the plan takes for learnt before it goes in a routine", () => {
+    const week = (answers: MacroAnswers) => {
+      const { weeks } = buildMacroSeason(answers);
+      const one = weeks.find(({ monday }) => monday === "2027-05-24")!;
+      return sessionsOf(one.plan, one.n).flatMap(({ blocks }) => blocks.filter(({ app }) => app === "FX").flatMap(({ unseen }) => unseen));
+    };
+    expect(week(base4)).toContain("Flic-flac atrás desde una pierna");
+    expect(week(withMark(base4, "fx-flic1", 3, "2027-05-04"))).not.toContain("Flic-flac atrás desde una pierna");
+    // Also when the data changed after it was learnt.
+    expect(week(macroAnswersFrom({ ...base4, girls: 9 }, base4, "2027-05-04"))).toContain("Flic-flac atrás desde una pierna");
   });
 
   it("has nothing behind to keep before it starts, or when the season is moved", () => {

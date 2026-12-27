@@ -293,7 +293,8 @@ export function ClassPlan(props: ClassPlanProps) {
           animations={animations}
           club={club}
           keepLinks={!view.libraryAvailable}
-          builder={builder && { ...builder, open: editing?.build }}
+          // The session is already made: nothing to prepare over it.
+          builder={made ? undefined : builder && { ...builder, open: editing?.build }}
           noteLabel="Notas para el equipo"
           noteHint="Lo lee el equipo del club. Las familias no lo ven."
           extra={<Objectives options={view.objectiveOptions} chosen={objectives} onChange={setChosen} />}

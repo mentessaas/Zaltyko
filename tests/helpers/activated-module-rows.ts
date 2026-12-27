@@ -97,10 +97,10 @@ const VALUES: Record<string, Record<string, unknown>> = {
   family_notice_athletes: { notice_id: ACTIVATED_IDS.notice, answer: "yes", answered_by_guardian_id: ACTIVATED_IDS.guardian },
   assistant_settings: { accepted_version: "2026-12-24:anthropic", suspended_at: null, month: "2026-12-01", uses: 3, cost_micros: "9900" },
   group_seasons: {
-    group_id: id(42), rules: 1, revision: 2,
+    group_id: id(42), rules: 2, revision: 2,
     answers: {
-      who: "iniciacion", from: "2026-09-14", to: "2027-06-18", main: null, trials: [], off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }],
-      days: [2, 4], minutes: 60, girls: 12, youngest: 7, known: ["rod-balancin"], wish: ["rue-lateral"], out: {}, more: {}, since: null, started: [],
+      who: "iniciacion", from: "2026-09-14", to: "2027-06-18", main: null, off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }],
+      days: [2, 4], minutes: 60, girls: 12, youngest: 7, known: ["rod-balancin"], wish: ["rue-lateral"], out: {}, more: {}, since: null,
     },
   },
   // Biblioteca de elementos (candidato 20261119120500, sin aplicar): nota de la academia.

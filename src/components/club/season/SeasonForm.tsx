@@ -85,7 +85,7 @@ export function SeasonForm({
   const known = withSteps(draft.known);
   const base = isBase(draft.who);
   const without = whyNoProgramme(country);
-  const going = mondayOf(today) > mondayOf(draft.from);
+  const going = Boolean(draft.from) && mondayOf(today) > mondayOf(draft.from);
   const choose = (who: SeasonDraft["who"]) => {
     const { min, max } = minutesFor(who);
     change({ who, minutes: Math.min(max, Math.max(min, draft.minutes)), wish: who === "iniciacion" ? draft.wish : [] });
@@ -197,7 +197,7 @@ export function SeasonForm({
           <div className="grid gap-3 sm:grid-cols-2">
             <DateField label="Empiezan" value={draft.from} onChange={(from) => change({ from })} />
             <DateField label="Terminan" value={draft.to} onChange={(to) => change({ to })} />
-            {draft.who === "peques" ? null : <DateField label={base ? "Compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={compete} />}
+            {draft.who === "peques" ? null : <DateField label={base ? "Día que compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={compete} />}
             {base ? <TextField label="Competición principal" value={draft.name} onChange={(name) => change({ name })} /> : null}
           </div>
           {base ? <p className="text-club-soft">El plan se cuenta hacia atrás desde el día que compiten. El Nacional Base femenino de 2027 es del 21 al 27 de junio.</p> : null}
@@ -323,7 +323,7 @@ export function SeasonForm({
             {said}
           </p>
         </div>
-        {going && !fresh ? <p className="text-[15px] text-club-soft">{base ? "El plan cambia desde esta semana. Lo que ya ha pasado se queda como estaba." : "El año se rehace desde esta semana, con lo que ya les sale."}</p> : null}
+        {going && !fresh ? <p className="text-[15px] text-club-soft">{kept && draft.from !== kept.from ? "Al cambiar el día en que empiezan se hace entera otra vez, también lo que ya ha pasado." : base ? "El plan cambia desde esta semana. Lo que ya ha pasado se queda como estaba." : "El año se rehace desde esta semana, con lo que ya les sale."}</p> : null}
       </div>
     </ClubDialog>
   );

@@ -41,7 +41,7 @@ export function macroDay(answers: MacroAnswers, date: string, classMinutes: numb
   return {
     kind: "macro",
     title: `Microciclo ${week.n + 1}, ${MICRO_WORDS[week.micro!].toLowerCase()}`,
-    text: `${PERIOD_WORDS[week.period!]}, mesociclo ${week.plan.mesos[week.meso!]!.name.toLowerCase()}.${session.eve ? " Mañana compiten: activación y sin cansar." : ""}`,
+    text: `${PERIOD_WORDS[week.period!]}, mesociclo ${week.plan.mesos[week.meso!]!.name.toLowerCase()}.${session.eve ? " Última clase antes de competir: activación y sin cansar." : session.rehearsal ? " Ensayo: los cuatro aparatos, seguidos y con alguien que puntúe." : ""}`,
     level: level.name,
     period: week.period!,
     session,
@@ -68,9 +68,10 @@ function packed(part: Omit<Part, "content">, lines: readonly string[]): Part[] {
   return texts.map((content, i) => ({ ...part, content, durationMinutes: i ? each : part.durationMinutes - each * (texts.length - 1) }));
 }
 
-function blockLines({ app, work, half, full, without, pending }: Block): string[] {
+function blockLines({ app, work, half, full, without, unseen, pending }: Block): string[] {
   return [
     ...(half || full ? [`· ${routineText({ half, full })}${without.length ? `, todavía sin ${without.join("; ").toLowerCase()}` : ""}`] : []),
+    ...(unseen.length ? [`· Solo con un 3 marcado: ${unseen.join("; ").toLowerCase()}`] : []),
     ...(pending.length ? ["· Requisitos de composición: elige tú los elementos"] : []),
     ...work.map((one) => `· ${one.code ? `${one.code}: ` : ""}${one.names.join(" + ")}, ${doseOf(app, one)}. ${PHASE_WORDS[one.phase]}${one.how ? `, ${one.how}` : ""}`),
   ];
@@ -80,7 +81,7 @@ function blockLines({ app, work, half, full, without, pending }: Block): string[
 function planOf(session: Session, week: SeasonWeek, level: string): MacroDay["plan"] {
   const plain = { discipline: null, apparatus: null };
   const blocks = [
-    ...packed({ ...plain, kind: "warmup", durationMinutes: session.warm }, [session.eve ? "Activación y podio, sin cansar" : session.basics]),
+    ...packed({ ...plain, kind: "warmup", durationMinutes: session.warm }, [session.eve ? `Activación, sin cansar. ${session.basics}` : session.basics]),
     ...session.blocks.flatMap((block) =>
       packed({ kind: "technique", discipline: "gaf", apparatus: APPARATUS[block.app], durationMinutes: block.minutes }, blockLines(block))
     ),
@@ -91,7 +92,5 @@ function planOf(session: Session, week: SeasonWeek, level: string): MacroDay["pl
     ...packed({ ...plain, kind: "cooldown", durationMinutes: session.calm }, ["Vuelta a la calma"]),
   ];
   const kind = `Microciclo ${week.n + 1}, ${MICRO_WORDS[week.micro!].toLowerCase()}`;
-  return { title: `${level}, ${kind.toLowerCase()}`, focus: `${FOCUS_START}${kind}. ${PERIOD_WORDS[week.period!]}`.slice(0, PLAN_FOCUS_MAX), blocks: blocks.slice(0, BLOCKS_MAX) };
+  return { title: `${level}, ${kind.toLowerCase()}`, focus: `Macrociclo. ${kind}. ${PERIOD_WORDS[week.period!]}`.slice(0, PLAN_FOCUS_MAX), blocks: blocks.slice(0, BLOCKS_MAX) };
 }
-/** With this it is known that it was not written by her, and another session can take its place. */
-export const FOCUS_START = "Macrociclo. ";

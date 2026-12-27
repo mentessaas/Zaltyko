@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn(), 
 vi.mock("@/components/owner-dashboard/owner-plan-usage-store", () => ({ useOwnerPlanPolicy: () => policy.value }));
 
 import { ClassBuilder } from "@/components/club/plan/ClassBuilder";
+import { ClassPlan, type ClassPlanProps } from "@/components/club/plan/ClassPlan";
 import { GroupSeason, type GroupSeasonProps } from "@/components/club/season/GroupSeason";
 import { resolveLeotards } from "@/lib/club-ui/design";
 import { firstAnswers, type PlayAnswers } from "@/modules/group-season/domain/answers";
@@ -249,7 +250,7 @@ describe("the macrocycle of a group that competes", () => {
     expect(form.queryByText("¿Qué les sale ya?")).toBeNull();
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     expect(form.getByRole("alert").textContent).toBe("Di qué día compiten: el plan se cuenta hacia atrás desde ahí.");
-    fireEvent.change(form.getByLabelText("Compiten"), { target: { value: "2027-06-21" } });
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-06-21" } });
     // There is time after the day, without touching the end of the season.
     expect((form.getByLabelText("Terminan") as HTMLInputElement).value).toBe("2027-07-16");
     fireEvent.click(form.getByRole("button", { name: "Añadir competición" }));
@@ -319,5 +320,47 @@ describe("what the season gives to the class of a day", () => {
   it("has nothing to choose when they show it, or it is not a day of theirs", () => {
     expect(day("2027-01-19")).toBeNull();
     expect(day(dateOf(({ show }) => show))!.builder).toBeNull();
+  });
+
+  describe("of who competes", () => {
+    const view: ClassPlanProps["view"] = {
+      session: { id: "s1", classTemplateId: "c1", startsAt: "2027-01-14T16:00:00Z", started: false, cancelled: false, canMarkBlocks: false },
+      plan: null, template: { exists: false, revision: null }, canManageTemplate: false, objectiveOptions: [], libraryAvailable: false,
+    };
+    const show = (minutes: number) =>
+      render(
+        <ClassPlan
+          organizationId="o" locationId="l" name="Delfines" look={look} when="Jueves" view={view} disciplines={["gaf"]} library={[]} animations={false} builder={{ minutes, girls: 6 }}
+          season={{ groupName: "Delfines", href: "/t", ready: true, day: classDay(competing, "2027-01-14", minutes) }} mine={[]} copied={null} here="/x" back="/y"
+        />
+      );
+
+    it("puts the session of the macrocycle in the form, and nothing is kept until she saves it", async () => {
+      show(150);
+      expect(screen.getByText("Microciclo 19, ordinario.")).toBeTruthy();
+      expect(screen.queryByText(/esta clase no dura lo mismo/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Usar la sesión del macrociclo" }));
+      expect(screen.getByText(/Es la sesión del macrociclo/)).toBeTruthy();
+      // It is made already: there is nothing to prepare over it.
+      expect(screen.queryByRole("button", { name: "Prepárame la clase" })).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Guardar el plan" }));
+      await waitFor(() => expect(calls()).toHaveLength(1));
+      const { body, url } = calls()[0]!;
+      expect(url).toBe("/api/v1/owner/sessions/s1/plan");
+      expect(body).toMatchObject({ source: "manual", expectedRevision: null, focus: "Macrociclo. Microciclo 19, ordinario. Preparatorio general" });
+      expect(body.blocks.map(({ kind }: { kind: string }) => kind)).toEqual(["warmup", "technique", "technique", "choreography", "conditioning", "cooldown"]);
+      expect(body.blocks[1]).toMatchObject({ apparatus: "uneven_bars", discipline: "gaf", durationMinutes: 25, content: expect.stringContaining("B5: Kippe, 2 × 3") });
+    });
+
+    it("goes back to the class without it, and says when the class does not last the same", () => {
+      show(90);
+      expect(screen.getByText(/La sesión es de 150 minutos y esta clase no dura lo mismo/)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Usar la sesión del macrociclo" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(screen.getByRole("button", { name: "Usar la sesión del macrociclo" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Escribirlo de cero" }));
+      expect(screen.queryByText(/Es la sesión del macrociclo/)).toBeNull();
+    });
   });
 });

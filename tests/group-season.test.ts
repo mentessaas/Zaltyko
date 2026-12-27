@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildClass, goalsFor, maxGoals } from "@/modules/class-builder/domain/build-class";
 import { answersFrom, answersOf, answersToday, competes, draftOf, easter, firstAnswers, PLAY_LEVELS, readAnswers, savedFrom, SEASON_LEVELS, seasonAnswersSchema, usualHolidays, type PlayAnswers } from "@/modules/group-season/domain/answers";
 import { mondayOf, plus, weekday } from "@/modules/group-season/domain/dates";
-import { buildSeason, card, classOf, LEVEL, minutesOf, placeOf, stepsOf, withSteps, type SeasonRequest } from "@/modules/group-season/domain/season";
+import { buildSeason, card, classOf, LEVEL, minutesOf, stepsOf, withSteps, type SeasonRequest } from "@/modules/group-season/domain/season";
 import { headline, seasonNotes, weekWords, WHO_WORDS } from "@/modules/group-season/domain/words";
 
 const OFF = [

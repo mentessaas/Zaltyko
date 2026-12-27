@@ -13,12 +13,16 @@ const line = "grid grid-cols-[34px_minmax(0,1fr)] gap-2";
 
 /** One session, part by part: also in the plan of its class. */
 export function SessionParts({ session, period }: { session: Session; period?: Period }) {
-  const { eve, warm, basics, blocks, art, physical, strength, calm } = session;
+  const { eve, rehearsal, warm, basics, blocks, art, physical, strength, calm } = session;
   return (
     <ol className="grid gap-2.5 text-[15px] leading-snug">
       <li className={line}>
         <b className={minutes}>{warm}′</b>
-        <p className="text-club-soft">{eve ? "Víspera: activación y podio, sin cansar" : `Calentamiento. ${basics}`}</p>
+        <p className="text-club-soft">
+          {eve ? <b className="block font-semibold text-club-ink">Última antes de competir, sin cansar</b> : null}
+          {rehearsal ? <b className="block font-semibold text-club-ink">Ensayo: los cuatro aparatos seguidos, con alguien que puntúe</b> : null}
+          Calentamiento. {basics}
+        </p>
       </li>
       {blocks.map((block) => (
         <li key={block.app} className={cn(line, "border-t border-club-line pt-2.5")}>
@@ -60,7 +64,7 @@ export function SessionParts({ session, period }: { session: Session; period?: P
 }
 
 function Apparatus({ block }: { block: Block }) {
-  const { app, work, without, pending } = block;
+  const { app, work, without, unseen, pending } = block;
   const routine = routineText(block);
   return (
     <div>
@@ -70,6 +74,7 @@ function Apparatus({ block }: { block: Block }) {
       </h5>
       {routine ? <p className="mt-1 font-semibold">{routine}</p> : null}
       {without.length ? <p className="mt-1 text-sm text-club-soft">Adaptado, todavía sin: {without.join("; ").toLowerCase()}</p> : null}
+      {unseen.length ? <p className="mt-1 text-sm text-club-soft">Solo quien tenga un 3 que hayas marcado: {unseen.join("; ").toLowerCase()}</p> : null}
       {pending.length ? <p className="mt-1 text-sm text-club-soft">Requisitos de composición: elige tú los elementos</p> : null}
       <ul className="mt-1.5 grid gap-2">
         {work.map((one, i) => (
