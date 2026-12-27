@@ -1,0 +1,113 @@
+"use client";
+
+import Link from "next/link";
+
+import { cn } from "@/lib/utils";
+import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
+import { hoursText, MICRO_WORDS, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
+import { dayNumber, fullDay, spanText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
+
+import { ClubIcon } from "../../ClubIcon";
+import { ClubButton } from "../../controls";
+import { isLive, MICRO_TONE } from "./MacroChart";
+import { SessionParts } from "./SessionParts";
+
+/** One week, day by day: apparatus, elements and doses. */
+export function MacroWeek({
+  season,
+  week,
+  planOf,
+  onWeek,
+}: {
+  season: MacroSeason;
+  week: number;
+  /** Where the plan of the class of that day is, if it is already in the timetable. */
+  planOf: (date: string) => string | null;
+  onWeek: (week: number) => void;
+}) {
+  const { weeks } = season;
+  const one = weeks[week]!;
+  const { plan } = one;
+  const sessions = sessionsOf(plan, one.n);
+  const { elements, half, full } = sumsOf(plan.input.level, sessions);
+  const next = (by: 1 | -1) => {
+    let to = week + by;
+    while (weeks[to] && !isLive(weeks[to]!)) to += by;
+    return weeks[to] ? to : null;
+  };
+  const step = (by: 1 | -1) => (
+    <button
+      type="button"
+      aria-label={by === 1 ? "Microciclo siguiente" : "Microciclo anterior"}
+      disabled={next(by) === null}
+      onClick={() => onWeek(next(by)!)}
+      className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-club-ink text-club-bg disabled:opacity-40 print:hidden"
+    >
+      <ClubIcon name="anterior" className={by === 1 ? "rotate-90" : "-rotate-90"} />
+    </button>
+  );
+  const facts: ReadonlyArray<readonly [string, string | number, string]> = [
+    ["Volumen", elements, "elementos por gimnasta"],
+    ["Intensidad", one.dates.length ? `${one.intensity} %` : "0 %", "según el período"],
+    ["½ ejercicios", half, "por gimnasta"],
+    ["Completos", full, "por gimnasta"],
+    ["Recepciones", Math.max(0, ...sessions.map(({ landings }) => landings)), `el día que más, de ${sessions[0]?.limit ?? 0}`],
+    ["Horas", hoursText((one.dates.length * plan.input.minutes) / 60), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
+  ];
+  const what = [...one.meets.map(({ name, date }) => `${name}, el ${fullDay(date)}`), ...one.controls];
+  return (
+    <section className="mt-9 print:break-before-page">
+      <h2 className="text-[26px] font-bold lg:text-[32px]">El microciclo, sesión a sesión</h2>
+      <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 sm:gap-4">
+        {step(-1)}
+        <div aria-live="polite" className="min-w-0">
+          <h3 className="text-xl font-bold sm:text-2xl">
+            Microciclo {one.n + 1}. {spanText(one.monday, one.sunday)}
+          </h3>
+          <p className="mt-1.5 leading-snug">
+            {one.micro ? (
+              <span className={cn("mr-2 inline-grid h-[26px] min-w-[30px] place-items-center rounded-[7px] px-1.5 text-sm font-bold", MICRO_TONE[one.micro])}>{one.micro}</span>
+            ) : null}
+            {one.micro ? `${MICRO_WORDS[one.micro]}. ${PERIOD_WORDS[one.period!]}, mesociclo ${plan.mesos[one.meso!]!.name.toLowerCase()}` : one.off}
+            {one.rest ? ". Vuelta de vacaciones" : ""}
+          </p>
+        </div>
+        {step(1)}
+      </div>
+      {what.length ? <p className="mt-3 rounded-[14px] bg-[--step-1] px-4 py-2.5 font-semibold">{what.join(". ")}.</p> : null}
+      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
+        {facts.map(([name, value, unit]) => (
+          <div key={name} className="rounded-[14px] bg-club-fill px-3 py-2.5">
+            <dt className="text-sm font-semibold">{name}</dt>
+            <dd className="text-sm leading-tight text-club-soft">
+              <b className="block font-club-display text-[25px] font-bold leading-tight text-club-ink tabular-nums">{value}</b>
+              {unit}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {sessions.length ? (
+        <ol aria-label="Sesiones" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(auto-fit,minmax(252px,1fr))] print:grid-cols-3">
+          {sessions.map((session) => (
+            <li key={session.date} className="grid content-start gap-3 rounded-[22px] border-[1.5px] border-club-line p-4 print:rounded-none print:border-0 print:border-l print:p-2">
+              <h4 className="text-[21px] font-bold leading-tight first-letter:uppercase">
+                {weekdayOf(session.date)} <span className="font-semibold text-club-soft">{dayNumber(session.date)}</span>
+              </h4>
+              <SessionParts session={session} period={one.period} />
+              {planOf(session.date) ? (
+                <ClubButton asChild tone="soft" className="justify-self-start print:hidden">
+                  <Link href={planOf(session.date)!}>
+                    Su plan <span className="sr-only">del {fullDay(session.date)}</span>
+                  </Link>
+                </ClubButton>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="mt-4 rounded-[22px] bg-club-fill p-5 text-lg">Esta semana no hay entrenamiento.</p>
+      )}
+    </section>
+  );
+}

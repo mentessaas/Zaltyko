@@ -805,9 +805,13 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
   where jsonb_typeof(element.value) = 'object'
 ), '[]'::jsonb)`;
 
-/** What whoever coaches a group answered about its season (group_seasons.answers): days, dates and exercises, and nobody's name. */
+/**
+ * What whoever coaches a group answered about its season (group_seasons.answers): days, dates, exercises, competitions and
+ * what nearly all of them do. Nobody's name. The two kinds of season, together: each one has its own.
+ */
 export const GROUP_SEASON_ANSWER_FIELDS = [
-  "who", "from", "to", "main", "trials", "off", "days", "minutes", "girls", "youngest", "known", "wish", "out", "more", "since", "started",
+  "who", "from", "to", "main", "off", "days", "minutes", "girls", "youngest", "known", "wish", "out", "more", "since",
+  "programme", "name", "meets", "picks", "controls", "past",
 ] as const;
 
 /** Only the classified fields, and of each holiday only its dates and its name. Any other key is dropped in SQL. */
@@ -1039,7 +1043,7 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
     ],
   },
   {
-    // The season of each group (candidate 20261227160000, not applied): one row per group with what its coach answered.
+    // The season of each group (candidate 20261227160000, only in staging): one row per group with what its coach answered.
     module: "group_season",
     tables: [
       includedTable({

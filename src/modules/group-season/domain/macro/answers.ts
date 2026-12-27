@@ -1,0 +1,198 @@
+import { z } from "zod";
+
+import { mondayOf } from "../dates";
+import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from "../shared";
+import { choicesFor } from "./code";
+import { buildMacro, marksAt, READY, type Control, type Macro, type Week } from "./macro";
+import { RFEG_BASE, SKILL, type Level } from "./programme";
+
+/**
+ * What is kept of the season of a group that competes: the answers of who coaches it, never the plan, which is made again
+ * each time. No gymnast is in it: `marks` is what nearly all of them do.
+ */
+export const BASE_LEVELS = ["base1", "base2", "base3", "base4", "base5", "base6", "base7", "base8", "base9", "base10"] as const;
+export type BaseLevel = (typeof BASE_LEVELS)[number];
+export const isBase = (who: string): who is BaseLevel => (BASE_LEVELS as readonly string[]).includes(who);
+export const levelOf = (who: BaseLevel): Level => RFEG_BASE[BASE_LEVELS.indexOf(who)]!;
+
+/** With less than an hour there is no room for two apparatus and the strength. */
+export const TRAINING_MINUTES = { min: 60, max: 240 } as const;
+export const MEETS_MOST = 6;
+export const MAIN_NAME = "Competición principal";
+/** The table takes 16,000 bytes: from here on, the oldest controls are joined. */
+export const ANSWERS_BYTES_MOST = 15_500;
+const PAST_MOST = 20;
+const CONTROLS_MOST = 400;
+
+const name = z.string().trim().min(1, "Pon un nombre a cada competición.").max(OFF_NAME_MOST);
+/** What the plan is made with, and may change with the season already going. */
+const planShape = {
+  who: z.enum(BASE_LEVELS),
+  days: groupShape.days,
+  minutes: z.number().int().min(TRAINING_MINUTES.min, "Para competir hace falta al menos una hora de clase.").max(TRAINING_MINUTES.max),
+  girls: groupShape.girls,
+  youngest: groupShape.youngest,
+  main: daySchema,
+  name,
+  meets: z.array(z.object({ date: daySchema, name }).strict()).max(MEETS_MOST, `Hasta ${MEETS_MOST} competiciones antes de la principal.`),
+  /** Number in the Code of what she chose where the programme leaves it open. */
+  picks: z.record(z.string().max(20), z.string().max(8)),
+};
+const planSchema = z.object(planShape);
+export type PlanAnswers = z.output<typeof planSchema>;
+const PLAN_KEYS = Object.keys(planShape) as Array<keyof PlanAnswers>;
+
+export const macroAnswersSchema = z
+  .object({
+    ...planShape,
+    ...datesShape,
+    programme: z.literal("rfeg-2027"),
+    controls: z
+      .array(z.object({ on: daySchema, marks: z.record(z.string().max(20), z.number().int().min(0).max(4)) }).strict())
+      .max(CONTROLS_MOST),
+    /** What was different until that Monday: what is behind stays as it was planned. */
+    past: z.array(z.object({ until: daySchema, was: planSchema.partial().strict() }).strict()).max(PAST_MOST),
+  })
+  .strict()
+  .superRefine((answers, context) => {
+    const wrong = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
+    for (const [path, message] of datesProblems(answers)) wrong(path, message);
+    const { main, meets, from } = answers;
+    if (meets.some(({ date }) => date >= main)) wrong("meets", "Las demás competiciones van antes de la principal.");
+    if (meets.some(({ date }) => date < from)) wrong("meets", "Una competición queda fuera de la temporada.");
+    if (new Set(meets.map(({ date }) => date)).size !== meets.length) wrong("meets", "Hay dos competiciones el mismo día.");
+    if (bytesOf(answers) > ANSWERS_BYTES_MOST) wrong("controls", "Son demasiados cambios para una sola temporada.");
+  })
+  // An element that is no longer in the programme is dropped, and does not close the season of the group.
+  .transform((answers) => ({
+    ...answers,
+    picks: Object.fromEntries(
+      Object.entries(answers.picks).filter(([id, fig]) => choicesFor(id, levelOf(answers.who)).some((one) => one.fig === fig))
+    ),
+    controls: answers.controls
+      .map(({ on, marks }) => ({ on, marks: Object.fromEntries(Object.entries(marks).filter(([id]) => Object.hasOwn(SKILL, id))) }))
+      .filter(({ marks }) => Object.keys(marks).length),
+  }));
+export type MacroAnswers = z.output<typeof macroAnswersSchema>;
+
+/** As the table counts them: with a space after each comma and each colon. */
+export function bytesOf(answers: unknown): number {
+  const text = JSON.stringify(answers);
+  return new TextEncoder().encode(text).length + (text.match(/[,:]/g)?.length ?? 0);
+}
+
+// ---------- The season
+
+export interface SeasonWeek extends Week {
+  /** The plan that week belongs to: another one before each change of the data. */
+  plan: Macro;
+}
+export interface MacroSeason {
+  answers: MacroAnswers;
+  weeks: SeasonWeek[];
+  /** The one that goes on from now. */
+  plan: Macro;
+}
+
+/** Each plan with the data there was then, and what they did by then as what the next one starts from. */
+export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
+  const { from, off, controls, past } = answers;
+  const now = pickPlan(answers);
+  // Backwards: what was before each change is what came after it, with what was different.
+  const plans: Array<{ data: PlanAnswers; until: string | null }> = [{ data: now, until: null }];
+  for (const { until, was } of [...past].reverse()) plans.unshift({ data: { ...plans[0]!.data, ...was }, until });
+  const made: Macro[] = [];
+  const weeks: SeasonWeek[] = [];
+  let marks: Record<string, number> = {};
+  let since: string | undefined;
+  for (const { data, until } of plans) {
+    // The season began later than that, or its competition was before: it has nothing to say.
+    if (until && (until <= mondayOf(from) || data.main < from)) continue;
+    const plan = buildMacro({
+      levels: RFEG_BASE,
+      level: levelOf(data.who),
+      from,
+      to: answers.to > data.main ? answers.to : data.main,
+      meets: [
+        ...data.meets.filter(({ date }) => date < data.main).map((meet) => ({ ...meet, kind: "control" as const })),
+        { date: data.main, name: data.name, kind: "principal" },
+      ],
+      off,
+      days: data.days,
+      minutes: data.minutes,
+      girls: data.girls,
+      youngest: data.youngest,
+      picks: data.picks,
+      controls,
+      marks,
+      ...(since ? { since } : {}),
+    });
+    made.push(plan);
+    const next = until ? plan.weeks.findIndex(({ monday }) => monday >= until) : plan.weeks.length;
+    for (let n = weeks.length; n < (next < 0 ? plan.weeks.length : next); n += 1) weeks.push({ ...plan.weeks[n]!, plan });
+    marks = { ...marks, ...marksAt(plan, weeks.length) };
+    // Another element in the same place starts from its own mark.
+    const after = plans[plans.findIndex((one) => one.data === data) + 1]?.data.picks ?? data.picks;
+    for (const id of Object.keys({ ...data.picks, ...after })) if (data.picks[id] !== after[id]) delete marks[id];
+    since = until ?? undefined;
+  }
+  const plan = made.at(-1)!;
+  return { answers, weeks: weeks.slice(0, plan.weeks.length), plan };
+}
+
+const pickPlan = (answers: PlanAnswers): PlanAnswers => Object.fromEntries(PLAN_KEYS.map((key) => [key, answers[key]])) as PlanAnswers;
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
+/**
+ * The answers as they are saved after changing the data. With the season going, what is behind stays as it was planned:
+ * the change counts from the Monday of this week.
+ */
+export function macroAnswersFrom(form: MacroAnswers, before: MacroAnswers | null, today: string): MacroAnswers {
+  const monday = mondayOf(today);
+  if (!before || monday <= mondayOf(form.from) || form.from !== before.from) return folded({ ...form, past: [] });
+  const last = before.past.at(-1);
+  const again = last?.until === monday;
+  const older = again ? before.past.slice(0, -1) : before.past;
+  const then = { ...pickPlan(before), ...(again ? last.was : {}) };
+  const next = pickPlan(form);
+  const was = Object.fromEntries(PLAN_KEYS.filter((key) => !same(then[key], next[key])).map((key) => [key, then[key]])) as Partial<PlanAnswers>;
+  return folded({ ...form, past: [...older, ...(Object.keys(was).length ? [{ until: monday, was }] : [])].slice(-PAST_MOST) });
+}
+
+/** She marks one element, today. */
+export function withMark(answers: MacroAnswers, id: string, mark: number, today: string): MacroAnswers {
+  const others = answers.controls.filter(({ on }) => on !== today);
+  const control = { on: today, marks: { ...answers.controls.find(({ on }) => on === today)?.marks, [id]: mark } };
+  return folded({ ...answers, controls: [...others, control].sort((a, b) => (a.on < b.on ? -1 : 1)) });
+}
+
+/** She chooses the element of the Code: what was marked of the one before does not count for this one. */
+export function withPick(answers: MacroAnswers, id: string, fig: string, today: string): MacroAnswers {
+  const next = macroAnswersFrom({ ...answers, picks: { ...answers.picks, [id]: fig } }, answers, today);
+  // What is behind was with the other one, and it stays.
+  const from = next.past.at(-1)?.until ?? "";
+  const without = (marks: Control["marks"]) => Object.fromEntries(Object.entries(marks).filter(([one]) => one !== id));
+  const controls = next.controls.map(({ on, marks }) => ({ on, marks: on >= from ? without(marks) : marks }));
+  return { ...next, controls: controls.filter(({ marks }) => Object.keys(marks).length) };
+}
+
+/** Never more than what fits in the table: the two oldest days of controls become one. */
+function folded(answers: MacroAnswers): MacroAnswers {
+  let { controls } = answers;
+  while (controls.length > 1 && (controls.length > CONTROLS_MOST || bytesOf({ ...answers, controls }) > ANSWERS_BYTES_MOST - 500)) {
+    const [first, second, ...rest] = controls;
+    controls = [{ on: first!.on, marks: { ...first!.marks, ...second!.marks } }, ...rest];
+  }
+  return { ...answers, controls };
+}
+
+/** What they end the season with, for the next one: whole marks, and only what is worth keeping. */
+export function endingMarks(answers: MacroAnswers): Record<string, number> {
+  const { plan } = buildMacroSeason(answers);
+  return Object.fromEntries(
+    Object.entries(marksAt(plan, plan.weeks.length))
+      .map(([id, mark]) => [id, Math.min(READY, Math.floor(mark))] as const)
+      .filter(([, mark]) => mark > 0)
+  );
+}
+

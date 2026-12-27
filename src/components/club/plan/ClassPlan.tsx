@@ -28,6 +28,7 @@ import { planCard, PlanFace } from "../coach/PlanFace";
 import { kindWord, planSize } from "../coach/words";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
+import { SessionParts } from "../season/macro/SessionParts";
 import { DayThings } from "../season/SeasonWeek";
 import { PlanForm, type BuilderStart, type PlanContent, type PlanDraft } from "./PlanForm";
 import { PlanParts } from "./PlanParts";
@@ -70,7 +71,7 @@ export function ClassPlan(props: ClassPlanProps) {
   // The frame says why; the server says no again.
   const closed = session.cancelled || (policy.status === "ready" && policy.readOnly);
   /** The form is open, over the plan of that revision: a change of somebody else is not covered without saying it. */
-  const [editing, setEditing] = useState<{ revision: number | null; build?: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ revision: number | null; build?: boolean; season?: boolean } | null>(null);
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,6 +98,8 @@ export function ClassPlan(props: ClassPlanProps) {
   const [wrote, setWrote] = useState<number | null>(null);
 
   const writing = !closed && Boolean(editing || (copied && !plan));
+  /** Of who competes, the session of that day is already made: it is put in the form, and she changes what she wants. */
+  const ofSeason = props.season?.day?.kind === "macro" ? props.season.day : null;
 
   // Saved: what is written is on the page again. A change of somebody else does not close the form under her hands.
   useEffect(() => {
@@ -273,7 +276,9 @@ export function ClassPlan(props: ClassPlanProps) {
   );
 
   if (writing) {
-    const written = plan ?? copied;
+    const made: PlanContent | null =
+      editing?.season && ofSeason ? { ...ofSeason.plan, note: null, blocks: ofSeason.plan.blocks.map((block) => ({ ...block, catalogLink: null })) } : null;
+    const written = plan ?? made ?? copied;
     const used = new Set(written?.blocks.map(({ discipline }) => discipline));
     return (
       <>
@@ -292,11 +297,16 @@ export function ClassPlan(props: ClassPlanProps) {
           noteLabel="Notas para el equipo"
           noteHint="Lo lee el equipo del club. Las familias no lo ven."
           extra={<Objectives options={view.objectiveOptions} chosen={objectives} onChange={setChosen} />}
-          changed={chosen !== null || Boolean(copied && !plan)}
+          changed={chosen !== null || Boolean((copied || made) && !plan)}
           onSave={save}
-          onCancel={() => (copied && !plan ? router.replace(here) : setEditing(null))}
+          onCancel={() => (copied && !plan && !made ? router.replace(here) : setEditing(null))}
         >
-          {copied && !plan ? (
+          {made && !plan ? (
+            <p className="px-1">
+              <b className="font-semibold">Todavía no está guardado.</b> Es la sesión del macrociclo: cambia lo que haga falta. Lo que cambies aquí no toca la temporada.
+            </p>
+          ) : null}
+          {copied && !plan && !made ? (
             <p className="px-1">
               <b className="font-semibold">Todavía no está guardado.</b> Es una copia de «{copied.title}»: lo que cambies aquí no toca el tuyo.
               {copied.keptNote ? " Tus notas se quedan en el tuyo." : ""}
@@ -336,12 +346,17 @@ export function ClassPlan(props: ClassPlanProps) {
                   {busy ? "Copiando…" : "El de siempre en esta clase"}
                 </ClubButton>
               ) : null}
+              {ofSeason ? (
+                <ClubButton tone="onGroup" onClick={() => setEditing({ revision: null, season: true })} disabled={busy}>
+                  Usar la sesión del macrociclo
+                </ClubButton>
+              ) : null}
               {canBuild ? (
-                <ClubButton tone="onGroup" onClick={() => setEditing({ revision: null, build: true })} disabled={busy}>
+                <ClubButton tone={ofSeason ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null, build: true })} disabled={busy}>
                   Prepárame la clase
                 </ClubButton>
               ) : null}
-              <ClubButton tone={template.exists || canBuild ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
+              <ClubButton tone={template.exists || canBuild || ofSeason ? "ghost" : "onGroup"} onClick={() => setEditing({ revision: null })} disabled={busy}>
                 Escribirlo de cero
               </ClubButton>
             </div>
@@ -349,12 +364,23 @@ export function ClassPlan(props: ClassPlanProps) {
         </section>
         {alert}
         {props.season?.day ? (
-          <section className="mt-4 grid content-start gap-3 rounded-[22px] bg-club-fill p-5">
+          <section style={groupVars(look)} className="club-scale mt-4 grid content-start gap-3 rounded-[22px] bg-club-fill p-5">
             <h2 className="text-2xl font-bold">Hoy, en su temporada</h2>
             <p>
               <b className="font-semibold">{props.season.day.title}.</b> {props.season.day.text}
             </p>
-            <DayThings one={props.season.day.one} week={props.season.day.week} />
+            {props.season.day.kind === "macro" ? (
+              <>
+                {props.season.day.other ? (
+                  <p className="font-semibold">La sesión es de {props.season.day.other} minutos y esta clase no dura lo mismo: ajústala al ponerla.</p>
+                ) : null}
+                <div className="max-w-[640px]">
+                  <SessionParts session={props.season.day.session} period={props.season.day.period} />
+                </div>
+              </>
+            ) : (
+              <DayThings one={props.season.day.one} week={props.season.day.week} />
+            )}
           </section>
         ) : null}
         {toSeason}

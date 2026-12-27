@@ -4,20 +4,25 @@ import { useId, useMemo, useRef, useState, type Dispatch, type ReactNode, type S
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
-import { CLASS_GIRLS, CLASS_MINUTES, goalsFor } from "@/modules/class-builder/domain/build-class";
+import { CLASS_GIRLS, goalsFor } from "@/modules/class-builder/domain/build-class";
 import {
-  answersFrom,
-  OFF_NAME_MOST,
-  SEASON_AGES,
-  SEASON_LEVELS,
-  SEASON_OFF_MOST,
+  answersOf,
+  competes,
+  minutesFor,
+  PLAY_LEVELS,
+  savedFrom,
   SEASON_WISH_MOST,
   seasonAnswersSchema,
   type SeasonAnswers,
+  type SeasonDraft,
 } from "@/modules/group-season/domain/answers";
-import { USUAL_KNOWN } from "@/modules/group-season/domain/levels";
-import { buildSeason, LEVEL, mondayOf, plus, stepsOf, withSteps, type Who } from "@/modules/group-season/domain/season";
-import { competes, headline, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
+import { mondayOf, plus } from "@/modules/group-season/domain/dates";
+import { BASE_LEVELS, buildMacroSeason, isBase, MEETS_MOST } from "@/modules/group-season/domain/macro/answers";
+import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
+import { macroHeadline } from "@/modules/group-season/domain/macro/words";
+import { buildSeason, LEVEL, stepsOf, withSteps, type Who } from "@/modules/group-season/domain/season";
+import { OFF_NAME_MOST, SEASON_AGES, SEASON_OFF_MOST } from "@/modules/group-season/domain/shared";
+import { headline, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubButton } from "../controls";
@@ -28,9 +33,6 @@ import { Step } from "../plan/pieces";
 const HINTS: Record<Who, string> = {
   peques: "5 y 6 años, a jugar",
   iniciacion: "7 y 8 años, sin competir",
-  base1: "Compiten Base 1",
-  base2: "Compiten Base 2",
-  base3: "Compiten Base 3",
 };
 const toggled = <T,>(all: readonly T[], one: T) => (all.includes(one) ? all.filter((other) => other !== one) : [...all, one]);
 
@@ -39,6 +41,8 @@ export function SeasonForm({
   name,
   look,
   answers,
+  kept,
+  country,
   today,
   fresh,
   onSave,
@@ -48,7 +52,10 @@ export function SeasonForm({
   name: string;
   look: LeotardLook;
   /** What the form opens with: of a season already going, as it is today. */
-  answers: SeasonAnswers;
+  answers: SeasonDraft;
+  /** The season that is being changed, to see what the change does to it. */
+  kept: SeasonAnswers | null;
+  country: string | null;
   today: string;
   /** There is no season yet: what comes out is only what a group like this usually brings. */
   fresh: boolean;
@@ -62,8 +69,9 @@ export function SeasonForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState(false);
+  const levels = useId();
   const alert = useRef<HTMLParagraphElement>(null);
-  const change = (next: Partial<SeasonAnswers>) => {
+  const change = (next: Partial<SeasonDraft>) => {
     setError("");
     setDraft((now) => ({ ...now, ...next }));
   };
@@ -71,12 +79,22 @@ export function SeasonForm({
     setError("");
     setDraft((now) => ({ ...now, [key]: typeof next === "function" ? next(now[key]) : next }));
   };
-  const read = useMemo(() => seasonAnswersSchema.safeParse(draft), [draft]);
-  const next = useMemo(() => (read.success ? answersFrom(read.data, today) : null), [read, today]);
-  const said = useMemo(() => (next ? headline(next, buildSeason(next)) : ""), [next]);
+  const read = useMemo(() => seasonAnswersSchema.safeParse(answersOf(draft)), [draft]);
+  const next = useMemo(() => (read.success ? savedFrom(read.data, kept, today) : null), [read, kept, today]);
+  const said = useMemo(() => (next ? (competes(next) ? macroHeadline(buildMacroSeason(next), today) : headline(next, buildSeason(next))) : ""), [next, today]);
   const known = withSteps(draft.known);
-  const level = LEVEL[draft.who];
+  const base = isBase(draft.who);
+  const without = whyNoProgramme(country);
   const going = mondayOf(today) > mondayOf(draft.from);
+  const choose = (who: SeasonDraft["who"]) => {
+    const { min, max } = minutesFor(who);
+    change({ who, minutes: Math.min(max, Math.max(min, draft.minutes)), wish: who === "iniciacion" ? draft.wish : [] });
+  };
+  /** After competing there are some weeks more: the season is not over that day. */
+  const compete = (main: string) => {
+    const after = /^20\d\d-/.test(main) ? plus(main, 25) : "";
+    change({ main: main || null, ...(base && after > draft.to ? { to: after } : {}) });
+  };
 
   const fail = (text: string) => {
     setError(text);
@@ -85,6 +103,7 @@ export function SeasonForm({
   };
   const save = async () => {
     if (busy) return;
+    if (base && !draft.main) return fail("Di qué día compiten: el plan se cuenta hacia atrás desde ahí.");
     if (!read.success) {
       const { issues } = read.error;
       // A date that is not there makes the others look wrong too.
@@ -94,7 +113,7 @@ export function SeasonForm({
     setBusy(true);
     setError("");
     try {
-      await onSave(next!);
+      await onSave(read.data);
     } catch (cause) {
       fail(cause instanceof Error ? cause.message : "No se ha podido guardar.");
     }
@@ -102,7 +121,7 @@ export function SeasonForm({
 
   const pick = (label: string, on: (id: string) => boolean, onPick: (id: string) => void, full = false) => (
     <div className="grid gap-4">
-      {goalsFor(level).map((family) => (
+      {goalsFor(LEVEL[draft.who as Who]).map((family) => (
         <div key={family.id} role="group" aria-label={`${label} ${family.name}`}>
           <p aria-hidden="true" className="mb-1.5 font-semibold">{family.name}</p>
           <div className="flex flex-wrap gap-1.5">
@@ -131,13 +150,13 @@ export function SeasonForm({
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 p-5 sm:p-7">
         <Part title="¿Quiénes son?">
-          <div role="group" aria-label="¿Quiénes son?" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {SEASON_LEVELS.map((who) => (
+          <div role="group" aria-label="¿Quiénes son?" className="grid grid-cols-2 gap-2">
+            {PLAY_LEVELS.map((who) => (
               <button
                 key={who}
                 type="button"
                 aria-pressed={draft.who === who}
-                onClick={() => change({ who, ...(usual || !draft.known.length ? { known: [...USUAL_KNOWN[who]] } : {}), wish: who === "iniciacion" ? draft.wish : [] })}
+                onClick={() => choose(who)}
                 className="min-h-14 rounded-[18px] bg-club-fill px-4 py-2.5 text-left aria-pressed:bg-club-ink aria-pressed:text-club-bg"
               >
                 <b className="block text-lg font-semibold leading-tight">{WHO_WORDS[who]}</b>
@@ -145,6 +164,20 @@ export function SeasonForm({
               </button>
             ))}
           </div>
+          {without && !base ? (
+            <p className="rounded-[18px] bg-club-fill p-4">{without}</p>
+          ) : (
+            <div role="group" aria-labelledby={levels} className="rounded-[18px] bg-club-fill p-4">
+              <p id={levels} className="font-semibold">Compiten, nivel Base de la RFEG</p>
+              <div className="mt-2.5 grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+                {BASE_LEVELS.map((who, index) => (
+                  <Choice key={who} on={draft.who === who} label={WHO_WORDS[who]} className="bg-club-bg px-0 text-center" onClick={() => choose(who)}>
+                    {index + 1}
+                  </Choice>
+                ))}
+              </div>
+            </div>
+          )}
         </Part>
         <Part title="¿Qué días entrenan?">
           <div role="group" aria-label="¿Qué días entrenan?" className="grid grid-cols-7 gap-1.5">
@@ -155,7 +188,7 @@ export function SeasonForm({
             ))}
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-4">
-            <Count label="Minutos" value={draft.minutes} by={5} range={CLASS_MINUTES} onChange={amount("minutes")} />
+            <Count label="Minutos" value={draft.minutes} by={5} range={minutesFor(draft.who)} onChange={amount("minutes")} />
             <Count label="Gimnastas" value={draft.girls} by={1} range={CLASS_GIRLS} onChange={amount("girls")} />
             <Count label="Años de la más pequeña" value={draft.youngest} by={1} range={SEASON_AGES} onChange={amount("youngest")} />
           </div>
@@ -164,14 +197,34 @@ export function SeasonForm({
           <div className="grid gap-3 sm:grid-cols-2">
             <DateField label="Empiezan" value={draft.from} onChange={(from) => change({ from })} />
             <DateField label="Terminan" value={draft.to} onChange={(to) => change({ to })} />
-            {draft.who === "peques" ? null : (
-              <DateField label={competes(draft.who) ? "Compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={(main) => change({ main: main || null })} />
-            )}
-            {competes(draft.who) ? (
-              <DateField label="Ensayo, si hay" value={draft.trials[0] ?? ""} onChange={(trial) => change({ trials: trial ? [trial] : [] })} />
-            ) : null}
+            {draft.who === "peques" ? null : <DateField label={base ? "Compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={compete} />}
+            {base ? <TextField label="Competición principal" value={draft.name} onChange={(name) => change({ name })} /> : null}
           </div>
+          {base ? <p className="text-club-soft">El plan se cuenta hacia atrás desde el día que compiten. El Nacional Base femenino de 2027 es del 21 al 27 de junio.</p> : null}
         </Part>
+        {base ? (
+          <Part title="¿Compiten antes en algún sitio?" hint="El autonómico, un control del club. Antes de cada una, el plan baja la carga.">
+            <ul className="grid gap-4 empty:hidden">
+              {draft.meets.map((one, index) => {
+                const put = (next: Partial<(typeof draft.meets)[number]>) => change({ meets: draft.meets.map((other, at) => (at === index ? { ...other, ...next } : other)) });
+                return (
+                  <li key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-end">
+                    <TextField label="Qué es" value={one.name} onChange={(name) => put({ name })} />
+                    <DateField label="Día" value={one.date} onChange={(date) => put({ date })} />
+                    <ClubButton tone="soft" aria-label={`Quitar ${one.name}`} className="justify-self-start" onClick={() => change({ meets: draft.meets.filter((_, at) => at !== index) })}>
+                      Quitar
+                    </ClubButton>
+                  </li>
+                );
+              })}
+            </ul>
+            {draft.meets.length < MEETS_MOST ? (
+              <ClubButton tone="soft" className="justify-self-start" onClick={() => change({ meets: [...draft.meets, { name: draft.meets.length ? "Control" : "Autonómico", date: "" }] })}>
+                Añadir competición
+              </ClubButton>
+            ) : null}
+          </Part>
+        ) : null}
         <Part title="¿Cuándo no hay clase?" hint="Las vacaciones cambian en cada comunidad: míralas en tu calendario.">
           <ul className="grid gap-4">
             {draft.off.map((one, index) => {
@@ -206,7 +259,7 @@ export function SeasonForm({
             {pick("Me gustaría:", (id) => draft.wish.includes(id), (id) => change({ wish: toggled(draft.wish, id) }), draft.wish.length >= SEASON_WISH_MOST)}
           </Part>
         ) : null}
-        {draft.who === "peques" ? null : (
+        {draft.who === "peques" || base ? null : (
           <Part
             title="¿Qué les sale ya?"
             hint={
@@ -230,7 +283,7 @@ export function SeasonForm({
           removing ? (
             <div role="group" aria-label="Quitar la temporada" className="grid gap-3 rounded-[18px] bg-club-fill p-4">
               <p className="text-lg font-semibold">¿Quitar la temporada de {name}?</p>
-              <p>Se pierde lo que has contestado aquí. Los planes de sus clases se quedan como están.</p>
+              <p>Se pierde lo que has contestado aquí{base ? " y lo que has marcado de cada elemento" : ""}. Los planes de sus clases se quedan como están.</p>
               <div className="flex flex-wrap gap-2">
                 <ClubButton
                   tone="danger"
@@ -270,7 +323,7 @@ export function SeasonForm({
             {said}
           </p>
         </div>
-        {going && !fresh ? <p className="text-[15px] text-club-soft">El año se rehace desde esta semana, con lo que ya les sale.</p> : null}
+        {going && !fresh ? <p className="text-[15px] text-club-soft">{base ? "El plan cambia desde esta semana. Lo que ya ha pasado se queda como estaba." : "El año se rehace desde esta semana, con lo que ya les sale."}</p> : null}
       </div>
     </ClubDialog>
   );

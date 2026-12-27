@@ -40,7 +40,6 @@ vi.mock("@/modules/coach-account/application/coach-account", () => ({
 
 import ClassPlanPage from "@/app/owner/attendance/plan/page";
 import type { ClassPlanProps } from "@/components/club/plan/ClassPlan";
-import { USUAL_KNOWN } from "@/modules/group-season/domain/levels";
 import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
@@ -97,13 +96,13 @@ describe("the page of the plan of a class", () => {
   it("opens the builder with what the season of the group has for that day, and only while the plan is not written", async () => {
     vi.stubEnv("ZALTYKO_CLASS_BUILDER_ENABLED", "true");
     const answers = {
-      who: "base3", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [], days: [1, 3, 5], minutes: 60, girls: 10, youngest: 9,
-      known: [...USUAL_KNOWN.base3], wish: [], out: {}, more: {}, since: null, started: [],
+      who: "iniciacion", from: "2026-09-14", to: "2027-06-25", main: null, off: [], days: [1, 3, 5], minutes: 60, girls: 10, youngest: 7,
+      known: ["sal-saltos", "sal-cajon", "rod-balancin", "rod-cuna", "pin-conejo", "par-colgada", "bar-jirafa"], wish: [], out: {}, more: {}, since: null,
     };
     mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers });
     const { builder, season } = await open();
     expect(mocks.season).toHaveBeenCalledWith({ organizationId: ORG, locationId: SITE, sessionId: CLASS });
-    expect(season).toMatchObject({ groupName: "Base 3", ready: true, day: { title: "Semana fuerte" } });
+    expect(season).toMatchObject({ groupName: "Base 3", ready: true, day: { kind: "play", title: "Semana fuerte" } });
     expect(season!.href).toBe(`/owner/attendance/temporada?organizationId=${ORG}&locationId=${SITE}&groupId=g1&sessionId=${CLASS}`);
     expect(builder!.season!.goals.length).toBeGreaterThan(0);
     // A day that is not theirs, a plan already written, and a group without a season: only the way to it.
@@ -114,6 +113,19 @@ describe("the page of the plan of a class", () => {
     mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers });
     mocks.plan.mockResolvedValue(view({ plan: { id: "p" } }));
     expect((await open()).season).toMatchObject({ ready: true, day: null });
+    vi.unstubAllEnvs();
+  });
+
+  it("brings the session of the macrocycle to who competes, and leaves the builder as it always was", async () => {
+    vi.stubEnv("ZALTYKO_CLASS_BUILDER_ENABLED", "true");
+    const answers = {
+      who: "base3", programme: "rfeg-2027", from: "2026-09-14", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [], off: [], days: [1, 3, 5], minutes: 120, girls: 6, youngest: 9,
+      picks: {}, controls: [], past: [],
+    };
+    mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers });
+    const { builder, season } = await open();
+    expect(season).toMatchObject({ ready: true, day: { kind: "macro", level: "Base 3", title: expect.stringMatching(/^Microciclo 14, /), other: 120 } });
+    expect(builder).toEqual({ minutes: 60, girls: 3 });
     vi.unstubAllEnvs();
   });
 

@@ -3,67 +3,59 @@ import { z } from "zod";
 import { CLASS_GIRLS, CLASS_MINUTES } from "@/modules/class-builder/domain/build-class";
 import { EXERCISES } from "@/modules/class-builder/domain/exercises";
 
-import { NO_CARD, USUAL_KNOWN } from "./levels";
-import { buildSeason, LEVEL, mondayOf, plus, reached, type Season, type SeasonRequest, type Who } from "./season";
+import { mondayOf, plus } from "./dates";
+import { BASE_LEVELS, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MAIN_NAME, TRAINING_MINUTES, type MacroAnswers } from "./macro/answers";
+import { buildSeason, LEVEL, reached, type SeasonRequest, type Who } from "./season";
+import { datesProblems, datesShape, daySchema, groupShape, SEASON_AGES } from "./shared";
 
 /**
  * What is kept of the season of a group: her answers, never the year itself, which is made again each time. There is no
  * gymnast in it: days, dates, how many they are, the age of the youngest and what comes out to nearly all of them.
+ * Who does not compete has one kind of season, by exercises of the library; who competes, the macrocycle of its programme.
  */
-export const SEASON_LEVELS = ["peques", "iniciacion", "base1", "base2", "base3"] as const satisfies readonly Who[];
+export const PLAY_LEVELS = ["peques", "iniciacion"] as const satisfies readonly Who[];
+export const SEASON_LEVELS = [...PLAY_LEVELS, ...BASE_LEVELS] as const;
 /** The version of these answers. Raise it only if the old ones can no longer be read: that season is prepared again. */
-export const SEASON_RULES = 1;
-/** From the first of May, a season goes until the summer of the year after. */
-export const SEASON_DAYS_MOST = 430;
-export const SEASON_OFF_MOST = 20;
+export const SEASON_RULES = 2;
 export const SEASON_WISH_MOST = 3;
-export const SEASON_AGES = { min: 3, max: 18 } as const;
-export const OFF_NAME_MOST = 40;
 
-/** A year with fewer or more than four digits stops the sums of days, and the season would never end. */
-const day = z.iso.date("Escribe la fecha entera.").refine((date) => date >= "2000" && date < "2100", "Revisa el año de las fechas.");
 const exercises = new Set(EXERCISES.map(({ id }) => id));
-const own = new Set(Object.values(NO_CARD).flatMap((all) => all.map(({ id }) => id)));
 /** A card that is no longer in the library is dropped, and does not close the season of the group. */
-const known = (ids: ReadonlySet<string>) =>
-  z.array(z.string().max(40)).max(120).transform((all) => [...new Set(all)].filter((id) => ids.has(id)));
+const known = z.array(z.string().max(40)).max(120).transform((all) => [...new Set(all)].filter((id) => exercises.has(id)));
 const marks = <T extends z.ZodType>(value: T) =>
   z.record(z.string().max(40), value).transform((all) => Object.fromEntries(Object.entries(all).filter(([id]) => exercises.has(id))) as Record<string, z.output<T>>);
 
-export const seasonAnswersSchema = z
+export const playAnswersSchema = z
   .object({
-    who: z.enum(SEASON_LEVELS),
-    from: day,
-    to: day,
-    main: day.nullable(),
-    trials: z.array(day).max(2),
-    off: z
-      .array(z.object({ from: day, to: day, name: z.string().trim().min(1, "Pon un nombre a los días sin clase.").max(OFF_NAME_MOST) }).strict())
-      .max(SEASON_OFF_MOST, `Hasta ${SEASON_OFF_MOST} vacaciones o fiestas.`),
-    days: z.array(z.number().int().min(1).max(7)).min(1, "Di qué días entrenan.").max(7),
+    who: z.enum(PLAY_LEVELS),
+    ...datesShape,
+    ...groupShape,
+    main: daySchema.nullable(),
     minutes: z.number().int().min(CLASS_MINUTES.min).max(CLASS_MINUTES.max),
-    girls: z.number().int().min(CLASS_GIRLS.min).max(CLASS_GIRLS.max),
-    youngest: z.number().int().min(SEASON_AGES.min).max(SEASON_AGES.max),
-    known: known(exercises),
-    wish: known(exercises).pipe(z.array(z.string()).max(SEASON_WISH_MOST, `Hasta ${SEASON_WISH_MOST} cosas.`)),
+    known,
+    wish: known.pipe(z.array(z.string()).max(SEASON_WISH_MOST, `Hasta ${SEASON_WISH_MOST} cosas.`)),
     /** «Ya sale», and the day she said it. */
-    out: marks(day),
+    out: marks(daySchema),
     more: marks(z.number().int().min(1).max(3)),
-    since: day.nullable(),
-    started: known(own),
+    since: daySchema.nullable(),
   })
   .strict()
-  .superRefine(({ from, to, main, trials, off, days }, context) => {
-    const wrong = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
-    if (to <= from) wrong("to", "La temporada tiene que acabar después de empezar.");
-    else if (to > plus(from, SEASON_DAYS_MOST)) wrong("to", "Son demasiados meses: una temporada es un curso.");
-    if (main && (main < from || main > to)) wrong("main", "Ese día queda fuera de la temporada.");
-    if (trials.some((trial) => trial < from || trial > to)) wrong("trials", "El ensayo queda fuera de la temporada.");
-    if (off.some((one) => one.to < one.from)) wrong("off", "Unas vacaciones acaban antes de empezar.");
-    if (new Set(days).size !== days.length) wrong("days", "Hay un día repetido.");
+  .superRefine((answers, context) => {
+    for (const [path, message] of datesProblems(answers)) context.addIssue({ code: "custom", path: [path], message });
   });
+export type PlayAnswers = z.output<typeof playAnswersSchema>;
+export type SeasonAnswers = PlayAnswers | MacroAnswers;
 
-export type SeasonAnswers = z.output<typeof seasonAnswersSchema>;
+/** One or the other by its level, so that what is wrong is said of the one she is preparing. */
+export const seasonAnswersSchema = z.unknown().transform((input, context): SeasonAnswers => {
+  const who = (input as { who?: unknown } | null)?.who;
+  const read = (typeof who === "string" && isBase(who) ? macroAnswersSchema : playAnswersSchema).safeParse(input);
+  if (read.success) return read.data;
+  for (const issue of read.error.issues) context.addIssue({ ...issue } as Parameters<typeof context.addIssue>[0]);
+  return z.NEVER;
+});
+
+export const competes = (answers: SeasonAnswers): answers is MacroAnswers => isBase(answers.who);
 
 /** What was saved, or null when it is no longer understood. */
 export function readAnswers(stored: unknown): SeasonAnswers | null {
@@ -100,6 +92,39 @@ export function usualHolidays(from: string, to: string, country: string | null):
     .sort((one, other) => (one.from < other.from ? -1 : 1));
 }
 
+/** OURS. What a group that starts usually brings. She takes out what does not come out. */
+const USUAL_KNOWN = ["sal-saltos", "sal-cajon", "rod-balancin", "rod-cuna", "pin-conejo", "par-colgada", "bar-jirafa"];
+
+/**
+ * What the form is filled in with: the questions of both kinds at once, so that going from one level to another loses
+ * nothing. The competition may still have no date.
+ */
+export type SeasonDraft = Omit<PlayAnswers, "who"> & Omit<MacroAnswers, "who" | "main"> & { who: SeasonAnswers["who"] };
+
+const noMacro = (): Pick<SeasonDraft, "programme" | "name" | "meets" | "picks" | "controls" | "past"> => ({
+  programme: "rfeg-2027",
+  name: MAIN_NAME,
+  meets: [],
+  picks: {},
+  controls: [],
+  past: [],
+});
+export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
+  competes(answers)
+    ? { ...answers, known: [...USUAL_KNOWN], wish: [], out: {}, more: {}, since: null }
+    : { ...answers, ...noMacro() };
+
+/** Only the answers of the kind of season that she has chosen. To be checked with the schema. */
+export function answersOf(draft: SeasonDraft): unknown {
+  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, ...shared } = draft;
+  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past };
+  return { ...shared, main: draft.who === "peques" ? null : draft.main, known: has, wish, out, more, since };
+}
+
+const within = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, value));
+/** How long a class can be for each kind of season. */
+export const minutesFor = (who: SeasonAnswers["who"]) => (isBase(who) ? TRAINING_MINUTES : CLASS_MINUTES);
+
 /** The answers that the form starts with, from what the club already knows of the group. */
 export function firstAnswers(input: {
   today: string;
@@ -110,60 +135,62 @@ export function firstAnswers(input: {
   youngest: number | null;
   /** The season before, once it is over: this one goes on from there. */
   before?: SeasonAnswers | null;
-}): SeasonAnswers {
+}): SeasonDraft {
   const { today, country, before } = input;
   const from = today;
   // Until the summer; from May on, until the next one.
   const year = Number(today.slice(0, 4)) + (today.slice(5) >= "05-01" ? 1 : 0);
   const to = `${year}-06-25`;
-  const last = before ? reached(before, buildSeason(before), plus(before.to, 7)) : null;
-  const within = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, value));
-  return {
-    who: before?.who ?? "iniciacion",
+  const who = before?.who ?? "iniciacion";
+  const base: SeasonDraft = {
+    who,
     from,
     to,
     main: null,
-    trials: [],
     off: [...usualHolidays(from, to, country)],
     days: input.days.length ? [...new Set(input.days)].sort() : [...(before?.days ?? [2, 4])],
-    minutes: within(Math.round((input.minutes ?? before?.minutes ?? 60) / 5) * 5, CLASS_MINUTES),
+    minutes: within(Math.round((input.minutes ?? before?.minutes ?? 60) / 5) * 5, minutesFor(who)),
     girls: within(input.girls || 10, CLASS_GIRLS),
     youngest: within(input.youngest ?? before?.youngest ?? 7, SEASON_AGES),
-    known: last?.known ?? [...USUAL_KNOWN.iniciacion],
+    known: [...USUAL_KNOWN],
     wish: [],
     out: {},
     more: {},
     since: null,
-    started: [],
+    ...noMacro(),
   };
+  if (!before) return base;
+  if (!competes(before)) return { ...base, known: reached(before, buildSeason(before), plus(before.to, 7)) };
+  const marked = endingMarks(before);
+  return { ...base, name: before.name, picks: before.picks, controls: Object.keys(marked).length ? [{ on: from, marks: marked }] : [] };
 }
 
 /** What the form shows of a season already going: what comes out by today, and not only what came out in September. */
-export function answersToday(answers: SeasonAnswers, today: string): SeasonAnswers {
+export function answersToday(answers: PlayAnswers, today: string): PlayAnswers {
   if (mondayOf(today) <= mondayOf(answers.from)) return answers;
-  const { known, started } = reached(answers, buildSeason(answers), today);
-  return { ...answers, known, started };
+  return { ...answers, known: reached(answers, buildSeason(answers), today) };
 }
 
 /**
  * The answers as they are saved after the form. Once the year is going, it is made again from this week on, with what
  * comes out by now: what they learnt with three days a week is not lost because now there are two.
  */
-export function answersFrom(form: SeasonAnswers, today: string): SeasonAnswers {
+export function answersFrom(form: PlayAnswers, today: string): PlayAnswers {
   const level = LEVEL[form.who];
   const suits = (id: string) => Boolean(EXERCISES.find((one) => one.id === id)?.goes[level]);
   const wish = form.who === "iniciacion" ? form.wish.filter(suits) : [];
   const going = mondayOf(today) > mondayOf(form.from) && today <= form.to;
-  const base = { ...form, wish, main: form.who === "peques" ? null : form.main, trials: form.who.startsWith("base") ? form.trials : [] };
-  if (!going) return { ...base, since: null, out: {}, more: {}, started: [] };
-  const own = new Set((NO_CARD[form.who] ?? []).map(({ id }) => id));
+  const base = { ...form, wish, main: form.who === "peques" ? null : form.main };
+  if (!going) return { ...base, since: null, out: {}, more: {} };
   return {
     ...base,
     since: mondayOf(today),
     out: {},
     more: Object.fromEntries(Object.entries(form.more).filter(([id]) => !form.known.includes(id) && suits(id))),
-    started: form.started.filter((id) => own.has(id)),
   };
 }
 
-export const seasonOf = (answers: SeasonAnswers): Season => buildSeason(answers);
+/** What is saved of what she has written in the form, over what there was. */
+export function savedFrom(form: SeasonAnswers, before: SeasonAnswers | null, today: string): SeasonAnswers {
+  return competes(form) ? macroAnswersFrom(form, before && competes(before) ? before : null, today) : answersFrom(form, today);
+}

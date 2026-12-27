@@ -16,13 +16,16 @@ vi.mock("@/lib/rate-limit", () => ({
 }));
 
 import { DELETE, PUT } from "@/app/api/v1/owner/groups/[groupId]/season/route";
-import { firstAnswers } from "@/modules/group-season/domain/answers";
+import { answersOf, firstAnswers } from "@/modules/group-season/domain/answers";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
 const SITE = "a0000000-0000-4000-8000-000000000002";
 const GROUP = "a0000000-0000-4000-8000-000000000003";
-const answers = firstAnswers({ today: "2026-12-27", country: "ES", days: [2, 4], minutes: 60, girls: 9, youngest: 7 });
+const first = firstAnswers({ today: "2026-12-27", country: "ES", days: [2, 4], minutes: 60, girls: 9, youngest: 7 });
+const answers = answersOf(first) as Record<string, unknown>;
+/** The same group, and it competes. */
+const competing = answersOf({ ...first, who: "base2", main: "2027-06-21", to: "2027-07-16" }) as Record<string, unknown>;
 const good = { organizationId: ORG, locationId: SITE, expectedRevision: null, answers };
 const call = (method: "PUT" | "DELETE", body: unknown, { origin = "https://zaltyko.test", group = GROUP } = {}) =>
   (method === "PUT" ? PUT : DELETE)(
@@ -47,11 +50,15 @@ describe("saving the season of a group", () => {
     expect(scope).toHaveBeenCalledWith({ userId: "u1", organizationId: ORG, locationId: SITE, surface: "coach_operations" });
     expect(service.saveGroupSeason).toHaveBeenCalledWith({ actor: { userId: "u1", memberId: "m1" }, groupId: GROUP, command: good });
     expect((await call("PUT", { ...good, expectedRevision: 1 })).status).toBe(200);
+    expect((await call("PUT", { ...good, answers: competing })).status).toBe(201);
+    expect(service.saveGroupSeason).toHaveBeenLastCalledWith(expect.objectContaining({ command: { ...good, answers: competing } }));
   });
 
   it.each([
     ["{"], [null], [{ ...good, answers: null }], [{ ...good, extra: 1 }], [{ ...good, expectedRevision: 0 }], [{ ...good, organizationId: "x" }],
     [{ ...good, answers: { ...answers, gimnasta: "Alba" } }], [{ ...good, answers: { ...answers, days: [8] } }],
+    [{ ...good, answers: { ...competing, gimnasta: "Alba" } }], [{ ...good, answers: { ...competing, controls: [{ on: "2027-01-20", marks: { "fx-arco": 5 } }] } }],
+    [{ ...good, answers: { ...competing, main: null } }], [{ ...good, answers: { ...answers, who: "base2" } }],
   ])("refuses %j", async (body) => {
     expect((await call("PUT", body)).status).toBe(400);
     expect(service.saveGroupSeason).not.toHaveBeenCalled();
@@ -61,6 +68,7 @@ describe("saving the season of a group", () => {
     const answer = await call("PUT", { ...good, answers: { ...answers, to: answers.from } });
     expect((await answer.json()).detail).toBe("La temporada tiene que acabar después de empezar.");
     expect((await (await call("PUT", { ...good, answers: { ...answers, days: [] } })).json()).detail).toBe("Di qué días entrenan.");
+    expect((await (await call("PUT", { ...good, answers: { ...competing, meets: [{ date: "2027-06-22", name: "Otra" }] } })).json()).detail).toBe("Las demás competiciones van antes de la principal.");
   });
 
   it("asks who it is, from where and how often, before anything", async () => {

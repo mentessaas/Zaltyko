@@ -58,6 +58,7 @@ export default async function GroupSeasonPage({
         today={view.today}
         saved={view.saved}
         start={startingAnswers(view)}
+        country={view.known.country}
         sessions={view.sessions}
         back={
           query.data.sessionId

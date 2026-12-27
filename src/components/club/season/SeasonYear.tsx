@@ -73,8 +73,8 @@ export function SeasonYear({
                   hoy
                 </span>
               ) : null}
-              {one.main || one.trial ? (
-                <svg viewBox="0 0 20 20" aria-hidden="true" className={cn("shrink-0 fill-current", one.main ? "h-[15px] w-[15px]" : "h-[11px] w-[11px] opacity-80")}>
+              {one.main ? (
+                <svg viewBox="0 0 20 20" aria-hidden="true" className="h-[15px] w-[15px] shrink-0 fill-current">
                   <path d={STAR} />
                 </svg>
               ) : null}
@@ -104,9 +104,9 @@ export function SeasonYear({
             <span
               key={index}
               style={{ flexGrow: weeks }}
-              className={cn("h-[27px] min-w-0 basis-0 overflow-hidden whitespace-nowrap rounded-[7px] px-2 py-[3px]", of === "competir" ? "bg-club-paper !px-0" : "bg-[#0a062040]")}
+              className={cn("h-[27px] min-w-0 basis-0 overflow-hidden whitespace-nowrap rounded-[7px] px-2 py-[3px]", of === "mostrar" ? "bg-club-paper !px-0" : "bg-[#0a062040]")}
             >
-              {of !== "competir" && room(STAGE_WORDS[of], weeks, 700) ? (
+              {of !== "mostrar" && room(STAGE_WORDS[of], weeks, 700) ? (
                 <span className={cn(!room(STAGE_WORDS[of], weeks, 296) && "max-sm:hidden")}>{STAGE_WORDS[of]}</span>
               ) : null}
             </span>

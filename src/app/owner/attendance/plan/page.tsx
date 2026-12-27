@@ -112,6 +112,8 @@ export default async function ClassPlanPage({
   const found = await readClassPlan(user.id, query.data);
   if (!found) notFound();
   const { scope, view, item, copied, season, minutes, today } = found;
+  // Only who does not compete has classes made from the library.
+  const day = today?.kind === "play" ? today : null;
   return (
     <ClubShell
       member={scope.member}
@@ -134,7 +136,7 @@ export default async function ClassPlanPage({
         {...found.library}
         builder={
           isClassBuilderEnabled()
-            ? { minutes: today?.minutes ?? minutes, girls: item.gymnasts.length, ...(today?.builder ? { season: today.builder } : {}) }
+            ? { minutes: day?.minutes ?? minutes, girls: item.gymnasts.length, ...(day?.builder ? { season: day.builder } : {}) }
             : undefined
         }
         season={

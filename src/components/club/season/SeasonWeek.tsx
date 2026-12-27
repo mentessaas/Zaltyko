@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { dayNumber, LOAD_WORDS, nameOf, PLACE_WORDS, spanText, upper, weekdayOf, weekWords } from "@/modules/group-season/domain/words";
+import { dayNumber, LOAD_WORDS, nameOf, spanText, upper, weekdayOf, weekWords } from "@/modules/group-season/domain/words";
 import { placeOf, type Place, type Season, type SeasonClass, type SeasonRequest, type SeasonWeek as Week } from "@/modules/group-season/domain/season";
 
 import { ClubIcon } from "../ClubIcon";
@@ -18,16 +18,7 @@ const Line = ({ place, children }: { place: Place; children: string }) => (
 
 /** What is done in one class: also in the plan of that class. */
 export function DayThings({ one, week }: { one: SeasonClass; week: Week }) {
-  const { goals, own, routine, rehearsal, show } = one;
-  const things = (
-    <>
-      {goals.map((id) => (
-        <Line key={id} place={placeOf(id)}>{nameOf(id)}</Line>
-      ))}
-      {own ? <Line place={own.place}>{own.card ? upper(own.text) : `${upper(own.text)} (lo pones tú)`}</Line> : null}
-    </>
-  );
-  const some = goals.length > 0 || own;
+  const { goals, show } = one;
   if (show) {
     return (
       <>
@@ -44,28 +35,8 @@ export function DayThings({ one, week }: { one: SeasonClass; week: Week }) {
       </>
     );
   }
-  if (routine) {
-    return (
-      <>
-        <p className="text-club-soft">{rehearsal ? "Como si fuera el día:" : week.stage === "partes" ? "Unir:" : "Ejercicios:"}</p>
-        <ul className="grid gap-2">
-          {routine.flatMap(({ place, join }) =>
-            join.length
-              ? join.map((text) => <Line key={text} place={place}>{upper(text)}</Line>)
-              : [<Line key={place} place={place}>{week.stage === "partes" ? `${PLACE_WORDS[place]}, lo que ya sale` : `${PLACE_WORDS[place]}, entero`}</Line>]
-          )}
-        </ul>
-        {some ? (
-          <>
-            <p className="text-club-soft">Y aparte:</p>
-            <ul className="grid gap-2">{things}</ul>
-          </>
-        ) : null}
-      </>
-    );
-  }
-  if (some) return <ul className="grid gap-2">{things}</ul>;
-  return <p className="text-club-soft">{week.over ? "Lo que se hizo está en el plan de la clase." : week.stage === "descanso" ? "Juegos, circuitos y lo que ellas elijan." : "Nada previsto."}</p>;
+  if (goals.length) return <ul className="grid gap-2">{goals.map((id) => <Line key={id} place={placeOf(id)}>{nameOf(id)}</Line>)}</ul>;
+  return <p className="text-club-soft">{week.over ? "Lo que se hizo está en el plan de la clase." : "Nada previsto."}</p>;
 }
 
 /** The week that she is looking at, still on the cloth, with the way to the one before and the next one. */
