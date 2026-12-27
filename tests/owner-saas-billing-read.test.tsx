@@ -264,17 +264,20 @@ describe("el formulario para contratar es de quien no tiene contrato", () => {
   const form = () => screen.queryByRole("heading", { name: "Elige un plan para tu academia" });
 
   it.each([
-    ["paga", "active", "starter", true],
-    ["se dio de baja y le quedan días pagados", "canceled", "starter", true],
-    ["debe un pago y ha vuelto a Gratis", "past_due", "free", true],
-    ["terminó su contrato y está en Gratis", "canceled", "free", false],
-  ] as const)("quien %s", async (_who, status, planCode, hidden) => {
-    const data = fixture(); data.subscription!.status = status; data.entitlement.planCode = planCode;
+    ["paga", "active", false, "starter", true, /date de baja cuando quieras/],
+    ["se dio de baja y le quedan días pagados", "active", true, "starter", true, /Puedes reactivarla antes de esa fecha/],
+    ["terminó antes de gastar lo pagado", "canceled", false, "starter", true, /Tus pagos siguen ahí/],
+    ["debe un pago y ha vuelto a Gratis", "past_due", false, "free", true, /Cambia la tarjeta/],
+    ["terminó su contrato y está en Gratis", "canceled", false, "free", false, /Tus pagos siguen ahí/],
+  ] as const)("quien %s", async (_who, status, ending, planCode, hidden, hint) => {
+    const data = fixture(); data.entitlement.planCode = planCode;
+    Object.assign(data.subscription!, { status, cancelAtPeriodEnd: ending });
     fetchMock.mockResolvedValueOnce(response(data));
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia A" taxTerritoryRequired />);
 
     expect(await screen.findByRole("button", { name: "Gestionar suscripción" })).toBeEnabled();
-    expect(screen.getByText("Cambia la tarjeta, mira tus pagos o date de baja cuando quieras.")).toBeVisible();
+    expect(screen.getByText(hint)).toBeVisible();
+    if (ending) expect(screen.getByText(/No se renovará/)).toBeVisible();
     expect(screen.getByText("¿Tienes más de una sede?")).toBeVisible();
     if (hidden) {
       expect(form()).toBeNull();
