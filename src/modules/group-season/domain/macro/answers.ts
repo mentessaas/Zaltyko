@@ -110,6 +110,7 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
   let since: string | undefined;
   /** Learnt by the plan and not by her mark, also in the plans before. */
   const foreseen = new Set<string>();
+  let going: string[] = [];
   for (const { data, until } of plans) {
     // The season began later than that, or its competition was before: it has nothing to say.
     if (until && (until <= mondayOf(from) || data.main < from)) continue;
@@ -132,15 +133,21 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
       marks,
       ...(since ? { since } : {}),
       foreseen: [...foreseen],
+      going,
     });
     made.push(plan);
     const next = until ? plan.weeks.findIndex(({ monday }) => monday >= until) : plan.weeks.length;
     for (let n = weeks.length; n < (next < 0 ? plan.weeks.length : next); n += 1) weeks.push({ ...plan.weeks[n]!, plan });
     marks = { ...marks, ...marksAt(plan, weeks.length) };
     for (const track of plan.tracks) if (weeks.length < plan.weeks.length && isForeseen(plan, track, weeks.length)) foreseen.add(track.id);
+    going = plan.tracks.filter(({ state }) => ["aprendizaje", "perfeccionamiento"].includes(state[Math.max(0, weeks.length - 1)]!)).map(({ id }) => id);
     // Another element in the same place starts from its own mark.
     const after = plans[plans.findIndex((one) => one.data === data) + 1]?.data.picks ?? data.picks;
-    for (const id of Object.keys({ ...data.picks, ...after })) if (data.picks[id] !== after[id]) delete marks[id];
+    for (const id of Object.keys({ ...data.picks, ...after })) {
+      if (data.picks[id] === after[id]) continue;
+      delete marks[id];
+      going = going.filter((one) => one !== id);
+    }
     since = until ?? undefined;
   }
   const plan = made.at(-1)!;

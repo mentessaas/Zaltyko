@@ -47,7 +47,8 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
 - `controls`: what she marked and the day. It counts from that week on, and the weeks behind do not change.
 - `past`: when the data change with the season going, what was different until that Monday. The weeks behind are drawn with the
   data there was then, holidays included, and the plan goes on from what they did by then. `buildMacroSeason` joins them. Only moving
-  the day the season starts makes it all again, and the form says so.
+  the day the season starts makes it all again, and the form says so. What they were
+  learning that week goes on in the new plan; it does not wait for its turn again.
 - They always fit in the 16,000 bytes of the table. After months of marking everything, the two oldest controls become one.
 - Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.

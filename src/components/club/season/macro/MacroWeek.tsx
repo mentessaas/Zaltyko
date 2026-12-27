@@ -85,7 +85,8 @@ export function MacroWeek({
       {what.length ? <p className="mt-3 rounded-[14px] bg-[--step-1] px-4 py-2.5 font-semibold">{what.join(". ")}.</p> : null}
       {unseen.length ? (
         <p className="mt-3 max-w-[90ch] rounded-[14px] bg-club-fill px-4 py-2.5 print:p-0 print:text-xs">
-          <b className="font-semibold">Entran en el ejercicio solo de quien ya los tenga a 3:</b> {namesText(unseen)}. El plan los da por hechos y tú aún no los has marcado.
+          <b className="font-semibold">{half + full ? "Entran en el ejercicio solo de quien ya los tenga a 3:" : "Por confirmar, el plan los da a 3 y tú aún no los has marcado:"}</b>{" "}
+          {namesText(unseen)}.{half + full ? " El plan los da por hechos y tú aún no los has marcado." : ""}
         </p>
       ) : null}
       <dl className="mt-4 grid grid-cols-2 print:mt-2 print:[zoom:0.7] gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">

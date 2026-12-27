@@ -48,6 +48,8 @@ export interface MacroInput {
   since?: string;
   /** What had been learnt by then, by the plan and not by her mark. */
   foreseen?: readonly string[];
+  /** What they were in the middle of: it goes on, and does not wait for its turn again. */
+  going?: readonly string[];
 }
 
 export interface Week {
@@ -485,7 +487,7 @@ function learn(input: MacroInput, { rank, weeks, lead, main, full, closing, retu
   const dance = ({ id }: Track) => SKILL[id]!.family === "danza";
   const acro = (track: Track) => SKILL[track.id]!.family === "acro" && long(track);
   const inLead = new Set(lead);
-  let going: Track[] = [];
+  let going: Track[] = tracks.filter(({ id }) => input.going?.includes(id));
   let begun = 0;
   /** In the first seven days back nothing starts and nothing gets harder. */
   const settling = ({ dates }: Week) => dates.some((date) => backAt({ returns }, date).days < 7);

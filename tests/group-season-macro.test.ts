@@ -390,6 +390,20 @@ describe("the season of a group that competes", () => {
     for (const one of [there, back]) expect(shape(one, now)).toEqual(shape(answers, now));
   });
 
+  it("does not leave half way what they were learning when the data change", () => {
+    for (const [today, change] of [["2026-10-20", { girls: 9 }], ["2026-12-27", { off: [...OFF, { from: "2027-04-05", to: "2027-04-05", name: "Fiesta" }] }], ["2027-02-03", { minutes: 140 }]] as const) {
+      const before = buildMacroSeason(base4).plan;
+      const after = buildMacroSeason(macroAnswersFrom({ ...base4, ...change, off: "off" in change ? [...change.off] : base4.off }, base4, today)).plan;
+      const n = before.weeks.findIndex(({ monday }) => monday === mondayOf(today));
+      const learning = before.tracks.filter(({ state }) => state[n] === "aprendizaje" || state[n] === "perfeccionamiento");
+      expect(learning.length, today).toBeGreaterThan(1);
+      for (const { id } of learning) {
+        const { state } = after.tracks.find((one) => one.id === id)!;
+        for (const k of [n, n + 1, n + 2]) expect(state[k], `${id} in week ${k + 1}, changed on ${today}`).not.toBe("espera");
+      }
+    }
+  });
+
   it("whatever she does in the year, one thing after another, the weeks behind stay", () => {
     const { bad, ok } = rules();
     for (const seed of [1, 2, 3, 4, 5, 6]) {
