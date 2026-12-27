@@ -1120,6 +1120,7 @@ async function processPaidInvoice(input: {
     requestedByMemberId: lockedOperation.requestedByMemberId,
     planCode: mappedPrice.planCode,
     billingInterval,
+    extraLocations: lockedOperation.extraLocationQuantity,
     subscriptionReference,
     invoice,
     subscriptionMetadata,

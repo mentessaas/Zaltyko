@@ -32,12 +32,12 @@ const sections: LegalSection[] = [
     paragraphs: [
       {
         list: [
-          "Cuenta: nombre, correo, contraseña (guardada como una huella que no permite leerla), club y función. Si entras con Google, recibimos de Google tu nombre y tu correo.",
+          "Cuenta: nombre, correo, contraseña (guardada de forma que nadie puede leerla), club y función. Si los pones, también tu teléfono, una presentación y tu foto; la foto la puede ver cualquiera que tenga su enlace. Si entras con Google, recibimos de Google tu nombre, tu correo y tu foto.",
           "Aceptación: qué versión de las condiciones aceptaste y cuándo, y la casilla que marcaste al contratar.",
           "Compras: razón social o nombre, NIF, dirección, correo, plan e importes. Los datos de la tarjeta los recoge Stripe; nosotros no los vemos ni los guardamos.",
           "Lo que nos escribes: tu mensaje, tu nombre, tu correo y, si lo das, tu teléfono.",
           "Datos técnicos: dirección IP, tipo de dispositivo, fecha y hora, y registros de seguridad.",
-          "Uso: cuántas veces usa cada club las funciones principales. Contamos por club y por día, no por persona.",
+          "Uso: qué funciones usa cada club. Del equipo contamos por club, función y día. De las familias, cuántas entran cada semana, con un código que cambia cada semana.",
         ],
       },
       "Avatar opcional: si entrenas o diriges una academia y haces un dibujo de ti en «Tu avatar», guardamos en tu cuenta lo que eliges: si es de mujer o de hombre, peinado, color de pelo, tono de piel, gafas, cara, y el color y el dibujo del chándal. No es una foto, no tiene que parecerse a ti y no lo usamos para deducir nada sobre ti. Te ve así quien gestiona el equipo de tus academias; las familias y otras academias, no. Es voluntario: lo guardamos con tu consentimiento hasta que lo borres, y puedes hacerlo cuando quieras en esa misma página. Si se elimina tu cuenta, se elimina con ella.",
@@ -56,7 +56,8 @@ const sections: LegalSection[] = [
             ["Guardar la prueba de lo que aceptaste y contrataste", "Nuestro interés en poder demostrarlo", "5 años desde que termina el contrato"],
             ["Avisarte de cambios, incidencias y pagos", "El contrato contigo", "Mientras tengas cuenta"],
             ["Responder a quien nos escribe", "Nuestro interés en contestar, o el contrato si ya eres cliente", "6 meses desde el último contacto, si no te haces cliente"],
-            ["Proteger el servicio de abusos", "Nuestro interés en que sea seguro", "Los registros técnicos, un año como mucho"],
+            ["Atender un aviso sobre un contenido", "La ley y nuestro interés en contestar", "2 años desde que se cierra"],
+            ["Proteger el servicio de abusos y saber qué se hizo", "Nuestro interés en que sea seguro", "Mientras el club tenga cuenta"],
             ["Contarte novedades de Zaltyko si ya eres cliente", "La ley lo permite con clientes; puedes darte de baja en cada correo", "Hasta que te des de baja"],
             ["Saber qué funciones se usan y mejorarlas", "Nuestro interés en mejorar el servicio", "Mientras el club tenga cuenta"],
           ],
@@ -68,7 +69,7 @@ const sections: LegalSection[] = [
   {
     title: "5. Cuándo los borramos",
     paragraphs: [
-      "Si cierras tu cuenta, borramos tus datos en 30 días como máximo. Lo que la ley obliga a guardar, como las facturas, queda bloqueado hasta que pase su plazo. Las copias de seguridad desaparecen solas a los 30 días.",
+      "Si nos pides cerrar tu cuenta, borramos tus datos en 30 días como máximo. Los del club siguen los plazos del contrato de datos. Lo que la ley obliga a guardar, como las facturas, queda bloqueado hasta que pase su plazo. Las copias de seguridad desaparecen solas a los 30 días.",
     ],
   },
   {
@@ -86,6 +87,7 @@ const sections: LegalSection[] = [
             ["Brevo", "Enviar correos", "Unión Europea"],
             ["Hostinger", "Nuestro correo hola@zaltyko.com", "Francia y Alemania"],
             ["Google", "Entrar con tu cuenta de Google, si lo eliges, y guardar nuestras facturas", "Unión Europea y Estados Unidos"],
+            ["Have I Been Pwned", "Al crear la cuenta, saber si tu contraseña ya se ha filtrado. Recibe tu IP y un trozo de código que no permite saberla", "Fuera de Europa"],
             ["Stripe", "Cobrar Club", "Unión Europea y Estados Unidos"],
             ["FacturaDirecta", "Hacer las facturas de Club", "Bélgica e Irlanda"],
             ["Contabo", "El servidor que prepara esas facturas", "Unión Europea"],
@@ -93,7 +95,7 @@ const sections: LegalSection[] = [
           ],
         },
       },
-      "Anthropic, solo si la propiedad de tu academia enciende el ayudante de inteligencia artificial. Lo explicamos en el apartado 7.",
+      "Anthropic, solo si la dirección de tu club enciende el ayudante de inteligencia artificial. Lo explicamos en el apartado 7.",
       "También los ve nuestra gestoría, para los impuestos, y los damos a Hacienda, a los juzgados o a otra autoridad cuando la ley lo exige.",
       "Algunas de estas empresas son de Estados Unidos o pueden tratar datos allí. En esos casos la transferencia se apoya en el Marco de Privacidad de Datos entre la Unión Europea y Estados Unidos o en las cláusulas tipo de la Comisión Europea. Si quieres más detalle, pídelo en hola@zaltyko.com.",
     ],
@@ -101,8 +103,8 @@ const sections: LegalSection[] = [
   {
     title: "7. Ayudante de inteligencia artificial",
     paragraphs: [
-      "El ayudante es opcional y está apagado hasta que la propiedad de la academia lo enciende. Ayuda al equipo a escribir avisos para las familias. No toma decisiones sobre nadie, no guarda ni envía nada por su cuenta y una persona revisa siempre el texto.",
-      "Para escribir un aviso enviamos a Anthropic lo que la persona del equipo escribe en esa pantalla. Antes sustituimos por marcas lo que reconocemos: los nombres guardados en la academia, el nombre del club, los teléfonos, correos, direcciones, documentos y fechas completas, y no enviamos los textos en los que detectamos datos de salud. Estos filtros pueden no reconocerlo todo. No enviamos fichas, asistencia, cuotas ni ningún otro dato guardado.",
+      "El ayudante es opcional y está apagado hasta que la dirección del club lo enciende. Ayuda al equipo a escribir avisos para las familias. No toma decisiones sobre nadie, no guarda ni envía nada por su cuenta y una persona revisa siempre el texto.",
+      "Para escribir un aviso enviamos a Anthropic lo que la persona del equipo escribe en esa pantalla. Antes cambiamos por códigos lo que reconocemos: los nombres guardados en la academia, el nombre del club, los teléfonos, correos, direcciones, documentos y fechas completas, y no enviamos los textos en los que detectamos datos de salud. Estos filtros pueden no reconocerlo todo. No enviamos fichas, asistencia, cuotas ni ningún otro dato guardado.",
       "Anthropic trata esos textos en Estados Unidos, por cuenta nuestra y con las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puedes pedirnos una copia. No los usa para entrenar sus modelos y los borra en un máximo de 30 días. Si sus sistemas marcan un texto como contrario a sus normas de uso, puede conservarlo hasta 2 años, y su puntuación, hasta 7.",
       "Al final de cada aviso escrito así añadimos una línea que lo dice; la academia puede quitarla al revisarlo. La academia puede apagar el ayudante cuando quiera, y cualquier persona puede escribirnos para preguntar por sus datos u oponerse.",
     ],
@@ -119,7 +121,7 @@ const sections: LegalSection[] = [
   {
     title: "9. Seguridad",
     paragraphs: [
-      "Cada club ve solo lo suyo y cada persona, lo que le toca por su función. La conexión va cifrada y las contraseñas no se guardan tal cual. Hacemos una copia de seguridad diaria. El contrato de datos lo cuenta con más detalle, también lo que todavía no tenemos.",
+      "Cada club ve solo lo suyo y cada persona, lo que le toca por su función. La conexión va cifrada y nadie puede leer las contraseñas. Hacemos una copia de seguridad diaria. El contrato de datos lo cuenta con más detalle, también lo que todavía no tenemos.",
       "No compartas tu cuenta, y quita el acceso a quien deje el club.",
     ],
   },
@@ -133,7 +135,7 @@ const sections: LegalSection[] = [
   {
     title: "11. Cookies",
     paragraphs: [
-      "Solo usamos las cookies necesarias para que puedas entrar y seguir dentro de tu cuenta. En tu navegador guardamos también alguna preferencia, como los avisos que has cerrado, y las listas que pasas sin conexión hasta que se envían.",
+      "Solo usamos las cookies necesarias para que puedas entrar y seguir dentro de tu cuenta. En tu navegador guardamos también alguna preferencia, como los avisos que has cerrado. Si pasas lista, se guardan ahí las listas del día, con los nombres, 36 horas como mucho, y lo que marques sin conexión hasta que se envía, 7 días como mucho.",
       "No usamos cookies de publicidad ni de análisis. Por eso no te pedimos permiso al entrar. Si algún día las usamos, te preguntaremos antes.",
     ],
   },

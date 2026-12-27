@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — Textos legales para poder vender Club (sin publicar: esperan el sí de Elvis)
+
+- Condiciones, privacidad y una página nueva, `/contrato-datos` (art. 28 RGPD), en palabras llanas. Salen de los borradores de noviembre, puestos al día con lo que el programa hace hoy y con la ley leída en el BOE el 28-12-2026.
+- La casilla del pago decía que se pierde el derecho a desistir al empezar el servicio. Para un servicio no es así: pasa a `desistimiento-14d-v2`.
+- Al crear un club se acepta también el contrato de datos. Vender pide además un teléfono (`ZALTYKO_SELLER_PHONE`, `seller_phone` en la readiness).
+- El correo de confirmación dice las sedes extra, el derecho a desistir y la fecha de las condiciones.
+- Las tres páginas comparten fecha: `src/lib/legal/legal-date.ts`. Al publicar hay que anotar esa versión en `owner_signup_consent_policy`.
+
 ## 2026-12-27 — Los ejercicios de competición de cada grupo (apagados en producción)
 
 - En la temporada de cada grupo de Base 1 a 10, «Los ejercicios»: salto, paralelas, barra y suelo, dibujados como se hacen, con su nota D y la suma de los cuatro.

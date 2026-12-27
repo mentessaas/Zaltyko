@@ -44,6 +44,8 @@ export interface SaasContractConfirmation {
   billingInterval: SaasBillingInterval;
   subscriptionReference: string;
   invoiceReference: string;
+  /** Sedes además de la incluida. */
+  extraLocations?: number;
   /** Importe sin impuestos, en céntimos de euro. */
   baseCents: number;
   taxCents: number;
@@ -91,6 +93,7 @@ export function saasContractConfirmationFromPaidInvoice(input: {
   requestedByMemberId: string | null;
   planCode: SelfServePlanCode;
   billingInterval: SaasBillingInterval;
+  extraLocations?: number;
   subscriptionReference: string;
   invoice: Record<string, unknown>;
   subscriptionMetadata: Record<string, string>;
@@ -118,6 +121,7 @@ export function saasContractConfirmationFromPaidInvoice(input: {
     requestedByMemberId: input.requestedByMemberId,
     planCode: input.planCode,
     billingInterval: input.billingInterval,
+    ...(input.extraLocations ? { extraLocations: input.extraLocations } : {}),
     subscriptionReference: input.subscriptionReference,
     invoiceReference,
     baseCents,
@@ -170,6 +174,7 @@ export function buildSaasContractConfirmationEmail(input: {
 
   const rows: Array<[string, string]> = [
     ["Plan", `${plan} (${interval})`],
+    ...(confirmation.extraLocations ? [["Sedes extra", String(confirmation.extraLocations)] as [string, string]] : []),
     ["Precio sin IVA", formatEuroCentsExact(confirmation.baseCents)],
     [taxLabel, formatEuroCentsExact(confirmation.taxCents)],
     ["Total cobrado", formatEuroCentsExact(confirmation.totalCents)],
@@ -184,7 +189,7 @@ export function buildSaasContractConfirmationEmail(input: {
   const renewal =
     "La suscripción se renueva automáticamente al final de cada periodo hasta que la canceles.";
   const cancel =
-    "Puedes cancelar o cambiar de plan cuando quieras desde el panel, en Suscripción. Si cancelas, el plan sigue activo hasta el final del periodo pagado.";
+    "Puedes cancelar cuando quieras en el panel, en «Plan y facturación», con el botón «Gestionar suscripción». Si cancelas, el plan sigue activo hasta el final del periodo pagado.";
   const invoiceNotice =
     "Este correo no es una factura. La factura completa te llegará aparte, emitida por Zaltyko a través de FacturaDirecta.";
   const consent = confirmation.immediateStartConsentAccepted
@@ -260,7 +265,7 @@ export function buildSaasContractConfirmationEmail(input: {
                   .join("\n                ")}
               </table>
               ${paragraph(e(renewal))}
-              ${paragraph(`<strong>Cómo cancelar.</strong> ${e(cancel)} <a href="${e(panelUrl.toString())}" style="color: #2340d9;">Ir a Suscripción</a>`)}
+              ${paragraph(`<strong>Cómo cancelar.</strong> ${e(cancel)} <a href="${e(panelUrl.toString())}" style="color: #2340d9;">Ir a Plan y facturación</a>`)}
               ${paragraph(`<strong>Factura.</strong> ${e(invoiceNotice)}`)}
               ${consent ? paragraph(e(consent)) : ""}
               ${paragraph(`<strong>Derecho a desistir.</strong> ${e(withdrawal)}`)}

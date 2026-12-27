@@ -42,8 +42,8 @@ const sections: LegalSection[] = [
           head: ["De quién", "Qué datos"],
           rows: [
             ["Gimnastas, muchos menores", "Nombre, apellidos, fecha de nacimiento, grupos, clases, asistencia, niveles, elementos, objetivos, observaciones del equipo y el dibujo de su avatar, si lo hay"],
-            ["Familias y personas que pagan", "Nombre, correo, teléfono, relación con la gimnasta, cuotas, pagos apuntados, avisos y respuestas"],
-            ["Equipo del club", "Nombre, correo, función, sedes, clases y lo que hace en Zaltyko"],
+            ["Familias y personas que pagan", "Nombre, correo, teléfono, relación con la gimnasta, cuotas, pagos apuntados, avisos y respuestas, y si entran o no cada semana"],
+            ["Equipo del club", "Nombre, correo, función, sedes, clases, lo que hace en Zaltyko y, si los pone, teléfono, foto y presentación"],
             ["Quien pide una clase de prueba", "Los datos de contacto y de la gimnasta que escribe en el formulario del club"],
           ],
         },
@@ -105,7 +105,7 @@ const sections: LegalSection[] = [
   {
     title: "9. Al terminar",
     paragraphs: [
-      "Antes de cerrar la cuenta, y durante los 30 días siguientes a pedirlo, tu club puede descargar sus datos en «Plan y facturación». La descarga es un archivo ordenado, en formato JSON. Lo que no vaya dentro, como los archivos subidos, se lo entregamos si nos lo pide.",
+      "Antes de cerrar la cuenta, y durante los 30 días siguientes a pedirlo, tu club puede descargar sus datos en «Plan y facturación». Es un archivo que sirve para llevárselos a otro programa (formato JSON). Si tiene muchos datos y la descarga no sale, si quiere un Excel o si necesita los archivos subidos, nos lo pide y se lo mandamos.",
       "Pasados esos 30 días borramos los datos del club en otros 30 como máximo. Las copias de seguridad desaparecen solas 30 días después. Si tu club lo pide, se lo confirmamos por escrito.",
       "Solo conservamos lo que una ley nos obligue a guardar, bloqueado y durante el tiempo que marque.",
     ],
@@ -125,9 +125,9 @@ const sections: LegalSection[] = [
         list: [
           "Cada club ve solo lo suyo. Lo comprueba el servidor en cada petición, y la base de datos no está abierta al público.",
           "Cada persona entra con su cuenta y ve según su función y sus sedes. Una entrenadora no ve las cuotas ni los pagos.",
-          "La conexión va cifrada. Las contraseñas no se guardan tal cual: se guarda una huella que no permite leerlas.",
+          "La conexión va cifrada. Las contraseñas se guardan de forma que nadie puede leerlas, tampoco nosotros.",
           "Los archivos privados se abren con enlaces que caducan.",
-          "Las acciones importantes quedan apuntadas en un registro que no se puede modificar.",
+          "Las acciones importantes quedan apuntadas en un registro que nadie puede cambiar mientras el club tenga cuenta.",
           "Se limita el número de intentos y de peticiones para frenar abusos.",
           "Hacemos una copia de seguridad diaria de la base de datos, en un equipo nuestro en España con el disco cifrado, y la conservamos 30 días. Hemos probado a recuperar una copia entera.",
         ],
@@ -152,7 +152,8 @@ const sections: LegalSection[] = [
           ],
         },
       },
-      "El ayudante recibe lo que la persona del equipo escribe en esa pantalla, con los nombres y los datos que reconocemos sustituidos por marcas. Lo cuenta con detalle la política de privacidad.",
+      "El ayudante recibe lo que la persona del equipo escribe en esa pantalla, con los nombres y los datos que reconocemos cambiados por códigos. Lo cuenta con detalle la política de privacidad.",
+      "Si alguien del club o una familia entra con su cuenta de Google, Google sabe que ha entrado en Zaltyko. Lo hace por su cuenta, con sus propias condiciones.",
       "Stripe no está en la lista porque no recibe datos de gimnastas ni de familias: solo gestiona lo que tu club paga a Zaltyko.",
     ],
   },
