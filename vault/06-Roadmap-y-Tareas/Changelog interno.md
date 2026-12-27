@@ -44,7 +44,7 @@ source:
 ## 2026-12-27 — Quien ya paga no ve el formulario para contratar
 
 - En «Plan y facturación», quien paga, conserva días pagados o debe un pago ya no ve los precios ni el formulario de la factura: el servidor no le deja contratar otra vez.
-- Junto a «Gestionar suscripción» se dice para qué sirve, solo cuando se puede usar: tarjeta, pagos y baja.
+- Junto a «Gestionar suscripción» se dice para qué sirve, solo cuando se puede usar: tarjeta y baja. No promete la lista de pagos: la factura buena es la de FacturaDirecta y la de Stripe se esconde (28-12).
 - Una baja hecha en la página de Stripe llega como fecha de fin (`cancel_at`) y no con la marca de siempre: el panel seguía diciendo «Suscripción activa» sin avisar de que no se renueva. Ahora entiende las dos (`endsWithThePeriod`).
 
 ## 2026-12-27 — La sede extra mensual baja un céntimo para no pasar de lo anunciado
