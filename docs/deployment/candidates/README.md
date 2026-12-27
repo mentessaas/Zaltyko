@@ -1,5 +1,18 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-27 — The old tables of `public` are closed to the data API
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261227120000_close_data_api_candidate.sql` | `3c23ac4a424e753ed5eebf50b74c2a15a215cc57ec0917262ee64450bc70938a` | Aplicada en staging y en producción el 27-12-2026, con el sí de Elvis |
+
+Takes from `anon` and `authenticated` every grant on `public`, also for tables created
+later by `postgres`, and gives back six tables and seven columns of `academies` to read
+with a session. The server connects as `postgres`, so it notices nothing. No row, column
+or policy changes. A new table that the browser must read needs its own `grant select`
+and a policy that asks who the person is, not only of which club.
+`tests/close-data-api-pg.test.ts` checks it.
+
 ## 2026-12-26 — Rhythmic elements in the library: 70 jumps, 36 balances and 33 rotations (staging only)
 
 | Candidata | SHA-256 | Estado |
