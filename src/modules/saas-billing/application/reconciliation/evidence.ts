@@ -4,7 +4,7 @@
  * canonical price and hashes the snapshot.
  */
 import { OperationalError } from "@/modules/shared/domain/operational-error";
-import { linePriceId, planAndLocations, withoutLocationLines } from "@/modules/saas-billing/domain/plan-lines";
+import { endsWithThePeriod, linePriceId, planAndLocations, withoutLocationLines } from "@/modules/saas-billing/domain/plan-lines";
 import { sameInstant } from "../reconciliation-time";
 import type { SaasBillingInterval, SaasStripeConfig } from "../saas-billing-config";
 import { dateIso, record, stringId, canonicalJson, sha256 } from "./canonical";
@@ -142,7 +142,7 @@ export function toSubscriptionEvidence(
     planCode: price.planCode,
     billingInterval: price.billingInterval,
     providerStatus: providerStatus(subscription.status),
-    cancelAtPeriodEnd: subscription.cancel_at_period_end === true,
+    cancelAtPeriodEnd: endsWithThePeriod(subscription),
     canceledAt: dateIso(subscription.canceled_at),
     currentPeriodStartedAt,
     currentPeriodEndsAt,

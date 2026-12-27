@@ -38,3 +38,16 @@ export function planAndLocations(
     ? { plan: plans[0], extraLocations }
     : null;
 }
+
+/**
+ * Whether the contract ends with the period already paid. Stripe says it in two ways: the old flag, and, since its
+ * flexible billing, a date to end on, which is the one its own page writes when a club cancels there.
+ */
+export function endsWithThePeriod(subscription: object): boolean {
+  const { cancel_at_period_end, cancel_at, current_period_end, items } = subscription as Line;
+  if (cancel_at_period_end === true) return true;
+  const lines = (items as { data?: unknown } | null | undefined)?.data;
+  const ends = [current_period_end, ...(Array.isArray(lines) ? lines.map((line: Line | null) => line?.current_period_end) : [])]
+    .filter((end): end is number => typeof end === "number");
+  return typeof cancel_at === "number" && ends.length > 0 && cancel_at <= Math.max(...ends);
+}
