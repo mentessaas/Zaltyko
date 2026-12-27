@@ -59,6 +59,15 @@ describe("the page of the season of a group", () => {
     );
   });
 
+  it("opens the routines with their own address, also after signing in", async () => {
+    const season = `/owner/attendance/temporada?organizationId=${ORG}&locationId=${SITE}&groupId=${GROUP}`;
+    expect(await open()).toMatchObject({ showing: "year", pages: { year: season, routines: `${season}&ver=ejercicios` } });
+    expect((await open({ ...asked, ver: "ejercicios" })).showing).toBe("routines");
+    await expect(open({ ...asked, ver: "otra" })).rejects.toThrow("NOT_FOUND");
+    mocks.user = null;
+    await expect(open({ ...asked, ver: "ejercicios" })).rejects.toThrow(`REDIRECT:/auth/login?next=${encodeURIComponent(`${season}&ver=ejercicios`)}`);
+  });
+
   it("says the same to who may not see it and to who asks for a group that is not there", async () => {
     mocks.scope.mockRejectedValueOnce(new OperationalError("FORBIDDEN", "No", 403));
     await expect(open()).rejects.toThrow("NOT_FOUND");

@@ -8,8 +8,9 @@ import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usag
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
-import { buildMacroSeason, withMark, withPick, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import { buildMacroSeason, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { elementOf } from "@/modules/group-season/domain/macro/code";
+import type { Track } from "@/modules/group-season/domain/macro/macro";
 import { buildSeason } from "@/modules/group-season/domain/season";
 import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
 
@@ -18,6 +19,7 @@ import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { MacroScreen } from "./macro/MacroScreen";
+import { RoutineScreen } from "./routines/RoutineScreen";
 import { SeasonAsked, SeasonBlocks } from "./SeasonBlocks";
 import { SeasonClassDialog } from "./SeasonClassDialog";
 import { SeasonForm } from "./SeasonForm";
@@ -40,12 +42,15 @@ export interface GroupSeasonProps {
   /** The next classes of the group that are in the timetable. */
   sessions: ReadonlyArray<{ id: string; date: string }>;
   back: { href: string; label: string };
+  /** The same season seen in its two pages: the plan of the year, and what they take to the competition. */
+  showing?: "year" | "routines";
+  pages: { year: string; routines: string };
 }
 
 const json = { "content-type": "application/json" };
 
 /** The year of a group: what is worked on each week, and what of it arrives in time. */
-export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sessions, back }: GroupSeasonProps) {
+export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sessions, back, showing = "year", pages }: GroupSeasonProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
@@ -62,6 +67,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   const sending = useRef<Promise<void> | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const marked = useRef<string | null>(null);
+  /** A line that moves takes the focus with it, although its place still has a button. */
+  const follows = useRef(false);
   const url = `/api/v1/owner/groups/${group.id}/season`;
 
   // The page was read again and somebody else has changed it: what is on the screen is theirs now.
@@ -80,10 +87,14 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   // The year is dealt again and the button that was pressed may be drawn in another block: whoever goes with the keyboard goes with it.
   useEffect(() => {
     const mark = marked.current;
+    const moves = follows.current && document.activeElement instanceof HTMLElement && document.activeElement.dataset.mark;
     marked.current = null;
-    if (!mark || (document.activeElement && document.activeElement !== document.body)) return;
+    follows.current = false;
+    if (!mark || (document.activeElement && document.activeElement !== document.body && !moves)) return;
     const [same] = Array.from(document.querySelectorAll<HTMLElement>(`[data-mark="${mark}"]`)).filter((one) => !one.closest("details:not([open])"));
-    (same ?? title.current)?.focus({ preventScroll: !same });
+    // At the end of its way, the button that goes back.
+    const here = same?.matches(":disabled") ? same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)") : same;
+    (here ?? title.current)?.focus({ preventScroll: !here });
   }, [answers]);
   const over = answers !== null && today > answers.to;
   // The week of the next class there is.
@@ -145,15 +156,24 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   };
 
   /** Of who competes: she marks an element, or chooses another one, and the plan is made again from this week. */
-  const remake = (next: MacroAnswers, pressed: string, said: string) => {
+  const remake = (next: MacroAnswers, pressed: string, said: string, called?: { id: string; name: string }) => {
     if (!macro) return;
-    const lateIn = ({ plan }: typeof macro) => new Map(plan.tracks.filter(({ late }) => late).map((track) => [track.id, lower(track.said)]));
+    const lateIn = ({ plan }: typeof macro) => new Map(plan.tracks.filter(({ late }) => late).map(({ id, said: own }) => [id, lower(id === called?.id ? called.name : own)]));
     const [was, is] = [lateIn(macro), lateIn(buildMacroSeason(next))];
     const lost = [...is].filter(([id]) => !was.has(id)).map(([, name]) => name);
     const won = [...was].filter(([id]) => !is.has(id)).map(([, name]) => name);
     marked.current = pressed;
     setAnswers(next);
     setNotice([said, lost.length ? `Ahora no llega ${listed(lost)}.` : "", won.length ? `Ahora sí llega ${listed(won)}.` : ""].filter(Boolean).join(" "));
+    send(next, pressed);
+  };
+
+  /** A routine: the plan of the year stays as it was. */
+  const compose = (next: MacroAnswers, pressed: string, said: string) => {
+    marked.current = pressed;
+    follows.current = true;
+    setAnswers(next);
+    setNotice(said);
     send(next, pressed);
   };
 
@@ -201,6 +221,15 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     : "";
   const change = { label: over ? "Preparar la siguiente" : "Cambiar los datos", open: () => setForm(over ? "next" : "now") };
 
+  const onMark =
+    macro && !closed && !over
+      ? ({ id, said }: Track, mark: number) => remake(withMark(macro.answers, id, mark, today), `${id} mark`, `${said}: ${mark} sobre 4. El plan sigue desde ahí.`)
+      : undefined;
+  const onPick =
+    macro && !closed && !over
+      ? ({ id }: Track, fig: string, name = elementOf(id, fig)?.name ?? fig) => remake(withPick(macro.answers, id, fig, today), `${id} pick`, `${name}, en su sitio.`, { id, name })
+      : undefined;
+
   return (
     <>
       <p className="mb-2 print:hidden">
@@ -209,7 +238,19 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           {back.label}
         </Link>
       </p>
-      {macro ? (
+      {macro && showing === "routines" ? (
+        <RoutineScreen
+          season={macro}
+          look={look}
+          about={about}
+          today={today}
+          titleRef={title}
+          seasonHref={pages.year}
+          onRoutines={closed || over ? undefined : (routines, pressed, said) => compose(withRoutines(macro.answers, routines), pressed, said)}
+          onMark={onMark}
+          onPick={onPick}
+        />
+      ) : macro ? (
         <MacroScreen
           season={macro}
           look={look}
@@ -217,14 +258,11 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           today={today}
           titleRef={title}
           planOf={planOf}
+          routinesHref={pages.routines}
           onChange={closed ? undefined : change.open}
           changeLabel={change.label}
-          onMark={
-            closed || over
-              ? undefined
-              : ({ id, said }, mark) => remake(withMark(macro.answers, id, mark, today), `${id} mark`, `${said}: ${mark} sobre 4. El plan sigue desde ahí.`)
-          }
-          onPick={closed || over ? undefined : ({ id }, fig) => remake(withPick(macro.answers, id, fig, today), `${id} pick`, `${elementOf(id, fig)?.name ?? fig}, en su sitio.`)}
+          onMark={onMark}
+          onPick={onPick}
         />
       ) : (
       <section

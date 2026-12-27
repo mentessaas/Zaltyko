@@ -806,12 +806,12 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
 ), '[]'::jsonb)`;
 
 /**
- * What whoever coaches a group answered about its season (group_seasons.answers): days, dates, exercises, competitions and
- * what nearly all of them do. Nobody's name. The two kinds of season, together: each one has its own.
+ * What whoever coaches a group answered about its season (group_seasons.answers): days, dates, exercises, competitions, routines
+ * and what nearly all of them do. Nobody's name. The two kinds of season, together: each one has its own.
  */
 export const GROUP_SEASON_ANSWER_FIELDS = [
   "who", "from", "to", "main", "off", "days", "minutes", "girls", "youngest", "known", "wish", "out", "more", "since",
-  "programme", "name", "meets", "picks", "controls", "past",
+  "programme", "name", "meets", "picks", "controls", "past", "routines",
 ] as const;
 
 /** Only the classified fields, and of each holiday only its dates and its name. Any other key is dropped in SQL. */
