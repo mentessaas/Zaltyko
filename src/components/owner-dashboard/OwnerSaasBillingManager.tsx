@@ -731,6 +731,10 @@ export function OwnerSaasBillingManager({
   const subscription = currentSnapshot?.subscription ?? null;
   const paymentNotice = subscription ? saasPaymentNotice(subscription.status) : null;
   const planCode = currentSnapshot?.entitlement.planCode;
+  // Who pays, still has paid days left or owes a payment cannot buy again: the server refuses it.
+  const hasContract =
+    subscription !== null &&
+    (planCode !== "free" || !["canceled", "incomplete_expired"].includes(subscription.status));
   const trial = currentSnapshot?.trial ?? null;
   const billingDetailsReady =
     !taxTerritoryRequired || (billingLegalNameCheck.ok && billingTaxIdCheck.ok);
@@ -875,6 +879,11 @@ export function OwnerSaasBillingManager({
                         {paymentNotice}
                       </p>
                     ) : null}
+                    {currentSnapshot.actions.canOpenPortal ? (
+                      <p className="mt-2 text-sm text-z-soft">
+                        Cambia la tarjeta, mira tus pagos o date de baja cuando quieras.
+                      </p>
+                    ) : null}
                   </div>
                   <button
                     type="button"
@@ -1015,7 +1024,7 @@ export function OwnerSaasBillingManager({
           </section>
         ) : null}
 
-        {currentSnapshot ? (
+        {currentSnapshot && !hasContract ? (
           <section className="mt-8" aria-labelledby="available-plans-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -1303,12 +1312,14 @@ export function OwnerSaasBillingManager({
                 La prueba podrá volver a solicitarse desde {formatDate(trial.nextEligibleAt) ?? "la fecha indicada"}.
               </p>
             ) : null}
-
-            <aside className="rounded-[12px] mt-5 border border-z-line bg-z-canvas p-5">
-              <h3 className="font-display text-lg font-bold">¿Tienes más de una sede?</h3>
-              <p className="mt-1 text-sm leading-6 text-z-soft">La primera sede está incluida. Cada sede adicional cuesta 20 €/mes o 200 €/año, IVA incluido; el importe se ajusta al número de sedes activas.</p>
-            </aside>
           </section>
+        ) : null}
+
+        {currentSnapshot ? (
+          <aside className="rounded-[12px] mt-5 border border-z-line bg-z-canvas p-5">
+            <h3 className="font-display text-lg font-bold">¿Tienes más de una sede?</h3>
+            <p className="mt-1 text-sm leading-6 text-z-soft">La primera sede está incluida. Cada sede adicional cuesta 20 €/mes o 200 €/año, IVA incluido; el importe se ajusta al número de sedes activas.</p>
+          </aside>
         ) : null}
 
         {currentSnapshot && currentLoadState.status === "ready" ? (
