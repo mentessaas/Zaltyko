@@ -343,8 +343,8 @@ export function buildMacro(input: MacroInput): Macro {
     week.load = Math.round(100 * LOAD[week.micro!] * grow * (week.rest && period !== "transitorio" ? 0.8 : 1));
   }
 
-  // ---------- Controls. OURS when; the tests are the ones of the FIG manual, and never in the three weeks before a competition.
-  const farFromMeets = ({ monday, dates }: Week) => dates.length > 0 && !input.meets.some(({ date }) => date >= monday && date < plus(monday, 28));
+  // ---------- Controls. OURS when; the tests are the ones of the FIG manual, and never in the three weeks before a competition nor in the one after.
+  const farFromMeets = ({ monday, dates }: Week) => dates.length > 0 && !input.meets.some(({ date }) => date >= plus(monday, -7) && date < plus(monday, 28));
   const testsBy = (n: number) => {
     let k = n;
     while (weeks[k] && !farFromMeets(weeks[k]!)) k -= 1;
@@ -498,16 +498,21 @@ function learn(input: MacroInput, { rank, weeks, lead, main, full, closing, retu
   const canStart = (track: Track, week: Week): boolean => {
     const beside = going.filter(({ app }) => app === track.app);
     const alike = beside.filter((one) => dance(one) === dance(track) && long(one) === long(track));
-    if (alike.length >= (long(track) && !dance(track) ? MOST[track.app] : 2)) return false;
-    if (acro(track) && ((week.n < firstNew && !track.id.startsWith("f-")) || going.filter(acro).length >= mostAcro(rank) || begun >= 2)) return false;
+    // On floor there is room for one more if it does not land, and it does not count with the rest.
+    const quiet = ({ app, id }: Track) => app === "FX" && !SKILL[id]!.impact;
+    if (alike.length >= (long(track) && !dance(track) ? MOST[track.app] + Number(quiet(track)) : 2)) return false;
+    const hard = going.filter((one) => acro(one) && !quiet(one)).length;
+    if (acro(track) && ((week.n < firstNew && !track.id.startsWith("f-")) || (!quiet(track) && hard >= mostAcro(rank)) || begun >= 2)) return false;
     if (track.kind === "own" || track.kind === "step") return true;
     // What the level asks for goes first on that apparatus, then a dismount that is missing, then a bonus, and then the next level.
     const waiting = tracks.filter(({ id, app }) => app === track.app && !isReady(id) && !going.some((one) => one.id === id));
     if (waiting.some(({ kind }) => kind === "own" || kind === "step")) return false;
-    if (track.kind === "option") return track.app !== "VT" || arrives(track, week);
+    // If it cannot be there before the whole routines, it is for the summer: they compete with the one they have.
+    if (track.kind === "option") return arrives(track, week);
     if (track.app !== "VT" && waiting.some(({ kind }) => kind === "option")) return false;
     if (track.kind === "bonus") return arrives(track, week);
-    // Fewer than four weeks of something are not worth starting.
+    // One at a time on each apparatus, so that it has its turn every week. And fewer than four weeks of something are not worth starting.
+    if (beside.some(({ kind }) => kind === "next")) return false;
     return week.period === "general" && lead.indexOf(week.n) >= 6 && !waiting.some(({ kind }) => kind === "option") && lead.filter((k) => k >= week.n && k < routinesFrom(week.n)).length >= 4;
   };
 
@@ -529,7 +534,7 @@ function learn(input: MacroInput, { rank, weeks, lead, main, full, closing, retu
         if (acro(track)) begun += 1;
       }
     }
-    const still = n > start && (week.micro === "CH" || settling(week));
+    const still = n > start && (week.micro === "CH" || !week.dates.length || settling(week));
     for (const track of tracks) {
       const mark = now.get(track.id)!;
       track.mark.push(mark);
@@ -538,6 +543,8 @@ function learn(input: MacroInput, { rank, weeks, lead, main, full, closing, retu
     }
     if (!works) continue;
     for (const track of going) {
+      // Just back, what lands is not trained yet: it does not get better either.
+      if (SKILL[track.id]!.impact && settling(week)) continue;
       const left = weeksLeft(track) - pace(week);
       now.set(track.id, left <= 0.05 ? READY : READY - (left * READY) / WEEKS[track.g]!);
     }

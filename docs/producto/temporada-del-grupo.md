@@ -46,8 +46,9 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
 
 - `controls`: what she marked and the day. It counts from that week on, and the weeks behind do not change.
 - `past`: when the data change with the season going, what was different until that Monday. The weeks behind are drawn with the
-  data there was then, and the plan goes on from what they did by then. `buildMacroSeason` joins them.
-- They always fit in the 16,000 bytes of the table: with too many days of controls, the two oldest become one.
+  data there was then, holidays included, and the plan goes on from what they did by then. `buildMacroSeason` joins them. Only moving
+  the day the season starts makes it all again, and the form says so.
+- They always fit in the 16,000 bytes of the table. After months of marking everything, the two oldest controls become one.
 - Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.
 - The table has forced RLS and no grants: only the server reads it. It goes in the export of the club and is erased with it.
@@ -57,18 +58,25 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
 `src/modules/group-season/domain/macro/`: `programme.ts` (what is asked for, as facts and in our words), `macro.ts` (the year),
 `micro.ts` (the week), `answers.ts` (what is kept). In each comment SOURCED is a document that was opened and OURS a proposal.
 
-1. Counted backwards from the main competition. Before every other one the load goes down and there are whole routines.
-2. No element is started before its steps have a 3 out of 4, and nothing new once there are whole routines.
-3. In the week of a competition and the day before, only what is ready. The day before is an hour, the four apparatus once.
-4. After a holiday and in the first two weeks, what flies or ends in a salto waits, and what is hard is done with help.
-5. A limit of landings for each day, lower in the easy weeks. A new element that lands, never two days in a row.
-6. The help is never taken away by the calendar.
-7. A dismount that is missing goes before a bonus and before the next level. Meanwhile they compete with the one they have.
-8. What does not arrive is said, with what is lost.
+1. Counted backwards from the main competition. Before every other one the load goes down and there are whole routines, and the
+   last class a week before is a rehearsal: four apparatus, with somebody who scores.
+2. No element is started before its steps have a 3 out of 4, and only in an ordinary week: not in a hard or an easy one, nor just
+   back from a holiday, nor once there are whole routines. At most two that turn over in the same week.
+3. What the level asks for goes first on its apparatus; then a dismount that is missing, a bonus and the next level, and only if they
+   can be there in time.
+4. In the week of a competition, only what is ready. The last class before it is an hour, the four apparatus once.
+5. After ten days without class, the first two classes on each apparatus have no saltos, no whole routines and nothing new that
+   lands. In the first two weeks of the season, neither.
+6. A limit of landings for each day (four for each year of age, less in easy weeks and coming back) and for each week (a third more
+   than the hardest of the three before). A new element that lands, never two days in a row.
+7. Nothing that lands goes in a routine without having been drilled in the seven days before.
+8. The help, the high beam and the landing on the floor are never decided by the calendar. What the plan takes for learnt and she has
+   not marked goes only in the routine of who has it, and the new vault does not take the place of the one before until she marks it.
+9. What does not arrive is said, with what is lost.
 
 `tests/group-season-macro.test.ts` counts hundreds of plans again from the outside, and checks the programme against the template of
-the club and the elements against the library. Three cold readings with the eye of a head coach and of a judge, done by Claude and
-not by a coach, shaped the rules. **Nobody who coaches has reviewed it yet:** how long each element takes, the doses, the limit of
+the club and the elements against the library. Six cold readings with the eye of a head coach and of a judge, done by Claude and
+not by a coach, shaped the rules: each finding is a rule and a line of that test. **Nobody who coaches has reviewed it yet:** how long each element takes, the doses, the limit of
 landings and the order of the elements are ours.
 
 ## The rules of who does not compete

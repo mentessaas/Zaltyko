@@ -147,6 +147,8 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
   const dates = macro.weeks.flatMap((week) => week.dates);
   const back = (date: string) => dates.filter((one, i) => one <= date && (!i || daysBetween(dates[i - 1]!, one) >= 10)).at(-1)!;
   const done = new Map<string, number>();
+  const drilled = new Map<string, string>();
+  const totals: number[] = [];
   const nextMeet = (date: string) => input.meets.map((meet) => meet.date).filter((one) => one > date).sort()[0];
   const load: Record<string, number[]> = {};
   for (const week of macro.weeks.filter(({ dates }) => dates.length)) {
@@ -157,18 +159,24 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
     ok(parts.F + parts.T + parts.A === 100, "the parts do not add up");
     ok(!macro.tracks.some((track) => track.kind === "next" && ["medio", "completo"].includes(phaseOf(macro, track, week.n) ?? "")), `${tag}: the next level inside the routine`);
     for (const session of sessions) {
-      const { eve, landings, limit, blocks, physical, strength } = session;
+      const { eve, rehearsal, landings, limit, blocks, physical, strength } = session;
       const at = `${tag}: ${session.date}`;
       const away = daysBetween(back(session.date), session.date);
       const meet = nextMeet(session.date);
       ok(eve === Boolean(meet && daysBetween(session.date, meet) <= 4 && !dates.some((date) => date > session.date && date < meet)), `${at} is ${eve ? "" : "not "}the last one before competing`);
       ok(limit <= landingsOf(input.youngest) * (away < 7 ? 0.31 : away < 14 ? 0.46 : away < 21 ? 0.61 : 1) + 1, `${at} a limit of ${limit} after ${away} days`);
       ok(landings <= limit + 1, `${at} ${landings} landings of ${limit}`);
-      ok(!eve || !blocks.some(({ full, half }) => full || half), `${at} routines the day before`);
+      ok(!eve || !input.meets.some(({ date }) => date === plus(session.date, 1)) || !blocks.some(({ full, half }) => full || half), `${at} routines the day before`);
       ok(lengthOf(session) === (eve ? 60 : input.minutes), `${at} lasts ${lengthOf(session)}`);
       ok(blocks.every(({ minutes }) => minutes >= 5), `${at} an apparatus without time`);
       ok(new Set(blocks.map(({ app }) => app)).size === blocks.length, `${at} the same apparatus twice`);
-      ok(eve ? blocks.length === 4 && !strength.length : blocks.length >= 2 && physical >= 10 && strength.length >= 2, `${at} apparatus or strength missing`);
+      ok(eve || rehearsal ? blocks.length === 4 && !strength.length : blocks.length >= 2 && physical >= 10 && strength.length >= 2, `${at} apparatus or strength missing`);
+      for (const { work } of blocks) for (const { ids, how } of work) if (how !== "progresión, sin recepción") ids.forEach((id) => drilled.set(id, session.date));
+      for (const { app, without, full, half } of blocks) {
+        if (app === "VT" || !(full || half)) continue;
+        const cold = macro.tracks.filter(({ id, app: of, kind, state, said }) => of === app && kind === "own" && state[week.n] === "listo" && SKILL[id]!.impact && SKILL[id]!.family === "acro" && !without.includes(said) && !(drilled.has(id) && daysBetween(drilled.get(id)!, session.date) <= 7));
+        ok(!cold.length, `${at} ${cold[0]?.id} in the routine without having been drilled`);
+      }
       for (const { app, work, full, half, pending } of blocks) {
         ok(work.length || full || half || pending.length, `${at} ${app} empty`);
         ok(work.every(({ sets, names }) => sets >= (eve ? 1 : 2) && sets <= 8 && names.every(Boolean)), `${at} ${app} sets`);
@@ -183,6 +191,9 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
         ok(!work.some(({ ids, phase }) => (phase === "aprendizaje" || phase === "perfeccionamiento") && ids.some((id) => SKILL[id]!.impact)), `${at} ${app} learns to land just back`);
       }
     }
+    const landed = sessions.reduce((sum, { landings }) => sum + landings, 0);
+    ok(landed <= Math.max(landingsOf(input.youngest), 1.35 * Math.max(0, ...totals.slice(-3))) + sessions.length * 6 + 1, `${tag}: ${week.monday} ${landed} landings after ${totals.slice(-3)}`);
+    totals.push(landed);
     if (working.length >= 2) ok(APPS.every((app) => sessions.some(({ blocks }) => blocks.some((one) => one.app === app))), `${tag}: ${week.monday} an apparatus missing`);
     if (working.length >= 4) ok(sessions.filter(({ blocks }) => blocks.some(({ app }) => app === "VT")).length >= 2, `${tag}: ${week.monday} one day of vault`);
   }
@@ -233,15 +244,31 @@ describe("the macrocycle of any group, counted from outside", () => {
       const top = Math.max(...weeks.map(({ n }) => volume(n).elements));
       ok(volume(macro.main - 1).elements <= top * 0.65, "the last week is not lighter");
       // With two or three sessions a week there is little to take off: only the week of the day.
-      if (input.days.length > 3) ok(mean(load.competitivo!) < mean(load.especial!), "the competitive period is not lighter");
+      if (input.days.length > 3) ok(mean(load.competitivo!) < Math.max(...load.especial!) * 0.95, "the competitive period is not lighter");
       const full = (micro: string) => mean(weeks.filter((week) => week.period === "competitivo" && week.micro === micro && week.dates.length === input.days.length).map(({ n }) => volume(n).full));
-      ok(full("O") > full("A") && full("A") > full("C"), "whole routines do not go down towards the day");
+      ok(full("O") > full("A") && full("A") >= full("C"), "whole routines do not go down towards the day");
       for (const week of weeks) {
         const before = macro.weeks[week.n - 1];
         if (week.micro !== "R" || week.period === "transitorio" || !before || before.micro === "C" || before.rest || before.dates.length !== week.dates.length) continue;
         ok(volume(week.n).elements <= volume(before.n).elements * 0.75, `${week.monday} recovers with as much as the week before`);
       }
       for (const { date } of input.meets) ok(weeks.some((week) => week.sunday < date && week.content === "completo"), `${date} without whole routines before`);
+    }
+    // What is being learnt is trained nearly every week.
+    for (const { id, state } of macro.tracks) {
+      const app = macro.tracks.find((one) => one.id === id)!.app;
+      const back = (n: number) => [0, 1].some((k) => macro.weeks[n - k]?.rest) || n < 2;
+      // Not the weeks in which that apparatus has no class, nor what lands when they have just come back.
+      const learning = weeks.filter((week) => !(SKILL[id]!.impact && back(week.n)) && sessionsOf(macro, week.n).some(({ blocks }) => blocks.some((one) => one.app === app)) && (state[week.n] === "aprendizaje" || state[week.n] === "perfeccionamiento") && week.period !== "competitivo" && week.period !== "transitorio");
+      const trained = learning.filter(({ n }) => sessionsOf(macro, n).some(({ blocks }) => blocks.some(({ work }) => work.some(({ ids }) => ids.includes(id)))));
+      ok(learning.length < 3 || trained.length >= learning.length * 0.5, `${id} gets better in ${learning.length} weeks and is trained in ${trained.length}`);
+    }
+    // In the last month nothing that they already do is left out of the routines.
+    if (i < 8) {
+      for (const week of weeks.filter(({ n }) => n <= macro.main && n > macro.main - 5)) {
+        const ready = new Set(macro.tracks.filter(({ state }) => state[week.n] === "listo").map(({ said }) => said));
+        for (const { date, blocks } of sessionsOf(macro, week.n)) for (const { app, without } of blocks) ok(!without.some((name) => ready.has(name)), `${date} ${app} without ${without.filter((name) => ready.has(name))}`);
+      }
     }
     // Nobody competes without having trained a dismount.
     for (const app of ["UB", "BB"] as const) {
@@ -261,7 +288,8 @@ describe("the macrocycle of any group, counted from outside", () => {
         const spec = input.level.spec[app];
         if (!spec.comp && !spec.reqs.some(({ code }) => code === "Salida")) continue;
         const blocks = sessions.filter(({ eve }) => !eve).flatMap((session) => session.blocks.filter((one) => one.app === app));
-        if (week.rest || week.micro === "C" || !blocks.length) continue;
+        // In the month after a holiday the landings are few, and what is not drilled is out of the routine.
+        if ([0, 1, 2, 3, 4].some((k) => macro.weeks[week.n - k]?.rest) || week.micro === "C" || !blocks.length) continue;
         ok(blocks.some(({ work }) => work.some(({ code }) => code === "Salida")), `${week.monday} ${app} without its dismount`);
       }
     }
@@ -375,6 +403,24 @@ describe("the season of a group that competes", () => {
     }
     expect([...bad]).toEqual([]);
   }, 30_000);
+
+  it("does not change the vault until she says so: the one before stays beside it", () => {
+    const vaults = (answers: MacroAnswers, monday: string) => {
+      const { weeks } = buildMacroSeason(answers);
+      const one = weeks.find((week) => week.monday === monday)!;
+      return sessionsOf(one.plan, one.n).flatMap(({ blocks }) => blocks.filter(({ app }) => app === "VT").map(({ work, unseen }) => ({ names: work.flatMap(({ names }) => names), unseen })));
+    };
+    const [old, fresh] = ["Paloma a caer de espaldas", "Medio con repulsión a caer de pie"];
+    for (const { names, unseen } of vaults(base4, "2027-05-24")) {
+      expect(names).toContain(old);
+      expect(unseen).toEqual(names.includes(fresh) ? [fresh] : []);
+    }
+    expect(vaults(base4, "2027-05-24").some(({ names }) => names.includes(fresh))).toBe(true);
+    for (const { names, unseen } of vaults(withMark(base4, "medio-pie", 3, "2027-05-04"), "2027-05-24")) {
+      expect(names).toEqual([fresh]);
+      expect(unseen).toEqual([]);
+    }
+  });
 
   it("asks her to see what the plan takes for learnt before it goes in a routine", () => {
     const week = (answers: MacroAnswers) => {

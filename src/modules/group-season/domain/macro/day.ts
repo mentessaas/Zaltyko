@@ -70,7 +70,7 @@ function packed(part: Omit<Part, "content">, lines: readonly string[]): Part[] {
 
 function blockLines({ app, work, half, full, without, unseen, pending }: Block): string[] {
   return [
-    ...(half || full ? [`· ${routineText({ half, full })}${without.length ? `, todavía sin ${namesText(without)}` : ""}`] : []),
+    ...(half || full ? [`· ${routineText({ half, full })}${without.length ? `, sin ${namesText(without)}` : ""}`] : []),
     ...(unseen.length ? [`· Solo con un 3 marcado: ${namesText(unseen)}`] : []),
     ...(pending.length ? ["· Requisitos de composición: elige tú los elementos"] : []),
     ...work.map((one) => `· ${one.code ? `${one.code}: ` : ""}${one.names.join(" + ")}, ${doseOf(app, one)}. ${PHASE_WORDS[one.phase]}${one.how ? `, ${one.how}` : ""}`),

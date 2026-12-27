@@ -73,7 +73,7 @@ function Apparatus({ block }: { block: Block }) {
         {APP_WORDS[app]}
       </h5>
       {routine ? <p className="mt-1 font-semibold">{routine}</p> : null}
-      {without.length ? <p className="mt-1 text-sm text-club-soft">Adaptado, todavía sin: {namesText(without)}</p> : null}
+      {without.length ? <p className="mt-1 text-sm text-club-soft">Adaptado, sin: {namesText(without)}</p> : null}
       {unseen.length ? <p className="mt-1 text-sm text-club-soft">Solo quien ya lo tenga a 3: {namesText(unseen)}</p> : null}
       {pending.length ? <p className="mt-1 text-sm text-club-soft">Requisitos de composición: elige tú los elementos</p> : null}
       <ul className="mt-1.5 grid gap-2">

@@ -225,7 +225,7 @@ describe("the macrocycle of a group that competes", () => {
 
   it("is made again from what she marks, says what is lost and keeps it with its day", async () => {
     render(<GroupSeason {...macro()} />);
-    expect(markOf("Quinta a la vertical").value).toBe("0");
+    expect(markOf("Flic-flac atrás desde una pierna").value).toBe("0");
     fireEvent.change(markOf("Rol adelante con agarre de manos, a posición de espaldas"), { target: { value: "1" } });
     expect(screen.getByRole("status").textContent).toMatch(/^Rol adelante con agarre de manos, a posición de espaldas: 1 sobre 4\. El plan sigue desde ahí\./);
     expect(screen.getAllByText("marcado 20 ene")).toHaveLength(1);

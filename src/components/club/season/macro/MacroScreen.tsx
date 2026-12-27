@@ -180,7 +180,8 @@ function Ours({ rate }: { rate: number }) {
     <ul className="mt-2 grid gap-2">
       <li>Cuánto se tarda en cada elemento desde cero: 4, 8, 13 o 20 semanas, según cuál. Una voltereta, 4; el kippe o el mortal, 20.</li>
       <li>El volumen: hasta {rate} elementos por hora de aparato en este nivel, y menos si son muchas. El plan rumano pasa de 170 con 11 y 12 años.</li>
-      <li>Las recepciones: al día, cuatro por cada año de la más pequeña, contando cajón y ejercicios. Un elemento nuevo con recepción, nunca dos días seguidos.</li>
+      <li>Las recepciones: al día, cuatro por cada año de la más pequeña, contando cajón y ejercicios; a la semana, un tercio más que la que más tuvo de las tres anteriores. Un elemento nuevo con recepción, nunca dos días seguidos.</li>
+      <li>Tras diez días sin clase, las dos primeras sesiones de cada aparato van sin mortales ni ejercicios completos. Lo que tiene recepción solo entra en el ejercicio si se ha entrenado esa semana.</li>
       <li>Cuántos elementos nuevos a la vez, y qué elemento va antes de cada uno: sale de cómo crece el propio programa.</li>
       <li>Sin microciclos de choque en Base 1, 2 y 3.</li>
       <li>Series, repeticiones y preparación física: no hemos encontrado un documento que las dé para un club.</li>
