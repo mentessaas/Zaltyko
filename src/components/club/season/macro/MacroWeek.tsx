@@ -6,7 +6,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
-import { hoursText, MICRO_WORDS, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
+import { hoursText, MICRO_WORDS, namesText, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayNumber, fullDay, spanText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubIcon } from "../../ClubIcon";
@@ -61,6 +61,7 @@ export function MacroWeek({
     ["Recepciones", Math.max(0, ...sessions.map(({ landings }) => landings)), `el día que más, de ${sessions[0]?.limit ?? 0}`],
     ["Horas", hoursText((one.dates.length * plan.input.minutes) / 60), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
   ];
+  const unseen = [...new Set(sessions.flatMap(({ blocks }) => blocks.flatMap((block) => block.unseen)))];
   const what = [...one.meets.map(({ name, date }) => `${name}, el ${fullDay(date)}`), ...one.controls];
   return (
     <section className="mt-9 print:mt-0 print:break-before-page">
@@ -75,13 +76,18 @@ export function MacroWeek({
             {one.micro ? (
               <span className={cn("mr-2 inline-grid h-[26px] min-w-[30px] place-items-center rounded-[7px] px-1.5 text-sm font-bold", MICRO_TONE[one.micro])}>{one.micro}</span>
             ) : null}
-            {one.micro ? `${MICRO_WORDS[one.micro]}. ${PERIOD_WORDS[one.period!]}, mesociclo ${plan.mesos[one.meso!]!.name.toLowerCase()}` : one.off}
+            {one.micro ? `${MICRO_WORDS[one.micro]}. Período ${PERIOD_WORDS[one.period!].toLowerCase()}, mesociclo ${plan.mesos[one.meso!]!.name.toLowerCase()}` : one.off}
             {one.rest ? ". Vuelta de vacaciones" : ""}
           </p>
         </div>
         {step(1)}
       </div>
       {what.length ? <p className="mt-3 rounded-[14px] bg-[--step-1] px-4 py-2.5 font-semibold">{what.join(". ")}.</p> : null}
+      {unseen.length ? (
+        <p className="mt-3 max-w-[90ch] rounded-[14px] bg-club-fill px-4 py-2.5 print:p-0 print:text-xs">
+          <b className="font-semibold">Entran en el ejercicio solo de quien ya los tenga a 3:</b> {namesText(unseen)}. El plan los da por hechos y tú aún no los has marcado.
+        </p>
+      ) : null}
       <dl className="mt-4 grid grid-cols-2 print:mt-2 print:[zoom:0.7] gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
         {facts.map(([name, value, unit]) => (
           <div key={name} className="rounded-[14px] bg-club-fill px-3 py-2.5">
@@ -112,7 +118,7 @@ export function MacroWeek({
         </div>
       ) : null}
       {sessions.length ? (
-        <ol aria-label="Sesiones" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(auto-fit,minmax(232px,1fr))] print:auto-cols-fr print:grid-flow-col print:grid-cols-none print:gap-1 print:mt-1 print:[zoom:0.56]">
+        <ol aria-label="Sesiones" className={cn("mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2 print:auto-cols-fr print:grid-flow-col print:grid-cols-none print:gap-1 print:mt-1 print:[zoom:0.56]", sessions.length === 4 ? "lg:grid-cols-4" : sessions.length > 2 && "lg:grid-cols-3")}>
           {sessions.map((session) => (
             <li
               key={session.date}
@@ -124,7 +130,7 @@ export function MacroWeek({
               <h4 className="text-[21px] font-bold leading-tight first-letter:uppercase">
                 {weekdayOf(session.date)} <span className="font-semibold text-club-soft">{dayNumber(session.date)}</span>
               </h4>
-              <SessionParts session={session} period={one.period} />
+              <SessionParts session={session} period={one.period} seen />
               {planOf(session.date) ? (
                 <ClubButton asChild tone="soft" className="justify-self-start print:hidden">
                   <Link href={planOf(session.date)!}>

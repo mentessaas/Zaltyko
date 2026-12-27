@@ -36,6 +36,8 @@ export const doseOf = (app: App, { sets, reps }: Work) => (app === "VT" ? `${set
 export const routineText = ({ half, full }: { half: number; full: number }) =>
   [half ? `${half} × ½ ejercicio` : "", full ? `${full} × ejercicio completo` : ""].filter(Boolean).join(" y ");
 
+/** «flic-flac atrás; Stalder»: only the first letter goes down, because some of them have a name in the middle. */
+export const namesText = (names: readonly string[]) => names.map((name) => name.charAt(0).toLowerCase() + name.slice(1)).join("; ");
 export const artText = (period: Period | undefined) =>
   `Preparación artística: danza, ${period === "general" ? "posiciones y desplazamientos" : "coreografía con música y presentación"}`;
 
@@ -56,15 +58,14 @@ export function macroHeadline({ plan }: MacroSeason, today: string): string {
 /** What she should know before trusting it. */
 export function macroNotes({ plan }: MacroSeason): string[] {
   const { level, youngest } = plan.input;
-  const late = plan.tracks.filter((track) => track.late).map(({ said }) => lowerFirst(said));
+  const late = plan.tracks.filter((track) => track.late).map(({ said }) => said);
   const reqs = judged(plan);
   const lost = reqs.filter((one) => one.late).length;
   return [
     ...(lost * 2 > reqs.length ? [`Más de la mitad de ${level.name} no llega. Es mejor competir en un nivel más bajo, o dejar este para la temporada que viene.`] : []),
-    ...(late.length ? [`No llegan a 3 sobre 4: ${late.join("; ")}. Sin ellos se pierde su requisito y, si se omiten, 1,00 de la nota final.`] : []),
+    ...(late.length ? [`No llegan a 3 sobre 4: ${namesText(late)}. Sin ellos se pierde su requisito y, si se omiten, 1,00 de la nota final.`] : []),
     ...(plan.hours > youngest
       ? [`Son ${hoursText(plan.hours)} horas a la semana y la más pequeña tiene ${youngest} años. Los médicos de USA Gymnastics aconsejan no pasar de tantas horas como años.`]
       : []),
   ];
 }
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

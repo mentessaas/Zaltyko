@@ -2,17 +2,17 @@ import { cn } from "@/lib/utils";
 import type { Period } from "@/modules/group-season/domain/macro/macro";
 import type { Block, Session } from "@/modules/group-season/domain/macro/micro";
 import type { App } from "@/modules/group-season/domain/macro/programme";
-import { APP_WORDS, artText, doseOf, PHASE_WORDS, routineText } from "@/modules/group-season/domain/macro/words";
+import { APP_WORDS, artText, doseOf, namesText, PHASE_WORDS, routineText } from "@/modules/group-season/domain/macro/words";
 
 import { PlaceIcon } from "../PlaceIcon";
 
 export const PLACE: Record<App, "salto" | "paralelas" | "barra" | "suelo"> = { VT: "salto", UB: "paralelas", BB: "barra", FX: "suelo" };
 
 const minutes = "font-semibold tabular-nums";
-const line = "grid grid-cols-[34px_minmax(0,1fr)] gap-2";
+const line = "grid grid-cols-[30px_minmax(0,1fr)] gap-1.5";
 
 /** One session, part by part: also in the plan of its class. */
-export function SessionParts({ session, period }: { session: Session; period?: Period }) {
+export function SessionParts({ session, period, seen = false }: { session: Session; period?: Period; /** What she has not marked yet is said somewhere else. */ seen?: boolean }) {
   const { eve, rehearsal, warm, basics, blocks, art, physical, strength, calm } = session;
   return (
     <ol className="grid gap-2.5 text-[15px] leading-snug">
@@ -27,7 +27,7 @@ export function SessionParts({ session, period }: { session: Session; period?: P
       {blocks.map((block) => (
         <li key={block.app} className={cn(line, "border-t border-club-line pt-2.5")}>
           <b className={minutes}>{block.minutes}′</b>
-          <Apparatus block={block} />
+          <Apparatus block={seen ? { ...block, unseen: [] } : block} />
         </li>
       ))}
       {art ? (
@@ -73,14 +73,14 @@ function Apparatus({ block }: { block: Block }) {
         {APP_WORDS[app]}
       </h5>
       {routine ? <p className="mt-1 font-semibold">{routine}</p> : null}
-      {without.length ? <p className="mt-1 text-sm text-club-soft">Adaptado, todavía sin: {without.join("; ").toLowerCase()}</p> : null}
-      {unseen.length ? <p className="mt-1 text-sm text-club-soft">Solo quien tenga un 3 que hayas marcado: {unseen.join("; ").toLowerCase()}</p> : null}
+      {without.length ? <p className="mt-1 text-sm text-club-soft">Adaptado, todavía sin: {namesText(without)}</p> : null}
+      {unseen.length ? <p className="mt-1 text-sm text-club-soft">Solo quien ya lo tenga a 3: {namesText(unseen)}</p> : null}
       {pending.length ? <p className="mt-1 text-sm text-club-soft">Requisitos de composición: elige tú los elementos</p> : null}
       <ul className="mt-1.5 grid gap-2">
         {work.map((one, i) => (
-          <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-2">
-            {one.code ? <span className="min-w-[30px] rounded-md bg-[--step-1] px-1.5 text-center text-[13px] font-bold">{one.code}</span> : <span />}
+          <li key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
             <span>
+              {one.code ? <span className="mr-1.5 inline-block min-w-[28px] rounded-md bg-[--step-1] px-1.5 text-center text-[13px] font-bold">{one.code}</span> : null}
               {one.names.join(" + ")}
               <span className="block text-sm text-club-soft">
                 {PHASE_WORDS[one.phase]}

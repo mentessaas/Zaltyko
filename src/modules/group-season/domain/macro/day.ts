@@ -10,7 +10,7 @@ import { buildMacroSeason, type MacroAnswers, type SeasonWeek } from "./answers"
 import type { Period } from "./macro";
 import { sessionsOf, type Block, type Session } from "./micro";
 import type { App } from "./programme";
-import { artText, doseOf, MICRO_WORDS, PERIOD_WORDS, PHASE_WORDS, routineText } from "./words";
+import { artText, doseOf, MICRO_WORDS, namesText, PERIOD_WORDS, PHASE_WORDS, routineText } from "./words";
 
 /** What the macrocycle has for one class, ready to be put in its plan. */
 export interface MacroDay {
@@ -41,7 +41,7 @@ export function macroDay(answers: MacroAnswers, date: string, classMinutes: numb
   return {
     kind: "macro",
     title: `Microciclo ${week.n + 1}, ${MICRO_WORDS[week.micro!].toLowerCase()}`,
-    text: `${PERIOD_WORDS[week.period!]}, mesociclo ${week.plan.mesos[week.meso!]!.name.toLowerCase()}.${session.eve ? " Última clase antes de competir: activación y sin cansar." : session.rehearsal ? " Ensayo: los cuatro aparatos, seguidos y con alguien que puntúe." : ""}`,
+    text: `Período ${PERIOD_WORDS[week.period!].toLowerCase()}, mesociclo ${week.plan.mesos[week.meso!]!.name.toLowerCase()}.${session.eve ? " Última clase antes de competir: activación y sin cansar." : session.rehearsal ? " Ensayo: los cuatro aparatos, seguidos y con alguien que puntúe." : ""}`,
     level: level.name,
     period: week.period!,
     session,
@@ -70,8 +70,8 @@ function packed(part: Omit<Part, "content">, lines: readonly string[]): Part[] {
 
 function blockLines({ app, work, half, full, without, unseen, pending }: Block): string[] {
   return [
-    ...(half || full ? [`· ${routineText({ half, full })}${without.length ? `, todavía sin ${without.join("; ").toLowerCase()}` : ""}`] : []),
-    ...(unseen.length ? [`· Solo con un 3 marcado: ${unseen.join("; ").toLowerCase()}`] : []),
+    ...(half || full ? [`· ${routineText({ half, full })}${without.length ? `, todavía sin ${namesText(without)}` : ""}`] : []),
+    ...(unseen.length ? [`· Solo con un 3 marcado: ${namesText(unseen)}`] : []),
     ...(pending.length ? ["· Requisitos de composición: elige tú los elementos"] : []),
     ...work.map((one) => `· ${one.code ? `${one.code}: ` : ""}${one.names.join(" + ")}, ${doseOf(app, one)}. ${PHASE_WORDS[one.phase]}${one.how ? `, ${one.how}` : ""}`),
   ];
