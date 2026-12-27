@@ -879,13 +879,11 @@ export function OwnerSaasBillingManager({
                         {paymentNotice}
                       </p>
                     ) : null}
-                    {currentSnapshot.actions.canOpenPortal ? (
+                    {currentSnapshot.actions.canOpenPortal && subscription.status !== "canceled" ? (
                       <p className="mt-2 text-sm text-z-soft">
-                        {subscription.status === "canceled"
-                          ? "Tus pagos siguen ahí por si los necesitas."
-                          : subscription.cancelAtPeriodEnd
-                            ? "¿Has cambiado de idea? Puedes reactivarla antes de esa fecha."
-                            : "Cambia la tarjeta, mira tus pagos o date de baja cuando quieras."}
+                        {subscription.cancelAtPeriodEnd
+                          ? "¿Has cambiado de idea? Puedes reactivarla antes de esa fecha."
+                          : "Cambia la tarjeta o date de baja cuando quieras. Tus facturas te llegan por correo."}
                       </p>
                     ) : null}
                   </div>

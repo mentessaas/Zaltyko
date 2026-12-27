@@ -266,9 +266,9 @@ describe("el formulario para contratar es de quien no tiene contrato", () => {
   it.each([
     ["paga", "active", false, "starter", true, /date de baja cuando quieras/],
     ["se dio de baja y le quedan días pagados", "active", true, "starter", true, /Puedes reactivarla antes de esa fecha/],
-    ["terminó antes de gastar lo pagado", "canceled", false, "starter", true, /Tus pagos siguen ahí/],
+    ["terminó antes de gastar lo pagado", "canceled", false, "starter", true, null],
     ["debe un pago y ha vuelto a Gratis", "past_due", false, "free", true, /Cambia la tarjeta/],
-    ["terminó su contrato y está en Gratis", "canceled", false, "free", false, /Tus pagos siguen ahí/],
+    ["terminó su contrato y está en Gratis", "canceled", false, "free", false, null],
   ] as const)("quien %s", async (_who, status, ending, planCode, hidden, hint) => {
     const data = fixture(); data.entitlement.planCode = planCode;
     Object.assign(data.subscription!, { status, cancelAtPeriodEnd: ending });
@@ -276,7 +276,10 @@ describe("el formulario para contratar es de quien no tiene contrato", () => {
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia A" taxTerritoryRequired />);
 
     expect(await screen.findByRole("button", { name: "Gestionar suscripción" })).toBeEnabled();
-    expect(screen.getByText(hint)).toBeVisible();
+    if (hint) expect(screen.getByText(hint)).toBeVisible();
+    else expect(screen.queryByText(/date de baja|reactivarla/)).toBeNull();
+    // The invoice is the one of FacturaDirecta: Stripe's own list is hidden, so it is not promised here.
+    expect(screen.queryByText(/tus pagos/i)).toBeNull();
     if (ending) expect(screen.getByText(/No se renovará/)).toBeVisible();
     expect(screen.getByText("¿Tienes más de una sede?")).toBeVisible();
     if (hidden) {
