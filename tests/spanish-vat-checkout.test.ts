@@ -12,6 +12,8 @@ import {
   quoteSpanishVat,
   resolveSaasCheckoutTaxPlan,
 } from "@/modules/saas-billing/domain/spanish-vat";
+import { SAAS_LOCATION_PRICE_EUR_CENTS, SAAS_PLAN_PRICE_EUR_CENTS } from "@/modules/saas-billing/domain/saas-pricing";
+import { quotePlan } from "../src/app/(site)/mat/story/plan-quote";
 
 const euros = (cents: number) => formatEuroCentsExact(cents).replace(/\s/gu, " ");
 
@@ -24,7 +26,7 @@ describe("IVA general del 21 % sobre los precios base aprobados", () => {
   it.each([
     ["Club mensual", 2397, 503, 2900, "29,00 €"],
     ["Club anual", 23967, 5033, 29000, "290,00 €"],
-    ["Sede adicional mensual", 1653, 347, 2000, "20,00 €"],
+    ["Sede adicional mensual", 1652, 347, 1999, "19,99 €"],
     ["Sede adicional anual", 16529, 3471, 20000, "200,00 €"],
   ])("%s: base %i + IVA %i = %i (%s)", (_plan, base, tax, total, label) => {
     expect(quoteSpanishVat(base)).toEqual({
@@ -34,6 +36,17 @@ describe("IVA general del 21 % sobre los precios base aprobados", () => {
       ratePercent: 21,
     });
     expect(euros(total)).toBe(label);
+  });
+
+  // Stripe suma las bases y redondea el IVA una vez. Al año, desde seis sedes, pasa un céntimo: precio sin cambiar.
+  it.each([["month", 10], ["year", 5]] as const)("con varias sedes, el cobro por %s nunca pasa de lo anunciado", (interval, most) => {
+    for (let sites = 1; sites <= most; sites += 1) {
+      const announced = quotePlan({ gymnasts: 40, team: 5, sites, interval }).totalCents;
+      const charged = quoteSpanishVat(SAAS_PLAN_PRICE_EUR_CENTS.club[interval] + (sites - 1) * SAAS_LOCATION_PRICE_EUR_CENTS[interval]).totalCents;
+      expect(charged, `${sites} sedes`).toBeLessThanOrEqual(announced);
+      expect(announced - charged, `${sites} sedes`).toBeLessThanOrEqual(2 * sites);
+    }
+    expect(quotePlan({ gymnasts: 40, team: 5, sites: 2, interval }).totalCents).toBe(interval === "month" ? 4900 : 49000);
   });
 
   it("rechaza bases que no son céntimos enteros", () => {

@@ -46,7 +46,7 @@ Antes de abrir checkout, crear y revisar en cada entorno (`test` y `live`) estos
 | --- | --- |
 | `STRIPE_SAAS_TEST_PRICE_CLUB_MONTH` / `STRIPE_SAAS_LIVE_PRICE_CLUB_MONTH` | 23,97 EUR, recurrente mensual, Club. |
 | `STRIPE_SAAS_TEST_PRICE_CLUB_YEAR` / `STRIPE_SAAS_LIVE_PRICE_CLUB_YEAR` | 239,67 EUR, recurrente anual, Club. |
-| `STRIPE_SAAS_TEST_PRICE_LOCATION_MONTH` / `STRIPE_SAAS_LIVE_PRICE_LOCATION_MONTH` | 16,53 EUR, recurrente mensual, sede adicional. |
+| `STRIPE_SAAS_TEST_PRICE_LOCATION_MONTH` / `STRIPE_SAAS_LIVE_PRICE_LOCATION_MONTH` | 16,52 EUR, recurrente mensual, sede adicional (16,53 hasta el 27-12-2026: con el IVA del total pasaba un céntimo de lo anunciado). |
 | `STRIPE_SAAS_TEST_PRICE_LOCATION_YEAR` / `STRIPE_SAAS_LIVE_PRICE_LOCATION_YEAR` | 165,29 EUR, recurrente anual, sede adicional. |
 
 Además, conservar los Price IDs históricos en `STRIPE_SAAS_{TEST|LIVE}_PRICE_STARTER_MONTH`, `_PRICE_STARTER_YEAR`, `_PRICE_GROWTH_MONTH` y `_PRICE_GROWTH_YEAR` para que los webhooks sigan reconociendo suscripciones existentes a 19 €/190 € y 49 €/490 € (importes netos). No reemplazar ni eliminar esos IDs al cargar los nuevos Prices Club.

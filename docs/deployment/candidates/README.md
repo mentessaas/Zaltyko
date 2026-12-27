@@ -222,7 +222,7 @@ secretos y están en Vercel Production:
 |---|---|---|
 | `STRIPE_SAAS_LIVE_PRICE_CLUB_MONTH` | `price_1UfQfDDXXopppUpeaJ3EAZnc` | 23,97 € + IVA / mes |
 | `STRIPE_SAAS_LIVE_PRICE_CLUB_YEAR` | `price_1UfQfEDXXopppUpezMaX0SnK` | 239,67 € + IVA / año |
-| `STRIPE_SAAS_LIVE_PRICE_LOCATION_MONTH` | `price_1UfQfFDXXopppUpeg9kHO67b` | 16,53 € + IVA / mes |
+| `STRIPE_SAAS_LIVE_PRICE_LOCATION_MONTH` | `price_1UrQAJDXXopppUpemePZjgTd` | 16,52 € + IVA / mes (desde el 27-12-2026; antes `price_1UfQfFDXXopppUpeg9kHO67b`, 16,53 €, sin contratos) |
 | `STRIPE_SAAS_LIVE_PRICE_LOCATION_YEAR` | `price_1UfQfHDXXopppUpeUfCvbSmI` | 165,29 € + IVA / año |
 | `STRIPE_SAAS_LIVE_TAX_RATE_ES_IVA21` | `txr_1UfQfIDXXopppUpesU7pmtXR` | IVA 21 % exclusivo |
 

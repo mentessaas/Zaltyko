@@ -7,7 +7,7 @@ import {
  * Contrato fiscal de Checkout SaaS para academias de España.
  *
  * Los precios aprobados son base sin IVA (Club 23,97 €/239,67 €; sede
- * adicional 16,53 €/165,29 €). Para Península y Baleares se repercute el tipo general del
+ * adicional 16,52 €/165,29 €). Para Península y Baleares se repercute el tipo general del
  * 21 % sobre la base mediante un Tax Rate de Stripe exclusivo (no incluido en
  * el precio) creado por Elvis y referenciado por variable de entorno. No se
  * usa Stripe Tax (automatic_tax): el tipo y el territorio quedan fijados aquí

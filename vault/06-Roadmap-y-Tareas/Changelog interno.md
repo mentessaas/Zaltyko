@@ -39,6 +39,12 @@ source:
 - Junto a «Gestionar suscripción» se dice para qué sirve, solo cuando se puede usar: tarjeta, pagos y baja.
 - Una baja hecha en la página de Stripe llega como fecha de fin (`cancel_at`) y no con la marca de siempre: el panel seguía diciendo «Suscripción activa» sin avisar de que no se renueva. Ahora entiende las dos (`endsWithThePeriod`).
 
+## 2026-12-27 — La sede extra mensual baja un céntimo para no pasar de lo anunciado
+
+- 16,52 € + IVA en vez de 16,53 €. El IVA se redondea sobre el total, y un club con dos sedes pagaba 49,01 € por unos 49 € anunciados; ahora 48,99 €. La web sigue anunciando 20 € (`SAAS_LOCATION_ANNOUNCED_EUR_CENTS`).
+- El importe estaba escrito en tres sitios más del cobro; ahora sale de `SAAS_LOCATION_PRICE_EUR_CENTS`.
+- Al publicar: el Price nuevo en Stripe y `STRIPE_SAAS_{TEST|LIVE}_PRICE_LOCATION_MONTH`. Los cobros siguen cerrados en producción. Al año, con seis sedes o más, sigue pasando un céntimo.
+
 ## 2026-12-27 — Clubes con varias sedes, importes y direcciones del panel antiguo
 
 - **Un club con varias sedes recibe el plan que paga.** El pago lleva dos líneas (plan y sedes extra) y las comprobaciones solo admitían una. Ahora las leen todas en un mismo sitio, `src/modules/saas-billing/domain/plan-lines.ts`. Los cobros reales de Zaltyko siguen cerrados: no ha afectado a nadie.

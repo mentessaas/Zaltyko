@@ -39,6 +39,7 @@ import {
   type SaasCheckoutTaxPlan,
   type SpanishVatQuote,
 } from "../domain/spanish-vat";
+import { SAAS_LOCATION_PRICE_EUR_CENTS } from "../domain/saas-pricing";
 import {
   grantOrganizationEntitlement,
   lockOrganizationForSaasMutation,
@@ -346,7 +347,7 @@ export async function recoverOwnerSaasCheckout(input: {
     requireOpen: true,
     vatQuote: config.environment === "live" && config.taxRates?.esVatGeneral
       ? quoteSpanishVat(expectedUnitAmount(operation.planCode as SelfServePlanCode, operation.billingInterval) +
-        (operation.extraLocationQuantity ?? 0) * (operation.billingInterval === "month" ? 1653 : 16529))
+        (operation.extraLocationQuantity ?? 0) * SAAS_LOCATION_PRICE_EUR_CENTS[operation.billingInterval as SaasBillingInterval])
       : null,
   });
   if (expiresAt.getTime() !== operation.sessionExpiresAt!.getTime()) return null;
@@ -878,7 +879,7 @@ export async function createOwnerSaasCheckout(input: {
     ? taxPlan.taxRateReference : null;
   const vatQuote = vatTaxRate
     ? quoteSpanishVat(expectedUnitAmount(input.planCode, input.billingInterval) +
-      (operation.extraLocationQuantity ?? 0) * (input.billingInterval === "month" ? 1653 : 16529))
+      (operation.extraLocationQuantity ?? 0) * SAAS_LOCATION_PRICE_EUR_CENTS[input.billingInterval])
     : null;
   // A Stripe idempotency key must always retain its original request body.
   // Only v3/v4 normal operations opt out of dashboard currency localization;
@@ -1690,7 +1691,7 @@ function validateCheckoutSession(
     const recurring = (locationPrice as Record<string, unknown>).recurring as { interval?: unknown; interval_count?: unknown } | null | undefined;
     if ((locationPrice as Record<string, unknown>).id !== priceForLocation(config, operation.billingInterval) ||
         (locationPrice as Record<string, unknown>).unit_amount !==
-          (operation.billingInterval === "month" ? 1653 : 16529) ||
+          SAAS_LOCATION_PRICE_EUR_CENTS[operation.billingInterval as SaasBillingInterval] ||
         recurring?.interval !== operation.billingInterval || recurring.interval_count !== 1 ||
         (locationPrice as Record<string, unknown>).currency !== "eur" ||
         (locationPrice as Record<string, unknown>).active !== true ||
