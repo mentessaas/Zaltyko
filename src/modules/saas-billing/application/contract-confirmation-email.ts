@@ -5,6 +5,7 @@ import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { escapeHtml } from "@/lib/email/escape-html";
 import { getAppUrl } from "@/lib/env";
 import { getCommercialLaunchProfile } from "@/lib/launch/commercial-launch-profile";
+import { legalTextsDateLabel } from "@/lib/legal/legal-date";
 import { logger } from "@/lib/logger";
 import {
   IMMEDIATE_START_CONSENT_TEXT,
@@ -164,6 +165,7 @@ export function buildSaasContractConfirmationEmail(input: {
   panelUrl.searchParams.set("organizationId", confirmation.organizationId);
   const termsUrl = `${appUrl}/terminos`;
   const privacyUrl = `${appUrl}/politica-privacidad`;
+  const dataUrl = `${appUrl}/contrato-datos`;
   const organizationName = input.organizationName?.trim() || null;
 
   const rows: Array<[string, string]> = [
@@ -188,6 +190,7 @@ export function buildSaasContractConfirmationEmail(input: {
   const consent = confirmation.immediateStartConsentAccepted
     ? `Al contratar marcaste esta casilla: «${IMMEDIATE_START_CONSENT_TEXT}»`
     : null;
+  const withdrawal = `Si contratas como consumidor (por ejemplo, un club sin ánimo de lucro), tienes 14 días naturales desde hoy para desistir sin dar explicaciones. Escríbenos a ${seller.supportEmail} con el nombre del club, la fecha de contratación y que quieres desistir. Te devolvemos lo pagado menos los días usados, en 14 días como máximo. El modelo está en las condiciones, apartado 8.`;
   const testNotice = isTest
     ? "Cobro en modo de prueba de Stripe: no se ha cobrado dinero real."
     : null;
@@ -212,8 +215,11 @@ export function buildSaasContractConfirmationEmail(input: {
     invoiceNotice,
     ...(consent ? ["", consent] : []),
     "",
-    "La contratación se rige por los Términos y condiciones vigentes y la Política de privacidad:",
+    `Derecho a desistir: ${withdrawal}`,
+    "",
+    `La contratación se rige por los Términos y condiciones y el contrato de datos, en su versión del ${legalTextsDateLabel()}:`,
     `- Términos y condiciones: ${termsUrl}`,
+    `- Contrato de datos: ${dataUrl}`,
     `- Política de privacidad: ${privacyUrl}`,
     "",
     `¿Dudas? Escríbenos a ${seller.supportEmail}.`,
@@ -257,7 +263,8 @@ export function buildSaasContractConfirmationEmail(input: {
               ${paragraph(`<strong>Cómo cancelar.</strong> ${e(cancel)} <a href="${e(panelUrl.toString())}" style="color: #2340d9;">Ir a Suscripción</a>`)}
               ${paragraph(`<strong>Factura.</strong> ${e(invoiceNotice)}`)}
               ${consent ? paragraph(e(consent)) : ""}
-              ${paragraph(`La contratación se rige por los <a href="${e(termsUrl)}" style="color: #2340d9;">Términos y condiciones</a> vigentes y la <a href="${e(privacyUrl)}" style="color: #2340d9;">Política de privacidad</a>.`)}
+              ${paragraph(`<strong>Derecho a desistir.</strong> ${e(withdrawal)}`)}
+              ${paragraph(`La contratación se rige por los <a href="${e(termsUrl)}" style="color: #2340d9;">Términos y condiciones</a> y el <a href="${e(dataUrl)}" style="color: #2340d9;">contrato de datos</a>, en su versión del ${e(legalTextsDateLabel())}. Tus datos: <a href="${e(privacyUrl)}" style="color: #2340d9;">Política de privacidad</a>.`)}
               ${paragraph(`¿Dudas? Escríbenos a <a href="mailto:${e(seller.supportEmail)}" style="color: #2340d9;">${e(seller.supportEmail)}</a>.`)}
             </td>
           </tr>

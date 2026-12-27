@@ -31,6 +31,7 @@ import { GET, POST } from "@/app/api/v1/coach/plans/route";
 import { CoachLibrary } from "@/components/club/coach/CoachLibrary";
 import { CoachLibraryScreen } from "@/components/club/coach/CoachLibraryScreen";
 import { PlanEditor } from "@/components/club/coach/PlanEditor";
+import { LEGAL_TEXTS_DATE } from "@/lib/legal/legal-date";
 import { coachAccountSchema, COACH_TERMS_VERSION, isCoachAccountFlagOn, planMinutes, saveCoachPlanSchema } from "@/modules/coach-account/domain/coach-account";
 
 const URL_ = "https://zaltyko.com/api/v1/coach/plans";
@@ -112,10 +113,8 @@ describe("the only door of the routes of a coach", () => {
 
 describe("what she writes", () => {
   it("accepts the terms that are published today", () => {
-    const [year, month, day] = COACH_TERMS_VERSION.split("-").map(Number);
-    const published = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-      .format(new Date(Date.UTC(year!, month! - 1, day!)));
-    expect(readFileSync("src/app/terminos/page.tsx", "utf8")).toContain(`"${published}"`);
+    expect(COACH_TERMS_VERSION).toBe(LEGAL_TEXTS_DATE);
+    expect(readFileSync("src/app/terminos/page.tsx", "utf8")).toContain("Última actualización: {legalTextsDateLabel()}");
   });
 
   it("asks for a name, a discipline and a country, and nothing about gymnasts", () => {

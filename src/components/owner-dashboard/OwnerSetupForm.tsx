@@ -468,7 +468,16 @@ export function OwnerSetupForm({
             >
               términos y condiciones
             </a>{" "}
-            y he leído la{" "}
+            y el{" "}
+            <a
+              href="/contrato-datos"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold underline"
+            >
+              contrato de datos
+            </a>
+            , y he leído la{" "}
             <a
               href="/politica-privacidad"
               target="_blank"

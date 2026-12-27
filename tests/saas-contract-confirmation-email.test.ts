@@ -180,7 +180,7 @@ describe("primera factura pagada → datos de confirmación", () => {
     planCode: "starter" as const,
     billingInterval: "month" as const,
     subscriptionReference: "sub_synthetic",
-    subscriptionMetadata: { immediate_start_consent: "desistimiento-14d-v1" },
+    subscriptionMetadata: { immediate_start_consent: "desistimiento-14d-v2" },
     periodStartedAt: new Date("2026-11-14T10:00:00.000Z"),
     periodEndsAt: new Date("2026-12-14T10:00:00.000Z"),
   };

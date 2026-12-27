@@ -555,7 +555,11 @@ export function RegisterForm({
             <Link href="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-zaltyko-primary underline hover:text-zaltyko-primary-dark">
               términos y condiciones
             </Link>{" "}
-            y he leído la{" "}
+            y el{" "}
+            <Link href="/contrato-datos" target="_blank" rel="noreferrer" className="font-semibold text-zaltyko-primary underline hover:text-zaltyko-primary-dark">
+              contrato de datos
+            </Link>
+            , y he leído la{" "}
             <Link href="/politica-privacidad" target="_blank" rel="noreferrer" className="font-semibold text-zaltyko-primary underline hover:text-zaltyko-primary-dark">
               política de privacidad
             </Link>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  type LegalSection,
   PublicLegalSections,
   PublicPageHeader,
   PublicPageShell,
@@ -7,91 +8,159 @@ import {
 } from "@/app/(site)/mat/PublicPage";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { SellerIdentification } from "@/components/legal/SellerIdentification";
+import { legalTextsDateLabel } from "@/lib/legal/legal-date";
 
 const baseUrl = getPublicSiteUrl();
 
-const updatedAt = "26 de octubre de 2026";
-
-const sections = [
+const sections: LegalSection[] = [
   {
-    title: "1. Objeto",
+    title: "1. Quién presta el servicio",
     paragraphs: [
-      "Estas condiciones describen Zaltyko, plataforma SaaS para gestionar familias, gimnastas, grupos, clases, inscripciones, asistencia y cuotas con registro manual de pagos. Los pagos familiares no se cobran automáticamente.",
-      "Al registrarte, acceder o utilizar el servicio confirmas que tienes autoridad para hacerlo en nombre de una organización y aceptas estos términos.",
+      "Zaltyko es el nombre comercial con el que presta este servicio, como autónomo, la persona que aparece arriba en «Identificación de Zaltyko» («nosotros»). Ahí tienes su nombre, su NIF, su domicilio y cómo contactar.",
+      "No está inscrita en el Registro Mercantil. La actividad no necesita autorización administrativa ni es una profesión regulada, y no seguimos ningún código de conducta.",
     ],
   },
   {
-    title: "2. Registro y cuenta",
+    title: "2. Qué contratas y con quién",
     paragraphs: [
-      "El usuario administrador es responsable de la veracidad de los datos proporcionados, así como de configurar los roles (owner, coach, staff, súper admin) dentro de cada academia.",
-      "Debes custodiar tus credenciales y notificar de inmediato cualquier acceso no autorizado a hola@zaltyko.com. Podemos suspender o cancelar cuentas que infrinjan estos términos.",
+      "Zaltyko es un servicio por internet para llevar un club o academia de gimnasia: gimnastas, familias, grupos, horario, asistencia, niveles, cuotas y avisos. Funciona en el navegador de un móvil, una tableta o un ordenador actualizados, con conexión a internet.",
+      "Estas condiciones son un contrato entre nosotros y el club, academia, asociación o persona que crea la cuenta («tu club» o «tú»). Al crearla confirmas que puedes contratar en su nombre.",
+      "Si tu club es una asociación o entidad sin ánimo de lucro que no actúa como empresa, la ley lo trata como consumidor. En ese caso tiene además los derechos de los apartados 8 y 11, y las normas de consumo están por encima de estas condiciones.",
+      "Las cuotas de tus familias son cosa de tu club y no tienen que ver con lo que pagas a Zaltyko. Hoy no las cobramos nosotros: tú apuntas los pagos que recibes.",
     ],
   },
   {
-    title: "3. Planes, pagos y suscripción",
+    title: "3. Tu cuenta y tu equipo",
     paragraphs: [
-      "El plan Gratis cuesta 0 €. Club cuesta 29 €/mes o 290 €/año, IVA incluido. Incluye una sede; cada sede adicional cuesta 20 €/mes o 200 €/año, IVA incluido. El código de fundador, cuando esté disponible, reduce Club mensual a 24,90 €/mes durante 12 meses para los 10 primeros clubes de Málaga.",
-      "La suscripción SaaS de la academia es independiente de las cuotas de sus familias, cuyos pagos se registran manualmente. Las pruebas de contratación en sandbox no son compras reales.",
-      "Puedes cancelar o cambiar de plan en cualquier momento desde el portal de suscripción. Si solicitas la baja, el plan continuará activo hasta el final del periodo en curso.",
+      "Quien crea la cuenta lleva la dirección del club en Zaltyko. Responde de que los datos sean verdaderos, invita al equipo y decide qué puede hacer cada persona. Da a cada una solo el acceso que necesita y quítaselo cuando deje el club.",
+      "Guarda bien tu contraseña y no la compartas. Si crees que alguien ha entrado sin permiso, escríbenos cuanto antes a hola@zaltyko.com.",
     ],
   },
   {
-    title: "4. Uso aceptable",
+    title: "4. Planes y precios",
     paragraphs: [
-      "Queda prohibido subir contenido ilegal, difamatorio o que infrinja derechos de terceros. También se prohíbe el uso del servicio para spam, scraping o cualquier actividad que comprometa la seguridad.",
-      "Zaltyko se reserva el derecho de auditar logs de auditoría para detectar uso indebido y tomar medidas correctivas.",
+      {
+        table: {
+          caption: "Planes y precios",
+          head: ["Plan", "Qué incluye", "Precio final, con IVA", "Sin IVA"],
+          rows: [
+            ["Gratis", "Hasta 30 gimnastas y 2 personas en el equipo, contando a la dirección", "0 €", "0 €"],
+            ["Club, por meses", "Gimnastas, equipo, grupos y clases sin límite. Una sede", "29 € al mes", "23,97 €"],
+            ["Club, por años", "Lo mismo, pagado de una vez", "290 € al año", "239,67 €"],
+            ["Sede extra, por meses", "Cada sede además de la incluida", "20 € al mes", "16,52 €"],
+            ["Sede extra, por años", "Cada sede además de la incluida", "200 € al año", "165,29 €"],
+          ],
+        },
+      },
+      "Son precios para clubes con sede fiscal en la Península o Baleares, con el IVA general del 21 %. El IVA se calcula sobre la suma, así que con sedes extra el total puede variar un céntimo o dos. Antes de pagar siempre ves el importe exacto.",
+      "De momento no se puede contratar Club si la sede fiscal está en Canarias, Ceuta, Melilla o fuera de España. El plan Gratis sí se puede usar.",
+      "Prueba gratis de Club: 30 días, una vez cada 12 meses y sin tarjeta. Al terminar vuelves a Gratis y no se cobra nada.",
+      "Código de fundador: los 10 primeros clubes de Málaga pagan 24,90 € al mes, con IVA, durante 12 meses. Vale para el pago por meses.",
     ],
   },
   {
-    title: "5. Propiedad intelectual",
+    title: "5. Cómo se contrata Club",
     paragraphs: [
-      "El software, la marca Zaltyko y sus componentes son propiedad de Zaltyko. El uso del servicio no concede derechos de propiedad intelectual sobre ellos, salvo las licencias limitadas contempladas en estos términos.",
-      "La información cargada por tu academia seguirá siendo tuya. Puedes ejercer los derechos sobre los datos personales conforme a la Política de Privacidad.",
+      {
+        list: [
+          "En tu panel abres «Plan y facturación» y eliges pagar por meses o por años.",
+          "Indicas dónde está la sede fiscal de tu club y escribes la razón social y el NIF.",
+          "Marcas la casilla con la que pides que el servicio empiece ya (apartado 8).",
+          "Pulsas «Contratar Club» y pasas a la página de pago de Stripe. Ahí ves el plan, las sedes extra, el IVA y el total.",
+          "Escribes la dirección de facturación, eliges cómo pagar y pulsas «Pagar y suscribirse». Al pulsarlo te obligas a pagar.",
+          "Te mandamos un correo de confirmación con lo que has contratado, en 24 horas como máximo.",
+        ],
+      },
+      "Hasta el último botón puedes volver atrás y cambiar lo que quieras. Si sales sin pagar, no se cobra nada. Si ves un error después, escríbenos y lo corregimos.",
+      "El contrato se hace en español. El correo de confirmación es tu copia: guárdalo. Nosotros conservamos el registro de la compra y puedes pedirnos una copia. Esta página se puede guardar o imprimir.",
     ],
   },
   {
-    title: "6. Datos personales y confidencialidad",
+    title: "6. Pagos, renovación y facturas",
     paragraphs: [
-      "El tratamiento de datos personales se describe en nuestra Política de Privacidad. Nos comprometemos a mantener la confidencialidad de la información de tu academia.",
-      "Puedes firmar un Acuerdo de Encargado de Tratamiento (DPA) solicitándolo a hola@zaltyko.com para dar cumplimiento a la normativa europea aplicable.",
+      "El contrato no tiene permanencia. Se paga por adelantado, cada mes o cada año, y se renueva solo por el mismo tiempo hasta que lo canceles.",
+      "Si pagas por años, te avisamos por correo al menos 15 días antes de cada renovación, con la fecha hasta la que puedes cancelar.",
+      "Si abres o cierras una sede extra a mitad de periodo, el recibo siguiente suma o descuenta la parte que toca.",
+      "Los pagos los gestiona Stripe. No vemos ni guardamos el número de tu tarjeta. Si un pago falla, lo verás en «Plan y facturación». Si no se resuelve, tu club pasa a Gratis y no se borra nada.",
+      "Por cada cobro emitimos una factura completa y te la mandamos por correo electrónico. Si la prefieres en papel, pídela: no cuesta nada.",
     ],
   },
   {
-    title: "7. Integraciones de terceros",
+    title: "7. Cancelar y cerrar la cuenta",
     paragraphs: [
-      "El acceso a integraciones opcionales (Stripe, Supabase, Brevo y otros proveedores autorizados) está sujeto a los términos de cada proveedor. No somos responsables de su disponibilidad ni de incidencias derivadas de su uso.",
+      "Puedes cancelar cuando quieras en «Plan y facturación», con el botón «Gestionar suscripción». Si no puedes entrar, escríbenos a hola@zaltyko.com y lo hacemos nosotros. No hay penalización.",
+      "Al cancelar conservas Club hasta el final de lo que ya has pagado, y no se renueva. Si tu club es consumidor, paga por años y prefiere irse antes, le devolvemos los meses completos que no vaya a usar.",
+      "Después tu club pasa a Gratis con todos sus datos. Si tiene más gimnastas o más equipo de lo que cabe en Gratis, lo ves y lo descargas todo, pero no puedes cambiar nada hasta que archives lo que sobra o vuelvas a Club.",
+      "Para cerrar la cuenta del club, escríbenos a hola@zaltyko.com. Antes descarga tus datos en «Plan y facturación». El contrato de datos dice qué pasa con ellos al cerrar.",
+      "Podemos suspender o cerrar una cuenta que incumpla gravemente estas condiciones o si lo exige una autoridad. Avisamos antes, salvo que la urgencia o la ley lo impidan, y te damos ocasión de descargar tus datos.",
     ],
   },
   {
-    title: "8. Garantías y responsabilidad",
+    title: "8. Derecho a desistir en 14 días",
     paragraphs: [
-      "Zaltyko se ofrece \"tal cual\". Aunque trabajamos para garantizar alta disponibilidad, no garantizamos ausencia de interrupciones. No responderemos por daños indirectos, lucro cesante o pérdida de datos ocasionados por terceros.",
-      "Nuestra responsabilidad total frente a tu organización estará limitada al importe abonado en los últimos doce (12) meses previos al incidente que origine la reclamación.",
+      "Este derecho es de los clubes que contratan como consumidores (apartado 2). Tienes 14 días naturales desde que contratas Club para echarte atrás, sin dar explicaciones.",
+      "Para hacerlo, escribe a hola@zaltyko.com, o al domicilio que aparece arriba, antes de que terminen los 14 días. Puedes usar el modelo de aquí abajo, aunque no es obligatorio. Te confirmamos por correo que lo hemos recibido.",
+      "Al contratar pides que el servicio empiece ya, sin esperar a que pasen los 14 días. Si luego desistes, te devolvemos lo que pagaste menos la parte de los días que has tenido el servicio. El derecho solo se pierde cuando el servicio contratado se ha prestado por completo.",
+      "Te devolvemos el dinero en 14 días como máximo desde que nos lo dices, por el mismo medio con el que pagaste y sin coste. Tu club pasa a Gratis y conserva sus datos.",
+      "Modelo para desistir:",
+      {
+        list: [
+          "A la atención de Zaltyko, hola@zaltyko.com:",
+          "Os comunico que desisto de mi contrato del plan Club de Zaltyko, pagado por meses / por años.",
+          "Contratado el día:",
+          "Nombre del club y de quien lo comunica:",
+          "Correo de la cuenta:",
+          "Fecha (y firma, solo si lo envías en papel):",
+        ],
+      },
     ],
   },
   {
-    title: "9. Terminación",
+    title: "9. Uso correcto",
     paragraphs: [
-      "Puedes dejar de usar el servicio en cualquier momento. También podremos suspender o cancelar tu acceso si incumples estos términos o si lo exige una autoridad competente.",
-      "La conservación y eliminación de los datos se rigen por la Política de Privacidad y las obligaciones legales aplicables.",
+      "No uses Zaltyko para nada ilegal, para mandar publicidad no pedida, para copiar datos de forma masiva ni para poner en riesgo la seguridad del servicio o de otros clubes.",
+      "Zaltyko no está hecho para datos de salud. No escribas lesiones, enfermedades ni diagnósticos de nadie en las notas, los avisos ni en ningún otro sitio.",
+      "Podemos revisar los registros técnicos para detectar abusos y proteger el servicio.",
     ],
   },
   {
-    title: "10. Cambios en los términos",
+    title: "10. Datos personales",
     paragraphs: [
-      "Podemos actualizar estas condiciones para reflejar cambios normativos o mejoras del servicio. Te lo notificaremos con antelación razonable mediante correo electrónico a los administradores registrados.",
+      "De los datos de gimnastas, familias y equipo que tu club guarda en Zaltyko, el responsable es tu club. Nosotros los tratamos por encargo suyo, con las reglas del contrato de datos, que forma parte de estas condiciones y aceptas con ellas.",
+      { link: { href: "/contrato-datos", label: "Leer el contrato de datos" } },
+      "De los datos de tu cuenta, de tus compras y de la seguridad del servicio respondemos nosotros. Lo explica la política de privacidad.",
+      { link: { href: "/politica-privacidad", label: "Leer la política de privacidad" } },
     ],
   },
   {
-    title: "11. Legislación aplicable y jurisdicción",
+    title: "11. Garantía y responsabilidad",
     paragraphs: [
-      "Estos términos se rigen por la legislación española, respetando las normas imperativas y la jurisdicción que corresponda legalmente.",
+      "Trabajamos para que Zaltyko funcione bien y esté siempre disponible, pero puede haber cortes por mantenimiento o por fallos de un proveedor.",
+      "Si tu club es consumidor, tiene la garantía legal: mientras dure el contrato, el servicio tiene que funcionar como lo describimos. Si algo falla, lo arreglamos sin coste. Si no podemos, puedes pedir una rebaja o terminar el contrato.",
+      "Si contratas como empresa o profesional, no respondemos del dinero que dejes de ganar ni de otros daños indirectos. Nuestra responsabilidad llega, como máximo, a lo que pagaste en los 12 meses anteriores o a 300 €, lo que sea mayor.",
+      "Estos límites no valen si hay mala fe o descuido grave por nuestra parte, para los daños a las personas, para la protección de datos ni para los derechos de los consumidores.",
     ],
   },
   {
-    title: "12. Contacto",
+    title: "12. De quién es cada cosa",
     paragraphs: [
-      "Si tienes preguntas sobre estos términos, contáctanos en hola@zaltyko.com.",
+      "El programa y la marca Zaltyko son nuestros. Contratar el servicio te da derecho a usarlo, no a copiarlo ni a revenderlo.",
+      "Lo que tu club guarda en Zaltyko es de tu club.",
+    ],
+  },
+  {
+    title: "13. Cambios en las condiciones y en los precios",
+    paragraphs: [
+      "Podemos cambiar estas condiciones si cambia la ley, si cambia un proveedor, por seguridad o porque el servicio tiene funciones nuevas o distintas. Podemos subir el precio si suben los impuestos o lo que nos cuesta dar el servicio, o si le añadimos mejoras importantes.",
+      "Te avisamos por correo al menos 30 días antes y te explicamos el motivo. Si no estás de acuerdo, puedes cancelar sin coste antes de que empiece el cambio. Lo que ya has pagado no cambia.",
+    ],
+  },
+  {
+    title: "14. Reclamaciones, ley y juzgados",
+    paragraphs: [
+      "Si algo va mal, escríbenos a hola@zaltyko.com. Te respondemos en 15 días como máximo.",
+      "Si tu club es consumidor y no queda conforme, puede acudir a la oficina de consumo de su municipio o a la junta arbitral de consumo de su comunidad. No estamos adheridos al arbitraje de consumo.",
+      "Se aplica la ley española. Un club consumidor puede reclamar en los juzgados de su domicilio. En los demás casos son competentes los juzgados del domicilio de Zaltyko.",
     ],
   },
 ];
@@ -114,7 +183,7 @@ export default function TermsOfServicePage() {
         title="Condiciones de uso de Zaltyko"
       >
         <p className="tabular text-sm font-medium text-white/85">
-          Última actualización: {updatedAt}
+          Última actualización: {legalTextsDateLabel()}
         </p>
       </PublicPageHeader>
 

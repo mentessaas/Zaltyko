@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  type LegalSection,
   PublicLegalSections,
   PublicPageHeader,
   PublicPageShell,
@@ -7,65 +8,99 @@ import {
 } from "@/app/(site)/mat/PublicPage";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { SellerIdentification } from "@/components/legal/SellerIdentification";
+import { legalTextsDateLabel } from "@/lib/legal/legal-date";
 
 const baseUrl = getPublicSiteUrl();
 
-const updatedAt = "25 de diciembre de 2026";
-
-const sections = [
+const sections: LegalSection[] = [
   {
-    title: "1. Quiénes somos",
-    content: [
-      "Zaltyko es una plataforma software-as-a-service operada bajo la marca Zaltyko que ayuda a academias de gimnasia a gestionar atletas, coaches, clases y cobros internos en múltiples sedes.",
-      "Esta política describe cómo tratamos los datos personales cuando utilizas nuestro sitio web, la aplicación web y las APIs asociadas.",
+    title: "1. Quién responde de tus datos",
+    paragraphs: [
+      "Zaltyko es el nombre comercial con el que presta este servicio, como autónomo, la persona que aparece arriba en «Identificación de Zaltyko» («nosotros»). Para cualquier duda sobre tus datos escribe a hola@zaltyko.com o al domicilio que aparece ahí. No hemos nombrado delegado de protección de datos.",
     ],
   },
   {
-    title: "2. Datos que recopilamos",
-    content: [
-      "Datos de cuenta: nombre, apellidos, correo electrónico, contraseña (hash) y rol asignado dentro de la academia.",
-      "Datos operativos: información de academias, atletas, coaches, asistencia, evaluaciones y eventos que tu organización introduce voluntariamente en la plataforma.",
-      "Datos de suscripción y pago: identificadores de cliente en Stripe, historial de suscripción y metadatos de pago. No almacenamos números completos de tarjeta ni CVV.",
+    title: "2. Datos de tu club y datos nuestros",
+    paragraphs: [
+      "Si eres gimnasta, familia o entrenadora de un club que usa Zaltyko, el responsable de tus datos es tu club. Él decide qué guarda y para qué. Nosotros los tratamos por encargo suyo, solo para darle el servicio. Pregúntale a tu club por su política de privacidad y dirígete a él para ejercer tus derechos.",
+      { link: { href: "/contrato-datos", label: "Ver el contrato de datos entre los clubes y Zaltyko" } },
+      "Nosotros respondemos de los datos que usamos para lo nuestro: los de quien crea y lleva la cuenta de un club, los de quien nos escribe o visita la web, y los que hacen falta para que el servicio sea seguro. Lo que sigue habla de esos datos.",
+    ],
+  },
+  {
+    title: "3. Qué datos tratamos",
+    paragraphs: [
+      {
+        list: [
+          "Cuenta: nombre, correo, contraseña (guardada como una huella que no permite leerla), club y función. Si entras con Google, recibimos de Google tu nombre y tu correo.",
+          "Aceptación: qué versión de las condiciones aceptaste y cuándo, y la casilla que marcaste al contratar.",
+          "Compras: razón social o nombre, NIF, dirección, correo, plan e importes. Los datos de la tarjeta los recoge Stripe; nosotros no los vemos ni los guardamos.",
+          "Lo que nos escribes: tu mensaje, tu nombre, tu correo y, si lo das, tu teléfono.",
+          "Datos técnicos: dirección IP, tipo de dispositivo, fecha y hora, y registros de seguridad.",
+          "Uso: cuántas veces usa cada club las funciones principales. Contamos por club y por día, no por persona.",
+        ],
+      },
       "Avatar opcional: si entrenas o diriges una academia y haces un dibujo de ti en «Tu avatar», guardamos en tu cuenta lo que eliges: si es de mujer o de hombre, peinado, color de pelo, tono de piel, gafas, cara, y el color y el dibujo del chándal. No es una foto, no tiene que parecerse a ti y no lo usamos para deducir nada sobre ti. Te ve así quien gestiona el equipo de tus academias; las familias y otras academias, no. Es voluntario: lo guardamos con tu consentimiento hasta que lo borres, y puedes hacerlo cuando quieras en esa misma página. Si se elimina tu cuenta, se elimina con ella.",
-      "Datos técnicos: registros de acceso, direcciones IP, tipo de dispositivo, idioma, cookies esenciales y tokens de sesión para garantizar la seguridad y la experiencia de uso.",
     ],
   },
   {
-    title: "3. Finalidad del tratamiento",
-    content: [
-      "Prestar el servicio contratado, incluyendo autenticación, control de acceso por roles y mantenimiento de tus academias.",
-      "Procesar pagos y upgrades de plan mediante Stripe u otros procesadores compatibles.",
-      "Generar analíticas agregadas para ayudarte a monitorear desempeño y uso de la plataforma.",
-      "Comunicarnos contigo sobre novedades del producto, soporte y cambios relevantes en los servicios.",
+    title: "4. Para qué los usamos y por qué podemos",
+    paragraphs: [
+      {
+        table: {
+          caption: "Para qué usamos los datos, por qué podemos y cuánto tiempo",
+          head: ["Para qué", "Por qué podemos", "Cuánto tiempo"],
+          rows: [
+            ["Crear tu cuenta y darte el servicio", "El contrato contigo", "Mientras tengas cuenta"],
+            ["Cobrar Club y hacer las facturas", "El contrato y la ley de impuestos", "6 años desde la última factura"],
+            ["Guardar la prueba de lo que aceptaste y contrataste", "Nuestro interés en poder demostrarlo", "5 años desde que termina el contrato"],
+            ["Avisarte de cambios, incidencias y pagos", "El contrato contigo", "Mientras tengas cuenta"],
+            ["Responder a quien nos escribe", "Nuestro interés en contestar, o el contrato si ya eres cliente", "6 meses desde el último contacto, si no te haces cliente"],
+            ["Proteger el servicio de abusos", "Nuestro interés en que sea seguro", "Los registros técnicos, un año como mucho"],
+            ["Contarte novedades de Zaltyko si ya eres cliente", "La ley lo permite con clientes; puedes darte de baja en cada correo", "Hasta que te des de baja"],
+            ["Saber qué funciones se usan y mejorarlas", "Nuestro interés en mejorar el servicio", "Mientras el club tenga cuenta"],
+          ],
+        },
+      },
+      "Si no eres cliente, solo te mandamos publicidad si nos lo has permitido. No tomamos decisiones sobre ti de forma automática.",
     ],
   },
   {
-    title: "4. Bases legales",
-    content: [
-      "Ejecución de contrato cuando actúas como cliente o usuario autorizado de una academia.",
-      "Interés legítimo para mejorar el servicio, prevenir fraudes y garantizar la seguridad de la plataforma.",
-      "Consentimiento explícito cuando lo requerimos para comunicaciones comerciales o integraciones opcionales.",
+    title: "5. Cuándo los borramos",
+    paragraphs: [
+      "Si cierras tu cuenta, borramos tus datos en 30 días como máximo. Lo que la ley obliga a guardar, como las facturas, queda bloqueado hasta que pase su plazo. Las copias de seguridad desaparecen solas a los 30 días.",
     ],
   },
   {
-    title: "5. Conservación y ubicación",
-    content: [
-      "Los datos se almacenan en la infraestructura de Supabase (UE) y se conservan mientras mantengas una cuenta activa o exista una obligación legal.",
-      "Podemos anonimizar o agregar información para fines estadísticos una vez finalizada la relación contractual.",
-    ],
-  },
-  {
-    title: "6. Compartición de datos",
-    content: [
-      "Proveedores esenciales: Supabase, Stripe, Brevo y herramientas de observabilidad necesarias para operar el servicio.",
+    title: "6. Con quién los compartimos",
+    paragraphs: [
+      "No vendemos datos ni los damos para publicidad de otros. Los tratan estas empresas para que podamos darte el servicio:",
+      {
+        table: {
+          caption: "Empresas que tratan datos por nosotros",
+          head: ["Empresa", "Para qué", "Dónde"],
+          rows: [
+            ["Supabase", "Base de datos, cuentas y archivos", "Estocolmo"],
+            ["Vercel", "Hacer funcionar la web", "Estocolmo y Estados Unidos"],
+            ["Upstash", "Limitar abusos", "Estados Unidos"],
+            ["Brevo", "Enviar correos", "Unión Europea"],
+            ["Hostinger", "Nuestro correo hola@zaltyko.com", "Francia y Alemania"],
+            ["Google", "Entrar con tu cuenta de Google, si lo eliges, y guardar nuestras facturas", "Unión Europea y Estados Unidos"],
+            ["Stripe", "Cobrar Club", "Unión Europea y Estados Unidos"],
+            ["FacturaDirecta", "Hacer las facturas de Club", "Bélgica e Irlanda"],
+            ["Contabo", "El servidor que prepara esas facturas", "Unión Europea"],
+            ["Telegram", "Avisarnos a nosotros de cada factura por revisar", "Países Bajos"],
+          ],
+        },
+      },
       "Anthropic, solo si la propiedad de tu academia enciende el ayudante de inteligencia artificial. Lo explicamos en el apartado 7.",
-      "Cumplimiento legal: podemos divulgar información si una autoridad competente lo solicita conforme a la legislación aplicable.",
-      "No vendemos datos personales ni los compartimos con fines publicitarios de terceros.",
+      "También los ve nuestra gestoría, para los impuestos, y los damos a Hacienda, a los juzgados o a otra autoridad cuando la ley lo exige.",
+      "Algunas de estas empresas son de Estados Unidos o pueden tratar datos allí. En esos casos la transferencia se apoya en el Marco de Privacidad de Datos entre la Unión Europea y Estados Unidos o en las cláusulas tipo de la Comisión Europea. Si quieres más detalle, pídelo en hola@zaltyko.com.",
     ],
   },
   {
     title: "7. Ayudante de inteligencia artificial",
-    content: [
+    paragraphs: [
       "El ayudante es opcional y está apagado hasta que la propiedad de la academia lo enciende. Ayuda al equipo a escribir avisos para las familias. No toma decisiones sobre nadie, no guarda ni envía nada por su cuenta y una persona revisa siempre el texto.",
       "Para escribir un aviso enviamos a Anthropic lo que la persona del equipo escribe en esa pantalla. Antes sustituimos por marcas lo que reconocemos: los nombres guardados en la academia, el nombre del club, los teléfonos, correos, direcciones, documentos y fechas completas, y no enviamos los textos en los que detectamos datos de salud. Estos filtros pueden no reconocerlo todo. No enviamos fichas, asistencia, cuotas ni ningún otro dato guardado.",
       "Anthropic trata esos textos en Estados Unidos, por cuenta nuestra y con las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puedes pedirnos una copia. No los usa para entrenar sus modelos y los borra en un máximo de 30 días. Si sus sistemas marcan un texto como contrario a sus normas de uso, puede conservarlo hasta 2 años, y su puntuación, hasta 7.",
@@ -73,37 +108,39 @@ const sections = [
     ],
   },
   {
-    title: "8. Derechos de los usuarios",
-    content: [
-      "Acceder, rectificar o borrar tus datos personales.",
-      "Limitar u oponerte a determinados tratamientos.",
-      "Solicitar la portabilidad de la información en un formato estructurado.",
-      "Ejercer estos derechos escribiendo a hola@zaltyko.com, indicando el rol y la academia a la que perteneces.",
+    title: "8. Tus derechos",
+    paragraphs: [
+      "Puedes pedirnos ver tus datos, corregirlos, borrarlos, llevártelos, limitar su uso u oponerte a él. Si diste permiso para algo, puedes retirarlo cuando quieras.",
+      "Escribe a hola@zaltyko.com y di qué quieres. Respondemos en un mes. Si es complicado, podemos tardar dos meses más, y te avisamos. Solo te pediremos algo para comprobar que eres tú si no podemos saberlo.",
+      "Si tus datos los guarda un club, pídeselo al club. Si nos escribes a nosotros, se lo pasamos y le ayudamos a responderte.",
+      "Si crees que no lo hemos hecho bien, puedes reclamar ante la Agencia Española de Protección de Datos, en www.aepd.es.",
     ],
   },
   {
     title: "9. Seguridad",
-    content: [
-      "Aplicamos políticas RLS en Supabase, cifrado TLS, almacenamiento seguro de contraseñas y auditoría de accesos.",
-      "Recomendamos habilitar autenticación multifactor cuando esté disponible y limitar los accesos compartidos.",
+    paragraphs: [
+      "Cada club ve solo lo suyo y cada persona, lo que le toca por su función. La conexión va cifrada y las contraseñas no se guardan tal cual. Hacemos una copia de seguridad diaria. El contrato de datos lo cuenta con más detalle, también lo que todavía no tenemos.",
+      "No compartas tu cuenta, y quita el acceso a quien deje el club.",
     ],
   },
   {
-    title: "10. Menores de edad",
-    content: [
-      "Zaltyko está pensada para administradores y personal autorizado de academias. No recopilamos datos directamente de menores sin consentimiento de su representante legal.",
+    title: "10. Menores",
+    paragraphs: [
+      "En Zaltyko hay datos de gimnastas menores. Los guarda su club, que tiene que contar con el permiso de su familia cuando haga falta. No hacemos perfiles de menores ni les mandamos publicidad.",
+      "Las cuentas de Zaltyko son para personas adultas.",
     ],
   },
   {
-    title: "11. Cambios en la política",
-    content: [
-      "Podremos actualizar esta política para reflejar mejoras o requisitos legales. Notificaremos a los administradores por correo electrónico y publicaremos la fecha de la última revisión.",
+    title: "11. Cookies",
+    paragraphs: [
+      "Solo usamos las cookies necesarias para que puedas entrar y seguir dentro de tu cuenta. En tu navegador guardamos también alguna preferencia, como los avisos que has cerrado, y las listas que pasas sin conexión hasta que se envían.",
+      "No usamos cookies de publicidad ni de análisis. Por eso no te pedimos permiso al entrar. Si algún día las usamos, te preguntaremos antes.",
     ],
   },
   {
-    title: "12. Contacto",
-    content: [
-      "Para consultas sobre privacidad o ejercer tus derechos, escríbenos a hola@zaltyko.com o contáctanos desde la sección de soporte en el dashboard.",
+    title: "12. Cambios",
+    paragraphs: [
+      "Si cambiamos algo importante de esta política, avisamos por correo a quien lleva la cuenta de cada club. Arriba tienes siempre la fecha de la última versión.",
     ],
   },
 ];
@@ -127,14 +164,14 @@ export default function PrivacyPolicy() {
         title="Protegemos los datos que confías a Zaltyko"
       >
         <p className="tabular text-sm font-medium text-white/85">
-          Última actualización: {updatedAt}
+          Última actualización: {legalTextsDateLabel()}
         </p>
       </PublicPageHeader>
 
       <PublicReadingColumn parts={sections.map(({ title }) => title)}>
         <SellerIdentification />
 
-        <PublicLegalSections sections={sections.map((section) => ({ title: section.title, paragraphs: section.content }))} />
+        <PublicLegalSections sections={sections} />
       </PublicReadingColumn>
     </PublicPageShell>
   );

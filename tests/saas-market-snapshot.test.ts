@@ -26,6 +26,7 @@ vi.mock("@/lib/launch/commercial-launch-profile", async (importOriginal) => {
     // Valores sintéticos con formato válido; no son datos del vendedor.
     taxId: "12345678Z",
     professionalAddress: "Calle Sintética 1, 28001 Madrid",
+    phone: "+34 600 000 000",
     supportEmail: "billing@example.invalid",
     registrationStatus: "verified" as const,
     registrationVerifiedOn: "2026-11-01",

@@ -18,6 +18,8 @@ import HelpPage from "@/app/ayuda/page";
 import HelpArticlePage from "@/app/help/[slug]/page";
 import TermsOfServicePage from "@/app/terminos/page";
 import PrivacyPolicy from "@/app/politica-privacidad/page";
+import DataContractPage from "@/app/contrato-datos/page";
+import { legalTextsDateLabel } from "@/lib/legal/legal-date";
 import { getHelpArticle } from "@/lib/help/articles";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -30,6 +32,7 @@ const PAGES = [
   "src/app/help/[slug]/page.tsx",
   "src/app/terminos/page.tsx",
   "src/app/politica-privacidad/page.tsx",
+  "src/app/contrato-datos/page.tsx",
 ];
 
 function decode(text: string) {
@@ -200,21 +203,23 @@ describe("contenido visible y datos estructurados siguen diciendo lo mismo", () 
   });
 
   it.each([
-    ["src/app/terminos/page.tsx", TermsOfServicePage, "Condiciones de uso de Zaltyko", "26 de octubre de 2026"],
-    ["src/app/politica-privacidad/page.tsx", PrivacyPolicy, "Protegemos los datos que confías a Zaltyko", "25 de diciembre de 2026"],
-  ] as const)("%s conserva el texto legal completo y la fecha", (file, Page, title, updated) => {
+    ["src/app/terminos/page.tsx", TermsOfServicePage, "Condiciones de uso de Zaltyko", "Volver al inicio"],
+    ["src/app/politica-privacidad/page.tsx", PrivacyPolicy, "Protegemos los datos que confías a Zaltyko", "Volver al inicio"],
+    ["src/app/contrato-datos/page.tsx", DataContractPage, "Contrato de datos entre tu club y Zaltyko", "Volver a las condiciones"],
+  ] as const)("%s enseña el texto legal completo y la fecha", (file, Page, title, back) => {
     const source = read(file);
-    expect(source).toContain(`const updatedAt = "${updated}";`);
-    const block = source.slice(source.indexOf("const sections = ["), source.indexOf("export const metadata"));
-    const literals = [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => JSON.parse(`"${match[1]}"`) as string);
+    const block = source.slice(source.indexOf("const sections: LegalSection[] = ["), source.indexOf("export const metadata"));
+    const literals = [...block.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+      .map((match) => JSON.parse(`"${match[1]}"`) as string)
+      .filter((literal) => !literal.startsWith("/"));
     expect(literals.length).toBeGreaterThan(20);
 
     const html = renderToStaticMarkup(<Page />);
     const text = visibleText(html);
     for (const literal of literals) expect(text).toContain(normalize(literal));
-    expect(text).toContain(`Última actualización: ${updated}`);
+    expect(text).toContain(`Última actualización: ${legalTextsDateLabel()}`);
     expect(text).toContain(title);
-    expect(text).toContain("Volver al inicio");
+    expect(text).toContain(back);
     expect(html).not.toContain("floor-label");
     // Identificación del titular, con su ancla del pie.
     expect(html).toContain('id="titular"');

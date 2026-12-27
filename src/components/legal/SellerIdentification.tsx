@@ -1,6 +1,7 @@
 import {
   getCommercialLaunchProfile,
   getCommercialLaunchReadiness,
+  isPublishableSpanishPhone,
   type CommercialLaunchProfile,
 } from "@/lib/launch/commercial-launch-profile";
 import {
@@ -31,6 +32,7 @@ export function SellerIdentification({
     seller.professionalAddress && isPublishableSpanishPostalAddress(seller.professionalAddress)
       ? seller.professionalAddress
       : null;
+  const phone = seller.phone && isPublishableSpanishPhone(seller.phone) ? seller.phone : null;
   return (
     <section
       id="titular"
@@ -53,6 +55,7 @@ export function SellerIdentification({
         <div className={ROW}><dt className="font-semibold text-mat-night">País</dt><dd className="text-ramp-600">España</dd></div>
         <div className={ROW}><dt className="font-semibold text-mat-night">NIF</dt><dd className="text-ramp-600">{taxId ?? "Pendiente de completar"}</dd></div>
         <div className={ROW}><dt className="font-semibold text-mat-night">Domicilio profesional</dt><dd className="text-ramp-600">{professionalAddress ?? "Pendiente de completar"}</dd></div>
+        <div className={ROW}><dt className="font-semibold text-mat-night">Teléfono</dt><dd className="text-ramp-600">{phone ?? "Pendiente de completar"}</dd></div>
         <div className={ROW}><dt className="font-semibold text-mat-night">Contacto oficial</dt><dd><a className="font-semibold text-mat underline decoration-2 underline-offset-4" href={`mailto:${seller.supportEmail}`}>{seller.supportEmail}</a></dd></div>
       </dl>
     </section>

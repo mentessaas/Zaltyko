@@ -31,6 +31,7 @@ const SECTIONS: Array<{ title: string; links: Array<{ label: string; href: strin
       { label: "Quién está detrás", href: "/terminos#titular" },
       { label: "Términos", href: "/terminos" },
       { label: "Privacidad y cookies", href: "/politica-privacidad" },
+      { label: "Contrato de datos", href: "/contrato-datos" },
       { label: "Avisar de un contenido", href: "/avisos-de-contenido" },
     ],
   },

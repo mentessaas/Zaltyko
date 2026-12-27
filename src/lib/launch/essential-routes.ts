@@ -8,7 +8,7 @@ export const ESSENTIAL_PUBLIC_ROUTES = [
   "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",
   "/crea-tu-gimnasta",
   "/faq", "/contact", "/ayuda",
-  "/terminos", "/politica-privacidad",
+  "/terminos", "/politica-privacidad", "/contrato-datos",
 ] as const;
 
 /**

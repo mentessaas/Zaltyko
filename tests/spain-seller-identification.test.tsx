@@ -31,6 +31,7 @@ describe("identificación del prestador (LSSI art. 10) en Términos y Privacidad
       ...commercialLaunchProfile,
       taxId: "12345678Z",
       professionalAddress: "Calle Sintética 1, 28001 Madrid",
+      phone: "+34 600 000 000",
       registrationStatus: "verified",
       registrationVerifiedOn: "2026-11-01",
       supportMailboxVerified: true,
@@ -45,6 +46,7 @@ describe("identificación del prestador (LSSI art. 10) en Términos y Privacidad
     expect(html).not.toContain("futuro titular");
     expect(html).toContain("NIF 12345678Z");
     expect(html).toContain("Domicilio profesional Calle Sintética 1, 28001 Madrid");
+    expect(html).toContain("Teléfono +34 600 000 000");
     expect(html).not.toContain("Pendiente de completar");
     expect(html).not.toContain("Información legal en preparación");
   });

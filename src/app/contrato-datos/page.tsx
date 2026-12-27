@@ -1,0 +1,186 @@
+import type { Metadata } from "next";
+import {
+  type LegalSection,
+  PublicLegalSections,
+  PublicPageHeader,
+  PublicPageShell,
+  PublicReadingColumn,
+} from "@/app/(site)/mat/PublicPage";
+import { getPublicSiteUrl } from "@/lib/seo/site-url";
+import { SellerIdentification } from "@/components/legal/SellerIdentification";
+import { legalTextsDateLabel } from "@/lib/legal/legal-date";
+
+const baseUrl = getPublicSiteUrl();
+
+/**
+ * Data-processing agreement between a club (controller) and Zaltyko (processor), GDPR art. 28. It is part of the terms
+ * and is accepted with them. Every provider and measure here is one that production uses: check before changing it.
+ */
+const sections: LegalSection[] = [
+  {
+    title: "1. Para qué es este contrato",
+    paragraphs: [
+      "Tu club guarda en Zaltyko datos de gimnastas, muchos de ellos menores, de sus familias y de su equipo. Tu club decide para qué se usan: es el responsable. Nosotros los guardamos y los tratamos por encargo suyo: somos el encargado. La ley (artículo 28 del Reglamento General de Protección de Datos, RGPD) pide que esto conste en un contrato, y es este.",
+      "Las partes son tu club, representado por quien crea la cuenta, y la persona que presta el servicio Zaltyko, identificada arriba. Forma parte de las condiciones de uso y se acepta con ellas al crear el club. Si quieres una copia firmada, pídela en hola@zaltyko.com.",
+      "Quedan fuera los datos de los que respondemos nosotros: tu cuenta, tus compras y la seguridad del servicio. Los explica la política de privacidad.",
+    ],
+  },
+  {
+    title: "2. Cuánto dura",
+    paragraphs: [
+      "Desde que lo aceptas hasta que se cierra la cuenta del club, en cualquier plan y también durante la prueba gratis. Cancelar Club y pasar a Gratis no lo termina.",
+    ],
+  },
+  {
+    title: "3. Qué hacemos con los datos",
+    paragraphs: [
+      "Los recibimos cuando tu club los escribe, los importa o los recoge con un formulario de Zaltyko. Los guardamos, los ordenamos, se los enseñamos a las personas que tu club autoriza, mandamos los avisos que tu club decide, hacemos copias de seguridad, los devolvemos y los borramos.",
+      "Todo eso es solo para dar el servicio a tu club y ayudarle cuando lo pide. No vendemos los datos, no los usamos para publicidad y no hacemos perfiles de gimnastas por nuestra cuenta.",
+      {
+        table: {
+          caption: "De quién son los datos y cuáles son",
+          head: ["De quién", "Qué datos"],
+          rows: [
+            ["Gimnastas, muchos menores", "Nombre, apellidos, fecha de nacimiento, grupos, clases, asistencia, niveles, elementos, objetivos, observaciones del equipo y el dibujo de su avatar, si lo hay"],
+            ["Familias y personas que pagan", "Nombre, correo, teléfono, relación con la gimnasta, cuotas, pagos apuntados, avisos y respuestas"],
+            ["Equipo del club", "Nombre, correo, función, sedes, clases y lo que hace en Zaltyko"],
+            ["Quien pide una clase de prueba", "Los datos de contacto y de la gimnasta que escribe en el formulario del club"],
+          ],
+        },
+      },
+      "Zaltyko no está hecho para datos de salud ni para otros datos especialmente protegidos. Tu club se compromete a no guardarlos, tampoco en las notas.",
+    ],
+  },
+  {
+    title: "4. A qué se compromete tu club",
+    paragraphs: [
+      {
+        list: [
+          "Tener un motivo legal para usar cada dato y haber informado a las familias, a las gimnastas y al equipo, también de que usa Zaltyko.",
+          "Pedir el permiso de la madre, el padre o quien tenga la tutela cuando haga falta consentimiento y la gimnasta tenga menos de 14 años.",
+          "Guardar solo los datos necesarios y tenerlos al día.",
+          "Dar a cada persona del equipo solo el acceso que necesita y quitárselo cuando deje el club.",
+          "Responder a quien pida ver, corregir o borrar sus datos. Nosotros le ayudamos.",
+        ],
+      },
+    ],
+  },
+  {
+    title: "5. A qué nos comprometemos",
+    paragraphs: [
+      {
+        list: [
+          "Tratar los datos solo como diga tu club: este contrato, las condiciones de uso y lo que tu club hace en Zaltyko son sus instrucciones. Si una nos parece ilegal, se lo decimos enseguida.",
+          "Guardar secreto, también cuando termine el contrato. Quien trabaje con nosotros y pueda ver datos tendrá la misma obligación.",
+          "Entrar en los datos de un club solo para ayudarle, resolver un fallo o proteger el servicio.",
+          "Aplicar las medidas de seguridad del apartado 11.",
+          "Ayudar a tu club a responder a quien ejerza sus derechos. Si alguien nos escribe a nosotros, se lo pasamos a tu club en 5 días hábiles como máximo.",
+          "Ayudar a tu club, con la información que tenemos, si tiene que hacer una evaluación de impacto o consultar a la Agencia Española de Protección de Datos.",
+          "Llevar el registro de los tratamientos que hacemos por encargo de los clubes.",
+        ],
+      },
+      "No hemos nombrado delegado de protección de datos. Para cualquier duda, escribe a hola@zaltyko.com.",
+    ],
+  },
+  {
+    title: "6. Si hay un problema de seguridad",
+    paragraphs: [
+      "Si los datos de tu club se pierden, se filtran o alguien entra en ellos sin permiso, avisamos a tu club por correo sin esperar y, como máximo, 48 horas después de saberlo.",
+      "Le decimos qué ha pasado, a cuántas personas y qué datos afecta, qué puede ocurrir, qué hemos hecho y con quién hablar. Si no lo sabemos todo de golpe, se lo vamos contando. Con eso tu club puede avisar a la Agencia dentro de sus 72 horas.",
+    ],
+  },
+  {
+    title: "7. Otras empresas que nos ayudan",
+    paragraphs: [
+      "Tu club nos autoriza a usar las empresas de la lista del apartado 12. A todas les exigimos por contrato que protejan los datos, y respondemos ante tu club de lo que hagan.",
+      "Si vamos a añadir o cambiar una, avisamos por correo a la dirección del club al menos 30 días antes. Si tu club tiene un motivo de protección de datos para no aceptarla y no encontramos otra solución, puede dejar el servicio, y le devolvemos la parte pagada que no haya usado.",
+    ],
+  },
+  {
+    title: "8. Datos fuera de Europa",
+    paragraphs: [
+      "La base de datos y los archivos están en Estocolmo, en la Unión Europea. Algunas de estas empresas son de fuera de Europa o pueden tratar datos fuera, por ejemplo para dar soporte. En esos casos la transferencia se apoya en el Marco de Privacidad de Datos entre la Unión Europea y Estados Unidos o en las cláusulas tipo aprobadas por la Comisión Europea. La lista del apartado 12 dice cuál se aplica a cada una.",
+    ],
+  },
+  {
+    title: "9. Al terminar",
+    paragraphs: [
+      "Antes de cerrar la cuenta, y durante los 30 días siguientes a pedirlo, tu club puede descargar sus datos en «Plan y facturación». La descarga es un archivo ordenado, en formato JSON. Lo que no vaya dentro, como los archivos subidos, se lo entregamos si nos lo pide.",
+      "Pasados esos 30 días borramos los datos del club en otros 30 como máximo. Las copias de seguridad desaparecen solas 30 días después. Si tu club lo pide, se lo confirmamos por escrito.",
+      "Solo conservamos lo que una ley nos obligue a guardar, bloqueado y durante el tiempo que marque.",
+    ],
+  },
+  {
+    title: "10. Comprobaciones, cambios y ley",
+    paragraphs: [
+      "Damos a tu club la información que necesite para comprobar que cumplimos. Si no le basta, puede hacer una revisión, avisando con 30 días, una vez al año como mucho salvo que haya habido un problema de seguridad, y sin ver datos de otros clubes. No tenemos certificaciones propias de seguridad.",
+      "Si cambiamos este contrato, avisamos por correo al menos 30 días antes. Un cambio que proteja menos los datos necesita que tu club lo acepte.",
+      "Cada parte responde de los daños que cause por no cumplir la ley de protección de datos. Los límites de las condiciones de uso no se aplican a esto. Rige la ley española y el RGPD. Si este contrato y las condiciones de uso dicen cosas distintas sobre datos personales, manda este contrato.",
+    ],
+  },
+  {
+    title: "11. Medidas de seguridad",
+    paragraphs: [
+      {
+        list: [
+          "Cada club ve solo lo suyo. Lo comprueba el servidor en cada petición, y la base de datos no está abierta al público.",
+          "Cada persona entra con su cuenta y ve según su función y sus sedes. Una entrenadora no ve las cuotas ni los pagos.",
+          "La conexión va cifrada. Las contraseñas no se guardan tal cual: se guarda una huella que no permite leerlas.",
+          "Los archivos privados se abren con enlaces que caducan.",
+          "Las acciones importantes quedan apuntadas en un registro que no se puede modificar.",
+          "Se limita el número de intentos y de peticiones para frenar abusos.",
+          "Hacemos una copia de seguridad diaria de la base de datos, en un equipo nuestro en España con el disco cifrado, y la conservamos 30 días. Hemos probado a recuperar una copia entera.",
+        ],
+      },
+      "Lo que todavía no tenemos: entrar con un segundo paso (código en el móvil) y copia diaria de los archivos subidos.",
+    ],
+  },
+  {
+    title: "12. Lista de empresas",
+    paragraphs: [
+      {
+        table: {
+          caption: "Empresas que tratan datos de los clubes por encargo nuestro",
+          head: ["Empresa", "Para qué", "Dónde", "Garantía si sale de Europa"],
+          rows: [
+            ["Supabase (Singapur)", "Base de datos, cuentas y archivos", "Estocolmo", "Cláusulas tipo"],
+            ["Vercel (Estados Unidos)", "Hacer funcionar la web", "El programa se ejecuta en Estocolmo; la empresa puede tratar datos en Estados Unidos", "Marco de Privacidad de Datos y cláusulas tipo"],
+            ["Upstash (Estados Unidos)", "Limitar abusos. Recibe identificadores técnicos, no fichas", "Estados Unidos", "Marco de Privacidad de Datos y cláusulas tipo"],
+            ["Brevo (Francia)", "Enviar los correos del club: invitaciones, avisos y recordatorios", "Unión Europea", "Para algunas empresas que usa: Marco de Privacidad de Datos o cláusulas tipo"],
+            ["Hostinger (Chipre)", "Nuestro buzón hola@zaltyko.com, si tu club nos escribe con datos", "Francia y Alemania", "Cláusulas tipo"],
+            ["Anthropic (Irlanda)", "El ayudante de inteligencia artificial, solo si la dirección del club lo enciende", "Estados Unidos", "Cláusulas tipo"],
+          ],
+        },
+      },
+      "El ayudante recibe lo que la persona del equipo escribe en esa pantalla, con los nombres y los datos que reconocemos sustituidos por marcas. Lo cuenta con detalle la política de privacidad.",
+      "Stripe no está en la lista porque no recibe datos de gimnastas ni de familias: solo gestiona lo que tu club paga a Zaltyko.",
+    ],
+  },
+];
+
+export const metadata: Metadata = {
+  title: "Contrato de datos",
+  description: "Cómo trata Zaltyko los datos de gimnastas, familias y equipo por encargo de cada club.",
+  alternates: { canonical: `${baseUrl}/contrato-datos` },
+};
+
+export default function DataContractPage() {
+  return (
+    <PublicPageShell look="data-title">
+      <PublicPageHeader
+        titleId="data-title"
+        size="title"
+        back={{ href: "/terminos", label: "Volver a las condiciones" }}
+        title="Contrato de datos entre tu club y Zaltyko"
+      >
+        <p className="tabular text-sm font-medium text-white/85">Última actualización: {legalTextsDateLabel()}</p>
+      </PublicPageHeader>
+
+      <PublicReadingColumn parts={sections.map(({ title }) => title)}>
+        <SellerIdentification />
+
+        <PublicLegalSections sections={sections} />
+      </PublicReadingColumn>
+    </PublicPageShell>
+  );
+}

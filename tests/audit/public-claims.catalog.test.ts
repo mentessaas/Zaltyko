@@ -273,10 +273,11 @@ describe("L2 — copy pública presente en componentes", () => {
     const privacy = readSiteFile("src/app/politica-privacidad/page.tsx");
     expect(terms).not.toContain("Zaltyko S.L.");
     expect(privacy).not.toContain("Mentes SaaS S.L.");
-    expect(terms).toContain("Zaltyko se reserva");
-    expect(privacy).toContain("operada bajo la marca Zaltyko");
-    expect(terms).toContain("26 de octubre de 2026");
-    expect(privacy).toContain("25 de diciembre de 2026");
+    // Zaltyko is a trade name: the texts say who is behind it.
+    for (const page of [terms, privacy]) {
+      expect(page).toContain("Zaltyko es el nombre comercial con el que presta este servicio, como autónomo");
+      expect(page).toContain("{legalTextsDateLabel()}");
+    }
     // Both documents must expose the same actual seller and pending-status notice.
     expect(terms).toContain("<SellerIdentification />");
     expect(privacy).toContain("<SellerIdentification />");
