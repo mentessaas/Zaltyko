@@ -31,7 +31,8 @@ export function SeasonClassDialog({
   onClose: () => void;
 }) {
   const { date, goals, own, routine } = week.classes[index]!;
-  const draft = useMemo(() => classOf(request, goals, week.load), [goals, request, week.load]);
+  const others = (routine?.length ?? 0) + (own ? 1 : 0);
+  const draft = useMemo(() => classOf(request, goals, week.load, others), [goals, others, request, week.load]);
   const level = LEVEL[request.who];
   const names = listed(goals.map((id) => lower(nameOf(id))));
   return (
@@ -50,6 +51,7 @@ export function SeasonClassDialog({
         </ClubButton>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-5 sm:p-7">
+        <h3 className="sr-only">Parte a parte</h3>
         <ol className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
           {draft.parts.map((part, at) => (
             <MadePart key={at} part={part} look={part.apparatus ? look : null} level={level} />

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildClass, goalsFor, maxGoals } from "@/modules/class-builder/domain/build-class";
+import { buildClass, goalsFor, maxGoals, OTHER_MINUTES } from "@/modules/class-builder/domain/build-class";
 import { EXERCISES } from "@/modules/class-builder/domain/exercises";
 import { answersFrom, answersToday, easter, firstAnswers, readAnswers, seasonAnswersSchema, usualHolidays, type SeasonAnswers } from "@/modules/group-season/domain/answers";
-import { ASKED, NO_CARD, ROUTINE } from "@/modules/group-season/domain/levels";
+import { ASKED, NO_CARD, ROUTINE, USUAL_KNOWN } from "@/modules/group-season/domain/levels";
 import { buildSeason, card, classOf, LEVEL, minutesOf, mondayOf, placeOf, plus, stepsOf, weekday, withSteps, type SeasonRequest, type Who } from "@/modules/group-season/domain/season";
 import { headline, seasonNotes, weekWords } from "@/modules/group-season/domain/words";
 
@@ -311,5 +311,19 @@ describe("the answers", () => {
       expect(new Set(ROUTINE[who]!.flatMap(({ own }) => own ?? []))).toEqual(new Set(NO_CARD[who]!.map(({ id }) => id)));
     }
     expect(plus("2027-02-28", 1)).toBe("2027-03-01");
+  });
+
+  it("leaves room in the class for what is done besides the exercises, without dropping a goal", () => {
+    const busy: SeasonAnswers = { ...base, who: "base2", minutes: 90, days: [2, 4], known: [...USUAL_KNOWN.base2] };
+    const classes = buildSeason(busy).weeks.flatMap((week) => (week.stage === "aprender" || week.stage === "partes" ? week.classes.map((one) => ({ one, load: week.load })) : []));
+    const others = ({ own, routine }: (typeof classes)[number]["one"]) => (own ? 1 : 0) + (routine?.length ?? 0);
+    const crowded = classes.filter(({ one, load }) => one.goals.length && others(one) && classOf(busy, one.goals, load).free < others(one) * OTHER_MINUTES);
+    expect(crowded.length).toBeGreaterThan(0);
+    for (const { one, load } of crowded) {
+      const draft = classOf(busy, one.goals, load, others(one));
+      expect(draft.free).toBeGreaterThanOrEqual(others(one) * OTHER_MINUTES);
+      expect([...draft.goals].sort()).toEqual([...one.goals].sort());
+      expect(draft.parts.reduce((all, { minutes }) => all + minutes, 0) + draft.free).toBe(90);
+    }
   });
 });

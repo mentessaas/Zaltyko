@@ -40,6 +40,8 @@ export function SeasonYear({
     requestAnimationFrame(() => bars.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus());
   };
   const stages = runs<StageKind>(season.weeks.map(({ stage }) => stage));
+  /** A name that would be cut in half is not written: on a phone, of only the long ones. */
+  const room = (text: string, weeks: number, width: number) => (weeks / season.weeks.length) * width >= text.length * 8 + 16;
   return (
     <div className="relative mt-7">
       <div
@@ -104,7 +106,9 @@ export function SeasonYear({
               style={{ flexGrow: weeks }}
               className={cn("h-[27px] min-w-0 basis-0 overflow-hidden whitespace-nowrap rounded-[7px] px-2 py-[3px]", of === "competir" ? "bg-club-paper !px-0" : "bg-[#0a062040]")}
             >
-              {weeks >= 4 ? STAGE_WORDS[of] : ""}
+              {of !== "competir" && room(STAGE_WORDS[of], weeks, 700) ? (
+                <span className={cn(!room(STAGE_WORDS[of], weeks, 296) && "max-sm:hidden")}>{STAGE_WORDS[of]}</span>
+              ) : null}
             </span>
           ))}
         </div>

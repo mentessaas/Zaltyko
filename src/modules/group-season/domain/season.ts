@@ -5,7 +5,7 @@
  * from the library of exercises (`before`) and from what the federation asks for at each level. Numbers that no manual
  * gives are marked OURS, and the page says so. Most of the rules come from two cold readings with a head coach's eye.
  */
-import { buildClass, goalsFor, maxGoals, type ClassDraft } from "@/modules/class-builder/domain/build-class";
+import { buildClass, buildClassWith, goalsFor, maxGoals, type ClassDraft } from "@/modules/class-builder/domain/build-class";
 import { EXERCISES, type Exercise, type ExerciseLevel } from "@/modules/class-builder/domain/exercises";
 import { ASKED, NO_CARD, ROUTINE, type Own, type Series } from "./levels";
 
@@ -760,9 +760,9 @@ export function buildSeason(request: SeasonRequest): Season {
 }
 
 /** The class of one day, with the same builder as «Prepárame la clase». What an easy week leaves out is free time. */
-export function classOf(request: SeasonRequest, goals: readonly string[], load: Load): ClassDraft {
+export function classOf(request: SeasonRequest, goals: readonly string[], load: Load, others = 0): ClassDraft {
   const minutes = minutesOf(request.minutes, load);
-  const draft = buildClass({ level: LEVEL[request.who], minutes, girls: request.girls, goals });
+  const draft = buildClassWith({ level: LEVEL[request.who], minutes, girls: request.girls, goals }, others);
   return { ...draft, free: draft.free + request.minutes - minutes };
 }
 

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { getClubHome } from "@/modules/owner-dashboard/application/club-home";
 import { listJobQuestions } from "@/modules/coach-account/application/coach-profile";
 import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
@@ -21,7 +22,11 @@ export async function ClubHomeScreen({
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
     listJobQuestions({ organizationId: scope.organization.id, userId }),
-    listSeasonGroups(scope.organization.id),
+    // Only a button of each group: without it the club opens the same.
+    listSeasonGroups(scope.organization.id).catch((error: unknown) => {
+      logger.error("club_home.seasons_failed", error instanceof Error ? new Error(error.name) : undefined);
+      return null;
+    }),
   ]);
   return (
     <ClubShell

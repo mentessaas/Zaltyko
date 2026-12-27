@@ -130,7 +130,7 @@ export function WeekDays({
                   </ClubButton>
                 ) : null}
                 {plan ? (
-                  <ClubButton asChild tone="soft">
+                  <ClubButton asChild tone="soft" className="bg-club-bg">
                     <Link href={plan}>
                       Su plan <span className="sr-only">del {day}</span>
                     </Link>

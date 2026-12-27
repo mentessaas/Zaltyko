@@ -3,7 +3,7 @@ import { BLOCK_CONTENT_MAX, type PlanApparatus } from "@/modules/session-plans/d
 
 import type { SeasonAnswers } from "./answers";
 import { buildSeason, dayOf, LEVEL, minutesOf, type Place, type SeasonClass, type SeasonWeek } from "./season";
-import { upper, weekWords } from "./words";
+import { listed, lower, nameOf, upper, weekWords } from "./words";
 
 const APPARATUS: Record<Place, PlanApparatus> = { suelo: "floor", barra: "beam", paralelas: "uneven_bars", salto: "vault" };
 
@@ -49,6 +49,6 @@ export function classDay(answers: SeasonAnswers, date: string, classMinutes: num
     week,
     one,
     minutes,
-    builder: one.goals.length ? { level: LEVEL[answers.who], goals: one.goals, said: `Es lo que toca en la temporada. Cámbialo si hoy no va.${shorter}`, extra } : null,
+    builder: one.goals.length ? { level: LEVEL[answers.who], goals: one.goals, said: `En la temporada toca: ${listed(one.goals.map((id) => lower(nameOf(id))))}. Cámbialo si hoy no va.${shorter}`, extra } : null,
   };
 }

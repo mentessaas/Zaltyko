@@ -55,6 +55,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   const waiting = useRef<SeasonAnswers | null>(null);
   const sending = useRef<Promise<void> | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const marked = useRef<string | null>(null);
   const url = `/api/v1/owner/groups/${group.id}/season`;
 
   // The page was read again and somebody else has changed it: what is on the screen is theirs now.
@@ -67,6 +68,15 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   }, [saved]);
 
   const season = useMemo(() => (answers ? buildSeason(answers) : null), [answers]);
+
+  // The year is dealt again and the button that was pressed may be drawn in another block: whoever goes with the keyboard goes with it.
+  useEffect(() => {
+    const mark = marked.current;
+    marked.current = null;
+    if (!mark || (document.activeElement && document.activeElement !== document.body)) return;
+    const [same] = Array.from(document.querySelectorAll<HTMLElement>(`[data-mark="${mark}"]`)).filter((one) => !one.closest("details:not([open])"));
+    (same ?? title.current)?.focus({ preventScroll: !same });
+  }, [answers]);
   const over = answers !== null && today > answers.to;
   // The week of the next class there is.
   const now = season ? Math.max(0, season.weeks.findIndex(({ classes }) => classes.some(({ date }) => date >= today))) : 0;
@@ -83,7 +93,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   };
 
   /** One after the other, and of several quick taps only where they end. */
-  const send = (next: SeasonAnswers) => {
+  const send = (next: SeasonAnswers, mark: string) => {
     waiting.current = next;
     sending.current ??= (async () => {
       try {
@@ -95,6 +105,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
         router.refresh();
       } catch (cause) {
         waiting.current = null;
+        marked.current = mark;
         setAnswers(kept.current);
         setNotice(`No se ha guardado. ${errorText(cause)}`);
       } finally {
@@ -106,18 +117,20 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   const mark = (id: string, kind: "out" | "more") => {
     if (!answers || !season) return;
     const was = kind === "out" ? answers.out.includes(id) : Boolean(answers.more[id]);
-    const { [id]: _, ...more } = answers.more;
+    const more = Object.fromEntries(Object.entries(answers.more).filter(([one]) => one !== id));
     const out = answers.out.filter((one) => one !== id);
     const next = { ...answers, out: !was && kind === "out" ? [...out, id] : out, more: !was && kind === "more" ? { ...more, [id]: 1 } : more };
     const before = new Set(season.later.map((one) => one.id));
     const lost = buildSeason(next).later.filter((one) => !before.has(one.id)).map((one) => lower(nameOf(one.id)));
+    const pressed = `${id} ${kind}`;
+    marked.current = pressed;
     setAnswers(next);
     setNotice(
       was
         ? "Como estaba."
         : `${kind === "out" ? `${nameOf(id)} ya sale. Su sitio es para lo siguiente.` : `${nameOf(id)} sigue unas semanas más y lo demás se corre.`}${lost.length ? ` Ahora no llega ${listed(lost)}.` : ""}`
     );
-    send(next);
+    send(next, pressed);
   };
 
   const saveForm = async (next: SeasonAnswers) => {
@@ -169,7 +182,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
       </p>
       <section
         style={groupVars(look)}
-        className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-4 pt-5 text-club-paper [--club-focus:#ffffff] sm:p-7 lg:rounded-[30px] lg:p-10"
+        className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-4 pt-5 text-club-paper [--club-focus:#ffffff] sm:p-7 lg:rounded-[30px] lg:p-10 data-[empty=true]:flex data-[empty=true]:min-h-[52vh] data-[empty=true]:flex-col data-[empty=true]:justify-center"
+        data-empty={!season}
       >
         <Cloth look={look} />
         <h1 ref={title} tabIndex={-1} className="relative max-w-[20ch] text-balance break-words text-[clamp(33px,5vw,60px)] font-bold leading-none outline-none">

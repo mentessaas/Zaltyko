@@ -117,6 +117,13 @@ describe("the page of the plan of a class", () => {
     vi.unstubAllEnvs();
   });
 
+  it("opens the plan all the same when the season cannot be read", async () => {
+    mocks.season.mockRejectedValue(new Error("down"));
+    expect(await open()).toMatchObject({ name: "Base 3", season: null });
+    mocks.season.mockResolvedValue({ groupId: "g1", groupName: "Base 3", date: "2026-12-16", answers: { who: "broken" } });
+    expect((await open()).season).toMatchObject({ groupName: "Base 3", day: null });
+  });
+
   it("copies one of hers without her notes, and only the links that still stand", async () => {
     const { copied } = await open({ ...asked, mio: MINE });
     expect(mocks.one).toHaveBeenCalledWith("u1", MINE);

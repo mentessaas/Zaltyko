@@ -43,13 +43,15 @@ const list = new Intl.ListFormat("es", { type: "conjunction" });
  * there, the plan of the class opens without it.
  */
 async function fromHerAccount<T>(read: () => Promise<T>, without: T): Promise<T> {
-  if (!(await isCoachAccountAvailable())) return without;
+  return (await isCoachAccountAvailable()) ? orWithout("class_plan.coach_account_failed", read, without) : without;
+}
+
+/** A help of the page, never the page: whatever goes wrong with it, the plan of the class opens without it. */
+async function orWithout<T>(event: string, read: () => T | Promise<T>, without: T): Promise<T> {
   try {
     return await read();
   } catch (error) {
-    if (!(error instanceof OperationalError)) {
-      logger.error("class_plan.coach_account_failed", error instanceof Error ? new Error(error.name) : undefined);
-    }
+    if (!(error instanceof OperationalError)) logger.error(event, error instanceof Error ? new Error(error.name) : undefined);
     return without;
   }
 }
@@ -68,12 +70,16 @@ async function readClassPlan(
       clubPlanDisciplines(at.organizationId),
       startable ? fromHerAccount(() => listCoachPlans(userId), []) : [],
       startable && mio ? fromHerAccount(() => getCoachPlan(userId, mio), null) : null,
-      getSeasonOfClass({ ...at, sessionId }),
+      orWithout("class_plan.season_failed", () => getSeasonOfClass({ ...at, sessionId }), null),
     ]);
     const item = classes.find(({ id }) => id === sessionId);
     if (!item) return null;
+    const minutes = Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000);
+    // Only while the class is still to be written: what was done is in its plan.
+    const answers = startable ? season?.answers : null;
+    const today = answers ? await orWithout("class_plan.season_failed", () => seasonDay(answers, season!.date, minutes), null) : null;
     const library = view.libraryAvailable ? await libraryFor(disciplines) : { library: [], animations: false };
-    return { scope, view, item, disciplines, library, mine, copied, season };
+    return { scope, view, item, disciplines, library, mine, copied, season, minutes, today };
   } catch (error) {
     // Not her club, not her site, no such class or no plans here: the same page for all of them.
     if (error instanceof OperationalError) return null;
@@ -105,10 +111,7 @@ export default async function ClassPlanPage({
   const readAt = new Date();
   const found = await readClassPlan(user.id, query.data);
   if (!found) notFound();
-  const { scope, view, item, copied, season } = found;
-  const minutes = Math.round((Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000);
-  // Only while the class is still to be written: what was done is in its plan.
-  const today = season?.answers && !view.plan && !view.session.cancelled ? seasonDay(season.answers, season.date, minutes) : null;
+  const { scope, view, item, copied, season, minutes, today } = found;
   return (
     <ClubShell
       member={scope.member}

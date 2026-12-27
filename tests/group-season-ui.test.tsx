@@ -190,7 +190,7 @@ describe("what the season gives to the class of a day", () => {
     const day = classDay(answers, date, 120)!;
     const onUse = vi.fn();
     render(<ClassBuilder look={look} minutes={day.minutes} girls={10} season={day.builder!} replaces={false} onUse={onUse} onClose={vi.fn()} />);
-    expect(screen.getByText(/^Es lo que toca en la temporada\./)).toBeTruthy();
+    expect(screen.getByText(/^En la temporada toca: .+\. Cámbialo si hoy no va\./)).toBeTruthy();
     expect(screen.getByText("Y además, de la temporada")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ponerlo en el plan" }));
     const { blocks } = onUse.mock.calls[0]![0] as { blocks: Array<{ kind: string; content: string; apparatus: string | null; durationMinutes: number }> };

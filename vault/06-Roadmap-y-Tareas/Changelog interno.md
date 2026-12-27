@@ -7,6 +7,17 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-27 — La temporada de un grupo (apagada)
+
+- Página nueva, «La temporada» de cada grupo de artística femenina, desde Club y desde el plan de una clase. Dice quiénes son, qué días entrenan y qué fechas tienen, y sale el año semana a semana: aprender, unir, ejercicio entero y competir, con sus semanas suaves y sus vacaciones.
+- Lo primero que se lee es si da tiempo a trabajarlo todo antes de competir y, si no, qué no llega.
+- «Ya sale» y «Todavía no» rehacen lo que queda del año al momento. Lo que ya ha pasado no se toca.
+- **Unida al plan de la clase:** el plan dice para qué es ese día, y «Prepárame la clase» se abre con el nivel, los minutos y lo que toca ya elegidos.
+- Sin IA y sin gasto: reglas sobre la misma biblioteca de ejercicios. Lo que pide el nivel y la biblioteca no sabe enseñar sale como «lo pones tú», con su fecha.
+- Se guardan solo sus respuestas, una fila por grupo y sin ninguna gimnasta. Entra en la exportación y en el borrado del club.
+- Las ventanas del panel devuelven el foco al botón que las abrió: en las que se quitaban de golpe se perdía.
+- Interruptor `ZALTYKO_GROUP_SEASON_ENABLED`, apagado en todos los entornos. La candidata `20261227160000_group_seasons_candidate.sql` **no está aplicada en ninguno**. `docs/producto/temporada-del-grupo.md`.
+
 ## 2026-12-26 — «Prepárame la clase» (apagado)
 
 - En el plan de una clase, y en los planes propios de la entrenadora, un botón nuevo: dice quiénes son y qué quiere que salga, y la clase aparece entera con calentamiento, pasos previos, turnos con ella, lo que hacen los demás mientras, fuerza y vuelta a la calma. Después la cambia como cualquier plan.

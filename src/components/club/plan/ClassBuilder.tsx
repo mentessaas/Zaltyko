@@ -6,7 +6,7 @@ import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
 import {
   ALONE_WITH_LITTLE_ONES,
-  buildClass,
+  buildClassWith,
   CLASS_GIRLS,
   CLASS_LEVELS,
   CLASS_MINUTES,
@@ -16,6 +16,7 @@ import {
   itemText,
   knownFor,
   maxGoals,
+  OTHER_MINUTES,
   toPlan,
   type ClassItem,
   type ClassPart,
@@ -78,12 +79,13 @@ export function ClassBuilder({
     () => (level ? picked.filter((id) => by.get(id)!.goes[level]).slice(0, most) : []),
     [level, most, picked]
   );
+  const others = season?.extra.length ?? 0;
   const made = useMemo(() => {
     if (!level || !goals.length) return null;
     const request = { level, minutes, girls, goals, without };
-    const draft = buildClass(request);
+    const draft = buildClassWith(request, others);
     return { ...draft, plan: toPlan(draft, request) };
-  }, [girls, goals, level, minutes, without]);
+  }, [girls, goals, level, minutes, others, without]);
   const known = level ? [...new Set(goals.flatMap((goal) => knownFor(goal, level).map(({ id }) => id)))].filter((id) => !goals.includes(id)) : [];
   const full = goals.length >= most;
   const cloth = look ?? planLook(made?.parts.flatMap(({ apparatus }) => apparatus ?? []) ?? []);
@@ -226,6 +228,11 @@ export function ClassBuilder({
                     </li>
                   ))}
                 </ul>
+                <p className="mt-2 text-club-soft">
+                  {made.free >= others * OTHER_MINUTES
+                    ? `Va en los ${made.free} minutos que quedan libres.`
+                    : "No queda sitio para esto: quita algo de lo de arriba, o la clase se alarga."}
+                </p>
               </div>
             ) : null}
             {made.later.length ? (
@@ -245,7 +252,7 @@ export function ClassBuilder({
                 con los demás.
               </p>
             ) : null}
-            {made.free ? (
+            {made.free && !others ? (
               <p className="text-lg">
                 {made.free <= 8
                   ? `Sobran ${made.free === 1 ? "1 minuto" : `${made.free} minutos`}, para beber agua y cambiar de sitio.`
@@ -286,7 +293,7 @@ export function ClassBuilder({
 /** What the season adds goes before the calm end, and shares the minutes that were free. */
 function withSeason(blocks: MadeClass["blocks"], extra: BuilderSeason["extra"], free: number): MadeClass["blocks"] {
   if (!extra.length) return blocks;
-  const each = Math.max(10, Math.floor(free / extra.length));
+  const each = Math.max(OTHER_MINUTES, Math.floor(free / extra.length));
   const more = extra.map(({ apparatus, content }) => ({ kind: "technique" as const, discipline: "gaf" as const, apparatus, content, durationMinutes: each }));
   return [...blocks.slice(0, -1), ...more, ...blocks.slice(-1)];
 }
