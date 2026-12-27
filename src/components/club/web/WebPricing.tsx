@@ -9,7 +9,7 @@ import { TrackedPlanLink } from "@/components/growth/TrackedPlanLink";
 import type { CommercialPlanSlug } from "@/lib/growth/contracts";
 import { PUBLIC_PRODUCT_PLANS } from "@/lib/plans/catalog";
 import { cn } from "@/lib/utils";
-import { SAAS_LOCATION_PRICE_EUR_CENTS } from "@/modules/saas-billing/domain/saas-pricing";
+import { SAAS_LOCATION_ANNOUNCED_EUR_CENTS } from "@/modules/saas-billing/domain/saas-pricing";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
 
 import { Segmented } from "../controls";
@@ -148,7 +148,7 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
         </p>
         <p className="mt-4 max-w-[56ch] text-club-soft">
           Precios finales, con IVA, para Península y Baleares. La primera sede va incluida; cada sede más cuesta{" "}
-          {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.month)} al mes o {withVat(SAAS_LOCATION_PRICE_EUR_CENTS.year)} al año.
+          {money(SAAS_LOCATION_ANNOUNCED_EUR_CENTS.month, "EUR")} al mes o {money(SAAS_LOCATION_ANNOUNCED_EUR_CENTS.year, "EUR")} al año.
           Los 10 primeros clubes de Málaga pagan 24,90 € al mes durante 12 meses. México todavía no publica precio.
         </p>
       </section>

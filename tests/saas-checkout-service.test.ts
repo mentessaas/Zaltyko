@@ -350,7 +350,7 @@ describe("Checkout reservation guards with isolated dependencies", () => {
         : Promise.resolve() }) });
     }
     it.each([
-      { billingInterval: "month" as const, extras: 2, discount: 339, subtotal: 5703, tax: 1126, total: 6490, locationAmount: 1653, promotions: true },
+      { billingInterval: "month" as const, extras: 2, discount: 339, subtotal: 5701, tax: 1126, total: 6488, locationAmount: 1652, promotions: true },
       { billingInterval: "year" as const, extras: 1, discount: 0, subtotal: 40496, tax: 8504, total: 49000, locationAmount: 16529, promotions: false },
     ])("contrata Club $billingInterval con sedes y valida el código fundador si procede", async (scenario) => {
       const baseAmount = scenario.billingInterval === "month" ? 2397 : 23967;

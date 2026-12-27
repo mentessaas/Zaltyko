@@ -12,7 +12,7 @@ import {
   SPANISH_VAT_GENERAL_RATE_PERCENT,
 } from "@/modules/saas-billing/domain/spanish-vat";
 import { cn } from "@/lib/utils";
-import { SAAS_LOCATION_PRICE_EUR_CENTS } from "@/modules/saas-billing/domain/saas-pricing";
+import { SAAS_LOCATION_ANNOUNCED_EUR_CENTS } from "@/modules/saas-billing/domain/saas-pricing";
 import { PlanCalculator } from "./mat/story/PlanCalculator";
 
 const plans = PUBLIC_PRODUCT_PLANS.map((plan) => ({
@@ -390,11 +390,11 @@ export default function PricingSection({
             <p className="mt-2 text-ramp-600">
               La primera sede está incluida en Club. Cada sede adicional cuesta{" "}
               {formatEuroCentsExact(
-                quoteSpanishVat(SAAS_LOCATION_PRICE_EUR_CENTS.month).totalCents
+                SAAS_LOCATION_ANNOUNCED_EUR_CENTS.month
               )}
               /mes o{" "}
               {formatEuroCentsExact(
-                quoteSpanishVat(SAAS_LOCATION_PRICE_EUR_CENTS.year).totalCents
+                SAAS_LOCATION_ANNOUNCED_EUR_CENTS.year
               )}
               /año, IVA incluido. La cantidad se ajusta al número de sedes
               activas.

@@ -1,6 +1,6 @@
 import { PRODUCT_PLAN_BY_CODE } from "@/lib/plans/catalog";
 import {
-  SAAS_LOCATION_PRICE_EUR_CENTS,
+  SAAS_LOCATION_ANNOUNCED_EUR_CENTS,
   SAAS_PLAN_PRICE_EUR_CENTS,
 } from "@/modules/saas-billing/domain/saas-pricing";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
@@ -63,8 +63,7 @@ export function quotePlan(input: PlanQuoteInput): PlanQuote {
   ).totalCents;
   const extraSites = Math.max(0, sites - 1);
   const extraSitesCents =
-    extraSites *
-    quoteSpanishVat(SAAS_LOCATION_PRICE_EUR_CENTS[input.interval]).totalCents;
+    extraSites * SAAS_LOCATION_ANNOUNCED_EUR_CENTS[input.interval];
 
   return {
     plan: "club",
