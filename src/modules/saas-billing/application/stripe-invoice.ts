@@ -3,8 +3,8 @@ import type Stripe from "stripe";
 /**
  * An invoice with all its lines. Stripe sends the first ten and puts the
  * prorations first, so after some changes of sites the plan is on a later
- * page. Each line brings its price id in `pricing.price_details`; asking to
- * expand `price`, which lines lost in the API of 2025-03-31, is an error.
+ * page: with five changes, seen in Stripe's test mode, it was beyond line ten.
+ * Each line brings its price id in `pricing.price_details`, unexpanded.
  */
 export async function retrieveWholeInvoice(
   stripe: Pick<Stripe, "invoices">,
