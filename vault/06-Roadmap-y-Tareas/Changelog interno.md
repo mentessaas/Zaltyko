@@ -25,6 +25,7 @@ Elvis avisó de que varias sesiones hacían pantallas sin seguir la marca elegid
 - `tests/brand-ratchet.test.ts` falla si un archivo que no usaba el diseño viejo empieza a usarlo. La lista de los que quedan solo puede acortarse.
 - Con la marca nueva: la imagen al compartir un enlace, las ventanas del panel, los avisos emergentes, el diploma, «Sin conexión», el error general, los correos y las páginas de baja, preferencias y directorio.
 - Ayudante y Avisos dejan de ser páginas en blanco: llevan tela y gimnasta (`StageHeader`). «Gimnastas sin venir» recupera sus márgenes.
+- La carga entre pantallas del panel, su error y la barra de «Sin conexión a internet» también: solo se ven un momento, y por eso se habían quedado atrás.
 - Sin decidir: el icono de la app, que sigue con el degradado oscuro.
 
 ## 2026-12-26 — La biblioteca de rítmica, en producción

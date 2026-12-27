@@ -51,7 +51,7 @@ export function StageHeader({ of, title, children }: { of: keyof typeof STAGES; 
         height={656}
         className="pointer-events-none absolute -right-3 -top-3 h-auto w-[132px] sm:right-4 sm:top-1/2 sm:w-[230px] sm:-translate-y-1/2"
       />
-      <div className="relative px-5 pb-5 pt-5 sm:flex sm:min-h-[196px] sm:flex-col sm:justify-center sm:py-7 sm:pl-8 sm:pr-[260px]">
+      <div className="relative px-5 pb-5 pt-5 sm:flex sm:min-h-[196px] sm:flex-col sm:items-start sm:justify-center sm:py-7 sm:pl-8 sm:pr-[260px]">
         <h1 className="max-w-[calc(100%-96px)] text-balance text-[31px] font-bold !leading-[1.05] sm:max-w-none lg:text-[44px]">{title}</h1>
         {children}
       </div>
