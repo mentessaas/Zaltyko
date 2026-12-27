@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
@@ -20,6 +21,8 @@ interface WardrobeProps {
   onOpen: (groupId: string) => void;
   /** Missing for who cannot create one now. */
   onAdd?: () => void;
+  /** The season of a group, and whether it has one. Null for a group that cannot have it. */
+  seasonOf?: (group: HomeGroup) => { href: string; ready: boolean } | null;
   /** What was saved is still on its way back from the server. */
   refreshing: boolean;
   onSaved: (text: string) => void;
@@ -41,6 +44,7 @@ export function Wardrobe({
   open,
   onOpen,
   onAdd,
+  seasonOf,
   refreshing,
   onSaved,
   onFailed,
@@ -106,6 +110,7 @@ export function Wardrobe({
     );
   }
   const look = lookOf(current);
+  const season = seasonOf?.(current);
   const twin = groups.find((group) => group !== current && same(lookOf(group), look));
   return (
     <section aria-label="Maillots de los grupos">
@@ -153,6 +158,11 @@ export function Wardrobe({
                 setChosen((all) => new Map(all).set(current.groupId, next));
               }}
             />
+          ) : null}
+          {season ? (
+            <ClubButton asChild tone="soft" className="justify-self-start">
+              <Link href={season.href}>{season.ready ? `La temporada de ${current.name}` : `Preparar la temporada de ${current.name}`}</Link>
+            </ClubButton>
           ) : null}
           {changed.length ? (
             // Always under the thumb, as the button of the list.

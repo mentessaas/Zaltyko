@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 
+import { readAnswers } from "@/modules/group-season/domain/answers";
+
 import {
   ALL_KNOWN_CANONICAL_TABLE_NAMES,
   CANONICAL_EXPORT_OMISSIONS,
@@ -203,6 +205,7 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   family_notice_athletes: ["answer", "answered_by_guardian_id", "answered_at"],
   guardian_notification_preferences: [],
   assistant_settings: ["accepted_at", "accepted_by_member_id", "accepted_version", "suspended_at"],
+  group_seasons: [],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };
 
@@ -240,6 +243,7 @@ const INT4_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   guardian_access_invitations: ["revision"],
   family_notice_recipients: ["email_attempts"],
   assistant_settings: ["uses"],
+  group_seasons: ["rules", "revision"],
   academy_element_notes: ["revision"],
 };
 
@@ -562,6 +566,10 @@ function validateClassPlanTemplateBlocks(value: unknown): void {
 
 const STRUCTURED_JSON_COLUMNS: Readonly<Record<string, (value: unknown) => void>> = {
   "class_plan_templates.blocks": validateClassPlanTemplateBlocks,
+  // The same reader as the screen: what it does not understand is not a season.
+  "group_seasons.answers": (value) => {
+    if (!readAnswers(value)) rejectArchive();
+  },
 };
 
 function validateColumnValue(

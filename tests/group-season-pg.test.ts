@@ -1,0 +1,206 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { sql } from "drizzle-orm";
+import { Client } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import { db } from "@/db";
+import { exportCanonicalAcademyData } from "@/modules/data-rights/application/canonical-academy-return";
+import { validateCanonicalAcademyArchive } from "@/modules/data-rights/application/verify-canonical-academy-archive";
+import {
+  getGroupSeason,
+  getSeasonOfClass,
+  listSeasonGroups,
+  removeGroupSeason,
+  saveGroupSeason,
+  startingAnswers,
+} from "@/modules/group-season/application/season-service";
+import type { SeasonAnswers } from "@/modules/group-season/domain/answers";
+
+import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
+import { seedAcademy, type Actor } from "./helpers/group-class-fixture";
+
+type Academy = Awaited<ReturnType<typeof seedAcademy>>;
+
+/** Runs the candidate file as it is, with its own begin and commit. */
+async function run(statement: string) {
+  const client = new Client({ connectionString: process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(statement);
+  } finally {
+    await client.end();
+  }
+}
+const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261227160000_group_seasons_candidate.sql"), "utf8");
+
+const answers: SeasonAnswers = {
+  who: "base1", from: "2026-09-14", to: "2027-06-25", main: "2027-05-22", trials: [], off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }],
+  days: [2, 4], minutes: 90, girls: 9, youngest: 8, known: ["rod-adelante", "stl-carrera"], wish: [], out: {}, more: { "rod-atras": 1 }, since: null, started: ["lanzar"],
+};
+
+describe.skipIf(!disposablePgEnabled)("the season of a group on disposable PostgreSQL", () => {
+  let academy: Academy;
+  let other: Academy;
+  let coach: Actor;
+  let away: Actor;
+  let group: string;
+  let far: string;
+  let session: string;
+  let applied = false;
+
+  const at = (locationId = academy.locationIds[0]!) => ({ organizationId: academy.organizationId, locationId });
+  const save = (actor: Actor, change: object = {}, groupId = group) =>
+    saveGroupSeason({ actor, groupId, command: { ...at(), expectedRevision: null, answers, ...change } });
+  const open = (actor: Actor, groupId = group, query = at()) => getGroupSeason({ actor, groupId, query });
+  const rows = async () => Number((await db.execute(sql`select count(*)::int as n from zaltyko.group_seasons`)).rows[0]!.n);
+
+  beforeAll(async () => {
+    assertDisposablePostgres();
+    for (const flag of ["ZALTYKO_GROUP_SEASON_ENABLED", "ZALTYKO_CLASS_BUILDER_ENABLED", "ZALTYKO_NEW_UI_ENABLED"]) vi.stubEnv(flag, "true");
+    academy = await seedAcademy("SEASON", 2);
+    other = await seedAcademy("SEASON OTHER");
+    coach = await academy.member("coach", academy.locationIds[0]);
+    away = await academy.member("coach", academy.locationIds[1]);
+    group = await academy.group("Base 1");
+    far = await academy.group("Base 2", { locationId: academy.locationIds[1] });
+    const classId = await academy.classTemplate("Base 1");
+    await academy.link(group, classId);
+    for (const day of [2, 4]) {
+      await db.execute(sql`insert into zaltyko.class_template_weekdays (organization_id, class_template_id, iso_weekday, starts_at_local, ends_at_local)
+        values (${academy.organizationId}::uuid, ${classId}::uuid, ${day}, '17:00', '18:30')`);
+    }
+    for (const [name, born] of [["Alba", "9 years 2 months"], ["Vera", "7 years 11 months"], ["Sin", null]] as const) {
+      const id = await academy.athlete(name);
+      await academy.existingMembership(group, id);
+      if (born) {
+        await db.execute(sql`update zaltyko.people set date_of_birth = (current_date - ${born}::interval)::date
+          where id = (select person_id from zaltyko.athletes where id = ${id}::uuid)`);
+      }
+    }
+    session = randomUUID();
+    await db.execute(sql`insert into zaltyko.sessions (id, organization_id, location_id, class_template_id, status, starts_at, ends_at)
+      values (${session}::uuid, ${academy.organizationId}::uuid, ${academy.locationIds[0]}::uuid, ${classId}::uuid, 'scheduled',
+        ((current_date + 2)::timestamp + time '17:00') at time zone 'Europe/Madrid', ((current_date + 2)::timestamp + time '18:30') at time zone 'Europe/Madrid')`);
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    if (applied) await run("drop table zaltyko.group_seasons");
+  });
+  beforeEach(async () => {
+    if (applied) await db.execute(sql`delete from zaltyko.group_seasons`);
+  });
+
+  it("is simply not there before the table is", async () => {
+    await expect(open(coach)).rejects.toMatchObject({ code: "FEATURE_NOT_AVAILABLE", status: 503 });
+    await expect(save(coach)).rejects.toMatchObject({ status: 503 });
+    expect(await getSeasonOfClass({ ...at(), sessionId: session })).toBeNull();
+    expect(await listSeasonGroups(academy.organizationId)).toBeNull();
+    await run(candidate());
+    applied = true;
+    await expect(run(candidate())).rejects.toThrow(/group_seasons absent/);
+  });
+
+  it("starts from what the club knows, and only the age of the youngest", async () => {
+    const view = await open(coach);
+    expect(view).toMatchObject({ group: { id: group, name: "Base 1" }, today: academy.today, saved: null, known: { days: [2, 4], minutes: 90, girls: 3, youngest: 7 } });
+    expect(view.sessions.map(({ id }) => id)).toEqual([session]);
+    expect(startingAnswers(view)).toMatchObject({ days: [2, 4], minutes: 90, girls: 3, youngest: 7 });
+    expect(JSON.stringify(view)).not.toMatch(/Alba|Vera/);
+  });
+
+  it("is written by the direction and by the coaches of the site, and reads back the same", async () => {
+    const { revision, replayed } = await save(coach);
+    expect(replayed).toBe(false);
+    // The answer was lost and she sends it again.
+    expect(await save(coach)).toEqual({ revision, replayed: true });
+    expect((await open(academy.owner)).saved).toEqual({ answers, revision });
+    expect(await save(academy.owner, { expectedRevision: revision, answers: { ...answers, days: [1, 2, 4] } })).toEqual({ revision: revision + 1, replayed: false });
+    const audit = await db.execute(sql`select action, after from zaltyko.audit_log where organization_id = ${academy.organizationId}::uuid and target_type = 'group_season' order by created_at`);
+    expect(audit.rows.map(({ action }) => action)).toEqual(["group_season.created", "group_season.updated"]);
+    expect(JSON.stringify(audit.rows)).not.toContain("rod-adelante");
+  });
+
+  it("does not cover what somebody else changed", async () => {
+    const { revision } = await save(coach);
+    await save(academy.owner, { expectedRevision: revision, answers: { ...answers, minutes: 120 } });
+    await expect(save(coach, { expectedRevision: revision, answers: { ...answers, minutes: 60 } })).rejects.toMatchObject({ code: "VERSION_CONFLICT", status: 409 });
+    await expect(save(coach, { answers: { ...answers, minutes: 60 } })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await open(coach)).saved).toMatchObject({ revision: revision + 1, answers: { minutes: 120 } });
+  });
+
+  it("does not exist for another site, another club or a group that is over", async () => {
+    await save(coach);
+    await expect(open(away)).rejects.toMatchObject({ status: 403 });
+    await expect(open(academy.owner, far)).rejects.toMatchObject({ status: 404 });
+    await expect(open(other.owner)).rejects.toMatchObject({ status: 403 });
+    await expect(save(other.owner)).rejects.toMatchObject({ status: 403 });
+    await expect(open(academy.owner, randomUUID())).rejects.toMatchObject({ status: 404 });
+    await db.execute(sql`update zaltyko.groups set status = 'archived' where id = ${far}::uuid`);
+    await expect(open(academy.owner, far, at(academy.locationIds[1]))).rejects.toMatchObject({ status: 404 });
+    expect(await rows()).toBe(1);
+  });
+
+  it("tells the plan of a class which season it belongs to", async () => {
+    const asked = { ...at(), sessionId: session };
+    expect(await getSeasonOfClass(asked)).toMatchObject({ groupId: group, groupName: "Base 1", answers: null });
+    await save(coach);
+    expect(await getSeasonOfClass(asked)).toMatchObject({ groupId: group, answers });
+    expect(await getSeasonOfClass({ ...asked, organizationId: other.organizationId })).toBeNull();
+    expect((await listSeasonGroups(academy.organizationId))!.get(group)).toBe(true);
+    expect((await listSeasonGroups(other.organizationId))!.size).toBe(0);
+  });
+
+  it("is prepared again when what is stored is no longer understood", async () => {
+    const { revision } = await save(coach);
+    await db.execute(sql`update zaltyko.group_seasons set answers = '{"who":"otro"}'::jsonb`);
+    expect((await open(coach)).saved).toEqual({ answers: null, revision });
+    expect(await save(coach, { expectedRevision: revision })).toEqual({ revision: revision + 1, replayed: false });
+    await db.execute(sql`update zaltyko.group_seasons set rules = 2`);
+    expect((await open(coach)).saved!.answers).toBeNull();
+  });
+
+  it("is removed by who sees the last version, and an old page does not write over the next one", async () => {
+    await save(coach);
+    const remove = (expectedRevision: number) => removeGroupSeason({ actor: coach, groupId: group, command: { ...at(), expectedRevision } });
+    // It was made a while ago, and a page is still open with it.
+    const { rows: [old] } = await db.execute<{ revision: number }>(sql`update zaltyko.group_seasons set revision = revision - 10 returning revision`);
+    await expect(remove(old!.revision + 1)).rejects.toMatchObject({ status: 409 });
+    await remove(old!.revision);
+    await remove(old!.revision);
+    expect(await rows()).toBe(0);
+    expect(await save(academy.owner, { answers: { ...answers, minutes: 60 } })).toMatchObject({ replayed: false });
+    await expect(save(coach, { expectedRevision: old!.revision })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await open(coach)).saved).toMatchObject({ answers: { minutes: 60 } });
+  });
+
+  it("is nobody else's: no client reads it, and it goes with its group", async () => {
+    await save(coach);
+    const client = new Client({ connectionString: process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL });
+    await client.connect();
+    try {
+      for (const role of ["anon", "authenticated", "service_role"]) {
+        await client.query(`set role ${role}`);
+        await expect(client.query("select * from zaltyko.group_seasons")).rejects.toThrow(/permission denied/);
+        await client.query("reset role");
+      }
+    } finally {
+      await client.end();
+    }
+    await expect(db.execute(sql`update zaltyko.group_seasons set answers = '[]'::jsonb`)).rejects.toThrow();
+    await expect(db.execute(sql`update zaltyko.group_seasons set answers = jsonb_build_object('who', repeat('x', 20000))`)).rejects.toThrow();
+  });
+
+  it("is in what the club takes with it, without what is not classified", async () => {
+    await save(coach);
+    await db.execute(sql`update zaltyko.group_seasons set answers = answers || '{"nota":"sin clasificar"}'::jsonb`);
+    const { body } = await exportCanonicalAcademyData({ userId: academy.owner.userId, organizationId: academy.organizationId });
+    expect(JSON.parse(body).data.group_seasons).toEqual([expect.objectContaining({ group_id: group, revision: expect.any(Number), answers })]);
+    expect(body).not.toContain("sin clasificar");
+    expect(validateCanonicalAcademyArchive({ body, organizationId: academy.organizationId })).toMatchObject({ valid: true });
+  });
+});

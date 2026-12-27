@@ -127,6 +127,24 @@ describe("the leotards of the club", () => {
     expect(screen.queryByRole("button", { name: /Crear un grupo|^Invitar/ })).toBeNull();
   });
 
+  it("takes to the season of the group on the cloth, and only of the groups that can have one", async () => {
+    const link = () => screen.queryByRole("link", { name: /temporada/ });
+    const on = (name: string) => user.click(within(screen.getByRole("group", { name: "Grupo" })).getByRole("button", { name }));
+    const { unmount } = render(<ClubHome {...props({}, { seasons: new Map([["base", true], ["mini", false]]) })} />);
+    await on("Base 3");
+    expect(link()!.textContent).toBe("La temporada de Base 3");
+    expect(link()!.getAttribute("href")).toBe("/owner/attendance/temporada?organizationId=org&locationId=l&groupId=base");
+    await on("Mini");
+    expect(link()!.textContent).toBe("Preparar la temporada de Mini");
+    await on("Alevín");
+    expect(link()).toBeNull();
+    unmount();
+    // Switched off: nothing of it.
+    render(<ClubHome {...props({}, { seasons: null })} />);
+    await on("Base 3");
+    expect(link()).toBeNull();
+  });
+
   it("warns when two groups would look the same", async () => {
     render(<ClubHome {...props({ groups: [group("alevin", "Alevín", true), group("base", "Base 3")] })} />);
     const pick = async (from: string, name: string) => user.click(within(screen.getByRole("group", { name: from })).getByRole("button", { name }));

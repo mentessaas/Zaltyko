@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
+
+import { ClubShell } from "@/components/club/ClubShell";
+import { GroupSeason } from "@/components/club/season/GroupSeason";
+import { createClient } from "@/lib/supabase/server";
+import { getGroupSeason, isSeasonOffered, startingAnswers } from "@/modules/group-season/application/season-service";
+import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "La temporada del grupo | Zaltyko",
+  robots: { index: false, follow: false },
+};
+
+const querySchema = z.object({
+  organizationId: z.guid(),
+  locationId: z.guid(),
+  groupId: z.guid(),
+  /** The class whose plan she came from, to go back to it. */
+  sessionId: z.guid().optional(),
+});
+
+/** The season of a group: for the direction and for the coaches of its site, as the plans of its classes. */
+export default async function GroupSeasonPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { organizationId, locationId, groupId, sessionId } = await searchParams;
+  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId });
+  if (!query.success || !(await isSeasonOffered())) notFound();
+  const at = { organizationId: query.data.organizationId, locationId: query.data.locationId };
+  const address = new URLSearchParams({ ...at, groupId: query.data.groupId, ...(query.data.sessionId ? { sessionId: query.data.sessionId } : {}) });
+
+  const supabase = await createClient(await cookies());
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect(`/auth/login?next=${encodeURIComponent(`/owner/attendance/temporada?${address}`)}`);
+
+  const found = await readSeason(user.id, query.data.groupId, at);
+  if (!found) notFound();
+  const { scope, view, look } = found;
+  const club = scope.member.role !== "coach";
+  return (
+    <ClubShell member={scope.member} organizationId={scope.organization.id} organizationName={scope.organization.name} locationId={at.locationId}>
+      <GroupSeason
+        key={view.group.id}
+        {...at}
+        group={view.group}
+        look={look}
+        today={view.today}
+        saved={view.saved}
+        start={startingAnswers(view)}
+        sessions={view.sessions}
+        back={
+          query.data.sessionId
+            ? { href: `/owner/attendance/plan?${new URLSearchParams({ ...at, sessionId: query.data.sessionId })}`, label: "Volver al plan de la clase" }
+            : club
+              ? { href: `/owner/club?${new URLSearchParams({ organizationId: at.organizationId })}`, label: "Volver a Club" }
+              : { href: `/owner/calendar?${new URLSearchParams(at)}`, label: "Volver al horario" }
+        }
+      />
+    </ClubShell>
+  );
+}
+
+/** Not her club, not her site, no such group or no season for it: the same page for all of them. */
+async function readSeason(userId: string, groupId: string, at: { organizationId: string; locationId: string }) {
+  try {
+    const scope = await resolveOwnerScope({ userId, ...at, surface: "coach_operations" });
+    const [view, looks] = await Promise.all([
+      getGroupSeason({ actor: { userId, memberId: scope.member.id }, groupId, query: at }),
+      getAcademyLooks(at.organizationId),
+    ]);
+    const look = looks.get(groupId);
+    return look ? { scope, view, look } : null;
+  } catch (error) {
+    if (error instanceof OperationalError) return null;
+    throw error;
+  }
+}

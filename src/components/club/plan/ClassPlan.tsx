@@ -9,6 +9,7 @@ import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { clubRequest, ClubRequestError, errorText } from "@/lib/club-ui/request";
 import { planMinutes, type CoachPlanSummary } from "@/modules/coach-account/domain/coach-account";
 import type { CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import type { ClassDay } from "@/modules/group-season/domain/class-day";
 import {
   PLAN_DISCIPLINES,
   PLAN_OBJECTIVES_MAX,
@@ -27,6 +28,7 @@ import { planCard, PlanFace } from "../coach/PlanFace";
 import { kindWord, planSize } from "../coach/words";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
+import { DayThings } from "../season/SeasonWeek";
 import { PlanForm, type BuilderStart, type PlanContent, type PlanDraft } from "./PlanForm";
 import { PlanParts } from "./PlanParts";
 
@@ -44,6 +46,8 @@ export interface ClassPlanProps {
   animations: boolean;
   /** «Prepárame la clase» is on, with what is known of this class. */
   builder?: BuilderStart;
+  /** The season of its group: what it has for this day, or the way to prepare one. */
+  season?: { groupName: string; href: string; ready: boolean; day: ClassDay | null } | null;
   /** The plans of whoever is looking, from her own account. Empty without one. */
   mine: readonly CoachPlanSummary[];
   /** The one of hers that this class starts with: a copy, not saved yet. */
@@ -251,6 +255,14 @@ export function ClassPlan(props: ClassPlanProps) {
     });
   };
 
+  const toSeason = props.season ? (
+    <p className="mt-3">
+      <Link href={props.season.href} className="inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4">
+        {props.season.ready ? `La temporada de ${props.season.groupName}` : `Preparar la temporada de ${props.season.groupName}`}
+      </Link>
+    </p>
+  ) : null;
+
   const goBack = (
     <p className="mb-2">
       <Link href={back} className="inline-flex min-h-11 items-center gap-1.5 px-1 font-semibold underline-offset-4 hover:underline">
@@ -336,6 +348,16 @@ export function ClassPlan(props: ClassPlanProps) {
           )}
         </section>
         {alert}
+        {props.season?.day ? (
+          <section className="mt-4 grid content-start gap-3 rounded-[22px] bg-club-fill p-5">
+            <h2 className="text-2xl font-bold">Hoy, en su temporada</h2>
+            <p>
+              <b className="font-semibold">{props.season.day.title}.</b> {props.season.day.text}
+            </p>
+            <DayThings one={props.season.day.one} week={props.season.day.week} />
+          </section>
+        ) : null}
+        {toSeason}
         {!closed && mine.length ? (
           <section className="mt-7 lg:mt-9">
             <h2 className="text-[26px] font-bold lg:text-[32px]">Uno de tus planes</h2>
@@ -407,6 +429,7 @@ export function ClassPlan(props: ClassPlanProps) {
         </div>
       )}
       {alert}
+      {toSeason}
       <PlanParts blocks={blocks} look={look} explain={Boolean(builder)} onDone={marking ? (block) => mark(block, !block.done) : undefined} />
       {plan.objectives.length ? (
         <section className="mt-7">

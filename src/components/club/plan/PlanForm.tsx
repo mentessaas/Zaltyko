@@ -8,6 +8,7 @@ import { errorText } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
 import { COACH_PLAN_TITLE_MAX, planMinutes, type CoachPlanBlock } from "@/modules/coach-account/domain/coach-account";
 import type { CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import type { BuilderSeason } from "@/modules/group-season/domain/class-day";
 import {
   BLOCK_CONTENT_MAX,
   BLOCK_DURATION_MAX,
@@ -59,6 +60,8 @@ export interface PlanContent {
 export interface BuilderStart {
   minutes?: number;
   girls?: number;
+  /** What the season of the group has for that day. */
+  season?: BuilderSeason;
   /** She came here to have it made: it opens by itself. */
   open?: boolean;
 }
@@ -610,6 +613,7 @@ export function PlanForm({
           look={of?.look}
           minutes={builder?.minutes}
           girls={builder?.girls}
+          season={builder?.season}
           replaces={parts.some(({ content }) => content.trim())}
           onUse={useMade}
           onClose={() => {

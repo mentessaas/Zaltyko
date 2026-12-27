@@ -61,4 +61,5 @@ A model may still be useful to understand what somebody writes in their own word
 
 ## Not here yet
 
-Men's artistic, rhythmic, gymnasts of four, two coaches in the same class, what each group did last week, and the season.
+Men's artistic, rhythmic, gymnasts of four, two coaches in the same class and what each group did last week. The season of the group
+is in `temporada-del-grupo.md`: with it, «Prepárame la clase» opens with what is for that day already chosen.

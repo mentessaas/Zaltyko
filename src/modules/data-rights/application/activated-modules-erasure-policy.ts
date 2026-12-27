@@ -35,6 +35,7 @@ export type ActivatedModule =
   | "family_access"
   | "family_answers"
   | "assistant"
+  | "group_season"
   | "element_library";
 
 export interface ActivatedTableErasurePolicy {
@@ -173,6 +174,8 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   policy("family_notice_athletes", "family_answers", "values", "cascade_delete", "not_linked", "not_linked"),
   // The included assistant (candidate 20261224160000, not applied): that it was accepted stays when who accepted leaves.
   policy("assistant_settings", "assistant", "values", "not_linked", "set_null", "not_linked"),
+  // The season of a group: it is of the group and names no gymnast. Who changed it last stays, as in the plans.
+  policy("group_seasons", "group_season", "values", "not_linked", "blocks", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
   // sin aplicar). No cuelga de ninguna gimnasta. Dar de baja a una integrante
   // deja vacía su autoría (set null de su columna); al suprimir la cuenta, la
