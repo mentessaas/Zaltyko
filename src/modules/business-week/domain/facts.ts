@@ -1,0 +1,94 @@
+import type { Leotard } from "@/lib/club-ui/design";
+
+/**
+ * What the club has written down in Zaltyko and the advice is worked out from. It never leaves the server: the screen gets only the
+ * advice itself. Days are those of the club ("2027-01-11").
+ */
+export type Day = string;
+
+export interface WeekGroup {
+  id: string;
+  name: string;
+  look: Leotard;
+  /** Null when nobody has said how many fit. */
+  capacity: number | null;
+  taken: number;
+  /** A month, in cents and in the currency of the club. */
+  fee: number | null;
+  slots: ReadonlyArray<{ day: number; time: string }>;
+  /** The next class that is in the timetable from tomorrow on: holidays are not in it. */
+  next: { day: Day; time: string } | null;
+  coaches: readonly string[];
+  /** Nobody starts in a group that competes: they get there from the others. */
+  competes: boolean;
+}
+
+export interface WeekGymnast {
+  id: string;
+  name: string;
+  born: Day | null;
+  family: string | null;
+  guardian: string | null;
+  phone: string | null;
+  /** The one she is in, or the last one she was in. */
+  group: string | null;
+  from: Day;
+  /** The day she left the club. A change of group is not leaving. */
+  to: Day | null;
+  /** The last classes, in order. */
+  seen: ReadonlyArray<{ day: Day; here: boolean; excused: boolean }>;
+}
+
+export interface WeekRequest {
+  id: string;
+  asks: string;
+  phone: string | null;
+  email: string | null;
+  gymnast: string;
+  year: number | null;
+  on: Day;
+  /** Null while nobody has answered. */
+  answered: Day | null;
+}
+
+export interface WeekDebt {
+  family: string;
+  payer: string | null;
+  phone: string | null;
+  gymnasts: readonly string[];
+  cents: number;
+  /** The oldest due day that is past. */
+  since: Day;
+  /** "2026-11" of each fee. */
+  months: readonly string[];
+  group: string | null;
+}
+
+/** What she said of a piece of advice. `about` is what it was about: gymnasts, requests, families, a group. */
+export interface WeekMark {
+  advice: string;
+  state: "done" | "later";
+  about: readonly string[];
+  on: Day;
+}
+
+export interface ClubFacts {
+  today: Day;
+  club: string;
+  /** Who signs the messages. */
+  director: string | null;
+  country: string;
+  currency: string;
+  /** There are classes in the next seven days: in the holidays nobody is missing. */
+  open: boolean;
+  groups: readonly WeekGroup[];
+  gymnasts: readonly WeekGymnast[];
+  /** Null when the club cannot get them. */
+  requests: readonly WeekRequest[] | null;
+  /** The address to ask for a trial, or null if it is not on. */
+  link: string | null;
+  debts: readonly WeekDebt[];
+  /** Lists of the last seven days that nobody took. */
+  lists: { count: number; id: string | null; name: string | null };
+  marks: readonly WeekMark[];
+}

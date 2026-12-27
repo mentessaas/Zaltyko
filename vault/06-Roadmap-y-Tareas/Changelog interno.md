@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — «Tu semana»: una cosa que hacer por el club (apagada)
+
+- Página nueva dentro de Hoy, para la propiedad y la administración con todas las sedes. Dice una sola cosa que hacer, a quién y con el mensaje escrito; al terminarla ofrece la siguiente. Tres por semana como mucho, una por área: marketing, ventas, servicio y administración.
+- Sale de lo que el club ya tiene apuntado: solicitudes de prueba, listas, altas y bajas, cuotas y plazas. Por reglas, sin IA y sin gasto.
+- Un solo mensaje por familia y semana: quien ha dejado de venir recibe una llamada y no el recordatorio de la cuota.
+- El correo del lunes pasa a ser esa cosa y un botón para quien tiene la página, sin nombres de gimnastas.
+- Lo que se marca queda en el registro de acciones del club. Sin SQL ni tabla nueva.
+- Interruptor `ZALTYKO_BUSINESS_WEEK_ENABLED`, apagado en todos los entornos. Sin la lista de espera ni los grupos de septiembre: falta de dónde leerlos. Nadie que dirija un club la ha juzgado aún. `docs/producto/tu-semana-del-negocio.md`.
+
 ## 2026-12-27 — Los ejercicios de competición de cada grupo (apagados en producción)
 
 - En la temporada de cada grupo de Base 1 a 10, «Los ejercicios»: salto, paralelas, barra y suelo, dibujados como se hacen, con su nota D y la suma de los cuatro.

@@ -10,6 +10,9 @@ import {
   getOwnerAttentionItems,
   type OwnerAttentionItems,
 } from "@/modules/owner-dashboard/application/attention-items";
+import { getBusinessWeek } from "@/modules/business-week/application/business-week";
+import { BUSINESS_WEEK_PAGE, isBusinessWeekOffered } from "@/modules/business-week/config";
+import { businessWeekMessage } from "@/modules/business-week/domain/email";
 import { resolveOwnerScope, type OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -345,6 +348,7 @@ export async function runOwnerWeeklyDigest(
     loadRecipients?: (now: Date) => Promise<DigestRecipient[]>;
     resolveScope?: (recipient: DigestRecipient) => Promise<OwnerScope>;
     loadMetrics?: (input: { scope: OwnerScope; now: Date; timezone: string }) => Promise<OwnerDigestMetrics>;
+    loadWeek?: typeof getBusinessWeek;
   } = {}
 ): Promise<OwnerDigestSummary> {
   if (!isOwnerWeeklyDigestEnabled()) return { ...EMPTY };
@@ -396,22 +400,28 @@ export async function runOwnerWeeklyDigest(
         throw error;
       }
 
-      const metrics = await (options.loadMetrics ?? loadOwnerDigestMetrics)({
-        scope,
-        now,
-        timezone: recipient.timezone,
-      });
+      // «Tu semana»: a quien la tiene le llega una sola cosa que hacer, en lugar de la lista de lo pendiente.
+      const week = isBusinessWeekOffered(scope.member) ? await (options.loadWeek ?? getBusinessWeek)(scope, now) : null;
+      const metrics = week
+        ? null
+        : await (options.loadMetrics ?? loadOwnerDigestMetrics)({ scope, now, timezone: recipient.timezone });
       const links = buildDigestLinks(appUrl, {
         organizationId: scope.organization.id,
         // Con una sola sede el botón abre esa sede; con varias, la vista general.
         locationId: scope.locations.length === 1 ? scope.locations[0]?.id : null,
       });
-      const items = buildOwnerDigestItems(metrics, links);
-      const message = buildOwnerWeeklyDigestMessage({
-        organizationName: scope.organization.name,
-        items,
-        preferencesUrl,
-      });
+      const message = week
+        ? businessWeekMessage({
+            club: scope.organization.name,
+            tasks: week.tasks,
+            href: `${appUrl}${BUSINESS_WEEK_PAGE}?${new URLSearchParams({ organizationId: scope.organization.id })}`,
+            preferencesUrl,
+          })
+        : buildOwnerWeeklyDigestMessage({
+            organizationName: scope.organization.name,
+            items: buildOwnerDigestItems(metrics!, links),
+            preferencesUrl,
+          });
       // «No enviar si vacío»: sin nada accionable no hay correo ni registro.
       if (!message) {
         summary.empty += 1;
