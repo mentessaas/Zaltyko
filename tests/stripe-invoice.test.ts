@@ -20,7 +20,7 @@ describe("an invoice with all its lines", () => {
     expect(invoices.listLineItems).toHaveBeenCalledWith("in_1", { limit: 100 });
   });
 
-  it("asks once when they all came, and never expands `price`, which lines no longer have", async () => {
+  it("asks once when they all came", async () => {
     const { client, invoices } = stripe(false);
     expect(await retrieveWholeInvoice(client, "in_1")).toMatchObject({ lines: { data: [{ id: "proration" }] } });
     expect(invoices.retrieve.mock.calls).toEqual([["in_1"]]);

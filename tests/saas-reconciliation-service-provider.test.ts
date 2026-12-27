@@ -127,7 +127,7 @@ describe("reconciliation: real Stripe wiring (providerFor)", () => {
     expect(mocks.retrieveInvoice).not.toHaveBeenCalled();
   });
 
-  it("reads an invoice event first, and does not ask for a field that lines no longer have", async () => {
+  it("reads an invoice event first", async () => {
     await expect(previewFailure("invoice.paid", "in_synthetic")).resolves.toEqual({
       code: "FEATURE_NOT_AVAILABLE",
       status: 503,

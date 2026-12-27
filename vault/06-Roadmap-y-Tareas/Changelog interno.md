@@ -20,7 +20,7 @@ source:
 ## 2026-12-27 — Clubes con varias sedes, importes y direcciones del panel antiguo
 
 - **Un club con varias sedes recibe el plan que paga.** El pago lleva dos líneas (plan y sedes extra) y las comprobaciones solo admitían una. Ahora las leen todas en un mismo sitio, `src/modules/saas-billing/domain/plan-lines.ts`. Los cobros reales de Zaltyko siguen cerrados: no ha afectado a nadie.
-- La factura se lee entera (Stripe manda diez líneas por página) y ya no se pide el campo `price` de sus líneas, que Stripe retiró: con él, la consulta fallaba.
+- La factura se lee entera: Stripe manda diez líneas por página y pone primero los ajustes. Comprobado en su modo de prueba: con cinco cambios de sedes, el plan ya no sale en la primera.
 - Con cada pago del plan Club se vuelven a contar las sedes, por si se abrió o cerró una mientras se pagaba. Los contratos anteriores no se tocan.
 - **Los importes son de la dirección:** la coordinación apunta a clases eligiendo la tarifa por su nombre, y ni su resumen ni las respuestas al apuntar llevan importes.
 - Las direcciones del panel antiguo contestan 410 desde la PR 525, y también las de la analítica avanzada, que no tiene pantallas.
