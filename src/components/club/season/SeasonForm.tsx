@@ -333,6 +333,8 @@ export function SeasonForm({
           </p>
         </div>
         {going && !fresh ? <p className="text-[15px] text-club-soft">{kept && draft.from !== kept.from ? "Al cambiar el día en que empiezan se hace entera otra vez, también lo que ya ha pasado." : base ? "El plan cambia desde esta semana. Lo que ya ha pasado se queda como estaba." : "El año se rehace desde esta semana, con lo que ya les sale."}</p> : null}
+        {/* Another level asks for other routines: hers do not go with it. */}
+        {kept && "routines" in kept && kept.routines && draft.who !== kept.who ? <p className="text-[15px] font-semibold text-club-due">Los ejercicios que has cambiado son de {WHO_WORDS[kept.who]}. Con otro nivel empiezan de nuevo.</p> : null}
       </div>
     </ClubDialog>
   );

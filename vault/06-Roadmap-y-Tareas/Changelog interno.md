@@ -7,6 +7,16 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-27 — Los ejercicios de competición de cada grupo (apagados en producción)
+
+- En la temporada de cada grupo de Base 1 a 10, «Los ejercicios»: salto, paralelas, barra y suelo, dibujados como se hacen, con su nota D y la suma de los cuatro.
+- **Base 6 a 10 se componen:** se elige cada elemento del Código, el orden y qué va seguido. La página lo puntúa al momento, dice qué requisito cumple cada línea, cuánto se pierde si no sale y qué cambio de un solo paso sube la nota.
+- **Base 1 a 5 vienen del programa:** se ordena lo que es libre y se elige donde el programa deja elegir.
+- **«Con lo que domina»** da la versión de esa semana. Lo que vuela, da un mortal o pasa por la vertical en paralelas se queda fuera hasta que la gimnasta lo haga sola: nunca se propone intentarlo.
+- El dominio de cada elemento es el mismo de la temporada, y el salto elegido es el que se entrena.
+- **Dos datos corregidos en la temporada:** el molino que no llega a la vertical ya no ocupa el sitio del que sí llega, y el giro que pide la Base 7 en suelo es de valor B.
+- Sin SQL ni interruptor nuevos: va dentro de `group_seasons`, aplicada solo en staging. Ninguna entrenadora ni juez lo ha revisado aún. `docs/producto/temporada-del-grupo.md`.
+
 ## 2026-12-27 — El macrociclo de quien compite, según el programa de su federación (apagado en producción)
 
 - Sustituye a la temporada de Base 1, 2 y 3 de esta misma mañana, que tenía los niveles escritos a mano y planificaba a cualquier país con el español. Peques e Iniciación siguen igual.

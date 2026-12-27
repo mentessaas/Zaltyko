@@ -116,8 +116,8 @@ export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
 
 /** Only the answers of the kind of season that she has chosen. To be checked with the schema. */
 export function answersOf(draft: SeasonDraft): unknown {
-  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, ...shared } = draft;
-  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past };
+  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, routines, ...shared } = draft;
+  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, ...(routines ? { routines } : {}) };
   return { ...shared, main: draft.who === "peques" ? null : draft.main, known: has, wish, out, more, since };
 }
 
@@ -162,7 +162,8 @@ export function firstAnswers(input: {
   if (!before) return base;
   if (!competes(before)) return { ...base, known: reached(before, buildSeason(before), plus(before.to, 7)) };
   const marked = endingMarks(before);
-  return { ...base, name: before.name, picks: before.picks, controls: Object.keys(marked).length ? [{ on: from, marks: marked }] : [] };
+  const controls = Object.keys(marked).length ? [{ on: from, marks: marked }] : [];
+  return { ...base, name: before.name, picks: before.picks, controls, ...(before.routines ? { routines: before.routines } : {}) };
 }
 
 /** What the form shows of a season already going: what comes out by today, and not only what came out in September. */

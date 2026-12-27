@@ -42,6 +42,7 @@ const answers: SeasonAnswers = {
   who: "base1", programme: "rfeg-2027", from: "2026-09-14", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [{ date: "2027-05-08", name: "Autonómico" }],
   off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }], days: [2, 4], minutes: 90, girls: 9, youngest: 8, picks: {},
   controls: [{ on: "2026-10-20", marks: { "f-pino": 2, subir: 1 } }], past: [{ until: "2026-11-02", was: { days: [2] } }],
+  routines: { who: "base1", given: { BB: { order: [0, 2, 1, 3, 4, 5] } } },
 };
 /** They do not compete. */
 const playing: SeasonAnswers = {

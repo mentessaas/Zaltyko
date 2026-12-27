@@ -33,7 +33,8 @@ const competing: MacroAnswers = {
 const start = firstAnswers({ today: TODAY, country: "ES", days: [1, 3, 5], minutes: 60, girls: 10, youngest: 7 });
 const props = (change: Partial<GroupSeasonProps> = {}): GroupSeasonProps => ({
   organizationId: "o", locationId: "l", group: { id: "g", name: "Delfines" }, look, today: TODAY,
-  saved: { answers, revision: 4 }, start, country: "ES", sessions: [{ id: "s1", date: "2027-01-22" }], back: { href: "/owner/club", label: "Volver a Club" }, ...change,
+  saved: { answers, revision: 4 }, start, country: "ES", sessions: [{ id: "s1", date: "2027-01-22" }], back: { href: "/owner/club", label: "Volver a Club" },
+  pages: { year: "/season", routines: "/season?ver=ejercicios" }, ...change,
 });
 /** Something they are learning by then. */
 const GOAL = (() => {
@@ -318,6 +319,139 @@ describe("the macrocycle of a group that competes", () => {
     expect(screen.getAllByRole("combobox").every((one) => one.hasAttribute("disabled"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Preparar la siguiente" }));
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Base 4" }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("the routines of a group that competes", () => {
+  const routines = (change: Partial<GroupSeasonProps> = {}, more: Partial<MacroAnswers> = {}) =>
+    render(<GroupSeason {...props({ saved: { answers: { ...competing, ...more }, revision: 4 }, showing: "routines", today: "2027-05-20", ...change })} />);
+  const panel = () => within(screen.getByRole("tabpanel"));
+  const tab = (name: RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
+  const sheet = () => within(screen.getByRole("list", { name: "La hoja del ejercicio" }));
+
+  it("are the other page of the season, with the D of each apparatus and their sum", () => {
+    const { unmount } = render(<GroupSeason {...props({ saved: { answers: competing, revision: 4 } })} />);
+    expect(screen.getByRole("link", { name: "Los ejercicios" }).getAttribute("href")).toBe("/season?ver=ejercicios");
+    unmount();
+    routines({}, { who: "base6" });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Base 6: 11,00 de nota D");
+    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Salto2,00", "Paralelas2,60", "Barra3,40", "Suelo3,00"]);
+    expect(screen.getByRole("link", { name: "La temporada" }).getAttribute("href")).toBe("/season");
+    fireEvent.keyDown(screen.getByRole("tab", { name: /Barra/ }), { key: "ArrowRight" });
+    expect([document.activeElement?.textContent, screen.getByRole("tabpanel").getAttribute("aria-labelledby")]).toEqual(["Suelo3,00", "routine-tab-FX"]);
+    expect(panel().getByText(/Solo una línea acrobática con mortal.*nota D 2,90/)).toBeTruthy();
+  });
+
+  it("change by one line, are judged at once, and are kept with the season", async () => {
+    routines({}, { who: "base6" });
+    const first = panel().getAllByRole("button", { name: "Probar" })[0]!;
+    fireEvent.click(first);
+    expect(screen.getByRole("tab", { name: /Barra/ }).textContent).toBe("Barra3,50");
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    const { answers: sent } = calls()[0]!.body;
+    expect([sent.routines.who, Object.keys(sent.routines.free), sent.controls, sent.past]).toEqual(["base6", ["BB"], [], []]);
+    fireEvent.click(panel().getByRole("button", { name: "Deshacer" }));
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    expect([calls()[1]!.body.answers.routines, screen.getByRole("tab", { name: /Barra/ }).textContent]).toEqual([undefined, "Barra3,40"]);
+  });
+
+  it("put, move, join and take out lines, and say what no longer follows", async () => {
+    routines({}, { who: "base6" });
+    fireEvent.click(sheet().getByRole("button", { name: "Subir la línea 9, Salida: mortal atrás" }));
+    expect(panel().getByText("La salida está en la línea 8: tiene que ser la última.")).toBeTruthy();
+    // The button goes away with what it undoes: the focus stays next to it.
+    panel().getByRole("button", { name: "Volver al propuesto" }).focus();
+    fireEvent.click(panel().getByRole("button", { name: "Volver al propuesto" }));
+    expect(document.activeElement).toBe(panel().getByRole("button", { name: "Deshacer" }));
+    fireEvent.click(sheet().getAllByRole("button", { name: "Seguida con la siguiente" })[1]!);
+    expect(panel().getByText(/Falta: −0,50 de la D/)).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Deshacer" }));
+    fireEvent.change(panel().getByLabelText("Añadir un elemento"), { target: { value: "2.305" } });
+    expect(sheet().getAllByRole("listitem")).toHaveLength(10);
+    fireEvent.click(sheet().getByRole("button", { name: "Quitar la línea 9, Zancada con cambio" }));
+    expect(sheet().getAllByRole("listitem")).toHaveLength(9);
+    tab(/Paralelas/);
+    fireEvent.change(sheet().getByLabelText("Elemento de la línea 5"), { target: { value: "5.202" } });
+    expect(panel().getByText("Línea 5: sigue en la inferior: falta el cambio de banda.")).toBeTruthy();
+    expect(panel().getByText("Primero arregla el orden de la hoja.")).toBeTruthy();
+    await waitFor(() => expect(calls().at(-1)!.body.answers.routines.free.UB).toContain("5.202"));
+  });
+
+  it("share the mark of each element with the season, and say what to do the day it is not ready", async () => {
+    routines({}, { who: "base6" });
+    // The turn is worked in the season; the wolf jump only here.
+    fireEvent.change(sheet().getByLabelText("Dominio de Giro completo"), { target: { value: "2" } });
+    expect(document.activeElement).toBe(sheet().getByLabelText("Dominio de Giro completo"));
+    fireEvent.change(sheet().getByLabelText("Dominio de Salto lobo"), { target: { value: "1" } });
+    const advice = () => within(screen.getByRole("list", { name: "Qué hacer con lo que no está listo" })).getAllByRole("listitem").map(({ textContent }) => textContent);
+    expect(advice()).toEqual(expect.arrayContaining(["Salto lobo: deja su sitio a salto gato, A.", "Giro completo: que lo intente. Si no sale, no suma; si lo omite, −1,00 más."]));
+    // A salto that she does not do alone is never something to try.
+    expect(advice().find((text) => text?.startsWith("Salida"))).toBe("Salida: mortal atrás: fuera mientras no lo haga sola.");
+    fireEvent.click(panel().getByRole("button", { name: /Con lo que domina/ }));
+    expect(sheet().queryAllByRole("combobox")).toHaveLength(0);
+    expect(sheet().getByText(/^cambia hoy/)).toBeTruthy();
+    await waitFor(() => expect(calls().at(-1)!.body.answers.routines).toBeTruthy());
+    const { controls, routines: kept } = calls().at(-1)!.body.answers;
+    expect([controls, kept.free.BB]).toEqual([[{ on: "2027-05-20", marks: { "bb-giro-g3": 2 } }], expect.stringContaining("2.112=1")]);
+  });
+
+  it("of Base 1 to 5 have the content of the programme: she says the order and what its page leaves open", async () => {
+    routines();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Base 4: 8,\d0 de nota D$/);
+    const codes = () => sheet().getAllByText(/^(Entrada|R\d|Salida)$/).map(({ textContent }) => textContent);
+    fireEvent.click(sheet().getByRole("button", { name: "Subir R3" }));
+    expect(codes()).toEqual(["Entrada", "R1", "R3", "R2", "R4", "Salida"]);
+    fireEvent.change(sheet().getByLabelText("R1, elemento 2"), { target: { value: "2.110" } });
+    expect(sheet().getByText("Los elementos de la serie tienen que ser diferentes: sin requisito.")).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Deshacer" }));
+    fireEvent.click(panel().getByRole("button", { name: "Probar" }));
+    expect(screen.getByRole("tab", { name: /Barra/ }).textContent).toBe("Barra2,30");
+    tab(/Suelo/);
+    fireEvent.change(sheet().getByLabelText("Dominio de Flic-flac atrás desde una pierna"), { target: { value: "2" } });
+    expect(screen.getByRole("list", { name: "Qué hacer con lo que no está listo" }).textContent).toContain("R4: fuera mientras no lo haga sola");
+    await waitFor(() => expect(calls().at(-1)!.body.answers.routines.given).toEqual({ BB: { order: [0, 1, 3, 2, 4, 5], picks: { "R2.0.0": "bb-vert2s" } } }));
+  });
+
+  it("say before changing the level that hers start again, and go on when only the days change", async () => {
+    const own = { who: "base6" as const, free: { BB: "1.201 2.101+2.202 6.104" } };
+    routines({ showing: "year" }, { who: "base6", routines: own });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar los datos" }));
+    const form = within(screen.getByRole("dialog", { name: "La temporada de Delfines" }));
+    const warning = "Los ejercicios que has cambiado son de Base 6. Con otro nivel empiezan de nuevo.";
+    expect(form.queryByText(warning)).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Base 7" }));
+    expect(form.getByText(warning)).toBeTruthy();
+    fireEvent.click(form.getByRole("button", { name: "Base 6" }));
+    expect(form.queryByText(warning)).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "viernes" }));
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0]!.body.answers.routines).toEqual(own);
+  });
+
+  it("choose the vault that the season trains, and never offer another entry as the next one", async () => {
+    routines({}, { who: "base6" });
+    tab(/Salto/);
+    expect(panel().getByText(/con la misma entrada/).parentElement?.textContent).toContain("Medio con medio giro");
+    fireEvent.click(panel().getByRole("radio", { name: /Yamashita con medio giro/ }));
+    await waitFor(() => expect(calls().at(-1)!.body.answers.picks).toEqual({ "vt-g1": "1.11" }));
+    expect(screen.getByRole("tab", { name: /Salto/ }).textContent).toBe("Salto2,40");
+    // With the name that she has just pressed.
+    expect(screen.getByRole("status").textContent).toMatch(/^Yamashita con medio giro, en su sitio\./);
+  });
+
+  it("only look when the plan of the club is read-only, or the season is over", () => {
+    policy.value = { status: "ready", readOnly: true };
+    const { unmount } = routines({}, { who: "base6" });
+    expect([panel().queryAllByRole("button", { name: /Probar|Deshacer|Subir|Quitar/ }), sheet().getAllByRole("combobox").every((one) => (one as HTMLSelectElement).disabled)]).toEqual([[], true]);
+    unmount();
+    policy.value = { status: "ready", readOnly: false };
+    routines({ today: "2027-08-30" }, { who: "base6" });
+    expect(panel().queryAllByRole("button", { name: /Probar|Deshacer/ })).toEqual([]);
+    cleanup();
+    // Who does not compete has no routines: it is the season.
+    render(<GroupSeason {...props({ showing: "routines" })} />);
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 });
 

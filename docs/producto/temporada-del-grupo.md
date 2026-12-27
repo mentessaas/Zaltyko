@@ -31,6 +31,30 @@ of this is seen. **Off in production.** No AI and no cost.
 - **In the plan of a class**, the session of that day. «Usar la sesión del macrociclo» puts it in the form, part by part; nothing is
   kept until she saves it.
 
+## The competition routines
+
+«Los ejercicios», in the season of every group from Base 1 to 10 (`?ver=ejercicios`). Elvis saw a private sample first and said «sí,
+llévalos» on 27 December. One page for each apparatus, with its D and the sum of the four:
+
+- **Drawn as it is done**: passes on beam, both bars, lines on the floor. **Judged at once**: each requirement with the lines that
+  meet it, the eight that count, connections, bonuses, and what is taken from the final score.
+- **Base 6 to 10, free**: she picks each element from the Code, its order and what goes without a stop. It starts from a proposal
+  made with what the season prepares. «Qué sube la nota» gives up to four changes of one step, each one tried with a tap and undone
+  with another. For each line, what is lost if it does not come out.
+- **Base 1 to 5, given by the programme**: she says the order where it is free, and what the page leaves open.
+- **«Con lo que domina»**: the version for this week, from the marks. What she nearly does is tried or gives its place to an easier
+  one. **What flies, turns over or goes through a handstand on bars is never something to try: it stays out until she does it alone.**
+- **One mark for each element**, shared with the season. **The vault** of Base 6 to 10 is the one that the season trains; the next one
+  offered always keeps the same entry.
+- Each apparatus prints on its own, on one sheet in most cases.
+
+Where the programme does not say something, the page says how it is counted here, as a question for her federation.
+
+Code: `src/modules/group-season/domain/routines/` (`elements.ts` and `rules.ts`, what the documents say; `score.ts`, the judge;
+`follow.ts`, what cannot follow what; `ideas.ts` and `today.ts`, what is proposed) and `src/components/club/season/routines/`. Sources:
+the same programme, the FIG Code 2025–2028 and its help desk. `tests/group-season-routines.test.ts` judges routines by hand and tries
+every change that the page can propose. **No coach and no judge has reviewed it yet.**
+
 ## Countries
 
 Only Spain has its programme loaded. In the other countries the form says why, and offers no Base level: planning a club in Mexico
@@ -49,6 +73,8 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
   data there was then, holidays included, and the plan goes on from what they did by then. `buildMacroSeason` joins them. Only moving
   the day the season starts makes it all again, and the form says so. What they were
   learning that week goes on in the new plan; it does not wait for its turn again.
+- `routines`: what she changed of the routines, as text of codes (`1.201 2.101+2.202`), and only for the level they are in now. The rest is
+  proposed again each time. No new table, no SQL and no switch of their own: they are part of the season.
 - They always fit in the 16,000 bytes of the table. After months of marking everything, the two oldest controls become one.
 - Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.
@@ -90,4 +116,4 @@ back in turns, and the little ones by blocks of about eight weeks. `tests/group-
 ## Not here yet
 
 Vía Olímpica 1 to 10 (pages 17 to 26 of the same document), the requirements written by the club for the other countries, each
-gymnast on her own, routines of composition from Base 9, a season for the whole club, men's artistic, rhythmic and gymnasts of four.
+gymnast on her own (also her routine), music and choreography, a season for the whole club, men's artistic, rhythmic and gymnasts of four.

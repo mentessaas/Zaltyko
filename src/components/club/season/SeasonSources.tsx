@@ -6,11 +6,11 @@ import { ClubIcon } from "../ClubIcon";
 export type Source = readonly [rule: string, note: string, name: string, href: string];
 
 /** What a document says, and what is only ours: she has to know which is which. */
-export function SeasonSources({ ours, sources }: { ours: ReactNode; sources: readonly Source[] }) {
+export function SeasonSources({ title = "De dónde sale el reparto", ours, sources }: { title?: string; ours: ReactNode; sources: readonly Source[] }) {
   return (
     <details className="mt-9 rounded-[22px] bg-club-fill p-4 sm:p-5 print:hidden">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xl font-bold [&::-webkit-details-marker]:hidden">
-        De dónde sale el reparto
+        {title}
         <ClubIcon name="siguiente" />
       </summary>
       <div className="mt-3 max-w-[76ch] text-lg">

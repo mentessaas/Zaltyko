@@ -24,6 +24,8 @@ const querySchema = z.object({
   groupId: z.guid(),
   /** The class whose plan she came from, to go back to it. */
   sessionId: z.guid().optional(),
+  /** Its other page: what they take to the competition. */
+  ver: z.literal("ejercicios").optional(),
 });
 
 /** The season of a group: for the direction and for the coaches of its site, as the plans of its classes. */
@@ -32,17 +34,20 @@ export default async function GroupSeasonPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { organizationId, locationId, groupId, sessionId } = await searchParams;
-  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId });
+  const { organizationId, locationId, groupId, sessionId, ver } = await searchParams;
+  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId, ver });
   if (!query.success || !(await isSeasonOffered())) notFound();
   const at = { organizationId: query.data.organizationId, locationId: query.data.locationId };
   const address = new URLSearchParams({ ...at, groupId: query.data.groupId, ...(query.data.sessionId ? { sessionId: query.data.sessionId } : {}) });
+
+  const pages = { year: `/owner/attendance/temporada?${address}`, routines: `/owner/attendance/temporada?${address}&ver=ejercicios` };
+  const showing = query.data.ver ? "routines" : "year";
 
   const supabase = await createClient(await cookies());
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/auth/login?next=${encodeURIComponent(`/owner/attendance/temporada?${address}`)}`);
+  if (!user) redirect(`/auth/login?next=${encodeURIComponent(pages[showing])}`);
 
   const found = await readSeason(user.id, query.data.groupId, at);
   if (!found) notFound();
@@ -60,6 +65,8 @@ export default async function GroupSeasonPage({
         start={startingAnswers(view)}
         country={view.known.country}
         sessions={view.sessions}
+        showing={showing}
+        pages={pages}
         back={
           query.data.sessionId
             ? { href: `/owner/attendance/plan?${new URLSearchParams({ ...at, sessionId: query.data.sessionId })}`, label: "Volver al plan de la clase" }

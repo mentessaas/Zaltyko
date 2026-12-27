@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { mondayOf } from "../dates";
+import { cleanRoutines, routinesSchema, type SavedRoutines } from "../routines/saved";
 import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from "../shared";
 import { choicesFor } from "./code";
 import { buildMacro, isForeseen, marksAt, READY, type Control, type Macro, type Week } from "./macro";
@@ -55,6 +56,8 @@ export const macroAnswersSchema = z
       .max(CONTROLS_MOST),
     /** What was different until that Monday: what is behind stays as it was planned. */
     past: z.array(z.object({ until: daySchema, was: planSchema.partial().strict() }).strict()).max(PAST_MOST),
+    /** What they do in the competition, apparatus by apparatus. Missing while it is the one that Zaltyko proposes. */
+    routines: routinesSchema.optional(),
   })
   .strict()
   .superRefine((answers, context) => {
@@ -67,8 +70,9 @@ export const macroAnswersSchema = z
     if (bytesOf(answers) > ANSWERS_BYTES_MOST) wrong("controls", "Son demasiados cambios para una sola temporada.");
   })
   // An element that is no longer in the programme is dropped, and does not close the season of the group.
-  .transform((answers) => ({
+  .transform(({ routines, ...answers }) => ({
     ...answers,
+    ...withClean(routines, answers.who),
     picks: Object.fromEntries(
       Object.entries(answers.picks).filter(([id, fig]) => choicesFor(id, levelOf(answers.who)).some((one) => one.fig === fig))
     ),
@@ -77,6 +81,12 @@ export const macroAnswersSchema = z
       .filter(({ marks }) => Object.keys(marks).length),
   }));
 export type MacroAnswers = z.output<typeof macroAnswersSchema>;
+
+/** Routines are of one level: with another one there is nothing to keep. */
+function withClean(routines: SavedRoutines | undefined, who: string): { routines?: SavedRoutines } {
+  const clean = cleanRoutines(routines, who);
+  return clean ? { routines: clean } : {};
+}
 
 /** As the table counts them: with a space after each comma and each colon. */
 export function bytesOf(answers: unknown): number {
@@ -180,6 +190,11 @@ export function withMark(answers: MacroAnswers, id: string, mark: number, today:
   return folded({ ...answers, controls: [...others, control].sort((a, b) => (a.on < b.on ? -1 : 1)) });
 }
 
+/** She changes a routine. The plan of the year does not change with it. */
+export function withRoutines({ routines: _before, ...answers }: MacroAnswers, routines: SavedRoutines | undefined): MacroAnswers {
+  return folded({ ...answers, ...withClean(routines, answers.who) });
+}
+
 /** She chooses the element of the Code: what was marked of the one before does not count for this one. */
 export function withPick(answers: MacroAnswers, id: string, fig: string, today: string): MacroAnswers {
   const next = macroAnswersFrom({ ...answers, picks: { ...answers.picks, [id]: fig } }, answers, today);
@@ -211,6 +226,12 @@ function folded(answers: MacroAnswers): MacroAnswers {
     else break;
   }
   return next;
+}
+
+/** The week of today; before it starts, the first one, and once it is over, the last one. */
+export function weekAt({ weeks }: Pick<MacroSeason, "weeks">, today: string): number {
+  const n = weeks.findIndex(({ sunday }) => sunday >= today);
+  return n < 0 ? weeks.length - 1 : n;
 }
 
 /** What they end the season with, for the next one: whole marks, and only what is worth keeping. */

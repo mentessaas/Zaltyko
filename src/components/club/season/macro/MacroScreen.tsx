@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type RefObject } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
-import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { dScore, rateOf, type Track } from "@/modules/group-season/domain/macro/macro";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
 import { APPS } from "@/modules/group-season/domain/macro/programme";
@@ -25,6 +26,7 @@ export function MacroScreen({
   today,
   titleRef,
   planOf,
+  routinesHref,
   onChange,
   changeLabel,
   onMark,
@@ -37,6 +39,8 @@ export function MacroScreen({
   today: string;
   titleRef: RefObject<HTMLHeadingElement>;
   planOf: (date: string) => string | null;
+  /** What they take to the competition. */
+  routinesHref: string;
   /** Missing for who cannot change it now. */
   onChange?: () => void;
   changeLabel: string;
@@ -47,9 +51,7 @@ export function MacroScreen({
   const { level, meets } = plan.input;
   const main = meets.find(({ kind }) => kind === "principal")!;
   const volumes = useMemo(() => weeks.map(({ n, plan: then }) => sumsOf(then.input.level, sessionsOf(then, n)).elements), [weeks]);
-  const at = weeks.findIndex(({ sunday }) => sunday >= today);
-  /** The week of today; before it starts, the first one, and once it is over, the last one. */
-  const now = at < 0 ? weeks.length - 1 : at;
+  const now = weekAt(season, today);
   // On a Sunday, the classes that are coming are the ones of the week after.
   const next = weeks.findIndex(({ dates, meets: of }) => [...dates, ...of.map(({ date }) => date)].some((date) => date >= today));
   const [chosen, setChosen] = useState<number | null>(null);
@@ -105,6 +107,9 @@ export function MacroScreen({
               {changeLabel}
             </ClubButton>
           ) : null}
+          <ClubButton asChild tone={onChange ? "ghost" : "onGroup"}>
+            <Link href={routinesHref}>Los ejercicios</Link>
+          </ClubButton>
           <ClubButton tone="ghost" onClick={() => window.print()}>
             Imprimir o guardar en PDF
           </ClubButton>
