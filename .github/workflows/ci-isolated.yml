@@ -14,7 +14,6 @@ on:
           - remote-build
           - checks-and-build
           - lockfile-refresh
-          - vite-refresh
       expected_sha:
         description: "SHA completo del HEAD seleccionado para replay, build o resolución de lockfile"
         type: string
@@ -46,15 +45,15 @@ jobs:
       SUPABASE_JWT_SECRET: local-ci-placeholder-only
     steps:
       - name: Checkout without persisted credentials
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
 
@@ -118,7 +117,7 @@ jobs:
       DISPATCH_REF: ${{ github.ref }}
     steps:
       - name: Checkout without persisted credentials
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
@@ -135,12 +134,12 @@ jobs:
           [[ "$EXPECTED_SHA" == "$head_sha" ]]
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 9.15.9
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
 
@@ -186,7 +185,7 @@ jobs:
       SUPABASE_JWT_SECRET: placeholder-supabase-jwt-secret-for-candidate-build
     steps:
       - name: Checkout without persisted credentials
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
@@ -203,12 +202,12 @@ jobs:
           [[ "$EXPECTED_SHA" == "$head_sha" ]]
 
       - name: Setup pnpm 9.15.9
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 9.15.9
 
       - name: Setup Node.js 20
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "20"
 
@@ -234,7 +233,7 @@ jobs:
       DISPATCH_REF: ${{ github.ref }}
     steps:
       - name: Checkout without persisted credentials
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
@@ -251,12 +250,12 @@ jobs:
           [[ "$EXPECTED_SHA" == "$head_sha" ]]
 
       - name: Setup pnpm 9.15.9
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 9.15.9
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
 
@@ -282,78 +281,3 @@ jobs:
         run: |
           node scripts/ci/project-targeted-lockfile-refresh.cjs --verify "$EXPECTED_PROJECTED_LOCK_SHA256"
           node scripts/ci/validate-lockfile-refresh.cjs
-
-  vite-refresh:
-    name: Propose Vite 6 patch lockfile refresh
-    if: ${{ inputs.resolution_mode == 'vite-refresh' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      EXPECTED_SHA: ${{ inputs.expected_sha }}
-      DISPATCH_SHA: ${{ github.sha }}
-      DISPATCH_REF: ${{ github.ref }}
-    steps:
-      - name: Checkout without persisted credentials
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Require the candidate branch and exact SHA
-        shell: bash
-        run: |
-          set -euo pipefail
-          branch='codex/mvp-main-bridge-20261025'
-          head_sha="$(git rev-parse HEAD)"
-          [[ "$GITHUB_REF" == "refs/heads/$branch" ]]
-          [[ "$DISPATCH_REF" == "refs/heads/$branch" ]]
-          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$DISPATCH_SHA" == "$head_sha" ]]
-          [[ "$EXPECTED_SHA" == "$head_sha" ]]
-
-      - name: Setup pnpm 9.15.9
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.9
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-
-      # Vitest transforms the focused TypeScript tests with esbuild. Its platform
-      # binary is an optional dependency, so keep optionals while scripts remain disabled.
-      - name: Install frozen base dependencies without lifecycle scripts
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Verify loopback-only namespace for focused Vite guards
-        run: sudo unshare --net -- bash -euc 'ip link set lo up && test "$(ip -o link show | wc -l)" -eq 1 && test -z "$(ip route show default)" && test -z "$(ip -6 route show default)"' isolated-check
-
-      - name: Run focused Vite resolver, core, CLI, and workflow contract tests before resolution
-        run: sudo --preserve-env=PATH,HOME,CI,NODE_ENV unshare --net -- bash -euc 'ip link set lo up && exec "$@"' isolated-check pnpm exec vitest run tests/ci-vite-temporary-rollup-override.test.ts tests/ci-vite-lockfile-core.test.ts tests/ci-vite-lockfile-cli.test.ts tests/ci-isolated-workflow-contract.test.ts
-
-      - name: Resolve only the pinned Vite patch
-        env:
-          BASE_SHA: ${{ inputs.expected_sha }}
-        run: node scripts/ci/resolve-vite-with-baseline-rollup.cjs
-
-      - name: Project only the approved Vite manifest and lock blocks
-        id: vite-lockfile-projection
-        env:
-          BASE_SHA: ${{ inputs.expected_sha }}
-        run: node scripts/ci/project-vite-lockfile-refresh.cjs
-
-      - name: Verify projected lock with a frozen install
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Verify hashes and guards before printing the diff
-        env:
-          BASE_SHA: ${{ inputs.expected_sha }}
-          EXPECTED_BASE_MANIFEST_SHA256: ${{ steps.vite-lockfile-projection.outputs.base_manifest_sha256 }}
-          EXPECTED_RAW_MANIFEST_SHA256: ${{ steps.vite-lockfile-projection.outputs.raw_manifest_sha256 }}
-          EXPECTED_PROJECTED_MANIFEST_SHA256: ${{ steps.vite-lockfile-projection.outputs.projected_manifest_sha256 }}
-          EXPECTED_BASE_LOCKFILE_SHA256: ${{ steps.vite-lockfile-projection.outputs.base_lockfile_sha256 }}
-          EXPECTED_RAW_LOCKFILE_SHA256: ${{ steps.vite-lockfile-projection.outputs.raw_lockfile_sha256 }}
-          EXPECTED_PROJECTED_LOCKFILE_SHA256: ${{ steps.vite-lockfile-projection.outputs.projected_lockfile_sha256 }}
-        run: node scripts/ci/project-vite-lockfile-refresh.cjs --verify
