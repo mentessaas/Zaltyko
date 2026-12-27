@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-27 — Clubes con varias sedes, importes y direcciones del panel antiguo
+
+- **Un club con varias sedes recibe el plan que paga.** El pago lleva dos líneas (plan y sedes extra) y las comprobaciones solo admitían una. Ahora las leen todas en un mismo sitio, `src/modules/saas-billing/domain/plan-lines.ts`. Los cobros reales de Zaltyko siguen cerrados: no ha afectado a nadie.
+- Tras el primer pago se vuelven a contar las sedes, por si se abrió o cerró una mientras se pagaba. Las renovaciones no se tocan.
+- **Los importes son de la dirección:** la coordinación apunta a clases eligiendo la tarifa por su nombre, y su resumen no habla de saldos vencidos.
+- Las direcciones del panel antiguo contestan 410 desde la PR 525, y también las de la analítica avanzada, que no tiene pantallas.
+
 ## 2026-12-27 — La temporada de un grupo (apagada)
 
 - Página nueva, «La temporada» de cada grupo de artística femenina, desde Club y desde el plan de una clase. Dice quiénes son, qué días entrenan y qué fechas tienen, y sale el año semana a semana: aprender, unir, ejercicio entero y competir, con sus semanas suaves y sus vacaciones.

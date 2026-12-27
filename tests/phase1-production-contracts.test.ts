@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
+
+vi.mock("server-only", () => ({}));
 
 import { evaluateTrialPolicy } from "@/lib/billing/trial-policy";
 import { getRequiredRoutePermission } from "@/lib/authz/route-permissions";
