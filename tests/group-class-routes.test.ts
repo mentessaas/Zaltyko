@@ -150,6 +150,23 @@ describe("group classes HTTP boundary", () => {
     expect((await confirm(request("class-enrollments", { method: "POST", body: pairs }), context)).status).toBe(200);
   });
 
+  it.each([["owner", true], ["admin", true], ["manager", false]])("tells the fees to a %s: %s", async (role, sees) => {
+    vi.stubEnv(GROUP_CLASS_ENROLLMENT_ENV_FLAG, "true");
+    mocks.ownerScope.mockResolvedValue({ organization: { id: organizationId }, member: { id: memberId, role } });
+    const fee = { athleteId, source: "group", pricePlanId: classTemplateId, amountCents: 3500, currency: "EUR", classesWithoutFee: 0 };
+    mocks.previewGroupClassEnrollments.mockResolvedValue({ groupId, enrollments: [], fees: [fee] });
+    mocks.confirmGroupClassEnrollments.mockResolvedValue({ enrollments: [], fees: [fee], replayed: false });
+    mocks.addGroupMembershipWithClasses.mockResolvedValue({ result: { id: "membership" }, enrollments: [], fee });
+    const answers = await Promise.all([
+      preview(request(`class-enrollments?organizationId=${organizationId}`), context),
+      confirm(request("class-enrollments", { method: "POST", body: pairs }), context),
+      join(request("memberships", { method: "POST", body: { organizationId, athleteId, startsOn: "2026-12-01", status: "active" } }), context),
+    ]);
+    const bodies = await Promise.all(answers.map((answer) => answer.text()));
+    expect(answers.map(({ status }) => status)).toEqual([200, 201, 201]);
+    expect(bodies.map((body) => body.includes("3500"))).toEqual([sees, sees, sees]);
+  });
+
   it("passes denials and the closed feature through as problems", async () => {
     mocks.ownerScope.mockRejectedValueOnce(new OperationalError("FORBIDDEN", "Sin acceso", 403));
     expect((await readClasses(request(`classes?organizationId=${organizationId}`), context)).status).toBe(403);

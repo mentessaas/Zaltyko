@@ -318,17 +318,22 @@ describe("confirmación de la contratación desde el webhook SaaS", () => {
 });
 
 describe("a club with more than one site", () => {
+  const club = { ...price, id: "price_club_month", unit_amount: 2397 };
   const siteLine = (quantity: number) => ({ quantity, price: { id: "price_location_month" } });
-  const twoSites = { ...subscription, items: { data: [...subscription.items.data, siteLine(1)] } };
-  const invoiceWithSites = () => {
-    const invoice = paidInvoice();
-    return { ...invoice, lines: { data: [{ ...siteLine(1), period: { start: periodStart, end: periodEnd + 9 } }, ...invoice.lines.data] } };
+  const clubSubscription = { ...subscription, items: { data: [{ quantity: 1, price: club }, siteLine(1)] } };
+  const clubInvoice = (billingReason?: string) => {
+    const invoice = paidInvoice(billingReason);
+    const site = { pricing: { price_details: { price: "price_location_month" } }, period: { start: periodStart, end: periodEnd + 9 } };
+    const plan = { pricing: { price_details: { price: "price_club_month" } }, period: { start: periodStart, end: periodEnd } };
+    return { ...invoice, lines: { data: [site, plan] } };
   };
+  beforeEach(() => {
+    mocks.subscription.mockResolvedValue(clubSubscription);
+    mocks.invoice.mockResolvedValue(clubInvoice());
+  });
 
   it("gets the plan it pays for, with the period of the plan", async () => {
     queueFirstPurchase();
-    mocks.subscription.mockResolvedValue(twoSites);
-    mocks.invoice.mockResolvedValue(invoiceWithSites());
     await expect(processSaasBillingWebhook({ event, rawBody, config })).resolves.toMatchObject({ quarantined: false });
     expect(mocks.grant).toHaveBeenCalledWith(
       expect.anything(),
@@ -338,17 +343,15 @@ describe("a club with more than one site", () => {
 
   it("stays without a plan when the other line is not of sites", async () => {
     queueFirstPurchase();
-    mocks.subscription.mockResolvedValue({
-      ...subscription,
-      items: { data: [...subscription.items.data, { quantity: 1, price: { id: "price_other" } }] },
-    });
+    mocks.subscription.mockResolvedValue({ ...subscription, items: { data: [{ quantity: 1, price: club }, { quantity: 1, price: { id: "price_other" } }] } });
     await expect(processSaasBillingWebhook({ event, rawBody, config })).resolves.toMatchObject({ quarantined: true });
     expect(mocks.grant).not.toHaveBeenCalled();
     expect(mocks.sync).not.toHaveBeenCalled();
   });
 
-  it("counts its sites again after the first payment, and a failure there does not lose the plan", async () => {
+  it.each(["subscription_create", "subscription_cycle"])("counts its sites again after a paid %s, and a failure there does not lose the plan", async (reason) => {
     queueFirstPurchase();
+    mocks.invoice.mockResolvedValue(clubInvoice(reason));
     let committedBefore: boolean | null = null;
     mocks.sync.mockImplementation(async () => {
       committedBefore = mocks.state.committed;
@@ -360,8 +363,9 @@ describe("a club with more than one site", () => {
     expect(mocks.error).toHaveBeenCalledWith("saas_billing.location_addon_sync_failed", expect.any(Error), expect.objectContaining({ organizationId }));
   });
 
-  it("does not touch the sites of a contract that renews", async () => {
+  it("does not start to charge for the sites of an older contract", async () => {
     queueFirstPurchase();
+    mocks.subscription.mockResolvedValue(subscription);
     mocks.invoice.mockResolvedValue(paidInvoice("subscription_cycle"));
     await processSaasBillingWebhook({ event, rawBody, config });
     expect(mocks.grant).toHaveBeenCalledTimes(1);

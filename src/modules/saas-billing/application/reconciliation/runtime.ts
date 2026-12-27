@@ -3,6 +3,7 @@
  * provider (or the injected one) and the clock.
  */
 import { createSaasStripeClient, getSaasStripeConfig, type SaasStripeConfig } from "../saas-billing-config";
+import { retrieveWholeInvoice } from "../stripe-invoice";
 import { fail } from "./errors";
 import type { StripeReconciliationProvider, SaasReconciliationDependencies, Runtime } from "./model";
 
@@ -19,9 +20,7 @@ export function providerFor(config: SaasStripeConfig): StripeReconciliationProvi
       });
     },
     async retrieveInvoice(reference) {
-      return stripe.invoices.retrieve(reference, {
-        expand: ["lines.data.price"],
-      });
+      return retrieveWholeInvoice(stripe, reference);
     },
   };
 }

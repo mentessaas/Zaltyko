@@ -109,6 +109,13 @@ describe("Owner enrollment price-plan HTTP boundary", () => {
     expect(mocks.assignEnrollmentPrice).not.toHaveBeenCalled();
   });
 
+  it.each([["owner", true], ["admin", true], ["manager", false]])("answers the amount to a %s: %s", async (role, sees) => {
+    mocks.ownerScope.mockResolvedValue({ organization: { id: organizationId, name: "QA" }, member: { id: memberId, role, locationScopeMode: "all" } });
+    const { data } = await (await PATCH(request(), context)).json();
+    expect(data).toMatchObject({ enrollmentId, pricePlanId });
+    expect([data.unitAmountCents, data.currency]).toEqual(sees ? [4900, "EUR"] : [undefined, undefined]);
+  });
+
   it("requires an idempotency key before assignment", async () => {
     const response = await PATCH(request(payload, ""), context);
 

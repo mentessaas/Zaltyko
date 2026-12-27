@@ -127,7 +127,7 @@ describe("reconciliation: real Stripe wiring (providerFor)", () => {
     expect(mocks.retrieveInvoice).not.toHaveBeenCalled();
   });
 
-  it("reads an invoice event first, expanding its line prices", async () => {
+  it("reads an invoice event first, and does not ask for a field that lines no longer have", async () => {
     await expect(previewFailure("invoice.paid", "in_synthetic")).resolves.toEqual({
       code: "FEATURE_NOT_AVAILABLE",
       status: 503,
@@ -135,7 +135,7 @@ describe("reconciliation: real Stripe wiring (providerFor)", () => {
     });
     expect(mocks.createSaasStripeClient).toHaveBeenCalledWith(config);
     expect(mocks.retrieveInvoice.mock.calls).toEqual([
-      ["in_synthetic", { expand: ["lines.data.price"] }],
+      ["in_synthetic"],
     ]);
     expect(mocks.retrieveSubscription).not.toHaveBeenCalled();
   });

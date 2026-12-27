@@ -349,7 +349,8 @@ export async function getOwnerDashboard(
 
   const visibleValues = canSeeMoney
     ? runValues
-    : runValues.filter((value) => definitionByKey.get(value.metricKey)?.unit !== "currency_minor");
+    : // A rate of collection also carries both amounts: any value with a currency is money.
+      runValues.filter((value) => value.currency === null && definitionByKey.get(value.metricKey)?.unit !== "currency_minor");
   const metrics = visibleValues.map((value) => {
     const definition = definitionByKey.get(value.metricKey);
     const contribution = contributionByKey.get(value.metricKey);

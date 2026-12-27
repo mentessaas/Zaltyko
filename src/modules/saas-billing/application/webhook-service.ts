@@ -34,6 +34,7 @@ import {
   type SaasStripeConfig,
   type SelfServePlanCode,
 } from "./saas-billing-config";
+import { retrieveWholeInvoice } from "./stripe-invoice";
 
 const WEBHOOK_LEASE_MS = 60_000;
 
@@ -51,7 +52,7 @@ type EventProcessingResult = {
   quarantineReason?: "ambiguous_event_order" | "missing_order_evidence";
   /** Primera factura pagada de una suscripción: se confirma tras el commit. */
   contractConfirmation?: SaasContractConfirmation;
-  firstInvoice?: boolean;
+  sitesToCount?: boolean;
 };
 
 /** Strong routing hint written only by the server into Stripe metadata. */
@@ -245,7 +246,7 @@ export async function processSaasBillingWebhook(input: {
   let committed: {
     response: { duplicate: boolean; ignored?: boolean; quarantined?: boolean };
     contractConfirmation?: SaasContractConfirmation;
-    firstPurchaseOf?: string;
+    countSitesOf?: string;
   };
   try {
     const prepared = await prepareCanonicalEvent(event, config);
@@ -302,8 +303,8 @@ export async function processSaasBillingWebhook(input: {
         },
         contractConfirmation:
           result.outcome === "processed" ? result.contractConfirmation : undefined,
-        firstPurchaseOf:
-          result.outcome === "processed" && result.firstInvoice ? result.organizationId : undefined,
+        countSitesOf:
+          result.outcome === "processed" && result.sitesToCount ? result.organizationId : undefined,
       };
     });
   } catch (error) {
@@ -342,18 +343,19 @@ export async function processSaasBillingWebhook(input: {
       });
     }
   }
-  // The checkout counted the sites when it was opened. One opened or closed
-  // while it was being paid had no subscription to go to until now.
-  if (committed.firstPurchaseOf) {
+  // The checkout counted the sites when it was opened: one opened or closed
+  // while it was being paid had no subscription to go to until now. Counted
+  // again with every paid invoice, so a failure here lasts one period at most.
+  if (committed.countSitesOf) {
     try {
       await syncOrganizationLocationAddon({
-        organizationId: committed.firstPurchaseOf,
+        organizationId: committed.countSitesOf,
         idempotencyKey: event.id,
       });
     } catch (error) {
       logger.error("saas_billing.location_addon_sync_failed", error, {
         eventId: event.id,
-        organizationId: committed.firstPurchaseOf,
+        organizationId: committed.countSitesOf,
       });
     }
   }
@@ -379,9 +381,7 @@ async function prepareCanonicalEvent(
   if (event.type === "invoice.paid") {
     const invoiceId = stringId(eventObject.id);
     if (!invoiceId) return {};
-    const invoice = (await stripe.invoices.retrieve(invoiceId, {
-      expand: ["lines.data.price"],
-    })) as unknown as Record<string, unknown>;
+    const invoice = await retrieveWholeInvoice(stripe, invoiceId);
     if (invoice.status !== "paid") return { invoice };
     const subscriptionId = invoiceSubscriptionReference(invoice);
     if (!subscriptionId) return { invoice };
@@ -1130,7 +1130,8 @@ async function processPaidInvoice(input: {
     outcome: "processed",
     organizationId,
     ...(contractConfirmation ? { contractConfirmation } : {}),
-    firstInvoice: invoice.billing_reason === "subscription_create",
+    // Only Club is one plan plus its extra sites: older contracts keep what they had.
+    ...(priceId === config.prices.starter[billingInterval] ? { sitesToCount: true } : {}),
   };
 }
 
