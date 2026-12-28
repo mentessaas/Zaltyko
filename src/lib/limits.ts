@@ -635,7 +635,7 @@ export function getUpgradeInfo(planCode: PlanCode): {
         "Gimnastas, equipo, grupos y clases sin límite",
         "Portal familiar y avisos",
         "Recordatorios de cuotas pendientes",
-        "Resumen semanal e importación desde Excel",
+        "Clases de prueba y resumen semanal",
       ],
     };
   }

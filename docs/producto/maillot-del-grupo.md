@@ -3,7 +3,7 @@
 Each group is recognised by its leotard, a colour and a cut, in the timetable, attendance, fees and the family view
 (design approved on 2026-12-23). The director chooses both; two groups may look the same.
 
-- **Status:** needs `docs/deployment/candidates/20261223120000_group_leotard_candidate.sql`, not applied anywhere. Until then
+- **Status:** on in production since 2026-12-23. Without `docs/deployment/candidates/20261223120000_group_leotard_candidate.sql`
   every group reads as `leotard: {color: null, cut: null}` and choosing one answers 503. No flag: without the columns there is
   nothing to switch off.
 - **Values:** `color` is a hex such as `#d11a57`; `cut` is one of `v`, `diag`, `wave`, `sun`, `gems`, `band`, `side`, `half`.

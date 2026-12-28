@@ -2,7 +2,7 @@
 
 Fecha: 14 de noviembre de 2026. Origen: la bandera de producto de Elvis, «los SaaS mueren también porque sus clientes no los usan a menudo». Cada persona del club debe tener un motivo útil para volver cada día o cada semana, y Zaltyko debe medir si vuelve.
 
-**Estado: todo apagado.** Nada se envía ni se registra mientras Elvis no encienda las banderas. La medición necesita además una tabla nueva que está como candidata y **requiere autorización de Elvis** (`docs/deployment/candidates/20261114130000_habitual_use_candidate.sql`). Los avisos por correo funcionan sin tabla nueva.
+**Estado: encendido en producción desde el 15-11-2026**, con su tabla (`docs/deployment/candidates/20261114130000_habitual_use_candidate.sql`). Los correos no salen mientras Brevo rechace la clave de la app. Los avisos por correo funcionan sin tabla nueva.
 
 ## Qué hay
 

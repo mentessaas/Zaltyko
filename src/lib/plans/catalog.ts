@@ -66,9 +66,9 @@ export const PRODUCT_PLANS: ProductPlan[] = [
     checkoutMode: "self-serve",
     features: [
       "Gimnastas, equipo, grupos y clases sin límite",
-      "Invitaciones al equipo, titulares y sustituciones",
+      "Todas las entrenadoras que quieras, con titulares y sustituciones",
       "Portal familiar, avisos y recordatorios de cuotas pendientes",
-      "Clases de prueba, importación desde Excel y resumen semanal",
+      "Clases de prueba y resumen semanal",
       "Una sede incluida; añade otras cuando las necesites",
       "Cobro automático de cuotas sin coste adicional cuando se active",
     ],

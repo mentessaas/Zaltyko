@@ -1059,7 +1059,7 @@ Elvis elige opcion y se actualiza esta entrada con el campo `Decision` y `Estado
 | Contexto     | Para abrir acceso real a academias, multi-sede aumenta superficie de QA, billing, soporte y promesas comerciales. La arquitectura multi-tenant sigue siendo necesaria para aislar clientes, roles e invitaciones por academia.                     |
 | Decision     | Starter y Growth quedan limitados a 1 academia en v1 comercial. Network conserva multi-sede solo bajo diagnostico y onboarding acompanado. No se eliminan `tenant_id`, `memberships`, `activeAcademyId`, rutas `/app/[academyId]` ni `withTenant`. |
 | Consecuencia | Growth deja de prometer "academias ilimitadas"; pricing, marketing, limites y tests deben reforzar que multi-sede no es autoservicio en v1.                                                                                                        |
-| Estado       | Activa                                                                                                                                                                                                                                             |
+| Estado | Sustituida el 24-11-2026: las sedes extra son autoservicio y Growth y Network ya no se ofrecen |
 
 ## 2026-06-23 - Go-to-market inicial enfocado en gimnasia
 
@@ -1095,7 +1095,7 @@ Elvis elige opcion y se actualiza esta entrada con el campo `Decision` y `Estado
 | Contexto     | La propuesta v3.0 ya estaba documentada como Free 30, Starter 19 €, Growth 49 € y Network 99 €, pero seguia marcada como hipotesis pendiente de entrevistas. Elvis decide publicarla ahora como fuente oficial.                                    |
 | Decision     | Activar pricing v3.0 sin esperar entrevistas: `free` = Free, `pro` = Starter, `premium` = Growth. Network se publica como CTA comercial multi-sede con onboarding acompanado, sin checkout autoservicio mientras no exista codigo/Stripe dedicado. |
 | Consecuencia | Codigo, landing, limites, tests, mensajes aprobados y Pricing.md deben usar v3.0. Las entrevistas pasan a validacion post-lanzamiento de conversion y no bloquean el pricing publicado.                                                            |
-| Estado       | Activa                                                                                                                                                                                                                                             |
+| Estado | Sustituida el 24-11-2026 por Gratis y Club |
 
 ## 2026-06-24 - Guia canonica de trabajo para agentes
 

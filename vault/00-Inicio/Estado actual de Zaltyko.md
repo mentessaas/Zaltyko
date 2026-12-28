@@ -1,5 +1,5 @@
 ---
-status: active
+status: historical
 owner: producto
 last_reviewed: 2026-10-14
 source:
@@ -9,6 +9,8 @@ source:
   - ../docs/GO_LIVE_REVIEW_2026-04.md
   - ../AGENTS.md
 ---
+
+> **Histórico.** Desde diciembre de 2026 manda [[Changelog interno]] para saber qué hay y [[Decisiones]] para saber qué va después (plan del 24-12-2026). Esta nota se conserva como registro; no se usa para precios, funciones ni prioridades.
 
 ## Corte de integración MVP — 2026-10-14
 

@@ -1,7 +1,7 @@
 ---
 status: active
 owner: negocio
-last_reviewed: 2026-11-24
+last_reviewed: 2026-12-28
 source:
   - ../src/lib/plans/catalog.ts
   - ../src/modules/saas-billing/domain/saas-pricing.ts
@@ -12,9 +12,9 @@ source:
 
 ## Decisión vigente — 24-11-2026
 
-Esta decisión de Elvis sustituye al empaquetado v3.0 (Free/Starter/Growth y Network) y a los importes publicados anteriormente. No crea precios en Stripe ni abre Live; la creación de los objetos Stripe queda para otro agente autorizado. No se publica precio en México y no se debe añadir una cifra en MXN.
+Esta decisión de Elvis sustituye al empaquetado v3.0 (Free/Starter/Growth y Network) y a los importes publicados anteriormente. Los precios de Stripe existen desde entonces; la venta sigue cerrada. No se publica precio en México y no se debe añadir una cifra en MXN.
 
-Los importes para España peninsular y Baleares se muestran con IVA incluido. Stripe conserva el contrato actual: Prices con base neta, Tax Rate español exclusivo del 21 %, y validación de subtotal, descuento, impuesto y total. Las facturas SaaS se emiten en FacturaDirecta; no se cambia esa lógica ni se usa Stripe para emitir la factura fiscal.
+Los importes para España peninsular y Baleares se muestran con IVA incluido. Stripe conserva el contrato actual: Prices con base neta, Tax Rate español exclusivo del 21 %, y validación de subtotal, impuesto y total. Las facturas SaaS se emiten en FacturaDirecta; no se cambia esa lógica ni se usa Stripe para emitir la factura fiscal.
 
 | Plan | Precio | Límites y alcance |
 | --- | --- | --- |
@@ -36,9 +36,9 @@ Club durante 30 días, sin tarjeta, una vez por academia cada 12 meses. Termina 
 
 Los códigos internos `pro` (antes Starter) y `premium` (antes Growth), y Network si existe, se conservan como planes heredados ocultos. Sus suscripciones, Prices, precio acordado y periodo se respetan hasta que la dueña cambie de plan. En el producto reciben los derechos de Club, pero no se les sustituye su importe por 29 €/mes ni se les migra a otro Price automáticamente. La nueva oferta pública solo contiene Gratis y Club.
 
-## Stripe: configuración pendiente
+## Stripe: precios
 
-Antes de abrir checkout, crear y revisar en cada entorno (`test` y `live`) estos cuatro Price IDs y cargarlos en variables del entorno de aplicación:
+Creados en los dos entornos y puestos en Vercel desde el 24-11-2026 (identificadores en `docs/deployment/candidates/README.md`):
 
 | Variable | Price requerido |
 | --- | --- |
@@ -53,14 +53,14 @@ El Tax Rate a conservar es `STRIPE_SAAS_{TEST|LIVE}_TAX_RATE_ES_IVA21`; debe exi
 
 No usar `pnpm stripe:sync` para los nuevos Prices sin adaptar/revisar el flujo. La configuración de Stripe y las variables son una puerta de apertura, no evidencia de que se hayan creado o probado los objetos.
 
-## Migración candidata
+## Migración
 
-`docs/deployment/candidates/20261124121000_pricing_club_locations_candidate.sql` añade límites de grupos, clases y equipo, sedes incluidas y precio de sedes adicionales a `public.plans`; conserva y archiva los planes internos antiguos, añade Club, y añade la cantidad de sedes a operaciones de checkout. Es candidata local pendiente de revisión: no aplicada en ningún entorno. La cantidad de miembros Gratis se hace cumplir contando titular, miembros e invitaciones pendientes dentro de la misma academia; no se inspecciona otra academia.
+`docs/deployment/candidates/20261124121000_pricing_club_locations_candidate.sql` añade límites de grupos, clases y equipo, sedes incluidas y precio de sedes adicionales a `public.plans`; conserva y archiva los planes internos antiguos, añade Club, y añade la cantidad de sedes a operaciones de checkout. Aplicada en staging y en producción el 24-11-2026. La cantidad de miembros Gratis se hace cumplir contando titular, miembros e invitaciones pendientes dentro de la misma academia; no se inspecciona otra academia.
 
 La columna `extra_location_quantity` de operaciones de checkout es metadato de facturación del SaaS. Continúa excluida de la exportación de datos operativos de academia junto al resto de referencias de cobro.
 
 ## Estado de implementación
 
-El código local del modelo, límites, checkout, trial y sincronización de sedes queda listo para revisión y para que otro agente autorizado cree los objetos Stripe. `FacturaDirecta` permanece como emisor de facturas SaaS. No se ha llamado a Stripe, Supabase ni producción ni se ha aplicado la candidata.
+En producción. Límites que el programa hace cumplir hoy en Gratis: 30 gimnastas, dos personas en el equipo y una sede. Lo demás que la tabla pone en Club **también funciona en Gratis**: nada lo bloquea (28-12-2026; decidir si se bloquea o se anuncia así es de Elvis). `FacturaDirecta` hace las facturas.
 
 Los bloques de estrategia, importes y empaquetado anteriores al 24-11-2026 son históricos y no están vigentes.
