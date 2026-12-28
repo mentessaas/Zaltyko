@@ -23,6 +23,14 @@ time (`hoy-y-pasar-lista.md`).
 "Ahora no" goes to Hoy from any step. There is no progress to keep: until somebody has been in a class, Hoy offers the step that is missing, read from
 what the club has. Steps 2 and 3 are for the owner or the administration with every site.
 
+Since 2026-12-28 the list comes in as a club has it (`importacion-excel.md`): "Madre/padre", telephones without prefix, and one that is not whole does
+not leave the gymnast out. A club that does not fit in its plan is offered the 30 days of Club there, with its list as it was. Columns that are not used
+are named.
+
+Whoever is invited to a team or to see her daughter does not get here: from the invitation, opening an account comes back to it, and if the invitation
+was lost on the way the first step says which club waits (`WaitingInvitation.tsx`, `staff/application/waiting-invitation.ts`). "No, quiero crear mi club"
+goes on as always.
+
 ## Never twice
 
 - Creating the club keeps the rules of the older form: an attempt whose answer was lost is kept for that account and tab, and repeated exactly as it was

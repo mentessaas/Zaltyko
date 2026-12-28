@@ -25,6 +25,19 @@ source:
 - «Plan y facturación» dice que se está cobrando la renovación o hasta qué día sigue en Club si el cobro ha fallado. Ya no manda a unas facturas que están ocultas.
 - Sin SQL ni interruptores. Los cobros reales siguen cerrados.
 
+## 2026-12-28 — El primer mes de un club, sin tapones
+
+Recorrido entero de un club inventado de 34 gimnastas en la web de pruebas, como dueña, entrenadora y madre. Lo que frenaba:
+
+- **La lista** entra como la tiene un club: «Madre/padre», «612 34 56 78». Un teléfono incompleto ya no deja fuera a la gimnasta, y se dice qué columnas no se usan.
+- **Más de 30 gimnastas:** el alta ofrece allí mismo los 30 días de Club, sin perder la lista.
+- **Quién paga** se pregunta una vez para todas las familias con un solo adulto, no una a una.
+- **Invitadas al equipo o a ver a su hija:** al abrir la cuenta vuelven a la invitación; ya no se les pide el nombre de su club.
+- **La madre** se añade desde la ficha, y pasa sola desde la solicitud de prueba. Una hermana va a la familia que el club ya tiene.
+- **Cobros:** cuenta como pagado lo que se preparó por adelantado y no insiste con un mes que nadie paga. «Bizum u otro». «55,555» no son 55.555 €.
+- Los niveles sin poner tienen salida, «Tu semana» abre WhatsApp con el mensaje escrito, los errores del registro salen junto a su campo y nada tapa el botón.
+- Sin SQL ni interruptores. Quedan apuntados: cerrar el club unos días, cambiar una ficha sin salir de ella y la pantalla del plan.
+
 ## 2026-12-28 — «Tu semana»: una cosa que hacer por el club (apagada)
 
 - Página nueva dentro de Hoy, para la propiedad y la administración con todas las sedes. Dice una sola cosa que hacer, a quién y con el mensaje escrito; al terminarla ofrece la siguiente. Tres por semana como mucho, una por área: marketing, ventas, servicio y administración.

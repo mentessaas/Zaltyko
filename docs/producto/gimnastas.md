@@ -36,6 +36,11 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
   group of somebody with none ("Poner en un grupo") is another request, only for the owner or an admin with every site. It says whether she is in its lists: with `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`
   off, joining a group does not enroll in its classes, and the screen says so.
 
+- **Familia** says who pays and adds an adult without leaving the record: name, telephone as it is written and e-mail (`AddAdult.tsx`,
+  `POST /api/v1/owner/athletes/{id}/adults`). The first one is who pays. If the club already has that same person in one family, the gymnast joins it:
+  she is a sister. Nothing is sent and no account is created.
+- A request for a trial becomes a record with whoever asked for it: name, telephone and e-mail go with the gymnast (`convertTrialRequest`).
+
 ## The "+" and the search
 
 - "+": name, surname and group. Somebody with the same name, archived ones included, is asked about once before creating another person, with a link to the record that is already there.
