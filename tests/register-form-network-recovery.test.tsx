@@ -288,3 +288,15 @@ describe("registro Owner ante fallos de red", () => {
     );
   });
 });
+
+describe("what is accepted when an account is opened", () => {
+  const sentence = () => screen.getByRole("checkbox").closest("label")!.textContent!.replace(/\s+/g, " ").trim();
+
+  it("asks for the data contract only to who opens a club", () => {
+    render(<RegisterForm ownerEntry ownerConsentPolicyVersion={ownerConsentPolicyVersion} />);
+    expect(sentence()).toBe("Acepto los términos y condiciones y el contrato de datos, y he leído la política de privacidad.");
+    cleanup();
+    render(<RegisterForm coachEntry coachAccounts ownerConsentPolicyVersion={ownerConsentPolicyVersion} />);
+    expect(sentence()).toBe("Acepto los términos y condiciones y he leído la política de privacidad.");
+  });
+});

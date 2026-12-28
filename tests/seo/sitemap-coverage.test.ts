@@ -15,7 +15,7 @@ describe("essential launch sitemap", () => {
     expect(paths).toEqual([
       "/", "/features", "/pricing", "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
       "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",
-      "/crea-tu-gimnasta", "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad",
+      "/crea-tu-gimnasta", "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad", "/contrato-datos",
       ...BLOG_SLUGS.map(slug => `/blog/${slug}`),
       ...helpArticles.map(article => `/help/${article.slug}`),
       "/llms.txt",

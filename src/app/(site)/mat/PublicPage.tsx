@@ -253,10 +253,68 @@ export function PublicReadingColumn({ children, parts }: { children: ReactNode; 
   );
 }
 
+/** A piece of a legal text: a paragraph, a list or a table. */
+export type LegalPiece =
+  | string
+  | { list: readonly string[] }
+  | { table: { caption: string; head: readonly string[]; rows: readonly (readonly string[])[] } }
+  | { link: { href: string; label: string } };
+export type LegalSection = { title: string; paragraphs: readonly LegalPiece[] };
+
+function LegalBlock({ piece }: { piece: LegalPiece }) {
+  if (typeof piece === "string") return <p>{piece}</p>;
+  if ("list" in piece) {
+    return (
+      <ul className="list-disc space-y-2 pl-5">
+        {piece.list.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    );
+  }
+  if ("link" in piece) {
+    return (
+      <p>
+        <a className="font-semibold underline decoration-2 underline-offset-4" href={piece.link.href}>
+          {piece.link.label}
+        </a>
+      </p>
+    );
+  }
+  // On a phone each row is read as a small list: the heads of the columns go with their cell.
+  const { caption, head, rows } = piece.table;
+  return (
+    <table className="block w-full border-collapse text-left text-sm leading-relaxed sm:table">
+      <caption className="sr-only">{caption}</caption>
+      <thead className="sr-only sm:not-sr-only sm:table-header-group">
+        <tr>
+          {head.map((cell) => (
+            <th key={cell} scope="col" className="border-b border-chalk-line py-2 pr-4 align-bottom font-semibold text-mat-night">
+              {cell}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="block sm:table-row-group">
+        {rows.map((row) => (
+          <tr key={row[0]} className="block border-b border-chalk-line py-3 sm:table-row sm:py-0">
+            {row.map((cell, column) => (
+              <td key={head[column]} className={cn("block py-0.5 align-top sm:table-cell sm:py-3 sm:pr-4", column === 0 && "font-semibold text-mat-night")}>
+                {column > 0 ? <span className="font-semibold sm:hidden">{head[column]}: </span> : null}
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function PublicLegalSections({
   sections,
 }: {
-  sections: readonly { title: string; paragraphs: readonly string[] }[];
+  sections: readonly LegalSection[];
 }) {
   return (
     <div className="mt-12 border-t-[3px] border-mat-night">
@@ -269,8 +327,8 @@ export function PublicLegalSections({
             {section.title}
           </h2>
           <div className="mt-4 space-y-4 text-base leading-[1.75] text-ramp-600">
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
+            {section.paragraphs.map((piece, index) => (
+              <LegalBlock key={index} piece={piece} />
             ))}
           </div>
         </article>

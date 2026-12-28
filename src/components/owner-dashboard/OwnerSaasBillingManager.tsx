@@ -1179,6 +1179,12 @@ export function OwnerSaasBillingManager({
                   />
                   <span>{IMMEDIATE_START_CONSENT_TEXT}</span>
                 </label>
+                <p className="mt-3 text-sm leading-6 text-z-soft">
+                  Al contratar aceptas los{" "}
+                  <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold underline">términos y condiciones</a>
+                  {" "}y el{" "}
+                  <a href="/contrato-datos" target="_blank" rel="noreferrer" className="font-semibold underline">contrato de datos</a>.
+                </p>
               </fieldset>
             ) : null}
 

@@ -116,6 +116,8 @@ Elvis, o la sesión de finanzas con su visto bueno:
      sin comillas, con esta forma: «Vía y número, piso/puerta, CP Localidad
      (Provincia)». Debe llevar al menos una coma y un código postal español de
      5 cifras de la Península o Baleares.
+   - `ZALTYKO_SELLER_PHONE`: teléfono de contacto, nueve cifras con +34 o sin él.
+     Hace falta para vender a consumidores (art. 97.1.c TRLGDCU).
    - No usar el prefijo `NEXT_PUBLIC_`: son variables de servidor.
 2. **Redesplegar** Production: las variables nuevas solo llegan a un despliegue
    nuevo, y Términos, Privacidad y /pricing pueden quedar prerenderizadas en
