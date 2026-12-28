@@ -1,5 +1,7 @@
+import { EventSeason } from "@/components/club/events/EventSeason";
 import { JoinedEvent } from "@/components/club/events/JoinedEvent";
 import { getJoined } from "@/modules/club-events/application/joined";
+import { seasonChoices } from "@/modules/club-events/application/season";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
 
 import { eventPage, EVENTS_METADATA, type EventSearch } from "../../event-page";
@@ -31,6 +33,15 @@ export default async function JoinedEventPage({
           mayWrite={actor.mayWrite}
           event={event}
           looks={looks}
+          season={
+            event.over || event.status === "cancelled" ? null : (
+              <EventSeason
+                eventId={event.eventId}
+                day={event.poster.startsOn}
+                choices={(await seasonChoices(actor.userId, { ...event.poster, id: event.eventId }, actor.organizationId)) ?? []}
+              />
+            )
+          }
         />
       );
     },

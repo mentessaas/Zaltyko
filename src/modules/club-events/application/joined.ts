@@ -23,10 +23,12 @@ import {
   type EventStatus,
 } from "../domain/club-event";
 import { isArtistic, places, rotationOf, teamPlaces, totalOf, unitOf } from "../domain/competition";
+import { linkOfSaved } from "./follow";
 import {
   areClubEventsAvailable,
   changedMeanwhile,
   conflict,
+  eventByLink,
   lockOwnClub,
   notFound,
   organiserLogo,
@@ -45,13 +47,6 @@ import {
  * `organization_id`, which here is this club. The only thing that counts the others is `howTheyPass`, once the organiser has published the
  * order or the results, and it gives back numbers of its own gymnasts and nothing else (ADR-0039).
  */
-
-/** A link that works: 43 letters, an event that goes on, and an organiser that Zaltyko has checked. */
-async function eventByLink(client: Parameters<typeof readEvent>[0], token: string): Promise<EventRow | null> {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  const event = await readEvent(client, sql`e.link_token=${token}`);
-  return event && event.status !== "cancelled" && !event.over && event.checked ? event : null;
-}
 
 /** For whoever has the link, signed in or not: what a poster says, and nothing about who comes. */
 export async function readPoster(token: string): Promise<{ poster: EventPoster; taking: boolean } | null> {
@@ -83,8 +78,13 @@ function audit(tx: TransactionClient, actor: EventActor, action: string, partici
   });
 }
 
-/** By the link, or by its own event when the club that organises brings its gymnasts too. Twice is the same one. */
-export async function joinEvent(actor: EventActor, by: { token: string } | { eventId: string }): Promise<string> {
+/**
+ * By the link, by an event that she follows, which is the link that she had, or by its own event when the club that organises brings its
+ * gymnasts too. Twice is the same one.
+ */
+export async function joinEvent(actor: EventActor, way: { token: string } | { savedId: string } | { eventId: string }): Promise<string> {
+  // Asked before the transaction: without the table there is nothing saved.
+  const by = "savedId" in way ? { token: (await linkOfSaved(actor.userId, way.savedId)) ?? "" } : way;
   return db.transaction(async (tx) => {
     await lockOwnClub(tx, actor.organizationId);
     const found =
@@ -406,6 +406,7 @@ export interface GymnastChoice {
 }
 export interface JoinedEvent {
   id: string;
+  eventId: string;
   poster: EventPoster;
   status: EventStatus;
   over: boolean;
@@ -498,6 +499,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
   );
   return {
     id: participation.id,
+    eventId: event.id,
     poster,
     status: event.status,
     over: event.over,

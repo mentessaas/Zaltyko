@@ -220,7 +220,7 @@ const List = ({ items }: { items: string[] }) =>
     </ul>
   );
 
-interface EventCardProps {
+export interface EventCardProps {
   href: string;
   event: {
     kind: EventKind;

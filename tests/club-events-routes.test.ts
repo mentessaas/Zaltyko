@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   join: vi.fn(),
   joined: vi.fn(),
   poster: vi.fn(),
+  save: vi.fn(),
+  forget: vi.fn(),
+  season: vi.fn(),
+  plan: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: mocks.user }));
@@ -39,7 +43,24 @@ vi.mock("@/modules/club-events/application/joined", async (original) => ({
   readPoster: mocks.poster,
 }));
 
+vi.mock("@/modules/club-events/application/follow", async (original) => ({
+  ...(await original<object>()),
+  saveEvent: mocks.save,
+  forgetEvent: mocks.forget,
+}));
+vi.mock("@/modules/club-events/application/season", async (original) => ({
+  ...(await original<object>()),
+  putInSeason: mocks.season,
+}));
+vi.mock("@/app/api/v1/owner/session-plan-http", async (original) => ({
+  ...(await original<object>()),
+  resolvePlanActor: mocks.plan,
+}));
+
 import { POST as poster } from "@/app/api/public/event-poster/route";
+import { DELETE as forget } from "@/app/api/v1/events/saved/[eventId]/route";
+import { POST as save } from "@/app/api/v1/events/saved/route";
+import { POST as inSeason } from "@/app/api/v1/owner/groups/[groupId]/season/event/route";
 import { POST as list } from "@/app/api/v1/owner/events/[eventId]/list/route";
 import {
   POST as act,
@@ -320,5 +341,102 @@ describe("the poster of a link", () => {
     mocks.limit.mockResolvedValueOnce({ success: false });
     expect((await poster(request({ token: TOKEN }))).status).toBe(429);
     expect(mocks.poster).not.toHaveBeenCalled();
+  });
+});
+
+describe("following an event (ADR-0041)", () => {
+  const LOCATION = "a0000000-0000-4000-8000-000000000003";
+  const place = { organizationId: ORG, locationId: LOCATION, eventId: ID };
+  const put = (body: object = {}, origin?: string, id?: string) =>
+    inSeason(
+      request({ ...place, main: false, ...body }, origin),
+      at("groupId", id)
+    );
+  beforeEach(() => {
+    mocks.save.mockResolvedValue(ID);
+    mocks.plan.mockResolvedValue({ actor: { userId: "u", memberId: "m" } });
+  });
+
+  it("is of whoever has signed in, with her own limit and no club in it", async () => {
+    const response = await save(request({ token: TOKEN }));
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toMatchObject({ data: { id: ID } });
+    expect(mocks.save).toHaveBeenCalledWith("u", TOKEN);
+    expect((await forget(request({}), at("eventId"))).status).toBe(200);
+    expect(mocks.forget).toHaveBeenCalledWith("u", ID);
+    expect(mocks.actor).not.toHaveBeenCalled();
+    for (const [sent] of mocks.limit.mock.calls)
+      expect(sent.identifier).toBe("event-saves:u");
+  });
+
+  it.each([
+    ["save", (origin?: string) => save(request({ token: TOKEN }, origin))],
+    [
+      "forget",
+      (origin?: string) => forget(request({}, origin), at("eventId")),
+    ],
+  ] as const)(
+    "%s: session, origin and limit before anything",
+    async (_, call) => {
+      mocks.user.mockResolvedValueOnce(null);
+      expect((await call()).status).toBe(401);
+      expect((await call("https://otra.example")).status).toBe(403);
+      mocks.limit.mockResolvedValueOnce({ success: false });
+      expect((await call()).status).toBe(429);
+      expect(mocks.save).not.toHaveBeenCalled();
+      expect(mocks.forget).not.toHaveBeenCalled();
+    }
+  );
+
+  it("anything that is not a link is one that does not work, and an error never repeats it", async () => {
+    mocks.save.mockRejectedValue(
+      new OperationalError("NOT_FOUND", "No encontramos ese evento.", 404)
+    );
+    for (const body of [{}, { token: 3 }, { token: "x".repeat(101) }])
+      expect((await save(request(body))).status).toBe(404);
+    for (const [, token] of mocks.save.mock.calls) expect(token).toBe("");
+    const log = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.save.mockRejectedValueOnce(new Error(`insert ${TOKEN}`));
+    const response = await save(request({ token: TOKEN }));
+    expect(response.status).toBe(500);
+    expect((await response.text()) + JSON.stringify(log.mock.calls)).not.toContain(TOKEN);
+  });
+
+  it("the macrocycle: session, origin, data, her place in the site, and then the plan", async () => {
+    mocks.user.mockResolvedValueOnce(null);
+    expect((await put()).status).toBe(401);
+    expect((await put({}, "https://otra.example")).status).toBe(403);
+    for (const body of [{ main: "yes" }, { eventId: "x" }, { extra: 1 }])
+      expect((await put(body)).status).toBe(400);
+    expect((await put({}, undefined, "x")).status).toBe(400);
+    expect(mocks.plan).not.toHaveBeenCalled();
+    mocks.plan.mockRejectedValueOnce(
+      new OperationalError("LOCATION_SCOPE_DENIED", "Sin acceso.", 403)
+    );
+    expect((await put()).status).toBe(403);
+    expect(mocks.season).not.toHaveBeenCalled();
+    expect((await put({ main: true })).status).toBe(200);
+    expect(mocks.plan).toHaveBeenLastCalledWith(expect.anything(), {
+      userId: "u",
+      organizationId: ORG,
+      locationId: LOCATION,
+      surface: "session",
+    });
+    expect(mocks.season).toHaveBeenCalledWith({
+      actor: { userId: "u", memberId: "m" },
+      groupId: ID,
+      ...place,
+      main: true,
+    });
+    mocks.season.mockRejectedValueOnce(
+      new OperationalError("INVALID_RELATION", "Va después.", 422)
+    );
+    expect(await (await put()).json()).toMatchObject({ detail: "Va después." });
+  });
+
+  it("a club enters by one that it follows, and never by two ways at once", async () => {
+    expect((await join(request({ organizationId: ORG, savedId: ID }))).status).toBe(200);
+    expect(mocks.join).toHaveBeenCalledWith(ACTOR, { savedId: ID });
+    expect((await join(request({ organizationId: ORG, savedId: ID, token: TOKEN }))).status).toBe(400);
   });
 });

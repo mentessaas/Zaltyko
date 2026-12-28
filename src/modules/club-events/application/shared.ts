@@ -232,6 +232,13 @@ export async function readEvent(client: DatabaseClient, where: SQL): Promise<Eve
   return event ?? null;
 }
 
+/** A link that works: 43 letters, an event that goes on, and an organiser that Zaltyko has checked. */
+export async function eventByLink(client: DatabaseClient, token: string): Promise<EventRow | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const event = await readEvent(client, sql`e.link_token=${token}`);
+  return event && event.status !== "cancelled" && !event.over && event.checked ? event : null;
+}
+
 export async function readCategories(client: DatabaseClient, eventId: string): Promise<EventCategory[]> {
   // unbounded-read-ok: at most CATEGORIES_MAX in an event.
   const found = await rows<{

@@ -18,6 +18,18 @@ empties the names thirty days after each event.
 
 To undo it, with no event open: drop the six tables, the ones of scores and entries first.
 
+## 2026-12-28 — Following an event between clubs
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261228210000_club_event_saves_candidate.sql` | `e724067fb28e64e9d4925434865162b680f3d26bbb5f65404b3008f62769b6a6` | No aplicada en ningún entorno |
+
+One table, `zaltyko.club_event_saves`, new and empty, with row level security forced and nothing for direct clients (ADR-0041): which events an account
+follows. It goes after `20261228180000_club_events_candidate.sql` and stops without it. Deploy the code that knows it first: the return of data of an
+academy stops at a table it does not know. `tests/club-event-saves-pg.test.ts` applies it and tries it.
+
+Runtime compatibility: without it the events work as before, nothing can be kept, and the daily run says nothing of it. To undo it, drop the table.
+
 ## 2026-12-28 — Closing a club and erasing its data
 
 | Candidata | SHA-256 | Estado |

@@ -18,7 +18,7 @@ import {
   type SeasonDraft,
 } from "@/modules/group-season/domain/answers";
 import { isDay, mondayOf, plus } from "@/modules/group-season/domain/dates";
-import { BASE_LEVELS, buildMacroSeason, isBase, MEETS_MOST } from "@/modules/group-season/domain/macro/answers";
+import { BASE_LEVELS, buildMacroSeason, isBase, MEETS_MOST, DAYS_AFTER } from "@/modules/group-season/domain/macro/answers";
 import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import { macroHeadline } from "@/modules/group-season/domain/macro/words";
 import { buildSeason, LEVEL, stepsOf, withSteps, type Who } from "@/modules/group-season/domain/season";
@@ -99,10 +99,10 @@ export function SeasonForm({
     const off = [...draft.off, ...more.filter((one) => !draft.off.some((other) => other.from <= one.to && other.to >= one.from))];
     change({ ...dates, ...(more.length ? { off: off.sort((one, other) => (one.from < other.from ? -1 : 1)).slice(0, SEASON_OFF_MOST) } : {}) });
   };
-  /** After competing there are some weeks more: the season is not over that day. */
   const compete = (main: string) => {
-    const after = isDay(main) && main.startsWith("20") ? plus(main, 25) : "";
-    change({ main: main || null, ...(base && after > draft.to ? { to: after } : {}) });
+    const after = isDay(main) && main.startsWith("20") ? plus(main, DAYS_AFTER) : "";
+    // Another day by hand: it is no longer the event between clubs that it was.
+    change({ main: main || null, mainEvent: undefined, ...(base && after > draft.to ? { to: after } : {}) });
   };
 
   const fail = (text: string) => {
@@ -207,7 +207,7 @@ export function SeasonForm({
             <DateField label="Empiezan" value={draft.from} onChange={(from) => move({ from })} />
             <DateField label="Terminan" value={draft.to} onChange={(to) => move({ to })} />
             {draft.who === "peques" ? null : <DateField label={base ? "Día que compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={compete} />}
-            {base ? <TextField label="Competición principal" value={draft.name} onChange={(name) => change({ name })} /> : null}
+            {base ? <TextField label="Competición principal" value={draft.name} onChange={(name) => change({ name, mainEvent: undefined })} /> : null}
           </div>
           {base ? <p className="text-club-soft">El plan se cuenta hacia atrás desde el día que compiten. El Nacional Base femenino de 2027 es del 21 al 27 de junio.</p> : null}
         </Part>
@@ -215,7 +215,7 @@ export function SeasonForm({
           <Part title="¿Compiten antes en algún sitio?" hint="El autonómico, un control del club. Antes de cada una, el plan baja la carga.">
             <ul className="grid gap-4 empty:hidden">
               {draft.meets.map((one, index) => {
-                const put = (next: Partial<(typeof draft.meets)[number]>) => change({ meets: draft.meets.map((other, at) => (at === index ? { ...other, ...next } : other)) });
+                const put = (next: Partial<(typeof draft.meets)[number]>) => change({ meets: draft.meets.map((other, at) => (at === index ? { ...other, event: undefined, ...next } : other)) });
                 return (
                   <li key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] sm:items-end">
                     <TextField label="Qué es" value={one.name} onChange={(name) => put({ name })} />

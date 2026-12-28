@@ -26,6 +26,7 @@ import {
   type EventStatus,
 } from "../domain/club-event";
 import { draw, isArtistic, PROGRAMME_MAX, SCORE_MAX, scoreText, TEAM_COUNTS_MAX, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
+import { announceEventChange, cutSaves } from "./follow";
 import {
   changedMeanwhile,
   conflict,
@@ -185,7 +186,7 @@ async function assertPlaces(tx: TransactionClient, eventId: string) {
 }
 
 export async function updateEvent(actor: EventActor, eventId: string, input: EventPosterInput & { revision: number }): Promise<void> {
-  await db.transaction(async (tx) => {
+  const changes = await db.transaction(async (tx) => {
     const event = await lockEvent(tx, actor, eventId);
     isAlive(event);
     if (event.revision !== input.revision) throw changedMeanwhile();
@@ -218,34 +219,35 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     // The hours that were of a day that is no longer of the event.
     await rows(tx, sql`update zaltyko.club_event_categories set passes_on=null where event_id=${eventId}::uuid and passes_on not between ${input.startsOn}::date and ${input.endsOn}::date`);
     await assertPlaces(tx, eventId);
-    await tell(
-      tx,
-      event,
-      changesOf(
-        {
-          title: event.title,
-          startsOn: event.starts_on,
-          endsOn: event.ends_on,
-          startsAt: event.starts_at,
-          place: event.place,
-          closesOn: event.closes_on,
-          priceCents: event.price_cents,
-          teamPriceCents: event.team_price_cents,
-        },
-        input
-      )
+    const changes = changesOf(
+      {
+        title: event.title,
+        startsOn: event.starts_on,
+        endsOn: event.ends_on,
+        startsAt: event.starts_at,
+        place: event.place,
+        closesOn: event.closes_on,
+        priceCents: event.price_cents,
+        teamPriceCents: event.team_price_cents,
+      },
+      input
     );
+    await tell(tx, event, changes);
+    return changes;
   });
+  if (changes.length) await announceEventChange(eventId, changes.map(({ field }) => field), actor.userId);
 }
 
-/** Written only when somebody had already read the poster as a club that comes. */
+/**
+ * Always written: whoever goes or follows it reads what came after they arrived. Written only for somebody, a line in her own event would tell the
+ * organiser that somebody follows it.
+ */
 async function tell(tx: TransactionClient, event: EventRow, changes: EventChange["changes"]) {
   if (!changes.length) return;
   await rows(
     tx,
     sql`insert into zaltyko.club_event_changes (organization_id, event_id, changes)
-      select e.organization_id, e.id, ${JSON.stringify(changes)}::jsonb from zaltyko.club_events e
-      where e.id=${event.id}::uuid and exists (select 1 from zaltyko.club_event_clubs c where c.event_id=e.id)`
+      select e.organization_id, e.id, ${JSON.stringify(changes)}::jsonb from zaltyko.club_events e where e.id=${event.id}::uuid`
   );
 }
 
@@ -295,7 +297,7 @@ export const eventActionSchema = z.discriminatedUnion("action", [
 export type EventAction = z.output<typeof eventActionSchema>;
 
 export async function actOnEvent(actor: EventActor, eventId: string, command: EventAction): Promise<void> {
-  await db.transaction(async (tx) => {
+  const cancelled = await db.transaction(async (tx) => {
     const event = await lockEvent(tx, actor, eventId);
     switch (command.action) {
       case "close":
@@ -314,7 +316,8 @@ export async function actOnEvent(actor: EventActor, eventId: string, command: Ev
           sql`update zaltyko.club_events set status='cancelled', link_token=null, revision=revision+1, updated_at=clock_timestamp() where id=${eventId}::uuid`
         );
         await tell(tx, event, [{ field: "status", before: event.status, after: "cancelled" }]);
-        return audit(tx, actor, "club_event.cancelled", eventId);
+        await audit(tx, actor, "club_event.cancelled", eventId);
+        return true;
       }
       case "new_link":
       case "stop_link": {
@@ -323,6 +326,8 @@ export async function actOnEvent(actor: EventActor, eventId: string, command: Ev
           tx,
           sql`update zaltyko.club_events set link_token=${command.action === "new_link" ? newToken() : null}, updated_at=clock_timestamp() where id=${eventId}::uuid`
         );
+        // The link that she takes away stops working also for whoever kept it.
+        await cutSaves(tx, eventId);
         return audit(tx, actor, `club_event.${command.action}`, eventId);
       }
       case "accept":
@@ -351,6 +356,7 @@ export async function actOnEvent(actor: EventActor, eventId: string, command: Ev
         return actOnCompetition(tx, actor, event, command);
     }
   });
+  if (cancelled === true) await announceEventChange(eventId, "cancelled", actor.userId);
 }
 
 type CompetitionAction = Extract<EventAction, { action: "publish_order" | "hide_order" | "publish_results" | "hide_results" | "schedule" | "team_counts" | "draw" | "move" | "score" }>;

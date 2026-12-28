@@ -4,6 +4,7 @@ import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owne
 import { isAssistantOffered } from "@/modules/assistant/application/menu";
 import { isBusinessWeekOffered } from "@/modules/business-week/config";
 import { areClubEventsAvailable } from "@/modules/club-events/application/shared";
+import { isClubEventsFlagOn } from "@/modules/club-events/domain/club-event";
 import { isCoachAccountAvailable } from "@/modules/coach-account/application/coach-account";
 import { isStaffAvatarAvailable } from "@/modules/gymnast-avatar/application/staff-avatar-service";
 import { STAFF_AVATAR_PAGE } from "@/modules/gymnast-avatar/domain/staff-avatar";
@@ -50,6 +51,7 @@ export async function ClubShell({
       assistant={await isAssistantOffered(member, organizationId)}
       week={isBusinessWeekOffered(member)}
       events={wholeClub && (await areClubEventsAvailable())}
+      savedEvents={isClubEventsFlagOn()}
       directorySite={wholeClub ? null : locationId}
       notices={Boolean(member) && (await isUserNoticesAvailable())}
       coachSpace={Boolean(member) && (await isCoachAccountAvailable())}

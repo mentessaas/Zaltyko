@@ -45,5 +45,9 @@ Stripe Live ni cambios de credenciales.
 | [0035](./0035-ai-layer-in-three-doors.md)                         | The AI layer: included assistant, own Claude by MCP, own key |
 | [0036](./0036-a-coach-with-an-account-of-her-own.md)               | A coach with an account of her own, without a club |
 | [0037](./0037-an-invitation-asks-for-the-mailbox-again.md)        | An invitation asks an older account for its mailbox and a new password |
+| [0038](./0038-events-between-clubs.md)                            | Events between clubs: one link, a checked club, nobody sees the others |
+| [0039](./0039-competitions-between-clubs.md)                      | What a competition between clubs needs |
+| [0040](./0040-logo-facts-and-photos.md)                           | Logo, facts of a club and photos (proposal) |
+| [0041](./0041-following-an-event.md)                              | Following an event without going to it |
 
 Contrato analítico inicial: [diccionario de métricas v0](../metric-dictionary-v0.md).

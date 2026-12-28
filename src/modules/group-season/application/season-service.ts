@@ -5,9 +5,11 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
+import { notSuspended } from "@/lib/authz/not-suspended";
 import { logger } from "@/lib/logger";
 import { isGroupSeasonEnabled } from "@/modules/group-season/config";
-import { firstAnswers, readAnswers, SEASON_RULES, seasonAnswersSchema, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
+import { competes, firstAnswers, readAnswers, SEASON_RULES, seasonAnswersSchema, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
+import type { MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { SESSION_PLAN_ROLES } from "@/modules/session-plans/domain/session-plan";
 import type { OperationalActor } from "@/modules/shared/application/actor";
@@ -320,6 +322,42 @@ export async function listSeasonGroups(organizationId: string): Promise<Map<stri
     logger.error("group_season.list_failed", error instanceof Error ? new Error(error.name) : undefined);
     return null;
   }
+}
+
+/**
+ * The macrocycles that this person can change, in her clubs and in her sites: the same who as `authorize`, which looks again when she saves.
+ * Null when there is none to offer.
+ */
+export async function listMacrosOf(userId: string, organizationId: string | null): Promise<MacroOfHers[] | null> {
+  if (!(await isSeasonOffered())) return null;
+  // unbounded-read-ok: the groups of the clubs of one person.
+  const result = await db.execute(sql`
+    select academy.id::text as "organizationId", academy.name as club, academy_group.location_id::text as "locationId",
+      academy_group.id::text as "groupId", academy_group.name as "group", season.answers, season.rules, season.revision
+    from zaltyko.organization_members member
+    join zaltyko.organizations academy on academy.id = member.organization_id and academy.status in ('trial', 'active')
+    join zaltyko.groups academy_group on academy_group.organization_id = academy.id and academy_group.status = 'active'
+    join zaltyko.locations location on location.organization_id = academy.id and location.id = academy_group.location_id and location.is_active
+    join zaltyko.group_seasons season on season.organization_id = academy.id and season.group_id = academy_group.id
+    where member.user_id = ${userId}::uuid and member.status = 'active' and ${notSuspended(sql`member.user_id`)}
+      and member.role in (${sql.join(SESSION_PLAN_ROLES.map((role) => sql`${role}`), sql`, `)})
+      and (${organizationId}::uuid is null or academy.id = ${organizationId}::uuid)
+      and (member.location_scope_mode = 'all' or exists (select 1 from zaltyko.member_location_scopes scope
+        where scope.organization_id = member.organization_id and scope.member_id = member.id and scope.location_id = academy_group.location_id))
+    order by academy.name, academy_group.name, academy_group.id limit 200
+  `);
+  return (result.rows as unknown as Array<Omit<MacroOfHers, "answers"> & Row>).flatMap(({ answers, rules, revision, ...one }) => {
+    const read = answersOf({ answers, rules, revision });
+    return read && competes(read) ? [{ ...one, answers: read }] : [];
+  });
+}
+export interface MacroOfHers {
+  organizationId: string;
+  club: string;
+  locationId: string;
+  groupId: string;
+  group: string;
+  answers: MacroAnswers;
 }
 
 /** The answers that the form opens with when there is no season, or when the last one is over. */

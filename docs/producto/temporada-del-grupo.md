@@ -76,6 +76,8 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
 - `routines`: what she changed of the routines, as text of codes (`1.201 2.101+2.202`), and only for the level they are in now. The rest is
   proposed again each time. No new table, no SQL and no switch of their own: they are part of the season. A version of Zaltyko
   from before this one does not know the field: going back to it, a season with routines of hers would have to be prepared again.
+- `event` in a competition, and `mainEvent` for the main one: which event between clubs it is (ADR-0041), so that its page can say that the day has moved. The
+  plan keeps its own copy of the name and the day, and nothing changes it by itself. As with `routines`, a version from before does not know them.
 - They always fit in the 16,000 bytes of the table. After months of marking everything, the two oldest controls become one.
 - Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.

@@ -790,6 +790,8 @@ const outsideOwnerSurface: Record<string, string> = {
   "PUT staff/avatar/route.ts": "quien trabaja en un club guarda su propio dibujo (tests/staff-avatar-routes.test.ts)",
   "DELETE staff/avatar/route.ts": "cada cuenta borra su propio dibujo",
   "GET notices/route.ts": "cada cuenta lee su propia campana",
+  "POST events/saved/route.ts": "cada cuenta guarda para sí un evento cuyo enlace secreto tiene (ADR-0041)",
+  "DELETE events/saved/[eventId]/route.ts": "cada cuenta quita un evento de los suyos (el SQL filtra por la persona)",
   "POST notices/read/route.ts": "cada cuenta marca como leída su propia campana",
   "POST family/payment-methods/route.ts": "la persona pagadora guarda o deja de usar su pago automático",
   "POST family/automatic-payment/authentication/route.ts": "la persona pagadora confirma con su banco el cobro de su cuota",
@@ -834,6 +836,8 @@ const coachAllowed = new Set([
   // The season of a group: whoever writes the plans of its classes, at a site of theirs (tests/group-season-*).
   "PUT owner/groups/[groupId]/season/route.ts",
   "DELETE owner/groups/[groupId]/season/route.ts",
+  // An event between clubs in it: the same who, and only one that she follows or where her club goes (tests/club-event-saves-pg.test.ts).
+  "POST owner/groups/[groupId]/season/event/route.ts",
   // Niveles y progresión (A6): el equipo técnico lee plantillas y evalúa con el
   // criterio de Pasar lista (sede asignada, gimnasta con inscripción o grupo
   // abierto). Crear y editar plantillas lo deniega el servicio a los

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import type { Leotard } from "@/lib/club-ui/design";
@@ -13,16 +13,14 @@ import { amountOf, scoreText } from "@/modules/club-events/domain/competition";
 
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
-import { longDay, money } from "../gymnasts/facts";
+import { money } from "../gymnasts/facts";
 import { fieldClass } from "../schedule/fields";
+import { Changes } from "./Changes";
 import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
 import { Sure } from "./OrganisedEvent";
 import { SendGymnasts } from "./SendGymnasts";
 import { useEventCommand } from "./useEventCommand";
 import {
-  changedTitle,
-  changedWord,
-  changeText,
   dayText,
   gymnasts,
 } from "./words";
@@ -34,12 +32,15 @@ export function JoinedEvent({
   mayWrite,
   event,
   looks,
+  season,
 }: {
   organizationId: string;
   clubName: string;
   mayWrite: boolean;
   event: Joined;
   looks: Record<string, Leotard>;
+  /** The macrocycles of the club, when there are. */
+  season?: ReactNode;
 }) {
   const { poster, entries, over, open, taking } = event;
   const [command, status] = useEventCommand(
@@ -80,29 +81,11 @@ export function JoinedEvent({
       </ClubNotice>
 
       <div aria-busy={command.busy} className="contents">
-        {event.changes.length ? (
-          <Piece
-            title={cancelled ? "Se ha cancelado" : changedTitle(event.changes)}
-          >
-            <ul className="mt-3 grid gap-3">
-              {event.changes.map(({ at, changes }) => (
-                <li
-                  key={at}
-                  className="grid gap-0.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4"
-                >
-                  <span className="text-club-soft">{longDay(at)}</span>
-                  <span className="min-w-0 break-words font-medium">
-                    {changes.map((one) => (
-                      <span key={one.field} className="block">
-                        <Changed change={one} currency={poster.currency} />
-                      </span>
-                    ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Piece>
-        ) : null}
+        <Changes
+          changes={event.changes}
+          cancelled={cancelled}
+          currency={poster.currency}
+        />
 
         <Piece
           title={
@@ -235,6 +218,8 @@ export function JoinedEvent({
           />
         ) : null}
 
+        {season}
+
         <Piece title="Lo que hay que saber">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
         </Piece>
@@ -243,8 +228,8 @@ export function JoinedEvent({
           <p className="max-w-[72ch] px-5 py-3 text-[15px] sm:px-7 lg:px-9">
             {poster.organiser} ve solo lo que mandáis: nombre, apellidos, año,
             categoría, equipo o conjunto, quién entrena y quién puntúa. Los
-            demás clubes no ven vuestra lista ni vosotros la suya. {NAMES_DAYS}{" "}
-            días después se borra.
+            demás clubes no ven vuestra lista ni vosotros la suya. En Zaltyko se
+            borra {NAMES_DAYS} días después.
           </p>
         )}
       </div>
@@ -327,28 +312,6 @@ function Judge({
 }
 
 /** What it says now, and what they had read. */
-function Changed({
-  change,
-  currency,
-}: {
-  change: Joined["changes"][number]["changes"][number];
-  currency: string;
-}) {
-  const { now, before } = changeText(change, currency);
-  const word = changedWord(change.field);
-  return (
-    <>
-      {before === null
-        ? null
-        : `${word.charAt(0).toUpperCase()}${word.slice(1)}: `}
-      <b className="font-semibold">{now}</b>
-      {before === null ? null : (
-        <span className="text-club-soft"> (antes, {before})</span>
-      )}
-    </>
-  );
-}
-
 const STATE = {
   sent: "Sin contestar",
   accepted: "Dentro",

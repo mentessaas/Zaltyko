@@ -16,7 +16,7 @@ export function isClubEventsFlagOn(env: NodeJS.ProcessEnv = process.env): boolea
   return env[CLUB_EVENTS_FLAG] === "true" && env.ZALTYKO_NEW_UI_ENABLED === "true";
 }
 
-export { EVENT_LINK_PATH } from "./club-event-link";
+export { EVENT_LINK_PATH, SAVED_EVENTS_PATH } from "./club-event-link";
 
 export const EVENT_KINDS = {
   friendly: "Amistoso",
@@ -219,7 +219,9 @@ export const CHANGE_WORDS = {
 export type ChangedField = keyof typeof CHANGE_WORDS;
 
 export function changesOf(before: Record<ChangedField, string | number | null>, after: Record<ChangedField, string | number | null>) {
+  // Of one day before and of one day now, its day says it all.
+  const oneDay = [before, after].every(({ startsOn, endsOn }) => startsOn === endsOn);
   return (Object.keys(CHANGE_WORDS) as ChangedField[])
-    .filter((field) => before[field] !== after[field])
+    .filter((field) => before[field] !== after[field] && !(oneDay && field === "endsOn"))
     .map((field) => ({ field, before: before[field], after: after[field] }));
 }

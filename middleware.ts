@@ -297,9 +297,9 @@ function isStaffAvatarPath(pathname: string) {
   return process.env.ZALTYKO_STAFF_AVATAR_ENABLED === "true" && pathname === "/tu-avatar";
 }
 
-/** The link of an event between clubs (ADR-0038). Off, it is a page that does not exist. */
+/** The link of an event between clubs, and those that a person follows (ADR-0038, ADR-0041). Off, they are pages that do not exist. */
 function isEventLinkPath(pathname: string) {
-  return process.env.ZALTYKO_CLUB_EVENTS_ENABLED === "true" && pathname === "/evento";
+  return process.env.ZALTYKO_CLUB_EVENTS_ENABLED === "true" && (pathname === "/evento" || pathname.startsWith("/evento/"));
 }
 
 /**
