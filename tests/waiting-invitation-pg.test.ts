@@ -47,28 +47,26 @@ describe.skipIf(!disposablePgEnabled)("the club that waits for whoever was invit
     expect(await waitingInvitation(address())).toBeNull();
   });
 
-  it("names the club to a coach, however she wrote her address", async (test) => {
-    if (!has.team) return test.skip();
-    const email = address();
-    await team(email);
-    expect(await waitingInvitation(`  ${email.toUpperCase()} `)).toEqual({ club: name, to: "team" });
-  });
-
-  it("names it to a mother, and with two waiting it says the last one", async (test) => {
-    if (!has.families) return test.skip();
+  // Where a table is not installed its answer is «nobody waits»: that is checked too, instead of skipping.
+  it("names the club to a coach, however she wrote her address", async () => {
     const email = address();
     if (has.team) await team(email);
-    await family(email);
-    expect(await waitingInvitation(email)).toEqual({ club: name, to: "family" });
+    expect(await waitingInvitation(`  ${email.toUpperCase()} `)).toEqual(has.team ? { club: name, to: "team" } : null);
   });
 
-  it("does not speak of one that is over or was taken back, nor of what is switched off", async (test) => {
-    if (!has.team) return test.skip();
+  it("names it to a mother, and with two waiting it says the last one", async () => {
+    const email = address();
+    if (has.team) await team(email);
+    if (has.families) await family(email);
+    expect(await waitingInvitation(email)).toEqual(has.families ? { club: name, to: "family" } : has.team ? { club: name, to: "team" } : null);
+  });
+
+  it("does not speak of one that is over or was taken back, nor of what is switched off", async () => {
     const [late, back, off] = [address(), address(), address()];
-    await team(late, "-1 minute");
-    await team(back, "1 day", true);
+    if (has.team) await team(late, "-1 minute");
+    if (has.team) await team(back, "1 day", true);
     expect([await waitingInvitation(late), await waitingInvitation(back)]).toEqual([null, null]);
-    await team(off);
+    if (has.team) await team(off);
     available.team = false;
     expect(await waitingInvitation(off)).toBeNull();
     available.team = has.team;
