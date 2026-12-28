@@ -1,7 +1,7 @@
 # ADR-0041 — Following an event without going to it
 
 - **Status:** asked for by Elvis on 2026-12-28 («si alguien solo quiere [recibir] información de ese evento o competencia puede pedirla o agregarlo a
-  favorito o a su macro ciclo»). Built, off with the events. Its SQL candidate is applied nowhere.
+  favorito o a su macro ciclo»). Built, off with the events. On in staging since the same day, with its SQL; in production neither.
 - **Related:** ADR-0038 (who sees what), ADR-0039 (competitions), `docs/producto/temporada-del-grupo.md` (the macrocycle).
 
 ## Context

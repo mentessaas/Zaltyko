@@ -22,7 +22,7 @@ To undo it, with no event open: drop the six tables, the ones of scores and entr
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228210000_club_event_saves_candidate.sql` | `e724067fb28e64e9d4925434865162b680f3d26bbb5f65404b3008f62769b6a6` | No aplicada en ningún entorno |
+| `20261228210000_club_event_saves_candidate.sql` | `e724067fb28e64e9d4925434865162b680f3d26bbb5f65404b3008f62769b6a6` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
 
 One table, `zaltyko.club_event_saves`, new and empty, with row level security forced and nothing for direct clients (ADR-0041): which events an account
 follows. It goes after `20261228180000_club_events_candidate.sql` and stops without it. Deploy the code that knows it first: the return of data of an
