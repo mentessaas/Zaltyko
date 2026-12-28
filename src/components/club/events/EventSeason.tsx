@@ -134,7 +134,7 @@ export function EventSeason({
               {press ? (
                 <ClubButton
                   tone="soft"
-                  className="bg-club-bg"
+                  className="max-w-full shrink bg-club-bg"
                   aria-label={`${press}: ${group}`}
                   disabled={Boolean(sending) || reading}
                   onClick={() => void put(choice, asMain)}

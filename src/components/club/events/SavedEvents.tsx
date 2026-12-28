@@ -1,7 +1,7 @@
 import type { SavedSummary } from "@/modules/club-events/application/follow";
 import { SAVED_EVENTS_PATH } from "@/modules/club-events/domain/club-event-link";
 
-import { EmptyStage } from "../EmptyStage";
+import { EmptyStage, StageHeader } from "../EmptyStage";
 import { EventCard } from "./EventHead";
 import { dayText } from "./words";
 
@@ -34,9 +34,13 @@ export function SavedEvents({ events }: { events: SavedSummary[] }) {
   }
   return (
     <>
-      <h1 className="mb-5 text-[31px] font-bold lg:mb-7 lg:text-[44px]">
-        Eventos guardados
-      </h1>
+      <div className="mb-4 lg:mb-6">
+        <StageHeader of="horario" title="Eventos guardados">
+          <p className="mt-2 max-w-[34ch] text-lg leading-snug">
+            Solo los ves tú. Quien los organiza no sabe que los sigues.
+          </p>
+        </StageHeader>
+      </div>
       {next.length ? <Cards events={next} /> : null}
       {cut.length ? (
         <ul className="mt-4 grid gap-2">

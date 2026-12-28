@@ -179,6 +179,12 @@ describe("the words of the screens", () => {
       "12 € | gratis",
     ]);
     expect(changesOf(before, before)).toEqual([]);
+    // One that lasts a day has no last day to tell apart, until it lasts more.
+    const moved = (startsOn: string, endsOn: string) =>
+      changesOf(before, { ...before, startsOn, endsOn }).map(({ field }) => field);
+    expect(moved("2027-03-20", "2027-03-20")).toEqual(["startsOn"]);
+    expect(moved("2027-03-20", "2027-03-21")).toEqual(["startsOn", "endsOn"]);
+    expect(moved("2027-03-13", "2027-03-14")).toEqual(["endsOn"]);
     expect(changedTitle([{ at: "", changes }])).toBe(
       "Han cambiado el día, la hora y el precio"
     );

@@ -76,13 +76,17 @@ export function AskAndCalendar({ poster }: { poster: EventPoster }) {
     <>
       <div className="flex flex-wrap gap-2">
         {ask ? (
-          <ClubButton asChild tone="soft">
+          <ClubButton asChild tone="soft" className="max-w-full shrink">
             <a href={ask.href} target={ask.apart} rel="noopener noreferrer">
               {ask.says}
             </a>
           </ClubButton>
         ) : null}
-        <ClubButton tone="soft" onClick={file}>
+        <ClubButton
+          tone="soft"
+          className="max-w-full shrink"
+          onClick={file}
+        >
           Ponerlo en tu calendario
         </ClubButton>
       </div>

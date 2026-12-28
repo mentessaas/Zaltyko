@@ -144,9 +144,9 @@ describe.skipIf(!disposablePgEnabled)("Following an event between clubs on dispo
     await changes(organiser, id, { place: "Otro pabellón", startsOn: inDays(47), endsOn: inDays(47) });
     const saved = (await getSaved(her, id)) as SavedEvent;
     expect(saved.poster.startsOn).toBe(inDays(47));
-    expect(saved.changes.flatMap(({ changes: all }) => all.map(({ field }) => field))).toEqual(["startsOn", "endsOn"]);
+    expect(saved.changes.flatMap(({ changes: all }) => all.map(({ field }) => field))).toEqual(["startsOn"]);
     expect((await listSaved(her))[0]).toMatchObject({ changed: true });
-    const told = { title: "Cambia «Trofeo de prueba»", body: "Ha cambiado: día, último día. Ábrelo para ver cómo queda.", href: `/evento/guardados/${id}` };
+    const told = { title: "Cambia «Trofeo de prueba»", body: "Ha cambiado: día. Ábrelo para ver cómo queda.", href: `/evento/guardados/${id}` };
     expect(await bell(her)).toEqual([told]);
     expect(await bell(guest.owner.userId)).toEqual([told]);
     expect(await bell(organiser.owner.userId)).toEqual([]);
