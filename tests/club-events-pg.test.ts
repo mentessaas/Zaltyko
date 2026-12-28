@@ -23,7 +23,8 @@ import { seedAcademy } from "./helpers/group-class-fixture";
 
 const file = (name: string) => readFileSync(resolve(process.cwd(), "docs/deployment/candidates", name), "utf8");
 const refused = (code: string) => expect.objectContaining({ code });
-const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+/** The day in Madrid, as the clubs of these tests have it: in UTC it is still yesterday for an hour or two after midnight. */
+const inDays = (days: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(Date.now() + days * 86_400_000);
 const one = async (query: ReturnType<typeof sql>) => (await db.execute(query)).rows[0] as Record<string, never>;
 
 describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable PostgreSQL", () => {

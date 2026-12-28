@@ -37,6 +37,7 @@ export type ActivatedModule =
   | "assistant"
   | "group_season"
   | "extra_charges"
+  | "licences"
   | "element_library";
 
 export interface ActivatedTableErasurePolicy {
@@ -180,6 +181,9 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   // What a gymnast was charged besides the month (candidate 20261228180000, not applied). It is part of the accounts, as its
   // invoice line: neither she nor whoever prepared it can be deleted from under it.
   policy("extra_charges", "extra_charges", "values", "blocks", "blocks", "not_linked"),
+  // Her federation licence of each year (candidate 20261229100000, not applied): of her, not of the accounts. What her family owed for it
+  // is an extra charge, above. No paper is kept, only whether one was missing.
+  policy("federation_licences", "licences", "values", "cascade_delete", "set_null", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
   // sin aplicar). No cuelga de ninguna gimnasta. Dar de baja a una integrante
   // deja vacía su autoría (set null de su columna); al suprimir la cuenta, la
