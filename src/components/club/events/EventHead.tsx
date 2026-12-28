@@ -108,6 +108,15 @@ export function EventHead({
           {back.label}
         </Link>
       ) : null}
+      {poster.logoUrl ? (
+        // On a light piece also at night: most logos are drawn for white paper.
+        // eslint-disable-next-line @next/next/no-img-element -- A private link of minutes, already small.
+        <img
+          src={poster.logoUrl}
+          alt={`Logo de ${poster.organiser}`}
+          className="mb-4 h-16 max-w-[180px] rounded-[14px] bg-club-paper object-contain p-2 sm:h-20"
+        />
+      ) : null}
       <p className="text-lg font-semibold">
         {[kindText(poster), state].filter(Boolean).join(". ")}
       </p>

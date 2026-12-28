@@ -32,6 +32,7 @@ import {
   isChecked,
   lockOwnClub,
   notFound,
+  organiserLogo,
   readCategories,
   readChanges,
   readEvent,
@@ -626,7 +627,7 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
   return {
     id: event.id,
     revision: event.revision,
-    poster: toPoster(event, categories),
+    poster: toPoster(event, categories, await organiserLogo(event)),
     status: event.status,
     over: event.over,
     taking: event.taking,

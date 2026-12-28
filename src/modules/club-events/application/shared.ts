@@ -4,6 +4,7 @@ import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { areTablesExact, rows } from "@/modules/coach-account/application/coach-account";
+import { createOrganizationLogoUrlForOrganization } from "@/modules/organizations/infrastructure/organization-logo-storage";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError, type OperationalErrorCode } from "@/modules/shared/domain/operational-error";
 
@@ -264,11 +265,12 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
 }
 
 /** The hours of each category are part of the order: whoever has the link does not read them before it is published. */
-export const toPoster = (event: EventRow, categories: EventCategory[]): EventPoster => ({
+export const toPoster = (event: EventRow, categories: EventCategory[], logoUrl: string | null): EventPoster => ({
   kind: event.kind,
   discipline: event.discipline,
   title: event.title,
   organiser: event.organiser,
+  logoUrl,
   startsOn: event.starts_on,
   endsOn: event.ends_on,
   startsAt: event.starts_at,
@@ -284,6 +286,16 @@ export const toPoster = (event: EventRow, categories: EventCategory[]): EventPos
   contact: event.contact,
   categories: event.order_published ? categories : categories.map((one) => ({ ...one, passesOn: null, passesAt: null })),
 });
+
+/** The logo of whoever organises. A poster without it is still a poster: a failure of the storage does not stop the page. */
+export async function organiserLogo(event: EventRow): Promise<string | null> {
+  try {
+    return await createOrganizationLogoUrlForOrganization(event.organization_id);
+  } catch (error) {
+    logger.error("club_events.logo_failed", error instanceof Error ? error : undefined);
+    return null;
+  }
+}
 
 export interface EventChange {
   at: string;

@@ -63,6 +63,7 @@ const poster: EventPoster = {
   discipline: "gaf",
   title: "Amistoso de primavera",
   organiser: "Club Marea",
+  logoUrl: null,
   startsOn: "2027-03-13",
   endsOn: "2027-03-13",
   startsAt: "10:00",
@@ -627,6 +628,17 @@ describe("the club that goes", () => {
       )
     );
     expect(screen.getByText("Alma Vidal, 2015")).toBeTruthy();
+  });
+  it("the logo of the organiser goes on the poster when it has one", () => {
+    show();
+    expect(screen.queryByRole("img", { name: /Logo/ })).toBeNull();
+    cleanup();
+    show({
+      poster: { ...poster, logoUrl: "https://example.invalid/logo.png" },
+    });
+    expect(
+      screen.getByRole("img", { name: "Logo de Club Marea" })
+    ).toBeTruthy();
   });
   it("whoever only reads is not told that the time is over", () => {
     show({ taking: false }, false);

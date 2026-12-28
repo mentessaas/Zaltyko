@@ -29,6 +29,7 @@ import {
   conflict,
   lockOwnClub,
   notFound,
+  organiserLogo,
   readCategories,
   readChanges,
   readEvent,
@@ -56,7 +57,7 @@ async function eventByLink(client: Parameters<typeof readEvent>[0], token: strin
 export async function readPoster(token: string): Promise<{ poster: EventPoster; taking: boolean } | null> {
   if (!(await areClubEventsAvailable())) return null;
   const event = await eventByLink(db, token);
-  return event ? { poster: toPoster(event, await readCategories(db, event.id)), taking: event.taking } : null;
+  return event ? { poster: toPoster(event, await readCategories(db, event.id), await organiserLogo(event)), taking: event.taking } : null;
 }
 
 /** The clubs that this person may enter: what `resolveEventActor` asks for, looked at again when she does it. */
@@ -474,6 +475,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
         )
       : [],
   ]);
+  const poster = toPoster(event, categories, await organiserLogo(event));
   const [{ going: goingNow }] = await rows<{ going: number }>(
     db,
     sql`select count(distinct athlete_id)::int as going from zaltyko.club_event_entries
@@ -481,7 +483,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
   );
   return {
     id: participation.id,
-    poster: toPoster(event, categories),
+    poster,
     status: event.status,
     over: event.over,
     open,
@@ -491,7 +493,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
     confirmed: isConfirmed(participation, event),
     paid: participation.paid,
     judge: event.shows_names ? participation.judge : null,
-    categories: toPoster(event, categories).categories,
+    categories: poster.categories,
     entries: entries.map((row) => ({
       id: row.id,
       revision: row.revision,

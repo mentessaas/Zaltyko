@@ -167,6 +167,8 @@ export interface EventPoster {
   discipline: EventDiscipline | null;
   title: string;
   organiser: string;
+  /** Its logo, by a link of minutes; null when it has none. */
+  logoUrl: string | null;
   startsOn: string;
   endsOn: string;
   startsAt: string | null;
