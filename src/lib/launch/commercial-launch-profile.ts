@@ -22,6 +22,8 @@ export interface CommercialLaunchProfile {
   taxId: string | null;
   /** Lectura de ZALTYKO_SELLER_PROFESSIONAL_ADDRESS en servidor; null si falta o está vacía. */
   professionalAddress: string | null;
+  /** Lectura de ZALTYKO_SELLER_PHONE en servidor. Obligatorio para vender a consumidores (art. 97.1.c TRLGDCU). */
+  phone: string | null;
   supportEmail: string;
   registrationStatus: "pending" | "verified";
   /** Fecha de alta censal (AAAA-MM-DD) que figura en el modelo 036/037. */
@@ -51,9 +53,10 @@ export interface CommercialLaunchProfile {
 /** Variables de entorno (solo servidor) con la identidad fiscal del vendedor. */
 export const SELLER_TAX_ID_ENV = "ZALTYKO_SELLER_TAX_ID";
 export const SELLER_PROFESSIONAL_ADDRESS_ENV = "ZALTYKO_SELLER_PROFESSIONAL_ADDRESS";
+export const SELLER_PHONE_ENV = "ZALTYKO_SELLER_PHONE";
 
 export type SellerIdentityEnvironment = Readonly<
-  Partial<Record<typeof SELLER_TAX_ID_ENV | typeof SELLER_PROFESSIONAL_ADDRESS_ENV, string | undefined>>
+  Partial<Record<typeof SELLER_TAX_ID_ENV | typeof SELLER_PROFESSIONAL_ADDRESS_ENV | typeof SELLER_PHONE_ENV, string | undefined>>
 >;
 
 function optionalServerValue(value: string | undefined): string | null {
@@ -74,11 +77,13 @@ export function readSellerIdentityFromEnvironment(
   environment: SellerIdentityEnvironment = {
     ZALTYKO_SELLER_TAX_ID: process.env.ZALTYKO_SELLER_TAX_ID,
     ZALTYKO_SELLER_PROFESSIONAL_ADDRESS: process.env.ZALTYKO_SELLER_PROFESSIONAL_ADDRESS,
+    ZALTYKO_SELLER_PHONE: process.env.ZALTYKO_SELLER_PHONE,
   }
-): Pick<CommercialLaunchProfile, "taxId" | "professionalAddress"> {
+): Pick<CommercialLaunchProfile, "taxId" | "professionalAddress" | "phone"> {
   return {
     taxId: optionalServerValue(environment[SELLER_TAX_ID_ENV]),
     professionalAddress: optionalServerValue(environment[SELLER_PROFESSIONAL_ADDRESS_ENV]),
+    phone: optionalServerValue(environment[SELLER_PHONE_ENV]),
   };
 }
 
@@ -93,7 +98,7 @@ export function readSellerIdentityFromEnvironment(
 // readSellerIdentityFromEnvironment. Cada bandera booleana se marca por
 // separado (ver docs/deployment/spain-seller-activation-2026-10-26.md).
 const declaredCommercialLaunchProfile: Readonly<
-  Omit<CommercialLaunchProfile, "taxId" | "professionalAddress">
+  Omit<CommercialLaunchProfile, "taxId" | "professionalAddress" | "phone">
 > = {
   legalName: "Elvis Valdes Inerarte",
   countryCode: "ES",
@@ -134,6 +139,11 @@ export function getCommercialLaunchProfile(
   });
 }
 
+/** Un teléfono español publicable: nueve cifras, con +34 o sin él. */
+export function isPublishableSpanishPhone(value: string): boolean {
+  return /^(?:\+34)?[6789]\d{8}$/u.test(value.replace(/[\s.-]/gu, ""));
+}
+
 export function getCommercialLaunchReadiness(
   profile: Readonly<CommercialLaunchProfile> = getCommercialLaunchProfile()
 ): { ready: boolean; missing: string[] } {
@@ -148,6 +158,8 @@ export function getCommercialLaunchReadiness(
     // Fuera del territorio IVA (IGIC/IPSI): el contrato de IVA peninsular no aplica.
     missing.push("seller_tax_territory_review");
   }
+  if (!profile.phone?.trim()) missing.push("seller_phone");
+  else if (!isPublishableSpanishPhone(profile.phone)) missing.push("seller_phone_format");
   if (profile.registrationStatus !== "verified") missing.push("registration");
   else if (!isIsoCalendarDate(profile.registrationVerifiedOn)) missing.push("registration_date");
   else if (!profile.taxId?.trim() || !profile.professionalAddress?.trim()) {

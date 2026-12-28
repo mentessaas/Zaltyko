@@ -102,7 +102,7 @@ describe("contenido del correo de confirmación de la contratación", () => {
   it("explica cómo cancelar desde el panel y que la factura llega aparte por FacturaDirecta", () => {
     const { text, html } = build();
     const panel = `https://staging.zaltyko.test/owner/subscription?organizationId=${organizationId}`;
-    expect(text).toContain("cancelar o cambiar de plan cuando quieras desde el panel");
+    expect(text).toContain("cancelar cuando quieras en el panel, en «Plan y facturación»");
     expect(text).toContain("el plan sigue activo hasta el final del periodo pagado");
     expect(text).toContain(panel);
     expect(html).toContain(`href="${panel}"`);
@@ -180,7 +180,7 @@ describe("primera factura pagada → datos de confirmación", () => {
     planCode: "starter" as const,
     billingInterval: "month" as const,
     subscriptionReference: "sub_synthetic",
-    subscriptionMetadata: { immediate_start_consent: "desistimiento-14d-v1" },
+    subscriptionMetadata: { immediate_start_consent: "desistimiento-14d-v2" },
     periodStartedAt: new Date("2026-11-14T10:00:00.000Z"),
     periodEndsAt: new Date("2026-12-14T10:00:00.000Z"),
   };
@@ -192,6 +192,19 @@ describe("primera factura pagada → datos de confirmación", () => {
     total: 2299,
     customer_email: "  Facturacion@Example.invalid ",
   };
+
+  it("dice cuántas sedes extra se han contratado, y solo si hay", () => {
+    const seller = { legalName: "Vendedora Sintética", taxId: null, supportEmail: "hola@example.invalid" };
+    const build = (extraLocations?: number) =>
+      buildSaasContractConfirmationEmail({
+        confirmation: saasContractConfirmationFromPaidInvoice({ ...baseInput, invoice, extraLocations })!,
+        organizationName: null, appUrl: "https://staging.zaltyko.test", seller,
+      }).text;
+    expect(build(2)).toContain("- Sedes extra: 2");
+    expect(build()).not.toContain("Sedes extra");
+    expect(build()).toContain("tienes 14 días naturales desde hoy para desistir");
+    expect(build()).toContain("https://staging.zaltyko.test/contrato-datos");
+  });
 
   it("toma base, IVA y total de la factura de Stripe", () => {
     expect(

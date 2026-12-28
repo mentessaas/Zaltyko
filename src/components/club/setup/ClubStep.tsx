@@ -271,7 +271,11 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
               <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold underline">
                 términos y condiciones
               </a>{" "}
-              y he leído la{" "}
+              y el{" "}
+              <a href="/contrato-datos" target="_blank" rel="noreferrer" className="font-semibold underline">
+                contrato de datos
+              </a>
+              , y he leído la{" "}
               <a href="/politica-privacidad" target="_blank" rel="noreferrer" className="font-semibold underline">
                 política de privacidad
               </a>

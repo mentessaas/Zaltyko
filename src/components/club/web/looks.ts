@@ -23,6 +23,7 @@ const PAGE_LOOKS: Record<string, Leotard> = {
   "kit-title": webLook("mandarina", "sun"),
   "terms-title": webLook("cielo", "band"),
   "privacy-title": webLook("cielo", "band"),
+  "data-title": webLook("cielo", "band"),
   "status-title": webLook("turquesa", "wave"),
   "faq-page-title": webLook("frambuesa", "v"),
   "gimnasia-artistica": webLook("frambuesa", "v"),

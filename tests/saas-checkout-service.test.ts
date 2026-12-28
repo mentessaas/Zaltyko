@@ -473,11 +473,11 @@ describe("Checkout reservation guards with isolated dependencies", () => {
         customer_update: { address: "auto", name: "auto" },
         metadata: {
           zaltyko_plan: "starter", zaltyko_academy_id: organizationId,
-          immediate_start_consent: "desistimiento-14d-v1",
+          immediate_start_consent: "desistimiento-14d-v2",
         },
         subscription_data: { metadata: {
           zaltyko_plan: "starter", zaltyko_academy_id: organizationId,
-          immediate_start_consent: "desistimiento-14d-v1",
+          immediate_start_consent: "desistimiento-14d-v2",
         } },
       });
       // Con `customer` no se puede usar customer_email: Checkout fija el email en el Customer.

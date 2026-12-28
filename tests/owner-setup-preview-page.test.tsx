@@ -59,7 +59,7 @@ describe("vista previa de Owner Setup", () => {
     );
     expect(
       screen.getByRole("checkbox", {
-        name: /Acepto los términos y condiciones y he leído la política de privacidad/,
+        name: /Acepto los términos y condiciones y el contrato de datos\s?, y he leído la política de privacidad/,
       })
     ).not.toBeChecked();
     expect(

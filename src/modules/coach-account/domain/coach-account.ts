@@ -1,3 +1,4 @@
+import { LEGAL_TEXTS_DATE } from "@/lib/legal/legal-date";
 import { z } from "zod";
 
 import {
@@ -31,7 +32,7 @@ export const COACH_START = "/entrenadora/empezar";
 export const COACH_PROFILE = "/entrenadora/perfil";
 
 /** The date of the terms she accepts (`/terminos`). A test keeps them in step. */
-export const COACH_TERMS_VERSION = "2026-10-26";
+export const COACH_TERMS_VERSION = LEGAL_TEXTS_DATE;
 
 export const COACH_NAME_MAX = 120;
 export const COACH_ZONE_MAX = 80;

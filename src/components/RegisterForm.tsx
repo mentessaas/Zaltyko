@@ -554,7 +554,18 @@ export function RegisterForm({
             Acepto los{" "}
             <Link href="/terminos" target="_blank" rel="noreferrer" className="font-semibold text-zaltyko-primary underline hover:text-zaltyko-primary-dark">
               términos y condiciones
-            </Link>{" "}
+            </Link>
+            {/* Only who opens a club decides about its data: nobody else signs that contract. */}
+            {role === "owner" && !directoryRegistration ? (
+              <>
+                {" "}
+                y el{" "}
+                <Link href="/contrato-datos" target="_blank" rel="noreferrer" className="font-semibold text-zaltyko-primary underline hover:text-zaltyko-primary-dark">
+                  contrato de datos
+                </Link>
+                ,
+              </>
+            ) : null}{" "}
             y he leído la{" "}
             <Link href="/politica-privacidad" target="_blank" rel="noreferrer" className="font-semibold text-zaltyko-primary underline hover:text-zaltyko-primary-dark">
               política de privacidad

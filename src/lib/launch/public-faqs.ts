@@ -28,7 +28,7 @@ const CLUB_ANSWERS: Record<string, string> = {
   "¿Qué pasa con los datos de los menores?":
     "Cada academia ve solo lo suyo. Una entrenadora ve las clases de sus sedes, sin las cuotas, y las notas de cada gimnasta solo las lee tu equipo. Los permisos y la información a las familias siguen siendo cosa del club.",
   "¿Qué pasa al terminar la prueba o si cancelo?":
-    "La prueba de Club dura 30 días, una vez cada 12 meses, y no pide tarjeta. Al terminar vuelves a Gratis y no se borra nada. Si tienes más gimnastas o más equipo de lo que cabe en Gratis, lo ves todo, pero no puedes cambiar nada hasta que archives lo que sobra o contrates Club.",
+    "La prueba de Club dura 30 días, una vez cada 12 meses, y no pide tarjeta. Al terminar vuelves a Gratis y no se borra nada. Si tienes más gimnastas de las que caben en Gratis, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran o contrates Club.",
 };
 
 export const CLUB_FAQS = ESSENTIAL_FAQS.map((faq) => ({ ...faq, answer: CLUB_ANSWERS[faq.question] ?? faq.answer }));
