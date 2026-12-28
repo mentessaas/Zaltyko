@@ -219,10 +219,8 @@ export function OwnerAthleteImportWorkspace({
           datos del tutor. Máximo 1.000 filas y 2 MB.
         </p>
         <p className={ownerUi.muted}>
-          <strong>Teléfono del tutor:</strong> con prefijo internacional y sin espacios, por ejemplo{" "}
-          <code>+34600000000</code>. «+34 600 000 000» o «600000000» no se aceptan, igual que en la ficha del
-          tutor. Si escribes en Excel sobre la plantilla CSV, empieza por un apóstrofo (<code>&apos;+34600000000</code>)
-          para que Excel no lo convierta en número; la plantilla Excel ya trae esa columna como texto.
+          <strong>Teléfono:</strong> como lo tengas, «612 34 56 78» o <code>+34612345678</code>. Si es de otro país, con su
+          prefijo. Uno incompleto no deja fuera a la gimnasta: entra sin él y te decimos cuál es.
         </p>
         <div className="flex flex-wrap gap-3">
           <button

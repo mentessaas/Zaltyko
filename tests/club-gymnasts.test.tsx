@@ -233,6 +233,53 @@ describe("her record", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("gymnast-vera"));
   });
 
+  it("adds her mother without leaving the record, and says who pays", async () => {
+    let saved = false;
+    answers = [[/adults/, () => { saved = true; return { familyId: "f", joined: true }; }], [/record/, () => record(NOA, { family: saved ? family : [{ familyId: "f", guardians: [] }] })]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Añadir a su madre o su padre" }));
+    await user.type(screen.getByLabelText("Nombre y apellidos"), "Rosa Molina");
+    await user.type(screen.getByLabelText("Teléfono (opcional)"), "600 11 22 33");
+    await user.dblClick(screen.getByRole("button", { name: "Guardar" }));
+    const [call, ...more] = calls(/adults/);
+    expect([call!.init!.method, call!.url, JSON.parse(String(call!.init!.body)), more]).toEqual(["POST", "/api/v1/owner/athletes/noa/adults", { organizationId: "org", name: "Rosa Molina", phone: "600 11 22 33", email: null }, []]);
+    expect(await screen.findByText("Rosa Molina ya estaba en el club: ahora son la misma familia.")).toBeTruthy();
+    expect(screen.getByText("Paga las cuotas")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Añadir a otra persona" })).toBeTruthy();
+  });
+
+  it("asks before two families become one, saying who pays, and sends her answer", async () => {
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Rosa Molina", families: [{ familyId: "fam", gymnasts: ["Vera Molina"], payer: "Luis Molina" }] } };
+    answers = [[/adults/, (_url, init) => {
+      if (JSON.parse(String(init!.body)).sameFamily === undefined) return new Response(JSON.stringify(match), { status: 409 });
+      return { familyId: "f", joined: false };
+    }], [/record/, () => record(NOA, { family: [] })]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Añadir a su madre o su padre" }));
+    await user.type(screen.getByLabelText("Nombre y apellidos"), "Rosa Molina");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    const question = await screen.findByText("Rosa Molina ya está en el club, con Vera Molina. ¿Es la misma familia?");
+    await waitFor(() => expect(document.activeElement).toBe(question));
+    expect(screen.getByText(/sus cuotas irán juntas, las paga Luis Molina y quien ya entra en Zaltyko por esa familia verá también a Noa\./)).toBeTruthy();
+    // Going back keeps what she wrote.
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.getByLabelText("Nombre y apellidos")).toHaveValue("Rosa Molina");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await user.click(await screen.findByRole("button", { name: "No, es otra familia" }));
+    expect(await screen.findByText("Rosa Molina ya está en su ficha.")).toBeTruthy();
+    expect(calls(/adults/).map(({ init }) => JSON.parse(String(init!.body)).sameFamily)).toEqual([undefined, undefined, null]);
+  });
+
+  it("does not offer it to who sees only one site", async () => {
+    answers = [[/record/, () => record(NOA, { family: [] })]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, canPlace: false } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    expect(await screen.findByText("Todavía no hay nadie apuntado.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Añadir a su madre/ })).toBeNull();
+  });
+
   it("shows the gymnast she made only while her family shows it to the club", async () => {
     const avatar = { hair: "afro", hairColor: "negro", skin: "t7", glasses: "no", bow: "si" } as const;
     answers = [[/athletes\/noa\/record/, () => record(NOA)], [/athletes\/vera\/record/, () => record(VERA, { avatar })]];

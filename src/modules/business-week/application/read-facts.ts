@@ -5,6 +5,7 @@ import { getAppUrl } from "@/lib/env";
 import { isAdmissionStorageAvailable } from "@/modules/admissions/application/admission-storage";
 import { trialRequestShareUrl } from "@/modules/admissions/domain/trial-request";
 import { getGroupsByCoach } from "@/modules/coach-assignment/application/coach-assignment-service";
+import { readWrittenPhone } from "@/modules/families/domain/guardian-contact-normalization";
 import { isSeasonOffered } from "@/modules/group-season/application/season-service";
 import { localDate, safeTimezone } from "@/modules/habitual-use/domain/local-time";
 import { displayName, inSites, type DirectoryAccess } from "@/modules/owner-directory/application/access";
@@ -222,7 +223,8 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   const { count, latest } = attention.unrecordedSessions;
   return {
     today, club: scope.organization.name, director: academy.director, country: academy.country, currency, open: academy.open,
-    groups, gymnasts, requests: requestRows ? rowsOf<WeekRequest>(requestRows) : null,
+    groups, gymnasts, // As the family wrote it, «655 44 33 22», WhatsApp does not open: with the prefix of the country of the club, it does.
+    requests: requestRows ? rowsOf<WeekRequest>(requestRows).map((one) => ({ ...one, phone: one.phone ? (readWrittenPhone(one.phone, academy.country) ?? one.phone) : one.phone })) : null,
     link: link ? trialRequestShareUrl(getAppUrl(), link) : null,
     debts, lists: { count, id: latest?.id ?? null, name: latest?.className ?? null }, marks,
   };

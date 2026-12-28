@@ -21,54 +21,13 @@ import { isAdmissionStorageAvailable } from "@/modules/admissions/application/ad
 import { publicTrialRequestSchema } from "@/modules/admissions/domain/trial-request";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
+import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
+
 /**
- * P2 #15 · Solicitudes de prueba sobre PostgreSQL desechable de GitHub.
+ * P2 #15 · Solicitudes de prueba sobre PostgreSQL desechable (GitHub o un contenedor local de usar y tirar).
  * Instala el candidato SQL solo aquí, después de todos los guardas; nunca en
  * un proyecto enlazado ni con credenciales externas.
  */
-const disposablePgEnabled =
-  process.env.ZALTYKO_PG_INTEGRATION === "1" &&
-  process.env.GITHUB_ACTIONS === "true" &&
-  process.env.RUNNER_OS === "Linux" &&
-  process.env.NODE_ENV === "test";
-
-function assertDisposableTarget() {
-  const connection = process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL;
-  let target: URL;
-  try {
-    target = new URL(connection ?? "");
-  } catch {
-    throw new Error("The disposable PostgreSQL target is invalid");
-  }
-  if (
-    !disposablePgEnabled ||
-    !["postgres:", "postgresql:"].includes(target.protocol) ||
-    !["127.0.0.1", "localhost", "::1"].includes(target.hostname) ||
-    target.username !== "supabase_admin" ||
-    !target.password ||
-    !target.port ||
-    target.pathname !== "/postgres" ||
-    [process.env.DATABASE_URL, process.env.DATABASE_URL_POOL, process.env.DATABASE_URL_DIRECT].some(
-      (value) => value !== connection
-    )
-  ) {
-    throw new Error("Disposable GitHub Linux loopback Postgres is required");
-  }
-  for (const name of [
-    "SUPABASE_ACCESS_TOKEN",
-    "SUPABASE_DB_PASSWORD",
-    "SUPABASE_DB_URL",
-    "SUPABASE_PROJECT_REF",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "E2E_TARGET_SUPABASE_PROJECT_REF",
-    "STRIPE_SAAS_TEST_SECRET_KEY",
-    "STRIPE_SAAS_LIVE_SECRET_KEY",
-    "VERCEL_TOKEN",
-  ]) {
-    if (process.env[name]) throw new Error("External credentials are forbidden");
-  }
-}
-
 const candidate = () =>
   readFileSync(
     resolve(process.cwd(), "docs/deployment/candidates/20261110120000_admission_requests_candidate.sql"),
@@ -184,7 +143,7 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
   }
 
   beforeAll(async () => {
-    assertDisposableTarget();
+    assertDisposablePostgres();
     expect(await isAdmissionStorageAvailable(db)).toBe(false);
     // The preflight refuses an existing partial relation before touching ACLs.
     await expect(
@@ -349,12 +308,14 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
 
   it("aísla la bandeja por academia y por sede", async () => {
     const inA2 = await newRequest(a.locationIds[1]!);
-    const inA1 = await newRequest(a.locationIds[0]!);
+    const inA1 = await submitPublicTrialRequest(publicRequest(tokenA, a.locationIds[0]!, { contactPhone: "655 44 33 22" }));
 
     const ownerView = await listOwnerTrialRequests({ scope: await scopeFor(ownerA.userId, a.organizationId), view: "open", page: 1, pageSize: 100 });
     expect(ownerView.items.map((item) => item.id)).toEqual(expect.arrayContaining([inA1.requestId, inA2.requestId]));
     expect(ownerView.items.every((item) => a.locationIds.includes(item.locationId))).toBe(true);
     expect(ownerView.canManage).toBe(true);
+    // Lo que la familia escribe sin prefijo se lee con el país del club.
+    expect(ownerView.items.find((item) => item.id === inA1.requestId)!.contactPhone).toBe("+34655443322");
     expect(ownerView.links.map((item) => item.token)).toContain(tokenA);
 
     const managerScope = await scopeFor(managerA1.userId, a.organizationId);
@@ -429,12 +390,54 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
       where a.organization_id = ${a.organizationId}::uuid and a.id = ${converted.convertedAthleteId}::uuid
     `);
     expect(person.rows[0]).toEqual({ given_name: "Lúa", family_name: "Sintética Prueba" });
+    // Quien escribió pasa a la ficha con su contacto, y es quien paga: nadie lo vuelve a escribir.
+    const adults = await db.execute(sql`
+      select p.given_name || ' ' || p.family_name as name, payer.is_primary as pays,
+        (select string_agg(c.kind::text || ':' || c.value, ' ' order by c.kind::text) from zaltyko.guardian_contacts c where c.guardian_id = g.id) as contacts
+      from zaltyko.family_members m
+      join zaltyko.family_guardians link on link.family_id = m.family_id
+      join zaltyko.guardians g on g.id = link.guardian_id
+      join zaltyko.people p on p.id = g.person_id
+      join zaltyko.family_payers payer on payer.family_id = m.family_id and payer.guardian_id = g.id
+      where m.athlete_id = ${converted.convertedAthleteId}::uuid
+    `);
+    expect(adults.rows).toEqual([expect.objectContaining({ name: "Persona Sintética", pays: true, contacts: expect.stringContaining("email:") })]);
+    // El registro de la conversión no lleva ni el nombre ni el contacto (ADR 0006).
+    expect(JSON.stringify((await db.execute(sql`select after, metadata from zaltyko.audit_log where organization_id = ${a.organizationId}::uuid`)).rows)).not.toContain("Sintética");
     // No crea inscripción ni cuota: solo la ficha y la familia.
     expect(await count("enrollments", a.organizationId)).toBe(0);
     await expect(
       convertTrialRequest({ scope: ownerScope, userId: ownerA.userId, requestId: request.requestId, command: enrollmentCommand(a.organizationId) })
     ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(await athleteCount(a.organizationId)).toBe(before + 1);
+  });
+
+  it("quien escribe con los datos de una madre del club no mete a nadie en su familia: lo decide la dirección", async () => {
+    const ownerScope = await scopeFor(ownerA.userId, a.organizationId);
+    const convert = (requestId: string, sameFamily?: string | null) =>
+      convertTrialRequest({ scope: ownerScope, userId: ownerA.userId, requestId, command: { ...enrollmentCommand(a.organizationId), sameFamily } });
+    const familyOf = async (athleteId: string | null) =>
+      (await db.execute(sql`select family_id::text as id from zaltyko.family_members where athlete_id = ${athleteId}::uuid and ends_on is null`)).rows as Array<{ id: string }>;
+    const asked = { ...publicRequest(tokenA, a.locationIds[0]!), contactEmail: `madre-${randomUUID()}@example.invalid` };
+    const again = async () => submitPublicTrialRequest({ ...publicRequest(tokenA, a.locationIds[0]!), contactEmail: asked.contactEmail });
+    const first = await convert((await submitPublicTrialRequest(asked)).requestId);
+    const [family] = await familyOf(first.convertedAthleteId);
+
+    const second = await again();
+    const before = await athleteCount(a.organizationId);
+    await expect(convert(second.requestId)).rejects.toMatchObject({
+      code: "FAMILY_MATCH", status: 409, details: { adult: "Persona Sintética", families: [{ familyId: family!.id, gymnasts: ["Lúa Sintética Prueba"], payer: "Persona Sintética" }] },
+    });
+    // Nada a medias: ni la ficha, y la solicitud sigue abierta para responder.
+    expect(await athleteCount(a.organizationId)).toBe(before);
+    const sister = await convert(second.requestId, family!.id);
+    expect(await familyOf(sister.convertedAthleteId)).toEqual([family]);
+    const [note] = (await db.execute(sql`select after from zaltyko.audit_log where action = 'admission_request.converted' and target_id::text = ${second.requestId}`)).rows as Array<{ after: object }>;
+    expect(note!.after).toMatchObject({ joined: true, familyId: family!.id });
+
+    const stranger = await convert((await again()).requestId, null);
+    expect(await familyOf(stranger.convertedAthleteId)).not.toEqual([family]);
+    expect(await familyOf(stranger.convertedAthleteId)).toHaveLength(1);
   });
 
   it("dos conversiones a la vez: una ficha y un 409", async () => {

@@ -8,6 +8,7 @@ import { organizationMembers } from "@/db/zaltyko-schema";
 import { OldClub, oldClubMail } from "@/components/club/setup/OldClub";
 import { ClubStep } from "@/components/club/setup/SetupLazy";
 import { SetupScreen } from "@/components/club/setup/SetupScreen";
+import { WaitingInvitation } from "@/components/club/setup/WaitingInvitation";
 import { OwnerSetupForm } from "@/components/owner-dashboard/OwnerSetupForm";
 import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
@@ -23,6 +24,7 @@ import { canSetUp } from "@/modules/owner-dashboard/application/club-setup";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { coachHomeHref } from "@/modules/owner-dashboard/domain/coach-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { waitingInvitation } from "@/modules/staff/application/waiting-invitation";
 
 export const dynamic = "force-dynamic";
 
@@ -128,6 +130,13 @@ export default async function OwnerSetupPage({
   }
   if (existing) redirect(`/owner?organizationId=${existing.organizationId}`);
   if (coachSeat) redirect(coachHomeHref({ organizationId: coachSeat.organizationId }));
+
+  // Invited to a team or to see her daughter: she did not come to set up a club.
+  if (isNewUiEnabled() && user.email && user.email_confirmed_at && (await searchParams)?.nuevo !== "1") {
+    // Only a help: without it she sees the first step, as before.
+    const waiting = await waitingInvitation(user.email).catch(() => null);
+    if (waiting) return <WaitingInvitation {...waiting} />;
+  }
 
   let contractualConsent: {
     policyVersion: string;

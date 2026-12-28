@@ -74,13 +74,19 @@ describe("the list while it is corrected", () => {
     const { rows, notes } = readList([
       line(1, "Ana", "García", "Alevín A"), line(2, "Luz", "Mar", "alevin-a."), line(3, "Eva", "Sanz", "B"), line(4, "Noa", "Campos", "Grupo B"),
       line(5, "Mía", "Paz", "B", { issues: [{ severity: "warning", code: "CONTACT_NOT_IMPORTED", message: "El teléfono no lleva nombre." }, { severity: "warning", code: "NAME_SPLIT", message: "x" }] }),
+      line(7, "Ona", "Rius", "B", { issues: [{ severity: "warning", code: "PHONE_NOT_READ", message: "El teléfono «61» no está completo." }] }),
       line(6, "Sol", "Gil", "B", { values: { ...line(6, "Sol", "Gil", "B").values, guardianGivenName: "María José", guardianFamilyName: "López", guardianRelationship: "legal_guardian" } }),
     ]);
     expect(groupNames(rows)).toEqual(["Alevín A", "Grupo B"]);
     expect([groupName(" b "), plain("Base-1") === plain("base 1")]).toEqual(["Grupo b", true]);
     // A split name is seen on the rack; a phone that is lost is not.
-    expect(notes).toEqual([{ row: 5, name: "Mía Paz", why: "El teléfono no lleva nombre." }]);
+    expect(notes).toEqual([{ row: 5, name: "Mía Paz", why: "El teléfono no lleva nombre." }, { row: 7, name: "Ona Rius", why: "El teléfono «61» no está completo." }]);
     expect(toTable(rows).split("\r\n").at(-1)).toBe('"Sol";"Gil";"";"Grupo B";"María José";"López";"tutor legal";"";""');
+  });
+
+  it("keeps who does not fit in the plan: the screen offers how to go on with the whole list", () => {
+    const { rows, left } = readList([line(1, "Ana", "García", "Base"), line(2, "Luz", "Mar", "", { status: "error", issues: [{ severity: "error", code: "PLAN_LIMIT", message: "No cabe." }] })]);
+    expect([rows.map(({ givenName }) => givenName), left]).toEqual([["Ana", "Luz"], []]);
   });
 
   it("guesses the sport by the name of the group and otherwise takes the first", () => {
@@ -186,6 +192,47 @@ describe("the gymnasts", () => {
   const urls = () => asked.map(({ method, url }) => `${method} ${url.split("?")[0]!.replace("/api/v1/owner/", "")}`);
   const created = () => asked.filter(({ method, url }) => method === "POST" && url.endsWith("/groups")).map(({ body }) => body);
 
+  it("offers the free month to a club that does not fit, goes on with the same list and asks for no card", async () => {
+    plan = { current: 0, limit: 2 };
+    const before = answer;
+    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ ok: true, data: { trialId: "t" } }, { status: 201 }) : before(call));
+    start();
+    await paste();
+    expect(screen.getByText(/Son 3 y tu plan llega a 2/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Son estas" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Probar Club 30 días" }));
+    await screen.findByRole("button", { name: "Son estas" });
+    const [trial] = asked.filter(({ url }) => url.includes("trial"));
+    expect([trial!.method, trial!.body]).toEqual(["POST", { organizationId: ORG }]);
+    expect(trial!.headers["idempotency-key"]).toBeTruthy();
+    expect(screen.getByText(/Tienes 30 días de Club/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ana García/ })).toBeTruthy();
+  });
+
+  it("says why when the free month is not for this club, and she can still take some out", async () => {
+    plan = { current: 0, limit: 2 };
+    const before = answer;
+    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ code: "TRIAL_NOT_ELIGIBLE", detail: "Ya usaste la prueba este año." }, { status: 409 }) : before(call));
+    start();
+    await paste();
+    await user.click(screen.getByRole("button", { name: "Probar Club 30 días" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Ya usaste la prueba este año.");
+    await user.click(screen.getByRole("button", { name: /Vera Santos/ }));
+    await user.click(screen.getByRole("button", { name: "Quitar de la lista" }));
+    expect(screen.getByRole("button", { name: "Son estas" })).toBeTruthy();
+  });
+
+  it("names the columns of her list that are not used, and where what they pay goes", async () => {
+    const before = answer;
+    answer = (call) => {
+      const data = before(call);
+      return call.url.includes("/preview") ? { ...(data as object), headers: ["Nombre", "Cuota", "Talla", ""], mapping: { givenName: 0, familyName: null } } : data;
+    };
+    start();
+    await paste();
+    expect(screen.getByText(/No usamos las columnas «Cuota» y «Talla»/).textContent).toContain("Lo que paga cada grupo lo pones después, en Cobros.");
+  });
+
   it("shows them by group, creates the groups and only then saves them", async () => {
     start();
     await paste();
@@ -284,8 +331,8 @@ describe("the gymnasts", () => {
     plan.limit = 2;
     start();
     await paste();
-    expect(screen.getByText(/Tu plan llega a 2 gimnastas/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Son estas" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Son 3 y tu plan llega a 2/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Son estas" })).toBeNull();
   });
 
   it("joins what she pastes later to what she had already corrected, and asks for the declaration again", async () => {

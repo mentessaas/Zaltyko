@@ -11,7 +11,7 @@ Objetivo: que una academia que vive en Excel pase sus gimnastas, sus tutores y s
 1. **Gimnastas → «Importar desde Excel o CSV»** (`/owner/athletes/import`). Solo lo ven la propiedad y la administración con todas las sedes.
 2. **Plantilla.** Se puede bajar en CSV (separado por `;`, con BOM UTF-8) o en Excel (.xlsx).
    - Solo trae los títulos en español; no hay fila de ejemplo que pueda importarse por error.
-   - Los títulos llevan el formato donde es fácil equivocarse: «Fecha de nacimiento (DD/MM/AAAA)» y «Teléfono del tutor (+34600000000, sin espacios)». El texto entre paréntesis se ignora al reconocer columnas.
+   - Los títulos llevan el formato donde es fácil equivocarse: «Fecha de nacimiento (DD/MM/AAAA)». El texto entre paréntesis se ignora al reconocer columnas.
    - En la plantilla Excel, la columna del teléfono ya tiene formato de texto para que Excel no quite el `+`.
    - La pantalla explica lo mismo y, para el CSV abierto en Excel, cómo escribir el teléfono como texto.
 3. **Fichero.** Se sube un CSV o un `.xlsx`. Del Excel se lee la primera hoja.
@@ -36,8 +36,10 @@ Las reglas son las mismas que las del alta manual y el editor de contactos; no h
 | Grupo | No | Nombre de un grupo activo de una sede activa de la academia, sin distinguir mayúsculas ni tildes. Si no existe o hay dos con ese nombre, la fila da error. |
 | Nombre y apellidos del tutor | Si hay tutor | Si solo hay «Nombre del tutor» con varias palabras, la primera se toma como nombre y el resto como apellidos, con aviso. |
 | Email del tutor | No | La misma validación que el editor de contactos (`z.email()`, hasta 254 caracteres, en minúsculas). |
-| Teléfono del tutor | No | La misma regla que el editor: E.164 tal cual, `+34600000000`. No se quitan espacios ni se adivina el prefijo. |
+| Teléfono del tutor | No | Como lo escribe el club: «612 34 56 78», «0034…» o `+34612345678`. Sin prefijo se lee con el país del club (España, México, Colombia, Chile y Perú); en los demás hay que escribirlo. Uno incompleto **no deja fuera a la gimnasta**: entra sin él, con aviso. Lo mismo con un correo mal escrito. Se guarda siempre en E.164. |
 | Parentesco | No | Madre o padre, tutor legal, acogida u otro. Si está vacío se registra madre o padre; si no se reconoce, «otro». Ambos casos dan aviso. |
+
+La columna del adulto se reconoce por «Madre/padre», «Madre», «Tutor/a», «Responsable», «Contacto» y otras formas (`HEADER_SYNONYMS`). Si la lista trae una columna para la madre y otra para el padre, entra un solo adulto y su nombre nunca va con el teléfono ni el correo del otro. Las columnas que no se usan se dicen una vez, con su nombre («No usamos la columna «Cuota»…»).
 
 ## Qué se crea por cada fila válida
 
@@ -54,7 +56,7 @@ Las reglas son las mismas que las del alta manual y el editor de contactos; no h
 - **El alta en el grupo**, si la fila lo trae: activa desde la fecha local de la sede, con su historial. Si el grupo se llena, la fila siguiente no se importa.
 - **Sin grupo**, la gimnasta queda en la bandeja de Gimnastas sin asignar, igual que con el alta manual.
 
-No se crea pagador. Tampoco inscripción en clases, salvo con grupos y clases unidos (más abajo). La familia queda «incompleta» hasta elegir un pagador desde el flujo de siempre.
+No se crea pagador: la primera vez que se preparan las cuotas, «¿Quién paga?» lo pregunta una sola vez para todas las familias con un solo adulto (`cobros.md`). Tampoco inscripción en clases, salvo con grupos y clases unidos (más abajo). La familia queda «incompleta» hasta entonces.
 
 ## Pasted lists (2026-12-23)
 
@@ -208,8 +210,8 @@ La coordinación, el entrenador y cualquier rol con sedes limitadas reciben 403.
 
 1. **Quién importa.** Hoy solo la propiedad o la administración con todas las sedes, como el alta manual. ¿Se amplía a la coordinación, o a sedes limitadas importando solo a sus grupos?
 2. **Fecha de nacimiento.** Es opcional, como en el alta manual; sin ella los duplicados se comparan solo por nombre y hay más falsos duplicados. ¿Se hace obligatoria en la importación?
-3. **Pagador.** Como en el alta manual, el tutor importado no queda como pagador y la familia queda «incompleta». ¿Debe ser pagador principal?
-4. **Teléfono.** Se aplica la regla exacta del editor: E.164 sin espacios. «+34 600 000 000» y «600000000» dan error. ¿Se aceptan espacios o se asume +34 en la importación y en el editor?
+3. **Pagador.** *Propuesto el 28-12-2026, tras recorrer un club de 34 gimnastas: no se decide al importar; se pregunta una vez, con sus nombres a la vista, al preparar el primer mes. Fusionarlo es aceptarlo.*
+4. **Teléfono.** *Propuesto el 28-12-2026: en la importación y al añadir a un adulto desde la ficha se aceptan espacios y se usa el país del club. El editor antiguo de contactos sigue pidiendo el prefijo. Fusionarlo es aceptarlo.*
 5. **Gimnasta existente con el mismo nombre y sin fecha.** Hoy la fila no se importa. ¿Se prefiere importarla con aviso?
 6. **Tutor existente con varias familias.** Hoy da error. ¿Se ofrece elegir la familia en la vista previa?
 7. **Texto de la declaración.** «Declaro que tengo base legal para tratar estos datos y que he informado a las familias». ¿Lo revisa la persona de protección de datos?

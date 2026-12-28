@@ -8,7 +8,7 @@ Code: `src/components/club/fees/`, `src/modules/owner-directory/application/{clu
 - The title is the answer: "Faltan 376 € por cobrar". Below, how much of this month's fees is paid.
 - Each group with what its gymnasts owe and how many fees of the month are paid. One tap filters. A gymnast in two groups counts in both, so the
   groups do not add up to the total.
-- **Deben**: one line per family, what is late first, then the oldest due day, then by surname. **Pagadas**: every fee of the month paid and nothing else owed.
+- **Deben**: one line per family, what is late first, then the oldest due day, then by surname. **Pagadas**: every fee paid, of this month or prepared ahead, and nothing else owed. A club that starts at the end of a month begins by the next one: then Cobros says so and does not ask for a month nobody pays.
 - Two currencies are never added.
 - `?vista=detalle` keeps the previous screen: reminder settings, automatic collection and payments by receipt number.
 
@@ -19,6 +19,8 @@ Code: `src/components/club/fees/`, `src/modules/owner-directory/application/{clu
   keeps what is left and "Volver a intentarlo" sends the same requests: nothing is recorded twice. After a lost answer nothing else can be written.
 - Each one carries what the person saw owed (`expectedOutstandingCents`). If somebody else recorded a payment meanwhile, it is refused.
 - A payment cannot be undone from any screen. That is why nothing says how it was paid until she does, and the button says the amount and how.
+
+- With euros, "Otro" is called "Bizum u otro": the ledger keeps it as `other`. A comma with three figures ("55,555") is refused, not read as thousands.
 
 ## "Recordar"
 
@@ -44,6 +46,14 @@ column `groups.monthly_price_plan_id`. Otherwise there is no link and the addres
 - Undoing a payment.
 - Money returned by the automatic collection still counts as collected, as in the rest of the panel. That collection is off in production.
 - A fee being collected automatically cannot be paid here; `?vista=detalle` pays the others.
+
+## Who pays, once
+
+Walked on 2026-12-28 with a club of 34: the list brings one adult with each gymnast, and the month asked for the payer of 31 families one by one, in
+the previous screen, writing the adult again. Now `WhoPays.tsx` asks once: "En 31 familias hay un solo adulto apuntado. Si es quien paga, dilo de una
+vez para todas", with their names to look at. With two adults she taps who pays; with none it goes to the record of the gymnast, where an adult is added.
+`POST /api/v1/owner/families/payers` over `families/application/family-adults.ts`: owner or administrator with every site, up to 500 families, from the
+first day of the month that is prepared. It charges nobody, and a family that already has who pays stays as it is.
 
 ## The fees of the month, all at once
 

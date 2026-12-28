@@ -7,6 +7,7 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+<<<<<<< HEAD
 ## 2026-12-28 — Eventos entre clubes, primera parte (apagada)
 
 - Un club crea un amistoso, una competición, una exhibición, un campus o un curso y pasa un enlace. Los demás clubes apuntan gimnastas de su lista y
@@ -16,6 +17,8 @@ source:
 - Interruptor `ZALTYKO_CLUB_EVENTS_ENABLED`, apagado en todas partes. SQL candidato `20261228180000_club_events_candidate.sql`, sin aplicar en ningún
   entorno. Antes de encenderlo falta el párrafo de los textos legales. ADR-0038 y `docs/producto/eventos-entre-clubes.md`.
 
+=======
+>>>>>>> origin/main
 ## 2026-12-28 — El mismo precio para todos, y la web al día
 
 - Fuera el precio de fundador para clubes de Málaga (Elvis: «esto no lo quiero»): portada, precios, preguntas, España y condiciones. El pago ya no deja escribir códigos y rechaza una sesión con descuento.
@@ -56,6 +59,20 @@ source:
 - La regla está una sola vez, en `src/modules/saas-billing/domain/renewal-margin.ts`, y la usan el plan del club y el cobro automático de cuotas. Con un pago pendiente, el cobro automático de cuotas sigue parado, como antes.
 - «Plan y facturación» dice que se está cobrando la renovación o hasta qué día sigue en Club si el cobro ha fallado. Ya no manda a unas facturas que están ocultas.
 - Sin SQL ni interruptores. Los cobros reales siguen cerrados.
+
+## 2026-12-28 — El primer mes de un club, sin tapones
+
+Recorrido entero de un club inventado de 34 gimnastas en la web de pruebas, como dueña, entrenadora y madre. Lo que frenaba:
+
+- **La lista** entra como la tiene un club: «Madre/padre», «612 34 56 78». Un teléfono incompleto ya no deja fuera a la gimnasta, y se dice qué columnas no se usan.
+- **Más de 30 gimnastas:** el alta ofrece allí mismo los 30 días de Club, sin perder la lista.
+- **Quién paga** se pregunta una vez para todas las familias con un solo adulto, no una a una.
+- **Invitadas al equipo o a ver a su hija:** al abrir la cuenta vuelven a la invitación; ya no se les pide el nombre de su club.
+- **La madre** se añade desde la ficha, y pasa sola desde la solicitud de prueba. Si el club ya tiene a esa persona, pregunta si es la misma familia y quién paga: nunca las junta sola.
+- **Cobros:** cuenta como pagado lo que se preparó por adelantado y no insiste con un mes que nadie paga. «Bizum u otro». «55,555» no son 55.555 €.
+- Quien empieza a final de mes va directo a preparar el siguiente. A quien pide una prueba se le escribe por WhatsApp, aunque ponga su teléfono sin prefijo.
+- Los niveles sin poner tienen salida, «Tu semana» abre WhatsApp con el mensaje escrito, los errores del registro salen junto a su campo y nada tapa el botón.
+- Sin SQL ni interruptores. Quedan apuntados: cerrar el club unos días, cambiar una ficha sin salir de ella y la pantalla del plan.
 
 ## 2026-12-28 — «Tu semana»: una cosa que hacer por el club (apagada)
 

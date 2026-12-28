@@ -5,7 +5,7 @@
  * rules follow the manual intake: date of birth optional, contacts normalized
  * exactly like the guardian contact editor, no payer.
  */
-import { normalizeOwnerGuardianContact } from "@/modules/families/domain/guardian-contact-normalization";
+import { normalizeOwnerGuardianContact, readWrittenPhone } from "@/modules/families/domain/guardian-contact-normalization";
 
 export const ATHLETE_IMPORT_FIELDS = [
   "givenName",
@@ -45,7 +45,6 @@ export const ATHLETE_IMPORT_FIELD_LABELS: Readonly<Record<AthleteImportField, st
 export const ATHLETE_IMPORT_TEMPLATE_HEADERS: Readonly<Record<AthleteImportField, string>> = {
   ...ATHLETE_IMPORT_FIELD_LABELS,
   dateOfBirth: "Fecha de nacimiento (DD/MM/AAAA)",
-  guardianPhone: "Teléfono del tutor (+34600000000, sin espacios)",
 };
 
 /** Header spellings recognised for each field, already normalised. */
@@ -62,10 +61,28 @@ const HEADER_SYNONYMS: Readonly<Record<AthleteImportField, readonly string[]>> =
     "birth date",
   ],
   group: ["grupo", "grupo de entrenamiento", "group"],
-  guardianGivenName: ["nombre del tutor", "nombre tutor", "tutor", "nombre de la tutora", "nombre tutora", "tutora"],
-  guardianFamilyName: ["apellidos del tutor", "apellidos tutor", "apellidos de la tutora", "apellidos tutora"],
-  guardianEmail: ["email del tutor", "email tutor", "email", "correo", "correo electronico", "e mail", "mail"],
-  guardianPhone: ["telefono del tutor", "telefono tutor", "telefono", "movil", "tel"],
+  guardianGivenName: [
+    "nombre del tutor", "nombre tutor", "tutor", "nombre de la tutora", "nombre tutora", "tutora", "tutor tutora", "tutora tutor",
+    // What a club calls that column.
+    "madre padre", "padre madre", "madre o padre", "padre o madre", "madre", "padre", "mama", "papa", "madre padre tutor", "padre madre tutor",
+    "madre padre o tutor", "padre madre o tutor", "nombre de la madre", "nombre madre", "nombre del padre", "nombre padre", "nombre madre padre",
+    "nombre padre madre", "nombre de la madre o padre", "nombre del padre o madre", "madre padre tutor legal", "familiar", "adulto", "adulto responsable",
+    "responsable", "contacto", "persona de contacto", "progenitor", "progenitora", "progenitores", "representante", "representante legal", "apoderado", "acudiente",
+  ],
+  guardianFamilyName: [
+    "apellidos del tutor", "apellidos tutor", "apellidos de la tutora", "apellidos tutora", "apellidos madre", "apellidos de la madre",
+    "apellidos padre", "apellidos del padre", "apellidos madre padre", "apellidos padre madre",
+  ],
+  guardianEmail: [
+    "email del tutor", "email tutor", "email", "correo", "correo electronico", "e mail", "mail", "email madre", "email de la madre", "email padre",
+    "email del padre", "email madre padre", "email padre madre", "correo madre", "correo de la madre", "correo padre", "correo del padre",
+    "email de contacto", "email contacto", "correo de contacto", "correo contacto",
+  ],
+  guardianPhone: [
+    "telefono del tutor", "telefono tutor", "telefono", "movil", "tel", "telefono madre", "telefono de la madre", "telefono padre", "telefono del padre",
+    "telefono madre padre", "telefono padre madre", "movil madre", "movil padre", "telefono movil", "telefono de contacto", "telefono contacto",
+    "numero de telefono", "telefonos", "telf", "tlf", "tlfn", "tfno", "tfn", "tlfno", "celular", "whatsapp",
+  ],
   guardianRelationship: ["parentesco", "relacion", "relacion con la gimnasta"],
 };
 
@@ -97,9 +114,10 @@ export type NormalizedImportRow = Readonly<{
   issues: readonly ImportIssue[];
 }>;
 
-/** Lower case, no accents, no punctuation, single spaces. */
+/** Lower case, no accents, no punctuation, single spaces. «Tutor/a» is «tutor». */
 export function normalizeHeader(value: string): string {
   return value
+    .replace(/\/(?:a|o|as|os)(?![\p{L}])/giu, "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/gu, "")
     .toLowerCase()
@@ -107,20 +125,30 @@ export function normalizeHeader(value: string): string {
     .trim();
 }
 
+/** Which of the two parents a header speaks of, when it speaks of only one. */
+function parentOf(header: string): "mother" | "father" | null {
+  const [mother, father] = [/\b(?:madre|mama)\b/u.test(header), /\b(?:padre|papa)\b/u.test(header)];
+  return mother === father ? null : mother ? "mother" : "father";
+}
+
 /**
  * Maps each field to the first header that names it. A header is used at
- * most once; unknown headers are left unmapped.
+ * most once; unknown headers are left unmapped. A list may have a column for
+ * each parent and only one adult is imported: the name of one never goes with
+ * the telephone or the e-mail of the other.
  */
 export function deriveImportMapping(headers: readonly string[]): AthleteImportMapping {
   const used = new Set<number>();
   // "Teléfono del tutor (+34600000000, sin espacios)" matches "teléfono del tutor".
   const normalized = headers.map((header) => normalizeHeader(header.replace(/\([^)]*\)/gu, " ")));
   const mapping = {} as Record<AthleteImportField, number | null>;
+  let parent: "mother" | "father" | null = null;
   for (const field of ATHLETE_IMPORT_FIELDS) {
     const synonyms = new Set([normalizeHeader(ATHLETE_IMPORT_FIELD_LABELS[field]), ...HEADER_SYNONYMS[field]]);
-    const index = normalized.findIndex((header, position) => !used.has(position) && synonyms.has(header));
+    const index = normalized.findIndex((header, position) => !used.has(position) && synonyms.has(header) && !(parent && parentOf(header) && parentOf(header) !== parent));
     mapping[field] = index >= 0 ? index : null;
     if (index >= 0) used.add(index);
+    if (index >= 0) parent ??= parentOf(normalized[index]!);
   }
   return mapping;
 }
@@ -268,14 +296,8 @@ export function parseImportEmail(value: string): string | null {
   return normalized.success ? normalized.normalizedValue : null;
 }
 
-/**
- * Exactly the rule of the guardian contact editor: an E.164 value as written,
- * with its international prefix. No prefix is guessed and nothing is rewritten.
- */
-export function parseImportPhone(value: string): string | null {
-  const normalized = normalizeOwnerGuardianContact("phone", value);
-  return normalized.success ? normalized.normalizedValue : null;
-}
+/** As the club writes it, with the prefix of its country. Stored exactly as the guardian contact editor stores it. */
+export const parseImportPhone = readWrittenPhone;
 
 const RELATIONSHIPS: ReadonlyArray<readonly [Relationship, readonly string[]]> = [
   ["parent", ["madre", "padre", "madre padre", "padre madre", "progenitor", "progenitora", "mama", "papa"]],
@@ -301,6 +323,9 @@ function issue(
   return { severity, field, code, message };
 }
 
+const notRead = (field: AthleteImportField, code: string, what: string, written: string) =>
+  issue("warning", field, code, `${what} «${written}» no está completo: no se guarda. Ponlo después en su ficha.`);
+
 function validateName(
   value: string,
   field: AthleteImportField,
@@ -322,13 +347,15 @@ function validateName(
 
 /**
  * Normalises and validates one data row. `cells` is the row as text, `row` its
- * spreadsheet number and `today` the civil date used to refuse future dates.
+ * spreadsheet number, `today` the civil date used to refuse future dates and
+ * `country` the one of the academy, to read its telephones as it writes them.
  */
 export function validateImportRow(
   cells: readonly string[],
   mapping: AthleteImportMapping,
   row: number,
-  today: string
+  today: string,
+  country: string | null = null
 ): NormalizedImportRow {
   const issues: ImportIssue[] = [];
   const read = (field: AthleteImportField) => {
@@ -390,25 +417,13 @@ export function validateImportRow(
     let email: string | null = null;
     if (guardianFields.email) {
       email = parseImportEmail(guardianFields.email);
-      if (!email) {
-        issues.push(
-          issue("error", "guardianEmail", "EMAIL_INVALID", "Indica un correo válido de hasta 254 caracteres.")
-        );
-      }
+      // It never leaves the gymnast out: she comes in, and what is missing is said.
+      if (!email) issues.push(notRead("guardianEmail", "EMAIL_NOT_READ", "El correo", guardianFields.email));
     }
     let phone: string | null = null;
     if (guardianFields.phone) {
-      phone = parseImportPhone(guardianFields.phone);
-      if (!phone) {
-        issues.push(
-          issue(
-            "error",
-            "guardianPhone",
-            "PHONE_INVALID",
-            "Escribe el teléfono completo con prefijo internacional y sin espacios, por ejemplo +34600000000."
-          )
-        );
-      }
+      phone = parseImportPhone(guardianFields.phone, country);
+      if (!phone) issues.push(notRead("guardianPhone", "PHONE_NOT_READ", "El teléfono", guardianFields.phone));
     }
     let relationship: Relationship = "parent";
     if (!guardianFields.relationship) {

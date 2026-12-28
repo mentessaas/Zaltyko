@@ -29,6 +29,10 @@ export interface HeldFamily {
    * and the month would still be waiting.
    */
   where: "fee" | "detail";
+  /** Only who pays is missing: it is said on this same screen. */
+  payer?: true;
+  /** To open the record of one of them. */
+  athleteId?: string;
 }
 
 export interface Month {
@@ -57,7 +61,7 @@ function notesOf(family: QuotedFamily): string[] {
   ];
 }
 
-type Hold = Pick<HeldFamily, "what" | "where"> & { of?: Enrollment[] };
+type Hold = Pick<HeldFamily, "what" | "where" | "payer"> & { of?: Enrollment[] };
 type Enrollment = QuotedFamily["enrollments"][number];
 
 /** Why a family has to wait, in the order it is worth putting right. */
@@ -88,7 +92,7 @@ function holdOf(family: QuotedFamily): Hold | null {
   if (has("ATHLETE_TARIFF_CONFLICT", "PRICE_ASSIGNMENT_AMBIGUOUS"))
     return { what: "Tiene dos cuotas distintas", where: "detail" };
   if (has("TARIFF_COVERAGE_INCOMPLETE")) return { what: "Su cuota no incluye todas sus clases", where: "detail" };
-  if (has("FAMILY_PAYER_REQUIRED")) return { what: "Falta decir quién paga", where: "detail" };
+  if (has("FAMILY_PAYER_REQUIRED")) return { what: "Falta decir quién paga", where: "detail", payer: true };
   if (has("PERIOD_INVOICED_WITHOUT_SITE")) return { what: "Ya tiene una cuota de este mes, sin sede", where: "detail" };
   // Several adults and none is the one who pays: it is not for us to choose.
   if (family.canIssue && !payerOf(family)) return { what: "Hay que elegir quién paga", where: "detail" };
@@ -138,12 +142,13 @@ export function sortMonth(quote: MonthQuote): Month {
     if (!family.existingInvoiceId && !counted.length) continue;
     const hold = holdOf(family);
     if (hold) {
-      const { of = [], what, where } = hold;
+      const { of = [], what, where, payer: noPayer } = hold;
       month.held.push({
         key: family.familyId,
         who: of.length ? joinNames(unique(of.map(({ athleteName }) => nameOf(athleteName)))) : who,
         what,
         where,
+        ...(noPayer ? { payer: noPayer, athleteId: family.enrollments[0]?.athleteId } : {}),
       });
     }
   }

@@ -141,7 +141,7 @@ function AthleteSkillsContent({
       {data.templates.length === 0 ? (
         <p className={ownerUi.muted}>
           {data.availableTemplates.length === 0
-            ? "La academia todavía no tiene plantillas de niveles. La dirección puede crear una en Niveles y progresión."
+            ? "El club todavía no ha puesto sus niveles. La dirección los elige una vez para todos los grupos."
             : "Todavía no hay progreso registrado. Elige una plantilla para empezar a evaluar."}
         </p>
       ) : null}
