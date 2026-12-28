@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { mondayOf } from "../dates";
+import { mondayOf, plus } from "../dates";
 import { cleanRoutines, routinesSchema, type SavedRoutines } from "../routines/saved";
 import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from "../shared";
 import { choicesFor } from "./code";
@@ -20,12 +20,16 @@ export const levelOf = (who: BaseLevel): Level => RFEG_BASE[BASE_LEVELS.indexOf(
 export const TRAINING_MINUTES = { min: 60, max: 240 } as const;
 export const MEETS_MOST = 6;
 export const MAIN_NAME = "Competición principal";
+/** After competing there are some weeks more: the season is not over that day. */
+export const DAYS_AFTER = 25;
 /** The table takes 16,000 bytes: from here on, the oldest controls are joined. */
 export const ANSWERS_BYTES_MOST = 15_500;
 const PAST_MOST = 20;
 const CONTROLS_MOST = 400;
 
 const name = z.string().trim().min(1, "Pon un nombre a cada competición.").max(OFF_NAME_MOST);
+/** The event between clubs that it is, to say when its day moves (ADR-0041). A version from before this one does not know it. */
+const eventId = z.guid().optional();
 /** What the plan is made with, and may change with the season already going. */
 const planShape = {
   who: z.enum(BASE_LEVELS),
@@ -37,7 +41,7 @@ const planShape = {
   name,
   /** A holiday ahead moves the weeks before it too: with the plan, so that what is behind stays. */
   off: datesShape.off,
-  meets: z.array(z.object({ date: daySchema, name }).strict()).max(MEETS_MOST, `Hasta ${MEETS_MOST} competiciones antes de la principal.`),
+  meets: z.array(z.object({ date: daySchema, name, event: eventId }).strict()).max(MEETS_MOST, `Hasta ${MEETS_MOST} competiciones antes de la principal.`),
   /** Number in the Code of what she chose where the programme leaves it open. */
   picks: z.record(z.string().max(20), z.string().max(8)),
 };
@@ -58,6 +62,8 @@ export const macroAnswersSchema = z
     past: z.array(z.object({ until: daySchema, was: planSchema.partial().strict() }).strict()).max(PAST_MOST),
     /** What they do in the competition, apparatus by apparatus. Missing while it is the one that Zaltyko proposes. */
     routines: routinesSchema.optional(),
+    /** As `event` of the others, for the main one. */
+    mainEvent: eventId,
   })
   .strict()
   .superRefine((answers, context) => {
@@ -181,6 +187,43 @@ export function macroAnswersFrom(form: MacroAnswers, before: MacroAnswers | null
   const next = pickPlan(form);
   const was = Object.fromEntries(PLAN_KEYS.filter((key) => !same(then[key], next[key])).map((key) => [key, then[key]])) as Partial<PlanAnswers>;
   return folded({ ...form, past: [...older, ...(Object.keys(was).length ? [{ until: monday, was }] : [])].slice(-PAST_MOST) });
+}
+
+/** Where the plan has this event, and on which day. */
+export function eventIn({ main, mainEvent, meets }: MacroAnswers, id: string): { main: boolean; date: string } | null {
+  if (mainEvent === id) return { main: true, date: main };
+  const meet = meets.find(({ event }) => event === id);
+  return meet ? { main: false, date: meet.date } : null;
+}
+
+/** What the plan already has that day, when it is not this event. */
+export function sameDay({ main, name, mainEvent, meets }: MacroAnswers, event: { id: string; date: string }): string | null {
+  const one = [{ date: main, name, event: mainEvent }, ...meets].find(({ date }) => date === event.date);
+  return one && one.event !== event.id ? one.name : null;
+}
+
+/**
+ * An event between clubs goes in the plan, or moves to its new day. Before the main competition it is one more; after it, only if she says
+ * that it is the main one now, and the one there was stays as one of the others. On a day that already has one, it is the same one.
+ */
+export function withEvent(answers: MacroAnswers, event: { id: string; name: string; date: string }, asMain: boolean, today: string): MacroAnswers {
+  // Half an emoji is not a letter, and the database refuses it.
+  const name = event.name.slice(0, OFF_NAME_MOST).replace(/[\uD800-\uDBFF]$/, "").trim();
+  const main = asMain || answers.mainEvent === event.id || answers.main === event.date;
+  const others = answers.meets.filter(({ event: id, date }) => id !== event.id && date !== event.date);
+  if (!main) {
+    const meets = [...others, { date: event.date, name, event: event.id }].sort((a, b) => (a.date < b.date ? -1 : 1));
+    return macroAnswersFrom({ ...answers, meets }, answers, today);
+  }
+  const { mainEvent: before, ...rest } = answers;
+  // The main one there was, unless it is this one on another day.
+  const kept = before === event.id || answers.main === event.date ? [] : [{ date: answers.main, name: answers.name, ...(before ? { event: before } : {}) }];
+  const after = plus(event.date, DAYS_AFTER);
+  return macroAnswersFrom(
+    { ...rest, main: event.date, name, mainEvent: event.id, meets: [...others, ...kept].sort((a, b) => (a.date < b.date ? -1 : 1)), to: after > answers.to ? after : answers.to },
+    answers,
+    today
+  );
 }
 
 /** She marks one element, today. */

@@ -636,7 +636,7 @@ export function EventForm({
                 value={contact}
                 onChange={setContact}
                 maxLength={120}
-                hint="Un nombre y un teléfono o un correo. Lo ve quien tenga el enlace."
+                hint="Un nombre y un teléfono o un correo. Lo ve quien tenga el enlace, y ahí te pide información."
               />
               <Check checked={asksJudge} onChange={setAsksJudge}>
                 Cada club trae a alguien para puntuar

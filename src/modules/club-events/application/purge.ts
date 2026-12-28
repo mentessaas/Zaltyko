@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { rows } from "@/modules/coach-account/application/coach-account";
 
 import { NAMES_DAYS } from "../domain/club-event";
+import { eraseOldSaves } from "./follow";
 
 /**
  * The daily run: thirty days after an event, or once it is cancelled, the names go away. It looks at the tables and not at
@@ -13,7 +14,7 @@ import { NAMES_DAYS } from "../domain/club-event";
 export async function eraseEventNames(): Promise<{ events: number; entries: number }> {
   const [{ installed }] = await rows<{ installed: boolean }>(db, sql`select to_regclass('zaltyko.club_events') is not null as installed`);
   if (!installed) return { events: 0, entries: 0 };
-  return db.transaction(async (tx) => {
+  const done = await db.transaction(async (tx) => {
     const due = await rows<{ id: string }>(
       tx,
       sql`select id::text from zaltyko.club_events where names_erased_at is null
@@ -33,4 +34,7 @@ export async function eraseEventNames(): Promise<{ events: number; entries: numb
     await rows(tx, sql`update zaltyko.club_events set names_erased_at=clock_timestamp(), link_token=null where id in (${ids})`);
     return { events: due.length, entries: emptied.length };
   });
+  // After the names, which matter more.
+  await eraseOldSaves();
+  return done;
 }

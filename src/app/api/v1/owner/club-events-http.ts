@@ -28,6 +28,24 @@ export function eventError(error: unknown): NextResponse {
   return noStore(problemResponse({ status: 500, title: "Algo ha fallado", detail: "No se ha podido completar. Vuelve a intentarlo.", type: "internal-error" }));
 }
 
+/** What somebody keeps for herself: no club in it, so a session, the same origin and a limit of her own. */
+export async function withEventFollower(request: Request, work: (userId: string) => Promise<NextResponse>): Promise<NextResponse> {
+  const user = await getCurrentUser(request);
+  if (!user) return signIn();
+  const origin = sameOriginProblem(request);
+  if (origin) return origin;
+  try {
+    const allowed = await rateLimit({ identifier: `event-saves:${user.id}`, limit: 30, window: 60 });
+    if (!allowed.success) return noStore(rateLimitExceededResponse(allowed));
+    return await work(user.id);
+  } catch (error) {
+    return eventError(error);
+  }
+}
+
+const signIn = () =>
+  noStore(problemResponse({ status: 401, title: "Autenticación requerida", detail: "Inicia sesión para seguir.", type: "authentication-required" }));
+
 /**
  * Every command of an event: session, same origin, valid data, her place in the club (direction or office, with every
  * site, in an open club) and the limit of requests, in that order. The service locks and looks at everything again.
@@ -39,9 +57,7 @@ export async function withEventWriter<Schema extends z.ZodType<{ organizationId:
   limit: { limit: number; window: number; /** One count for the whole club, whatever the event and wherever from. */ of?: string } = { limit: 60, window: 60 }
 ): Promise<NextResponse> {
   const user = await getCurrentUser(request);
-  if (!user) {
-    return noStore(problemResponse({ status: 401, title: "Autenticación requerida", detail: "Inicia sesión para seguir.", type: "authentication-required" }));
-  }
+  if (!user) return signIn();
   const origin = sameOriginProblem(request);
   if (origin) return origin;
   const body = schema.safeParse(await request.json().catch(() => null));

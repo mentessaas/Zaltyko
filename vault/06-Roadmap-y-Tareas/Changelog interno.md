@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — Seguir un evento sin ir (apagado)
+
+- Quien abre el enlace de un evento y no va a apuntar a nadie puede guardarlo, pedir información a quien organiza (WhatsApp, correo o teléfono del cartel) y
+  ponerlo en su calendario. Vale cualquier cuenta: dirección, entrenadora, familia. Quien organiza no sabe quién lo ha guardado.
+- «Eventos guardados», en el menú de la cuenta, dice qué ha cambiado. La campana avisa a quien lo sigue y a los clubes que van.
+- El evento entra en el macrociclo de un grupo con un toque. Si cambia de día, la página del evento lo dice y el plan se mueve con otro toque.
+- Va con `ZALTYKO_CLUB_EVENTS_ENABLED` y necesita `20261228210000_club_event_saves_candidate.sql`, sin aplicar en ningún sitio. ADR-0041.
+
 ## 2026-12-28 — Eventos entre clubes, primera parte (apagada)
 
 - Un club crea un amistoso, una competición, una exhibición, un campus o un curso y pasa un enlace. Los demás clubes apuntan gimnastas de su lista y

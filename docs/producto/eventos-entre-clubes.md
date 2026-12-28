@@ -17,13 +17,16 @@ club chooses gymnasts from its own list, and the list for the day makes itself.
 | Whoever has the link | `/evento#…` | Reads the poster: what, when, where, categories, price. Nothing about who goes |
 | Direction and office of the club that goes | The link, and then Horario → Eventos | Chooses gymnasts, reads the exact lines that will be sent, sends them, withdraws them |
 | Coordination with every site | Horario → Eventos | Reads, and changes nothing |
-| Coaches and families | Nowhere yet | Slice C |
+| Anybody with an account who has the link | `/evento#…`, and then «Eventos guardados» in the menu of the account | Keeps it, asks the organiser, takes the days to the calendar, reads what changes |
+| Whoever coaches a group with a macrocycle | The same page, and the one of the event of her club | Puts the event in the plan of the group, and moves it when its day changes |
+| Coaches and families, of who is entered | Nowhere yet | Slice C |
 
 - **Looking at who arrives works as the roll call**: all of them are in, and she touches the ones that are not. Nobody is told until she saves.
 - **The year of birth gives the category.** It is only asked when her year fits in none or in several.
 - **What has changed is told** at the top of the page of each club that goes: what it was and what it is now.
 - **The price is only written.** It is paid to the club that organises, outside Zaltyko, and there is no commission.
-- **No email or notice is sent in this slice.** Cancelling says so: she tells the clubs herself.
+- **The bell tells the clubs that go, and whoever follows it, when something changes or it is cancelled** (ADR-0041). No email: the families are told by
+  their club.
 
 ## A competition
 
@@ -53,7 +56,8 @@ looked at again. Going to an event of another club needs no check: who goes sees
 1. Done on 2026-12-28: the SQL on staging, and the whole walk there with three invented clubs. The logo of the poster needs its own SQL
    (`20261124120000_organization_logos_candidate.sql`), on staging since the same day: in production both go together.
 2. The words about events in the legal texts, published, and 30 days since the clubs that were already there were told (below).
-3. The same SQL in production, the switch, and at least one checked club.
+3. The same SQL in production, with `20261228210000_club_event_saves_candidate.sql`, the switch, and at least one checked club. Without that second one the
+   events work and nothing can be kept.
 
 ## The legal words
 
@@ -93,3 +97,4 @@ outside the European Union is checked.
 | Routes | `/api/v1/owner/events…`, `/api/v1/owner/joined-events…`, `/api/public/event-poster` |
 | The secret of the link in the browser | `src/lib/auth/event-link-fragment.ts` |
 | What each side cannot see | `tests/club-events-pg.test.ts` |
+| Following it, the bell and the macrocycle (ADR-0041) | `src/modules/club-events/application/follow.ts`, `season.ts`, `src/app/evento/guardados/` |

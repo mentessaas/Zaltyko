@@ -36,6 +36,8 @@ interface ClubNavProps {
   week?: boolean;
   /** Events between clubs are on for this person. */
   events?: boolean;
+  /** Whoever has an account follows events, also without seeing those of the club. */
+  savedEvents?: boolean;
   /** The bell, when it is on. */
   notices?: boolean;
   /** Coaches may have a space of their own, without the club (ADR-0036). */
@@ -55,6 +57,7 @@ export function ClubNav({
   assistant = false,
   week = false,
   events = false,
+  savedEvents = false,
   notices = false,
   coachSpace = false,
   avatar,
@@ -119,6 +122,7 @@ export function ClubNav({
               help={capabilities?.coachOperationsOnly ? "entrenadora" : "direccion"}
               elsewhere={coachSpace ? { href: COACH_HOME, label: "Mi espacio de entrenadora" } : undefined}
               avatar={avatar}
+              events={savedEvents}
             />
           )}
         </div>

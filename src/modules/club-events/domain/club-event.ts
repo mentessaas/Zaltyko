@@ -16,7 +16,7 @@ export function isClubEventsFlagOn(env: NodeJS.ProcessEnv = process.env): boolea
   return env[CLUB_EVENTS_FLAG] === "true" && env.ZALTYKO_NEW_UI_ENABLED === "true";
 }
 
-export { EVENT_LINK_PATH } from "./club-event-link";
+export { EVENT_LINK_PATH, SAVED_EVENTS_PATH } from "./club-event-link";
 
 export const EVENT_KINDS = {
   friendly: "Amistoso",

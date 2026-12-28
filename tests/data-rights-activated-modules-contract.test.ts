@@ -24,6 +24,7 @@ import {
   OPTIONAL_CLUB_EVENTS_EXPORT_TABLES,
   PERSONAL_ACCOUNT_TABLES,
   PERSONAL_AVATAR_TABLES,
+  PERSONAL_EVENT_SAVES_TABLES,
   PERSONAL_PROFILE_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
@@ -274,6 +275,7 @@ describe("inventario de derechos de datos frente al SQL", () => {
     ...PERSONAL_ACCOUNT_TABLES.map((table) => table.table),
     ...PERSONAL_PROFILE_TABLES.map((table) => table.table),
     ...PERSONAL_AVATAR_TABLES.map((table) => table.table),
+    ...PERSONAL_EVENT_SAVES_TABLES.map((table) => table.table),
     ...OPTIONAL_INCLUDED_EXPORT_TABLES.map((table) => table.name),
   ];
 
@@ -393,6 +395,18 @@ describe("inventario de derechos de datos frente al SQL", () => {
     expect([...avatar.columns].sort()).toEqual([...candidate.get(avatar.table)!.columns].sort());
     expect(candidate.get(avatar.table)!.foreignKeys).toEqual([{ columns: ["user_id"], target: "auth.users", action: "cascade" }]);
     expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => (name as string) === avatar.table)).toBe(false);
+  });
+
+  it("what somebody follows is theirs: no club in it, and it goes with the account or with the event (ADR-0041)", () => {
+    const candidate = parseCreateTables("docs/deployment/candidates/20261228210000_club_event_saves_candidate.sql", "zaltyko");
+    const [save] = PERSONAL_EVENT_SAVES_TABLES;
+    expect([...candidate.keys()]).toEqual([save.table]);
+    expect([...save.columns].sort()).toEqual([...candidate.get(save.table)!.columns].sort());
+    expect(candidate.get(save.table)!.foreignKeys).toEqual([
+      { columns: ["user_id"], target: "auth.users", action: "cascade" },
+      { columns: ["event_id"], target: "zaltyko.club_events", action: "cascade" },
+    ]);
+    expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => (name as string) === save.table)).toBe(false);
   });
 
   it("declara el recuento de los intentos de cobro automático con exactamente las columnas del candidato", () => {

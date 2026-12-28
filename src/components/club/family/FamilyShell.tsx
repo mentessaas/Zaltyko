@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
+import { isClubEventsFlagOn } from "@/modules/club-events/domain/club-event";
 import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-access-contract";
 
 import { AccountMenu } from "../AccountMenu";
@@ -44,7 +45,7 @@ export function FamilyShell({ active, title, email, demo = false, children }: Fa
           ]}
         />
         <div className="flex shrink-0 lg:justify-self-end">
-          {demo ? null : <AccountMenu email={email} help="familia" />}
+          {demo ? null : <AccountMenu email={email} help="familia" events={isClubEventsFlagOn()} />}
         </div>
       </header>
       <main

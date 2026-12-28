@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   captureEventLinkFragment,
@@ -17,16 +17,17 @@ import {
 } from "@/lib/club-ui/request";
 import {
   EVENT_LINK_PATH,
+  SAVED_EVENTS_PATH,
   type EventPoster,
 } from "@/modules/club-events/domain/club-event";
 
 import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
-import { fieldClass } from "../schedule/fields";
 import { Sheet, WebFrame, webWidth } from "../web/WebFrame";
 import { webLook } from "../web/looks";
 import { EventHead, PosterFacts } from "./EventHead";
-import { dayText, EVENT_LOOKS } from "./words";
+import { AskAndCalendar, JoinPiece, Section } from "./FollowPieces";
+import { EVENT_LOOKS } from "./words";
 
 type State =
   | { at: "looking" }
@@ -35,22 +36,23 @@ type State =
   | { at: "poster"; poster: EventPoster; taking: boolean };
 const LOGIN = `/auth/login?${new URLSearchParams({ next: EVENT_LINK_PATH })}`;
 
-/** Whoever has the link sees the poster, and whoever runs a club enters it. Nothing here says who else goes. */
+/** Whoever has the link sees the poster, follows the event or, running a club, enters it. Nothing here says who else goes. */
 export function EventDoor({
   signedIn,
   clubs,
+  saves = false,
 }: {
   signedIn: boolean;
   clubs: { id: string; name: string }[];
+  /** An event can be kept without going to it. */
+  saves?: boolean;
 }) {
   const router = useRouter();
   const link = useRef<string | null | undefined>(undefined);
   const [state, setState] = useState<State>({ at: "looking" });
   const [attempt, setAttempt] = useState(0);
-  const [clubId, setClubId] = useState(clubs[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const which = useId();
 
   // Another link pasted over this one does not load the page again.
   useEffect(() => {
@@ -92,22 +94,17 @@ export function EventDoor({
     };
   }, [attempt]);
 
-  const join = async () => {
+  const save = async () => {
     if (busy || !link.current) return;
     setBusy(true);
     setError("");
     try {
-      const { id } = await clubRequest<{ id: string }>(
-        "/api/v1/owner/joined-events",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ organizationId: clubId, token: link.current }),
-        }
-      );
-      router.push(
-        `/owner/eventos/apuntado/${id}?${new URLSearchParams({ organizationId: clubId })}`
-      );
+      const { id } = await clubRequest<{ id: string }>("/api/v1/events/saved", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: link.current }),
+      });
+      router.push(`${SAVED_EVENTS_PATH}/${id}`);
     } catch (cause) {
       setError(errorText(cause));
       setBusy(false);
@@ -162,107 +159,61 @@ export function EventDoor({
               by
             />
             <div className="mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:mt-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-4">
-              <Sheet className="lg:order-last">
-                <section
-                  aria-labelledby="door-join"
-                  className="grid gap-4 p-5 sm:p-7 lg:p-9"
-                >
-                  {!state.taking ? (
-                    <>
-                      <h2 id="door-join" className="text-2xl font-bold">
-                        Ya no se puede apuntar nadie
-                      </h2>
-                      <p>
-                        El plazo terminó el {dayText(state.poster.closesOn)} o
-                        se ha cerrado antes. Habla con {state.poster.organiser}.
-                      </p>
-                    </>
-                  ) : !signedIn ? (
-                    <>
-                      <h2 id="door-join" className="text-2xl font-bold">
-                        ¿Va tu club?
-                      </h2>
-                      <p>
-                        Entra con tu cuenta y elige gimnastas de tu lista, sin
-                        escribir nada otra vez.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <ClubButton asChild>
-                          <Link href={LOGIN} prefetch={false}>
-                            Entrar
-                          </Link>
-                        </ClubButton>
-                        <ClubButton asChild tone="ghost">
-                          <Link href="/auth/register" prefetch={false}>
-                            Mi club no tiene Zaltyko
-                          </Link>
-                        </ClubButton>
-                      </div>
-                      <p className="text-[15px] text-club-soft">
-                        Crear el club es gratis. Cuando esté listo, vuelve a
-                        abrir este enlace.
-                      </p>
-                    </>
-                  ) : clubs.length ? (
-                    <>
-                      <h2 id="door-join" className="text-2xl font-bold">
-                        {clubs.length === 1
-                          ? `¿Va ${clubs[0]!.name}?`
-                          : "¿Qué club va?"}
-                      </h2>
-                      {clubs.length > 1 ? (
-                        <div className="grid gap-1">
-                          <label htmlFor={which} className="font-semibold">
-                            Club
-                          </label>
-                          <select
-                            id={which}
-                            value={clubId}
-                            onChange={(changed) =>
-                              setClubId(changed.target.value)
-                            }
-                            className={fieldClass}
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:order-last lg:gap-4">
+                <Sheet>
+                  <JoinPiece
+                    poster={state.poster}
+                    taking={state.taking}
+                    account={signedIn ? null : LOGIN}
+                    clubs={clubs}
+                    way={() => (link.current ? { token: link.current } : null)}
+                    onJoined={(id, organizationId) =>
+                      router.push(
+                        `/owner/eventos/apuntado/${id}?${new URLSearchParams({ organizationId })}`
+                      )
+                    }
+                  />
+                </Sheet>
+                <Sheet>
+                  <Section title="¿Solo quieres seguirlo?">
+                    {saves ? (
+                      <>
+                        <p>
+                          Guárdalo y verás si cambia el día, la hora o el lugar.{" "}
+                          {state.poster.organiser} no sabrá que lo has guardado.
+                        </p>
+                        {signedIn ? (
+                          <ClubButton
+                            className="justify-self-start"
+                            tone={clubs.length && state.taking ? "soft" : "go"}
+                            disabled={busy}
+                            onClick={() => void save()}
                           >
-                            {clubs.map(({ id, name }) => (
-                              <option key={id} value={id}>
-                                {name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ) : null}
-                      <p>
-                        {state.poster.organiser} verá que vais. Después eliges
-                        qué gimnastas y ves lo que se manda antes de mandarlo.
-                      </p>
-                      <ClubButton
-                        className="justify-self-start"
-                        disabled={busy}
-                        onClick={() => void join()}
-                      >
-                        {busy ? "Un momento…" : "Apuntar al club"}
-                      </ClubButton>
-                      <p
-                        role="alert"
-                        className="font-semibold text-club-due empty:hidden"
-                      >
-                        {error}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <h2 id="door-join" className="text-2xl font-bold">
-                        Lo apunta la dirección
-                      </h2>
-                      <p>
-                        Con tu cuenta puedes ver el evento. Para que vaya tu
-                        club, pasa este enlace a quien lo dirige o lleva la
-                        administración.
-                      </p>
-                    </>
-                  )}
-                </section>
-              </Sheet>
+                            {busy ? "Un momento…" : "Guardar el evento"}
+                          </ClubButton>
+                        ) : (
+                          <ClubButton
+                            asChild
+                            tone="soft"
+                            className="justify-self-start"
+                          >
+                            <Link href={LOGIN} prefetch={false}>
+                              Entrar para guardarlo
+                            </Link>
+                          </ClubButton>
+                        )}
+                        <p
+                          role="alert"
+                          className="font-semibold text-club-due empty:hidden"
+                        >
+                          {error}
+                        </p>
+                      </>
+                    ) : null}
+                    <AskAndCalendar poster={state.poster} />
+                  </Section>
+                </Sheet>
+              </div>
               <Sheet>
                 <section
                   aria-labelledby="door-facts"

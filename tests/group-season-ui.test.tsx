@@ -306,6 +306,22 @@ describe("the macrocycle of a group that competes", () => {
     expect(within(screen.getByRole("list", { name: "Sesiones" })).getAllByRole("heading", { level: 4 })).toHaveLength(4);
   });
 
+  it("a day or a name written by hand is no longer the event between clubs that it was; the rest are", async () => {
+    const [A, B, C] = ["a", "b", "c"].map((one) => `${one}0000000-0000-4000-8000-000000000001`);
+    const linked = { ...competing, mainEvent: A, meets: [{ date: "2027-02-20", name: "Trofeo Marea", event: B }, { date: "2027-05-08", name: "Autonómico", event: C }] };
+    render(<GroupSeason {...macro({ saved: { answers: linked, revision: 4 } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar los datos" }));
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-06-26" } });
+    fireEvent.change(form.getAllByLabelText("Día")[0]!, { target: { value: "2027-02-27" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    const { answers } = calls()[0]!.body as { answers: Record<string, unknown> };
+    expect(answers).toMatchObject({ main: "2027-06-26" });
+    expect(answers).not.toHaveProperty("mainEvent");
+    expect(answers.meets).toEqual([{ date: "2027-02-27", name: "Trofeo Marea" }, { date: "2027-05-08", name: "Autonómico", event: C }]);
+  });
+
   it("only looks when the plan of the club is read-only, and goes on to the next one with its marks", () => {
     policy.value = { status: "ready", readOnly: true };
     const { unmount } = render(<GroupSeason {...macro()} />);
