@@ -15,8 +15,11 @@ source:
   y quién entrena; a los 30 días del evento se borra.
 - Competiciones (ADR-0039, tras mirar cómo se hace en unos cuarenta países): artística y rítmica cada una a su manera, categorías de la RFEG 2027 con un
   toque, juez por club, máximo por club, precio por conjunto, sorteo del orden con hora y grupos que rotan, notas y puestos. Cada club lee solo lo suyo.
-- Interruptor `ZALTYKO_CLUB_EVENTS_ENABLED`, apagado en todas partes. SQL candidato `20261228180000_club_events_candidate.sql`, sin aplicar en ningún
-  entorno. Antes de encenderlo falta el párrafo de los textos legales. ADR-0038 y `docs/producto/eventos-entre-clubes.md`.
+- Interruptor `ZALTYKO_CLUB_EVENTS_ENABLED`: encendido en staging y apagado en producción. El 28-12-2026, con el sí de Elvis, se aplicaron en staging
+  `20261228180000_club_events_candidate.sql` y la del logo, `20261124120000_organization_logos_candidate.sql`; ninguna está en producción. Recorrido allí
+  con tres clubes inventados, un trofeo de rítmica entero y un logo en el cartel. Antes de encenderlo en producción falta el párrafo de los textos
+  legales. ADR-0038 y `docs/producto/eventos-entre-clubes.md`.
+- Al subir un logo que no vale, Ajustes dice ahora por qué; antes solo decía que no se había podido guardar.
 
 ## 2026-12-28 — El mismo precio para todos, y la web al día
 

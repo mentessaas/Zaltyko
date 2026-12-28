@@ -50,7 +50,8 @@ looked at again. Going to an event of another club needs no check: who goes sees
 
 ## Before switching it on
 
-1. The SQL on staging, and the whole walk there with three invented clubs.
+1. Done on 2026-12-28: the SQL on staging, and the whole walk there with three invented clubs. The logo of the poster needs its own SQL
+   (`20261124120000_organization_logos_candidate.sql`), on staging since the same day: in production both go together.
 2. The paragraph about events in `/contrato-datos`, `/politica-privacidad` and the public questions: today they say that the data of a club are shown to
    nobody else.
 3. The same SQL in production, the switch, and at least one checked club.
