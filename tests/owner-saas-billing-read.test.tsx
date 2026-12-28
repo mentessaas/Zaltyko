@@ -1107,5 +1107,6 @@ describe("the way out of the contract", () => {
     await show({ ...fixture(), entitlement: { ...fixture().entitlement, planCode: "free", source: "bootstrap", effectiveUntil: null } });
     expect(screen.queryByText(/tienes acceso hasta entonces/)).toBeNull();
     expect(screen.queryByText(/Puedes reactivarla/)).toBeNull();
+    expect(screen.getByText("Suscripción Finalizada")).toBeVisible();
   });
 });

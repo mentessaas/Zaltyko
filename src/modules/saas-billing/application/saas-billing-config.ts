@@ -120,10 +120,14 @@ function stripeTaxRateReference(value: string | undefined): string | null {
   return trimmed && /^txr_[A-Za-z0-9]+$/u.test(trimmed) ? trimmed : null;
 }
 
-export function createSaasStripeClient(config: SaasStripeConfig): Stripe {
+export function createSaasStripeClient(
+  config: SaasStripeConfig,
+  options: Pick<Stripe.StripeConfig, "timeout" | "maxNetworkRetries"> = {}
+): Stripe {
   return new Stripe(config.secretKey, {
     apiVersion: "2026-08-26.dahlia",
     timeout: 10_000,
+    ...options,
   });
 }
 

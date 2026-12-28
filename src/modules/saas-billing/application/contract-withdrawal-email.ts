@@ -1,15 +1,24 @@
+import { sql } from "drizzle-orm";
+
+import { db } from "@/db";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { escapeHtml } from "@/lib/email/escape-html";
 import { getCommercialLaunchProfile } from "@/lib/launch/commercial-launch-profile";
 import { logger } from "@/lib/logger";
+import { getAtRiskAlertRecipient } from "@/modules/habitual-use/domain/flags";
 import type { ContractRefund } from "../domain/contract-withdrawal";
 import { formatEuroCentsExact } from "../domain/spanish-vat";
 import type { SaasStripeEnvironment } from "./saas-billing-config";
 
 const TEMPLATE = "saas-contract-withdrawal";
 
+/** Stripe finished, or a person has to work out the amount, or Stripe did not answer. */
+export type WithdrawalOutcome = "done" | "by_hand" | "failed";
+
 export interface WithdrawalNotice {
   environment: SaasStripeEnvironment;
+  /** Key of the entry in the audit log. */
+  recordKey: string;
   organizationId: string;
   clubName: string;
   subscriptionReference: string;
@@ -22,7 +31,7 @@ export interface WithdrawalNotice {
 
 const long = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "Europe/Madrid" });
 const clock = new Intl.DateTimeFormat("es-ES", { timeStyle: "medium", timeZone: "Europe/Madrid" });
-const REFUND_TERM_MS = 14 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function moment(date: Date): string {
   return `${long.format(date)}, a las ${clock.format(date)} (hora de Madrid)`;
@@ -63,36 +72,54 @@ export function buildWithdrawalReceipt(notice: WithdrawalNotice, supportEmail: s
   ]);
 }
 
-/** What Zaltyko has to do about it, in the mailbox somebody reads. */
-export function buildWithdrawalAlert(notice: WithdrawalNotice, result: { settled: boolean; receiptSent: boolean }) {
-  const amount = notice.refund ? formatEuroCentsExact(notice.refund.refundCents) : "lo pagado menos los días usados";
+/** For whoever runs Zaltyko: what has been done and what is left for them. */
+export function buildWithdrawalAlert(notice: WithdrawalNotice, result: { outcome: WithdrawalOutcome; receiptSent: boolean }) {
+  const { refund, subscriptionReference } = notice;
+  const amount = refund ? formatEuroCentsExact(refund.refundCents) : "lo pagado menos los días usados";
+  const on = (days: number) => long.format(new Date(notice.receivedAt.getTime() + days * DAY_MS));
+  const said = {
+    done: `Stripe ya ha cancelado la suscripción. Devuelto: ${amount}.`,
+    by_hand: "Stripe ya ha cancelado la suscripción. El dinero no se ha devuelto: tiene más de una factura y hay que calcularlo a mano.",
+    failed: "Stripe no ha contestado. Zaltyko lo vuelve a intentar cada mañana y te avisa cuando esté hecho.",
+  }[result.outcome];
   const pending = [
-    ...(result.settled
-      ? []
-      : [
-          `Abre en Stripe la suscripción ${notice.subscriptionReference}. Si no está cancelada, cancélala ya, sin prorrateo. Devuelve ${amount} antes del ${long.format(new Date(notice.receivedAt.getTime() + REFUND_TERM_MS))}.`,
-        ]),
-    ...(result.receiptSent ? [] : [`El justificante no ha salido. Mándaselo tú a ${notice.declarant.email ?? "la dirección del club"}.`]),
-    ...(notice.refund?.refundCents === 0 ? [] : ["Emite la factura rectificativa cuando se haya devuelto el dinero."]),
+    ...(result.outcome === "by_hand"
+      ? [`Abre en Stripe la suscripción ${subscriptionReference}, mira todas sus facturas y devuelve lo pagado menos los días usados antes del ${on(14)}.`]
+      : []),
+    ...(result.outcome === "failed"
+      ? [`Si el ${on(3)} no te ha llegado ese aviso, abre en Stripe la suscripción ${subscriptionReference}, cancélala sin prorrateo y devuelve ${amount} antes del ${on(14)}.`]
+      : []),
+    ...(result.receiptSent ? [] : [`El justificante no ha salido todavía. Si mañana sigue sin salir, mándaselo tú a ${notice.declarant.email ?? "la dirección del club"}.`]),
+    ...(refund?.refundCents === 0 ? [] : ["Emite la factura rectificativa cuando se haya devuelto el dinero."]),
   ];
   return page(`${notice.environment === "test" ? "[Modo prueba] " : ""}${notice.clubName} ha desistido del contrato`, [
     `${notice.clubName} ha desistido del plan Club el ${moment(notice.receivedAt)}.`,
-    result.settled ? `Stripe ya ha cancelado la suscripción. Devuelto: ${amount}.` : "Stripe no lo ha podido terminar solo.",
+    said,
     ...(pending.length ? ["Lo que tienes que hacer tú:", ...pending.map((line) => `- ${line}`)] : ["No tienes que hacer nada."]),
   ]);
 }
 
-async function send(notice: WithdrawalNotice, to: string, kind: "receipt" | "alert", content: ReturnType<typeof page>, replyTo: string) {
+/**
+ * Whether it has gone out, now or before. The sender refuses a key it has seen,
+ * also when that time it failed, so each day has its own.
+ */
+async function send(notice: WithdrawalNotice, to: string, kind: string, content: ReturnType<typeof page>, replyTo: string) {
+  const key = `${notice.recordKey}:${kind}:`;
   try {
+    const sent = await db.execute(sql`
+      select 1 from public.email_logs where status = 'sent' and starts_with(idempotency_key, ${`email:${key}`}) limit 1
+    `);
+    if (sent.rows.length > 0) return true;
     return await sendEmailWithLogging({
       purpose: "transactional",
-      legallyRequired: true,
+      // Leaving our news does not leave the club without its receipt.
+      ...(kind === "receipt" ? { legallyRequired: true as const } : {}),
       to,
       ...content,
       replyTo,
       template: TEMPLATE,
       metadata: { organizationId: notice.organizationId, subscriptionReference: notice.subscriptionReference, kind },
-      dedupeKey: `saas-contract-withdrawal:${notice.environment}:${notice.subscriptionReference}:${kind}`,
+      dedupeKey: `${key}${new Date().toISOString().slice(0, 10)}`,
     });
   } catch (error) {
     logger.error("saas_billing.contract_withdrawal_email_failed", error, { organizationId: notice.organizationId, kind });
@@ -107,7 +134,16 @@ export async function sendWithdrawalReceipt(notice: WithdrawalNotice): Promise<b
   return send(notice, notice.declarant.email, "receipt", buildWithdrawalReceipt(notice, supportEmail), supportEmail);
 }
 
-export async function sendWithdrawalAlert(notice: WithdrawalNotice, result: { settled: boolean; receiptSent: boolean }): Promise<boolean> {
+export async function sendWithdrawalAlert(
+  notice: WithdrawalNotice,
+  result: { outcome: WithdrawalOutcome; receiptSent: boolean }
+): Promise<boolean> {
   const { supportEmail } = getCommercialLaunchProfile();
-  return send(notice, supportEmail, "alert", buildWithdrawalAlert(notice, result), notice.declarant.email ?? supportEmail);
+  return send(
+    notice,
+    getAtRiskAlertRecipient() ?? supportEmail,
+    `alert-${result.outcome}`,
+    buildWithdrawalAlert(notice, result),
+    notice.declarant.email ?? supportEmail
+  );
 }

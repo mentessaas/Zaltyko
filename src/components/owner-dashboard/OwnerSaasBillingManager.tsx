@@ -734,6 +734,8 @@ export function OwnerSaasBillingManager({
     ? saasPaymentNotice(subscription, currentSnapshot.entitlement)
     : null;
   const planCode = currentSnapshot?.entitlement.planCode;
+  /** It ended and Stripe has not said so yet, as after a withdrawal. */
+  const subscriptionOver = subscription?.cancelAtPeriodEnd === true && planCode === "free";
   // Who pays, still has paid days left or owes a payment cannot buy again: the server refuses it.
   const hasContract =
     subscription !== null &&
@@ -860,7 +862,7 @@ export function OwnerSaasBillingManager({
                 <div className="border-t border-z-line pt-4 sm:col-span-2 sm:flex sm:items-center sm:justify-between sm:gap-4">
                   <div>
                     <p className="text-sm font-bold">
-                      Suscripción {subscriptionStatusLabel(subscription.status)}
+                      Suscripción {subscriptionStatusLabel(subscriptionOver ? "canceled" : subscription.status)}
                     </p>
                     <p className="mt-1 text-sm text-z-soft">
                       {subscription.billingInterval === "year"
@@ -872,7 +874,7 @@ export function OwnerSaasBillingManager({
                         ? ` · periodo hasta ${formatDate(subscription.currentPeriodEndsAt) ?? "fecha por confirmar"}`
                         : ""}
                     </p>
-                    {subscription.cancelAtPeriodEnd && planCode !== "free" ? (
+                    {subscription.cancelAtPeriodEnd && !subscriptionOver ? (
                       <p className="mt-2 text-sm font-semibold text-ochre-ink">
                         No se renovará. El plan termina al final del periodo y tienes acceso hasta entonces.
                       </p>
@@ -882,8 +884,7 @@ export function OwnerSaasBillingManager({
                         {paymentNotice}
                       </p>
                     ) : null}
-                    {currentSnapshot.actions.canOpenPortal && subscription.status !== "canceled"
-                      && !(subscription.cancelAtPeriodEnd && planCode === "free") ? (
+                    {currentSnapshot.actions.canOpenPortal && subscription.status !== "canceled" && !subscriptionOver ? (
                       <p className="mt-2 text-sm text-z-soft">
                         {subscription.cancelAtPeriodEnd
                           ? "¿Has cambiado de idea? Puedes reactivarla antes de esa fecha."

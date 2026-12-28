@@ -13,13 +13,21 @@ import {
   type ContractRefund,
   type ContractWithdrawal,
 } from "../domain/contract-withdrawal";
-import { sendWithdrawalAlert, sendWithdrawalReceipt } from "./contract-withdrawal-email";
+import { sendWithdrawalAlert, sendWithdrawalReceipt, type WithdrawalOutcome } from "./contract-withdrawal-email";
+import { withdrawalRecordKey } from "./contract-withdrawal-record";
 import { grantOrganizationEntitlement, lockOrganizationForSaasMutation } from "./entitlement-service";
-import { resolveSaasOwnerScope, type SaasOwnerScope } from "./owner-access";
-import { createSaasStripeClient, getSaasStripeConfig, type SaasStripeConfig } from "./saas-billing-config";
+import { resolveSaasOwnerScope } from "./owner-access";
+import {
+  createSaasStripeClient,
+  getSaasStripeConfig,
+  type SaasStripeConfig,
+  type SaasStripeEnvironment,
+} from "./saas-billing-config";
 
 /** A second press while the first one is still at Stripe does not start again. */
 const SETTLING_MS = 2 * 60 * 1000;
+/** Somebody is waiting: a Stripe that does not answer is left for the daily round. */
+const QUICK = { timeout: 6_000, maxNetworkRetries: 0 } as const;
 
 interface Contract {
   id: string;
@@ -30,16 +38,24 @@ interface Contract {
   periodStartedAt: Date;
   contractedAt: Date;
   receivedAt: Date | null;
-  statement: string | null;
+}
+
+/** A withdrawal as it was stored. It stands on its own: the club may have bought again since. */
+interface Withdrawal {
+  organizationId: string;
+  clubName: string;
+  declaredBy: string | null;
+  subscriptionId: string;
+  subscriptionReference: string;
+  customerReference: string;
+  statement: string;
+  receivedAt: Date;
+  /** Nothing is left to do in Stripe, or it is already in somebody's hands. */
   settled: boolean;
   refundCents: number | null;
 }
 
 const day = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeZone: "Europe/Madrid" });
-
-function recordKey(config: SaasStripeConfig, subscriptionReference: string): string {
-  return `saas-contract-withdrawal:${config.environment}:${subscriptionReference}`;
-}
 
 /**
  * The contract the club pays for, and whether it has already withdrawn from
@@ -55,7 +71,7 @@ async function readContract(
     select s.id, s.subscription_reference, s.customer_reference, s.plan_code::text as plan_code,
            s.billing_interval::text as billing_interval, s.current_period_started_at,
            coalesce(bought.at, s.current_period_started_at) as contracted_at,
-           asked.metadata as asked, settled.metadata as settled
+           asked.metadata ->> 'receivedAt' as received_at
     from zaltyko.organization_entitlements e
     inner join zaltyko.organization_saas_subscriptions s
       on s.organization_id = e.organization_id and s.id = e.subscription_id
@@ -67,10 +83,7 @@ async function readContract(
     ) bought on true
     left join zaltyko.audit_log asked
       on asked.organization_id = s.organization_id
-      and asked.idempotency_key = ${recordKey(config, "")} || s.subscription_reference
-    left join zaltyko.audit_log settled
-      on settled.organization_id = s.organization_id
-      and settled.idempotency_key = asked.idempotency_key || ':settled'
+      and asked.idempotency_key = ${withdrawalRecordKey(config.environment, "")} || s.subscription_reference
     where e.organization_id = ${organizationId}::uuid
       and s.environment = ${config.environment}
       and s.provider_account_reference = ${config.providerAccountReference}
@@ -78,8 +91,6 @@ async function readContract(
   `);
   const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
-  const asked = row.asked as { receivedAt: string; statement: string } | null;
-  const settled = row.settled as { refundCents: number } | null;
   return {
     id: row.id as string,
     subscriptionReference: row.subscription_reference as string,
@@ -88,11 +99,53 @@ async function readContract(
     billingInterval: row.billing_interval as Contract["billingInterval"],
     periodStartedAt: new Date(row.current_period_started_at as string),
     contractedAt: new Date(row.contracted_at as string),
-    receivedAt: asked ? new Date(asked.receivedAt) : null,
-    statement: asked?.statement ?? null,
-    settled: settled !== null,
-    refundCents: settled?.refundCents ?? null,
+    receivedAt: row.received_at ? new Date(row.received_at as string) : null,
   };
+}
+
+/** The withdrawals of one contract, or all the ones with something left to do. */
+async function readWithdrawals(
+  environment: SaasStripeEnvironment,
+  which: { organizationId: string; subscriptionReference: string } | "unfinished"
+): Promise<Withdrawal[]> {
+  const prefix = withdrawalRecordKey(environment, "");
+  const result = await db.execute(sql`
+    select asked.organization_id, o.name as club_name, asked.actor_user_id, asked.target_id, asked.metadata as asked,
+           settled.metadata as settled
+    from zaltyko.audit_log asked
+    inner join zaltyko.organizations o on o.id = asked.organization_id
+    left join zaltyko.audit_log settled
+      on settled.organization_id = asked.organization_id and settled.idempotency_key = asked.idempotency_key || ':settled'
+    where asked.action = 'saas_contract.withdrawn'
+      and ${
+        which === "unfinished"
+          ? sql`starts_with(asked.idempotency_key, ${prefix})
+              and (asked.metadata ->> 'receivedAt')::timestamptz between now() - interval '60 days' and now() - interval '2 minutes'
+              and (settled.id is null or not exists (
+                select 1 from public.email_logs mail where mail.status = 'sent'
+                  and starts_with(mail.idempotency_key, 'email:' || asked.idempotency_key || ':receipt:')))`
+          : sql`asked.organization_id = ${which.organizationId}::uuid
+              and asked.idempotency_key = ${withdrawalRecordKey(environment, which.subscriptionReference)}`
+      }
+    order by asked.created_at
+    limit 50
+  `);
+  return result.rows.map((row) => {
+    const asked = row.asked as Record<"subscriptionReference" | "customerReference" | "statement" | "receivedAt", string>;
+    const settled = row.settled as { refundCents: number | null } | null;
+    return {
+      organizationId: row.organization_id as string,
+      clubName: row.club_name as string,
+      declaredBy: row.actor_user_id as string | null,
+      subscriptionId: row.target_id as string,
+      subscriptionReference: asked.subscriptionReference,
+      customerReference: asked.customerReference,
+      statement: asked.statement,
+      receivedAt: new Date(asked.receivedAt),
+      settled: settled !== null,
+      refundCents: settled?.refundCents ?? null,
+    };
+  });
 }
 
 /** What the plan screen shows, or null when there is no contract to leave. */
@@ -107,12 +160,15 @@ export async function getOwnerContractWithdrawal(input: {
   if (!config) return null;
   const contract = await readContract(db, scope.organizationId, config);
   if (!contract) return null;
-  if (contract.receivedAt) return received(contract.receivedAt, contract.refundCents);
+  if (contract.receivedAt) {
+    const [withdrawal] = await readWithdrawals(config.environment, { ...scope, ...contract });
+    return received(withdrawal);
+  }
   const deadline = withdrawalDeadline(contract.contractedAt);
   if (at > deadline) return null;
   const [declarant, payment] = await Promise.all([
     readDeclarant(scope.userId),
-    readOnlyPayment(createSaasStripeClient(config), contract.subscriptionReference).catch(() => null),
+    readOnlyPayment(createSaasStripeClient(config, QUICK), contract.subscriptionReference).catch(() => null),
   ]);
   return {
     status: "available",
@@ -128,8 +184,8 @@ export async function getOwnerContractWithdrawal(input: {
 /**
  * The club leaves the contract. What it says is written down first, with its
  * date, and paid access ends in the same step: from then on nothing that fails
- * in Stripe or in the mail can undo it. What cannot be finished here reaches
- * the support mailbox as something to do by hand.
+ * in Stripe or in the mail can undo it. What is not finished here is tried
+ * again every day by `finishPendingWithdrawals`.
  */
 export async function withdrawOwnerContract(input: {
   userId: string;
@@ -155,81 +211,107 @@ export async function withdrawOwnerContract(input: {
         409
       );
     }
-    const statement = `Desisto del contrato del plan Club de Zaltyko, pagado por ${current.billingInterval === "year" ? "años" : "meses"}, que hice el ${day.format(current.contractedAt)} para ${scope.organizationName}.`;
-    await record(tx, scope, current, recordKey(config, current.subscriptionReference), "saas_contract.withdrawn", {
-      receivedAt: at.toISOString(),
-      contractedAt: current.contractedAt.toISOString(),
-      statement,
+    await appendAuditEntry(tx, {
+      organizationId: scope.organizationId,
+      locationId: null,
+      actorUserId: scope.userId,
+      action: "saas_contract.withdrawn",
+      targetType: "saas_subscription",
+      targetId: current.id,
+      idempotencyKey: withdrawalRecordKey(config.environment, current.subscriptionReference),
+      metadata: {
+        receivedAt: at.toISOString(),
+        contractedAt: current.contractedAt.toISOString(),
+        statement: `Desisto del contrato del plan Club de Zaltyko, pagado por ${current.billingInterval === "year" ? "años" : "meses"}, que hice el ${day.format(current.contractedAt)} para ${scope.organizationName}.`,
+        subscriptionReference: current.subscriptionReference,
+        customerReference: current.customerReference,
+      },
     });
     await endPaidAccess(tx, scope.organizationId, current, at);
-    return { contract: { ...current, receivedAt: at, statement }, first: true };
+    return { contract: current, first: true };
   });
 
-  const receivedAt = contract.receivedAt!;
-  if (contract.settled || (!first && at.getTime() - receivedAt.getTime() < SETTLING_MS)) {
-    return received(receivedAt, contract.refundCents);
+  const [withdrawal] = await readWithdrawals(config.environment, { ...scope, ...contract });
+  if (!withdrawal.settled && (first || at.getTime() - withdrawal.receivedAt.getTime() >= SETTLING_MS)) {
+    await finishWithdrawal(config, withdrawal);
+    const [finished] = await readWithdrawals(config.environment, { ...scope, ...contract });
+    return received(finished);
   }
+  return received(withdrawal);
+}
 
-  const stripe = createSaasStripeClient(config);
-  const payment = await readOnlyPayment(stripe, contract.subscriptionReference).catch(() => null);
-  const refund = payment && contractRefund({ ...payment, at: receivedAt });
+/** The daily round: what Stripe or the mail left half done. */
+export async function finishPendingWithdrawals(): Promise<{ unfinished: number }> {
+  const config = getSaasStripeConfig();
+  if (!config) return { unfinished: 0 };
+  const pending = await readWithdrawals(config.environment, "unfinished");
+  for (const withdrawal of pending) await finishWithdrawal(config, withdrawal);
+  return { unfinished: pending.length };
+}
+
+function received({ receivedAt, refundCents }: Withdrawal): ContractWithdrawal {
+  return { status: "received", receivedAt: receivedAt.toISOString(), refundCents };
+}
+
+/** Receipt, Stripe and what is left for a person. Never throws, and can be repeated: each part looks at what is already done. */
+async function finishWithdrawal(config: SaasStripeConfig, withdrawal: Withdrawal): Promise<void> {
+  const { organizationId, subscriptionReference } = withdrawal;
+  const failed = (step: string) => (error: unknown) => {
+    logger.error("saas_billing.contract_withdrawal_unfinished", error, { organizationId, subscriptionReference, step });
+    return undefined;
+  };
+  const stripe = createSaasStripeClient(config, QUICK);
+  // Undefined when Stripe does not answer; null when a person has to work the amount out.
+  const [payment, declarant] = await Promise.all([
+    readOnlyPayment(stripe, subscriptionReference).catch(failed("payment")),
+    withdrawal.declaredBy ? readDeclarant(withdrawal.declaredBy).catch(failed("declarant")) : undefined,
+  ]);
+  const refund = payment ? contractRefund({ ...payment, at: withdrawal.receivedAt }) : null;
   const notice = {
     environment: config.environment,
-    organizationId: scope.organizationId,
-    clubName: scope.organizationName,
-    subscriptionReference: contract.subscriptionReference,
-    statement: contract.statement!,
-    receivedAt,
-    declarant: await readDeclarant(scope.userId),
+    recordKey: withdrawalRecordKey(config.environment, subscriptionReference),
+    organizationId,
+    clubName: withdrawal.clubName,
+    subscriptionReference,
+    statement: withdrawal.statement,
+    receivedAt: withdrawal.receivedAt,
+    declarant: declarant ?? { name: null, email: null },
     refund,
   };
   // Before Stripe: the receipt cannot depend on how long the refund takes.
   const receiptSent = await sendWithdrawalReceipt(notice);
-  let settled = false;
-  try {
-    await cancelInStripe(stripe, contract);
-    if (refund) {
-      const refundReference = await refundInStripe(stripe, contract, payment.paymentIntent, refund);
-      await db.transaction((tx) =>
-        record(tx, scope, contract, `${recordKey(config, contract.subscriptionReference)}:settled`, "saas_contract.withdrawal_settled", {
-          refundCents: refund.refundCents,
-          refundReference,
+  if (withdrawal.settled) return;
+
+  const settle = (refundReference: string | null) =>
+    db
+      .transaction((tx) =>
+        appendAuditEntry(tx, {
+          organizationId,
+          locationId: null,
+          actorUserId: null,
+          action: "saas_contract.withdrawal_settled",
+          targetType: "saas_subscription",
+          targetId: withdrawal.subscriptionId,
+          idempotencyKey: `${notice.recordKey}:settled`,
+          metadata: { subscriptionReference, refundCents: refund?.refundCents ?? null, refundReference },
         })
-      );
-      settled = true;
+      )
+      .catch(failed("record"));
+  let outcome: WithdrawalOutcome = "failed";
+  try {
+    await cancelInStripe(stripe, withdrawal);
+    if (payment === undefined) throw new Error("payment_not_read");
+    if (payment && refund) {
+      await settle(await refundInStripe(stripe, withdrawal, payment.paymentIntent, refund));
+      outcome = "done";
+    } else {
+      outcome = "by_hand";
     }
   } catch (error) {
-    logger.error("saas_billing.contract_withdrawal_unsettled", error, {
-      organizationId: scope.organizationId,
-      subscriptionReference: contract.subscriptionReference,
-    });
+    failed("stripe")(error);
   }
-  await sendWithdrawalAlert(notice, { settled, receiptSent });
-  return received(receivedAt, settled ? refund!.refundCents : null);
-}
-
-function received(receivedAt: Date, refundCents: number | null): ContractWithdrawal {
-  return { status: "received", receivedAt: receivedAt.toISOString(), refundCents };
-}
-
-function record(
-  tx: TransactionClient,
-  scope: SaasOwnerScope,
-  contract: Contract,
-  idempotencyKey: string,
-  action: string,
-  metadata: Record<string, unknown>
-) {
-  return appendAuditEntry(tx, {
-    organizationId: scope.organizationId,
-    locationId: null,
-    actorUserId: scope.userId,
-    action,
-    targetType: "saas_subscription",
-    targetId: contract.id,
-    idempotencyKey,
-    metadata: { ...metadata, subscriptionReference: contract.subscriptionReference },
-  });
+  const told = await sendWithdrawalAlert(notice, { outcome, receiptSent });
+  if (outcome === "by_hand" && told) await settle(null);
 }
 
 /** Gratis from now on. The period ends today too, so the club can buy again whenever it wants. */
@@ -273,13 +355,13 @@ interface OnlyPayment {
 /**
  * The one payment of a contract that is days old. With a second invoice, or
  * one paid in two parts, the sum is not a rule of three any more: null, and a
- * person works it out.
+ * person works it out. An invoice still to be paid counts: it may be paid yet.
  */
 async function readOnlyPayment(stripe: Stripe, subscription: string): Promise<OnlyPayment | null> {
   const invoices = await stripe.invoices.list({ subscription, limit: 100, expand: ["data.payments"] });
-  const [invoice, ...others] = invoices.data.filter((candidate) => candidate.status === "paid");
+  const [invoice, ...others] = invoices.data.filter((candidate) => candidate.status !== "void");
   const period = invoice?.lines.data[0]?.period;
-  if (!invoice || others.length || !period || invoice.billing_reason !== "subscription_create") return null;
+  if (invoice?.status !== "paid" || others.length || !period || invoice.billing_reason !== "subscription_create") return null;
   const payments = (invoice.payments?.data ?? []).filter((payment) => payment.status === "paid");
   const intent = payments[0]?.payment.payment_intent;
   const paymentIntent = typeof intent === "string" ? intent : (intent?.id ?? null);
@@ -294,7 +376,7 @@ async function readOnlyPayment(stripe: Stripe, subscription: string): Promise<On
   };
 }
 
-async function cancelInStripe(stripe: Stripe, contract: Contract) {
+async function cancelInStripe(stripe: Stripe, contract: Withdrawal) {
   const subscription = await stripe.subscriptions.retrieve(contract.subscriptionReference);
   if (subscription.status !== "canceled") {
     await stripe.subscriptions.cancel(
@@ -311,20 +393,24 @@ async function cancelInStripe(stripe: Stripe, contract: Contract) {
 
 async function refundInStripe(
   stripe: Stripe,
-  contract: Contract,
+  { subscriptionReference }: Withdrawal,
   paymentIntent: string | null,
   refund: ContractRefund
 ): Promise<string | null> {
   if (refund.refundCents === 0 || !paymentIntent) return null;
-  const result = await stripe.refunds.create(
-    {
-      payment_intent: paymentIntent,
-      amount: refund.refundCents,
-      reason: "requested_by_customer",
-      metadata: { zaltyko_withdrawal: contract.subscriptionReference },
-    },
-    { idempotencyKey: `zaltyko-saas-withdrawal-refund-${contract.subscriptionReference}` }
-  );
+  // Stripe forgets an idempotency key after a day, and the round comes a day later.
+  const earlier = await stripe.refunds.list({ payment_intent: paymentIntent, limit: 100 });
+  const result =
+    earlier.data.find((one) => one.metadata?.zaltyko_withdrawal === subscriptionReference) ??
+    (await stripe.refunds.create(
+      {
+        payment_intent: paymentIntent,
+        amount: refund.refundCents,
+        reason: "requested_by_customer",
+        metadata: { zaltyko_withdrawal: subscriptionReference },
+      },
+      { idempotencyKey: `zaltyko-saas-withdrawal-refund-${subscriptionReference}` }
+    ));
   if (result.status === "failed" || result.status === "canceled") throw new Error(`refund_${result.status}`);
   return result.id;
 }
