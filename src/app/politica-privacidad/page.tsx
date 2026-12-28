@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
     paragraphs: [
       {
         list: [
-          "Cuenta: nombre, correo, contraseña (guardada de forma que nadie puede leerla), club y función. Si los pones, también tu teléfono, una presentación y tu foto; la foto la puede ver cualquiera que tenga su enlace. Si entras con Google, recibimos de Google tu nombre, tu correo y tu foto.",
+          "Cuenta: nombre, correo, contraseña (guardada de forma que nadie puede leerla), club y función. Si los pones, también tu teléfono, una presentación y tu foto; la foto la puede ver cualquiera que tenga su enlace. Si entras con Google, recibimos de Google tu nombre, tu correo y tu foto. Si guardas un evento entre clubes, también cuál es; solo lo ves tú.",
           "Aceptación: qué versión de las condiciones aceptaste y cuándo, y la casilla que marcaste al contratar.",
           "Compras: razón social o nombre, NIF, dirección, correo, plan e importes. Los datos de la tarjeta los recoge Stripe; nosotros no los vemos ni los guardamos.",
           "Lo que nos escribes: tu mensaje, tu nombre, tu correo y, si lo das, tu teléfono.",
