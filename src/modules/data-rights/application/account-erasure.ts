@@ -335,7 +335,7 @@ export interface AccountErasureDependencies {
  */
 export async function eraseUserAccount(
   deps: AccountErasureDependencies,
-  input: { profileId: string; userId: string | null; actorUserId: string }
+  input: { profileId: string | null; userId: string | null; actorUserId: string | null }
 ): Promise<AccountErasurePreparation> {
   let preparation = EMPTY_PREPARATION;
   if (input.userId) {
@@ -371,6 +371,7 @@ export async function eraseUserAccount(
       );
     }
   }
+  if (!input.profileId) return preparation;
   try {
     await deps.deleteLegacyProfile(input.profileId);
   } catch (error) {

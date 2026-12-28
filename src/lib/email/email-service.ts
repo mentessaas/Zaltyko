@@ -42,7 +42,8 @@ export interface SendEmailOptions {
    * de notificación, la elegibilidad de la academia y la dedupe. No tiene
    * efecto con `purpose: "marketing"`. Usarla solo en envíos con obligación
    * legal revisada (hoy: contract-confirmation-email.ts y el justificante de
-   * contract-withdrawal-email.ts, TRLGDCU art. 106 bis).
+   * contract-withdrawal-email.ts, TRLGDCU art. 106 bis, y el aviso de que un
+   * club se va a borrar de club-closure-email.ts, RGPD art. 28.3.g).
    */
   legallyRequired?: true;
 }

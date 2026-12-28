@@ -85,7 +85,7 @@ describe("OwnerAcademyDataExport", () => {
     const storageWrite = vi.spyOn(Storage.prototype, "setItem");
 
     render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descargar datos operativos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar mis datos" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Descarga iniciada.");
     expect(fetchMock).toHaveBeenCalledWith(
@@ -127,7 +127,7 @@ describe("OwnerAcademyDataExport", () => {
     } as unknown as Response);
 
     render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descargar datos operativos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar mis datos" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(String(message));
@@ -149,7 +149,7 @@ describe("OwnerAcademyDataExport", () => {
     );
 
     render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descargar datos operativos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar mis datos" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(String(message));
     expect(createObjectURLMock).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("OwnerAcademyDataExport", () => {
     );
 
     render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descargar datos operativos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar mis datos" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo autorizar la descarga");
     expect(createObjectURLMock).not.toHaveBeenCalled();
@@ -179,7 +179,7 @@ describe("OwnerAcademyDataExport", () => {
     );
 
     render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    const button = screen.getByRole("button", { name: "Descargar datos operativos" });
+    const button = screen.getByRole("button", { name: "Descargar mis datos" });
     fireEvent.click(button);
     fireEvent.click(button);
 
@@ -199,7 +199,7 @@ describe("OwnerAcademyDataExport", () => {
       })
     );
     const view = render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descargar datos operativos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar mis datos" }));
     const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
 
     view.rerender(<OwnerAcademyDataExport organizationId={otherOrganizationId} />);
@@ -221,7 +221,7 @@ describe("OwnerAcademyDataExport", () => {
       })
     );
     const view = render(<OwnerAcademyDataExport organizationId={organizationId} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descargar datos operativos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar mis datos" }));
     const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
 
     view.unmount();
