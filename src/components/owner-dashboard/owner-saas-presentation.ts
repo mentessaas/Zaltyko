@@ -10,14 +10,37 @@ export function formatSaasAccessDate(value: string | null | undefined): string |
   }).format(date)} (hora de Madrid)`;
 }
 
-export function saasPaymentNotice(status: string): string | null {
-  if (status === "past_due") {
-    return "Hay un pago de tu suscripción sin resolver. Revisa el método de pago y las facturas en el portal. Un pago rechazado no cancela tu plan por sí solo: tu acceso es el que confirma Zaltyko.";
+/**
+ * What the owner reads when a payment is due. The access comes from the
+ * server; this only says it in words. Stripe's own list of invoices is hidden,
+ * so nobody is sent to look for it.
+ */
+export function saasPaymentNotice(
+  subscription: { status: string; currentPeriodEndsAt: string },
+  entitlement: { planCode: string; source: string; effectiveUntil: string | null }
+): string | null {
+  const paid = entitlement.source === "stripe_subscription" && entitlement.planCode !== "free";
+  if (subscription.status === "past_due") {
+    if (!paid) {
+      return "No hemos podido cobrar el último pago y tu club ha vuelto a Gratis. No se ha borrado nada: cuando se cobre, vuelve a Club.";
+    }
+    const until = entitlement.effectiveUntil ? shortDate(entitlement.effectiveUntil) : null;
+    return `No hemos podido cobrar el último pago. Lo volveremos a intentar y, mientras tanto, tu club sigue en Club${until ? ` hasta el ${until}` : ""}.`;
   }
-  if (status === "unpaid") {
-    return "El pago de tu suscripción sigue sin resolverse. Mira las facturas en el portal. No contrates el plan otra vez para resolverlo.";
+  if (subscription.status === "unpaid") {
+    return "El último pago sigue sin cobrarse. No contrates el plan otra vez: escríbenos a hola@zaltyko.com y lo resolvemos.";
   }
-  return null;
+  const renewing = subscription.status === "active" && paid && entitlement.effectiveUntil !== null
+    && Date.parse(entitlement.effectiveUntil) > Date.parse(subscription.currentPeriodEndsAt);
+  return renewing
+    ? "Estamos cobrando la renovación. Puede tardar unas horas y, mientras tanto, tu club sigue en Club."
+    : null;
+}
+
+function shortDate(value: string): string | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(date);
 }
 
 export function resourceCapacityLabel(current: number, limit: number | null, excess: number): string | null {
