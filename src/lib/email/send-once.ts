@@ -3,10 +3,11 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { sendEmailWithLogging, type SendEmailOptions } from "./email-service";
 
-/** Whether a message sent with `sendOnce`, or any whose key begins like this, has gone out. */
-export async function hasGoneOut(key: string): Promise<boolean> {
+/** Whether a message sent with `sendOnce`, or any whose key begins like this, has gone out (by then). */
+export async function hasGoneOut(key: string, by: Date = new Date()): Promise<boolean> {
   const result = await db.execute(sql`
-    select 1 from public.email_logs where status = 'sent' and starts_with(idempotency_key, ${`email:${key}`}) limit 1
+    select 1 from public.email_logs
+    where status = 'sent' and sent_at <= ${by.toISOString()}::timestamptz and starts_with(idempotency_key, ${`email:${key}`}) limit 1
   `);
   return result.rows.length > 0;
 }

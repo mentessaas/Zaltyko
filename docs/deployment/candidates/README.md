@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228120000_club_closure_candidate.sql` | `575b62e1cf88cdec11319dfc350b3144f589704f648435c1f6403d6ac9806382` | Sin aplicar en ningún entorno: espera el sí de Elvis para cada uno |
+| `20261228120000_club_closure_candidate.sql` | `74b259f9a68f735aaa098315f3220d681fa3061bd4ee7656a68ec7a171f81675` | Sin aplicar en ningún entorno: espera el sí de Elvis para cada uno |
 
 Adds one table and three functions in `zaltyko_domain_private`, and lets the rows of the four
 histories that nobody can edit go with their club, only while that club is being erased

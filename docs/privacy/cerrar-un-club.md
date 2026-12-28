@@ -37,7 +37,8 @@ again every day, and whoever runs Zaltyko gets a mail that says what is missing.
 
 - **The club charged its families through Stripe, Zaltyko signed decisions about its charges, or a
   refund to the club is not finished.** Nothing is erased and the alert asks for a person.
-- **No owner could be told.** Nothing is erased until one is.
+- **No owner has known for three days.** Nothing is erased until then. If only one of them could
+  not be told, the club is erased in time and Zaltyko is asked to reach that person.
 - **Any other error.** The transaction is undone as a whole. A new table with a key to the club is
   erased without touching the code; one that mentions a club without a key stops the erasure and
   is named in the error (`organization_erasure_incomplete`).

@@ -267,7 +267,7 @@ begin
       select jsonb_agg(jsonb_build_object('reference', customer_reference, 'environment', environment))
       from zaltyko.organization_saas_customers where organization_id = target and customer_reference is not null),
     'openSessions', (
-      select jsonb_agg(checkout_session_reference)
+      select jsonb_agg(jsonb_build_object('reference', checkout_session_reference, 'environment', environment))
       from zaltyko.organization_saas_checkout_operations
       where organization_id = target and status not in ('completed', 'failed', 'expired') and checkout_session_reference is not null),
     'declarations', (

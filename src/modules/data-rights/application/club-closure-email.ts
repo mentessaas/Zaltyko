@@ -64,10 +64,14 @@ export function closureDoneEmail(notice: Pick<ClosureNotice, "clubName" | "reque
   ]);
 }
 
+/** What the direction has, at the very least, to download its data or take it back. */
+export const NOTICE_DAYS = 3;
+
 export type ClosureAlert =
   | { kind: "requested"; paidUntil: Date | null }
   | { kind: "cancelled" }
-  | { kind: "done"; erasedAt: Date; paidUntil: Date | null; ownersTold: boolean }
+  | { kind: "untold" }
+  | { kind: "done"; erasedAt: Date; paidUntil: Date | null; ownersTold: boolean; paidLate: boolean }
   | { kind: "blocked"; reason: "needs_a_person" | "nobody_told" | "failed" | "half_done" };
 
 const refund = (paidUntil: Date | null, from: Date): string[] =>
@@ -88,9 +92,17 @@ export function closureAlertEmail(notice: ClosureNotice, alert: ClosureAlert): P
       ]);
     case "cancelled":
       return plainEmail(`${notice.clubName} se queda`, [`${notice.clubName} se ha echado atrás: ya no se cierra y no se borra nada.`]);
+    case "untold":
+      return plainEmail(`A alguien de ${notice.clubName} no le llega el aviso`, [
+        `${notice.clubName} se borra a partir del ${day.format(notice.eraseOn)}, y a alguna persona de su dirección no le ha llegado el correo que lo dice.`,
+        "Avísale por otro camino. Si no quiere que se borre, puede pararlo en «Plan y facturación».",
+      ]);
     case "done": {
       const pending = [
         ...refund(alert.paidUntil, alert.erasedAt),
+        ...(alert.paidLate
+          ? ["Al borrarlo tenía un contrato en Stripe que Zaltyko no conocía, y lo hemos terminado. Mira si hay que devolverle algo. Eso lo haces tú en Stripe."]
+          : []),
         ...(alert.ownersTold ? [] : ["La confirmación no le ha llegado a toda la dirección: el correo no salía. Si alguien pregunta, se borró ese día."]),
       ];
       return plainEmail(`${notice.clubName}, borrado`, [
@@ -101,7 +113,7 @@ export function closureAlertEmail(notice: ClosureNotice, alert: ClosureAlert): P
     case "blocked": {
       const said = {
         needs_a_person: `Hoy tocaba borrar ${notice.clubName}, pero tiene cobros de familias por Stripe, decisiones de cobro guardadas o una devolución sin terminar, y eso hay que mirarlo antes. No se ha borrado nada.`,
-        nobody_told: `Hoy tocaba borrar ${notice.clubName}, pero ningún correo ha llegado a salir hacia su dirección. No se borra hasta que lo sepan.`,
+        nobody_told: `Hoy tocaba borrar ${notice.clubName}, pero nadie de su dirección lo sabe desde hace al menos ${NOTICE_DAYS} días, porque el correo no salía. No se borra hasta entonces.`,
         failed: `Hoy tocaba borrar ${notice.clubName} y algo ha fallado. No se ha borrado nada. Zaltyko lo vuelve a intentar mañana.`,
         half_done: `Los datos de ${notice.clubName} ya están borrados, pero queda su contrato en Stripe, algún archivo o alguna cuenta. Zaltyko lo vuelve a intentar mañana.`,
       }[alert.reason];
@@ -117,13 +129,13 @@ export function closureAlertEmail(notice: ClosureNotice, alert: ClosureAlert): P
 const closureKey = (notice: Pick<ClosureNotice, "organizationId" | "requestedAt">) =>
   `club-closure:${notice.organizationId}:${notice.requestedAt.toISOString()}`;
 
-/** Somebody who runs the club knows that it will be erased. */
-export async function hasAnyOwnerBeenTold(notice: ClosureNotice): Promise<boolean> {
-  return (await hasGoneOut(`${closureKey(notice)}:requested:`)) || (await hasGoneOut(`${closureKey(notice)}:reminder:`));
+/** Somebody who runs the club has known for some days that it will be erased. */
+export function hasAnyOwnerKnownInTime(notice: ClosureNotice, at: Date): Promise<boolean> {
+  return hasGoneOut(`${closureKey(notice)}:requested:`, new Date(at.getTime() - NOTICE_DAYS * 86_400_000));
 }
 
 /** Everything that was written down about these messages, once the club is gone. */
-export const closureLogPrefix = (organizationId: string) => `email:club-closure:${organizationId}:`;
+export const closureLogPrefix = (organizationId: string) => `club-closure:${organizationId}:`;
 
 /** Never throws: a mail that does not go out may not stop or undo a closure. It can be asked for every day. */
 export async function sendClosureEmail(

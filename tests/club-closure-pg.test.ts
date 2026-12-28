@@ -145,7 +145,7 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
     const { requested_at: asked } = await row({ organizationId });
     const moved = new Date(new Date(String(asked)).getTime() - 31 * DAY).toISOString();
     await db.execute(sql`update zaltyko_domain_private.organization_closures set requested_at = ${moved}::timestamptz, erase_on = erase_on - interval '31 days' where organization_id = ${organizationId}::uuid`);
-    await db.execute(sql`update public.email_logs set idempotency_key = replace(idempotency_key, ${new Date(String(asked)).toISOString()}, ${moved}) where idempotency_key like ${`email:club-closure:${organizationId}:%`}`);
+    await db.execute(sql`update public.email_logs set idempotency_key = replace(idempotency_key, ${new Date(String(asked)).toISOString()}, ${moved}), sent_at = sent_at - interval '31 days' where idempotency_key like ${`email:club-closure:${organizationId}:%`}`);
   };
   const mails = () => mocks.send.mock.calls.map(([mail]) => mail as { to: string; subject: string; text: string });
   /** Rows of the club in every table that has any, by table. */
@@ -270,12 +270,36 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       await runClubClosures();
       expect(got(asked)).toEqual([mail(partner.userId)]);
       expect(got(reminder)).toEqual([]);
-      for (const days of [28, 29]) {
-        vi.setSystemTime(Date.now() + (days === 28 ? 27 * DAY : DAY));
+      for (const days of [27, 1]) {
+        vi.setSystemTime(Date.now() + days * DAY);
         await runClubClosures();
       }
       expect(got(asked)).toHaveLength(1);
       expect(got(reminder).sort()).toEqual([mail(ours.userId), mail(partner.userId)].sort());
+      expect(got(`A alguien de ${ours.clubName} no le llega el aviso`)).toEqual([]);
+    });
+
+    it("asks Zaltyko, once, to reach an owner whose mail never goes out, and closes in time", async () => {
+      const ours = await club("CIERRE SOCIA");
+      const partner = await ours.member("owner");
+      mocks.send.mockImplementation(async ({ to }: { to: string }) => {
+        if (to.includes(partner.userId)) throw new Error("BREVO_API_ERROR:400");
+        return { messageId: "ci", simulated: false };
+      });
+      await requestClubClosure(ours);
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 10 * DAY });
+      const untold = () => mails().filter((mail) => mail.subject === `A alguien de ${ours.clubName} no le llega el aviso`);
+      await runClubClosures();
+      expect(untold()).toEqual([]);
+      for (const days of [18, 1]) {
+        vi.setSystemTime(Date.now() + days * DAY);
+        await runClubClosures();
+      }
+      expect(untold()).toHaveLength(1);
+      vi.useRealTimers();
+      await due(ours);
+      await runClubClosures();
+      expect(await rows(ours)).toEqual({});
     });
 
     it("does not erase a club whose direction could not be told", async () => {
@@ -285,9 +309,14 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       await due(ours);
       await runClubClosures();
       expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
-      expect(mails().find((mail) => mail.subject === `Falta algo para borrar ${ours.clubName}`)?.text).toContain("No se borra hasta que lo sepan");
+      expect(mails().find((mail) => mail.subject === `Falta algo para borrar ${ours.clubName}`)?.text).toContain("No se borra hasta entonces");
+      // The day it goes out they still have three to download their data or take it back.
       mocks.send.mockReset().mockResolvedValue({ messageId: "ci", simulated: false });
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + DAY });
+      await runClubClosures();
+      expect(mails().some((mail) => mail.subject === `${ours.clubName} se va a cerrar en Zaltyko`)).toBe(true);
+      expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
+      vi.setSystemTime(Date.now() + 3 * DAY);
       await runClubClosures();
       expect(await rows(ours)).toEqual({});
     });
@@ -418,11 +447,17 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       await requestClubClosure(ours);
       await due(ours);
       mocks.stripe.subscriptions.list.mockImplementation(async (asked: { customer: string }) => ({
-        data: asked.customer === customer ? [{ id: "sub_just_paid", status: "active" }, { id: "sub_never", status: "incomplete_expired" }] : [],
+        data: asked.customer === customer
+          ? [{ id: "sub_just_paid", status: "active" }, { id: "sub_never", status: "incomplete_expired" }, { id: "sub_ended", status: "canceled" }]
+          : [],
       }));
+      mocks.stripe.subscriptions.retrieve.mockImplementation(async (id: string) => ({ status: id === "sub_ended" ? "canceled" : "active" }));
       await runClubClosures();
       expect(mocks.sessions.expire).toHaveBeenCalledExactlyOnceWith(`cs_cic${ours.organizationId.slice(0, 8)}`);
       expect(mocks.stripe.subscriptions.cancel.mock.calls.map(([asked]) => asked)).toEqual(["sub_just_paid"]);
+      // One that ended before may have left something to be paid.
+      expect(mocks.stripe.invoices.list.mock.calls.map(([asked]) => (asked as { subscription: string }).subscription)).toEqual(["sub_just_paid", "sub_ended"]);
+      expect(mails().find((mail) => mail.subject === `${ours.clubName}, borrado`)?.text).toContain("un contrato en Stripe que Zaltyko no conocía");
       expect((await row(ours)).finished_at).not.toBeNull();
     });
 

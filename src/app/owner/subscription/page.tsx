@@ -107,15 +107,14 @@ export default async function OwnerSaasBillingPage({
         marketNotice={marketNotice}
         taxTerritoryRequired={organization.countryCode === "ES"}
       />
-      {organization.role === "owner" &&
-      organization.locationScopeMode === "all" ? (
-        <div className="mx-auto max-w-6xl px-5 lg:px-10">
-          <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-6xl px-5 lg:px-10">
+        <div className="mx-auto max-w-5xl">
+          {organization.locationScopeMode === "all" ? (
             <OwnerAcademyDataExport organizationId={organization.organizationId} />
-            <OwnerClubClosure key={organization.organizationId} organizationId={organization.organizationId} />
-          </div>
+          ) : null}
+          <OwnerClubClosure key={organization.organizationId} organizationId={organization.organizationId} />
         </div>
-      ) : null}
+      </div>
     </OwnerWorkspacePageShell>
   );
 }

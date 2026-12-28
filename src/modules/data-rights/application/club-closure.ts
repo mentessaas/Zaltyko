@@ -20,7 +20,8 @@ import {
   closureReminderEmail,
   closureLogPrefix,
   closureRequestedEmail,
-  hasAnyOwnerBeenTold,
+  hasAnyOwnerKnownInTime,
+  NOTICE_DAYS,
   sendClosureAlert,
   sendClosureEmail,
   type ClosureNotice,
@@ -33,7 +34,6 @@ import {
  * it nothing is offered and nothing is erased.
  */
 const DAY_MS = 86_400_000;
-const REMINDER_DAYS = 3;
 /** A club with years of lists takes longer than any other question to the database. */
 const ERASE_TIMEOUT = "240s";
 /** Who cannot be told in a week will not be: the address may not be kept waiting for ever. */
@@ -148,8 +148,11 @@ export async function runClubClosures(at: Date = new Date()): Promise<{ waiting:
   for (const row of waiting.rows) {
     const notice = toNotice(row);
     // Both are sent once: asking again only reaches who has not got it.
-    await tellOwners(notice, "requested", closureRequestedEmail);
-    if (notice.eraseOn.getTime() - at.getTime() <= REMINDER_DAYS * DAY_MS) await tellOwners(notice, "reminder", closureReminderEmail);
+    const everybodyKnows = await tellOwners(notice, "requested", closureRequestedEmail);
+    if (notice.eraseOn.getTime() - at.getTime() <= NOTICE_DAYS * DAY_MS) {
+      await tellOwners(notice, "reminder", closureReminderEmail);
+      if (!everybodyKnows) await sendClosureAlert(notice, { kind: "untold" });
+    }
     summary.waiting += 1;
   }
 
@@ -164,7 +167,7 @@ export async function runClubClosures(at: Date = new Date()): Promise<{ waiting:
     try {
       if (!erased) {
         await tellOwners(notice, "requested", closureRequestedEmail);
-        if (!(await hasAnyOwnerBeenTold(notice))) throw new Error("nobody_told");
+        if (!(await hasAnyOwnerKnownInTime(notice, at))) throw new Error("nobody_told");
         await eraseClub(notice);
         erased = true;
         summary.erased += 1;
@@ -205,28 +208,39 @@ async function eraseClub(notice: ClosureNotice): Promise<void> {
   logger.info("club_closure.erased", { organizationId: notice.organizationId, rows: counts });
 }
 
+interface InStripe {
+  reference: string;
+  environment: string;
+}
 interface Evidence {
-  subscription?: { paidUntil: string };
-  customers?: { reference: string; environment: string }[];
-  openSessions?: string[];
+  subscription?: InStripe & { paidUntil: string };
+  customers?: InStripe[];
+  openSessions?: InStripe[];
+  /** A contract the database had not heard of, ended after erasing the club. */
+  paidLate?: boolean;
 }
 
 /**
  * The renewal was stopped when it was asked for. Now nothing may be left alive,
  * also what the database had not heard of: a checkout still open, or paid a
- * minute ago.
+ * minute ago. One that ended before may still have an invoice to be paid.
  */
-async function endContracts({ customers = [], openSessions = [] }: Evidence): Promise<void> {
-  if (customers.length === 0) return;
+async function endContracts(organizationId: string, evidence: Evidence): Promise<void> {
+  if (!evidence.customers?.length) return;
   const { stripe, environment } = requireSaasStripe();
-  if (customers.some((customer) => customer.environment !== environment)) throw new Error("contract_of_another_environment");
-  for (const session of openSessions) {
-    if ((await stripe.checkout.sessions.retrieve(session)).status === "open") await stripe.checkout.sessions.expire(session);
+  const here = (item: InStripe) => item.environment === environment;
+  for (const { reference } of (evidence.openSessions ?? []).filter(here)) {
+    if ((await stripe.checkout.sessions.retrieve(reference)).status === "open") await stripe.checkout.sessions.expire(reference);
   }
-  for (const { reference: customerReference } of customers) {
-    const live = await stripe.subscriptions.list({ customer: customerReference, limit: 100 });
-    for (const { id, status } of live.data) {
-      if (status === "canceled" || status === "incomplete_expired") continue;
+  for (const { reference: customerReference } of evidence.customers.filter(here)) {
+    const contracts = await stripe.subscriptions.list({ customer: customerReference, status: "all", limit: 100 });
+    for (const { id, status } of contracts.data) {
+      if (status === "incomplete_expired") continue;
+      if (status !== "canceled" && id !== evidence.subscription?.reference) {
+        // Written first: if this stops halfway, tomorrow it already looks ended.
+        await db.execute(sql`update ${closures} set evidence = evidence || '{"paidLate": true}' where organization_id = ${organizationId}::uuid`);
+        evidence.paidLate = true;
+      }
       await endContractInStripe(stripe, { subscriptionReference: id, customerReference }, "El club se ha cerrado");
     }
   }
@@ -239,7 +253,7 @@ async function finishClosure(notice: ClosureNotice, at: Date): Promise<boolean> 
   `);
   const row = result.rows[0] as { pending_accounts: string[]; owner_emails: string[]; erased_at: string; evidence: Evidence };
   const erasedAt = new Date(row.erased_at);
-  await endContracts(row.evidence);
+  await endContracts(notice.organizationId, row.evidence);
   await removeFiles(notice.organizationId);
 
   let failure: unknown;
@@ -261,24 +275,29 @@ async function finishClosure(notice: ClosureNotice, at: Date): Promise<boolean> 
   const told = [];
   for (const to of row.owner_emails) told.push(await sendClosureEmail(notice, { to, email, kind: "done" }));
   const ownersTold = told.length > 0 && told.every(Boolean);
-  if (!ownersTold && told.length > 0 && at.getTime() - erasedAt.getTime() <= CONFIRMATION_DAYS * DAY_MS) return false;
+  const mayWait = at.getTime() - erasedAt.getTime() <= CONFIRMATION_DAYS * DAY_MS;
+  if (!ownersTold && told.length > 0 && mayWait) return false;
 
-  await db.execute(sql`
-    update ${closures} set finished_at = now(), owner_emails = '{}' where organization_id = ${notice.organizationId}::uuid
-  `);
-  // Whom it was sent to is written nowhere any more.
-  await db.execute(sql`delete from public.email_logs where starts_with(idempotency_key, ${closureLogPrefix(notice.organizationId)})`);
-  const paidUntil = row.evidence.subscription ? new Date(row.evidence.subscription.paidUntil) : null;
-  await sendClosureAlert(notice, { kind: "done", erasedAt, paidUntil, ownersTold });
+  const { subscription, paidLate = false } = row.evidence;
+  const paidUntil = subscription ? new Date(subscription.paidUntil) : null;
+  if (!(await sendClosureAlert(notice, { kind: "done", erasedAt, paidUntil, ownersTold, paidLate })) && mayWait) return false;
+  // Whom it was sent to is written nowhere any more, and only then it is over.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`delete from public.email_logs where starts_with(metadata ->> 'dedupeKey', ${closureLogPrefix(notice.organizationId)})`);
+    await tx.execute(sql`update ${closures} set finished_at = now(), owner_emails = '{}' where organization_id = ${notice.organizationId}::uuid`);
+  });
   return true;
 }
 
-/** Whatever is kept under the id of the club, or of a person, in any bucket. */
+/** Whatever is kept under the id of the club, or of a person, in any bucket. Not the evidence Zaltyko keeps of a dispute about its directory. */
 async function removeFiles(owner: string): Promise<void> {
   const present = await db.execute(sql`select to_regclass('storage.objects') is not null as present`);
   if (present.rows[0]?.present !== true) return;
   const files = await db.execute(sql`
-    select bucket_id, array_agg(name) as names from storage.objects where position(${owner} in name) > 0 group by bucket_id
+    select bucket_id, array_agg(name) as names from storage.objects
+    where position(${owner} in name) > 0
+      and not exists (select 1 from public.directory_claims kept where kept.retain_evidence and kept.evidence_path = name)
+    group by bucket_id
   `);
   for (const { bucket_id: bucket, names } of files.rows as { bucket_id: string; names: string[] }[]) {
     for (let from = 0; from < names.length; from += 100) {
@@ -322,12 +341,12 @@ async function eraseAccountWithNothingLeft(userId: string): Promise<void> {
   await removeFiles(userId);
 }
 
-/** Every active owner who has not got it yet. */
+/** Every active owner who has not got it yet. False while somebody has not. */
 async function tellOwners(
   notice: ClosureNotice,
   kind: "requested" | "reminder" | "cancelled",
   build: (notice: ClosureNotice, support: string) => PlainEmail
-): Promise<void> {
+): Promise<boolean> {
   const owners = await db.execute(sql`
     select distinct lower(btrim(u.email)) as email
     from zaltyko.organization_members m inner join auth.users u on u.id = m.user_id
@@ -335,7 +354,11 @@ async function tellOwners(
       and position('@' in coalesce(u.email, '')) > 1
   `);
   const email = build(notice, getCommercialLaunchProfile().supportEmail);
-  for (const { email: to } of owners.rows as { email: string }[]) await sendClosureEmail(notice, { to, email, kind });
+  let everybody = true;
+  for (const { email: to } of owners.rows as { email: string }[]) {
+    if (!(await sendClosureEmail(notice, { to, email, kind }))) everybody = false;
+  }
+  return everybody;
 }
 
 function record(
