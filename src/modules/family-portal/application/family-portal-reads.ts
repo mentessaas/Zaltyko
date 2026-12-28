@@ -10,6 +10,7 @@ import {
   locations,
   sessions,
 } from "@/db/zaltyko-schema";
+import { isExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
 import {
   RETURNED_FEE_LINE_TYPE,
   returnedFeeLabel,
@@ -121,7 +122,8 @@ export interface FamilyFee {
   /**
    * Cobro automático (Fase 4, Tarea 7, D2): cuota nueva por una domiciliación
    * que el banco devolvió, «Cuota de noviembre de 2026 · devuelta por el
-   * banco». Solo en esas cuotas; las demás se titulan con su referencia.
+   * banco», o el nombre de lo que no es la cuota del mes, «Matrícula 2026-27».
+   * Solo en esas; las demás se titulan con su referencia.
    */
   label?: string;
 }
@@ -539,14 +541,24 @@ export async function getFamilyFees(input: {
     from zaltyko.charges fp_c
     where ${liveCharges}
   )`;
+  // Written apart on purpose: straight in a field, Drizzle drops the table of these columns and «id» would be the one of the line.
+  const thisInvoice = sql`(${invoices.organizationId}, ${invoices.id})`;
   // Cuota nueva de una domiciliación devuelta por el banco (Fase 4, Tarea 7).
   const returnedByBank = sql<boolean>`exists (
     select 1
     from zaltyko.invoice_lines fp_l
-    where fp_l.organization_id = ${invoices.organizationId}
-      and fp_l.invoice_id = ${invoices.id}
+    where (fp_l.organization_id, fp_l.invoice_id) = ${thisInvoice}
       and fp_l.line_type = ${RETURNED_FEE_LINE_TYPE}
   )`;
+
+  // What it is when it is not the month: «Matrícula 2026-27». One invoice, one thing.
+  const extraName = (await isExtraChargesInstalled())
+    ? sql<string | null>`(
+        select min(extra.name) from zaltyko.invoice_lines as fp_l
+        join zaltyko.extra_charges as extra on extra.organization_id = fp_l.organization_id and extra.invoice_line_id = fp_l.id
+        where (fp_l.organization_id, fp_l.invoice_id) = ${thisInvoice}
+      )`
+    : sql<string | null>`null::text`;
 
   for (const academy of access.academies) {
     if (academy.feeFamilyIds.length === 0) continue;
@@ -563,6 +575,7 @@ export async function getFamilyFees(input: {
         allocatedCents,
         refundedCents,
         returnedByBank,
+        extraName,
       })
       .from(invoices)
       .where(
@@ -602,7 +615,7 @@ export async function getFamilyFees(input: {
           dueAt: iso(row.dueAt),
           periodStart: row.periodStart ?? null,
           periodEnd: row.periodEnd ?? null,
-          ...(row.returnedByBank === true ? { label: returnedFeeLabel(row.periodStart ?? null) } : {}),
+          ...(row.returnedByBank === true ? { label: returnedFeeLabel(row.periodStart ?? null) } : row.extraName ? { label: row.extraName } : {}),
         },
       ];
     });

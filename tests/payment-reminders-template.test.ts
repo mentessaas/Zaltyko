@@ -46,6 +46,16 @@ describe("plantilla del recordatorio de impago", () => {
     expect(rendered.html).toContain("Bizum al 600 000 000");
   });
 
+  it("llama a una matrícula por su nombre, y su asunto no dice «cuota»", () => {
+    const enrolment = { servicePeriodStart: "2026-12-28", outstandingCents: 3000, dueAt: new Date("2027-01-12T00:00:00Z"), extraName: "Matrícula 2026-27" };
+    const rendered = renderReminder({}, context({ charges: [...context().charges, enrolment] }));
+    expect(rendered.subject).toBe("Recordatorio de pago pendiente · Gimnasia Sol");
+    expect(rendered.text).toContain("Matrícula 2026-27");
+    expect(rendered.text).not.toContain("Cuota de diciembre");
+    // El asunto que ha escrito el club no se toca.
+    expect(renderReminder({ subject: "Tu cuota" }, context({ charges: [enrolment] })).subject).toBe("Tu cuota");
+  });
+
   it("sin datos de pago no deja huecos ni la etiqueta", () => {
     const rendered = renderReminder({}, context());
     expect(rendered.text).not.toContain("Datos para el pago");

@@ -104,6 +104,11 @@ T='cuotas?' REV=origin/main; git grep -h -i -P "$T" "$REV" -- src/app/owner src/
 - **Decisión:** el recuento estaba empatado (24 frente a 25). Ganó «cuota» porque ya la usaban el título de la pantalla («Emitir cuota mensual»), la navegación («Cuotas mensuales»), las alertas («cuotas vencidas») y la web, y porque «factura» promete un documento fiscal que no existe.
 - **Dónde aparece:** `/owner/monthly-invoices`, `OwnerMonthlyInvoiceWorkspace`, `OwnerMonthlyInvoicesManager`, `OwnerAttentionPanel` y la home pública.
 
+### Matrícula, licencia y otros cobros
+- **Elegido:** «cobrar otra cosa», lo que una familia debe aparte de la cuota mensual: la matrícula (una vez al curso), la licencia de la federación, la inscripción en una competición, el maillot o lo que el club nombre. Cada una se llama como la escribió el club («Matrícula 2026-27»).
+- **Prohibido:** concepto, cargo extra, factura, tasa. «Matrícula» aquí es lo que se paga, nunca el vínculo de una gimnasta con su clase (eso es la inscripción), y «licencia» es siempre la de la federación, nunca el plan de Zaltyko.
+- **Dónde aparece:** Cobros (`/owner/payments?vista=cobrar`), `/familia/cuotas`, recordatorios y `docs/producto/otros-cobros.md`.
+
 ### Pago y Cobros
 - **Elegido:** pago, el dinero recibido que se registra a mano. «Cobros» es la sección donde se registran.
 - **Prohibido:** cobro automático, cargo o domiciliación como funciones existentes. No hay cobro a familias a través de Zaltyko.

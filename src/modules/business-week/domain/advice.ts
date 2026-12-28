@@ -416,7 +416,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
     all.push({
       id: "cobrar", urgency: old >= 30 && !away.length ? 1 : 2, group: top.group, about: owing.map(({ family }) => family), stake: total,
       title: `Pide ${cash(total)} que faltan por cobrar`,
-      why: `Hay ${many(owing.length, "familia", "familias")} con más de una semana de retraso.${owing.length > 1 || old >= 30 ? ` La cuota más antigua es de ${monthName(top.months[0]!)}.` : ""}`,
+      why: `Hay ${many(owing.length, "familia", "familias")} con más de una semana de retraso.${top.months.length && (owing.length > 1 || old >= 30) ? ` La cuota más antigua es de ${monthName(top.months[0]!)}.` : ""}`,
       minutes: 2 * owing.length + 2,
       steps: [
         ...(spared.length ? [`Falta también la cuota de ${names(spared)}, pero ${spared.length === 1 ? "ha" : "han"} dejado de venir: primero, la llamada.`] : []),
@@ -425,11 +425,13 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       ],
       people: owing.map((one) => {
         const months = [...new Set(one.months)].map(monthName);
-        const what = `${months.length === 1 ? "la cuota" : "las cuotas"} de ${listed(months)}${one.gymnasts.length ? ` de ${listed(one.gymnasts)}` : ""}`;
+        const things = one.things ?? [];
+        const single = months.length + things.length === 1;
+        const what = `${listed([...(months.length ? [`${months.length === 1 ? "la cuota" : "las cuotas"} de ${listed(months)}`] : []), ...things])}${one.gymnasts.length ? ` de ${listed(one.gymnasts)}` : ""}`;
         return {
           id: one.family, name: one.payer ?? `Familia de ${one.gymnasts.length ? listed(one.gymnasts) : "una gimnasta"}`, group: one.group, phone: one.phone,
-          line: `${one.gymnasts.length ? `${listed(one.gymnasts)}. ` : ""}${cash(one.cents)}, de ${listed(months)}`,
-          text: `${hello(one.payer)} Nos ${months.length === 1 ? "sale pendiente" : "salen pendientes"} ${what}: ${cash(one.cents)}${months.length === 1 ? "" : " en total"}. Si ya está hecho, dímelo y lo corrijo. Y si necesitas otra fecha, me dices.`,
+          line: `${one.gymnasts.length ? `${listed(one.gymnasts)}. ` : ""}${cash(one.cents)}, de ${listed([...months, ...things])}`,
+          text: `${hello(one.payer)} Nos ${single ? "sale pendiente" : "salen pendientes"} ${what}: ${cash(one.cents)}${single ? "" : " en total"}. Si ya está hecho, dímelo y lo corrijo. Y si necesitas otra fecha, me dices.`,
         };
       }),
       open: { place: "fees", label: "Ir a Cobros" },

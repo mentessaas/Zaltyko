@@ -7,6 +7,7 @@ import {
   isProductionDatabase,
   resolveConnectEnvironment,
 } from "@/modules/family-collection/application/config";
+import { extraJoin, isExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
 import { isFamilyCollectionStorageAvailable } from "@/modules/family-collection/application/storage";
 import { collectionDate, localCalendarDate } from "@/modules/family-collection/domain/collection-plan";
 import { RETURNED_FEE_LINE_TYPE } from "@/modules/family-collection/domain/dispute-effect";
@@ -51,6 +52,8 @@ export interface ReminderCandidate {
    * por el banco», como el portal, para que no parezca un doble cobro.
    */
   returnedByBank?: boolean;
+  /** Lo que es cuando no es la cuota del mes: «Matrícula 2026-27». */
+  extraName?: string | null;
 }
 
 export interface CandidateFilter {
@@ -84,6 +87,7 @@ interface CandidateRow {
   hasPendingReservation: boolean | null;
   /** Ola final (B5): la factura tiene la línea de la cuota nueva de D2. */
   returnedByBank?: boolean | null;
+  extraName?: string | null;
   /** Solo si existen las tablas de la Fase 3 (automaticColumns). */
   collectionMode?: string | null;
   lastAttemptStatus?: string | null;
@@ -265,11 +269,15 @@ export async function loadReminderCandidates(
              and rl.invoice_id = c.invoice_id
              and rl.line_type = ${RETURNED_FEE_LINE_TYPE}
         ) as "returnedByBank",
+        extra.name as "extraName",
         ${automaticColumns}
         i.reference as sort_reference
       from zaltyko.charges c
       inner join zaltyko.invoices i
         on i.organization_id = c.organization_id and i.id = c.invoice_id
+      inner join zaltyko.invoice_lines own_line
+        on own_line.organization_id = c.organization_id and own_line.id = c.invoice_line_id
+      ${extraJoin(await isExtraChargesInstalled(client), sql`own_line`)}
       inner join zaltyko.locations l
         on l.organization_id = c.organization_id and l.id = c.location_id
       left join zaltyko.family_payers fp
@@ -342,6 +350,7 @@ export async function loadReminderCandidates(
     hasPendingReservation: row.hasPendingReservation === true,
     automaticCollectionHold: collectionTables && automaticHoldOf(row, now, automaticOpen, sepaEnabled),
     returnedByBank: row.returnedByBank === true,
+    extraName: row.extraName ?? null,
   }));
 }
 

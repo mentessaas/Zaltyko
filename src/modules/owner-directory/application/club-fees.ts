@@ -6,12 +6,13 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { extraJoin, isExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import { type DirectoryAccess, directoryAccess, displayName, inSites } from "./access";
-import { openGroupIds } from "./pending-fees";
+import { type ExtraFilter, openGroupIds } from "./pending-fees";
 
 export interface FeeAthlete {
   athleteId: string;
@@ -65,17 +66,20 @@ const firstOfMonth = (scope: OwnerScope) => {
   return `${todayIn(site?.timezone ?? "Europe/Madrid").slice(0, 7)}-01`;
 };
 
-/** Issued charges of this month and those prepared ahead, or still open from any other, with whose they are and what is left. */
-const charges = (access: DirectoryAccess, month: string) => sql`
+/**
+ * Issued charges of this month and those prepared ahead, or still open from any other, with whose they are and what is left. What is
+ * not the month (`extra_kind`) is owed like the rest and is never one of the fees of a month.
+ */
+const charges = (access: DirectoryAccess, month: string, there: boolean, only: ExtraFilter | "month" | null = null) => sql`
   select charge.id, charge.family_id, charge.currency, charge.amount_cents,
          coalesce(charge.family_payer_id, invoice.family_payer_id) as payer_id,
          least(coalesce(paid.cents, 0), charge.amount_cents) as paid_cents,
          greatest(charge.amount_cents - coalesce(paid.cents, 0), 0) as outstanding_cents,
          charge.status in ('due', 'partially_paid') and charge.amount_cents > coalesce(paid.cents, 0) as is_open,
-         charge.service_period_start >= ${month}::date
-           and charge.service_period_start < ${month}::date + interval '1 month' as this_month,
+         extra.kind is null and charge.service_period_start >= ${month}::date
+           and charge.service_period_start < ${month}::date + interval '1 month' as this_month, extra.kind as extra_kind,
          charge.service_period_start, charge.service_period_start >= ${month}::date as from_now,
-         paid.last_at, coalesce(line.athlete_id, enrollment.athlete_id) as athlete_id
+         paid.last_at, coalesce(line.athlete_id, enrollment.athlete_id, extra.athlete_id) as athlete_id
   from zaltyko.charges as charge
   join zaltyko.invoices as invoice
     on invoice.organization_id = charge.organization_id and invoice.id = charge.invoice_id
@@ -83,6 +87,7 @@ const charges = (access: DirectoryAccess, month: string) => sql`
     on line.organization_id = charge.organization_id and line.id = charge.invoice_line_id
   left join zaltyko.enrollments as enrollment
     on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id
+  ${extraJoin(there, sql`line`)}
   left join lateral (
     select sum(allocation.amount_cents) as cents, max(payment.received_at) as last_at
     from zaltyko.payment_allocations as allocation
@@ -93,9 +98,11 @@ const charges = (access: DirectoryAccess, month: string) => sql`
   where charge.organization_id = ${access.organizationId}::uuid
     and charge.status <> 'void' and invoice.status not in ('draft', 'void')
     and ${inSites(access, sql`charge.location_id`)}
+    ${only === "month" ? sql`and extra.kind is null` : only ? sql`and extra.kind = ${only.kind} and lower(extra.name) = lower(${only.name})` : sql``}
     and (
       charge.status in ('due', 'partially_paid')
       or charge.service_period_start >= ${month}::date
+      ${only && only !== "month" ? sql`or true` : sql``}
     )`;
 
 /** The month in figures, and each group's part. */
@@ -104,7 +111,7 @@ export async function getMonthFees(scope: OwnerScope): Promise<MonthFees> {
   assertMoney(access);
   const month = firstOfMonth(scope);
   const result = await db.execute(sql`
-    with charge as (${charges(access, month)}), grouped as (
+    with charge as (${charges(access, month, await isExtraChargesInstalled())}), grouped as (
       select member.group_id, charge.currency,
              coalesce(sum(charge.outstanding_cents) filter (where charge.is_open), 0)::bigint as outstanding_cents,
              count(*) filter (where charge.this_month)::int as charges,
@@ -132,7 +139,7 @@ export async function getMonthFees(scope: OwnerScope): Promise<MonthFees> {
         ) order by grouped.group_id, grouped.currency)
         from grouped
       ), '[]'::jsonb) as groups,
-      (select max(service_period_start)::text from charge where from_now and not this_month) as ahead
+      (select max(service_period_start)::text from charge where from_now and not this_month and extra_kind is null) as ahead
   `);
   const row = result.rows[0] as unknown as Pick<MonthFees, "totals" | "groups" | "ahead">;
   return { month, totals: row.totals, groups: row.groups, ahead: row.ahead };
@@ -141,19 +148,19 @@ export async function getMonthFees(scope: OwnerScope): Promise<MonthFees> {
 /** Families with every fee paid, of this month or prepared ahead, and nothing else owed, the last ones to pay first. */
 export async function listPaidFees(
   scope: OwnerScope,
-  input: { page: number; pageSize: number; groupId?: string }
+  input: { page: number; pageSize: number; groupId?: string; extra?: ExtraFilter; monthOnly?: boolean }
 ): Promise<PaidFees> {
   const access = directoryAccess(scope);
   assertMoney(access);
   const org = sql`${access.organizationId}::uuid`;
   const result = await db.execute(sql`
-    with charge as (${charges(access, firstOfMonth(scope))}), family as (
+    with charge as (${charges(access, firstOfMonth(scope), await isExtraChargesInstalled(), input.extra ?? (input.monthOnly ? "month" : null))}), family as (
       select family_id, currency, sum(paid_cents)::bigint as paid_cents, max(last_at) as last_at,
              (array_agg(payer_id) filter (where payer_id is not null))[1] as payer_id,
              array_agg(distinct athlete_id) filter (where athlete_id is not null) as athlete_ids
       from charge
       group by family_id, currency
-      having not bool_or(is_open) and bool_or(from_now) and sum(paid_cents) > 0
+      having not bool_or(is_open) and ${input.extra ? sql`true` : sql`bool_or(from_now)`} and sum(paid_cents) > 0
     ), matching as (
       select * from family
       where ${

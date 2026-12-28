@@ -1,0 +1,99 @@
+/**
+ * What a club charges besides the month. Pure: the same rules on the screen, before anything is prepared, and in the server.
+ * No price is ever ours: every club has its own and every federation too.
+ */
+export const EXTRA_KINDS = ["enrolment", "licence", "competition", "kit", "other"] as const;
+export type ExtraKind = (typeof EXTRA_KINDS)[number];
+
+export const EXTRA_LINE_TYPE = "extra_charge";
+export const NAME_MAX = 80;
+/** So many gymnasts in one request; the screen sends the rest in the next one. */
+export const AT_ONCE = 60;
+/** Nobody asks a family for more than this in one go: a price with a figure too many is caught. */
+export const MAX_CENTS = 500_000;
+
+export interface KindWords {
+  label: string;
+  hint: string;
+  /** «Preparar 34 matrículas». */
+  one: string;
+  many: string;
+  done: string;
+  doneMany: string;
+  /** What is asked when there is no name to propose. */
+  ask?: string;
+  example?: string;
+  /** «Todas la tienen ya este curso.» */
+  already: string;
+}
+
+export const KINDS: Readonly<Record<ExtraKind, KindWords>> = {
+  enrolment: { label: "Matrícula", hint: "Una vez al curso", one: "matrícula", many: "matrículas", done: "preparada", doneMany: "preparadas", already: "la tienen ya" },
+  licence: { label: "Licencia de la federación", hint: "La que tramita el club", one: "licencia", many: "licencias", done: "preparada", doneMany: "preparadas", already: "la tienen ya" },
+  competition: { label: "Una competición", hint: "Solo a quien va", one: "inscripción", many: "inscripciones", done: "preparada", doneMany: "preparadas", ask: "¿Qué competición?", example: "Trofeo de Reyes", already: "la tienen ya" },
+  kit: { label: "Maillot o equipación", hint: "Un pedido, una vez", one: "maillot", many: "maillots", done: "preparado", doneMany: "preparados", already: "lo tienen ya" },
+  other: { label: "Otra cosa", hint: "Le pones tú el nombre", one: "cobro", many: "cobros", done: "preparado", doneMany: "preparados", ask: "¿Qué es?", example: "Campus de Semana Santa", already: "lo tienen ya" },
+};
+
+/** The first year of the season that is running: it begins in August, when a club takes its enrolments. */
+export const seasonStart = (today: string): number => Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 8 ? 1 : 0);
+
+/** A name to begin with, which she can change. A licence ends with the year: in December the one that is asked for is the next. */
+export function proposedName(kind: ExtraKind, today: string): string {
+  const year = seasonStart(today);
+  if (kind === "enrolment") return `Matrícula ${year}-${String((year + 1) % 100).padStart(2, "0")}`;
+  if (kind === "licence") return `Licencia ${Number(today.slice(0, 4)) + (today.slice(5, 7) === "12" ? 1 : 0)}`;
+  return kind === "kit" ? "Maillot de competición" : "";
+}
+
+/** One space between words and none around: two spellings of the same thing are the same thing. */
+export const cleanName = (written: string): string => written.replace(/\s+/gu, " ").trim();
+export const sameThing = (one: string, other: string): boolean => cleanName(one).toLocaleLowerCase("es") === cleanName(other).toLocaleLowerCase("es");
+
+/** Whoever was in the club before this season began. */
+export const wasHere = (since: string | null, today: string): boolean => since !== null && since < `${seasonStart(today)}-08-01`;
+
+export interface ExtraGymnast {
+  athleteId: string;
+  name: string;
+  groupIds: string[];
+  locationId: string;
+  familyId: string | null;
+  /** Who pays in her family; without anybody it cannot be prepared. */
+  payerName: string | null;
+  familyPayerId: string | null;
+  /** In two homes at once: nobody is chosen for them. */
+  twoFamilies: boolean;
+  /** The first day she is in a group or a class of the club. */
+  since: string | null;
+}
+
+export interface ExtraDraft {
+  kind: ExtraKind;
+  name: string;
+  cents: number;
+  /** For whoever was already here last season; null when everybody pays the same. */
+  returningCents: number | null;
+}
+
+export interface ExtraLine {
+  athleteId: string;
+  cents: number;
+}
+
+/** What each one pays. The server works it out again and refuses a total that is not the one she saw. */
+export const linesOf = (gymnasts: readonly Pick<ExtraGymnast, "athleteId" | "since">[], draft: Pick<ExtraDraft, "cents" | "returningCents">, today: string): ExtraLine[] =>
+  gymnasts.map(({ athleteId, since }) => ({ athleteId, cents: draft.returningCents !== null && wasHere(since, today) ? draft.returningCents : draft.cents }));
+
+/** Slices for one request each: a family is never split, and its sisters go in the same invoice. */
+export function slices<T extends { familyId: string | null }>(gymnasts: readonly T[], size = AT_ONCE): T[][] {
+  const families = new Map<string, T[]>();
+  for (const one of gymnasts) families.set(one.familyId ?? "", [...(families.get(one.familyId ?? "") ?? []), one]);
+  const all: T[][] = [];
+  for (const family of families.values()) {
+    const last = all.at(-1);
+    if (last && last.length + family.length <= size) last.push(...family);
+    else all.push([...family]);
+  }
+  return all;
+}

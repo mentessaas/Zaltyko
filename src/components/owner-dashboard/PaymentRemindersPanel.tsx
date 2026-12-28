@@ -28,8 +28,8 @@ function formatDate(iso: string): string {
 }
 
 /** «Cuota de noviembre de 2026» con la etiqueta común de las cuotas (C16); sin periodo legible, «Cuota». */
-function periodLabel(servicePeriodStart: string): string {
-  return feePeriodLabel(servicePeriodStart) ?? "Cuota";
+function periodLabel({ servicePeriodStart, extraName }: { servicePeriodStart: string; extraName?: string | null }): string {
+  return extraName ?? feePeriodLabel(servicePeriodStart) ?? "Cuota";
 }
 
 function reasonText(item: ReminderListItem): string {
@@ -271,14 +271,14 @@ export function PaymentRemindersPanel({
                 <input
                   type="checkbox"
                   className="mt-1 h-5 w-5"
-                  aria-label={`Seleccionar ${periodLabel(item.servicePeriodStart)} de ${item.payerFirstName ?? "la familia"}`}
+                  aria-label={`Seleccionar ${periodLabel(item)} de ${item.payerFirstName ?? "la familia"}`}
                   checked={selected.has(item.chargeId)}
                   disabled={!item.canRemind || busy}
                   onChange={() => toggle(item.chargeId)}
                 />
                 <div className="grid min-w-0 gap-1">
                   <p className="font-semibold text-z-ink">
-                    {periodLabel(item.servicePeriodStart)} · {formatMoney(item.outstandingCents, item.currency)}
+                    {periodLabel(item)} · {formatMoney(item.outstandingCents, item.currency)}
                   </p>
                   <p className={ownerUi.muted}>
                     {item.payerFirstName ?? "Falta la persona pagadora"}

@@ -31,8 +31,13 @@ describe("who opens Cobros", () => {
     as("admin");
     const page = await open({ groupId: GROUP, ver: "pagadas", paginas: "3" });
     expect(page.type).toBe(ClubFeesScreen);
-    expect(page.props.filters).toEqual({ groupId: GROUP, paid: true, pages: 3 });
-    expect((await open({ groupId: "x", ver: "y", paginas: "999" })).props.filters).toEqual({ groupId: undefined, paid: false, pages: 1 });
+    expect(page.props.filters).toEqual({ groupId: GROUP, paid: true, pages: 3, thing: null });
+    expect((await open({ groupId: "x", ver: "y", paginas: "999" })).props.filters).toEqual({ groupId: undefined, paid: false, pages: 1, thing: null });
+    const thing = async (cosa: string) => (await open({ cosa })).props.filters.thing;
+    expect([await thing("mes"), await thing("licence.Licencia 2027"), await thing("other.Campus 1.ª semana")]).toEqual(["month", { kind: "licence", name: "Licencia 2027" }, { kind: "other", name: "Campus 1.ª semana" }]);
+    expect([await thing("x"), await thing("fine.Multa"), await thing("other. "), await thing(`other.${"x".repeat(81)}`)]).toEqual([null, null, null, null]);
+    // Where it is not offered, its address is Cobros.
+    expect((await open({ vista: "cobrar", que: "licence" })).type).toBe(ClubFeesScreen);
     expect(mocks.scope.mock.calls.every(([input]) => input.surface === undefined)).toBe(true);
   });
 

@@ -114,6 +114,25 @@ describe("who owes", () => {
     expect(router.push.mock.calls.map(([to]) => to)).toEqual(["/owner/payments?organizationId=org&groupId=mini", "/owner/payments?organizationId=org&ver=pagadas"]);
   });
 
+  it("shows each thing apart, and the way to take one back beside its tile, not at the end of the list", async () => {
+    const licence = { kind: "licence" as const, name: "Licencia 2027", currency: "EUR", families: 3, paidFamilies: 1, billedCents: 9000, outstandingCents: 4500, federationCents: null };
+    const { rerender } = render(<ClubFees {...props({ things: [licence] })} />);
+    expect(screen.getByRole("link", { name: "Cobrar otra cosa" }).getAttribute("href")).toContain("vista=cobrar");
+    const tiles = screen.getByRole("group", { name: "Ver solo una cosa" });
+    // What is owed of the months is everything but the things.
+    expect(within(tiles).getByRole("button", { name: /Cuotas mensuales/ }).textContent).toContain("90");
+    expect(screen.queryByRole("button", { name: /Me he equivocado/ })).toBeNull();
+    await user.click(within(tiles).getByRole("button", { name: /Licencia 2027/ }));
+    expect(new URL(router.push.mock.lastCall![0], "https://z.test").searchParams.get("cosa")).toBe("licence.Licencia 2027");
+    rerender(<ClubFees {...props({ things: [licence], filters: { paid: false, pages: 1, thing: { kind: "licence", name: "Licencia 2027" } } })} />);
+    const undo = screen.getByRole("button", { name: "Me he equivocado con Licencia 2027" });
+    expect(undo.compareDocumentPosition(screen.getByText("Pilar Vidal")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Where it is not offered there is nothing of it.
+    rerender(<ClubFees {...props({ things: null })} />);
+    expect(screen.queryByRole("link", { name: "Cobrar otra cosa" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Ver solo una cosa" })).toBeNull();
+  });
+
   it("writes nothing while the club is read-only", () => {
     publishOwnerPlanUsage("full", { readOnly: true, planCode: "free" });
     render(<ClubFees {...props({ organizationId: "full" })} />);

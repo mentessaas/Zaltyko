@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { resolveLeotards, type Leotard } from "@/lib/club-ui/design";
 import { logger } from "@/lib/logger";
+import { extraJoin, isExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
 import { isFamilyAbsenceOn } from "@/modules/attendance/application/family-absence";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
 import { listFamilyNotices, type FamilyNoticeItem } from "@/modules/family-access/application/family-notice-reads";
@@ -103,7 +104,8 @@ export async function getFeeOwners(input: {
     from zaltyko.invoice_lines as line
     left join zaltyko.enrollments as enrollment
       on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id
-    cross join lateral (select coalesce(line.athlete_id, enrollment.athlete_id) as athlete_id) as whose
+    ${extraJoin(await isExtraChargesInstalled(), sql`line`)}
+    cross join lateral (select coalesce(line.athlete_id, enrollment.athlete_id, extra.athlete_id) as athlete_id) as whose
     where line.organization_id = any(${sqlUuidArray(input.fees.map(({ organizationId }) => organizationId))})
       and line.invoice_id = any(${sqlUuidArray(invoiceIds)})
       and ${familyCanViewAthlete({
