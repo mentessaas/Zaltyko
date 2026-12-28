@@ -36,7 +36,7 @@ export const MEN_SKILL: Record<string, Skill> = {
   // Turning over backwards is learnt where it does not hurt, before it is the way down from a bar or from the rings.
   "mfx-cama": { name: "Mortal atrás en cama elástica, solo", family: "acro", g: 2, after: ["f-vad", "mfx-vatras"] },
   "mfx-cama-doble": { name: "Doble mortal atrás en cama elástica, al foso", family: "acro", g: 3, after: ["mfx-cama"] },
-  "mfx-mortal-at": { name: "Rondada, flic-flac y mortal atrás", fig: "III.1", value: "A", family: "acro", g: 3, impact: true, after: ["mfx-flic", "mfx-cama"] },
+  "mfx-mortal-at": { name: "Rondada, flic-flac y mortal atrás", fig: "III.1", value: "A", family: "acro", g: 2, impact: true, after: ["mfx-flic", "mfx-cama"] },
   "mfx-paloma-plancha": { name: "Paloma y mortal adelante en plancha", family: "acro", g: 4, impact: true, after: ["mfx-paloma-mortal"] },
   "mfx-olimpico": { name: "Olímpico", fig: "I.7", value: "A", family: "acro", g: 4, after: ["mfx-subir-pino", "mfx-angulo"] },
   "mfx-mortal-pl": { name: "Rondada, flic-flac y mortal atrás en plancha", family: "acro", g: 3, impact: true, after: ["mfx-mortal-at"] },
@@ -184,6 +184,9 @@ export const RUNS: ReadonlyArray<readonly string[]> = [
   ["msr-vuelos2", "msr-vuelos4"],
 ];
 
+/** OURS. At eight a salto to get down from a bar or from the rings is not put in the plan of the first level: only what goes before it. */
+export const HER_CALL: ReadonlySet<string> = new Set(["msr-mortal", "mhb-mortal"]);
+
 /** Pages 2 and 3, for the five levels. */
 export const FOR_ALL_MEN = [
   "Se compite en los seis aparatos",
@@ -255,7 +258,7 @@ export const RFEG_GAM: readonly Level[] = [
           half("Apoyo 5 s, subiendo con ayuda, y bajar a vela", "msr-apoyo"),
           half("Del apoyo, ángulo 5 s", "msr-angulo5"),
           half("Dislocación atrás antes de la salida", "msr-disl-at"),
-          half("Salida de mortal agrupado", "msr-mortal"),
+          half("Salida de mortal agrupado. El plan no la pone: cuándo, lo decides tú", "msr-mortal"),
         ],
         reqs: [
           { code: "S1", skills: ["msr-vela"] },
@@ -301,7 +304,7 @@ export const RFEG_GAM: readonly Level[] = [
           half("Kippe, en lugar de la vuelta canaria", "mhb-kippe"),
           half("Ballestón después de la kippe"),
           half("Despegue a la horizontal, vuelta atrás y poltrón", "mhb-poltron"),
-          half("Salida de mortal", "mhb-mortal"),
+          half("Salida de mortal. El plan no la pone: cuándo, lo decides tú", "mhb-mortal"),
         ],
         reqs: [
           { code: "S1", skills: ["mhb-canaria"] },

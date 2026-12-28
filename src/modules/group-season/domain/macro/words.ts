@@ -24,7 +24,7 @@ const CONTENT_WORDS: Record<Content, string> = {
 /** In rhythmic the routine is made first, and then come its parts. */
 export const contentText = (content: Content, rhythmic = false) =>
   (rhythmic && ({ elementos: "Montaje y elementos", enlaces: "Partes del ejercicio" } as Partial<Record<Content, string>>)[content]) || CONTENT_WORDS[content];
-export const SIDE_WORDS: Record<Side, string> = { general: "General", especial: "Especial", resistencia: "Resistencia", prevencion: "Prevención", flexibilidad: "Flexibilidad" };
+export const SIDE_WORDS: Record<Side, string> = { danza: "Barra y centro", tests: "Tests de la FIG", general: "General", especial: "Especial", resistencia: "Resistencia", prevencion: "Prevención", flexibilidad: "Flexibilidad" };
 export const PHASE_WORDS: Record<Phase, string> = {
   aprendizaje: "Aprendizaje",
   perfeccionamiento: "Perfeccionamiento",
@@ -49,13 +49,7 @@ export const routineText = ({ half, full, parts, clean, faults }: { half: number
 export const namesText = (names: readonly string[]) => names.map((name) => name.charAt(0).toLowerCase() + name.slice(1)).join("; ");
 export function artText(period: Period | undefined, sport: Sport = "gaf"): string {
   if (sport !== "gr") return `Preparación artística: danza, ${period === "general" ? "posiciones y desplazamientos" : "coreografía con música y presentación"}`;
-  // SOURCED which exercises: the ballet programme of the FIG, pages 66 to 72. OURS which ones in each period.
-  return {
-    general: "Barra y centro: pliés, tendus, relevés, port de bras y cambrés",
-    especial: "Barra y centro: giros, equilibrios y saltos de danza, con expresión",
-    competitivo: "Barra corta, y expresión con la música del ejercicio",
-    transitorio: "Danza libre: improvisar con músicas distintas",
-  }[period ?? "general"];
+  return { general: "Barra y centro", especial: "Barra corta y centro, con expresión", competitivo: "Barra corta y expresión", transitorio: "Danza libre" }[period ?? "general"];
 }
 const COUNTED = ["", "un", "dos", "tres", "cuatro", "cinco", "seis"];
 /** The last class before competing, and the one that is as the day. */
@@ -67,7 +61,24 @@ export const SPORT_WORDS: Record<Sport, string> = { gaf: "artística femenina", 
 export const someNames = (names: readonly string[], most = 4) => (names.length > most ? `${namesText(names.slice(0, most - 1))}, y ${names.length - most + 1} más` : namesText(names));
 
 /** What the level scores: getting on and off the beam is not a requirement of its own. */
-export const judged = (plan: Macro) => plan.reqs.filter(({ code }) => code !== "Entrada" && code !== "Salida");
+export const judged = (plan: Macro) => plan.reqs.filter(({ code }) => code !== "Entrada" && code !== "Salida" && code !== "Base");
+
+/** What is asked for and will not be there yet on the day of a competition before the main one. */
+export function notYetAt(plan: Macro, n: number): string | null {
+  const sport = sportOf(plan.input.level);
+  const ready = new Map(plan.tracks.map(({ id, state }) => [id, state[n] === "listo"]));
+  const lines = appsOf(plan.input.level).flatMap((app) => {
+    const codes = [...new Set(judged(plan).filter((one) => one.app === app && !one.open && one.skills.some((id) => ready.get(id) === false)).map(({ code }) => code))];
+    return codes.length ? [`${APP_WORDS[app]}, ${codes.join(" y ")}`] : [];
+  });
+  if (!lines.length) return null;
+  const what = {
+    gaf: "Llévalo adaptado, con lo que ya les sale.",
+    gam: "Presenta la sección con lo que ya les sale: así se pierde su punto, y no los 2,00 de un ejercicio corto.",
+    gr: "Ese día, cámbialo por algo que ya dominen.",
+  }[sport];
+  return `Para ese día aún no están: ${lines.join("; ")}. ${what}`;
+}
 
 /** The answer to why she opened it. */
 export function macroHeadline({ plan }: MacroSeason, today: string): string {

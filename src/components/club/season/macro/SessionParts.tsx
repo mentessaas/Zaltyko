@@ -28,22 +28,38 @@ const ruled = cn(line, "border-t border-club-line pt-2.5");
 
 /** One session, part by part: also in the plan of its class. */
 export function SessionParts({ session, period, seen = false }: { session: Session; period?: Period; /** What she has not marked yet is said somewhere else. */ seen?: boolean }) {
-  const { sport, eve, rehearsal, warm, basics, blocks, art, physical, strength, rest, stretch, calm } = session;
+  const { sport, eve, rehearsal, warm, basics, care, checks, blocks, art, barre, physical, strength, rest, stretch, calm } = session;
   const dance = art ? (
     <li className={ruled}>
       <b className={minutes}>{art}′</b>
-      <p className="text-club-soft">{artText(period, sport)}</p>
+      {barre?.length ? (
+        <div>
+          <h5 className="font-club-display text-base font-bold">{artText(period, sport)}</h5>
+          <Doses all={barre} />
+        </div>
+      ) : (
+        <p className="text-club-soft">{artText(period, sport)}</p>
+      )}
     </li>
   ) : null;
   return (
     <ol className="grid gap-2.5 text-[15px] leading-snug">
       <li className={line}>
         <b className={minutes}>{warm}′</b>
-        <p className="text-club-soft">
+        <div className="text-club-soft">
+          {checks.map((one) => (
+            <b key={one} className="block font-semibold text-club-ink">
+              {one}
+            </b>
+          ))}
           {eve ? <b className="block font-semibold text-club-ink">{eveText}</b> : null}
           {rehearsal ? <b className="block font-semibold text-club-ink">{rehearsalText(session)}</b> : null}
           Calentamiento. {basics}
-        </p>
+          <div className="mt-1.5 text-club-ink">
+            <h6 className="font-club-display text-[15px] font-bold">{SIDE_WORDS.prevencion}</h6>
+            <Doses all={care} />
+          </div>
+        </div>
       </li>
       {/* In rhythmic the barre opens the class. */}
       {sport === "gr" ? dance : null}

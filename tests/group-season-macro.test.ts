@@ -20,8 +20,7 @@ import {
 import { lengthOf, macroDay } from "@/modules/group-season/domain/macro/day";
 import { buildMacro, dScore, partsOf, phaseOf, type Macro, type MacroInput, type Period } from "@/modules/group-season/domain/macro/macro";
 import { FLIES, landingsOf, sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
-import { gradeOf, specialShare } from "@/modules/group-season/domain/macro/physical";
-import { APPS, appsOf, RFEG_BASE, SKILL, skillsOf, specOf, sportOf, type Level } from "@/modules/group-season/domain/macro/programme";
+import { APPS, appsOf, RFEG_BASE, SKILL, skillsOf, specOf, type Level } from "@/modules/group-season/domain/macro/programme";
 import { RFEG_GAM } from "@/modules/group-season/domain/macro/programme-men";
 import { BLOCK_CONTENT_MAX, BLOCKS_MAX } from "@/modules/session-plans/domain/session-plan";
 
@@ -173,7 +172,11 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
       ok(limit <= landingsOf(input.youngest) * (away < 7 ? 0.31 : away < 14 ? 0.46 : away < 21 ? 0.61 : 1) + 1, `${at} a limit of ${limit} after ${away} days`);
       ok(landings <= limit + 1, `${at} ${landings} landings of ${limit}`);
       ok(!eve || !input.meets.some(({ date }) => date === plus(session.date, 1)) || !blocks.some(({ full, half }) => full || half), `${at} routines the day before`);
-      ok(lengthOf(session) === (eve ? short : input.minutes), `${at} lasts ${lengthOf(session)}`);
+      // In the week of a competition, the third class and the ones near the day are shorter: and it is said.
+      const brief = lengthOf(session) < input.minutes;
+      ok(eve ? lengthOf(session) === short : lengthOf(session) === input.minutes || (brief && week.micro === "C" && session.physical <= 10), `${at} lasts ${lengthOf(session)}`);
+      ok(brief === session.checks.some((one) => one.startsWith("Clase corta")), `${at} is ${brief ? "" : "not "}short and does not say so`);
+      ok(session.care.length === (eve ? 2 : 3), `${at} without its prevention`);
       ok(blocks.every(({ minutes }) => minutes >= 5), `${at} an apparatus without time`);
       ok(new Set(blocks.map(({ app }) => app)).size === blocks.length, `${at} the same apparatus twice`);
       ok(eve || rehearsal ? blocks.length === apps.length && !strength.length : blocks.length >= 2 && physical >= 10 && strength.length >= 2, `${at} apparatus or strength missing`);
@@ -207,9 +210,9 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
       const many = (side: string) => strength.filter((one) => one.side === side).length;
       ok(many("general") >= 1 && many("general") <= 4, `${tag}: ${date} ${many("general")} general exercises`);
       ok(new Set(strength.map(({ name }) => name)).size === strength.length, `${tag}: ${date} the same exercise twice`);
-      ok(strength.every(({ dose }) => /^\d+ × \d+( s)?(, cada lado)?$|^\d+ subidas?$|^\d+ min$/.test(dose)), `${tag}: ${date} a dose that is not one: ${strength.map(({ dose }) => dose)}`);
+      ok(strength.every(({ dose }) => /^\d+ × \d+( s| m)?(, cada lado)?$|^\d+ subidas?$|^\d+ min$/.test(dose)), `${tag}: ${date} a dose that is not one: ${strength.map(({ dose }) => dose)}`);
       ok(physical < 15 || strength.length >= 3, `${tag}: ${date} ${strength.length} exercises in ${physical} minutes`);
-      ok(stretch.every(({ dose }) => /^[23] × (30|5|8|10) s$/.test(dose)), `${tag}: ${date} stretches ${stretch.map(({ dose }) => dose)}`);
+      ok(stretch.every(({ dose }) => /^[23] × (30|15|5|8|10) s$/.test(dose)), `${tag}: ${date} stretches ${stretch.map(({ dose }) => dose)}`);
     }
     if (working.length >= 2 && sessions.reduce((sum, { blocks }) => sum + blocks.length, 0) >= apps.length) ok(apps.every((app) => sessions.some(({ blocks }) => blocks.some((one) => one.app === app))), `${tag}: ${week.monday} an apparatus missing`);
     if (working.length >= 4) ok(sessions.filter(({ blocks }) => blocks.some(({ app }) => app === "VT")).length >= 2, `${tag}: ${week.monday} one day of vault`);

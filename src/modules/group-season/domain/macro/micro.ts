@@ -1,8 +1,8 @@
 /** One week of the macrocycle, day by day: apparatus, elements, doses and strength. The numbers are OURS where nothing else is said. */
 import { daysBetween, plus } from "../dates";
 import { backAt, bonusOf, isForeseen, isReadyAt, partsOf, phaseOf, rateOf, skillAs, vaultAt, type Macro, type MicroType, type Phase, type Track } from "./macro";
-import { elementsOf, IN_PART, rhythmicWeek } from "./micro-rhythmic";
-import { physicalOf, type Exercise } from "./physical";
+import { elementsOf, inPart, rhythmicWeek } from "./micro-rhythmic";
+import { careOf, closeTo, physicalOf, type Exercise } from "./physical";
 import { appsOf, SKILL, specOf, sportOf, type App, type Level, type Sport } from "./programme";
 import { RUNS } from "./programme-men";
 
@@ -50,9 +50,15 @@ export interface Session {
   landings: number;
   limit: number;
   basics: string;
+  /** What looks after the joints, in the warm-up. */
+  care: Exercise[];
+  /** What is measured that day. */
+  checks: string[];
   warm: number;
   physical: number;
   art: number;
+  /** Of rhythmic: what is done at the barre and in the centre. */
+  barre?: Exercise[];
   /** The end of the class, flexibility included. */
   calm: number;
   blocks: Block[];
@@ -61,6 +67,8 @@ export interface Session {
   rest: string;
   stretch: Exercise[];
 }
+/** OURS. On the pommel horse a try lasts a few seconds: more of them fit in the same time. */
+const SHORT = 1.6;
 type Item = Omit<Work, "sets" | "reps" | "how"> & { weight: number };
 
 /** Landings from the air that a girl does in a day, box jumps and routines included: four for each year of age. */
@@ -87,7 +95,7 @@ const DISMOUNTS: Partial<Record<App, readonly string[]>> = {
   HB: ["mhb-salida-ap", "mhb-mortal", "mhb-mortal-pl", "mhb-doble"],
 };
 /** In men's, the vault goes from the salto onto the mats to the ones of the Code. */
-const VAULTS_MEN = ["mvt-mortal-ag", "mvt-paloma", "mvt-fig"];
+const VAULTS_MEN = ["mvt-mortal-ag", "mvt-mortal-carp", "mvt-paloma", "mvt-fig", "mvt-fig2"];
 /** A dismount, by its code in women's and by what it is in men's, where it belongs to the last section. */
 const isOut = (code: string, ids: readonly string[]) => code === "Salida" || ids.some((id) => SKILL[id]!.out);
 
@@ -149,14 +157,14 @@ function deal(macro: Macro, n: number): Session[] {
   const short = input.minutes >= WARM + CALM + 10 * apps.length ? 10 : 5;
   const last = [...week.dates].reverse().find((date) => !isEve(date));
   const judged = week.micro === "A" && week.content === "completo" && week.dates.length > 1 && quarter >= 10 && backAt(macro, week.dates[0]!).days >= 14 ? last : undefined;
-  const sessions = week.dates.map((date): Session => {
+  const sessions = week.dates.map((date, i): Session => {
     const eve = isEve(date);
     const rehearsal = date === judged;
     const { days, long } = backAt(macro, date);
     const ramp = RAMP[long ? "long" : "short"][Math.floor(days / 7)] ?? 1;
     const limit = Math.round(landingsOf(input.youngest) * Math.min(EASY[week.micro!], ramp));
     const { text, landings } = basicsOf(macro, n, eve || days < 14);
-    const some = { sport: sportOf(level), date, eve, rehearsal, landings, limit, basics: text, warm: WARM, calm: CALM, strength: [], rest: "", stretch: [] };
+    const some = { sport: sportOf(level), date, eve, rehearsal, landings, limit, basics: text, care: careOf(sportOf(level), i, eve), checks: [], warm: WARM, calm: CALM, strength: [], rest: "", stretch: [] };
     // Short: every apparatus, once and without tiring. With two days or more until then, one routine in each.
     if (eve) return { ...some, physical: 0, art: 0, blocks: apps.map((app) => block(app, short)) };
     if (rehearsal) return { ...some, physical: 0, art: input.minutes - WARM - CALM - quarter * apps.length, blocks: apps.map((app) => block(app, quarter)) };
@@ -207,15 +215,27 @@ function easingOf(macro: Macro, n: number, sessions: readonly Session[]): (app: 
   };
 }
 
+export const lengthOf = ({ warm, physical, art, calm, blocks }: Session) => warm + physical + art + calm + blocks.reduce((sum, { minutes }) => sum + minutes, 0);
+
 /** Each week looks at the ones before it: they are made once for each plan. */
 const made = new WeakMap<Macro, Map<number, Session[]>>();
 export function sessionsOf(macro: Macro, n: number): readonly Session[] {
   if (!macro.weeks[n]?.dates.length) return [];
   if (!made.has(macro)) made.set(macro, new Map());
   const weeks = made.get(macro)!;
-  if (!weeks.has(n)) weeks.set(n, sportOf(macro.input.level) === "gr" ? rhythmicWeek(macro, n) : makeWeek(macro, n));
+  if (!weeks.has(n)) {
+    const sessions = sportOf(macro.input.level) === "gr" ? rhythmicWeek(macro, n) : makeWeek(macro, n);
+    const { controls } = macro.weeks[n]!;
+    if (controls.includes("Tests físicos")) sessions.find(isTested)?.checks.push("Tests físicos, en lugar de la fuerza");
+    if (controls.includes("Control técnico")) [...sessions].reverse().find(({ eve }) => !eve)?.checks.push("Control técnico: mira cada elemento y márcalo de 0 a 4");
+    for (const session of sessions) if (lengthOf(session) < macro.input.minutes) session.checks.push(`Clase corta, de ${lengthOf(session)} minutos`);
+    weeks.set(n, sessions);
+  }
   return weeks.get(n)!;
 }
+
+/** The day of the tests: the first one with its physical part. */
+export const isTested = ({ physical }: Session) => physical > 0;
 
 function makeWeek(macro: Macro, n: number): Session[] {
   const week = macro.weeks[n]!;
@@ -407,9 +427,11 @@ function makeWeek(macro: Macro, n: number): Session[] {
           ? Math.min(Math.floor((block.minutes * 60) / (input.girls * 35)), eve ? 3 : near ? 5 : 10 * fromLoad)
           : eve
             ? 6
-            : Math.max(4, (block.minutes / 60) * pace * (week.period === "competitivo" ? 0.6 : 1) * fromLoad - routine);
+            : Math.max(4, (block.minutes / 60) * pace * (app === "PH" ? SHORT : 1) * (week.period === "competitivo" ? 0.6 : 1) * fromLoad - routine);
       const weight = take.reduce((sum, one) => sum + one.weight, 0);
       let hard = "";
+      // OURS. One at a time on the runway: the others jump too.
+      if (men && app === "VT" && !eveOfDay) block.note = "Dos estaciones mientras esperan: batida en trampolín y repulsión en colchoneta, 8 de cada una";
       block.work = take.map(({ weight: own, ...one }): Work => {
         const g = by.get(one.ids[0]!)?.g ?? SKILL[one.ids[0]!]!.g;
         const isNew = one.phase === "aprendizaje" || one.phase === "perfeccionamiento";
@@ -422,7 +444,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
         const easy = week.micro === "R" && week.period !== "transitorio";
         const top = care || easy ? (app === "VT" ? 4 : 2) : app === "VT" ? 8 : hits ? Math.max(2, Math.floor((g >= 4 ? 8 : 12) / reps)) : 6;
         const sets = eve ? (app === "VT" ? 2 : 1) : clamp(Math.round((quota * own) / weight / one.ids.length / reps), 2, top);
-        return { ...one, reps, sets, how: howOf({ app, eve, isNew, care, soft, hits, first: one.phase === "aprendizaje", acro: SKILL[one.ids[0]!]!.family === "acro" }) };
+        return { ...one, reps, sets, how: howOf({ app, eve, isNew, care, soft, hits, first: one.phase === "aprendizaje", acro: SKILL[one.ids[0]!]!.family === "acro", high: one.ids[0] === "mvt-fig2", men }) };
       });
       if (hard) lastHard = hard;
     });
@@ -461,7 +483,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
 }
 
 /** The help is never taken away by the calendar: that is for who is there. */
-function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; soft: boolean; hits: boolean; first: boolean; acro: boolean }): string {
+function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; soft: boolean; hits: boolean; first: boolean; acro: boolean; high: boolean; men: boolean }): string {
   if (one.eve) return "suave, de memoria";
   if (one.care && !one.isNew) return one.hits ? "vuelta poco a poco: con ayuda y recepción blanda" : "vuelta poco a poco";
   if (one.soft) return SOFT;
@@ -469,7 +491,8 @@ function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; sof
   if (one.app === "PH") return one.first ? "primero con los pies en el cubo" : "contando los que salen seguidos";
   if (one.app === "BB") return one.first ? "en línea y barra baja" : "de la baja a la media; a la alta, cuando tú lo veas";
   // A run takes the group half a minute: the rest have something to do meanwhile.
-  if (one.app === "VT") return `${one.first ? "con ayuda y recepción blanda" : "recepción reglamentaria cuando tú lo veas"}; y otra estación, de batida y repulsión`;
+  if (one.app === "VT" && one.high) return one.first ? "a colchonetas altas, primero agrupado y con ayuda" : "agrupado y después en su forma, con recepción blanda";
+  if (one.app === "VT") return `${one.first ? "con ayuda y recepción blanda" : "recepción reglamentaria cuando tú lo veas"}${one.men ? "" : "; y otra estación, de batida y repulsión"}`;
   if (one.hits) return one.first ? "con ayuda y recepción blanda" : "recepción reglamentaria cuando tú lo veas";
   if (one.acro) return one.first ? "con ayuda" : "por partes; la ayuda la quitas tú";
   return "";
@@ -560,11 +583,13 @@ function prepare(macro: Macro, n: number, sessions: Session[], cap: number): voi
       minutes: session.physical,
       working,
       jumps: jumping(15),
+      close: closeTo(input.meets, session.date),
+      tests: i === 0 && week.controls.includes("Tests físicos"),
     });
     session.strength = made.strength;
     session.rest = made.rest;
     session.stretch = made.stretch;
-    session.physical -= made.stretching;
+    session.physical = made.length;
     session.calm += made.stretching;
     session.landings += made.jumps;
   });
@@ -581,7 +606,7 @@ export function sumsOf(level: Level, sessions: readonly Session[]): { elements: 
         work.reduce((all, { sets, reps, ids }) => all + sets * reps * ids.length, 0) +
         full * whole(app) +
         half * Math.ceil(whole(app) / 2) +
-        parts * IN_PART
+        parts * inPart(level)
     ),
     half: sum(({ half }) => half),
     full: sum(({ full }) => full),

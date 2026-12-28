@@ -99,7 +99,7 @@ const HANDLING: Record<Exclude<RhythmicApparatus, "libres">, ReadonlyArray<reado
     ["Molinos con las mazas", 3, 1],
     ["Lanzamiento pequeño de las dos mazas, con giro", 3, 1],
     ["Movimientos asimétricos de las dos mazas", 3, 1],
-    ["Lanzamiento alto y recogida de las mazas", 3, 3],
+    ["Lanzamiento alto y recogida de las mazas", 3, 1],
   ],
   cinta: [
     ["Serpentinas, tres ondas o más", 1],
@@ -125,8 +125,17 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   // Code, page 107: eight seconds with the apparatus always moving.
   "gs-1": { name: "Primera combinación de pasos de danza, 8 s", family: "danza", g: 2 },
   "gs-2": { name: "Segunda combinación de pasos de danza, 8 s, con otro carácter", family: "danza", g: 2, after: ["gs-1"] },
-  "gk-rot": { name: "Dos rotaciones seguidas, sin aparato", family: "acro", g: 2 },
+  // Code, page 109: two at least, and 0.30 for each one that is missing.
+  "gs-dinamica": { name: "Dos cambios de ritmo claros, con la música", family: "danza", g: 2, after: ["gs-1"] },
+  "gk-rot": { name: "Chaînés, voltereta y rueda: dos rotaciones seguidas, sin aparato", family: "acro", g: 2 },
   ...Object.fromEntries(HANDLED.flatMap(([app, all]) => all.map(([name, g, after], i): [string, Skill] => [`ga-${app}-${i}`, { name, family: "base", g, ...(after === undefined ? {} : { after: [`ga-${app}-${after}`] }) }]))),
+  // Code, page 56: what makes a difficulty of an element of the apparatus.
+  ...Object.fromEntries(
+    HANDLED.flatMap(([app, all]): Array<[string, Skill]> => [
+      [`ga-${app}-6`, { name: `Dificultad con ${withThe(app)}: un elemento de aparato con dos criterios a la vez, como fuera de la vista y sin manos`, family: "base", g: 2, after: [`ga-${app}-${all.findIndex(([, g]) => g === 1)}`] }],
+      [`ga-${app}-7`, { name: `Dificultad con ${withThe(app)}: recoger de un lanzamiento alto con otro elemento de aparato, y un criterio en los dos`, family: "base", g: 2, after: [`ga-${app}-5`] }],
+    ])
+  ),
   // Code, page 42: a high throw, two whole rotations under it and the catch.
   ...Object.fromEntries(
     HANDLED.flatMap(([app]): Array<[string, Skill]> => [
@@ -142,29 +151,30 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   "gc-cr-2": { name: "Segunda colaboración con rotación", family: "base", g: 2, after: ["gk-rot"] },
   "gc-la-1": { name: "Colaboración con lanzamiento o recogida múltiple", family: "base", g: 2, after: ["gc-de-1"] },
   "gc-la-2": { name: "Segunda colaboración con lanzamiento o recogida múltiple", family: "base", g: 2, after: ["gc-de-1"] },
-  "gc-de-1": { name: "Primer intercambio, de las cinco", family: "base", g: 3 },
+  "gc-de-1": { name: "Primer intercambio, de las cinco", family: "base", g: 1 },
   "gc-de-2": { name: "Segundo intercambio, a más distancia", family: "base", g: 2, after: ["gc-de-1"] },
-  "gc-de-3": { name: "Tercer intercambio, con una dificultad", family: "base", g: 2, after: ["gc-de-2"] },
+  "gc-de-3": { name: "Tercer intercambio, con una dificultad", family: "base", g: 2, after: ["gc-de-1"] },
 };
 function withThe(app: RhythmicApparatus): string {
   return { libres: "", cuerda: "la cuerda", aro: "el aro", pelota: "la pelota", mazas: "las mazas", cinta: "la cinta" }[app];
 }
 
-/** Requirements, page 7 and 11; Code for juniors, pages 114, 126 and 227. */
+/** Requirements, page 7 and 11; Code, pages 107 and 109, and for juniors, pages 126 and 227. */
 export const FOR_ALL_RHYTHMIC: Record<Kind, readonly string[]> = {
   individual: [
     "Menos de 3 dificultades corporales: −0,30",
     "Sin salto, sin equilibrio o sin rotación: −0,30 por cada grupo que falte",
     "Más de un equilibrio de giro lento: −0,30",
     "Dificultad de más valor que el permitido: no cuenta; en las rotaciones cuenta hasta el máximo",
-    "Dos combinaciones de pasos de danza de 8 s, por el Código júnior",
+    "Dos combinaciones de pasos de danza de 8 s, y dos cambios de ritmo o efectos con la música, por el Código júnior: −0,30 por cada uno que falte",
   ],
   conjunto: [
     "Cinco gimnastas, y hasta dos reservas",
     "Menos de 3 dificultades sin intercambio: −0,30",
-    "Sin salto, sin equilibrio o sin rotación: −0,30 por cada grupo que falte",
+    "Sin salto, sin equilibrio o sin rotación: −0,30 por cada grupo que falte. Una de cada grupo, las cinco a la vez: si no, −0,30",
+    "Menos intercambios de los que se piden: −0,30",
     "Cada colaboración que falte: −0,30",
-    "Dos combinaciones de pasos de danza de 8 s, por el Código júnior",
+    "Dos combinaciones de pasos de danza de 8 s, y dos cambios de ritmo o efectos con la música, por el Código júnior: −0,30 por cada uno que falte",
   ],
 };
 
@@ -176,6 +186,8 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
   const mine = exercises?.length ? exercises : [one.apparatus];
   const held = mine.filter((app): app is Exclude<RhythmicApparatus, "libres"> => app !== "libres");
   const group = kind === "conjunto";
+  /** Who competes with free hands handles something every day too: what the Copa Base asks for, or what comes in the next category. Not judged. */
+  const practice = held.length ? held : [one.cup && one.cup !== "libres" ? one.cup : "pelota"] as Array<Exclude<RhythmicApparatus, "libres">>;
   /** With exchanges there is less room for difficulties without them: one of each group. */
   const alone = one.de ? one.db - one.de : one.db;
   const cap = one.cap ? `Cada una, hasta ${one.cap}` : "Cada una, sin límite de valor";
@@ -194,14 +206,20 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
     ],
   };
   const AP: Spec = {
-    gear: group ? [`${mine.map((app) => RHYTHMIC_WORDS[app]).join(" y ")}, cinco iguales`] : [`De 1 a ${one.da} dificultades de aparato`, `Hasta ${one.r} riesgos`],
-    d: "La base técnica, para las dificultades de aparato",
+    gear: !held.length
+      ? ["No se juzga: se compite a manos libres", one.cup && !group ? "Para la Copa Base y para el año que viene" : "Para el año que viene"]
+      : group
+        ? [`${mine.map((app) => RHYTHMIC_WORDS[app]).join(" y ")}, cinco iguales`]
+        : [`De 1 a ${one.da} dificultades de aparato`, `Hasta ${one.r} riesgos`],
+    d: held.length && !group ? "Los elementos de aparato, y con ellos las dificultades" : "Los elementos de aparato",
     bonus: [],
-    reqs: held.flatMap((app) => [
-      ...HANDLING[app].map((_, i) => req("DA", `ga-${app}-${i}`)),
-      ...(group ? [] : [req("R", `gk-${app}-1`, "no es obligatorio: suma")]),
-    ]),
-    comp: group || one.r < 3 ? [] : held.map((app) => `gk-${app}-2`),
+    reqs: held.length
+      ? held.flatMap((app) => [
+          ...HANDLING[app].map((_, i) => req("Base", `ga-${app}-${i}`)),
+          ...(group ? [] : [req("DA", `ga-${app}-6`), req("DA", `ga-${app}-7`), req("R", `gk-${app}-1`, one.r > 2 ? "no es obligatorio: suma, y con uno se empieza" : "no es obligatorio: suma")]),
+        ])
+      : practice.flatMap((app) => HANDLING[app].flatMap(([, g], i) => (g < 3 && i < 4 ? [req("Base", `ga-${app}-${i}`)] : []))),
+    comp: group || !held.length || one.r < 3 ? [] : held.map((app) => `gk-${app}-2`),
   };
   const CJ: Spec = {
     gear: [`De ${one.dc?.[0]} a ${one.dc?.[1]} colaboraciones`, ...(one.de ? [`Mínimo ${one.de} intercambios`] : ["Sin intercambios"])],
@@ -222,7 +240,7 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
     gear: [`Dura ${one.time}`, ...mine.map((app) => RHYTHMIC_WORDS[app])],
     d: "Dos combinaciones de pasos de danza",
     bonus: [],
-    reqs: [req("S", "gs-1"), req("S", "gs-2")],
+    reqs: [req("S", "gs-1"), req("S", "gs-2"), req("Música", "gs-dinamica", "o efectos con la música")],
   };
   return {
     id: `${group ? "Conj." : "Ind."} ${one.name}`,
@@ -232,8 +250,9 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
     page: one.page,
     time: one.time,
     kind: "obligatorio",
-    apps: ["DB", ...(held.length ? (["AP"] as const) : []), ...(group ? (["CJ"] as const) : []), "EJ"],
+    apps: ["DB", "AP", ...(group ? (["CJ"] as const) : []), "EJ"],
     exercises: mine.map((app) => RHYTHMIC_WORDS[app]),
+    handles: practice.map((app) => RHYTHMIC_WORDS[app]),
     seconds: one.seconds,
     group,
     propose: { "gj-1": one.jumps[0], "gj-2": one.jumps[1], "gb-1": one.balances[0], "gb-2": one.balances[1], "gr-1": one.turns[0], "gr-2": one.turns[1] },

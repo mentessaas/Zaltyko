@@ -6,9 +6,9 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { mesoAim, microAim, preparations } from "@/modules/group-season/domain/macro/guide";
-import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
+import { lengthOf, sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
 import { sportOf } from "@/modules/group-season/domain/macro/programme";
-import { hoursText, MICRO_WORDS, namesText, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
+import { hoursText, MICRO_WORDS, namesText, notYetAt, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayNumber, fullDay, spanText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubIcon } from "../../ClubIcon";
@@ -64,9 +64,10 @@ export function MacroWeek({
     sport === "gr"
       ? ["Limpios", sessions.reduce((sum, { blocks }) => sum + blocks.reduce((all, { clean = 0 }) => all + clean, 0), 0), "ejercicios que valgan"]
       : ["Recepciones", Math.max(0, ...sessions.map(({ landings }) => landings)), `el día que más, de ${sessions[0]?.limit ?? 0}`],
-    ["Horas", hoursText((one.dates.length * plan.input.minutes) / 60), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
+    ["Horas", hoursText(Math.round(sessions.reduce((sum, session) => sum + lengthOf(session), 0) / 15) / 4), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
   ];
   const unseen = [...new Set(sessions.flatMap(({ blocks }) => blocks.flatMap((block) => block.unseen)))];
+  const short = one.meets.length && one.n !== plan.main ? notYetAt(plan, one.n) : null;
   const what = [...one.meets.map(({ name, date }) => `${name}, el ${fullDay(date)}`), ...one.controls];
   return (
     <section className="mt-9 print:mt-0 print:break-before-page">
@@ -92,7 +93,7 @@ export function MacroWeek({
         </div>
         {step(1)}
       </div>
-      {what.length ? <p className="mt-3 rounded-[14px] bg-[--step-1] px-4 py-2.5 font-semibold">{what.join(". ")}.</p> : null}
+      {what.length ? <p className="mt-3 rounded-[14px] bg-[--step-1] px-4 py-2.5 font-semibold">{what.join(". ")}.{short ? <span className="mt-1 block font-normal">{short}</span> : null}</p> : null}
       {unseen.length ? (
         <p className="mt-3 max-w-[90ch] rounded-[14px] bg-club-fill px-4 py-2.5 print:p-0 print:text-xs">
           <b className="font-semibold">{half + full ? "Entran en el ejercicio solo de quien ya los tenga a 3:" : "Por confirmar, el plan los da a 3 y tú aún no los has marcado:"}</b>{" "}

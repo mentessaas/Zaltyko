@@ -78,8 +78,12 @@ describe("the Base categories of rhythmic", () => {
           expect(mine.map(({ fig }) => fig), `${who} ${id}`).toContain(level.propose![id!]);
           if (vd) expect(mine.every(({ value }) => value <= vd), `${who} ${id}`).toBe(true);
         }
-        // With free hands there is no apparatus to handle.
-        expect(appsOf(level).includes("AP")).toBe(app !== "libres");
+        // With free hands they handle one too, and nobody judges it.
+        expect(appsOf(level)).toContain("AP");
+        expect(specOf(level, "AP").gear.join(" ").includes("No se juzga"), `${who} ${app}`).toBe(app === "libres");
+        expect(level.handles!.includes("Manos libres")).toBe(false);
+        // A group has no difficulties of apparatus of its own (requirements, pages 7 to 10).
+        if (who.startsWith("grc")) expect(specOf(level, "AP").reqs.every(({ code }) => code === "Base")).toBe(true);
       }
     }
   });
@@ -106,7 +110,12 @@ function check(answers: MacroAnswers, tag: string): string[] {
       const { date, eve, rehearsal, blocks, strength, art, warm } = session;
       const meet = days.filter((day) => day > date).sort()[0];
       ok(eve === Boolean(meet && daysBetween(date, meet) <= 4 && !dates.some((one) => one > date && one < meet)), `${date} is ${eve ? "" : "not "}the last one`);
-      ok(lengthOf(session) === (eve ? Math.min(60, answers.minutes) : answers.minutes), `${date} lasts ${lengthOf(session)} of ${answers.minutes}`);
+      const brief = lengthOf(session) < answers.minutes;
+      ok(eve ? lengthOf(session) === Math.min(60, answers.minutes) : !brief || (week.micro === "C" && session.physical <= 10), `${date} lasts ${lengthOf(session)} of ${answers.minutes}`);
+      ok(brief === session.checks.some((one) => one.startsWith("Clase corta")) && lengthOf(session) <= answers.minutes, `${date} is short and does not say so`);
+      ok(session.care.length === (eve ? 2 : 3) && (session.barre?.length ?? 0) >= 2, `${date} without its prevention or its barre`);
+      // Arms, legs and trunk in every class of strength.
+      ok(strength.length < 3 || strength[0]!.side === "tests" || strength[0]!.side === "prevencion" || new Set(strength.map(({ name }) => name)).size === strength.length, `${date} the same exercise twice`);
       ok(blocks.length && blocks.every(({ minutes }) => minutes >= 5), `${date} ${blocks.map(({ app, minutes }) => `${app} ${minutes}`)}`);
       ok(new Set(blocks.map(({ app, label }) => `${app} ${label}`)).size === blocks.length, `${date} the same thing twice`);
       ok(warm === 15 && art >= 10, `${date} without its barre`);
@@ -183,6 +192,79 @@ describe("the macrocycle of a rhythmic group", () => {
     expect(dScore(plan, "DB").points).toBeGreaterThan(0.5);
   });
 
+  it("has the three exchanges before the first whole routine, and more time together than alone", () => {
+    for (const who of ["grc3", "grc4", "grc5", "grc6"] as const) {
+      const { plan } = buildMacroSeason(group(who, Number(who.slice(3)) > 4 ? { days: [1, 2, 4, 5], minutes: 150 } : {}));
+      const whole = plan.weeks.findIndex(({ content }) => content === "completo");
+      for (const { id, state } of plan.tracks.filter((one) => one.id.startsWith("gc-de"))) expect(state[whole], `${who} ${id}`).toBe("listo");
+      expect(plan.tracks.some(({ id }) => id === "gk-rot"), who).toBe(Number(who.slice(3)) < 5);
+      for (const { n } of plan.weeks.filter(({ dates, period, micro }) => dates.length && period === "general" && micro === "O")) {
+        for (const { blocks } of sessionsOf(plan, n)) expect(blocks.find(({ app }) => app === "CJ")!.minutes, `${who} ${n}`).toBeGreaterThanOrEqual(20);
+      }
+      const [first] = sessionsOf(plan, 0);
+      for (const one of first!.blocks.flatMap(({ work }) => work).filter(({ code }) => code === "DE")) expect(one.how).toBe("por parejas y a poca distancia");
+    }
+  });
+
+  it("goes up to the whole routines little by little, with a hard day and an easy one", () => {
+    const { plan } = buildMacroSeason(group("gri5", { days: [1, 2, 4, 5], minutes: 150, exercises: ["mazas", "aro"] }));
+    const weeks = plan.weeks.filter(({ content, micro, dates }) => content === "completo" && micro === "O" && dates.length === 4).map(({ n }) => sessionsOf(plan, n).map(({ blocks }) => blocks.reduce((sum, { full }) => sum + full, 0)));
+    expect(weeks[0]).toEqual([2, 2, 2, 2]);
+    expect(weeks[1]).toEqual([4, 2, 4, 2]);
+    expect(Math.max(...weeks.flat())).toBeLessThanOrEqual(6);
+    expect(weeks.slice(1).every(([hard, easy]) => easy! < hard!)).toBe(true);
+  });
+
+  it("comes back from a holiday in parts, then in halves, and jumps no higher than the routine lets", () => {
+    for (const who of ["gri3", "gri5"] as const) {
+      const { plan } = buildMacroSeason(group(who));
+      for (const { date } of plan.returns.slice(1)) {
+        const week = plan.weeks.findIndex(({ dates }) => dates.includes(date));
+        if (!["medio", "completo"].includes(plan.weeks[week]!.content!)) continue;
+        const next = [week, week + 1].flatMap((n) => sessionsOf(plan, n)).filter((one) => one.date >= date && !one.eve);
+        expect(next[0]!.blocks.filter(({ app }) => app === "EJ").every(({ parts, full, half }) => parts && !full && !half), `${who} ${date}`).toBe(true);
+        for (const { blocks, date: day } of next) {
+          const soft = blocks.some(({ work }) => work.some(({ how }) => how.includes("sin buscar la altura")));
+          expect(soft && blocks.some(({ full }) => full), `${who} ${day}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("writes the barre with its exercises, always from the floor up", () => {
+    const { plan } = buildMacroSeason(group("gri5"));
+    const order = ["Pliés", "Battements tendus", "Relevés", "Ondas", "Ronds", "Port de bras", "Développés", "Grands", "Sautés"];
+    const seen = new Set<string>();
+    for (const { n } of plan.weeks.filter(({ dates, period }) => dates.length && period === "general")) {
+      for (const { barre } of sessionsOf(plan, n)) {
+        const at = barre!.map(({ name }) => order.findIndex((one) => name.startsWith(one)));
+        expect(at[0]).toBe(0);
+        expect(at).toEqual([...at].sort((a, b) => a - b));
+        barre!.forEach(({ name }) => seen.add(name));
+      }
+    }
+    expect(seen.size).toBe(order.length);
+    // The very little ones, without what is held in the air.
+    const little = buildMacroSeason(group("gri1")).plan;
+    expect(sessionsOf(little, 3).flatMap(({ barre }) => barre!.map(({ name }) => name)).join()).not.toMatch(/Développés|Adagio/);
+  });
+
+  it("gives its day to the tests and to the control", () => {
+    for (const who of ["gri3", "grc4"] as const) {
+      const { plan } = buildMacroSeason(group(who));
+      const weeks = plan.weeks.filter(({ controls }) => controls.length);
+      expect(weeks.length).toBeGreaterThan(3);
+      for (const { n, controls } of weeks) {
+        const said = sessionsOf(plan, n).flatMap(({ checks }) => checks).join();
+        if (controls.includes("Tests físicos")) {
+          expect(said).toContain("Tests físicos");
+          expect(sessionsOf(plan, n).filter(({ strength }) => strength.some(({ side }) => side === "tests"))).toHaveLength(1);
+        }
+        if (controls.includes("Control técnico")) expect(said).toContain("de 0 a 4");
+      }
+    }
+  });
+
   it("counts a mistake less as the day comes, and more routines that have to be clean", () => {
     const { plan } = buildMacroSeason(group("gri3"));
     const routines = (period: string) =>
@@ -220,7 +302,7 @@ describe("the macrocycle of a rhythmic group", () => {
           expect(plan.blocks.length).toBeLessThanOrEqual(BLOCKS_MAX);
           expect(plan.blocks.every(({ content, durationMinutes }) => content && content.length <= BLOCK_CONTENT_MAX && durationMinutes > 0), `${who} ${date}`).toBe(true);
           expect(plan.blocks.reduce((sum, { durationMinutes }) => sum + durationMinutes, 0)).toBe(lengthOf(session));
-          expect(plan.blocks.slice(0, 2).map(({ kind }) => kind)).toEqual(["warmup", "choreography"]);
+          expect([...new Set(plan.blocks.map(({ kind }) => kind))].slice(0, 2)).toEqual(["warmup", "choreography"]);
           expect(plan.blocks.every(({ discipline, apparatus }) => planApparatusBelongsToDiscipline(discipline, apparatus)), `${who} ${date}`).toBe(true);
         }
       }

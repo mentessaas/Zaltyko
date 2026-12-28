@@ -101,7 +101,6 @@ export function SeasonForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState(false);
-  const levels = useId();
   const alert = useRef<HTMLParagraphElement>(null);
   const change = (next: Partial<SeasonDraft>) => {
     setError("");

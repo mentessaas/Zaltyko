@@ -7,6 +7,7 @@
 import { daysBetween, mondayOf, plus, weekday } from "../dates";
 import { elementOf, lengthOf } from "./code";
 import { appsOf, SKILL, skillsOf, specOf, sportOf, type App, type Level, type Skill, type Sport } from "./programme";
+import { HER_CALL } from "./programme-men";
 
 export type Period = "general" | "especial" | "competitivo" | "transitorio";
 /** Ordinario, choque, aproximación, competitivo, recuperación. */
@@ -132,7 +133,7 @@ export const rateOf = (stage: number) => [50, 50, 55, 60, 65, 70, 75, 75, 80, 80
  * they move from one period to the next. Rhythmic: OURS, with less physical and more routines towards the day, which is the way that Law, Côté
  * and Ericsson (2007) and Laffranchi (2005) go.
  */
-export function partsOf({ stage, input }: { stage: number; input: { level: Pick<Level, "sport"> } }, period: Period): { F: number; T: number; A: number } {
+export function partsOf({ stage, input }: { stage: number; input: { level: Pick<Level, "sport" | "group"> } }, period: Period): { F: number; T: number; A: number } {
   const pro = stage >= 3;
   if (sportOf(input.level) === "gam") {
     return {
@@ -141,6 +142,10 @@ export function partsOf({ stage, input }: { stage: number; input: { level: Pick<
       competitivo: { F: 30, T: 70, A: 0 },
       transitorio: { F: 50, T: 50, A: 0 },
     }[period];
+  }
+  // Five together need more time with the apparatus in their hands, and it comes out of the barre.
+  if (sportOf(input.level) === "gr" && input.level.group) {
+    return { general: { F: 30, T: 50, A: 20 }, especial: { F: 25, T: 60, A: 15 }, competitivo: { F: 20, T: 70, A: 10 }, transitorio: { F: 30, T: 45, A: 25 } }[period];
   }
   if (sportOf(input.level) === "gr") {
     return { general: { F: 30, T: 45, A: 25 }, especial: { F: 25, T: 55, A: 20 }, competitivo: { F: 20, T: 65, A: 15 }, transitorio: { F: 30, T: 45, A: 25 } }[period];
@@ -161,10 +166,10 @@ export const usualHours = (stage: number) => [4, 4.5, 6, 7.5, 9, 10, 12, 14, 15,
 /** OURS. Long elements at once in each apparatus, and acrobatic ones in all. */
 const MOST: Record<Sport, Partial<Record<App, number>>> = {
   gaf: { VT: 1, UB: 2, BB: 2, FX: 2 },
-  // On the floor there is no dance beside it, and on both bars supporting, hanging and swinging do not get in each other's way.
-  gam: { VT: 1, FX: 3, PH: 2, SR: 2, PB: 3, HB: 3 },
+  // On the floor there is no dance beside it, and on the rings and both bars supporting, hanging and swinging do not get in each other's way.
+  gam: { VT: 1, FX: 3, PH: 2, SR: 3, PB: 3, HB: 3 },
   // The body and the handling are worked every day, a little of each thing.
-  gr: { DB: 4, AP: 4, CJ: 4, EJ: 2 },
+  gr: { DB: 4, AP: 4, CJ: 6, EJ: 2 },
 };
 const mostAcro = (stage: number, sport: Sport) => [3, 3, 5, 5, 5, 6, 6, 6, 6, 6][stage]! + (sport === "gam" ? 3 : 0);
 /** OURS. How many that turn over begin in the same week: with six apparatus, one more. */
@@ -465,7 +470,9 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   const past = closure(
     lower
       .flatMap((one) => [...skillsOf(one).map(({ id }) => id), ...appsOf(one).flatMap((app) => specOf(one, app).comp ?? [])])
-      .filter((id) => !optional.has(id) && !(SKILL[id]!.pick && isVault(id)))
+      .filter((id) => !optional.has(id))
+      // The vault of the Code is another one each year. In men's, what comes before it stays.
+      .flatMap((id) => (!(SKILL[id]!.pick && isVault(id)) ? [id] : id.startsWith("mvt-") ? SKILL[id]!.after! : []))
   );
   // In rhythmic the routine is a new one each year: its elements, its steps, its risks and what the five do together.
   for (const id of [...past]) if (rhythmicPick(id) || /^g[sc]-|^gk-.*-/.test(id)) past.delete(id);
@@ -481,20 +488,28 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   const seen = (id: string) => skillAs(id, level, input.picks[id]);
   /** In men's, the bonus of one level is what the next one asks for: who comes to it has already tried. */
   const tried = new Set(sportOf(level) === "gam" ? apps.flatMap((app) => lower.at(-1)?.spec[app]?.bonus.flatMap(({ id }) => id ?? []) ?? []) : []);
+  /** And what comes before that was nearly there. */
+  const nearly = closure(tried);
+  const vaulted = new Set(sportOf(level) === "gam" ? skillsOf(lower.at(-1) ?? level).map(({ id }) => id).filter((id) => lower.length && SKILL[id]!.pick && isVault(id)) : []);
 
   /** OURS: what whoever comes to this level brings, until she marks it. */
   const usual = (id: string): number => {
     const skill = seen(id);
     const hers = Boolean(input.picks[id]);
+    // The rotations of the risks and of the collaborations are looked at again at the beginning of each year.
+    if (id === "gk-rot" && rank < 4) return 2;
     if (fresh.has(id) && !hers) return 1;
     if (past.has(id) && !hers) return READY;
     // The element that she picks may be one that they already do.
     if (skill.pick && skill.fig && pastFigs.has(figKey(id, skill.fig))) return READY;
     if (skill.by?.some((one) => past.has(one))) return READY;
-    if (optional.has(id) || tried.has(id)) return 1;
+    if (optional.has(id) || tried.has(id) || vaulted.has(id)) return 1;
+    if (nearly.has(id)) return 2;
     // OURS. Another apparatus each year, and hands that have already held others.
     if (rank > 0 && id.startsWith("ga-")) return skill.g === 1 ? (rank > 1 ? READY : 2) : rank > 1 ? 2 : 1;
-    if (rank > 0 && (rhythmicPick(id) || /^g[skc]-/.test(id))) return rank > 3 ? 2 : rank > 1 ? 1.5 : 1;
+    // What the five do together and the dance steps are new ones each year: exchanges are begun in pairs, and steps without the music.
+    if (/^g[cs]-/.test(id)) return id.startsWith("gc-de") || !rank ? 1 : 1.4;
+    if (rank > 0 && (rhythmicPick(id) || id.startsWith("gk-"))) return rank > 3 ? 2 : rank > 1 ? 1.5 : 1;
     if (rank === 0) return id.startsWith("f-") || skill.g === 1 ? 2 : 1;
     return id.startsWith("f-") ? 2 : 0;
   };
@@ -518,9 +533,16 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   seconds.forEach((id) => add(id, "VT", "option"));
   extra.forEach((app, id) => add(id, app, "option"));
   const bonuses = new Set<string>();
+  const ahead = new Set<string>();
   for (const app of apps) {
     for (const { id } of specOf(level, app).bonus) {
       if (!id || own.has(id)) continue;
+      if (rank === 0 && HER_CALL.has(id)) {
+        const before = SKILL[id]!.after!.at(-1)!;
+        ahead.add(before);
+        add(before, appOf(before, app), "bonus");
+        continue;
+      }
       bonuses.add(id);
       add(id, app, "bonus");
     }
@@ -531,6 +553,7 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   const later = (id: string) => (up?.propose?.[id] && level.propose?.[id] !== up.propose[id] ? up.propose[id] : undefined);
   for (const { id, app } of up ? skillsOf(up) : []) {
     const steps = SKILL[id]!.after ?? [];
+    if (rank === 0 && HER_CALL.has(id)) continue;
     if (!want.has(id) && markOf(id) < READY && !SKILL[id]!.open && steps.every((one) => markOf(one) >= READY || want.has(one))) want.set(id, { app, kind: "next" });
   }
 
@@ -570,8 +593,17 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   const settling = ({ dates }: Week) => dates.some((date) => backAt({ returns }, date).days < 7);
   /** First week with halves or whole routines from there on. */
   const routinesFrom = (n: number) => lead.find((k) => k >= n && (weeks[k]!.content === "medio" || weeks[k]!.content === "completo")) ?? main;
-  /** With the pace of a normal week, it is there before the whole routines begin. */
-  const arrives = (track: Track, week: Week) => lead.filter((k) => k >= week.n && k < full).length * Math.min(1, pace(week)) >= weeksLeft(track);
+  /** Weeks until it is there, with everything that goes before it. */
+  const need = (id: string): number => {
+    const track = by.get(id);
+    return !track || isReady(id) ? 0 : weeksLeft(track) + Math.max(0, ...(SKILL[id]!.after ?? []).map(need));
+  };
+  const goals = tracks.filter(({ id, kind }) => (kind === "bonus" && (bonuses.has(id) || ahead.has(id))) || (kind === "option" && (extra.has(id) || seconds.has(id)))).map(({ id }) => ({ id, all: closure([id]) }));
+  /** With the pace of a normal week, what it is for is there before the whole routines begin. A step towards something that will not be there is not worth starting. */
+  const arrives = (track: Track, week: Week) => {
+    const weeks = lead.filter((k) => k >= week.n && k < full).length * Math.min(1, pace(week));
+    return goals.some(({ id, all }) => all.has(track.id) && weeks >= need(id));
+  };
 
   /** SOURCED: nothing new until the step before has a 3 (FIG, page 92). OURS: how many at once, and nothing new once there are whole routines. */
   const canStart = (track: Track, week: Week): boolean => {

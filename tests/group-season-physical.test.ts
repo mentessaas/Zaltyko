@@ -55,7 +55,7 @@ describe("the physical preparation", () => {
 
   it("changes the exercises with the mesocycle and not in the middle of it, and an easy week has the same ones with a set less", () => {
     const session = (change: Partial<Parameters<typeof physicalOf>[0]> = {}) =>
-      physicalOf({ ...at(), i: 0, sessions: 3, split: false, minutes: 40, working: ["kippe", "fx-flic", "bb-giro180"], jumps: true, ...change });
+      physicalOf({ ...at(), i: 0, sessions: 3, split: false, minutes: 40, working: ["kippe", "fx-flic", "bb-giro180"], jumps: true, close: false, ...change });
     const names = (made: ReturnType<typeof session>) => made.strength.filter(({ side }) => side === "general" || side === "especial").map(({ name }) => name);
     const first = session();
     for (const week of [1, 2]) expect(names(session({ week }))).toEqual(names(first));
@@ -67,9 +67,33 @@ describe("the physical preparation", () => {
     expect(names(session({ i: 1 }))).not.toEqual(names(first));
   });
 
+  it("has arms, legs and trunk in every class of strength, and nothing that a child of eight cannot do", () => {
+    const areas = { arms: /Flexiones|Remo|Dominadas|Fondos|Pino|Trepa|Tirón|Lanzamientos|Impulsos|Molinos|Apoyo|Repulsión|fuerza|Plancha agrupada/, legs: /Sentadilla|Subidas al banco|Zancadas|Relevés|Saltos|Pierna|Carreras|Equilibrio/, trunk: /Plancha (frontal|lateral)|Puente|Hueco|Elevaciones|Abdominales|Ángulo|Rodillas/ };
+    for (const sport of SPORTS) {
+      for (const who of [{ stage: 0, youngest: 8 }, { stage: 4, youngest: 11 }, { stage: 7, youngest: 15 }]) {
+        for (const { n, name, period } of MESOS.slice(0, 7)) {
+          for (const split of [false, true]) {
+            for (let i = 0; i < 4; i += 1) {
+              for (const minutes of [15, 25, 40]) {
+                const { strength } = physicalOf({ ...at({ ...who, sport, meso: n, name, period }), i, sessions: 4, split, minutes, working: ["gj-1", "ga-aro-1", "kippe", "mph-2"], jumps: true, close: false });
+                const names = strength.filter(({ side }) => side === "general" || side === "especial").map((one) => one.name);
+                const tag = `${sport} ${who.stage} ${name} ${split} ${i} ${minutes}: ${names}`;
+                if (names.length > 2) for (const part of Object.values(areas)) expect(names.some((one) => part.test(one)), tag).toBe(true);
+                expect(new Set(names).size, tag).toBe(names.length);
+                if (!who.stage) expect(names.join()).not.toMatch(/^Dominadas,|Dominadas con algo|Elevaciones de piernas|Fondos en paralelas,? *$|Abdominales en V|con peso/);
+                // In rhythmic, nobody hangs without help.
+                if (sport === "gr") expect(names.some((one) => one === "Dominadas" || /peso/.test(one)), tag).toBe(false);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
   it("trains what the elements of that moment ask for", () => {
     const special = (sport: Moment["sport"], working: string[]) =>
-      physicalOf({ ...at({ sport, stage: 4, youngest: 12, name: "Preparatorio de control", period: "especial" }), i: 0, sessions: 2, split: false, minutes: 40, working, jumps: true })
+      physicalOf({ ...at({ sport, stage: 4, youngest: 12, name: "Preparatorio de control", period: "especial" }), i: 0, sessions: 2, split: false, minutes: 40, working, jumps: true, close: false })
         .strength.filter(({ side }) => side === "especial")
         .map(({ why }) => why);
     expect(special("gaf", ["kippe", "vuelo3"])).toEqual(expect.arrayContaining(["los vuelos y el kippe", "el kippe y las subidas"]));
@@ -79,11 +103,16 @@ describe("the physical preparation", () => {
 
   it("near the day leaves two short sessions, looks after the joints in the others, and stretches after the class", () => {
     for (const sport of SPORTS) {
-      const day = (i: number) => physicalOf({ ...at({ sport, period: "competitivo", name: "Competitivo", micro: "C" }), i, sessions: 4, split: true, minutes: 30, working: [], jumps: false });
+      const day = (i: number) => physicalOf({ ...at({ sport, period: "competitivo", name: "Competitivo", micro: "C" }), i, sessions: 4, split: true, minutes: 30, working: [], jumps: false, close: false });
       expect(day(1).strength.some(({ side }) => side === "especial")).toBe(true);
       expect(new Set(day(2).strength.map(({ side }) => side))).toEqual(new Set(["prevencion"]));
       expect(day(0).stretch.length).toBeGreaterThanOrEqual(3);
-      expect(day(0).stretch.slice(0, -1).every(({ dose }) => /× 30 s$/.test(dose))).toBe(true);
+      // A bridge is not held for so long.
+      expect(day(0).stretch.slice(0, -1).every(({ name, dose }) => (/^Puente/.test(name) ? /^2 × 1[05] s$/ : /× 30 s$/).test(dose))).toBe(true);
+      // Nothing in the three days before, and ten minutes at most.
+      const close = physicalOf({ ...at({ sport, period: "competitivo", name: "Competitivo", micro: "C" }), i: 0, sessions: 4, split: true, minutes: 40, working: [], jumps: false, close: true });
+      expect(close.strength.every(({ side }) => side === "prevencion")).toBe(true);
+      expect(close.length + close.stretching).toBeLessThanOrEqual(25);
     }
   });
 

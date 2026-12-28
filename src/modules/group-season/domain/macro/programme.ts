@@ -294,6 +294,8 @@ export interface Level {
   /** Of rhythmic: its parts, the exercises of the group, how long the longest one lasts and whether they compete five at once. */
   apps?: readonly App[];
   exercises?: readonly string[];
+  /** Of rhythmic: the apparatus that is handled every day, also when they compete with free hands. */
+  handles?: readonly string[];
   seconds?: number;
   group?: boolean;
   spec: Readonly<Partial<Record<App, Spec>>>;

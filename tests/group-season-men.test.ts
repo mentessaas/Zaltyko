@@ -10,7 +10,7 @@ import { dScore } from "@/modules/group-season/domain/macro/macro";
 import { sessionsOf } from "@/modules/group-season/domain/macro/micro";
 import { appsOf, SKILL, specOf } from "@/modules/group-season/domain/macro/programme";
 import { RFEG_GAM, RUNS } from "@/modules/group-season/domain/macro/programme-men";
-import { macroHeadline, macroNotes } from "@/modules/group-season/domain/macro/words";
+import { macroHeadline, macroNotes, notYetAt } from "@/modules/group-season/domain/macro/words";
 
 const HOURS = [
   { days: [2, 4, 6], minutes: 120, youngest: 8 },
@@ -123,11 +123,40 @@ describe("the macrocycle of a men's group", () => {
     expect(plan.blocks.filter(({ apparatus: one }) => one).every(({ discipline }) => discipline === "gam")).toBe(true);
   });
 
+  it("goes up its ladders: nothing turns over from a bar before the trampoline, and no salto dismount for who is eight", () => {
+    const first = buildMacroSeason(group(0)).plan;
+    // The first level: what goes before, and the day of the salto is hers to say.
+    expect(first.tracks.some(({ id }) => id === "msr-mortal" || id === "mhb-mortal")).toBe(false);
+    expect(first.tracks.some(({ id }) => id === "mfx-cama")).toBe(true);
+    for (const id of ["msr-mortal", "mhb-mortal", "mpb-mortal", "mfx-mortal-at"]) expect(SKILL[id]!.after, id).toContain("mfx-cama");
+    for (const id of ["msr-doble", "mhb-doble"]) expect(SKILL[id]!.after, id).toContain("mfx-cama-doble");
+    expect([SKILL["mvt-mortal-ext"]!.after, SKILL["mvt-mortal-carp"]!.after, SKILL["mfx-pirueta"]!.after]).toEqual([["mvt-mortal-carp"], ["mvt-mortal-ag"], ["mfx-media-pirueta"]]);
+    expect(SKILL["mvt-fig2"]!.after).toContain("mvt-lateral");
+    // With their usual hours, the second level and the ones above have nothing asked for left out but the longest run on the horse.
+    for (const i of [1, 2, 3, 4]) expect(buildMacroSeason(group(i)).plan.tracks.filter(({ late }) => late).map(({ id }) => id).filter((id) => !id.startsWith("mph-")), `Base ${i + 1}`).toEqual([]);
+  });
+
+  it("does not start a step towards something that will not be there", () => {
+    const { plan } = buildMacroSeason(group(2));
+    const states = (id: string) => new Set(plan.tracks.find((one) => one.id === id)!.state);
+    expect(states("mhb-molino")).toEqual(new Set(["espera"]));
+    // It is only the way to the change from the giants.
+    expect(states("mhb-cambio")).toEqual(new Set(["espera"]));
+    expect(states("mfx-cama-doble")).toEqual(new Set(["espera"]));
+  });
+
+  it("says before a competition what is not there yet, and how not to lose the whole section", () => {
+    const { plan } = buildMacroSeason(group(2, { meets: [{ date: "2027-02-20", name: "Control" }] }));
+    const n = plan.weeks.findIndex(({ meets }) => meets.some(({ name }) => name === "Control"));
+    expect(notYetAt(plan, n)).toMatch(/^Para ese día aún no están: .*Caballo con arcos, S\d.*\. Presenta la sección con lo que ya les sale/);
+    expect(notYetAt(plan, plan.main)).toBe(plan.tracks.some(({ late }) => late) ? expect.any(String) : null);
+  });
+
   it("starts another vault from its own mark", () => {
-    const answers = withPick(group(3), "mvt-fig", "207", "2027-01-13");
-    expect(answers.picks).toEqual({ "mvt-fig": "207" });
-    expect(buildMacroSeason(answers).plan.tracks.find(({ id }) => id === "mvt-fig")).toMatchObject({ fig: "207", value: "2,00", said: "Paloma mortal agrupado" });
+    const answers = withPick(group(3), "mvt-fig2", "207", "2027-01-13");
+    expect(answers.picks).toEqual({ "mvt-fig2": "207" });
+    expect(buildMacroSeason(answers).plan.tracks.find(({ id }) => id === "mvt-fig2")).toMatchObject({ fig: "207", value: "2,00", said: "Paloma mortal agrupado" });
     // One of women's is not one of theirs.
-    expect(macroAnswersSchema.parse({ ...group(3), picks: { "mvt-fig": "1.21" } }).picks).toEqual({});
+    expect(macroAnswersSchema.parse({ ...group(3), picks: { "mvt-fig2": "1.21" } }).picks).toEqual({});
   });
 });

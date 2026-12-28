@@ -215,7 +215,7 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h3 className="flex items-center gap-2.5 text-2xl font-bold">
           <PlaceIcon place={PLACE[app]} />
-          {app === "AP" && level.exercises ? `Aparato: ${level.exercises.filter((one) => one !== "Manos libres").join(" y ").toLowerCase()}` : APP_WORDS[app]}
+          {app === "AP" && level.handles ? `Aparato: ${level.handles.join(" y ").toLowerCase()}` : APP_WORDS[app]}
         </h3>
         <p>
           {points === null ? "Requisitos a tiempo" : rhythmic ? "Suman" : "Nota D que se prepara"}{" "}

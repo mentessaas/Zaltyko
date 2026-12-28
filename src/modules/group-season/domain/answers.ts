@@ -84,6 +84,7 @@ export function usualHolidays(from: string, to: string, country: string | null):
         ? [
             { name: "Fiesta del 12 de octubre", from: `${year}-10-12`, to: `${year}-10-12` },
             { name: "Puente de diciembre", from: `${year}-12-06`, to: `${year}-12-08` },
+            { name: "Verano", from: `${year}-08-01`, to: `${year}-08-21` },
           ]
         : []),
       { name: "Navidad", from: `${year}-12-23`, to: `${year + 1}-01-07` },

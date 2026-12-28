@@ -120,7 +120,7 @@ describe("the macrocycle of each sport", () => {
     const [monday] = within(screen.getByRole("list", { name: "Sesiones" })).getAllByRole("listitem");
     const parts = [...monday!.querySelectorAll("ol > li")].map(({ textContent }) => textContent!);
     expect(parts[0]).toContain("Calentamiento");
-    expect(parts[1]).toContain("Barra y centro");
+    expect(parts[1]).toMatch(/^\d+′Barra corta y centro.*Barra corta: pliés, tendus y relevés8 de cada/);
     expect(parts.some((text) => text.includes("Ejercicio de aro"))).toBe(true);
     // She changes a jump for another one of the Code, of the value that her category admits.
     const pick = screen.getByRole("combobox", { name: "Elemento para Segundo salto" }) as HTMLSelectElement;

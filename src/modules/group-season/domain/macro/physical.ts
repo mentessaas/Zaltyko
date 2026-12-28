@@ -2,11 +2,12 @@
  * The physical preparation of one class: the general one (the whole body, whatever the sport), the special one (what the elements of that
  * week ask for) and the flexibility. SOURCED marks what comes from a document that was opened; OURS, what is only a proposal.
  */
+import { daysBetween } from "../dates";
 import type { MicroType, Period } from "./macro";
 
 export type Discipline = "gaf" | "gam" | "gr";
 /** What each exercise is there for. */
-export type Side = "general" | "especial" | "resistencia" | "prevencion" | "flexibilidad";
+export type Side = "danza" | "general" | "especial" | "resistencia" | "prevencion" | "flexibilidad" | "tests";
 export interface Exercise {
   side: Side;
   name: string;
@@ -123,8 +124,8 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
   ],
   gr: [
     { name: "Pierna arriba sin ayuda, delante, al lado y atrás", area: "piernas", hold: [5, 8, 10], sides: true, for: /gb-|gr-/, why: "los equilibrios y las rotaciones" },
-    { name: "Relevés a una pierna", area: "piernas", sides: true, for: /g[bjr]-/, why: "los pies" },
     { name: "Saltos pequeños seguidos, solo con los tobillos", area: "piernas", reps: 15, for: /gj-/, why: "los saltos" },
+    { name: "Relevés a una pierna", area: "piernas", sides: true, for: /g[bjr]-/, why: "los pies" },
     { name: "Zancadas seguidas, con impulso", area: "piernas", fast: true, from: 1, for: /gj-/, why: "los saltos" },
     { name: "Elevaciones de tronco, boca abajo", area: "tronco", for: /gb-|gj-|gr-|gw-/, why: "las flexiones de tronco" },
     { name: "Abdominales en V", easier: "Rodillas al pecho, desde el suelo", area: "tronco", for: /gj-|gk-/, why: "los saltos y las rotaciones de los riesgos" },
@@ -142,11 +143,32 @@ const STRETCH: Record<Discipline, readonly string[]> = {
   gr: ["Spagat derecho, izquierdo y frontal", "Puente, abriendo los hombros", "Cadera de delante, a los dos lados", "Flexión de tronco, piernas juntas"],
 };
 const ACTIVE = "Pierna arriba sin ayuda, justo después de estirar";
-const PREVENT: Record<Discipline, ReadonlyArray<readonly [string, string]>> = {
-  gaf: [["Muñecas, apoyo suave y goma", "2 × 12"], ["Hombros con goma, girando hacia fuera", "2 × 12"], ["Tobillos, equilibrio a una pierna", "2 × 20 s"]],
-  gam: [["Muñecas, apoyo suave y goma", "2 × 12"], ["Hombros con goma, girando hacia fuera", "2 × 12"], ["Tobillos, equilibrio a una pierna", "2 × 20 s"]],
-  gr: [["Tobillos y pies con goma", "2 × 12"], ["Cadera con goma, a los dos lados", "2 × 12"], ["Plancha lateral", "2 × 15 s"]],
+type Lines = ReadonlyArray<readonly [name: string, dose: string]>;
+/**
+ * What looks after the joints, in the warm-up of every class. SOURCED: wrists, shoulders and ankles every day (Gymnastics BC, 2020). OURS: the
+ * exercises, which ones each day, and in rhythmic the feet, the hips and the trunk.
+ */
+const CARE: Record<Discipline, Lines> = {
+  gaf: [["Muñecas: apoyo suave y goma", "2 × 12"], ["Tobillos: equilibrio a una pierna", "2 × 20 s, cada uno"], ["Hombros con goma, girando hacia fuera", "2 × 12"], ["Relevés, con la pierna recta y doblada", "2 × 12"]],
+  gam: [["Muñecas: apoyo suave y goma", "2 × 12"], ["Hombros con goma, girando hacia fuera", "2 × 12"], ["Escápulas: subir y bajar los hombros en el apoyo", "2 × 10"], ["Tobillos: equilibrio a una pierna", "2 × 20 s, cada uno"]],
+  gr: [["Pies con goma, empujando y hacia fuera", "2 × 12, cada uno"], ["Relevés, con la pierna recta y doblada", "2 × 12"], ["Cadera con goma, a los dos lados", "2 × 12, cada uno"], ["Tronco: boca arriba, alejando brazo y pierna contrarios", "2 × 8, cada lado"]],
 };
+/** Three in each class, by turns; the last one before competing, only two. */
+export const careOf = (sport: Discipline, i: number, eve: boolean): Exercise[] =>
+  Array.from({ length: eve ? 2 : 3 }, (_, k) => CARE[sport][k ? 1 + ((k - 1 + i) % (CARE[sport].length - 1)) : 0]!).map(([name, dose]) => ({ side: "prevencion", name, dose }));
+/** In the place of strength, when a competition is near: awake, and nothing tired. */
+const AWAKE: Record<Discipline, Lines> = {
+  gaf: [["Hueco, corto y bien hecho", "2 × 10 s"], ["Plancha lateral", "2 × 15 s, cada lado"], ["Saltos pequeños con los tobillos", "2 × 10"]],
+  gam: [["Hueco, corto y bien hecho", "2 × 10 s"], ["Plancha lateral", "2 × 15 s, cada lado"], ["Apoyo en paralelas, hombros abajo", "2 × 10 s"]],
+  gr: [["Hueco, corto y bien hecho", "2 × 10 s"], ["Plancha lateral", "2 × 15 s, cada lado"], ["Pierna arriba sin ayuda, sin llegar a cansar", "2 × 5 s, cada una"]],
+};
+const MEASURED: Record<Discipline, readonly string[]> = {
+  gaf: ["Salto de longitud sin carrera", "Carrera de 20 m", "Elevaciones de piernas en suspensión", "Abdominales, 60 s"],
+  gam: ["Salto de longitud sin carrera", "Carrera de 20 m", "Elevaciones de piernas en suspensión", "Molinos seguidos"],
+  gr: ["Salto de longitud sin carrera", "Equilibrio en relevé", "Abdominales, 60 s", "Comba, 30 s"],
+};
+/** They compete in three days or less. */
+export const closeTo = (meets: ReadonlyArray<{ date: string }>, date: string) => meets.some((meet) => meet.date > date && daysBetween(date, meet.date) <= 3);
 
 /** SOURCED (NSCA, 2009, tables 2 and 3): sets, repetitions and rest of who starts, of who has been at it for some time and of who trains a lot. */
 const TABLE = [
@@ -209,7 +231,8 @@ export function doseOf(at: Moment): { general: [number, number]; special: [numbe
     }[at.period],
     // SOURCED: from one to three sets of three to six, and not until they are tired (NSCA).
     fast: [less(at.period === "transitorio" ? 2 : Math.min(3, sets[1])), at.period === "general" || at.period === "transitorio" ? 3 : 5],
-    rest,
+    // SOURCED: when it comes out well, from 5 to 10 % more (NSCA, 2009).
+    rest: at.period === "general" && !easy && grade ? `${rest}. Cuando salgan todas bien, algo más difícil o un 5 % más de peso` : rest,
   };
 }
 
@@ -242,15 +265,17 @@ export function physicalOf(
     jumps: boolean;
     /** They compete in three days or less. */
     close: boolean;
+    /** That day the tests are done, and not the strength. */
+    tests?: boolean;
   }
-): { strength: Exercise[]; stretch: Exercise[]; stretching: number; jumps: number; rest: string } {
+): { strength: Exercise[]; stretch: Exercise[]; stretching: number; /** Minutes of the physical part, without stretching. */ length: number; jumps: number; rest: string } {
   const { sport, period, minutes, i } = at;
   const grade = gradeOf(at);
   // SOURCED: three times 30 seconds, three days a week (Donti, 2021, gymnasts of 8 to 10), after the class and not just before jumping.
   // SOURCED: in the week of a competition, two short sessions of strength at most (Gymnastics BC). OURS: and none in the three days before. The
-  // other days, what looks after the joints, and more flexibility, as the same manual asks.
+  // other days, ten minutes to stay awake and more flexibility, as the same manual asks: that class is shorter.
   const resting = at.micro === "C" && (i > 1 || at.close);
-  const stretching = resting ? Math.max(0, minutes - 10) : minutes >= 40 ? 15 : minutes >= 25 ? 10 : minutes >= 20 ? 5 : 0;
+  const stretching = resting ? Math.min(15, Math.max(0, minutes - 10)) : minutes >= 40 ? 15 : minutes >= 25 ? 10 : minutes >= 20 ? 5 : 0;
   const times = stretching >= 15 ? 3 : 2;
   const poses = STRETCH[sport];
   const stretch: Exercise[] = [
@@ -266,8 +291,11 @@ export function physicalOf(
   const three = ([sets, reps]: [number, number]): [number, number] => [left < 20 ? Math.min(3, sets) : sets, reps];
   const dose = { ...whole, general: three(whole.general), special: three(whole.special) };
 
+  // OURS which of the FIG's tests: the ones that all of them can do from the first level. The page of the year has the whole list.
+  if (at.tests) return { strength: MEASURED[sport].map((name) => ({ side: "tests", name, dose: "lo mejor de 2" })), stretch, stretching, length: minutes - stretching, jumps: 0, rest: "" };
+
   if (resting) {
-    return { strength: PREVENT[sport].map(([name, text]) => ({ side: "prevencion", name, dose: text })), stretch, stretching, jumps: 0, rest: "" };
+    return { strength: AWAKE[sport].map(([name, text]) => ({ side: "prevencion", name, dose: text })), stretch, stretching, length: Math.min(10, minutes - stretching), jumps: 0, rest: "" };
   }
 
   // SOURCED: first going on without a stop, then 30 seconds with as much rest, and near the day the routines themselves (Gymnastics BC).
@@ -293,13 +321,23 @@ export function physicalOf(
   const today = able.filter(({ area }) => areas.includes(area));
   // One for each element that is being worked, from the first one down, before a second one for the same.
   const pool: Drill[] = [];
+  // Arms, legs and trunk in every class: what the general leaves out goes first.
+  for (const part of [["empuje", "traccion"], ["piernas"], ["tronco"]] as ReadonlyArray<readonly Area[]>) {
+    if (drills.some(({ area }) => part.includes(area)) || pool.length >= special) continue;
+    const mine = able.filter(({ area }) => part.includes(area));
+    const helps = mine.find((one) => at.working.some((id) => one.for!.test(id))) ?? mine[0];
+    if (helps) pool.push(helps);
+  }
+  const must = pool.length;
   for (const id of at.working) {
     const helps = today.find((one) => one.for!.test(id) && !pool.some(({ why }) => why === one.why));
     if (helps) pool.push(helps);
   }
   for (const one of [...today, ...(today.length < special ? able : [])]) if (!pool.includes(one)) pool.push(one);
   const shift = at.split ? Math.floor(i / 2) : i;
-  const chosen = Array.from({ length: Math.min(special, pool.length) }, (_, k) => pool[(k + shift * special) % pool.length]!).filter((one, k, all) => all.indexOf(one) === k);
+  const others = pool.slice(must);
+  const free = Math.min(special, pool.length) - must;
+  const chosen = [...pool.slice(0, must), ...Array.from({ length: Math.min(free, others.length) }, (_, k) => others[(k + shift * free) % others.length]!)];
 
   const strength: Exercise[] = [
     ...drills.map((one): Exercise => ({ side: "general", name: one.name, dose: textOf(one, dose.general, dose.fast, grade, at.meso) })),
@@ -314,7 +352,7 @@ export function physicalOf(
         ]
       : []),
   ];
-  return { strength, stretch, stretching, jumps: chosen.some(({ jump }) => jump) ? dose.fast[0] * dose.fast[1] : 0, rest: dose.rest };
+  return { strength, stretch, stretching, length: left, jumps: chosen.some(({ jump }) => jump) ? dose.fast[0] * dose.fast[1] : 0, rest: dose.rest };
 }
 
 // ---------- The year of the physical preparation

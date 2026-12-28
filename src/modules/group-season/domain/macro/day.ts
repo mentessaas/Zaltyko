@@ -8,9 +8,9 @@ import {
 
 import { buildMacroSeason, type MacroAnswers, type MacroSeason, type SeasonWeek } from "./answers";
 import type { Period } from "./macro";
-import { sessionsOf, type Block, type Session } from "./micro";
+import { lengthOf, sessionsOf, type Block, type Session } from "./micro";
 import type { Exercise } from "./physical";
-import type { App, Sport } from "./programme";
+import type { App, Level, Sport } from "./programme";
 import { RHYTHMIC_WORDS, type RhythmicApparatus } from "./programme-rhythmic";
 import { artText, doseOf, MICRO_WORDS, namesText, PERIOD_WORDS, phaseText, rehearsalText, routineText, SIDE_WORDS } from "./words";
 
@@ -44,8 +44,9 @@ const APPARATUS: Partial<Record<App, PlanApparatus>> = {
 };
 const HELD: Record<RhythmicApparatus, PlanApparatus> = { libres: "freehand", cuerda: "rope", aro: "hoop", pelota: "ball", mazas: "clubs", cinta: "ribbon" };
 /** Of rhythmic, the apparatus of that routine, or the first one of the group. */
-function apparatusOf({ app, label }: Block, exercises: readonly string[] = []): PlanApparatus | null {
-  const held = (Object.keys(HELD) as RhythmicApparatus[]).find((one) => (label ? label.endsWith(RHYTHMIC_WORDS[one].toLowerCase()) : exercises[0] === RHYTHMIC_WORDS[one]));
+function apparatusOf({ app, label }: Block, { exercises, handles }: Pick<Level, "exercises" | "handles">): PlanApparatus | null {
+  const mine = app === "AP" ? handles : exercises;
+  const held = (Object.keys(HELD) as RhythmicApparatus[]).find((one) => (label ? label.endsWith(RHYTHMIC_WORDS[one].toLowerCase()) : mine?.[0] === RHYTHMIC_WORDS[one]));
   return APPARATUS[app] ?? (held ? HELD[held] : null);
 }
 
@@ -67,12 +68,11 @@ export function macroDay(answers: MacroAnswers, date: string, classMinutes: numb
     period: week.period!,
     session,
     other: minutes === classMinutes ? null : minutes,
-    plan: planOf(session, week, level.name, level.exercises),
+    plan: planOf(session, week, level),
   };
 }
 
-export const lengthOf = ({ warm, physical, art, calm, blocks }: Session) =>
-  warm + physical + art + calm + blocks.reduce((sum, { minutes }) => sum + minutes, 0);
+export { lengthOf };
 
 type Part = MacroDay["plan"]["blocks"][number];
 
@@ -92,7 +92,7 @@ function packed(part: Omit<Part, "content">, lines: readonly string[]): Part[] {
 function blockLines(block: Block, sport: Sport): string[] {
   const { app, label, note, parts, work, half, full, without, unseen, pending } = block;
   return [
-    ...(label && note ? [`· ${label}. ${note}`] : []),
+    ...(note ? [`· ${label ? `${label}. ` : ""}${note}`] : []),
     ...(half || full || parts ? [`· ${routineText(block)}${without.length ? `, sin ${namesText(without)}` : ""}`] : []),
     ...(unseen.length ? [`· Solo con un 3 marcado: ${namesText(unseen)}`] : []),
     ...(pending.length ? ["· Requisitos de composición: elige tú los elementos"] : []),
@@ -117,21 +117,25 @@ function conditioning({ physical, strength }: Session): Part[] {
 }
 
 /** The session, part by part, as she would write it. */
-function planOf(session: Session, week: SeasonWeek, level: string, exercises?: readonly string[]): MacroDay["plan"] {
+function planOf(session: Session, week: SeasonWeek, level: Level): MacroDay["plan"] {
   const plain = { discipline: null, apparatus: null };
   const { sport } = session;
-  const art = session.art ? packed({ ...plain, kind: "choreography", durationMinutes: session.art }, [artText(week.period, sport)]) : [];
+  const art = session.art ? packed({ ...plain, kind: "choreography", durationMinutes: session.art }, [artText(week.period, sport), ...(session.barre ?? []).map(({ name, dose }) => `· ${name}, ${dose}`)]) : [];
   const blocks = [
-    ...packed({ ...plain, kind: "warmup", durationMinutes: session.warm }, [session.eve ? `Activación, sin cansar. ${session.basics}` : session.basics]),
+    ...packed({ ...plain, kind: "warmup", durationMinutes: session.warm }, [
+      ...session.checks,
+      session.eve ? `Activación, sin cansar. ${session.basics}` : session.basics,
+      ...doses(session.care),
+    ]),
     // In rhythmic the barre opens the class (Laffranchi, 2005; Monteiro, 2000).
     ...(sport === "gr" ? art : []),
     ...session.blocks.flatMap((block) =>
-      packed({ kind: "technique", discipline: sport, apparatus: apparatusOf(block, exercises), durationMinutes: block.minutes }, blockLines(block, sport))
+      packed({ kind: "technique", discipline: sport, apparatus: apparatusOf(block, level), durationMinutes: block.minutes }, blockLines(block, sport))
     ),
     ...(sport === "gr" ? [] : art),
     ...conditioning(session),
     ...packed({ ...plain, kind: session.stretch.length ? "flexibility" : "cooldown", durationMinutes: session.calm }, [...session.stretch.map(({ name, dose }) => `· ${name}, ${dose}`), "Vuelta a la calma"]),
   ];
   const kind = `Microciclo ${week.n + 1}, ${MICRO_WORDS[week.micro!].toLowerCase()}`;
-  return { title: `${level}, ${kind.toLowerCase()}`, focus: `Macrociclo. ${kind}. ${PERIOD_WORDS[week.period!]}`.slice(0, PLAN_FOCUS_MAX), blocks: blocks.slice(0, BLOCKS_MAX) };
+  return { title: `${level.name}, ${kind.toLowerCase()}`, focus: `Macrociclo. ${kind}. ${PERIOD_WORDS[week.period!]}`.slice(0, PLAN_FOCUS_MAX), blocks: blocks.slice(0, BLOCKS_MAX) };
 }
