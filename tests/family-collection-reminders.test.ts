@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * cerrojos cerrados) solo la retiene un cobro que ya está en marcha.
  */
 
+// Its table is not in this fake database: here only the query of the reminders is read.
+vi.mock("@/modules/extra-charges/application/extra-charge-storage", async (original) => ({ ...(await original<object>()), isExtraChargesInstalled: async () => false }));
 vi.mock("@/modules/family-collection/application/config", () => ({
   isFamilyAutomaticCollectionFlagEnabled: vi.fn(),
   isFamilyAutomaticSepaCollectionFlagEnabled: vi.fn(),

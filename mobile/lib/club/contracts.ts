@@ -173,6 +173,8 @@ export interface PendingCharge {
   athleteName: string | null;
   groupIds: string[];
   servicePeriodStart: string;
+  /** What it is when it is not the month: «Matrícula 2026-27». */
+  name?: string | null;
   dueAt: string;
   overdue: boolean;
   totalCents: number;

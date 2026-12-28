@@ -206,6 +206,7 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   guardian_notification_preferences: [],
   assistant_settings: ["accepted_at", "accepted_by_member_id", "accepted_version", "suspended_at"],
   group_seasons: [],
+  extra_charges: ["federation_cents"],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };
 
@@ -244,6 +245,7 @@ const INT4_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   family_notice_recipients: ["email_attempts"],
   assistant_settings: ["uses"],
   group_seasons: ["rules", "revision"],
+  extra_charges: ["federation_cents"],
   academy_element_notes: ["revision"],
 };
 

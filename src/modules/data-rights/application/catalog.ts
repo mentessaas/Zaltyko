@@ -889,7 +889,7 @@ const GROUP_SEASON_ANSWERS_PROJECTION = `(
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -1097,6 +1097,18 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
         expectedColumns: "organization_id group_id answers rules revision updated_by_member_id created_at updated_at",
         orderBy: ["group_id"],
         projections: { answers: GROUP_SEASON_ANSWERS_PROJECTION },
+      }),
+    ],
+  },
+  {
+    // What a club charges besides the month (candidate 20261228180000, not applied): what each of those invoice lines is and whose.
+    // The money itself is in invoices, charges and payments.
+    module: "extra_charges",
+    tables: [
+      includedTable({
+        name: "extra_charges",
+        expectedColumns: "organization_id invoice_line_id athlete_id kind name federation_cents created_by_member_id created_at",
+        orderBy: ["invoice_line_id"],
       }),
     ],
   },

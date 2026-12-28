@@ -64,6 +64,7 @@ const CANDIDATES = {
   family_answers: "docs/deployment/candidates/20261224130000_family_answers_candidate.sql",
   assistant: "docs/deployment/candidates/20261224160000_assistant_candidate.sql",
   group_season: "docs/deployment/candidates/20261227160000_group_seasons_candidate.sql",
+  extra_charges: "docs/deployment/candidates/20261228180000_extra_charges_candidate.sql",
   element_library: "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
 } as const;
 /**

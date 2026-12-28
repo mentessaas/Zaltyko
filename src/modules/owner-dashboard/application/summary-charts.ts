@@ -2,6 +2,7 @@ import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { markedByClub } from "@/modules/attendance/application/list-taken";
+import { EXTRA_LINE_TYPE } from "@/modules/extra-charges/domain/extra-charge";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import {
@@ -234,6 +235,9 @@ async function monthlyFeeRows(chartScope: OwnerChartScope): Promise<MonthlyFeesR
         and i.voided_at is null
         and c.service_period_start >= ${first}::date
         and c.service_period_start < ${next}::date
+        -- An enrolment or a licence is not one of the fees of the month.
+        and not exists (select 1 from zaltyko.invoice_lines as line
+          where line.organization_id = c.organization_id and line.id = c.invoice_line_id and line.line_type = ${EXTRA_LINE_TYPE})
       group by c.id, c.currency, c.amount_cents, c.due_at
     )
     select currency,

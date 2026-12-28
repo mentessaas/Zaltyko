@@ -45,6 +45,8 @@ export interface ReminderListItem {
   invoiceReference: string;
   /** Primer día del periodo de servicio, YYYY-MM-DD. */
   servicePeriodStart: string;
+  /** Lo que es cuando no es la cuota del mes. */
+  extraName?: string | null;
   outstandingCents: number;
   currency: string;
   dueAt: string;
@@ -125,6 +127,7 @@ export async function getPaymentReminderOverview(input: {
       locationName: candidate.locationName,
       invoiceReference: candidate.invoiceReference,
       servicePeriodStart: candidate.servicePeriodStart,
+      extraName: candidate.extraName ?? null,
       outstandingCents: candidate.outstandingCents,
       currency: candidate.currency,
       dueAt: candidate.dueAt.toISOString(),

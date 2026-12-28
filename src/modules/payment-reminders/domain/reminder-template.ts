@@ -168,6 +168,8 @@ export interface ReminderChargeLine {
    * (D2). Se nombra «Cuota de {mes} · devuelta por el banco» (returnedFeeLabel).
    */
   returnedByBank?: boolean;
+  /** Lo que es cuando no es la cuota del mes, como lo llama la academia: «Matrícula 2026-27». */
+  extraName?: string | null;
 }
 
 export interface ReminderContext {
@@ -205,7 +207,8 @@ export function formatDueDate(date: Date, locale: string, timeZone: string): str
  * por el banco», como en el portal, para no confundirse con la original ya
  * pagada (no es un doble cobro).
  */
-function describePeriod(line: Pick<ReminderChargeLine, "servicePeriodStart" | "returnedByBank">): string {
+function describePeriod(line: Pick<ReminderChargeLine, "servicePeriodStart" | "returnedByBank" | "extraName">): string {
+  if (line.extraName) return line.extraName;
   if (line.returnedByBank === true) return returnedFeeLabel(line.servicePeriodStart);
   return feePeriodLabel(line.servicePeriodStart) ?? "Cuota";
 }
@@ -263,7 +266,8 @@ export function renderReminder(
 ): RenderedReminder {
   const normalized = normalizeTemplateDraft(draft);
   const variables = buildVariables(context, normalized.paymentInstructions);
-  const subjectTemplate = normalized.subject ?? DEFAULT_SUBJECT;
+  // An enrolment or a licence is not a «cuota».
+  const subjectTemplate = normalized.subject ?? (context.charges.some(({ extraName }) => extraName) ? DEFAULT_SUBJECT.replace("cuota", "pago") : DEFAULT_SUBJECT);
   const bodyTemplate = normalized.body ?? DEFAULT_BODY;
 
   const subject = singleLine(substitute(subjectTemplate, variables, singleLine));

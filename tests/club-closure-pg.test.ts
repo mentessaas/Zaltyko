@@ -46,9 +46,13 @@ vi.mock("@/modules/data-rights/application/account-erasure", async (original) =>
 import { db } from "@/db";
 import { AccountErasureError } from "@/modules/data-rights/application/account-erasure";
 import { cancelClubClosure, getClubClosure, requestClubClosure, runClubClosures } from "@/modules/data-rights/application/club-closure";
+import { recordManualPaymentForCharge } from "@/modules/billing/application/ledger-service";
+import { forgetExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
+import { prepareExtraCharges } from "@/modules/extra-charges/application/extra-charges";
 
 import { disposablePgEnabled } from "./helpers/disposable-postgres";
-import { seedAcademy } from "./helpers/group-class-fixture";
+import { family } from "./helpers/family-fixture";
+import { addDays, seedAcademy } from "./helpers/group-class-fixture";
 
 const DAY = 86_400_000;
 const CANDIDATE = readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261228120000_club_closure_candidate.sql"), "utf8");
@@ -395,6 +399,39 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       mocks.send.mockClear();
       await runClubClosures();
       expect(mails().filter((mail) => mail.subject.includes(ours.clubName))).toEqual([]);
+    });
+
+    it("takes with it what the club charged besides the month, paid or not", async () => {
+      const there = async () => Boolean((await one(sql`select to_regclass('zaltyko.extra_charges') is not null as there`)).there);
+      const lent = !(await there());
+      if (lent) await db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261228180000_extra_charges_candidate.sql"), "utf8")));
+      vi.stubEnv("ZALTYKO_EXTRA_CHARGES_ENABLED", "true");
+      vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "true");
+      forgetExtraChargesInstalled();
+      try {
+        const ours = await club("CIERRE CON MATRICULAS");
+        const group = await ours.group("Base");
+        const girls = [await ours.athlete("Vega"), await ours.athlete("Nora")];
+        for (const [index, girl] of girls.entries()) {
+          await ours.existingMembership(group, girl);
+          await family(ours, [girl], { name: `Madre ${index}`, email: `ci-matricula-${index}-${randomUUID()}@example.invalid`, phone: `+3460033310${index}` });
+        }
+        await prepareExtraCharges({
+          organizationId: ours.organizationId, locationId: null, sites: null, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null,
+          dueDate: addDays(ours.today, 10), athleteIds: girls, expectedCents: 6000, actor: ours.owner, idempotencyKey: `cierre-${randomUUID()}`,
+        });
+        const { id } = await one(sql`select charge.id::text as id from zaltyko.charges charge join zaltyko.extra_charges extra on extra.invoice_line_id = charge.invoice_line_id where extra.athlete_id = ${girls[0]!}::uuid`);
+        await recordManualPaymentForCharge({ organizationId: ours.organizationId, chargeId: String(id), amountCents: 3000, method: "cash", receivedAt: new Date().toISOString(), idempotencyKey: `cierre-pago-${randomUUID()}`, actor: ours.owner });
+        expect(await rows(ours)).toHaveProperty(["zaltyko.extra_charges"], 2);
+        await requestClubClosure(ours);
+        await due(ours);
+        await runClubClosures();
+        expect(await rows(ours)).toEqual({});
+      } finally {
+        vi.unstubAllEnvs();
+        if (lent) await db.execute(sql`drop table zaltyko.extra_charges`);
+        forgetExtraChargesInstalled();
+      }
     });
 
     it("finishes another day what was left, and keeps an account that something else needs", async () => {

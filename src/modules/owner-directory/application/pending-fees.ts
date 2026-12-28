@@ -1,6 +1,8 @@
 import { type SQL, sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { extraJoin, isExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
+import type { ExtraKind } from "@/modules/extra-charges/domain/extra-charge";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -12,6 +14,8 @@ export type PendingCharge = {
   /** Null for a line with no gymnast, such as a bank return fee. */
   athleteId: string | null;
   athleteName: string | null;
+  /** What it is when it is not the month: «Matrícula 2026-27». */
+  name?: string | null;
   /** Her open groups at the sites the member sees, by name. */
   groupIds: string[];
   locationId: string | null;
@@ -62,6 +66,12 @@ export const openGroupIds = (access: DirectoryAccess, athlete: SQL) => sql`coale
     and member.status in ('pending', 'active', 'paused') and ${inSites(access, sql`academy_group.location_id`)}
 ), '[]'::jsonb)`;
 
+/** One thing the club charged besides the month. */
+export interface ExtraFilter {
+  kind: ExtraKind;
+  name: string;
+}
+
 /**
  * Fees still owed, one entry per family and currency, overdue first, the oldest
  * due day before and, the same day, by the surname of who pays. Same rule as registering a payment: issued invoices,
@@ -69,7 +79,7 @@ export const openGroupIds = (access: DirectoryAccess, athlete: SQL) => sql`coale
  */
 export async function pendingFeesByFamily(
   access: DirectoryAccess,
-  input: { page: number; pageSize: number; familyIds?: string[]; groupId?: string }
+  input: { page: number; pageSize: number; familyIds?: string[]; groupId?: string; extra?: ExtraFilter; monthOnly?: boolean }
 ): Promise<PendingFees> {
   if (!access.canSeeMoney) {
     throw new OperationalError("FORBIDDEN", "Solo la propiedad o la administración pueden ver las cuotas", 403);
@@ -77,29 +87,40 @@ export async function pendingFeesByFamily(
   const families = input.familyIds
     ? sql`and charge.family_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(input.familyIds)}::jsonb))`
     : sql``;
+  const there = await isExtraChargesInstalled();
+  // Only one thing: the list and what each family owes are of it; the totals stay of everything.
+  const thing = input.extra
+    ? sql`where owed.extra_kind = ${input.extra.kind} and lower(owed.extra_name) = lower(${input.extra.name})`
+    : input.monthOnly
+      ? sql`where owed.extra_kind is null`
+      : sql``;
   // The list and its count are of the group; the totals stay of everything.
   const inGroup = input.groupId
     ? sql`where exists (
-        select 1 from open_charge as owed
+        select 1 from asked as owed
         join zaltyko.invoice_lines as line on line.organization_id = owed.organization_id and line.id = owed.invoice_line_id
         left join zaltyko.enrollments as enrollment
           on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id
         join zaltyko.group_memberships as member
           on member.organization_id = owed.organization_id and member.group_id = ${input.groupId}::uuid
-         and member.athlete_id = coalesce(line.athlete_id, enrollment.athlete_id)
+         and member.athlete_id = coalesce(line.athlete_id, enrollment.athlete_id, owed.extra_athlete_id)
          and member.status in ('pending', 'active', 'paused')
         where owed.family_id = family.family_id and owed.currency = family.currency
       )`
     : sql``;
   const result = await db.execute(sql`
     with open_charge as (
-      select charge.*, invoice.reference, coalesce(charge.family_payer_id, invoice.family_payer_id) as payer_id,
+      select charge.*, extra.athlete_id as extra_athlete_id, extra.kind as extra_kind, extra.name as extra_name,
+             invoice.reference, coalesce(charge.family_payer_id, invoice.family_payer_id) as payer_id,
              charge.amount_cents - coalesce(paid.cents, 0) as outstanding_cents,
              charge.due_at < now() as overdue,
              lower(coalesce(nullif(btrim(payer_person.family_name), ''), payer_person.given_name)) as payer_sort
       from zaltyko.charges as charge
       join zaltyko.invoices as invoice
         on invoice.organization_id = charge.organization_id and invoice.id = charge.invoice_id
+      join zaltyko.invoice_lines as own_line
+        on own_line.organization_id = charge.organization_id and own_line.id = charge.invoice_line_id
+      ${extraJoin(there, sql`own_line`)}
       left join lateral (
         select sum(allocation.amount_cents) as cents from zaltyko.payment_allocations as allocation
         where allocation.organization_id = charge.organization_id and allocation.charge_id = charge.id
@@ -117,12 +138,18 @@ export async function pendingFeesByFamily(
         and charge.amount_cents > coalesce(paid.cents, 0)
         and ${inSites(access, sql`charge.location_id`)}
         ${families}
+    ), asked as (
+      select owed.* from open_charge as owed ${thing}
     ), family as (
       select family_id, currency,
              sum(outstanding_cents) as outstanding_cents,
              coalesce(sum(outstanding_cents) filter (where overdue), 0) as overdue_cents,
              sum(amount_cents - outstanding_cents) as paid_cents,
              min(due_at) as oldest_due_at, min(payer_sort) as payer_sort
+      from asked group by family_id, currency
+    ), owing as (
+      select family_id, currency, sum(outstanding_cents) as outstanding_cents,
+             coalesce(sum(outstanding_cents) filter (where overdue), 0) as overdue_cents
       from open_charge group by family_id, currency
     ), matching as (
       select * from family ${inGroup}
@@ -137,7 +164,7 @@ export async function pendingFeesByFamily(
         select jsonb_agg(to_jsonb(line) order by line.currency) from (
           select currency, count(*)::int as families, count(*) filter (where overdue_cents > 0)::int as "overdueFamilies",
                  sum(outstanding_cents)::bigint as "outstandingCents", sum(overdue_cents)::bigint as "overdueCents"
-          from family group by currency
+          from owing group by currency
         ) as line
       ), '[]'::jsonb) as totals,
       coalesce((
@@ -154,6 +181,7 @@ export async function pendingFeesByFamily(
             (array_agg(payer.name order by open_charge.due_at desc) filter (where payer.name is not null))[1] as payer_name,
             array_agg(distinct athlete.name) filter (where athlete.name is not null) as athlete_names,
             jsonb_agg(jsonb_build_object(
+              'name', open_charge.extra_name,
               'chargeId', open_charge.id, 'invoiceReference', open_charge.reference, 'athleteId', athlete.id, 'athleteName', athlete.name,
               'groupIds', coalesce(athlete.group_ids, '[]'::jsonb),
               'locationId', open_charge.location_id, 'servicePeriodStart', open_charge.service_period_start,
@@ -161,7 +189,7 @@ export async function pendingFeesByFamily(
               'totalCents', open_charge.amount_cents, 'outstandingCents', open_charge.outstanding_cents,
               'paidCents', open_charge.amount_cents - open_charge.outstanding_cents
             ) order by open_charge.due_at, open_charge.reference, open_charge.id) as charges
-          from open_charge
+          from asked as open_charge
           left join lateral (
             select ${displayName(sql.raw("person"))} as name
             from zaltyko.family_payers as family_payer
@@ -178,7 +206,7 @@ export async function pendingFeesByFamily(
               on enrollment.organization_id = line.organization_id and enrollment.id = line.enrollment_id
             join zaltyko.athletes as gymnast
               on gymnast.organization_id = line.organization_id
-             and gymnast.id = coalesce(line.athlete_id, enrollment.athlete_id)
+             and gymnast.id = coalesce(line.athlete_id, enrollment.athlete_id, open_charge.extra_athlete_id)
             join zaltyko.people as person
               on person.organization_id = gymnast.organization_id and person.id = gymnast.person_id
             where line.organization_id = open_charge.organization_id and line.id = open_charge.invoice_line_id
@@ -193,7 +221,7 @@ export async function pendingFeesByFamily(
 
 export function listPendingFees(
   scope: OwnerScope,
-  input: { page: number; pageSize: number; groupId?: string }
+  input: { page: number; pageSize: number; groupId?: string; extra?: ExtraFilter; monthOnly?: boolean }
 ): Promise<PendingFees> {
   return pendingFeesByFamily(directoryAccess(scope), input);
 }

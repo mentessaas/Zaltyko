@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { clubHrefAt } from "@/modules/demo/demo-routes";
 import type { FeeAthlete, MonthFees, PaidFamily, PaidFees } from "@/modules/owner-directory/application/club-fees";
 import type { FamilyPendingFees, PendingFees } from "@/modules/owner-directory/application/pending-fees";
+import type { ExtraThing } from "@/modules/extra-charges/application/extra-charges";
 import type { ReminderSkipReason } from "@/modules/payment-reminders/domain/reminder-policy";
 
 import { ClubIcon } from "../ClubIcon";
@@ -20,6 +21,7 @@ import { groupVars, Leotard } from "../Leotard";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { askedOf, monthName } from "./amounts";
 import type { FeeFilters } from "./ClubFeesScreen";
+import { isThing, ThingTiles, UndoThing } from "./ExtraThings";
 import { PayForm } from "./PayForm";
 import { RemindForm } from "./RemindForm";
 
@@ -55,6 +57,8 @@ export interface ClubFeesProps {
   reminders: FeeReminders | null;
   /** Each group can have its fee: there is a screen for it. */
   groupFees?: boolean;
+  /** What has been charged besides the month; null where it is not offered. */
+  things?: ExtraThing[] | null;
   today: string;
   timezone: string;
 }
@@ -70,6 +74,17 @@ function athletesOf(family: FamilyPendingFees): FeeAthlete[] {
     if (athleteId && !found.has(athleteId)) found.set(athleteId, { athleteId, name: athleteName ?? "", groupIds });
   }
   return [...found.values()];
+}
+
+/** «Cuota de enero: 112 €» and «Matrícula 2026-27: 40 €», when a family owes more than the month. */
+function conceptsOf(family: FamilyPendingFees): string[] {
+  if (!family.charges.some(({ name }) => name)) return [];
+  const sums = new Map<string, number>();
+  for (const { name, servicePeriodStart, outstandingCents } of family.charges) {
+    const what = name ?? `Cuota de ${monthName(servicePeriodStart)}`;
+    sums.set(what, (sums.get(what) ?? 0) + Number(outstandingCents));
+  }
+  return [...sums].map(([what, cents]) => (sums.size > 1 ? `${what}: ${money(cents, family.currency)}` : what));
 }
 
 /** What is missing to remind the family, which is put right in the record of the gymnast. */
@@ -120,6 +135,7 @@ export function ClubFees(props: ClubFeesProps) {
     if (site) query.set("locationId", site);
     if (next.groupId) query.set("groupId", next.groupId);
     if (next.paid) query.set("ver", "pagadas");
+    if (next.thing) query.set("cosa", next.thing === "month" ? "mes" : `${next.thing.kind}.${next.thing.name}`);
     if (next.pages > 1) query.set("paginas", String(next.pages));
     return query;
   };
@@ -157,6 +173,13 @@ export function ClubFees(props: ClubFeesProps) {
     })
     .filter(({ charges, owed, groupId }) => charges || owed.length || groupId === filters.groupId)
     .sort((one, other) => sum(other.owed, ({ cents }) => cents) - sum(one.owed, ({ cents }) => cents));
+  const things = props.things ?? [];
+  const chosen = things.find((thing) => isThing(filters.thing ?? null, thing)) ?? null;
+  /** What is still owed of the months: everything but the things. */
+  const ofMonths = left.flatMap(({ currency, cents }) => {
+    const rest = cents - sum(things.filter((thing) => thing.currency === currency), ({ outstandingCents }) => outstandingCents);
+    return rest > 0 ? [{ currency, cents: rest }] : [];
+  });
   const list: Array<FamilyPendingFees | PaidFamily> = filters.paid ? paid.items : pending.items;
   const total = filters.paid ? paid.total : pending.total;
 
@@ -218,6 +241,28 @@ export function ClubFees(props: ClubFeesProps) {
             <Link href={`/owner/monthly-invoices?${invoices}`}>Preparar las cuotas de {nameOf}</Link>
           </ClubButton>
         </p>
+      ) : null}
+
+      {props.things && !readOnly ? (
+        <p className="mb-4">
+          <ClubButton asChild tone={left.length || billed.length || ahead ? "go" : "soft"} className="max-sm:w-full">
+            <Link href={`/owner/payments?${invoices}&vista=cobrar`}>Cobrar otra cosa</Link>
+          </ClubButton>
+        </p>
+      ) : null}
+      {things.length ? <ThingTiles things={things} month={ofMonths.length ? amounts(ofMonths) : billed.length ? "Cobradas" : null} filter={filters.thing ?? null} onFilter={(thing) => go({ thing })} /> : null}
+      {/* Beside its tile: with a whole club in the list, at the end nobody would find it. */}
+      {chosen && chosen.paidFamilies < chosen.families && !readOnly && !filters.paid ? (
+        <UndoThing
+          key={`${chosen.kind}:${chosen.name}`}
+          organizationId={organizationId}
+          locationId={locationId}
+          thing={chosen}
+          onDone={(text) => {
+            finish(text);
+            go({ thing: null });
+          }}
+        />
       ) : null}
 
       {tiles.length > 1 || filters.groupId ? (
@@ -313,6 +358,13 @@ export function ClubFees(props: ClubFeesProps) {
                       <span className="block break-words text-[15px] text-club-soft">
                         {children.length ? joinNames(children.map((child) => child.name)) : "Otros gastos"}
                       </span>
+                      {owes && !chosen
+                        ? conceptsOf(owes).map((what) => (
+                            <span key={what} className="block break-words text-[15px]">
+                              {what}
+                            </span>
+                          ))
+                        : null}
                       <span className="block text-[15px] text-club-soft lg:hidden">{when}</span>
                       {note ? <span className="block text-[15px] text-club-soft">{note}</span> : null}
                       {lacks && children[0] ? (

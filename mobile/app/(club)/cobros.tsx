@@ -164,7 +164,7 @@ function Family({
           {item.charges.map((charge) => (
             <View key={charge.chargeId} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
               <Words style={{ flex: 1 }}>
-                {capital(monthName(charge.servicePeriodStart))}
+                {charge.name ?? capital(monthName(charge.servicePeriodStart))}
                 {charge.athleteName ? `, ${charge.athleteName}` : ''}
                 {Number(charge.paidCents) > 0 ? `. Ya hay ${money(Number(charge.paidCents), item.currency)}` : ''}
               </Words>
