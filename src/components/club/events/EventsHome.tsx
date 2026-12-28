@@ -10,6 +10,8 @@ import type { OrganisedSummary } from "@/modules/club-events/application/organis
 import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
 import { EventCard, NextEvent } from "./EventHead";
+import type { EventDiscipline } from "@/modules/club-events/domain/competition";
+
 import { EventForm } from "./EventForm";
 import { clubs, gymnasts } from "./words";
 
@@ -20,6 +22,8 @@ export interface EventsHomeProps {
   checked: boolean;
   today: string;
   currency: string;
+  country: string | null;
+  disciplines: EventDiscipline[];
   organised: OrganisedSummary[];
   joined: JoinedSummary[];
 }
@@ -34,6 +38,8 @@ export function EventsHome({
   checked,
   today,
   currency,
+  country,
+  disciplines,
   organised,
   joined,
 }: EventsHomeProps) {
@@ -140,6 +146,8 @@ export function EventsHome({
       {creating ? (
         <EventForm
           organizationId={organizationId}
+          country={country}
+          disciplines={disciplines}
           currency={currency}
           today={today}
           event={null}

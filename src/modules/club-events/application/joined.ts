@@ -22,7 +22,7 @@ import {
   type EventPoster,
   type EventStatus,
 } from "../domain/club-event";
-import { places, totalOf, unitOf } from "../domain/competition";
+import { isArtistic, places, rotationOf, totalOf, unitOf } from "../domain/competition";
 import {
   areClubEventsAvailable,
   changedMeanwhile,
@@ -292,6 +292,13 @@ async function change(
   }
 }
 
+/** In artistic, her group and the apparatus where she starts; in rhythmic there is one floor and only a number. */
+function rotates(event: EventRow, order: number, of: number, groups: number, programme: readonly string[]) {
+  if (!isArtistic(event.discipline) || groups < 2) return { group: null, place: order, startsWith: null };
+  const { group, place } = rotationOf(order, of, groups);
+  return { group, place, startsWith: programme[group - 1] ?? null };
+}
+
 /**
  * The number of each one and how many pass with her; her scores and her place. It counts everybody to know it, and whoever calls it only takes
  * the ones of the club that asks.
@@ -300,15 +307,15 @@ async function howTheyPass(event: EventRow, categories: readonly EventCategory[]
   if (!event.shows_names || (!event.order_published && !event.results_published)) return new Map();
   const passing = await readPassing(db, event.id, categories);
   const found = new Map<string, Pick<OwnEntry, "passes" | "result">>();
-  for (const { id, ranked } of categories) {
+  for (const { id, ranked, groups, programme } of categories) {
     const same = passing.filter(({ categoryId }) => categoryId === id);
-    const units = [...new Map(same.map((one) => [unitOf(one), { unit: unitOf(one), scores: one.scores }])).values()];
+    const units = [...new Map(same.map((one) => [unitOf(one, event.discipline), { unit: unitOf(one, event.discipline), scores: one.scores }])).values()];
     const place = ranked ? places(units) : new Map<string, number>();
     for (const one of same) {
       const total = totalOf(one);
       found.set(one.id, {
-        passes: event.order_published && one.order ? { order: one.order, of: units.length } : null,
-        result: event.results_published && total !== null ? { scores: one.scores, total, place: place.get(unitOf(one)) ?? null } : null,
+        passes: event.order_published && one.order ? { order: one.order, of: units.length, ...rotates(event, one.order, units.length, groups, programme) } : null,
+        result: event.results_published && total !== null ? { scores: one.scores, total, place: place.get(unitOf(one, event.discipline)) ?? null } : null,
       });
     }
   }
@@ -355,7 +362,7 @@ export interface OwnEntry {
   team: string | null;
   status: EntryStatus;
   /** When she passes: only once the organiser has published the order. */
-  passes: { order: number; of: number } | null;
+  passes: { order: number; of: number; group: number | null; place: number; startsWith: string | null } | null;
   /** How she did: only once the results are published. */
   result: { scores: (number | null)[]; total: number; place: number | null } | null;
   /** What her file says now, when it is not what was sent. */

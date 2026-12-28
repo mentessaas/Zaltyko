@@ -34,6 +34,8 @@ create table zaltyko.club_events (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references zaltyko.organizations(id) on delete cascade,
   kind text not null check (kind in ('friendly','competition','show','camp','course')),
+  -- Artistic women, artistic men or rhythmic: the order, the teams and the results are not the same. Null: a show, a course.
+  discipline text check (discipline in ('gaf','gam','gr')),
   title text not null check (title = btrim(title) and length(title) between 1 and 120),
   starts_on date not null,
   ends_on date not null,
@@ -83,6 +85,8 @@ create table zaltyko.club_event_categories (
   programme text[] not null default '{}' check (cardinality(programme) <= 8 and array_position(programme, null) is null and octet_length(array_to_string(programme, ',')) <= 700),
   -- Places are given. Without it, the little ones only get their scores.
   ranked boolean not null default true,
+  -- Artistic: they rotate in so many groups, each from another apparatus.
+  groups smallint not null default 1 check (groups between 1 and 8),
   passes_on date,
   passes_at time,
   position smallint not null check (position between 0 and 99),
@@ -138,7 +142,7 @@ create table zaltyko.club_event_entries (
   family_name text check (length(family_name) between 1 and 200),
   birth_year smallint check (birth_year between 1930 and 2100),
   coach_name text check (length(coach_name) between 1 and 401),
-  -- «Conjunto A»: those of one club with the same one in a category pass and are scored together.
+  -- The group of rhythmic, which passes and is scored as one, or the team of artistic, which adds the best scores of its gymnasts.
   team text check (team = btrim(team) and length(team) between 1 and 60),
   pass_order smallint check (pass_order between 1 and 9999),
   status text not null default 'sent' check (status in ('sent','accepted','refused','withdrawn')),

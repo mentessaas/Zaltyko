@@ -19,6 +19,19 @@ import {
   type EventPoster,
 } from "@/modules/club-events/domain/club-event";
 
+import {
+  apparatusOf,
+  CALL_HEADINGS,
+  DISCIPLINES,
+  type EventDiscipline,
+} from "@/modules/club-events/domain/competition";
+
+import {
+  presetsFor,
+  type CategoryPreset,
+  type PresetList,
+} from "@/modules/club-events/domain/category-presets";
+
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
@@ -33,6 +46,9 @@ interface CategoryDraft {
   from: string;
   to: string;
   places: string;
+  /** «Salto, Paralelas, Barra, Suelo». */
+  programme: string;
+  ranked: boolean;
 }
 
 const text = (value: number | null) => (value === null ? "" : String(value));
@@ -50,6 +66,13 @@ const whole = (value: string) =>
       ? Number(value)
       : Number.NaN
     : null;
+/** The name of the only category, until she says otherwise. */
+const ONLY = "Categoría única";
+const linesOf = (written: string) =>
+  written
+    .split(",")
+    .map((line) => line.trim())
+    .filter(Boolean);
 /** The first one is there already: a friendly may have no categories at all. */
 const newCategory = (name = ""): CategoryDraft => ({
   key: crypto.randomUUID(),
@@ -57,20 +80,30 @@ const newCategory = (name = ""): CategoryDraft => ({
   from: "",
   to: "",
   places: "",
+  programme: "",
+  ranked: true,
 });
 
 /** Creating an event or changing it. Only what a poster says; the gymnasts come later, from each club. */
 export function EventForm({
   organizationId,
   currency,
+  country,
+  disciplines,
   today,
+
   event,
   onClose,
   onSaved,
 }: {
   organizationId: string;
   currency: string;
+  /** Of the club: the lists of its federation and how each apparatus is called there. */
+  country: string | null;
+  /** What the club trains, the first one chosen. */
+  disciplines: readonly EventDiscipline[];
   today: string;
+
   /** The one that is being changed; null, a new one. */
   event: {
     id: string;
@@ -84,6 +117,9 @@ export function EventForm({
   const before = event?.poster;
   const request = useRef(crypto.randomUUID());
   const [kind, setKind] = useState<EventKind>(before?.kind ?? "friendly");
+  const [discipline, setDiscipline] = useState<EventDiscipline | null>(
+    before ? before.discipline : (disciplines[0] ?? null)
+  );
   const [title, setTitle] = useState(before?.title ?? "");
   const [startsOn, setStartsOn] = useState(before?.startsOn ?? "");
   const [endsOn, setEndsOn] = useState(before?.endsOn ?? "");
@@ -94,6 +130,10 @@ export function EventForm({
     before?.priceCents ? String(before.priceCents / 100).replace(".", ",") : ""
   );
   const [places, setPlaces] = useState(text(before?.places ?? null));
+  const [clubPlaces, setClubPlaces] = useState(
+    text(before?.clubPlaces ?? null)
+  );
+  const [asksJudge, setAsksJudge] = useState(before?.asksJudge ?? false);
   const [details, setDetails] = useState(before?.details ?? "");
   const [contact, setContact] = useState(before?.contact ?? "");
   const [categories, setCategories] = useState<CategoryDraft[]>(
@@ -105,7 +145,9 @@ export function EventForm({
         from: text(one.bornFrom),
         to: text(one.bornTo),
         places: text(one.places),
-      })) ?? [newCategory("Categoría única")]
+        programme: one.programme.join(", "),
+        ranked: one.ranked,
+      })) ?? [newCategory(ONLY)]
   );
   const [busy, setBusy] = useState(false);
   /** What is wrong, and in which field: she is taken to it, also when it was closed. */
@@ -146,6 +188,7 @@ export function EventForm({
       return fail("El precio va así: 12 o 12,50.", "priceCents");
     const wrongNumber = [
       ["places", places],
+      ["clubPlaces", clubPlaces],
       ...categories.flatMap((one, index) => [
         [`categories.${index}.bornFrom`, one.from],
         [`categories.${index}.bornTo`, one.to],
@@ -156,6 +199,7 @@ export function EventForm({
     const poster = {
       organizationId,
       kind,
+      discipline,
       title,
       startsOn,
       endsOn: endsOn || startsOn,
@@ -164,6 +208,8 @@ export function EventForm({
       closesOn,
       priceCents: cents(price),
       places: whole(places),
+      clubPlaces: whole(clubPlaces),
+      asksJudge,
       details: details || null,
       contact: contact || null,
       categories: categories.map((one) => ({
@@ -172,6 +218,8 @@ export function EventForm({
         bornFrom: whole(one.from),
         bornTo: whole(one.to),
         places: whole(one.places),
+        programme: linesOf(one.programme),
+        ranked: one.ranked,
       })),
     };
     const read = event
@@ -260,6 +308,28 @@ export function EventForm({
                 </button>
               ))}
             </div>
+            <div
+              role="group"
+              aria-label="¿De qué?"
+              className="flex flex-wrap gap-1.5"
+            >
+              {(
+                [
+                  ...(Object.keys(DISCIPLINES) as EventDiscipline[]),
+                  null,
+                ] as const
+              ).map((one) => (
+                <button
+                  key={one ?? "all"}
+                  type="button"
+                  aria-pressed={one === discipline}
+                  onClick={() => setDiscipline(one)}
+                  className="min-h-11 rounded-[14px] bg-club-fill px-3.5 text-[15px] font-semibold hover:bg-club-fill-2 aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+                >
+                  {one ? DISCIPLINES[one] : "De todo un poco"}
+                </button>
+              ))}
+            </div>
             <Field
               {...field("title")}
               label="Cómo se llama"
@@ -329,20 +399,56 @@ export function EventForm({
               title={
                 categories.length > 1
                   ? `${categories.length} categorías`
-                  : "Categorías por edad"
+                  : "Categorías y aparatos"
               }
               open={Boolean(
                 before &&
                 (before.categories.length > 1 ||
                   before.categories.some(
-                    (one) => one.bornFrom || one.bornTo || one.places
+                    (one) =>
+                      one.bornFrom ||
+                      one.bornTo ||
+                      one.places ||
+                      one.programme.length
                   ))
               )}
             >
               <p className="text-club-soft">
                 Con los años de nacimiento, Zaltyko pone a cada gimnasta en la
-                suya. Si da igual la edad, déjalos vacíos.
+                suya. Si pones aparatos, luego puedes escribir las notas. Lo que
+                no necesites, déjalo vacío.
               </p>
+              <Presets
+                lists={presetsFor(country, discipline, startsOn)}
+                chosen={categories.map(({ name }) => name)}
+                onToggle={(preset) =>
+                  setCategories((now) => {
+                    if (now.some(({ name }) => name === preset.name))
+                      return now.length > 1
+                        ? now.filter(({ name }) => name !== preset.name)
+                        : [newCategory(ONLY)];
+                    // The one that was there to begin with goes, if nobody has touched it.
+                    const kept = now.filter(
+                      (one) =>
+                        one.id ||
+                        one.name !== ONLY ||
+                        one.from ||
+                        one.to ||
+                        one.places ||
+                        one.programme
+                    );
+                    return [
+                      ...kept,
+                      {
+                        ...newCategory(preset.name),
+                        from: text(preset.bornFrom),
+                        to: text(preset.bornTo),
+                        programme: preset.programme.join(", "),
+                      },
+                    ];
+                  })
+                }
+              />
               <ul className="grid gap-3">
                 {categories.map((one, index) => (
                   <li
@@ -396,6 +502,59 @@ export function EventForm({
                         </ClubButton>
                       ) : null}
                     </div>
+                    <Field
+                      {...field(`categories.${index}.programme`)}
+                      label="Qué se puntúa, separado por comas"
+                      value={one.programme}
+                      onChange={(programme) => put(one.key, { programme })}
+                      maxLength={400}
+                    />
+                    {one.programme.trim() ? (
+                      <Check
+                        checked={one.ranked}
+                        onChange={(ranked) => put(one.key, { ranked })}
+                      >
+                        Dar puestos, no solo notas
+                      </Check>
+                    ) : null}
+                    {discipline ? (
+                      <div
+                        role="group"
+                        aria-label={`Aparatos de ${one.name || "esta categoría"}`}
+                        className="flex flex-wrap gap-1.5"
+                      >
+                        {apparatusOf(discipline, country).map((name) => {
+                          const lines = linesOf(one.programme);
+                          const on = lines.some(
+                            (line) =>
+                              line.toLocaleLowerCase("es") ===
+                              name.toLocaleLowerCase("es")
+                          );
+                          return (
+                            <button
+                              key={name}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() =>
+                                put(one.key, {
+                                  programme: (on
+                                    ? lines.filter(
+                                        (line) =>
+                                          line.toLocaleLowerCase("es") !==
+                                          name.toLocaleLowerCase("es")
+                                      )
+                                    : [...lines, name]
+                                  ).join(", "),
+                                })
+                              }
+                              className="min-h-11 rounded-[14px] bg-club-fill px-3.5 text-[15px] font-semibold hover:bg-club-fill-2 aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+                            >
+                              {name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -417,6 +576,8 @@ export function EventForm({
                 before &&
                 (before.priceCents ||
                   before.places ||
+                  before.clubPlaces ||
+                  before.asksJudge ||
                   before.contact ||
                   before.details)
               )}
@@ -439,6 +600,14 @@ export function EventForm({
                   onChange={setPlaces}
                   maxLength={4}
                 />
+                <Field
+                  {...field("clubPlaces")}
+                  label="Como mucho, por club"
+                  inputMode="numeric"
+                  value={clubPlaces}
+                  onChange={setClubPlaces}
+                  maxLength={3}
+                />
               </div>
               <Field
                 {...field("contact")}
@@ -448,6 +617,9 @@ export function EventForm({
                 maxLength={120}
                 hint="Un nombre y un teléfono o un correo. Lo ve quien tenga el enlace."
               />
+              <Check checked={asksJudge} onChange={setAsksJudge}>
+                Cada club trae a alguien para puntuar
+              </Check>
               <Details value={details} onChange={setDetails} />
             </Fold>
           </div>
@@ -573,6 +745,86 @@ function Field({
   );
 }
 
+/** The categories of the federation, with their years and what each one does, to choose with a press. */
+function Presets({
+  lists,
+  chosen,
+  onToggle,
+}: {
+  lists: PresetList[];
+  chosen: string[];
+  onToggle: (preset: CategoryPreset) => void;
+}) {
+  const id = useId();
+  const [which, setWhich] = useState("");
+  const list = lists.find(({ label }) => label === which);
+  if (!lists.length) return null;
+  return (
+    <div className="grid gap-2 rounded-[18px] bg-club-fill p-4 [--club-fill:var(--club-bg)]">
+      <label htmlFor={id} className="font-semibold">
+        Traer categorías de la federación
+      </label>
+      <select
+        id={id}
+        value={which}
+        onChange={(changed) => setWhich(changed.target.value)}
+        className={fieldClass}
+      >
+        <option value="">Elige una competición</option>
+        {lists.map(({ label }) => (
+          <option key={label}>{label}</option>
+        ))}
+      </select>
+      {list ? (
+        <>
+          <div
+            role="group"
+            aria-label={`Categorías: ${list.label}`}
+            className="flex flex-wrap gap-1.5"
+          >
+            {list.categories.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                aria-pressed={chosen.includes(preset.name)}
+                onClick={() => onToggle(preset)}
+                className="min-h-11 rounded-[14px] bg-club-fill px-3.5 text-[15px] font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+              >
+                {preset.name}
+              </button>
+            ))}
+          </div>
+          <p className="text-[15px] text-club-soft">
+            De la {list.source}. Puedes cambiar lo que quieras después.
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function Check({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex min-h-12 cursor-pointer items-center gap-3 font-medium">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="h-6 w-6 shrink-0 accent-[var(--club-go)]"
+      />
+      {children}
+    </label>
+  );
+}
+
 function Details({
   value,
   onChange,
@@ -594,6 +846,15 @@ function Details({
         onChange={(event) => onChange(event.target.value)}
         className={`${fieldClass} py-3`}
       />
+      {value.trim() ? null : (
+        <ClubButton
+          tone="soft"
+          className="justify-self-start"
+          onClick={() => onChange(CALL_HEADINGS)}
+        >
+          Poner los apartados de una convocatoria
+        </ClubButton>
+      )}
     </div>
   );
 }

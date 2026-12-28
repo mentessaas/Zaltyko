@@ -13,6 +13,8 @@ import {
   NAMES_DAYS,
 } from "@/modules/club-events/domain/club-event";
 
+import { teamWords } from "@/modules/club-events/domain/competition";
+
 import { ClubDialog } from "../ClubDialog";
 import { ClubButton, GroupChip } from "../controls";
 import { Cloth, groupVars, Leotard } from "../Leotard";
@@ -45,6 +47,8 @@ export function SendGymnasts({
     body: {
       confirm: { version: string; organiser: string } | null;
       coachId: string | null;
+      team: string | null;
+
       gymnasts: {
         athleteId: string;
         categoryId: string;
@@ -57,11 +61,14 @@ export function SendGymnasts({
 }) {
   const { gymnasts, categories, coaches, poster } = event;
   const look = EVENT_LOOKS[poster.kind];
+  /** A team of artistic adds scores; a group of rhythmic is one routine. */
+  const team_ = teamWords(poster.discipline);
   const [step, setStep] = useState<"who" | "check">("who");
   const [picked, setPicked] = useState<ReadonlyMap<string, Pick>>(new Map());
   const [group, setGroup] = useState<string | null>(null);
   const [words, setWords] = useState("");
   const [coachId, setCoachId] = useState("");
+  const [team, setTeam] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -70,6 +77,7 @@ export function SendGymnasts({
   const heading = useRef<HTMLHeadingElement>(null);
   const find = useId();
   const coach = useId();
+  const together = useId();
   const agree = useId();
 
   const groups = useMemo(
@@ -89,7 +97,13 @@ export function SendGymnasts({
       (!words.trim() || search(one.name).includes(search(words.trim())))
   );
   const chosen = gymnasts.filter(({ id }) => picked.has(id));
-  const left = CLUB_ENTRIES_MAX - event.entries.length;
+  const going = event.entries.filter(
+    ({ status }) => status === "sent" || status === "accepted"
+  ).length;
+  const left = Math.min(
+    CLUB_ENTRIES_MAX - event.entries.length,
+    (poster.clubPlaces ?? CLUB_ENTRIES_MAX) - going
+  );
   const startOf = (birthYear: number | null): Pick => {
     const only =
       categoryFor(categories, birthYear) ??
@@ -137,7 +151,9 @@ export function SendGymnasts({
     if (!chosen.length) return fail("Toca los nombres de quien va.");
     if (chosen.length > left)
       return fail(
-        `Como mucho, ${CLUB_ENTRIES_MAX} gimnastas de un club en un evento.`
+        left > 0
+          ? `Podéis llevar ${left} más como mucho: cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
+          : `Ya lleváis el máximo de cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
       );
     // She may be looking at one group only: the ones that lack something have to be there to be seen.
     const show = (text: string, field: string) => {
@@ -171,6 +187,7 @@ export function SendGymnasts({
           ? null
           : { version: DATA_CONFIRM_VERSION, organiser: poster.organiser },
         coachId: coachId || null,
+        team: chosen.length > 1 ? team.trim() || null : null,
         gymnasts: chosen.map((one) => ({
           athleteId: one.id,
           categoryId: picked.get(one.id)!.categoryId,
@@ -451,6 +468,24 @@ export function SendGymnasts({
                   </option>
                 ))}
               </select>
+            </div>
+          ) : null}
+          {chosen.length > 1 ? (
+            <div className="grid gap-1">
+              <label htmlFor={together} className="font-semibold">
+                {team_.question}
+              </label>
+              <input
+                id={together}
+                value={team}
+                maxLength={60}
+                onChange={(changed) => setTeam(changed.target.value)}
+                className={fieldClass}
+                aria-describedby={`${together}-hint`}
+              />
+              <p id={`${together}-hint`} className="text-[15px] text-club-soft">
+                {team_.hint}
+              </p>
             </div>
           ) : null}
           {event.confirmed ? null : (

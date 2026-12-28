@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { Leotard } from "@/lib/club-ui/design";
@@ -9,15 +9,23 @@ import type {
   OwnEntry,
 } from "@/modules/club-events/application/joined";
 import { NAMES_DAYS } from "@/modules/club-events/domain/club-event";
+import { scoreText } from "@/modules/club-events/domain/competition";
 
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
-import { longDay } from "../gymnasts/facts";
+import { longDay, money } from "../gymnasts/facts";
+import { fieldClass } from "../schedule/fields";
 import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
 import { Sure } from "./OrganisedEvent";
 import { SendGymnasts } from "./SendGymnasts";
 import { useEventCommand } from "./useEventCommand";
-import { changedTitle, changedWord, changeText, gymnasts } from "./words";
+import {
+  changedTitle,
+  changedWord,
+  changeText,
+  dayText,
+  gymnasts,
+} from "./words";
 
 /** The event for a club that goes: its own gymnasts, what has changed and the poster. It never says who else goes. */
 export function JoinedEvent({
@@ -111,12 +119,23 @@ export function JoinedEvent({
               );
               return rows.length ? (
                 <div key={category.id} className="mt-6">
-                  <h3 className="text-lg font-semibold">{category.name}</h3>
+                  <h3 className="text-lg font-semibold">
+                    {category.name}
+                    {category.passesAt ? (
+                      <span className="font-normal text-club-soft">
+                        {category.passesOn && poster.startsOn !== poster.endsOn
+                          ? ` ${dayText(category.passesOn)}`
+                          : ""}
+                        , a las {category.passesAt}
+                      </span>
+                    ) : null}
+                  </h3>
                   <ul className="mt-1">
                     {rows.map((entry) => (
                       <Entry
                         key={`${entry.id}${entry.revision}`}
                         entry={entry}
+                        programme={category.programme}
                         organiser={poster.organiser}
                         open={open}
                         may={may}
@@ -150,6 +169,7 @@ export function JoinedEvent({
                   <Entry
                     key={`${entry.id}${entry.revision}`}
                     entry={entry}
+                    programme={[]}
                     organiser={poster.organiser}
                     open={open}
                     may={may}
@@ -174,10 +194,19 @@ export function JoinedEvent({
             <p className="mt-4 font-medium">
               {event.paid
                 ? `${poster.organiser} ha apuntado que ya habéis pagado.`
-                : `Se paga a ${poster.organiser}, no por aquí.`}
+                : `Son ${money(poster.priceCents * going.length, poster.currency)}. Se paga a ${poster.organiser}, no por aquí.`}
             </p>
           ) : null}
         </Piece>
+
+        {poster.asksJudge && !cancelled && !event.own ? (
+          <Judge
+            key={event.judge ?? ""}
+            judge={event.judge}
+            may={may && !over}
+            command={command}
+          />
+        ) : null}
 
         <Piece title="Lo que hay que saber">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
@@ -213,6 +242,62 @@ export function JoinedEvent({
   );
 }
 
+/** The event asks each club for somebody who scores: her name and her level, and it can be changed until the day. */
+function Judge({
+  judge,
+  may,
+  command,
+}: {
+  judge: string | null;
+  may: boolean;
+  command: ReturnType<typeof useEventCommand>[0];
+}) {
+  const id = useId();
+  const [name, setName] = useState(judge ?? "");
+  return (
+    <Piece
+      title={
+        judge ? "Quién puntúa de vuestro club" : "Falta decir quién puntúa"
+      }
+    >
+      {may ? (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-2"
+          onSubmit={(submitted) => {
+            submitted.preventDefault();
+            void command.send(
+              [{ action: "judge", judge: name.trim() || null }],
+              name.trim() ? "Guardado. Quien organiza ya lo ve." : "Guardado."
+            );
+          }}
+        >
+          <span className="grid min-w-0 flex-1 basis-64 gap-1">
+            <label htmlFor={id} className="font-semibold">
+              Nombre y nivel
+            </label>
+            <input
+              id={id}
+              value={name}
+              maxLength={200}
+              onChange={(typed) => setName(typed.target.value)}
+              className={fieldClass}
+            />
+          </span>
+          {name.trim() !== (judge ?? "") ? (
+            <ClubButton type="submit" disabled={command.busy}>
+              Guardar
+            </ClubButton>
+          ) : null}
+        </form>
+      ) : (
+        <p className="mt-2">
+          {judge ?? "Lo dice la dirección o la administración del club."}
+        </p>
+      )}
+    </Piece>
+  );
+}
+
 /** What it says now, and what they had read. */
 function Changed({
   change,
@@ -245,6 +330,7 @@ const STATE = {
 
 function Entry({
   entry,
+  programme,
   organiser,
   open,
   may,
@@ -253,6 +339,8 @@ function Entry({
   command,
 }: {
   entry: OwnEntry;
+  /** What is scored in her category. */
+  programme: string[];
   organiser: string;
   open: boolean;
   may: boolean;
@@ -291,8 +379,35 @@ function Entry({
               {STATE[entry.status]}
             </span>
             , {entry.birthYear}
+            {entry.team ? `, ${entry.team}` : ""}
             {entry.coachName ? `, con ${entry.coachName}` : ""}
           </span>
+          {entry.passes ? (
+            <span className="block font-medium">
+              {entry.passes.group
+                ? `Grupo ${entry.passes.group}${entry.passes.startsWith ? `, empieza en ${entry.passes.startsWith}` : ""}. Sale en el puesto ${entry.passes.place}`
+                : `Sale en el puesto ${entry.passes.order} de ${entry.passes.of}`}
+            </span>
+          ) : null}
+          {entry.result ? (
+            <span className="block font-medium">
+              {entry.result.place ? `Puesto ${entry.result.place}, con ` : ""}
+              {scoreText(entry.result.total)}
+              {programme.length > 1 ? (
+                <span className="font-normal text-club-soft">
+                  {" "}
+                  (
+                  {entry.result.scores
+                    .map(
+                      (score, line) =>
+                        `${programme[line]}: ${score === null ? "–" : scoreText(score)}`
+                    )
+                    .join("; ")}
+                  )
+                </span>
+              ) : null}
+            </span>
+          ) : null}
         </p>
         {may ? (
           <span className="flex flex-wrap gap-1.5">

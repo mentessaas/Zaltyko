@@ -15,6 +15,7 @@ import { pageClip } from "../web/looks";
 import { stillOf } from "../web/story/who";
 import {
   categoryText,
+  kindText,
   dayText,
   EVENT_LOOKS,
   priceText,
@@ -108,9 +109,7 @@ export function EventHead({
         </Link>
       ) : null}
       <p className="text-lg font-semibold">
-        {state
-          ? `${EVENT_KINDS[poster.kind]}. ${state}`
-          : EVENT_KINDS[poster.kind]}
+        {[kindText(poster), state].filter(Boolean).join(". ")}
       </p>
       <h1 className="mt-1.5 max-w-[20ch] text-balance break-words text-[clamp(33px,5vw,58px)] font-bold !leading-[1.04]">
         {poster.title}
@@ -146,6 +145,21 @@ export function PosterFacts({
     ],
     ...(poster.places
       ? [["Plazas", `${poster.places} en total`] as [string, ReactNode]]
+      : []),
+    ...(poster.clubPlaces || poster.asksJudge
+      ? [
+          [
+            "Cada club",
+            [
+              poster.clubPlaces
+                ? `Hasta ${poster.clubPlaces} ${poster.clubPlaces === 1 ? "gimnasta" : "gimnastas"}`
+                : null,
+              poster.asksJudge ? "Trae a alguien para puntuar" : null,
+            ]
+              .filter(Boolean)
+              .join(". "),
+          ] as [string, ReactNode],
+        ]
       : []),
     [
       "Categorías",

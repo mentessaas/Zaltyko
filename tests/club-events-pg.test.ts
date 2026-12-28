@@ -73,6 +73,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
 
   const poster = (extra: Partial<EventPosterInput> = {}): EventPosterInput => ({
     kind: "friendly",
+    discipline: "gr",
     title: "Amistoso de invierno",
     startsOn: inDays(20),
     endsOn: inDays(20),
@@ -558,7 +559,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect([...new Set((await inside()).map(({ order }) => order))].sort()).toEqual([1, 2, 3, 4]);
     await act(organiser, id, { action: "publish_order" });
     const alma = (await looks()).find(({ name }) => name === "Alma")!;
-    expect((await looks()).find(({ name }) => name === "Carla")!.passes).toEqual({ order: 1, of: 4 });
+    expect((await looks()).find(({ name }) => name === "Carla")!.passes).toEqual({ order: 1, of: 4, group: null, place: 1, startsWith: null });
     expect((await looks()).find(({ name }) => name === "Bruna")!.passes).toEqual(alma.passes);
     expect((await getJoined(first.actor, mine)).categories[0]!.passesAt).toBe("10:30");
     await expect(act(organiser, id, { action: "draw", categoryId: null })).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
@@ -599,6 +600,29 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect(await one(sql`select (select count(*)::int from zaltyko.club_event_scores where event_id=${id}::uuid) as scores,
       (select count(*)::int from zaltyko.club_event_clubs where event_id=${id}::uuid and judge is not null) as judges,
       (select count(*)::int from zaltyko.club_event_entries where event_id=${id}::uuid and team is not null) as teams`)).toEqual({ scores: 0, judges: 0, teams: 0 });
+  });
+
+  it("in artistic a team only adds scores, and each one reads her group and where she starts", async () => {
+    const [organiser, guest] = await Promise.all([club("EV ARTISTICA", true), club("EV EQUIPO")]);
+    const { id, token } = await opens(organiser, { discipline: "gaf" });
+    const participation = await joins(guest, organiser, token, []);
+    const names = ["Alma", "Bruna", "Carla", "Dora"];
+    await sends(guest, organiser, participation, await Promise.all(names.map((name) => guest.gymnast(name))), "Equipo A");
+    await accept(organiser, id);
+    const category = (await getOrganised(organiser.actor, id)).categories[0]!;
+    await act(organiser, id, { action: "schedule", categories: [{ id: category.id, passesOn: null, passesAt: "09:00", groups: 2 }] });
+    await act(organiser, id, { action: "draw", categoryId: null });
+    const entries = (await getOrganised(organiser.actor, id)).clubs.flatMap((one) => one.entries);
+    expect(entries.map(({ order }) => order).sort()).toEqual([1, 2, 3, 4]);
+    await act(organiser, id, { action: "publish_order" });
+    const read = (await getJoined(guest.actor, participation)).entries.map(({ passes }) => [passes!.group, passes!.place, passes!.startsWith].join()).sort();
+    expect(read).toEqual(["1,1,Suelo", "1,2,Suelo", "2,1,Salto", "2,2,Salto"]);
+    // The score of one is only hers.
+    await act(organiser, id, { action: "score", scores: [{ entryId: entries[0]!.id, line: 0, score: 9_000 }] });
+    expect(await one(sql`select count(*)::int as scores from zaltyko.club_event_scores where event_id=${id}::uuid`)).toEqual({ scores: 1 });
+    // With numbers given, what a team is does not change any more.
+    const { revision, categories } = await getOrganised(organiser.actor, id);
+    await expect(updateEvent(organiser.actor, id, { ...poster({ discipline: "gr" }), categories, revision })).rejects.toEqual(refused("INVALID_RELATION"));
   });
 
   it("a club brings as many as the organiser said, whoever sends them", async () => {

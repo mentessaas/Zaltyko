@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PROGRAMME_MAX } from "./competition";
+import { DISCIPLINES, PROGRAMME_MAX, type EventDiscipline } from "./competition";
 
 /**
  * Events between clubs (ADR-0038). Pure contract, without database.
@@ -98,6 +98,7 @@ export const categorySchema = z
 
 const poster = {
   kind: z.enum(Object.keys(EVENT_KINDS) as [EventKind, ...EventKind[]]),
+  discipline: z.enum(Object.keys(DISCIPLINES) as [EventDiscipline, ...EventDiscipline[]]).nullable().default(null),
   title: line(120, "Ponle nombre al evento."),
   startsOn: day("Pon el día."),
   endsOn: day("Pon el último día."),
@@ -154,12 +155,15 @@ export interface EventCategory {
   programme: string[];
   /** Places are given, not only scores. */
   ranked: boolean;
+  /** Artistic: in how many groups they rotate. */
+  groups: number;
   passesOn: string | null;
   passesAt: string | null;
 }
 /** What the link says to whoever has it: what a poster would. */
 export interface EventPoster {
   kind: EventKind;
+  discipline: EventDiscipline | null;
   title: string;
   organiser: string;
   startsOn: string;

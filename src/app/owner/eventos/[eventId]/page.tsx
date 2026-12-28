@@ -1,5 +1,8 @@
 import { OrganisedEvent } from "@/components/club/events/OrganisedEvent";
-import { getOrganised } from "@/modules/club-events/application/organiser";
+import {
+  clubDefaults,
+  getOrganised,
+} from "@/modules/club-events/application/organiser";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 
 import { eventPage, EVENTS_METADATA, type EventSearch } from "../event-page";
@@ -22,6 +25,7 @@ export default async function OrganisedEventPage({
     render: async (actor, scope) => (
       <OrganisedEvent
         organizationId={actor.organizationId}
+        {...await clubDefaults(actor.organizationId)}
         mayWrite={actor.mayWrite}
         today={todayIn(scope.locations[0]?.timezone ?? "Europe/Madrid")}
         event={await getOrganised(actor, eventId)}

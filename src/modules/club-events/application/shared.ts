@@ -17,6 +17,7 @@ import {
   type EventPoster,
   type EventStatus,
 } from "../domain/club-event";
+import type { EventDiscipline } from "../domain/competition";
 
 /**
  * What both sides of an event between clubs share (ADR-0038). It needs the flag, the candidate
@@ -27,7 +28,7 @@ import {
  */
 export const CLUB_EVENTS_TABLES = {
   club_checks: ["checked_at", "checked_name", "organization_id"],
-  club_event_categories: ["born_from", "born_to", "event_id", "id", "name", "organization_id", "passes_at", "passes_on", "places", "position", "programme", "ranked"],
+  club_event_categories: ["born_from", "born_to", "event_id", "groups", "id", "name", "organization_id", "passes_at", "passes_on", "places", "position", "programme", "ranked"],
   club_event_changes: ["changes", "created_at", "event_id", "id", "organization_id"],
   club_event_clubs: [
     "confirmed_at",
@@ -69,6 +70,7 @@ export const CLUB_EVENTS_TABLES = {
     "created_at",
     "currency",
     "details",
+    "discipline",
     "ends_on",
     "id",
     "kind",
@@ -182,6 +184,7 @@ export interface EventRow {
   organiser: string;
   checked: boolean;
   kind: EventKind;
+  discipline: EventDiscipline | null;
   title: string;
   starts_on: string;
   ends_on: string;
@@ -213,7 +216,7 @@ export async function readEvent(client: DatabaseClient, where: SQL): Promise<Eve
   const [event] = await rows<EventRow>(
     client,
     sql`select e.id::text, e.organization_id::text, o.name as organiser, ${isChecked(sql`e.organization_id`)} as checked,
-        e.kind, e.title, e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text,
+        e.kind, e.discipline, e.title, e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text,
         e.price_cents, e.currency, e.places, e.club_places, e.asks_judge, e.details, e.contact, e.status, e.link_token, e.revision,
         e.order_published_at is not null as order_published, e.results_published_at is not null as results_published,
         ${today(sql`e`)} > e.ends_on as over,
@@ -235,11 +238,12 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
     places: number | null;
     programme: string[];
     ranked: boolean;
+    groups: number;
     passes_on: string | null;
     passes_at: string | null;
   }>(
     client,
-    sql`select id::text, name, born_from, born_to, places, to_jsonb(programme) as programme, ranked, passes_on::text, to_char(passes_at, 'HH24:MI') as passes_at from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
+    sql`select id::text, name, born_from, born_to, places, to_jsonb(programme) as programme, ranked, groups, passes_on::text, to_char(passes_at, 'HH24:MI') as passes_at from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
   );
   return found.map((one) => ({
     id: one.id,
@@ -249,6 +253,7 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
     places: one.places,
     programme: one.programme,
     ranked: one.ranked,
+    groups: one.groups,
     passesOn: one.passes_on,
     passesAt: one.passes_at,
   }));
@@ -257,6 +262,7 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
 /** The hours of each category are part of the order: whoever has the link does not read them before it is published. */
 export const toPoster = (event: EventRow, categories: EventCategory[]): EventPoster => ({
   kind: event.kind,
+  discipline: event.discipline,
   title: event.title,
   organiser: event.organiser,
   startsOn: event.starts_on,

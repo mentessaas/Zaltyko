@@ -1,4 +1,5 @@
 import type { Leotard } from "@/lib/club-ui/design";
+import { DISCIPLINES } from "@/modules/club-events/domain/competition";
 import {
   bornText,
   EVENT_KINDS,
@@ -49,7 +50,7 @@ export const priceText = ({
 }: Pick<EventPoster, "priceCents" | "currency">) =>
   priceCents ? `${money(priceCents, currency)} por gimnasta` : "Gratis";
 export const categoryText = (category: EventCategory) =>
-  `${category.name}, ${bornText(category)}`;
+  `${category.name}, ${bornText(category)}${category.programme.length ? `: ${category.programme.join(", ")}` : ""}`;
 export const gymnasts = (count: number) =>
   `${count} ${count === 1 ? "gimnasta" : "gimnastas"}`;
 export const clubs = (count: number) =>
@@ -102,3 +103,10 @@ export function changedTitle(changes: readonly EventChange[]): string {
   ];
   return `${words.length === 1 ? "Ha" : "Han"} cambiado ${joinNames(words)}`;
 }
+
+/** «Competición, rítmica». */
+export const kindText = ({
+  kind,
+  discipline,
+}: Pick<EventPoster, "kind" | "discipline">) =>
+  `${EVENT_KINDS[kind]}${discipline ? `, ${DISCIPLINES[discipline].toLocaleLowerCase("es")}` : ""}`;

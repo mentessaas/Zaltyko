@@ -7,6 +7,7 @@ import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { escapeCsvCell } from "@/modules/athlete-import/domain/athlete-import-rows";
 import { rows } from "@/modules/coach-account/application/coach-account";
+import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
 
@@ -24,7 +25,7 @@ import {
   type EventPosterInput,
   type EventStatus,
 } from "../domain/club-event";
-import { draw, PROGRAMME_MAX, SCORE_MAX, scoreText, totalOf, unitOf } from "../domain/competition";
+import { draw, PROGRAMME_MAX, SCORE_MAX, scoreText, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
 import {
   changedMeanwhile,
   conflict,
@@ -52,6 +53,15 @@ const NOT_CHECKED = "Antes de abrir un evento tenemos que comprobar tu club, por
 export async function isOrganiserChecked(organizationId: string): Promise<boolean> {
   const [row] = await rows<{ checked: boolean }>(db, sql`select ${isChecked(sql`${organizationId}::uuid`)} as checked`);
   return row?.checked === true;
+}
+
+/** What the form starts from: the country gives the words and the lists of its federation, and the club says what it trains. */
+export async function clubDefaults(organizationId: string): Promise<{ country: string | null; disciplines: EventDiscipline[] }> {
+  const [[club], disciplines] = await Promise.all([
+    rows<{ country: string | null }>(db, sql`select upper(country_code) as country from zaltyko.organizations where id=${organizationId}::uuid`),
+    clubPlanDisciplines(organizationId),
+  ]);
+  return { country: club?.country ?? null, disciplines };
 }
 
 const newToken = () => randomBytes(32).toString("base64url");
@@ -114,9 +124,9 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
     await assertDates(tx, input, club.timeZone);
     const [created] = await rows<{ id: string }>(
       tx,
-      sql`insert into zaltyko.club_events (organization_id, kind, title, starts_on, ends_on, starts_at, time_zone, place, closes_on, price_cents, currency,
+      sql`insert into zaltyko.club_events (organization_id, kind, discipline, title, starts_on, ends_on, starts_at, time_zone, place, closes_on, price_cents, currency,
           places, club_places, asks_judge, details, contact, link_token, client_request_id)
-        values (${actor.organizationId}::uuid, ${input.kind}, ${input.title}, ${input.startsOn}::date, ${input.endsOn}::date, ${input.startsAt}::time, ${club.timeZone},
+        values (${actor.organizationId}::uuid, ${input.kind}, ${input.discipline}, ${input.title}, ${input.startsOn}::date, ${input.endsOn}::date, ${input.startsAt}::time, ${club.timeZone},
           ${input.place}, ${input.closesOn}::date, ${input.priceCents}, ${club.currency}, ${input.places}, ${input.clubPlaces}, ${input.asksJudge}, ${input.details}, ${input.contact},
           ${newToken()}, ${input.clientRequestId}::uuid)
         on conflict (organization_id, client_request_id) do update set updated_at=club_events.updated_at
@@ -178,6 +188,10 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     const event = await lockEvent(tx, actor, eventId);
     isAlive(event);
     if (event.revision !== input.revision) throw changedMeanwhile();
+    if (event.discipline !== input.discipline) {
+      const [begun] = await rows(tx, sql`select 1 from zaltyko.club_event_entries where event_id=${eventId}::uuid and pass_order is not null limit 1`);
+      if (begun) throw conflict("INVALID_RELATION", "Ya hay un orden de paso: no se puede cambiar de disciplina.");
+    }
     // One that has begun may last longer, but it does not begin another day in the past.
     if (input.startsOn !== event.starts_on || input.endsOn !== event.ends_on || input.closesOn !== event.closes_on) {
       const [{ time_zone: timeZone, created }] = await rows<{ time_zone: string; created: string }>(
@@ -189,7 +203,7 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     }
     await rows(
       tx,
-      sql`update zaltyko.club_events set kind=${input.kind}, title=${input.title}, starts_on=${input.startsOn}::date, ends_on=${input.endsOn}::date,
+      sql`update zaltyko.club_events set kind=${input.kind}, discipline=${input.discipline}, title=${input.title}, starts_on=${input.startsOn}::date, ends_on=${input.endsOn}::date,
           starts_at=${input.startsAt}::time, place=${input.place}, closes_on=${input.closesOn}::date, price_cents=${input.priceCents}, places=${input.places},
           club_places=${input.clubPlaces}, asks_judge=${input.asksJudge},
           details=${input.details}, contact=${input.contact}, revision=revision+1, updated_at=clock_timestamp()
@@ -250,7 +264,7 @@ export const eventActionSchema = z.discriminatedUnion("action", [
       action: z.literal("schedule"),
       organizationId: z.guid(),
       categories: z
-        .array(z.object({ id: z.guid(), passesOn: dayOrNone, passesAt: hourOrNone }).strict())
+        .array(z.object({ id: z.guid(), passesOn: dayOrNone, passesAt: hourOrNone, groups: z.number().int().min(1).max(PROGRAMME_MAX).default(1) }).strict())
         .min(1)
         .max(CATEGORIES_MAX),
     })
@@ -348,8 +362,8 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
       if (command.categories.some(({ passesOn }) => passesOn && (passesOn < event.starts_on || passesOn > event.ends_on))) {
         throw new OperationalError("INVALID_DATE_RANGE", "Ese día no es del evento.", 422);
       }
-      for (const { id, passesOn, passesAt } of command.categories) {
-        await rows(tx, sql`update zaltyko.club_event_categories set passes_on=${passesOn}::date, passes_at=${passesAt}::time where event_id=${event.id}::uuid and id=${id}::uuid`);
+      for (const { id, passesOn, passesAt, groups } of command.categories) {
+        await rows(tx, sql`update zaltyko.club_event_categories set passes_on=${passesOn}::date, passes_at=${passesAt}::time, groups=${groups} where event_id=${event.id}::uuid and id=${id}::uuid`);
       }
       return;
     }
@@ -357,16 +371,16 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
       unpublished();
       const inside = passing.filter(({ categoryId }) => !command.categoryId || categoryId === command.categoryId);
       if (!inside.length) throw conflict("INVALID_RELATION", "Todavía no hay nadie dentro para sortear.");
-      return give(draw(inside, (below) => randomInt(below)));
+      return give(draw(inside, event.discipline, (below) => randomInt(below)));
     }
     case "move": {
       unpublished();
       const moved = passing.find(({ id }) => id === command.entryId);
       if (!moved) throw changedMeanwhile();
       const same = passing.filter(({ categoryId }) => categoryId === moved.categoryId);
-      const units = inOrder(same).filter((unit) => unit !== unitOf(moved));
-      units.splice(command.to - 1, 0, unitOf(moved));
-      return give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one)) + 1])));
+      const units = inOrder(same, event.discipline).filter((unit) => unit !== unitOf(moved, event.discipline));
+      units.splice(command.to - 1, 0, unitOf(moved, event.discipline));
+      return give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one, event.discipline)) + 1])));
     }
     case "publish_order": {
       if (event.order_published) return;
@@ -374,8 +388,8 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
       // Whoever came in after the draw goes last, never without a number.
       for (const { id } of categories) {
         const same = passing.filter(({ categoryId }) => categoryId === id);
-        const units = inOrder(same);
-        await give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one)) + 1])));
+        const units = inOrder(same, event.discipline);
+        await give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one, event.discipline)) + 1])));
       }
       await rows(tx, sql`update zaltyko.club_events set order_published_at=clock_timestamp(), updated_at=clock_timestamp() where id=${event.id}::uuid`);
       return audit(tx, actor, "club_event.order_published", event.id, { entries: passing.length });
@@ -398,7 +412,7 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
         const scored = passing.find(({ id }) => id === entryId);
         if (!scored || line >= (lines.get(scored.categoryId) ?? 0)) throw changedMeanwhile();
         // A team is scored once, and each of its gymnasts carries it.
-        const together = sql.join(passing.filter((one) => unitOf(one) === unitOf(scored)).map(({ id }) => sql`${id}::uuid`), sql`,`);
+        const together = sql.join(passing.filter((one) => unitOf(one, event.discipline) === unitOf(scored, event.discipline)).map(({ id }) => sql`${id}::uuid`), sql`,`);
         await rows(
           tx,
           score === null
@@ -413,8 +427,8 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
 }
 
 /** The units of a category as they pass now; those without a number, last. */
-const inOrder = (passing: readonly PassingRow[]) =>
-  [...new Set([...passing].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1)).map(unitOf))];
+const inOrder = (passing: readonly PassingRow[], discipline: EventDiscipline | null) =>
+  [...new Set([...passing].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1)).map((one) => unitOf(one, discipline)))];
 
 async function giveOrder(tx: TransactionClient, eventId: string, order: Map<string, number>) {
   if (!order.size) return;
@@ -452,7 +466,7 @@ async function decide(tx: TransactionClient, actor: EventActor, event: EventRow,
       const order = new Map<string, number>();
       for (const one of passing.filter(({ order: at }) => !at)) {
         const same = passing.filter(({ categoryId }) => categoryId === one.categoryId);
-        const at = same.find((other) => unitOf(other) === unitOf(one) && (other.order ?? order.get(other.id)));
+        const at = same.find((other) => unitOf(other, event.discipline) === unitOf(one, event.discipline) && (other.order ?? order.get(other.id)));
         order.set(one.id, at ? (at.order ?? order.get(at.id)!) : 1 + Math.max(0, ...same.map((other) => other.order ?? order.get(other.id) ?? 0)));
       }
       await giveOrder(tx, event.id, order);
@@ -650,6 +664,6 @@ export async function downloadList(actor: EventActor, eventId: string): Promise<
   const inSpanish = new Intl.Collator("es", { sensitivity: "base", numeric: true });
   lines.sort((a, b) => inSpanish.compare(a[0], b[0]) || inSpanish.compare(a[1], b[1]) || inSpanish.compare(a[2], b[2]));
   await db.transaction((tx) => audit(tx, actor, "club_event.list_downloaded", eventId, { entries: lines.length }));
-  const head = ["Categoría", "Apellidos", "Nombre", "Año", "Club", "Quién entrena", "Conjunto", "Orden", "Nota", "Estado"];
+  const head = ["Categoría", "Apellidos", "Nombre", "Año", "Club", "Quién entrena", "Equipo o conjunto", "Orden", "Nota", "Estado"];
   return `\uFEFF${[head, ...lines].map((cells) => cells.map(escapeCsvCell).join(";")).join("\r\n")}\r\n`;
 }

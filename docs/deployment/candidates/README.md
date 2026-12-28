@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228180000_club_events_candidate.sql` | `46d58ad7b06552fb594ed2ba75b18af89abdcc691de1fd9077ba99cfa1fea713` | No aplicada en ningún entorno |
+| `20261228180000_club_events_candidate.sql` | `f7ccf0a3267770d3f9f63774c24610fadd59ba3c3b46110a19ae23310049efd9` | No aplicada en ningún entorno |
 
 Six tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038 and 0039):
 `club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs`, `club_event_entries` and `club_event_scores`. No row that exists

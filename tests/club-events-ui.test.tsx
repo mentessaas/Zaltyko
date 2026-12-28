@@ -33,11 +33,34 @@ const ORG = "a0000000-0000-4000-8000-000000000001";
 const EVENT = "a0000000-0000-4000-8000-000000000002";
 const TOKEN = "t".repeat(43);
 const categories = [
-  { id: "ale", name: "Alevín", bornFrom: 2015, bornTo: 2016, places: null },
-  { id: "inf", name: "Infantil", bornFrom: 2012, bornTo: 2014, places: 2 },
+  {
+    id: "ale",
+    name: "Alevín",
+    bornFrom: 2015,
+    bornTo: 2016,
+    places: null,
+    programme: ["Suelo", "Salto"],
+    ranked: true,
+    groups: 1,
+    passesOn: null,
+    passesAt: null,
+  },
+  {
+    id: "inf",
+    name: "Infantil",
+    bornFrom: 2012,
+    bornTo: 2014,
+    places: 2,
+    programme: [],
+    ranked: true,
+    groups: 1,
+    passesOn: null,
+    passesAt: null,
+  },
 ];
 const poster: EventPoster = {
   kind: "friendly",
+  discipline: "gaf",
   title: "Amistoso de primavera",
   organiser: "Club Marea",
   startsOn: "2027-03-13",
@@ -48,6 +71,8 @@ const poster: EventPoster = {
   priceCents: 1250,
   currency: "EUR",
   places: null,
+  clubPlaces: null,
+  asksJudge: false,
   details: null,
   contact: null,
   categories,
@@ -60,6 +85,9 @@ const entry = (id: string, more: object = {}) => ({
   birthYear: 2015,
   coachName: null,
   categoryId: "ale",
+  team: null,
+  order: null,
+  scores: [null, null],
   status: "sent" as const,
   ...more,
 });
@@ -72,6 +100,8 @@ const organised = (more: Partial<Organised> = {}): Organised => ({
   taking: true,
   checked: true,
   showsNames: true,
+  orderPublished: false,
+  resultsPublished: false,
   linkToken: TOKEN,
   categories,
   clubs: [],
@@ -90,6 +120,7 @@ const joined = (more: Partial<Joined> = {}): Joined => ({
   ownEventId: null,
   confirmed: false,
   paid: false,
+  judge: null,
   categories,
   entries: [],
   changes: [],
@@ -147,6 +178,8 @@ describe("the events of a club", () => {
         checked
         today="2026-12-28"
         currency="EUR"
+        country="ES"
+        disciplines={["gr"]}
         organised={[]}
         joined={[]}
         {...more}
@@ -278,6 +311,8 @@ describe("the events of a club", () => {
               bornFrom: null,
               bornTo: null,
               places: null,
+              programme: [],
+              ranked: true,
             },
           ],
         }),
@@ -293,6 +328,7 @@ describe("the club that organises", () => {
       name: "Los Olivos",
       own: false,
       paid: false,
+      judge: null,
       entries: [entry("Alma"), entry("June", { birthYear: 2017 })],
     },
     {
@@ -300,6 +336,7 @@ describe("the club that organises", () => {
       name: "El Puerto",
       own: false,
       paid: false,
+      judge: null,
       entries: [
         entry("Vega", {
           status: "accepted",
@@ -314,6 +351,8 @@ describe("the club that organises", () => {
     render(
       <OrganisedEvent
         organizationId={ORG}
+        country="ES"
+        disciplines={["gaf"]}
         mayWrite={mayWrite}
         today="2026-12-28"
         event={organised(more)}
@@ -458,6 +497,8 @@ describe("the club that organises", () => {
     render(
       <OrganisedEvent
         organizationId={ORG}
+        country="ES"
+        disciplines={["gaf"]}
         mayWrite
         today="2027-03-02"
         event={organised({ taking: false })}
@@ -553,6 +594,7 @@ describe("the club that goes", () => {
           action: "send",
           confirm: { version: "2026-12-28", organiser: "Club Marea" },
           coachId: "c1",
+          team: null,
           gymnasts: [
             { athleteId: "g1", categoryId: "ale", birthYear: null },
             { athleteId: "g2", categoryId: "inf", birthYear: 2013 },
@@ -612,6 +654,9 @@ describe("the club that goes", () => {
           coachName: null,
           categoryId: "ale",
           status: "accepted",
+          team: null,
+          passes: null,
+          result: null,
           nowSays: "Alma Vidal Ortega, 2015",
         },
         {
@@ -622,6 +667,9 @@ describe("the club that goes", () => {
           coachName: null,
           categoryId: "inf",
           status: "refused",
+          team: null,
+          passes: null,
+          result: null,
           nowSays: null,
         },
       ],

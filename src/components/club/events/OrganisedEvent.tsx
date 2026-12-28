@@ -24,6 +24,9 @@ import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { money } from "../gymnasts/facts";
 import { fieldClass } from "../schedule/fields";
+import { OrderOfPassing, Results } from "./Competition";
+import type { EventDiscipline } from "@/modules/club-events/domain/competition";
+
 import { EventForm } from "./EventForm";
 import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
 import { useEventCommand } from "./useEventCommand";
@@ -40,11 +43,15 @@ const is = (status: OrganiserEntry["status"]) => (entry: OrganiserEntry) =>
 /** The event for the club that organises it: pass the link, look at who arrives, and the list for the day. */
 export function OrganisedEvent({
   organizationId,
+  country,
+  disciplines,
   mayWrite,
   today,
   event,
 }: {
   organizationId: string;
+  country: string | null;
+  disciplines: EventDiscipline[];
   mayWrite: boolean;
   today: string;
   event: Organised;
@@ -236,6 +243,17 @@ export function OrganisedEvent({
             {bringOwn}
           </Clubs>
         ) : null}
+        {inside && showsNames ? (
+          <>
+            <OrderOfPassing
+              key={`order ${poster.categories.map(({ id }) => id).join()}`}
+              event={event}
+              mayWrite={mayWrite}
+              command={command}
+            />
+            <Results event={event} mayWrite={mayWrite} command={command} />
+          </>
+        ) : null}
 
         <Piece title="Lo que ven los clubes" className="print:hidden">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
@@ -260,6 +278,8 @@ export function OrganisedEvent({
       {open === "change" ? (
         <EventForm
           organizationId={organizationId}
+          country={country}
+          disciplines={disciplines}
           currency={poster.currency}
           today={today}
           event={{
@@ -412,7 +432,12 @@ function Waiting({
                       <span className="text-[15px] leading-snug">
                         {off
                           ? "No entra"
-                          : [entry.birthYear, category?.name, entry.coachName]
+                          : [
+                              entry.birthYear,
+                              category?.name,
+                              entry.team,
+                              entry.coachName,
+                            ]
                               .filter(Boolean)
                               .join(", ")}
                         {!off && other ? (
@@ -574,6 +599,7 @@ function Inside({
                     </span>
                     <span className="min-w-0 break-words text-[15px] max-sm:col-start-1 print:col-start-2">
                       {entry.club}
+                      {entry.team ? `, ${entry.team}` : null}
                       {entry.coachName ? (
                         <span className="text-club-soft">
                           , con {entry.coachName}
@@ -684,6 +710,15 @@ function Clubs({
                       : club.entries.length
                         ? "Nadie dentro todavía"
                         : "Nadie en la lista"}
+                    {event.poster.asksJudge && !club.own ? (
+                      club.judge ? (
+                        `. Puntúa ${club.judge}`
+                      ) : (
+                        <b className="font-semibold text-club-due">
+                          . Falta decir quién puntúa
+                        </b>
+                      )
+                    ) : null}
                     {priceCents && inside && !club.own
                       ? `, ${money(priceCents * inside, currency)}${club.paid ? ", pagado" : ""}`
                       : ""}
