@@ -173,6 +173,56 @@ describe("effective canonical SaaS entitlement (mocked DB, real resolver)", () =
     }
   );
 
+  describe("renewal margin", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const after = (ms: number) => new Date(new Date(end).getTime() + ms);
+    const renews = (overrides: Record<string, unknown> = {}) =>
+      paid({ subscription_cancel_at_period_end: false, ...overrides });
+
+    it.each(["active", "past_due"])(
+      "keeps the paid plan while the renewal of an %s subscription is being charged",
+      async (status) => {
+        const value = renews({ subscription_provider_status: status });
+        // Stripe charges about an hour after the period ends.
+        for (const at of [after(0), after(61 * 60 * 1000), after(7 * day - 1)]) {
+          const result = await resolve(value, at);
+          expect(result).toMatchObject({
+            planCode: "growth",
+            source: "stripe_subscription",
+          });
+          expect(result.limits.athleteLimit).toBeNull();
+          expect(result.effectiveUntil?.toISOString()).toBe(
+            after(7 * day).toISOString()
+          );
+        }
+        expect((await resolve(value, after(7 * day))).planCode).toBe("free");
+      }
+    );
+
+    it("does not move the end date while the paid period lasts", async () => {
+      expect((await resolve(renews(), now)).effectiveUntil?.toISOString()).toBe(end);
+    });
+
+    it.each([
+      ["a cancellation at the end of the period", { subscription_cancel_at_period_end: true }],
+      ["a canceled subscription", { subscription_provider_status: "canceled" }],
+      ["an unpaid subscription", { subscription_provider_status: "unpaid" }],
+      ["a paused subscription", { subscription_provider_status: "paused" }],
+      ["an unknown cancellation state", { subscription_cancel_at_period_end: undefined }],
+    ])("gives no margin to %s", async (_label, overrides) => {
+      expect((await resolve(renews(overrides), after(0))).planCode).toBe("free");
+    });
+
+    it("gives no margin to trials nor contracts", async () => {
+      for (const value of [
+        trial({ subscription_cancel_at_period_end: false }),
+        row({ plan_code: "network", source: "contract", effective_until: end }),
+      ]) {
+        expect((await resolve(value, after(0))).planCode).toBe("free");
+      }
+    });
+  });
+
   it("rejects a missing organization", async () => {
     await expect(resolve(null)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });

@@ -16,11 +16,13 @@ import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@/db";
-import { loadPlanChangeRevision } from "@/modules/billing/application/plan-state";
+import { loadOrganizationPlanState, loadPlanChangeRevision } from "@/modules/billing/application/plan-state";
 import { isPreferenceRevisionCurrent } from "@/modules/billing/domain/collection-eligibility";
+import { evaluateAutomaticCollectionPlanEligibility } from "@/modules/billing/domain/plan-eligibility";
 import {
   grantOrganizationEntitlement,
   lockOrganizationForSaasMutation,
+  resolveEffectiveOrganizationEntitlement,
 } from "@/modules/saas-billing/application/entitlement-service";
 
 const describeDisposablePg = describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1");
@@ -258,5 +260,44 @@ describeDisposablePg("loadPlanChangeRevision", () => {
     await grantContract(organizationId, "ci-contrato-b", 2);
     expect(await currentRevision(organizationId)).toBe(4);
     expect(await loadPlanChangeRevision(db, organizationId)).toBe(4);
+  });
+});
+
+describeDisposablePg("renewal margin with the real tables", () => {
+  beforeAll(() => {
+    assertDisposableTarget();
+  });
+
+  async function planAt(organizationId: string, at: Date) {
+    const effective = await db.transaction((tx) =>
+      resolveEffectiveOrganizationEntitlement(tx, organizationId, at)
+    );
+    const collection = evaluateAutomaticCollectionPlanEligibility({
+      organizationId,
+      ...(await loadOrganizationPlanState(db, organizationId)),
+      now: at,
+    });
+    return { planCode: effective.planCode, collects: collection.eligible };
+  }
+
+  it("a club that renews keeps Club for seven days; one that cancelled leaves on the day", async () => {
+    const { organizationId, subscriptionId } = await seedOrganization();
+    await grantStripe(organizationId, subscriptionId, { planCode: "starter", invoice: "in_ci_1", periodIndex: 0 });
+    const end = Date.parse(period(0).until);
+    const club = { planCode: "starter", collects: true };
+    const free = { planCode: "free", collects: false };
+
+    expect(await planAt(organizationId, new Date(end - 1))).toEqual(club);
+    // Stripe charges about an hour after the period ends.
+    expect(await planAt(organizationId, new Date(end + 61 * 60 * 1000))).toEqual(club);
+    expect(await planAt(organizationId, new Date(end + 7 * DAY - 1))).toEqual(club);
+    expect(await planAt(organizationId, new Date(end + 7 * DAY))).toEqual(free);
+
+    await db.execute(sql`
+      update zaltyko.organization_saas_subscriptions set cancel_at_period_end = true
+       where organization_id = ${organizationId}::uuid
+    `);
+    expect(await planAt(organizationId, new Date(end - 1))).toEqual(club);
+    expect(await planAt(organizationId, new Date(end))).toEqual(free);
   });
 });

@@ -729,7 +729,9 @@ export function OwnerSaasBillingManager({
   }
 
   const subscription = currentSnapshot?.subscription ?? null;
-  const paymentNotice = subscription ? saasPaymentNotice(subscription.status) : null;
+  const paymentNotice = subscription && currentSnapshot
+    ? saasPaymentNotice(subscription, currentSnapshot.entitlement)
+    : null;
   const planCode = currentSnapshot?.entitlement.planCode;
   // Who pays, still has paid days left or owes a payment cannot buy again: the server refuses it.
   const hasContract =

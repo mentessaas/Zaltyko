@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { organizationEntitlements } from "@/db/zaltyko-schema";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { subscriptionAccessEndsAt } from "@/modules/saas-billing/domain/renewal-margin";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 export type EffectiveSaasPlanCode = "free" | "starter" | "growth" | "network";
@@ -182,7 +183,8 @@ export async function resolveEffectiveOrganizationEntitlement(
       s.id as joined_subscription_id,
       s.plan_code as subscription_plan_code,
       s.provider_status as subscription_provider_status,
-      s.current_period_ends_at as subscription_period_ends_at
+      s.current_period_ends_at as subscription_period_ends_at,
+      s.cancel_at_period_end as subscription_cancel_at_period_end
     from zaltyko.organizations o
     left join zaltyko.organization_entitlements e
       on e.organization_id = o.id
@@ -212,6 +214,7 @@ export async function resolveEffectiveOrganizationEntitlement(
         subscription_plan_code: string | null;
         subscription_provider_status: string | null;
         subscription_period_ends_at: Date | string | null;
+        subscription_cancel_at_period_end: boolean | null;
       }
     | undefined;
   if (!row) {
@@ -331,8 +334,17 @@ export async function resolveEffectiveOrganizationEntitlement(
     ["incomplete", "incomplete_expired", "trialing"].includes(
       row.subscription_provider_status ?? ""
     );
-  const effectiveWindowExpired =
+  const accessUntil =
+    effectiveUntil !== null && source === "stripe_subscription"
+      ? subscriptionAccessEndsAt(effectiveUntil, {
+          providerStatus: row.subscription_provider_status,
+          cancelAtPeriodEnd: row.subscription_cancel_at_period_end,
+        })
+      : effectiveUntil;
+  const paidWindowExpired =
     effectiveUntil !== null && effectiveUntil.getTime() <= at.getTime();
+  const effectiveWindowExpired =
+    accessUntil !== null && accessUntil.getTime() <= at.getTime();
   const startsInFuture = effectiveFrom.getTime() > at.getTime();
   const becomesFree =
     trialExpired ||
@@ -352,7 +364,12 @@ export async function resolveEffectiveOrganizationEntitlement(
     source: effectiveSource,
     revision,
     effectiveFrom: becomesFree ? at : effectiveFrom,
-    effectiveUntil: becomesFree ? null : effectiveUntil,
+    // The margin shows only once it is being used.
+    effectiveUntil: becomesFree
+      ? null
+      : paidWindowExpired
+        ? accessUntil
+        : effectiveUntil,
   };
 }
 
