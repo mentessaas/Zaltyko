@@ -268,6 +268,10 @@ const deniedCases: DeniedCase[] = [
   { route: "owner/saas/withdrawal/route.ts", method: "POST", area: "plan", load: () => import("@/app/api/v1/owner/saas/withdrawal/route"), path: () => "/api/v1/owner/saas/withdrawal", body: (t) => ({ organizationId: t.organizationId, confirm: true }) },
   { route: "owner/saas/usage/route.ts", method: "GET", area: "plan", load: () => import("@/app/api/v1/owner/saas/usage/route"), path: (t) => `/api/v1/owner/saas/usage${query({ organizationId: t.organizationId })}` },
   { route: "owner/saas/usage/route.ts", method: "POST", area: "plan", load: () => import("@/app/api/v1/owner/saas/usage/route"), path: () => "/api/v1/owner/saas/usage", body: (t) => ({ organizationId: t.organizationId, resource: "athletes", resourceId: e, confirmArchive: true }) },
+  // Cerrar el club: solo quien lo dirige
+  { route: "owner/club-closure/route.ts", method: "GET", area: "cierre", load: () => import("@/app/api/v1/owner/club-closure/route"), path: (t) => `/api/v1/owner/club-closure${query({ organizationId: t.organizationId })}` },
+  { route: "owner/club-closure/route.ts", method: "POST", area: "cierre", load: () => import("@/app/api/v1/owner/club-closure/route"), path: () => "/api/v1/owner/club-closure", body: (t) => ({ organizationId: t.organizationId, clubName: "Club" }) },
+  { route: "owner/club-closure/route.ts", method: "DELETE", area: "cierre", load: () => import("@/app/api/v1/owner/club-closure/route"), path: () => "/api/v1/owner/club-closure", body: (t) => ({ organizationId: t.organizationId }) },
   // Exportación de datos
   { route: "owner/data-export/route.ts", method: "GET", area: "exportación", load: () => import("@/app/api/v1/owner/data-export/route"), path: (t) => `/api/v1/owner/data-export${query({ organizationId: t.organizationId })}` },
   // Ajustes y descubrimiento

@@ -10,6 +10,8 @@ vi.mock("@/lib/email/email-service", () => ({ sendEmailWithLogging: mocks.send }
 vi.mock("@/lib/cron-lease", () => ({
   runCronWithLease: vi.fn(async (_name: string, job: () => Promise<unknown>) => ({ acquired: true, value: await job() })),
 }));
+// Closing a club has no switch: its round asks the database whether it is ready (club-closure-pg.test.ts).
+vi.mock("@/modules/data-rights/application/club-closure", () => ({ runClubClosures: vi.fn(async () => ({ waiting: 0, erased: 0, unfinished: 0 })) }));
 // El límite de peticiones tiene sus propias pruebas; aquí el contenedor pasa el manejador tal cual.
 vi.mock("@/lib/rate-limit", () => ({
   RATE_LIMITS: { STRICT: { limit: 10, window: 60 } },

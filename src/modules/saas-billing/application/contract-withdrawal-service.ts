@@ -14,6 +14,7 @@ import {
 } from "../domain/contract-withdrawal";
 import { sendWithdrawalAlert, sendWithdrawalReceipt, type WithdrawalOutcome } from "./contract-withdrawal-email";
 import { withdrawalRecordKey, withdrawnPlanReference } from "./contract-withdrawal-record";
+import { endContractInStripe } from "./stripe-contract-end";
 import { grantOrganizationEntitlement, lockOrganizationForSaasMutation } from "./entitlement-service";
 import { resolveSaasOwnerScope } from "./owner-access";
 import {
@@ -300,7 +301,7 @@ async function finishWithdrawal(config: SaasStripeConfig, withdrawal: Withdrawal
   let outcome: WithdrawalOutcome = !withdrawal.settled ? "failed" : refundedCents === null ? "by_hand" : "done";
   if (!withdrawal.settled) {
     try {
-      await cancelInStripe(stripe, withdrawal);
+      await endContractInStripe(stripe, withdrawal, "Desistimiento dentro de los 14 días");
       if (payment === undefined) throw new Error("payment_not_read");
       if (payment && refund) {
         const back = await refundInStripe(stripe, withdrawal, payment.paymentIntent, refund.refundCents);
@@ -378,27 +379,6 @@ async function readOnlyPayment(stripe: Stripe, subscription: string): Promise<On
     periodEndsAt: new Date(period.end * 1000),
     paymentIntent,
   };
-}
-
-async function cancelInStripe(stripe: Stripe, contract: Withdrawal) {
-  const subscription = await stripe.subscriptions.retrieve(contract.subscriptionReference);
-  if (subscription.status !== "canceled") {
-    await stripe.subscriptions.cancel(
-      contract.subscriptionReference,
-      { invoice_now: false, prorate: false, cancellation_details: { comment: "Desistimiento dentro de los 14 días" } },
-      { idempotencyKey: `zaltyko-saas-withdrawal-cancel-${contract.subscriptionReference}` }
-    );
-  }
-  // Nothing of this contract may be charged any more: neither an invoice still
-  // to be paid, nor the part of a site opened or closed these days, which waits
-  // for the next invoice. The club keeps its customer: a later contract has its own.
-  const unpaid = await stripe.invoices.list({ subscription: contract.subscriptionReference, status: "open", limit: 100 });
-  for (const invoice of unpaid.data) await stripe.invoices.voidInvoice(invoice.id!);
-  const pending = await stripe.invoiceItems.list({ customer: contract.customerReference, pending: true, limit: 100 });
-  for (const item of pending.data) {
-    const owner = item.parent?.subscription_details?.subscription;
-    if (owner === contract.subscriptionReference) await stripe.invoiceItems.del(item.id);
-  }
 }
 
 /** What is still to be given back of what is due. Somebody may have done it by hand in Stripe. */

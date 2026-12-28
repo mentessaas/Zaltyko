@@ -1,5 +1,7 @@
 # Borrado de cuentas y de fichas que vinieron de una solicitud
 
+Cerrar un club entero es otra cosa: [cerrar-un-club.md](cerrar-un-club.md).
+
 Estado al 14-11-2026.
 
 - **Supresión de cuentas (sección 1): resuelta en código y preparada como

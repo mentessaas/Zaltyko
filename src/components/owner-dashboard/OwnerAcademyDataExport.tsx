@@ -208,10 +208,8 @@ export function OwnerAcademyDataExport({
           Datos de tu academia
         </h2>
         <p className="mt-2 text-sm leading-6 text-z-soft">
-          Descarga los datos operativos disponibles en un archivo JSON. El
-          manifiesto incluye el alcance, los checksums y las exclusiones; revísalo
-          para conocer los límites del paquete. La descarga no modifica ni
-          elimina los datos de la academia.
+          Descarga en un archivo las gimnastas, las familias, los grupos, las clases, las listas y las cuotas de tu club. Sirve para
+          llevártelos a otro programa (formato JSON) y dentro dice qué incluye y qué no. Descargarlo no cambia ni borra nada.
         </p>
       </div>
 
@@ -227,7 +225,7 @@ export function OwnerAcademyDataExport({
           ) : (
             <Download aria-hidden="true" />
           )}
-          {isDownloading ? "Preparando descarga…" : "Descargar datos operativos"}
+          {isDownloading ? "Preparando descarga…" : "Descargar mis datos"}
         </Button>
 
         {currentState.status === "success" ? (
