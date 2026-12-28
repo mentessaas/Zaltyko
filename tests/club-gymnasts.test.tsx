@@ -262,7 +262,7 @@ describe("her record", () => {
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     const question = await screen.findByText("Rosa Molina ya está en el club, con Vera Molina. ¿Es la misma familia?");
     await waitFor(() => expect(document.activeElement).toBe(question));
-    expect(screen.getByText(/sus cuotas irán juntas y las paga Luis Molina, y quien ya ve a Vera Molina/)).toBeTruthy();
+    expect(screen.getByText(/sus cuotas irán juntas, las paga Luis Molina y quien ya entra en Zaltyko por esa familia verá también a Noa\./)).toBeTruthy();
     // Going back keeps what she wrote.
     await user.click(screen.getByRole("button", { name: "Volver" }));
     expect(screen.getByLabelText("Nombre y apellidos")).toHaveValue("Rosa Molina");

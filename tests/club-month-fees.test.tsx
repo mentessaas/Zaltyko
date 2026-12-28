@@ -188,6 +188,17 @@ describe("the fees of a month", () => {
     ]);
   });
 
+  it("takes a club that starts at the end of a month to the one that is due, not back to its prices", () => {
+    const later = (name: string) => held(name, ["COUNTING_FROM_NEXT_MONTH"], { countingFromNextMonth: [{ enrollmentId: `e-${name}`, athleteId: "a", athleteName: name, className: "Base", startsOn: "2026-12-10", countsFrom: "2027-01-01" }] });
+    const { rerender } = render(<MonthFees {...props([later("Alma")])} />);
+    expect(screen.getByRole("heading", { name: "Las cuotas empiezan en enero" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Preparar las de enero" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=norte&servicePeriod=2027-01");
+    expect(screen.queryByRole("link", { name: /Poner cuánto paga/ })).toBeNull();
+    // With somebody whose price is missing, that comes first.
+    rerender(<MonthFees key="2" {...props([later("Alma"), held("Noa", ["PRICE_ASSIGNMENT_REQUIRED"])])} />);
+    expect(screen.queryByRole("heading", { name: /empiezan en enero/ })).toBeNull();
+  });
+
   describe("when nobody is written down as who pays", () => {
     const noPayer = (name: string) => held(name, ["FAMILY_PAYER_REQUIRED"], { payers: [] });
     const adult = (id: string, name: string) => ({ guardianId: id, name });

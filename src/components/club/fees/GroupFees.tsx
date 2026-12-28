@@ -245,7 +245,7 @@ function FeeForm({
     event.preventDefault();
     if (busy) return;
     const cents = parseAmount(text, currency);
-    if (!cents) return setError("Escribe cuánto paga al mes cada gimnasta.");
+    if (!cents) return setError(text.trim() ? "Eso no es un precio. Escríbelo así: 55 o 55,50." : "Escribe cuánto paga al mes cada gimnasta.");
     setBusy(true);
     setError("");
     try {

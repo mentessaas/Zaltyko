@@ -118,6 +118,10 @@ export function MonthFees(props: MonthFeesProps) {
       );
   const last = lastDueDate(period, today);
   const prepared = month.done.length + made.size > 0;
+  const nextMonth = monthAway(period, 1);
+  const nextName = monthName(`${nextMonth}-01`);
+  /** A club that starts at the end of a month: nobody pays this one and there is nothing to put right, so the next one is what is due. */
+  const starts = month.later.length && !month.held.length && nextMonth <= monthAway(today.slice(0, 7), 1) ? nextName : null;
   const at = new URLSearchParams({ organizationId, locationId });
   const to = (change: { period?: string; site?: string }) =>
     `/owner/monthly-invoices?${new URLSearchParams({ organizationId, locationId: change.site ?? locationId, servicePeriod: change.period ?? period })}`;
@@ -281,7 +285,7 @@ export function MonthFees(props: MonthFeesProps) {
                 aria-label="Cuotas preparadas"
                 value={progress.at}
                 max={progress.of}
-                className="mt-4 h-2 w-full accent-[var(--club-go)]"
+                className="mt-4 h-2 w-full appearance-none overflow-hidden rounded-full bg-white [&::-moz-progress-bar]:bg-[var(--club-go)] [&::-webkit-progress-bar]:bg-white [&::-webkit-progress-value]:bg-[var(--club-go)]"
               />
             ) : null}
             <p role="status" className="text-[15px] text-club-soft">
@@ -339,23 +343,31 @@ export function MonthFees(props: MonthFeesProps) {
           of="cobros"
           title={
             !prepared
-              ? `Todavía no hay cuotas de ${name} que preparar`
+              ? starts
+                ? `Las cuotas empiezan en ${starts}`
+                : `Todavía no hay cuotas de ${name} que preparar`
               : month.held.length
                 ? `Las demás cuotas de ${name} ya están preparadas`
                 : `Las cuotas de ${name} están preparadas`
           }
           actions={
             <ClubButton asChild>
-              <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
-                {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
-              </Link>
+              {starts && !prepared ? (
+                <Link href={to({ period: nextMonth })}>Preparar las de {starts}</Link>
+              ) : (
+                <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
+                  {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
+                </Link>
+              )}
             </ClubButton>
           }
         >
           <p>
             {prepared
               ? "En Cobros ves quién debe y apuntas quién ha pagado."
-              : "Salen de lo que paga cada grupo y de quién está en sus clases."}
+              : starts
+                ? `Ya está puesto lo que paga cada grupo. En ${name} no paga nadie.`
+                : "Salen de lo que paga cada grupo y de quién está en sus clases."}
           </p>
           {error ? (
             <p role="alert" className="mt-4 font-semibold">
@@ -382,7 +394,7 @@ export function MonthFees(props: MonthFeesProps) {
       ) : null}
       {month.later.length ? (
         <Names
-          title={`Empiezan a pagar en ${monthName(`${monthAway(period, 1)}-01`)} (${month.later.length})`}
+          title={`Empiezan a pagar en ${nextName} (${month.later.length})`}
           names={month.later}
         />
       ) : null}

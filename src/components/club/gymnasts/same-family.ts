@@ -17,10 +17,8 @@ export const familyQuestion = ({ adult, gymnasts }: FamilyMatch) =>
   `${adult} ya está en el club${gymnasts.length ? `, con ${names(gymnasts)}` : ""}. ¿Es la misma familia?`;
 
 /** What sharing a family changes, before she says yes: nobody can take it back from a screen. */
-export const familyMeans = ({ gymnasts, payer }: FamilyMatch) =>
-  `Si lo es, sus cuotas irán juntas${payer ? ` y las paga ${payer}` : ""}${
-    gymnasts.length ? `, y quien ya ve a ${names(gymnasts)} en Zaltyko verá también a la nueva` : ""
-  }. Después no se pueden separar desde aquí.`;
+export const familyMeans = ({ payer }: FamilyMatch, girl: string) =>
+  `Si lo es, sus cuotas irán juntas${payer ? `, las paga ${payer}` : ""} y quien ya entra en Zaltyko por esa familia verá también a ${girl}. Después no se pueden separar desde aquí.`;
 
 export const SAME_FAMILY = "Sí, es la misma familia";
 export const OTHER_FAMILY = "No, es otra familia";

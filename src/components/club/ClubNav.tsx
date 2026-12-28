@@ -17,6 +17,11 @@ import { ClubSearch } from "./ClubSearch";
 import { ClubTabs } from "./ClubTabs";
 import { AddGymnast } from "./gymnasts/AddGymnast";
 
+const intoView = (tab: HTMLAnchorElement | null) => {
+  const row = tab?.closest("nav");
+  if (tab && row) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+};
+
 interface ClubNavProps {
   /** Already checked by the page. Without them only the account is offered. */
   capabilities?: OwnerWorkspaceCapabilities;
@@ -116,11 +121,13 @@ export function ClubNav({
         </div>
       </header>
       {current && current.links.length > 1 && !demo ? (
-        <nav aria-label={`Dentro de ${current.label}`} className="overflow-x-auto px-4 pb-3 lg:px-7">
+        <nav aria-label={`Dentro de ${current.label}`} className="relative overflow-x-auto px-4 pb-3 lg:px-7">
           <ul className="flex w-max gap-1.5 lg:mx-auto">
             {current.links.map((link) => (
               <li key={link.href}>
                 <Link
+                  // On a phone the row is longer than the screen: where she is, is never cut.
+                  ref={link.active ? intoView : undefined}
                   href={link.href}
                   aria-current={link.active ? "page" : undefined}
                   className="inline-flex min-h-11 items-center rounded-[14px] bg-club-fill px-4 text-[15px] font-semibold hover:bg-club-fill-2 aria-[current=page]:shadow-[inset_0_0_0_2px_var(--club-ink)]"

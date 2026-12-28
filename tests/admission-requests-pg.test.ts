@@ -308,12 +308,14 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
 
   it("aísla la bandeja por academia y por sede", async () => {
     const inA2 = await newRequest(a.locationIds[1]!);
-    const inA1 = await newRequest(a.locationIds[0]!);
+    const inA1 = await submitPublicTrialRequest(publicRequest(tokenA, a.locationIds[0]!, { contactPhone: "655 44 33 22" }));
 
     const ownerView = await listOwnerTrialRequests({ scope: await scopeFor(ownerA.userId, a.organizationId), view: "open", page: 1, pageSize: 100 });
     expect(ownerView.items.map((item) => item.id)).toEqual(expect.arrayContaining([inA1.requestId, inA2.requestId]));
     expect(ownerView.items.every((item) => a.locationIds.includes(item.locationId))).toBe(true);
     expect(ownerView.canManage).toBe(true);
+    // Lo que la familia escribe sin prefijo se lee con el país del club.
+    expect(ownerView.items.find((item) => item.id === inA1.requestId)!.contactPhone).toBe("+34655443322");
     expect(ownerView.links.map((item) => item.token)).toContain(tokenA);
 
     const managerScope = await scopeFor(managerA1.userId, a.organizationId);

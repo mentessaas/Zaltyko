@@ -164,6 +164,15 @@ describe("bandeja de solicitudes", () => {
     expect(await screen.findByText("Lúa ya tiene ficha, con Ana Pérez. Falta ponerla en un grupo: ábrela en «Cerradas».")).toBeInTheDocument();
   });
 
+  it("con el teléfono entero se le escribe por WhatsApp, con el mensaje puesto", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ items: [{ ...page().items[0], contactPhone: "+34655443322" }, { ...page().items[0], id: "b", contactPhone: "llamar tarde" }] }) }));
+    renderWorkspace();
+    const links = await screen.findAllByRole("link", { name: "WhatsApp" });
+    expect(links).toHaveLength(1);
+    const href = new URL(links[0]!.getAttribute("href")!);
+    expect([href.origin + href.pathname, href.searchParams.get("text")]).toEqual(["https://wa.me/34655443322", expect.stringMatching(/^Hola, Ana\. Soy de .+\. Nos pediste una clase de prueba para Lúa\./)]);
+  });
+
   it("si el club ya tiene a quien escribió, pregunta antes de juntar las familias", async () => {
     const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", gymnasts: ["Vega Pérez"], payer: null } };
     fetchMock

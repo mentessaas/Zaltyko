@@ -10,7 +10,7 @@ import { fieldClass } from "../schedule/fields";
 import { familyMatch, familyMeans, familyQuestion, OTHER_FAMILY, SAME_FAMILY } from "./same-family";
 
 /** Her mother, her father or whoever answers for her: a name and how to reach that person. The first one is who pays. */
-export function AddAdult({ organizationId, athleteId, first, onAdded }: { organizationId: string; athleteId: string; first: boolean; onAdded: () => void }) {
+export function AddAdult({ organizationId, athleteId, girl, first, onAdded }: { organizationId: string; athleteId: string; girl: string; first: boolean; onAdded: () => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,7 +72,7 @@ export function AddAdult({ organizationId, athleteId, first, onAdded }: { organi
           <p ref={question} tabIndex={-1} className="font-semibold outline-none">
             {familyQuestion(match)}
           </p>
-          <p className="text-club-soft">{familyMeans(match)}</p>
+          <p className="text-club-soft">{familyMeans(match, girl)}</p>
           <p className="flex flex-wrap gap-2">
             <ClubButton aria-disabled={busy} onClick={() => void save(true)}>
               {busy ? "Guardando…" : SAME_FAMILY}

@@ -312,6 +312,7 @@ function Facts({
               key={record.athlete.athleteId}
               organizationId={scope.organizationId}
               athleteId={record.athlete.athleteId}
+              girl={record.athlete.givenName}
               first={!record.family.some(({ guardians }) => guardians.length)}
               onAdded={onChanged}
             />

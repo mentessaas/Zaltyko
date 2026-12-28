@@ -43,6 +43,7 @@ Recorrido entero de un club inventado de 34 gimnastas en la web de pruebas, como
 - **Invitadas al equipo o a ver a su hija:** al abrir la cuenta vuelven a la invitación; ya no se les pide el nombre de su club.
 - **La madre** se añade desde la ficha, y pasa sola desde la solicitud de prueba. Si el club ya tiene a esa persona, pregunta si es la misma familia y quién paga: nunca las junta sola.
 - **Cobros:** cuenta como pagado lo que se preparó por adelantado y no insiste con un mes que nadie paga. «Bizum u otro». «55,555» no son 55.555 €.
+- Quien empieza a final de mes va directo a preparar el siguiente. A quien pide una prueba se le escribe por WhatsApp, aunque ponga su teléfono sin prefijo.
 - Los niveles sin poner tienen salida, «Tu semana» abre WhatsApp con el mensaje escrito, los errores del registro salen junto a su campo y nada tapa el botón.
 - Sin SQL ni interruptores. Quedan apuntados: cerrar el club unos días, cambiar una ficha sin salir de ella y la pantalla del plan.
 

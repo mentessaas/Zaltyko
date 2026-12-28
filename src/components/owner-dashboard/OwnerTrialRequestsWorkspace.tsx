@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Inbox, Mail, Phone } from "lucide-react";
+import { Copy, Inbox, Mail, MessageCircle, Phone } from "lucide-react";
 
 import {
   trialRequestShareUrl,
@@ -10,6 +10,7 @@ import {
   type TrialRequestStatus,
 } from "@/modules/admissions/domain/trial-request";
 
+import { whatsappHref } from "@/components/club/gymnasts/facts";
 import { familyMatch, familyMeans, familyQuestion, OTHER_FAMILY, SAME_FAMILY } from "@/components/club/gymnasts/same-family";
 import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
@@ -420,6 +421,17 @@ export function OwnerTrialRequestsWorkspace({
                             {item.contactPhone}
                           </a>
                         ) : null}
+                        {item.contactPhone && whatsappHref(item.contactPhone) ? (
+                          <a
+                            className={`${ownerUi.textLink} inline-flex items-center gap-1.5`}
+                            href={whatsappHref(item.contactPhone, `Hola, ${item.contactName.split(" ")[0]}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día os viene bien?`)!}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <MessageCircle aria-hidden="true" className="h-4 w-4" />
+                            WhatsApp
+                          </a>
+                        ) : null}
                       </p>
                       {item.message ? (
                         <p className={`${ownerUi.subtlePanel} mt-2 whitespace-pre-line break-words`}>{item.message}</p>
@@ -433,7 +445,8 @@ export function OwnerTrialRequestsWorkspace({
                     </p>
                   ) : null}
 
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  {/* While her record is being made, its own buttons are the only ones. */}
+                  <div className={convertingId === item.id ? "hidden" : "mt-4 flex flex-wrap gap-2"}>
                     {item.status === "new" ? (
                       <button
                         type="button"
@@ -451,7 +464,6 @@ export function OwnerTrialRequestsWorkspace({
                             type="button"
                             className={ownerUi.primaryButton}
                             disabled={busy}
-                            aria-expanded={convertingId === item.id}
                             onClick={() => setConvertingId(convertingId === item.id ? null : item.id)}
                           >
                             Crear su ficha
@@ -506,7 +518,7 @@ export function OwnerTrialRequestsWorkspace({
                   {match?.id === item.id && data.canManage ? (
                     <div className={`${ownerUi.subtlePanel} mt-4 grid gap-3`}>
                       <p role="alert" className="font-semibold text-z-ink">{familyQuestion(match.found)}</p>
-                      <p className={ownerUi.help}>{familyMeans(match.found)}</p>
+                      <p className={ownerUi.help}>{familyMeans(match.found, item.athleteGivenName)}</p>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" className={ownerUi.primaryButton} disabled={busy} onClick={() => void convert(item, { ...match.body, sameFamily: true })}>
                           {SAME_FAMILY}
