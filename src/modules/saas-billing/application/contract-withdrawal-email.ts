@@ -97,7 +97,7 @@ export function buildWithdrawalAlert(notice: WithdrawalNotice, result: Withdrawa
       ? [`Si el ${on(3)} no te ha llegado ese aviso, abre en Stripe la suscripción ${subscriptionReference}, cancélala sin prorrateo y devuelve ${amount} antes del ${on(14)}.`]
       : []),
     ...(result.receiptSent ? [] : [`El justificante del club no ha salido. Zaltyko lo intenta cada mañana y te avisa cuando salga. Si el ${on(2)} no te ha llegado ese aviso, mándaselo tú a ${notice.declarant.email ?? "la dirección del club"}.`]),
-    ...(result.refundedCents === 0 ? [] : ["Emite la factura rectificativa cuando se haya devuelto el dinero."]),
+    ...(result.refundedCents === 0 ? [] : ["Emite la factura rectificativa. El borrador sale solo cuando se devuelve el dinero."]),
   ];
   return page(`${notice.environment === "test" ? "[Modo prueba] " : ""}${notice.clubName} ha desistido del contrato`, [
     `${notice.clubName} ha desistido del plan Club el ${moment(notice.receivedAt)}.`,
