@@ -26,6 +26,8 @@ const holder = vi.hoisted(() => ({
 vi.mock("@/db", () => ({
   db: new Proxy({}, { get: (_target, property) => holder.db?.[property as string] }),
 }));
+// Asks the catalogue whether its table is there: not this fake database. With it, see extra-charges-pg.test.ts.
+vi.mock("@/modules/extra-charges/application/extra-charge-storage", async (original) => ({ ...(await original<object>()), isExtraChargesInstalled: async () => false }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
