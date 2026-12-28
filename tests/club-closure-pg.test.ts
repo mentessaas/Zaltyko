@@ -314,7 +314,8 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       mocks.send.mockReset().mockResolvedValue({ messageId: "ci", simulated: false });
       vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + DAY });
       await runClubClosures();
-      expect(mails().some((mail) => mail.subject === `${ours.clubName} se va a cerrar en Zaltyko`)).toBe(true);
+      const day = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" });
+      expect(mails().find((mail) => mail.subject === `${ours.clubName} se va a cerrar en Zaltyko`)?.text).toContain(`A partir del ${day.format(Date.now() + 3 * DAY)} borraremos`);
       expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
       vi.setSystemTime(Date.now() + 3 * DAY);
       await runClubClosures();

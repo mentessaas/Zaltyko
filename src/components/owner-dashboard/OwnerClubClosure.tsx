@@ -87,8 +87,8 @@ export function OwnerClubClosure({ organizationId }: { organizationId: string })
           El club se borra a partir del {day.format(new Date(club.closure.eraseOn))}
         </h2>
         <p className="mt-2 max-w-[56ch]">
-          Se pidió el {day.format(new Date(club.closure.requestedAt))}. Hasta ese día puedes seguir usándolo. Descarga antes tus datos, aquí
-          arriba: después no se podrán recuperar.
+          Se pidió el {day.format(new Date(club.closure.requestedAt))}. Hasta que se borre puedes seguir usándolo. Descarga antes tus
+          datos: después no se podrán recuperar.
         </p>
         {failure}
         <ClubButton tone="soft" className="mt-4 w-full sm:w-auto" disabled={busy} onClick={() => void change(send("DELETE", { organizationId }))}>

@@ -26,9 +26,11 @@ const WHAT_GOES =
 
 /** To everybody who runs the club, also to who did not ask for it. */
 export function closureRequestedEmail(notice: ClosureNotice, support: string): PlainEmail {
+  // One that only goes out at the end still leaves its days to answer.
+  const from = new Date(Math.max(notice.eraseOn.getTime(), Date.now() + NOTICE_DAYS * 86_400_000));
   return plainEmail(`${notice.clubName} se va a cerrar en Zaltyko`, [
     "Hola:",
-    `Alguien de la dirección ha pedido cerrar ${notice.clubName} en Zaltyko. A partir del ${day.format(notice.eraseOn)} borraremos el club y todos sus datos, y después ya no se podrán recuperar.`,
+    `Alguien de la dirección ha pedido cerrar ${notice.clubName} en Zaltyko. A partir del ${day.format(from)} borraremos el club y todos sus datos, y después ya no se podrán recuperar.`,
     WHAT_GOES,
     "Hasta ese día podéis seguir usándolo. Si pagabais Club, no se renueva: cuando acabe lo que ya está pagado, el club pasa a Gratis. Descarga antes tus datos: si necesitas las cuotas y los pagos para tus cuentas, son cosa de tu club y no los guardaremos.",
     `Para descargarlos, o si no quieres cerrar el club, entra en «Plan y facturación»: ${planUrl(notice.organizationId)}`,

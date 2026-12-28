@@ -166,8 +166,9 @@ export async function runClubClosures(at: Date = new Date()): Promise<{ waiting:
     let erased = Boolean(row.erased_at);
     try {
       if (!erased) {
-        await tellOwners(notice, "requested", closureRequestedEmail);
+        const everybodyKnows = await tellOwners(notice, "requested", closureRequestedEmail);
         if (!(await hasAnyOwnerKnownInTime(notice, at))) throw new Error("nobody_told");
+        if (!everybodyKnows) await sendClosureAlert(notice, { kind: "untold" });
         await eraseClub(notice);
         erased = true;
         summary.erased += 1;
@@ -229,6 +230,8 @@ async function endContracts(organizationId: string, evidence: Evidence): Promise
   if (!evidence.customers?.length) return;
   const { stripe, environment } = requireSaasStripe();
   const here = (item: InStripe) => item.environment === environment;
+  // What is left of a trial of ours is nobody's money. A real contract is.
+  if (evidence.customers.some((customer) => customer.environment === "live" && !here(customer))) throw new Error("live_contract_out_of_reach");
   for (const { reference } of (evidence.openSessions ?? []).filter(here)) {
     if ((await stripe.checkout.sessions.retrieve(reference)).status === "open") await stripe.checkout.sessions.expire(reference);
   }
