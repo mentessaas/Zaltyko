@@ -129,6 +129,15 @@ describe("Tu semana", () => {
     expect(screen.getByRole("link", { name: "Escribir a a@example.com" }).getAttribute("href")).toBe("mailto:a@example.com");
   });
 
+  it("opens WhatsApp with the message written, and then goes to the next one", () => {
+    render(<BusinessWeek week={week([task("contestar", { people: [{ ...person(1), phone: "+34600123123" }, person(2)] })])} />);
+    const link = screen.getByRole("link", { name: "Abrirlo en WhatsApp" });
+    expect(link.getAttribute("href")).toBe(`https://wa.me/34600123123?text=${encodeURIComponent("Hola, Familia 1.")}`);
+    fireEvent.click(link);
+    press("Siguiente: Familia 2");
+    expect(screen.queryByRole("link", { name: "Abrirlo en WhatsApp" })).toBeNull();
+  });
+
   it("opens what can wait, and does not count it among those of the week", async () => {
     render(<BusinessWeek week={week([task("cobrar")], { others: [task("amiga")] })} />);
     press("Haz amiga");

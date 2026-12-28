@@ -16,6 +16,8 @@ const METHODS = [
   { value: "card_terminal", label: "Tarjeta en el club", said: "con tarjeta" },
   { value: "other", label: "Otro", said: "de otra forma" },
 ] as const;
+/** In Spain it is how most families pay. The ledger keeps it with the other ways that are none of the first three. */
+const WITH_BIZUM = METHODS.map((way) => (way.value === "other" ? { ...way, label: "Bizum u otro", said: "por Bizum u otro" } : way));
 type Method = (typeof METHODS)[number]["value"];
 
 interface PayFormProps {
@@ -42,6 +44,7 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
   const owed = Number(family.outstandingCents);
   const [text, setText] = useState(() => amountText(askedOf(family)));
   const [method, setMethod] = useState<Method | null>(null);
+  const ways = family.currency === "EUR" ? WITH_BIZUM : METHODS;
   const [day, setDay] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +59,7 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
     amount.current?.form?.scrollIntoView({ block: "nearest" });
   }, []);
 
-  const cents = parseAmount(text);
+  const cents = parseAmount(text, family.currency);
   useEffect(() => {
     onBusy(busy);
     return () => onBusy(false);
@@ -158,13 +161,13 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
         </div>
         <Segmented<Method>
           label="Cómo ha pagado"
-          options={METHODS}
+          options={ways}
           value={method}
           onChange={(value) => {
             setMethod(value);
             setError("");
           }}
-          className="justify-self-start bg-club-bg"
+          className="grid grid-cols-2 bg-club-bg sm:inline-flex sm:justify-self-start"
         />
       </fieldset>
       <ul aria-label="Qué cuotas paga" className="text-club-soft">
@@ -191,7 +194,7 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
             : plan
               ? "Volver a intentarlo"
               : cents && cents <= owed
-                ? `Guardar ${money(cents, family.currency)}${method ? ` ${METHODS.find(({ value }) => value === method)!.said}` : ""}`
+                ? `Guardar ${money(cents, family.currency)}${method ? ` ${ways.find(({ value }) => value === method)!.said}` : ""}`
                 : "Guardar pago"}
         </ClubButton>
         <ClubButton tone="ghost" disabled={busy} onClick={onCancel}>

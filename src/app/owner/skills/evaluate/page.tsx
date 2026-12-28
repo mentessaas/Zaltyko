@@ -7,6 +7,7 @@ import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorks
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { SkillRosterEvaluator } from "@/components/skill-levels/SkillRosterEvaluator";
 import { PageHeader } from "@/components/ui/page-header";
+import { isCoachRole } from "@/modules/owner-dashboard/domain/coach-access";
 
 import { requireSkillsScope } from "../_lib/skills-scope";
 
@@ -52,7 +53,7 @@ export default async function OwnerSkillsEvaluatePage({
     >
       <main className={ownerUi.page}>
         <Link href={source.data.sessionId ? `/owner/attendance?${context}` : `/owner/skills?${context}`} className={ownerUi.backLink}>
-          ← {source.data.sessionId ? "Volver a Asistencia" : "Volver a Niveles y progresión"}
+          ← {source.data.sessionId ? "Volver a la clase" : "Volver a Niveles y progresión"}
         </Link>
         <PageHeader
           title="Evaluar niveles"
@@ -68,6 +69,7 @@ export default async function OwnerSkillsEvaluatePage({
               : { kind: "session", id: source.data.sessionId! }
           }
           initialTemplateId={source.data.templateId ?? null}
+          chooseHref={isCoachRole(scope.member.role) ? null : `/owner/skills?${context}`}
         />
       </main>
     </OwnerWorkspacePageShell>

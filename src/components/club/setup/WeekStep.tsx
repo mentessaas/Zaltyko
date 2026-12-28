@@ -154,7 +154,12 @@ export function WeekStep({ organizationId, groups }: { organizationId: string; g
                 </fieldset>
               )}
               {error?.groupId === group.groupId ? (
-                <p role="alert" className="font-semibold text-club-due lg:col-span-3">
+                <p
+                  // The bar at the bottom would cover it.
+                  ref={(line) => line?.scrollIntoView?.({ block: "center" })}
+                  role="alert"
+                  className="font-semibold text-club-due lg:col-span-3"
+                >
                   {error.text}
                 </p>
               ) : null}

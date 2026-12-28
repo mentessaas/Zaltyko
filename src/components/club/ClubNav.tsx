@@ -7,6 +7,7 @@ import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { useOwnerOperationalPolicy } from "@/components/owner-dashboard/OwnerOperationalPolicy";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { clubSections } from "@/lib/club-ui/sections";
+import { cn } from "@/lib/utils";
 import { COACH_HOME } from "@/modules/coach-account/domain/coach-account";
 import { clubRealPath } from "@/modules/demo/demo-routes";
 
@@ -69,8 +70,12 @@ export function ClubNav({
           href={home}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
         >
-          <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
-          <span className="line-clamp-2 break-words text-[15px] leading-tight sm:text-[19px]">
+          {/* On a phone there is room for one of the two, and the name of her club says more. */}
+          <ZaltykoMark
+            title={null}
+            className={cn("h-[34px] w-[34px] shrink-0 text-club-go", organizationName?.trim() && "max-sm:hidden")}
+          />
+          <span className="line-clamp-3 break-words text-[15px] leading-[1.12] sm:line-clamp-2 sm:text-[19px] sm:leading-tight">
             {organizationName?.trim() || "Zaltyko"}
           </span>
         </Link>

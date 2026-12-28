@@ -50,6 +50,8 @@ export interface MonthFees {
   month: string;
   totals: Array<{ currency: string; billedCents: number; collectedCents: number }>;
   groups: GroupFees[];
+  /** First day of the last month prepared ahead of this one, or null. A club that starts at the end of a month begins by the next. */
+  ahead: string | null;
 }
 
 function assertMoney(access: DirectoryAccess): void {
@@ -63,7 +65,7 @@ const firstOfMonth = (scope: OwnerScope) => {
   return `${todayIn(site?.timezone ?? "Europe/Madrid").slice(0, 7)}-01`;
 };
 
-/** Issued charges of this month, or still open from any other, with whose they are and what is left. */
+/** Issued charges of this month and those prepared ahead, or still open from any other, with whose they are and what is left. */
 const charges = (access: DirectoryAccess, month: string) => sql`
   select charge.id, charge.family_id, charge.currency, charge.amount_cents,
          coalesce(charge.family_payer_id, invoice.family_payer_id) as payer_id,
@@ -72,6 +74,7 @@ const charges = (access: DirectoryAccess, month: string) => sql`
          charge.status in ('due', 'partially_paid') and charge.amount_cents > coalesce(paid.cents, 0) as is_open,
          charge.service_period_start >= ${month}::date
            and charge.service_period_start < ${month}::date + interval '1 month' as this_month,
+         charge.service_period_start, charge.service_period_start >= ${month}::date as from_now,
          paid.last_at, coalesce(line.athlete_id, enrollment.athlete_id) as athlete_id
   from zaltyko.charges as charge
   join zaltyko.invoices as invoice
@@ -92,7 +95,7 @@ const charges = (access: DirectoryAccess, month: string) => sql`
     and ${inSites(access, sql`charge.location_id`)}
     and (
       charge.status in ('due', 'partially_paid')
-      or (charge.service_period_start >= ${month}::date and charge.service_period_start < ${month}::date + interval '1 month')
+      or charge.service_period_start >= ${month}::date
     )`;
 
 /** The month in figures, and each group's part. */
@@ -128,13 +131,14 @@ export async function getMonthFees(scope: OwnerScope): Promise<MonthFees> {
           'charges', grouped.charges, 'paid', grouped.paid
         ) order by grouped.group_id, grouped.currency)
         from grouped
-      ), '[]'::jsonb) as groups
+      ), '[]'::jsonb) as groups,
+      (select max(service_period_start)::text from charge where from_now and not this_month) as ahead
   `);
-  const row = result.rows[0] as unknown as Pick<MonthFees, "totals" | "groups">;
-  return { month, totals: row.totals, groups: row.groups };
+  const row = result.rows[0] as unknown as Pick<MonthFees, "totals" | "groups" | "ahead">;
+  return { month, totals: row.totals, groups: row.groups, ahead: row.ahead };
 }
 
-/** Families with every fee of this month paid and nothing else owed, the last ones to pay first. */
+/** Families with every fee paid, of this month or prepared ahead, and nothing else owed, the last ones to pay first. */
 export async function listPaidFees(
   scope: OwnerScope,
   input: { page: number; pageSize: number; groupId?: string }
@@ -149,7 +153,7 @@ export async function listPaidFees(
              array_agg(distinct athlete_id) filter (where athlete_id is not null) as athlete_ids
       from charge
       group by family_id, currency
-      having not bool_or(is_open) and bool_or(this_month) and sum(paid_cents) > 0
+      having not bool_or(is_open) and bool_or(from_now) and sum(paid_cents) > 0
     ), matching as (
       select * from family
       where ${

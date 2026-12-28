@@ -244,7 +244,7 @@ function FeeForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const cents = parseAmount(text);
+    const cents = parseAmount(text, currency);
     if (!cents) return setError("Escribe cuánto paga al mes cada gimnasta.");
     setBusy(true);
     setError("");

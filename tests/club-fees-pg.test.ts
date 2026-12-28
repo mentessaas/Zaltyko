@@ -75,6 +75,20 @@ describe.skipIf(!disposablePgEnabled)("Cobros on disposable PostgreSQL", () => {
     expect(paid.items).toMatchObject([{ payerName: "Inés Tutora", paidCents: 4500, athletes: [{ name: "Eva Ros", groupIds: [groups.base] }] }]);
   });
 
+  it("counts as paid what was prepared ahead, and does not ask for a month that is behind", async () => {
+    const club = await seedAcademy("AHEAD");
+    const next = `${addDays(`${club.today.slice(0, 7)}-28`, 6).slice(0, 7)}-01`;
+    const [paid, owing] = [await club.athlete("Vega"), await club.athlete("Lola")];
+    const [one, two] = [await family(club, [paid], { name: "Raquel", email: "raquel-a@example.invalid", phone: "+34600222011" }), await family(club, [owing], { name: "Pat", email: "pat-a@example.invalid", phone: "+34600222012" })];
+    await charge(club, { family: one, athleteId: paid, reference: "A-1", cents: 7700, dueOn: addDays(next, 4), period: next, paidCents: 7700 });
+    await charge(club, { family: two, athleteId: owing, reference: "A-2", cents: 3500, dueOn: addDays(next, 4), period: next });
+    const props = await screen(club, club.owner, { paid: true });
+    expect(props.month).toMatchObject({ ahead: next, totals: [] });
+    expect([props.pending.total, props.paid.total]).toEqual([1, 1]);
+    expect(props.paid.items).toMatchObject([{ payerName: "Raquel Tutora", paidCents: 7700 }]);
+    expect((await screen(academy, academy.owner)).month.ahead).toBeNull();
+  });
+
   it("filters both lists by group and keeps the total of the club", async () => {
     const mini = await screen(academy, academy.owner, { groupId: groups.mini });
     expect([mini.pending.total, mini.paid.total, mini.pending.totals[0]!.outstandingCents]).toEqual([1, 0, 14000]);

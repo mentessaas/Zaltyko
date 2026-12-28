@@ -1,11 +1,13 @@
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
 
 /** "45", "45,50", "1.250" or "1,250.00": cents, or null when it is not an amount. */
-export function parseAmount(text: string): number | null {
+export function parseAmount(text: string, currency = "EUR"): number | null {
   const plain = text.replace(/[\s€$]/g, "");
   if (!/^\d[\d.,]*$/.test(plain)) return null;
   const at = Math.max(plain.lastIndexOf(","), plain.lastIndexOf("."));
   const decimals = at === -1 ? "" : plain.slice(at + 1);
+  // With euros a comma is for the cents: "55,555" is a slip, not fifty-five thousand.
+  if (currency === "EUR" && /^\d+,\d{3}$/.test(plain)) return null;
   // Three figures after the only mark are thousands: "1.250".
   const isDecimal = at !== -1 && decimals.length <= 2;
   if (at !== -1 && !isDecimal && decimals.length !== 3) return null;
