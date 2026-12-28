@@ -9,7 +9,7 @@ import type { OrganisedSummary } from "@/modules/club-events/application/organis
 
 import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
-import { EventCard } from "./EventHead";
+import { EventCard, NextEvent } from "./EventHead";
 import { EventForm } from "./EventForm";
 import { clubs, gymnasts } from "./words";
 
@@ -155,13 +155,14 @@ const Cards = ({
   items,
   first = false,
 }: {
-  /** The next one is large. */ first?: boolean;
   items: {
     href: string;
     event: OrganisedSummary | JoinedSummary;
     state: string | null;
     detail: string;
   }[];
+  /** The next one is large. */
+  first?: boolean;
 }) => (
   <ul className="grid gap-3 sm:grid-cols-2 lg:gap-4">
     {items.map((item, index) => (
@@ -169,7 +170,7 @@ const Cards = ({
         key={item.href}
         className={cn("grid min-w-0", first && !index && "sm:col-span-2")}
       >
-        <EventCard {...item} large={first && !index} />
+        {first && !index ? <NextEvent {...item} /> : <EventCard {...item} />}
       </li>
     ))}
   </ul>

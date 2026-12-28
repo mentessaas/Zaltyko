@@ -252,6 +252,13 @@ describe("the events of a club", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "El precio va así: 12 o 12,50."
     );
+    // It was closed: she is taken to it.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(/Precio por gimnasta/)
+      )
+    );
+    expect(document.activeElement!.closest("details")!.open).toBe(true);
     write(/Precio por gimnasta/, "12,50");
     press("Crear el evento");
     await waitFor(() =>
@@ -314,6 +321,23 @@ describe("the club that organises", () => {
     );
 
   it("all of them are in, she touches the ones that are not, and both answers go with what she saw", async () => {
+    show({
+      clubs: [
+        {
+          ...clubs[0]!,
+          entries: clubs[0]!.entries.map((one) => ({
+            ...one,
+            categoryId: "inf",
+          })),
+        },
+        clubs[1]!,
+      ],
+    });
+    // Infantil has two places and one is taken.
+    expect(screen.getByText("Infantil: 2 nombres, queda 1 plaza")).toBeTruthy();
+    press(/June/);
+    expect(screen.getByText("Infantil: 1 nombre, queda 1 plaza")).toBeTruthy();
+    cleanup();
     show({ clubs });
     expect(
       screen.getByText("Por su año, esta no es su categoría")
@@ -350,7 +374,11 @@ describe("the club that organises", () => {
     press(/June/);
     press("Aceptar 1 y dejar fuera 1");
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe("No caben.")
+      expect(
+        within(
+          screen.getByRole("region", { name: "2 gimnastas por mirar" })
+        ).getByRole("alert").textContent
+      ).toBe("No caben.")
     );
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -491,16 +519,18 @@ describe("the club that goes", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "Falta el año de nacimiento de Carla Ibáñez."
     );
-    fireEvent.change(screen.getByLabelText("Año en que nació"), {
-      target: { value: "2013" },
-    });
+    const year = screen.getByLabelText("Año en que nació");
+    await waitFor(() => expect(document.activeElement).toBe(year));
+    // No category takes this one: the club chooses. The next one has only one, and it is chosen for her.
+    fireEvent.change(year, { target: { value: "2009" } });
     press("Seguir con 2 gimnastas");
     expect(screen.getByRole("alert").textContent).toBe(
       "Elige la categoría de Carla Ibáñez."
     );
-    fireEvent.change(screen.getByLabelText("Categoría"), {
-      target: { value: "inf" },
-    });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText("Categoría"))
+    );
+    fireEvent.change(year, { target: { value: "2013" } });
     press("Seguir con 2 gimnastas");
     expect(screen.getByText("Alma Vidal, 2015")).toBeTruthy();
     expect(screen.getByText("Carla Ibáñez, 2013")).toBeTruthy();
@@ -596,7 +626,9 @@ describe("the club that goes", () => {
         },
       ],
     });
-    expect(screen.getByText("El lugar: antes, Uno; ahora, Dos.")).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Ha cambiado el lugar" }).textContent
+    ).toContain("Dos (antes, Uno)");
     expect(
       screen.getByRole("region", { name: "Lleváis 1 gimnasta" })
     ).toBeTruthy();

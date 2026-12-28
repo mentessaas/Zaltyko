@@ -34,7 +34,7 @@ interface EmptyStageProps {
 }
 
 /** Its own colours, the same at night: the cloth is always the light one, as on the home page. */
-const SUNNY =
+export const SUNNY =
   "club-sunny relative isolate overflow-clip rounded-[26px] [--club-bg:#ffffff] [--club-fill-2:#ffffff] [--club-fill:#ffffffb8] [--club-go-ink:#ffffff] [--club-go:#161a3a] [--club-ink:#161a3a] lg:rounded-[30px]";
 
 /** The heading of a screen that has no group to take its colour from: her cloth and her gymnast, and below it the work. */

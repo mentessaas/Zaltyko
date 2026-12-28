@@ -9,7 +9,7 @@ import {
 } from "@/modules/club-events/domain/club-event";
 import type { EventChange } from "@/modules/club-events/application/shared";
 
-import { money } from "../gymnasts/facts";
+import { joinNames, money } from "../gymnasts/facts";
 import { dayAndMonth, dayNumber, fullDay } from "../schedule/week";
 import { webLook } from "../web/looks";
 
@@ -61,29 +61,44 @@ const DAYS: ReadonlySet<string> = new Set<ChangedField>([
   "closesOn",
 ]);
 
-/** «El lugar era «Pabellón A» y ahora es «Pabellón B»». What was read before, and what it says now. */
+/** What it says now and, after it, what they had read. */
 export function changeText(
   { field, before, after }: EventChange["changes"][number],
   currency: string
-): string {
-  if (field === "status") return "Se ha cancelado.";
+): { now: string; before: string | null } {
+  if (field === "status") return { now: "Cancelado", before: null };
   const said = (value: string | number | null) => {
     if (value === null) return field === "priceCents" ? "gratis" : "sin poner";
     if (field === "priceCents") return money(Number(value), currency);
     return DAYS.has(field) ? dayText(String(value)) : String(value);
   };
-  const what: Record<ChangedField, string> = {
-    title: "El nombre",
-    startsOn: "El día",
-    endsOn: "El último día",
-    startsAt: "La hora",
-    place: "El lugar",
-    closesOn: "El último día para apuntarse",
-    priceCents: "El precio",
-  };
-  return `${what[field]}: antes, ${said(before)}; ahora, ${said(after)}.`;
+  return { now: said(after), before: said(before) };
 }
 
 /** What she sends to the group of WhatsApp of the clubs. The link goes on a line of its own. */
 export const inviteText = (poster: EventPoster, link: string) =>
-  `${EVENT_KINDS[poster.kind]}: ${poster.title}\n${whenText(poster)}\n${poster.place}\n\nPodéis apuntar a vuestras gimnastas hasta el ${dayAndMonth(poster.closesOn)} desde aquí:\n${link}`;
+  `${EVENT_KINDS[poster.kind]}: ${poster.title}\n${whenText(poster)}\n${poster.place}\n\nPodéis apuntar gimnastas hasta el ${dayAndMonth(poster.closesOn)} desde aquí:\n${link}`;
+
+const CHANGED: Record<ChangedField, string> = {
+  title: "el nombre",
+  startsOn: "el día",
+  endsOn: "el último día",
+  startsAt: "la hora",
+  place: "el lugar",
+  closesOn: "el plazo para apuntarse",
+  priceCents: "el precio",
+};
+export const changedWord = (field: ChangedField | "status") =>
+  field === "status" ? "el evento" : CHANGED[field];
+
+/** «Ha cambiado la hora», «Han cambiado la hora y el lugar». */
+export function changedTitle(changes: readonly EventChange[]): string {
+  const words = [
+    ...new Set(
+      changes.flatMap((one) =>
+        one.changes.map(({ field }) => changedWord(field))
+      )
+    ),
+  ];
+  return `${words.length === 1 ? "Ha" : "Han"} cambiado ${joinNames(words)}`;
+}

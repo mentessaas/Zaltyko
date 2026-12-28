@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { cn } from "@/lib/utils";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import {
   CATEGORIES_MAX,
@@ -19,6 +20,7 @@ import {
 } from "@/modules/club-events/domain/club-event";
 
 import { ClubDialog } from "../ClubDialog";
+import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { fieldClass } from "../schedule/fields";
@@ -106,16 +108,33 @@ export function EventForm({
       })) ?? [newCategory("Categoría única")]
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  /** What is wrong, and in which field: she is taken to it, also when it was closed. */
+  const [error, setError] = useState<{
+    words: string;
+    field: string | null;
+  } | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+
   const look = EVENT_LOOKS[kind];
   const heading = event ? "Cambiar el evento" : "Un evento nuevo";
 
-  const fail = (words: string) => {
-    setError(words);
+  const fail = (words: string, field: string | null = null) => {
+    setError({ words, field });
     setBusy(false);
-    requestAnimationFrame(() => alert.current?.focus());
+    requestAnimationFrame(() => {
+      const wrong = field ? form.current?.elements.namedItem(field) : null;
+      if (!(wrong instanceof HTMLElement)) return alert.current?.focus();
+      const closed = wrong.closest("details");
+      if (closed) closed.open = true;
+      wrong.focus();
+      wrong.scrollIntoView?.({ block: "center" });
+    });
   };
+  const field = (name: string) => ({
+    name,
+    "aria-invalid": error?.field === name || undefined,
+  });
   const put = (key: string, change: Partial<CategoryDraft>) =>
     setCategories((now) =>
       now.map((one) => (one.key === key ? { ...one, ...change } : one))
@@ -123,18 +142,17 @@ export function EventForm({
 
   const save = async () => {
     if (busy) return;
-    const numbers = [
-      cents(price),
-      whole(places),
-      ...categories.flatMap((one) => [
-        whole(one.from),
-        whole(one.to),
-        whole(one.places),
+    if (Number.isNaN(cents(price)))
+      return fail("El precio va así: 12 o 12,50.", "priceCents");
+    const wrongNumber = [
+      ["places", places],
+      ...categories.flatMap((one, index) => [
+        [`categories.${index}.bornFrom`, one.from],
+        [`categories.${index}.bornTo`, one.to],
+        [`categories.${index}.places`, one.places],
       ]),
-    ];
-    if (Number.isNaN(numbers[0])) return fail("El precio va así: 12 o 12,50.");
-    if (numbers.some((value) => Number.isNaN(value)))
-      return fail("Los años y las plazas van solo con números.");
+    ].find(([, value]) => Number.isNaN(whole(value!)));
+    if (wrongNumber) return fail("Aquí van solo números.", wrongNumber[0]);
     const poster = {
       organizationId,
       kind,
@@ -163,15 +181,22 @@ export function EventForm({
           clientRequestId: request.current,
         });
     if (!read.success) {
-      const said = read.error.issues.find(
-        ({ message }) => !/^(Invalid|Too |Unrecognized|Expected)/.test(message)
-      );
+      const { issues } = read.error;
+      const said =
+        issues.find(
+          ({ message }) =>
+            !/^(Invalid|Too |Unrecognized|Expected)/.test(message)
+        ) ?? issues[0]!;
       return fail(
-        said?.message ?? "Algún año o número de plazas no puede ser. Míralos."
+        said === issues[0] &&
+          /^(Invalid|Too |Unrecognized|Expected)/.test(said.message)
+          ? "Ese número no puede ser. Míralo."
+          : said.message,
+        said.path.join(".")
       );
     }
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       const done = await clubRequest<{ id?: string }>(
         event ? `/api/v1/owner/events/${event.id}` : "/api/v1/owner/events",
@@ -196,8 +221,9 @@ export function EventForm({
       className="w-[min(760px,calc(100%-24px))]"
     >
       <form
+        ref={form}
         noValidate
-        onChange={() => setError("")}
+        onChange={() => setError(null)}
         onSubmit={(submitted) => {
           submitted.preventDefault();
           void save();
@@ -235,6 +261,7 @@ export function EventForm({
               ))}
             </div>
             <Field
+              {...field("title")}
               label="Cómo se llama"
               value={title}
               onChange={setTitle}
@@ -244,6 +271,7 @@ export function EventForm({
           <Part title="¿Cuándo y dónde?">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
               <Field
+                {...field("startsOn")}
                 label="Día"
                 type="date"
                 min={event ? undefined : today}
@@ -255,19 +283,7 @@ export function EventForm({
                 }}
               />
               <Field
-                label="Último día, si dura más"
-                type="date"
-                min={startsOn || undefined}
-                value={endsOn}
-                onChange={setEndsOn}
-              />
-              <Field
-                label="Hora, si la sabes"
-                type="time"
-                value={startsAt}
-                onChange={setStartsAt}
-              />
-              <Field
+                {...field("closesOn")}
                 label="Se apuntan hasta el"
                 type="date"
                 max={startsOn || undefined}
@@ -276,6 +292,7 @@ export function EventForm({
               />
             </div>
             <Field
+              {...field("place")}
               label="Dónde es"
               value={place}
               onChange={setPlace}
@@ -283,15 +300,57 @@ export function EventForm({
               hint="El pabellón y la calle, para que lleguen."
             />
           </Part>
-          <Part
-            title="¿En qué categorías?"
-            hint="Con los años de nacimiento, Zaltyko pone a cada gimnasta en la suya. Si da igual la edad, déjalos vacíos."
-          >
-            <ul className="grid gap-4">
-              {categories.map((one, index) => (
-                <li key={one.key} className="rounded-[18px] bg-club-fill p-4">
-                  <div className="grid gap-2 [--club-fill:var(--club-bg)]">
+          <div className="grid gap-2">
+            <Fold
+              title="Hora, o más de un día"
+              open={Boolean(
+                before && (before.startsAt || before.endsOn !== before.startsOn)
+              )}
+            >
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                <Field
+                  {...field("startsAt")}
+                  label="Hora a la que empieza"
+                  type="time"
+                  value={startsAt}
+                  onChange={setStartsAt}
+                />
+                <Field
+                  {...field("endsOn")}
+                  label="Último día"
+                  type="date"
+                  min={startsOn || undefined}
+                  value={endsOn}
+                  onChange={setEndsOn}
+                />
+              </div>
+            </Fold>
+            <Fold
+              title={
+                categories.length > 1
+                  ? `${categories.length} categorías`
+                  : "Categorías por edad"
+              }
+              open={Boolean(
+                before &&
+                (before.categories.length > 1 ||
+                  before.categories.some(
+                    (one) => one.bornFrom || one.bornTo || one.places
+                  ))
+              )}
+            >
+              <p className="text-club-soft">
+                Con los años de nacimiento, Zaltyko pone a cada gimnasta en la
+                suya. Si da igual la edad, déjalos vacíos.
+              </p>
+              <ul className="grid gap-3">
+                {categories.map((one, index) => (
+                  <li
+                    key={one.key}
+                    className="grid gap-2 rounded-[18px] bg-club-bg p-4 shadow-[inset_0_0_0_1px_var(--club-line)]"
+                  >
                     <Field
+                      {...field(`categories.${index}.name`)}
                       label="Nombre"
                       value={one.name}
                       onChange={(name) => put(one.key, { name })}
@@ -299,6 +358,7 @@ export function EventForm({
                     />
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
                       <Field
+                        {...field(`categories.${index}.bornFrom`)}
                         label="Año, desde"
                         inputMode="numeric"
                         value={one.from}
@@ -306,6 +366,7 @@ export function EventForm({
                         maxLength={4}
                       />
                       <Field
+                        {...field(`categories.${index}.bornTo`)}
                         label="Hasta"
                         inputMode="numeric"
                         value={one.to}
@@ -313,6 +374,7 @@ export function EventForm({
                         maxLength={4}
                       />
                       <Field
+                        {...field(`categories.${index}.places`)}
                         label="Plazas"
                         inputMode="numeric"
                         value={one.places}
@@ -334,47 +396,61 @@ export function EventForm({
                         </ClubButton>
                       ) : null}
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {categories.length < CATEGORIES_MAX ? (
-              <ClubButton
-                tone="soft"
-                className="justify-self-start"
-                onClick={() => setCategories((now) => [...now, newCategory()])}
-              >
-                Añadir otra categoría
-              </ClubButton>
-            ) : null}
-          </Part>
-          <Part title="Si quieres, cuenta más">
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                  </li>
+                ))}
+              </ul>
+              {categories.length < CATEGORIES_MAX ? (
+                <ClubButton
+                  tone="soft"
+                  className="justify-self-start"
+                  onClick={() =>
+                    setCategories((now) => [...now, newCategory()])
+                  }
+                >
+                  Añadir otra categoría
+                </ClubButton>
+              ) : null}
+            </Fold>
+            <Fold
+              title="Precio, plazas y contacto"
+              open={Boolean(
+                before &&
+                (before.priceCents ||
+                  before.places ||
+                  before.contact ||
+                  before.details)
+              )}
+            >
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                <Field
+                  {...field("priceCents")}
+                  label={`Precio por gimnasta (${currency === "MXN" ? "$" : "€"})`}
+                  inputMode="decimal"
+                  value={price}
+                  onChange={setPrice}
+                  maxLength={9}
+                  hint="Te lo pagan a ti, no por Zaltyko."
+                />
+                <Field
+                  {...field("places")}
+                  label="Plazas en total"
+                  inputMode="numeric"
+                  value={places}
+                  onChange={setPlaces}
+                  maxLength={4}
+                />
+              </div>
               <Field
-                label={`Precio por gimnasta (${currency === "MXN" ? "$" : "€"})`}
-                inputMode="decimal"
-                value={price}
-                onChange={setPrice}
-                maxLength={8}
-                hint="Te lo pagan a ti, no por Zaltyko."
+                {...field("contact")}
+                label="Con quién hablar"
+                value={contact}
+                onChange={setContact}
+                maxLength={120}
+                hint="Un nombre y un teléfono o un correo. Lo ve quien tenga el enlace."
               />
-              <Field
-                label="Plazas en total"
-                inputMode="numeric"
-                value={places}
-                onChange={setPlaces}
-                maxLength={4}
-              />
-            </div>
-            <Field
-              label="Con quién hablar"
-              value={contact}
-              onChange={setContact}
-              maxLength={120}
-              hint="Un nombre y un teléfono o un correo. Lo ve quien tenga el enlace."
-            />
-            <Details value={details} onChange={setDetails} />
-          </Part>
+              <Details value={details} onChange={setDetails} />
+            </Fold>
+          </div>
         </div>
         <div className="sticky bottom-0 grid gap-2 border-t border-club-line bg-club-bg px-5 py-3 sm:px-7">
           <p
@@ -383,7 +459,7 @@ export function EventForm({
             tabIndex={-1}
             className="font-semibold text-club-due outline-none empty:hidden"
           >
-            {error}
+            {error?.words}
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <ClubButton type="submit" disabled={busy}>
@@ -426,6 +502,35 @@ function Part({
   );
 }
 
+/** What most events do not need, closed until she wants it. */
+function Fold({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details
+      open={open || undefined}
+      className="group rounded-[18px] shadow-[inset_0_0_0_1px_var(--club-line)]"
+    >
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
+        <ClubIcon
+          name="siguiente"
+          className="text-club-soft group-open:rotate-180"
+        />
+      </summary>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 pb-4 pt-1">
+        {children}
+      </div>
+    </details>
+  );
+}
+
 function Field({
   label,
   hint,
@@ -450,7 +555,10 @@ function Field({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className={fieldClass}
+        className={cn(
+          fieldClass,
+          "aria-[invalid=true]:shadow-[inset_0_0_0_2px_var(--club-due)]"
+        )}
         {...input}
       />
       {hint ? (

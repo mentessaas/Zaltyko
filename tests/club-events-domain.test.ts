@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  changedTitle,
   changeText,
   dayText,
   inviteText,
@@ -167,13 +168,26 @@ describe("the words of the screens", () => {
       priceCents: 1200,
     });
     expect(
-      changes.map((one) => changeText(one, "EUR").replace(/\u00a0/g, " "))
+      changes.map((one) =>
+        Object.values(changeText(one, "EUR"))
+          .join(" | ")
+          .replace(/\u00a0/g, " ")
+      )
     ).toEqual([
-      "El día: antes, 13 de marzo de 2027; ahora, 20 de marzo de 2027.",
-      "La hora: antes, sin poner; ahora, 10:00.",
-      "El precio: antes, gratis; ahora, 12 €.",
+      "20 de marzo de 2027 | 13 de marzo de 2027",
+      "10:00 | sin poner",
+      "12 € | gratis",
     ]);
     expect(changesOf(before, before)).toEqual([]);
+    expect(changedTitle([{ at: "", changes }])).toBe(
+      "Han cambiado el día, la hora y el precio"
+    );
+    expect(
+      changedTitle([
+        { at: "", changes: [changes[0]!] },
+        { at: "", changes: [changes[0]!] },
+      ])
+    ).toBe("Ha cambiado el día");
   });
   it("the message carries the link on a line of its own", () => {
     const poster = {

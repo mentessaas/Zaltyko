@@ -9,7 +9,10 @@ import {
 } from "@/modules/club-events/domain/club-event";
 
 import { ClubIcon } from "../ClubIcon";
+import { SUNNY } from "../EmptyStage";
 import { Cloth, groupVars } from "../Leotard";
+import { pageClip } from "../web/looks";
+import { stillOf } from "../web/story/who";
 import {
   categoryText,
   dayText,
@@ -90,7 +93,7 @@ export function EventHead({
   return (
     <header
       style={groupVars(look)}
-      className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-5 text-club-paper [--club-focus:#ffffff] sm:p-8 lg:rounded-[30px] lg:p-11 print:rounded-none print:bg-transparent print:p-0 print:text-[#161a3a]"
+      className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-5 text-club-paper [--club-focus:#ffffff] sm:p-7 lg:rounded-[30px] lg:p-9 print:rounded-none print:bg-transparent print:p-0 print:text-[#161a3a]"
     >
       <span className="absolute inset-0 -z-10 print:hidden">
         <Cloth look={look} />
@@ -194,14 +197,7 @@ const List = ({ items }: { items: string[] }) =>
     </ul>
   );
 
-/** One event in the list, in its colours. What is over steps back. */
-export function EventCard({
-  href,
-  event,
-  detail,
-  state,
-  large = false,
-}: {
+interface EventCardProps {
   href: string;
   event: {
     kind: EventKind;
@@ -215,9 +211,51 @@ export function EventCard({
   /** What is there to know now: «3 gimnastas por mirar». */
   detail: ReactNode;
   state?: ReactNode;
-  /** The next one, across the whole page. */
-  large?: boolean;
-}) {
+}
+
+/** The next event: the stage of the club, in the light cloth of its kind and with a gymnast. */
+export function NextEvent({ href, event, detail, state }: EventCardProps) {
+  const look = EVENT_LOOKS[event.kind];
+  return (
+    <Link
+      href={href}
+      style={groupVars(look)}
+      className={cn(SUNNY, "block [--club-focus-offset:3px]")}
+    >
+      <Cloth look={look} />
+      <span className="relative grid items-center gap-x-10 gap-y-3 px-6 pb-7 pt-6 sm:px-9 md:min-h-[min(50vh,430px)] md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-14">
+        <span className="grid min-w-0 justify-items-start gap-2.5">
+          <span className="text-lg font-semibold">
+            {EVENT_KINDS[event.kind]}
+          </span>
+          <b className="text-balance break-words font-club-display text-[clamp(32px,4.4vw,58px)] font-bold leading-none">
+            {event.title}
+          </b>
+          <span className="max-w-[42ch] text-lg leading-snug lg:text-xl">
+            {whenText(event)}. {event.place}
+          </span>
+          {state ? (
+            <span className="mt-1 rounded-lg bg-club-ink px-3 py-1.5 font-semibold text-white">
+              {state}
+            </span>
+          ) : null}
+          <span className="font-semibold">{detail}</span>
+        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- six kilobytes, already in its size. */}
+        <img
+          src={stillOf({ clip: pageClip(look), look })}
+          alt=""
+          width={776}
+          height={656}
+          className="mx-auto h-auto w-full max-w-[260px] max-md:order-first max-md:-my-4 md:max-w-[480px]"
+        />
+      </span>
+    </Link>
+  );
+}
+
+/** One event in the list, in its colours. What is over steps back. */
+export function EventCard({ href, event, detail, state }: EventCardProps) {
   const look = EVENT_LOOKS[event.kind];
   const worn = event.over || event.status === "cancelled";
   return (
@@ -226,8 +264,6 @@ export function EventCard({
       style={groupVars(look)}
       className={cn(
         "club-edge relative isolate grid content-start gap-1 overflow-clip rounded-[22px] p-5 sm:p-6",
-        large &&
-          "sm:min-h-[260px] sm:content-center sm:gap-2.5 lg:rounded-[30px] lg:p-11 lg:text-lg",
         worn
           ? "club-worn"
           : "bg-group text-club-paper [--club-focus-offset:3px]"
@@ -241,12 +277,7 @@ export function EventCard({
           ? `${EVENT_KINDS[event.kind]}. ${event.status === "cancelled" ? "Cancelado" : "Ya ha pasado"}`
           : EVENT_KINDS[event.kind]}
       </span>
-      <b
-        className={cn(
-          "break-words font-club-display text-[26px] font-bold leading-[1.08]",
-          large && "text-[clamp(28px,4vw,50px)]"
-        )}
-      >
+      <b className="break-words font-club-display text-[26px] font-bold leading-[1.08]">
         {event.title}
       </b>
       <span className="mt-1">

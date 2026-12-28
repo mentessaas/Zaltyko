@@ -19,6 +19,7 @@ import {
 } from "@/modules/club-events/domain/club-event";
 
 import { ClubDialog } from "../ClubDialog";
+import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { money } from "../gymnasts/facts";
@@ -142,11 +143,15 @@ export function OrganisedEvent({
         ) : null}
         {may ? (
           <ClubButton tone="ghost" onClick={() => setOpen("change")}>
-            Cambiar algo
+            Cambiar
           </ClubButton>
         ) : null}
       </EventHead>
-      <ClubNotice ref={status} onClose={command.clear}>
+      <ClubNotice
+        ref={status}
+        onClose={command.clear}
+        above={waitingCount > 0 && may}
+      >
         {command.said}
       </ClubNotice>
 
@@ -215,7 +220,7 @@ export function OrganisedEvent({
               {cancelled
                 ? "Al cancelarlo dejaste de ver los nombres que habían mandado los demás clubes."
                 : event.over
-                  ? `Los nombres se borran ${NAMES_DAYS} días después del evento. Se queda cuántas vinieron de cada club.`
+                  ? `Los nombres se borran ${NAMES_DAYS} días después del evento. Se queda el número de gimnastas de cada club.`
                   : "Ahora mismo no puedes ver los nombres. Escríbenos a hola@zaltyko.com."}
             </p>
           </Piece>
@@ -234,15 +239,15 @@ export function OrganisedEvent({
 
         <Piece title="Lo que ven los clubes" className="print:hidden">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
-          {may ? (
-            <More
-              event={event}
-              inside={inside}
-              pastDeadline={poster.closesOn < today}
-              command={command}
-            />
-          ) : null}
         </Piece>
+        {may ? (
+          <More
+            event={event}
+            inside={inside}
+            pastDeadline={poster.closesOn < today}
+            command={command}
+          />
+        ) : null}
       </div>
 
       {open === "link" && event.linkToken ? (
@@ -309,19 +314,60 @@ function Waiting({
     : !isIn.length
       ? `Dejar fuera ${gymnasts(count)}`
       : `Aceptar ${isIn.length} y dejar fuera ${isOut.length}`;
-  const save = () =>
-    command.send(
-      [...inParts("accept", isIn), ...inParts("refuse", isOut)],
-      isIn.length
-        ? `${gymnasts(isIn.length)} más dentro.`
-        : "Hecho. Sus clubes verán que no entran."
+  /** Why it could not be done, beside the button. */
+  const [error, setError] = useState<string | null>(null);
+  const save = async () =>
+    setError(
+      await command.send(
+        [...inParts("accept", isIn), ...inParts("refuse", isOut)],
+        isIn.length
+          ? `${gymnasts(isIn.length)} más dentro.`
+          : "Hecho. Sus clubes verán que no entran.",
+        true
+      )
     );
+  // How many fit, before she presses: of the event and of each category.
+  const inside = event.clubs.flatMap(({ entries }) =>
+    entries.filter(is("accepted"))
+  );
+  const room = [
+    {
+      name: "En total",
+      places: event.poster.places,
+      asked: isIn.length,
+      taken: inside.length,
+    },
+    ...event.categories.map(({ id, name, places }) => ({
+      name,
+      places,
+      asked: isIn.filter(({ categoryId }) => categoryId === id).length,
+      taken: inside.filter(({ categoryId }) => categoryId === id).length,
+    })),
+  ].flatMap(({ name, places, asked, taken }) =>
+    places && asked ? [{ name, asked, left: Math.max(0, places - taken) }] : []
+  );
   return (
     <Piece title={`${gymnasts(count)} por mirar`} className="print:hidden">
       {mayWrite ? (
         <p className="mt-1 text-club-soft">
           Entran todos estos nombres. Toca el que no.
         </p>
+      ) : null}
+      {room.length ? (
+        <ul className="mt-2">
+          {room.map(({ name, asked, left }) => (
+            <li
+              key={name}
+              className={cn(
+                "font-medium",
+                asked > left && "font-semibold text-club-due"
+              )}
+            >
+              {name}: {asked} {asked === 1 ? "nombre" : "nombres"},{" "}
+              {left === 1 ? "queda 1 plaza" : `quedan ${left} plazas`}
+            </li>
+          ))}
+        </ul>
       ) : null}
       <div className="mt-4 grid gap-6">
         {clubs.map((club) => (
@@ -384,7 +430,13 @@ function Waiting({
         ))}
       </div>
       {mayWrite ? (
-        <div className="sticky bottom-[calc(var(--club-tabs-height,0px)+8px)] z-10 mt-4 flex rounded-[20px] bg-club-bg p-2 shadow-[0_0_0_1px_var(--club-line),0_8px_24px_#0b0d2026] lg:bottom-4 lg:w-fit">
+        <div className="sticky bottom-[calc(var(--club-tabs-height,0px)+8px)] z-10 mt-4 grid gap-2 rounded-[20px] bg-club-bg p-2 shadow-[0_0_0_1px_var(--club-line),0_8px_24px_#0b0d2026] lg:bottom-4 lg:w-fit">
+          <p
+            role="alert"
+            className="px-2 pt-1 font-semibold text-club-due empty:hidden"
+          >
+            {error}
+          </p>
           <ClubButton
             className="w-full"
             disabled={command.busy}
@@ -531,7 +583,7 @@ function Inside({
                     {mayWrite && !gone ? (
                       <ClubButton
                         tone="ghost"
-                        className="px-2 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 print:hidden"
+                        className="px-2 text-club-soft max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 print:hidden"
                         disabled={command.busy}
                         aria-label={`Sacar a ${nameOf(entry)}`}
                         onClick={() => setTaking(entry.id)}
@@ -633,7 +685,7 @@ function Clubs({
                         ? "Nadie dentro todavía"
                         : "Nadie en la lista"}
                     {priceCents && inside && !club.own
-                      ? `, ${money(priceCents * inside, currency)}`
+                      ? `, ${money(priceCents * inside, currency)}${club.paid ? ", pagado" : ""}`
                       : ""}
                   </span>
                 </p>
@@ -649,11 +701,14 @@ function Clubs({
                   <span className="flex flex-wrap gap-1.5">
                     {priceCents && (inside || club.paid) ? (
                       <ClubButton
-                        tone="soft"
-                        aria-pressed={club.paid}
-                        aria-label={`${club.name} ha pagado`}
+                        tone={club.paid ? "ghost" : "soft"}
+                        aria-label={
+                          club.paid
+                            ? `Deshacer: ${club.name} no ha pagado`
+                            : `Marcar que ${club.name} ha pagado`
+                        }
                         disabled={command.busy}
-                        className="aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+                        className={club.paid ? "text-club-soft" : undefined}
                         onClick={() =>
                           void command.send(
                             [
@@ -668,7 +723,7 @@ function Clubs({
                           )
                         }
                       >
-                        {club.paid ? "Ha pagado" : "Marcar que ha pagado"}
+                        {club.paid ? "Deshacer el pago" : "Marcar pagado"}
                       </ClubButton>
                     ) : null}
                     {event.over ? null : (
@@ -732,13 +787,15 @@ function More({
   const act = (action: string, done: string) =>
     void command.send([{ action }], done).then(() => setAsking(null));
   return (
-    <details className="mt-6">
-      <summary className="inline-flex min-h-12 cursor-pointer items-center font-semibold underline-offset-4 hover:underline">
-        {pastDeadline
-          ? "Cambiar el enlace o cancelar"
-          : "Cerrar la inscripción, cambiar el enlace o cancelar"}
+    <details className="group rounded-[24px] bg-club-bg px-5 sm:px-7 lg:rounded-[28px] lg:px-9 print:hidden">
+      <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+        Más opciones
+        <ClubIcon
+          name="siguiente"
+          className="text-club-soft group-open:rotate-180"
+        />
       </summary>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 pb-5">
         {pastDeadline ? null : (
           <ClubButton
             tone="soft"
@@ -769,59 +826,61 @@ function More({
           Cancelar el evento
         </ClubButton>
       </div>
-      {asking === "new_link" ? (
-        <Sure
-          title="¿Cambiar el enlace?"
-          yes="Sí, cambiarlo"
-          no="No, dejarlo"
-          busy={command.busy}
-          onNo={() => setAsking(null)}
-          onYes={() =>
-            act(
-              "new_link",
-              "Hecho. El enlace de antes ya no funciona: pasa el nuevo."
-            )
-          }
-        >
-          El que has pasado deja de funcionar. Los clubes que ya están apuntados
-          siguen dentro.
-        </Sure>
-      ) : null}
-      {asking === "stop_link" ? (
-        <Sure
-          title="¿Dejar el evento sin enlace?"
-          yes="Sí, quitarlo"
-          no="No, dejarlo"
-          busy={command.busy}
-          onNo={() => setAsking(null)}
-          onYes={() =>
-            act("stop_link", "Hecho. Nadie más puede entrar con el enlace.")
-          }
-        >
-          No podrá entrar ningún club más. Los que ya están siguen dentro y
-          pueden apuntar gimnastas.
-        </Sure>
-      ) : null}
-      {asking === "cancel" ? (
-        <Sure
-          title="¿Cancelar el evento?"
-          yes="Sí, cancelarlo"
-          no="No, sigue en pie"
-          danger
-          busy={command.busy}
-          onNo={() => setAsking(null)}
-          onYes={() =>
-            act(
-              "cancel",
-              "Evento cancelado. Los clubes apuntados lo verán en su página."
-            )
-          }
-        >
-          No se puede deshacer.{" "}
-          {inside ? `Dejas de ver los nombres de ${gymnasts(inside)}. ` : ""}
-          Zaltyko no avisa por correo: díselo tú a los clubes.
-        </Sure>
-      ) : null}
+      <div className="pb-5 empty:hidden">
+        {asking === "new_link" ? (
+          <Sure
+            title="¿Cambiar el enlace?"
+            yes="Sí, cambiarlo"
+            no="No, dejarlo"
+            busy={command.busy}
+            onNo={() => setAsking(null)}
+            onYes={() =>
+              act(
+                "new_link",
+                "Hecho. El enlace de antes ya no funciona: pasa el nuevo."
+              )
+            }
+          >
+            El que has pasado deja de funcionar. Los clubes que ya están
+            apuntados siguen dentro.
+          </Sure>
+        ) : null}
+        {asking === "stop_link" ? (
+          <Sure
+            title="¿Dejar el evento sin enlace?"
+            yes="Sí, quitarlo"
+            no="No, dejarlo"
+            busy={command.busy}
+            onNo={() => setAsking(null)}
+            onYes={() =>
+              act("stop_link", "Hecho. Nadie más puede entrar con el enlace.")
+            }
+          >
+            No podrá entrar ningún club más. Los que ya están siguen dentro y
+            pueden apuntar gimnastas.
+          </Sure>
+        ) : null}
+        {asking === "cancel" ? (
+          <Sure
+            title="¿Cancelar el evento?"
+            yes="Sí, cancelarlo"
+            no="No, sigue en pie"
+            danger
+            busy={command.busy}
+            onNo={() => setAsking(null)}
+            onYes={() =>
+              act(
+                "cancel",
+                "Evento cancelado. Los clubes apuntados lo verán en su página."
+              )
+            }
+          >
+            No se puede deshacer.{" "}
+            {inside ? `Dejas de ver los nombres de ${gymnasts(inside)}. ` : ""}
+            Zaltyko no avisa por correo: díselo tú a los clubes.
+          </Sure>
+        ) : null}
+      </div>
     </details>
   );
 }
@@ -920,7 +979,7 @@ function ShareLink({
           </label>
           <textarea
             id={id}
-            rows={8}
+            rows={12}
             value={words}
             onChange={(changed) => setWords(changed.target.value)}
             className={`${fieldClass} py-3`}

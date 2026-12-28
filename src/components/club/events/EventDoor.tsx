@@ -124,10 +124,7 @@ export function EventDoor({
       }
     >
       <div
-        className={cn(
-          webWidth,
-          "min-h-dvh pb-14 pt-[84px] lg:pb-20 lg:pt-28"
-        )}
+        className={cn(webWidth, "min-h-dvh pb-14 pt-[84px] lg:pb-20 lg:pt-28")}
       >
         {state.at === "looking" ? (
           <p role="status" className="py-24 text-center text-lg">
@@ -168,7 +165,7 @@ export function EventDoor({
               <Sheet className="lg:order-last">
                 <section
                   aria-labelledby="door-join"
-                  className="grid gap-4 p-5 sm:p-7"
+                  className="grid gap-4 p-5 sm:p-7 lg:p-9"
                 >
                   {!state.taking ? (
                     <>

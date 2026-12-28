@@ -17,7 +17,7 @@ import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
 import { Sure } from "./OrganisedEvent";
 import { SendGymnasts } from "./SendGymnasts";
 import { useEventCommand } from "./useEventCommand";
-import { changeText, gymnasts } from "./words";
+import { changedTitle, changedWord, changeText, gymnasts } from "./words";
 
 /** The event for a club that goes: its own gymnasts, what has changed and the poster. It never says who else goes. */
 export function JoinedEvent({
@@ -46,6 +46,7 @@ export function JoinedEvent({
   );
   const state = cancelled ? "Cancelado" : over ? "Ya ha pasado" : null;
   const named = entries.filter(({ name }) => name);
+  const refused = named.filter(({ status }) => status === "refused");
   const emptied = entries.length - named.length;
   const may = mayWrite && !cancelled;
   const back = event.own
@@ -70,7 +71,9 @@ export function JoinedEvent({
 
       <div aria-busy={command.busy} className="contents">
         {event.changes.length ? (
-          <Piece title={cancelled ? "Se ha cancelado" : "Ha cambiado algo"}>
+          <Piece
+            title={cancelled ? "Se ha cancelado" : changedTitle(event.changes)}
+          >
             <ul className="mt-3 grid gap-3">
               {event.changes.map(({ at, changes }) => (
                 <li
@@ -81,7 +84,7 @@ export function JoinedEvent({
                   <span className="min-w-0 break-words font-medium">
                     {changes.map((one) => (
                       <span key={one.field} className="block">
-                        {changeText(one, poster.currency)}
+                        <Changed change={one} currency={poster.currency} />
                       </span>
                     ))}
                   </span>
@@ -103,7 +106,8 @@ export function JoinedEvent({
           {named.length ? (
             event.categories.map((category) => {
               const rows = named.filter(
-                ({ categoryId }) => categoryId === category.id
+                ({ categoryId, status }) =>
+                  categoryId === category.id && status !== "refused"
               );
               return rows.length ? (
                 <div key={category.id} className="mt-6">
@@ -138,6 +142,25 @@ export function JoinedEvent({
                       : "Ahora no se puede apuntar a nadie más. Habla con quien lo organiza."}
             </p>
           )}
+          {refused.length ? (
+            <div className="mt-6">
+              <h3 className="text-lg font-semibold">No entran</h3>
+              <ul className="mt-1">
+                {refused.map((entry) => (
+                  <Entry
+                    key={`${entry.id}${entry.revision}`}
+                    entry={entry}
+                    organiser={poster.organiser}
+                    open={open}
+                    may={may}
+                    over={over}
+                    own={event.own}
+                    command={command}
+                  />
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {emptied && named.length ? (
             <p className="mt-4 text-club-soft">
               Y{" "}
@@ -161,7 +184,7 @@ export function JoinedEvent({
         </Piece>
 
         {event.own ? null : (
-          <p className="max-w-[72ch] px-3 py-2 text-[15px] sm:px-7">
+          <p className="max-w-[72ch] px-5 py-3 text-[15px] sm:px-7 lg:px-9">
             {poster.organiser} ve solo lo que mandáis: nombre, apellidos, año,
             categoría y quién entrena. Los demás clubes no ven vuestra lista ni
             vosotros la suya. {NAMES_DAYS} días después se borra.
@@ -187,6 +210,29 @@ export function JoinedEvent({
         />
       ) : null}
     </EventCloth>
+  );
+}
+
+/** What it says now, and what they had read. */
+function Changed({
+  change,
+  currency,
+}: {
+  change: Joined["changes"][number]["changes"][number];
+  currency: string;
+}) {
+  const { now, before } = changeText(change, currency);
+  const word = changedWord(change.field);
+  return (
+    <>
+      {before === null
+        ? null
+        : `${word.charAt(0).toUpperCase()}${word.slice(1)}: `}
+      <b className="font-semibold">{now}</b>
+      {before === null ? null : (
+        <span className="text-club-soft"> (antes, {before})</span>
+      )}
+    </>
   );
 }
 
@@ -224,7 +270,7 @@ function Entry({
   return (
     <li className="border-b border-club-line py-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-40">
+        <p className="min-w-0 flex-1 basis-32">
           <b
             className={cn(
               "block break-words font-semibold",
@@ -253,22 +299,22 @@ function Entry({
             {over || gone ? null : (
               <ClubButton
                 tone="ghost"
-                className="px-2.5"
+                className="px-2.5 text-club-soft"
                 disabled={command.busy}
-                aria-label={`${entry.status === "refused" ? "Quitar de la lista a" : "Ya no va"} ${entry.name}`}
+                aria-label={`${entry.status === "refused" ? "Quitar de la lista a" : "Dar de baja a"} ${entry.name}`}
                 onClick={() =>
                   entry.status === "refused"
                     ? act("withdraw", "Hecho: ya no está en la lista.")
                     : setAsking("withdraw")
                 }
               >
-                {entry.status === "refused" ? "Quitar de la lista" : "Ya no va"}
+                {entry.status === "refused" ? "Quitar" : "Dar de baja"}
               </ClubButton>
             )}
             {gone || over ? (
               <ClubButton
                 tone="ghost"
-                className="px-2.5"
+                className="px-2.5 text-club-soft"
                 disabled={command.busy}
                 aria-label={`Borrar el nombre de ${entry.name}`}
                 onClick={() => setAsking("forget")}

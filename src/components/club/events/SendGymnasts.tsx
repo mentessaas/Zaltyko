@@ -65,6 +65,7 @@ export function SendGymnasts({
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [wrong, setWrong] = useState<string | null>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const find = useId();
@@ -108,16 +109,28 @@ export function SendGymnasts({
       ? Number(picked.get(one.id)!.year)
       : null);
 
-  const fail = (text: string) => {
+  /** Also shows her which one, however long the list is. */
+  const fail = (text: string, field: string | null = null) => {
     setError(text);
-    requestAnimationFrame(() => alert.current?.focus());
+    setWrong(field);
+    requestAnimationFrame(() => {
+      const box = field
+        ? alert.current
+            ?.closest("dialog")
+            ?.querySelector<HTMLElement>(`[name="${field}"]`)
+        : null;
+      if (!box) return alert.current?.focus();
+      box.focus();
+      box.scrollIntoView?.({ block: "center" });
+    });
   };
   const move = (to: typeof step) => {
     setError("");
+    setWrong(null);
     setStep(to);
     requestAnimationFrame(() => {
       heading.current?.focus();
-      heading.current?.closest("dialog")?.scrollTo({ top: 0 });
+      heading.current?.closest("dialog")?.scrollTo?.({ top: 0 });
     });
   };
   const next = () => {
@@ -126,10 +139,24 @@ export function SendGymnasts({
       return fail(
         `Como mucho, ${CLUB_ENTRIES_MAX} gimnastas de un club en un evento.`
       );
+    // She may be looking at one group only: the ones that lack something have to be there to be seen.
+    const show = (text: string, field: string) => {
+      setGroup(null);
+      setWords("");
+      fail(text, field);
+    };
     const year = chosen.find((one) => !yearOf(one));
-    if (year) return fail(`Falta el año de nacimiento de ${year.name}.`);
+    if (year)
+      return show(
+        `Falta el año de nacimiento de ${year.name}.`,
+        `year-${year.id}`
+      );
     const category = chosen.find(({ id }) => !picked.get(id)!.categoryId);
-    if (category) return fail(`Elige la categoría de ${category.name}.`);
+    if (category)
+      return show(
+        `Elige la categoría de ${category.name}.`,
+        `category-${category.id}`
+      );
     move("check");
   };
   const send = async () => {
@@ -277,15 +304,28 @@ export function SendGymnasts({
                                 inputMode="numeric"
                                 maxLength={4}
                                 value={pick.year}
-                                onChange={(changed) =>
+                                name={`year-${one.id}`}
+                                aria-invalid={
+                                  wrong === `year-${one.id}` || undefined
+                                }
+                                onChange={(changed) => {
+                                  const written = changed.target.value.replace(
+                                    /\D/g,
+                                    ""
+                                  );
+                                  // Her year chooses the category, as the one of her file does.
+                                  const only =
+                                    written.length === 4
+                                      ? categoryFor(categories, Number(written))
+                                      : null;
                                   put(one.id, {
                                     ...pick,
-                                    year: changed.target.value.replace(
-                                      /\D/g,
-                                      ""
-                                    ),
-                                  })
-                                }
+                                    year: written,
+                                    ...(only
+                                      ? { categoryId: only, asks: false }
+                                      : {}),
+                                  });
+                                }}
                                 className={cn(fieldClass, "w-28")}
                               />
                             </label>
@@ -309,6 +349,10 @@ export function SendGymnasts({
                             <label className="grid min-w-0 flex-1 basis-56 gap-1 text-[15px] font-semibold">
                               Categoría
                               <select
+                                name={`category-${one.id}`}
+                                aria-invalid={
+                                  wrong === `category-${one.id}` || undefined
+                                }
                                 value={pick.categoryId}
                                 onChange={(changed) =>
                                   put(one.id, {
