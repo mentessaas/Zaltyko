@@ -332,7 +332,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
           <div className="grid gap-2">
             <div className="max-w-[220px]">{amount("price", "Cuánto paga cada una", price, setPrice)}</div>
             {last ? <p className="text-[15px] text-club-soft">Lo de la última vez.</p> : null}
-            {kind === "enrolment" && old ? (
+            {kind === "enrolment" && old && !again ? (
               <button type="button" disabled={held} onClick={() => setReturning(price)} className={text}>
                 Otro precio a quien ya estaba
               </button>
@@ -397,7 +397,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
               .
             </p>
           ) : null}
-          {can.length ? (
+          {can.length && !(again && !picking) ? (
             picking ? (
               <>
                 <p className="text-club-soft">Toca a quien no lo paga.</p>
