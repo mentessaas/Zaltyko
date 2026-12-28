@@ -2341,6 +2341,15 @@ describe("consumeSaasReconciliationBatch: paid invoice grants", () => {
     });
   });
 
+  it("does not give the plan back to a club that left the contract", async () => {
+    const left = "contract-withdrawal:sub_synthetic";
+    scenarioDecision(paidHash, { ...paidDecision, expected_entitlement_source_reference: left });
+    world.handlers.lockEntitlement = () => [lockedEntitlementRow({ source_reference: left })];
+    await expect(consume()).resolves.toEqual({ ...zero, claimed: 1, stale: 1 });
+    expect(paramsOf("insertResult")[0]!.at(-1)).toBe("contract_withdrawn");
+    expect(callsOf("updateEntitlement")).toEqual([]);
+  });
+
   it("refuses an invoice that is no longer the latest one", async () => {
     world.stripeSubscription = stripeSubscription({ latest_invoice: "in_newer" });
     const hash = canonicalHash({

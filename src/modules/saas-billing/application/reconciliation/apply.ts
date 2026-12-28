@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { withdrawnPlanReference } from "../contract-withdrawal-record";
 import { sameInstant } from "../reconciliation-time";
 import { objectRows } from "./canonical";
 import { fail } from "./errors";
@@ -180,6 +181,9 @@ export async function applyPaidInvoiceWithinTransaction(
   const entitlement = locked.entitlement;
   if (!invoice || !subscription || !entitlement) {
     return insertStaleWithinTransaction(tx, claim, decision, locked, hashEvidence(evidence), "paid_evidence_missing");
+  }
+  if (entitlement.source_reference === withdrawnPlanReference(subscription.subscription_reference)) {
+    return insertStaleWithinTransaction(tx, claim, decision, locked, hashEvidence(evidence), "contract_withdrawn");
   }
   const sourceReference = `stripe-invoice:${invoice.reference}`;
   const periodStillValid = Date.parse(invoice.periodEndsAt) > now.getTime();

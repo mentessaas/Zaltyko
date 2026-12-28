@@ -75,6 +75,8 @@ export const sendEmail = async ({
       "Content-Type": "application/json",
       "api-key": apiKey,
     },
+    // Whoever is waiting for this has more to do than the mail.
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       sender: { name: senderName, email: senderEmail },
       to: [{ email: normalizedTo }],

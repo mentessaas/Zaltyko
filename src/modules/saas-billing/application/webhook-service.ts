@@ -23,6 +23,7 @@ import {
   sendSaasContractConfirmationEmail,
   type SaasContractConfirmation,
 } from "./contract-confirmation-email";
+import { isContractWithdrawn } from "./contract-withdrawal-record";
 import {
   grantOrganizationEntitlement,
   lockOrganizationForSaasMutation,
@@ -885,6 +886,10 @@ async function processPaidInvoice(input: {
   }
 
   await lockOrganizationForSaasMutation(tx, organizationId);
+  if (await isContractWithdrawn(tx, { organizationId, environment: config.environment, subscriptionReference })) {
+    logger.error("saas_billing.paid_after_withdrawal", undefined, { organizationId, subscriptionReference, invoiceReference: invoiceId });
+    return { outcome: "ignored", organizationId };
+  }
   const [lockedOperation] = await tx
     .select()
     .from(organizationSaasCheckoutOperations)
@@ -1189,6 +1194,10 @@ async function syncSubscriptionStatus(input: {
       locked.providerAccountReference !== config.providerAccountReference) {
     return { outcome: "quarantined", organizationId: current.organizationId };
   }
+  // Until Stripe cancels a contract the club has left, it still says that it renews.
+  const cancelAtPeriodEnd = endsWithThePeriod(subscription) || (await isContractWithdrawn(tx, {
+    organizationId: locked.organizationId, environment: config.environment, subscriptionReference: subscriptionId,
+  }));
   if (!locked.lastProviderEventReference) {
     return { outcome: "quarantined", organizationId: locked.organizationId, quarantineReason: "missing_order_evidence" };
   }
@@ -1206,7 +1215,7 @@ async function syncSubscriptionStatus(input: {
     if (delta < 0) return { outcome: "ignored", organizationId: locked.organizationId };
     const canceledAt = typeof subscription.canceled_at === "number" ? subscription.canceled_at * 1000 : null;
     if (delta === 0 && (locked.providerStatus !== providerStatus ||
-        locked.cancelAtPeriodEnd !== endsWithThePeriod(subscription) ||
+        locked.cancelAtPeriodEnd !== cancelAtPeriodEnd ||
         (locked.canceledAt?.getTime() ?? null) !== canceledAt)) {
       return { outcome: "quarantined", organizationId: locked.organizationId, quarantineReason: "ambiguous_event_order" };
     }
@@ -1215,7 +1224,7 @@ async function syncSubscriptionStatus(input: {
     .update(organizationSaasSubscriptions)
     .set({
       providerStatus,
-      cancelAtPeriodEnd: endsWithThePeriod(subscription),
+      cancelAtPeriodEnd,
       canceledAt:
         typeof subscription.canceled_at === "number"
           ? new Date(subscription.canceled_at * 1000)
