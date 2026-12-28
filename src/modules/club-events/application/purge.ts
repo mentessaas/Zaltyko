@@ -1,0 +1,33 @@
+import { sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { rows } from "@/modules/coach-account/application/coach-account";
+
+import { NAMES_DAYS } from "../domain/club-event";
+import { isClubEventsStorageAvailable } from "./shared";
+
+/**
+ * The daily run: thirty days after an event, or once it is cancelled, the names go away. It looks at the tables and not at
+ * the switch: turning the events off does not keep the names of anybody.
+ */
+export async function eraseEventNames(): Promise<{ events: number; entries: number }> {
+  if (!(await isClubEventsStorageAvailable())) return { events: 0, entries: 0 };
+  return db.transaction(async (tx) => {
+    const due = await rows<{ id: string }>(
+      tx,
+      sql`select id::text from zaltyko.club_events where names_erased_at is null
+        and (status='cancelled' or (clock_timestamp() at time zone time_zone)::date > ends_on + ${sql.raw(String(NAMES_DAYS))})
+        order by ends_on, id limit 200 for update skip locked`
+    );
+    if (!due.length) return { events: 0, entries: 0 };
+    const ids = sql.join(due.map(({ id }) => sql`${id}::uuid`), sql`,`);
+    const emptied = await rows(
+      tx,
+      sql`update zaltyko.club_event_entries set given_name=null, family_name=null, birth_year=null, coach_name=null, athlete_id=null,
+          revision=revision+1, updated_at=clock_timestamp()
+        where event_id in (${ids}) and given_name is not null returning 1`
+    );
+    await rows(tx, sql`update zaltyko.club_events set names_erased_at=clock_timestamp(), link_token=null where id in (${ids})`);
+    return { events: due.length, entries: emptied.length };
+  });
+}

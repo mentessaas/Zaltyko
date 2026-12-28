@@ -185,6 +185,45 @@ export const OPTIONAL_CLUB_CHECK_EXPORT_TABLES = [
   },
 ] as const;
 
+/** Events between clubs (ADR-0038;
+ * docs/deployment/candidates/20261228180000_club_events_candidate.sql, not
+ * applied in any environment). `organization_id` is the academy that organises
+ * in the first three and the one that joined in the last two, so the count of an
+ * academy never says anything of another. No name of a gymnast leaves here.
+ */
+export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
+  {
+    table: "club_events",
+    category: "events_between_clubs",
+    reason: "The events this academy organises for other clubs, with the secret of their link; only this academy's count is included.",
+    columns: ["id", "organization_id", "kind", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "currency", "places", "details", "contact", "status", "link_token", "revision", "names_erased_at", "client_request_id", "created_at", "updated_at"],
+  },
+  {
+    table: "club_event_categories",
+    category: "events_between_clubs",
+    reason: "Part of an event between clubs; only this academy's count is included.",
+    columns: ["id", "organization_id", "event_id", "name", "born_from", "born_to", "places", "position"],
+  },
+  {
+    table: "club_event_changes",
+    category: "events_between_clubs",
+    reason: "Part of an event between clubs; only this academy's count is included.",
+    columns: ["id", "organization_id", "event_id", "changes", "created_at"],
+  },
+  {
+    table: "club_event_clubs",
+    category: "events_between_clubs",
+    reason: "That this academy joined the event of another club; only this academy's count is included.",
+    columns: ["id", "organization_id", "event_id", "confirmed_by_member_id", "confirmed_at", "confirmed_version", "confirmed_organiser", "paid_at", "created_at"],
+  },
+  {
+    table: "club_event_entries",
+    category: "events_between_clubs",
+    reason: "Copies of the gymnasts it sent to an event, emptied thirty days after it; they are in the bundle as gymnasts of this academy, so only the count is included.",
+    columns: ["id", "organization_id", "event_id", "event_club_id", "category_id", "athlete_id", "given_name", "family_name", "birth_year", "coach_name", "status", "revision", "created_at", "updated_at"],
+  },
+] as const;
+
 export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportExcludedTable & {
   columns: readonly string[];
   /**
@@ -201,6 +240,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_ATHLETE_AVATAR_EXPORT_TABLES,
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
   OPTIONAL_CLUB_CHECK_EXPORT_TABLES,
+  OPTIONAL_CLUB_EVENTS_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;

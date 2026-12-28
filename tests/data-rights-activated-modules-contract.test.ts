@@ -21,6 +21,7 @@ import {
   OPTIONAL_INCLUDED_EXPORT_TABLES,
   OPTIONAL_SHARED_CATALOG_TABLES,
   OPTIONAL_CLUB_CHECK_EXPORT_TABLES,
+  OPTIONAL_CLUB_EVENTS_EXPORT_TABLES,
   PERSONAL_ACCOUNT_TABLES,
   PERSONAL_AVATAR_TABLES,
   PERSONAL_PROFILE_TABLES,
@@ -365,6 +366,23 @@ describe("inventario de derechos de datos frente al SQL", () => {
       { columns: ["organization_id"], target: "zaltyko.organizations", action: "cascade" },
     ]);
     expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_CLUB_CHECK_EXPORT_TABLES);
+  });
+
+  it("an event between clubs names a club in one column only, and closing either side takes its rows (ADR-0038)", () => {
+    const candidate = parseCreateTables("docs/deployment/candidates/20261228180000_club_events_candidate.sql", "zaltyko");
+    expect([...candidate.keys()].sort()).toEqual(OPTIONAL_CLUB_EVENTS_EXPORT_TABLES.map(({ table }) => table).sort());
+    for (const { table, columns } of OPTIONAL_CLUB_EVENTS_EXPORT_TABLES) {
+      const { foreignKeys, columns: real } = candidate.get(table)!;
+      expect([...columns].sort(), table).toEqual([...real].sort());
+      expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => (name as string) === table)).toBe(false);
+      // The closing of a club deletes by organization_id wherever there is a key to the clubs: another name would stop it for everybody.
+      for (const key of foreignKeys.filter(({ target }) => target === "zaltyko.organizations")) {
+        expect(key, table).toEqual({ columns: ["organization_id"], target: "zaltyko.organizations", action: "cascade" });
+      }
+      for (const key of foreignKeys.filter(({ target }) => target !== "zaltyko.organization_members")) expect(key.action, table).toBe("cascade");
+      expect(columns.filter((name) => /organization|club_id$/.test(name) && name !== "organization_id" && name !== "event_club_id"), table).toEqual([]);
+    }
+    expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_CLUB_EVENTS_EXPORT_TABLES);
   });
 
   it("the drawing of whoever works in a club belongs to their account, and there is no club in it", () => {

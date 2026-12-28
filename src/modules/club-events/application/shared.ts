@@ -1,0 +1,250 @@
+import { sql, type SQL } from "drizzle-orm";
+
+import { db } from "@/db";
+import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
+import { logger } from "@/lib/logger";
+import { areTablesExact, rows } from "@/modules/coach-account/application/coach-account";
+import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { OperationalError, type OperationalErrorCode } from "@/modules/shared/domain/operational-error";
+
+import {
+  EVENT_WRITERS,
+  isClubEventsFlagOn,
+  NAMES_DAYS,
+  type ChangedField,
+  type EventCategory,
+  type EventKind,
+  type EventPoster,
+  type EventStatus,
+} from "../domain/club-event";
+
+/**
+ * What both sides of an event between clubs share (ADR-0038). It needs the flag, the candidate
+ * docs/deployment/candidates/20261228180000_club_events_candidate.sql and `club_checks`; without them there are no events.
+ *
+ * `organization_id` is the club that organises in the event, its categories and its changes, and the club that JOINED in
+ * the participations and the entries. Nothing here reads entries: each side has its own file.
+ */
+export const CLUB_EVENTS_TABLES = {
+  club_checks: ["checked_at", "checked_name", "organization_id"],
+  club_event_categories: ["born_from", "born_to", "event_id", "id", "name", "organization_id", "places", "position"],
+  club_event_changes: ["changes", "created_at", "event_id", "id", "organization_id"],
+  club_event_clubs: [
+    "confirmed_at",
+    "confirmed_by_member_id",
+    "confirmed_organiser",
+    "confirmed_version",
+    "created_at",
+    "event_id",
+    "id",
+    "organization_id",
+    "paid_at",
+  ],
+  club_event_entries: [
+    "athlete_id",
+    "birth_year",
+    "category_id",
+    "coach_name",
+    "created_at",
+    "event_club_id",
+    "event_id",
+    "family_name",
+    "given_name",
+    "id",
+    "organization_id",
+    "revision",
+    "status",
+    "updated_at",
+  ],
+  club_events: [
+    "client_request_id",
+    "closes_on",
+    "contact",
+    "created_at",
+    "currency",
+    "details",
+    "ends_on",
+    "id",
+    "kind",
+    "link_token",
+    "names_erased_at",
+    "organization_id",
+    "place",
+    "places",
+    "price_cents",
+    "revision",
+    "starts_at",
+    "starts_on",
+    "status",
+    "time_zone",
+    "title",
+    "updated_at",
+  ],
+} as const;
+
+export const isClubEventsStorageAvailable = (client: DatabaseClient = db): Promise<boolean> =>
+  areTablesExact(client, CLUB_EVENTS_TABLES);
+
+let known: { available: boolean; until: number } | null = null;
+
+/** For the timetable and the pages: not knowing means that there are no events. */
+export async function areClubEventsAvailable(ttlMs = 30_000): Promise<boolean> {
+  if (!isClubEventsFlagOn()) return false;
+  if (known && known.until > Date.now()) return known.available;
+  try {
+    known = { available: await isClubEventsStorageAvailable(), until: Date.now() + ttlMs };
+    return known.available;
+  } catch (error) {
+    logger.error("club_events.availability_failed", error instanceof Error ? error : undefined);
+    return false;
+  }
+}
+
+/** The same answer for what is off, what does not exist and what belongs to somebody else. */
+export const notFound = () => new OperationalError("NOT_FOUND", "No encontramos ese evento.", 404);
+export const conflict = (code: OperationalErrorCode, words: string) => new OperationalError(code, words, 409);
+export const changedMeanwhile = () => conflict("VERSION_CONFLICT", "Ha cambiado mientras lo mirabas. Recarga la página y vuelve a mirarlo.");
+
+export interface EventActor {
+  userId: string;
+  organizationId: string;
+  memberId: string;
+  clubName: string;
+  mayWrite: boolean;
+}
+
+/**
+ * Who is asking, in a club that is open and with access to every site of it: an event sees gymnasts of all of them.
+ * The coordination reads; the direction and the office do the rest.
+ */
+export async function resolveEventActor(input: { userId: string; organizationId: string; write?: boolean }): Promise<EventActor> {
+  if (!(await areClubEventsAvailable())) throw notFound();
+  const scope = await resolveOwnerScope({ userId: input.userId, organizationId: input.organizationId });
+  const [club] = await rows<{ open: boolean }>(
+    db,
+    sql`select status in ('trial','active') as open from zaltyko.organizations where id=${scope.organization.id}::uuid`
+  );
+  if (!club?.open || scope.member.locationScopeMode !== "all") {
+    throw new OperationalError("FORBIDDEN", "Los eventos los lleva quien ve todas las sedes del club.", 403);
+  }
+  const mayWrite = EVENT_WRITERS.has(scope.member.role);
+  if (input.write && !mayWrite) {
+    throw new OperationalError("FORBIDDEN", "Solo la dirección y la administración del club pueden hacer esto.", 403);
+  }
+  return {
+    userId: input.userId,
+    organizationId: scope.organization.id,
+    memberId: scope.member.id,
+    clubName: scope.organization.name,
+    mayWrite,
+  };
+}
+
+/** First lock of every command: her own club, never the other one. Closing the club waits, or is waited for. */
+export async function lockOwnClub(tx: TransactionClient, organizationId: string): Promise<{ name: string; timeZone: string; currency: string }> {
+  const [club] = await rows<{ name: string; time_zone: string; currency: string }>(
+    tx,
+    sql`select name, default_timezone as time_zone, default_currency as currency from zaltyko.organizations
+      where id=${organizationId}::uuid and status in ('trial','active') for share`
+  );
+  if (!club) throw notFound();
+  return { name: club.name, timeZone: club.time_zone, currency: club.currency };
+}
+
+/** Zaltyko has looked at who is behind this club, under the name it has today. */
+export const isChecked = (organizationId: SQL): SQL => sql`exists (select 1 from zaltyko.club_checks k
+  join zaltyko.organizations o on o.id=k.organization_id and o.name=k.checked_name and o.status in ('trial','active')
+  where k.organization_id=${organizationId})`;
+/** Zaltyko has not taken the check away. With another name it keeps what it has, and nothing new arrives. */
+const keepsCheck = (organizationId: SQL): SQL => sql`exists (select 1 from zaltyko.club_checks k where k.organization_id=${organizationId})`;
+
+const today = (event: SQL): SQL => sql`(clock_timestamp() at time zone ${event}.time_zone)::date`;
+
+/** Names are shown until thirty days after, also if the run that empties them has failed. */
+export const showsNames = (event: SQL): SQL =>
+  sql`(${event}.status<>'cancelled' and ${event}.names_erased_at is null and ${today(event)} <= ${event}.ends_on + ${sql.raw(String(NAMES_DAYS))})`;
+export const organiserShowsNames = (event: SQL): SQL => sql`(${showsNames(event)} and ${keepsCheck(sql`${event}.organization_id`)})`;
+
+export interface EventRow {
+  id: string;
+  organization_id: string;
+  organiser: string;
+  checked: boolean;
+  kind: EventKind;
+  title: string;
+  starts_on: string;
+  ends_on: string;
+  starts_at: string | null;
+  place: string;
+  closes_on: string;
+  price_cents: number | null;
+  currency: string;
+  places: number | null;
+  details: string | null;
+  contact: string | null;
+  status: EventStatus;
+  link_token: string | null;
+  revision: number;
+  /** The day after its last one has begun. */
+  over: boolean;
+  /** A club may still send. */
+  taking: boolean;
+  shows_names: boolean;
+  organiser_shows_names: boolean;
+}
+
+/** One event as it is now. Inside a command it is read again after the lock, so what it says is what will be written. */
+export async function readEvent(client: DatabaseClient, where: SQL): Promise<EventRow | null> {
+  const [event] = await rows<EventRow>(
+    client,
+    sql`select e.id::text, e.organization_id::text, o.name as organiser, ${isChecked(sql`e.organization_id`)} as checked,
+        e.kind, e.title, e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text,
+        e.price_cents, e.currency, e.places, e.details, e.contact, e.status, e.link_token, e.revision,
+        ${today(sql`e`)} > e.ends_on as over,
+        (e.status='open' and ${today(sql`e`)} <= e.closes_on) as taking,
+        ${showsNames(sql`e`)} as shows_names, ${organiserShowsNames(sql`e`)} as organiser_shows_names
+      from zaltyko.club_events e join zaltyko.organizations o on o.id=e.organization_id
+      where ${where}`
+  );
+  return event ?? null;
+}
+
+export async function readCategories(client: DatabaseClient, eventId: string): Promise<EventCategory[]> {
+  // unbounded-read-ok: at most CATEGORIES_MAX in an event.
+  const found = await rows<{ id: string; name: string; born_from: number | null; born_to: number | null; places: number | null }>(
+    client,
+    sql`select id::text, name, born_from, born_to, places from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
+  );
+  return found.map(({ id, name, born_from, born_to, places }) => ({ id, name, bornFrom: born_from, bornTo: born_to, places }));
+}
+
+export const toPoster = (event: EventRow, categories: EventCategory[]): EventPoster => ({
+  kind: event.kind,
+  title: event.title,
+  organiser: event.organiser,
+  startsOn: event.starts_on,
+  endsOn: event.ends_on,
+  startsAt: event.starts_at,
+  place: event.place,
+  closesOn: event.closes_on,
+  priceCents: event.price_cents,
+  currency: event.currency,
+  places: event.places,
+  details: event.details,
+  contact: event.contact,
+  categories,
+});
+
+export interface EventChange {
+  at: string;
+  changes: { field: ChangedField | "status"; before: string | number | null; after: string | number | null }[];
+}
+
+export async function readChanges(client: DatabaseClient, eventId: string): Promise<EventChange[]> {
+  const found = await rows<{ at: string; changes: EventChange["changes"] }>(
+    client,
+    sql`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, changes from zaltyko.club_event_changes
+      where event_id=${eventId}::uuid order by created_at desc, id desc limit 40`
+  );
+  return found;
+}

@@ -489,9 +489,9 @@ export async function answerJobQuestion(
 /* Zaltyko                                                                   */
 /* ------------------------------------------------------------------------ */
 
-/** The clubs that Zaltyko has checked and the name they had, for its own panel. Null without the feature. */
+/** The clubs that Zaltyko has checked and the name they had, for its own panel. Null without its table: events between clubs need it too. */
 export async function listCheckedClubs(): Promise<Map<string, string> | null> {
-  if (!(await isCoachProfileAvailable())) return null;
+  if (!(await isCoachProfileStorageAvailable())) return null;
   // unbounded-read-ok: one row per club that Zaltyko checked by hand.
   const found = await rows<{ id: string; name: string }>(
     db,
@@ -510,7 +510,7 @@ export async function setClubChecked(input: {
   name: string;
   actorUserId: string;
 }): Promise<void> {
-  if (!(await isCoachProfileAvailable())) throw unavailable();
+  if (!(await isCoachProfileStorageAvailable())) throw unavailable();
   const { organizationId, checked, name, actorUserId } = input;
   const waitingFor = await db.transaction(async (tx) => {
     const [club] = await rows<{ name: string }>(tx, sql`select name from zaltyko.organizations where id=${organizationId}::uuid for no key update`);

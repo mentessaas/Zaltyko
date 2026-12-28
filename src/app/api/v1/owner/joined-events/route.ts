@@ -1,0 +1,19 @@
+import { z } from "zod";
+
+import { withEventWriter } from "@/app/api/v1/owner/club-events-http";
+import { noStore } from "@/app/api/v1/owner/session-plan-http";
+import { apiSuccess } from "@/lib/api-response";
+import { joinEvent } from "@/modules/club-events/application/joined";
+
+/** By the link of the event, or by its own event when the club that organises brings its gymnasts. */
+const schema = z.union([
+  z.object({ organizationId: z.guid(), token: z.string().max(100) }).strict(),
+  z.object({ organizationId: z.guid(), eventId: z.guid() }).strict(),
+]);
+
+// @auth-flexible route-guard-reason: withEventWriter admits only the owner or admin of the club that joins, with every site; the event is the one of a secret link that works, or its own.
+export const POST = (request: Request) =>
+  withEventWriter(request, schema, async (actor, body) => noStore(apiSuccess({ id: await joinEvent(actor, "token" in body ? { token: body.token } : { eventId: body.eventId }) })), {
+    limit: 20,
+    window: 60,
+  });
