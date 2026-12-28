@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — Al renovar, el club ya no cae a Gratis
+
+- Al acabar el periodo, Stripe tarda cerca de una hora en cobrar el siguiente (61 minutos en el cobro de pruebas del 14 de diciembre). En ese rato el club pasaba a Gratis y, con más de 30 gimnastas, no podía cambiar nada.
+- **Siete días de margen** para la suscripción activa o con un pago pendiente. Quien pidió la baja termina el día que se le dijo, y una suscripción cancelada, pausada o dada por impagada no tiene margen.
+- La regla está una sola vez, en `src/modules/saas-billing/domain/renewal-margin.ts`, y la usan el plan del club y el cobro automático de cuotas. Con un pago pendiente, el cobro automático de cuotas sigue parado, como antes.
+- «Plan y facturación» dice que se está cobrando la renovación o hasta qué día sigue en Club si el cobro ha fallado. Ya no manda a unas facturas que están ocultas.
+- Sin SQL ni interruptores. Los cobros reales siguen cerrados.
+
 ## 2026-12-27 — Los ejercicios de competición de cada grupo (apagados en producción)
 
 - En la temporada de cada grupo de Base 1 a 10, «Los ejercicios»: salto, paralelas, barra y suelo, dibujados como se hacen, con su nota D y la suma de los cuatro.

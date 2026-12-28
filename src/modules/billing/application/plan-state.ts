@@ -41,7 +41,8 @@ export async function loadOrganizationPlanState(
       s.plan_code::text as "subscriptionPlanCode",
       s.provider_status as "providerStatus",
       s.current_period_started_at as "currentPeriodStartedAt",
-      s.current_period_ends_at as "currentPeriodEndsAt"
+      s.current_period_ends_at as "currentPeriodEndsAt",
+      s.cancel_at_period_end as "cancelAtPeriodEnd"
     from zaltyko.organization_entitlements e
     left join zaltyko.organization_saas_subscriptions s
       on s.organization_id = e.organization_id and s.id = e.subscription_id
@@ -84,6 +85,8 @@ export async function loadOrganizationPlanState(
           providerStatus: String(row.providerStatus) as SaasSubscriptionProjection["providerStatus"],
           currentPeriodStartedAt: row.currentPeriodStartedAt as Date | string,
           currentPeriodEndsAt: row.currentPeriodEndsAt as Date | string,
+          // Not known counts as cancelled: no renewal margin.
+          cancelAtPeriodEnd: row.cancelAtPeriodEnd !== false,
         } satisfies SaasSubscriptionProjection)
       : null;
   return { entitlement, subscription };

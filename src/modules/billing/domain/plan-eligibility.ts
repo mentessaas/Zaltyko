@@ -1,3 +1,5 @@
+import { subscriptionAccessEndsAt } from "@/modules/saas-billing/domain/renewal-margin";
+
 export type EntitlementPlanCode = "free" | "starter" | "growth" | "network";
 export type EntitlementSource = "bootstrap" | "stripe_subscription" | "contract";
 
@@ -31,6 +33,7 @@ export interface SaasSubscriptionProjection {
     | "paused";
   currentPeriodStartedAt: Date | string;
   currentPeriodEndsAt: Date | string;
+  cancelAtPeriodEnd: boolean;
 }
 
 export type AutomaticPlanEligibilityReason =
@@ -46,6 +49,17 @@ export type AutomaticPlanEligibility =
   | { eligible: true; reason: null; entitlementRevision: number }
   | { eligible: false; reason: AutomaticPlanEligibilityReason };
 
+/** The end of a paid window, with the renewal margin when it applies. */
+function accessEnd(
+  value: Date | string | null,
+  subscription: SaasSubscriptionProjection | null
+): number | null {
+  const end = instant(value);
+  return end === null || !subscription
+    ? end
+    : subscriptionAccessEndsAt(new Date(end), subscription).getTime();
+}
+
 function instant(value: Date | string | null): number | null {
   if (value === null) return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -55,7 +69,8 @@ function instant(value: Date | string | null): number | null {
 
 /**
  * Evaluates only server-loaded subscription and entitlement snapshots.
- * Entitlement windows are half-open: [effectiveFrom, effectiveUntil).
+ * Entitlement windows are half-open: [effectiveFrom, effectiveUntil), plus the
+ * renewal margin of a subscription that is going to renew.
  */
 export function evaluateAutomaticCollectionPlanEligibility(input: {
   organizationId: string;
@@ -74,7 +89,10 @@ export function evaluateAutomaticCollectionPlanEligibility(input: {
   }
 
   const effectiveFrom = instant(entitlement.effectiveFrom);
-  const effectiveUntil = instant(entitlement.effectiveUntil);
+  const effectiveUntil = accessEnd(
+    entitlement.effectiveUntil,
+    entitlement.source === "stripe_subscription" ? input.subscription : null
+  );
   if (
     !Number.isInteger(entitlement.revision) ||
     entitlement.revision < 1 ||
@@ -118,7 +136,7 @@ export function evaluateAutomaticCollectionPlanEligibility(input: {
   }
 
   const periodStart = instant(subscription.currentPeriodStartedAt);
-  const periodEnd = instant(subscription.currentPeriodEndsAt);
+  const periodEnd = accessEnd(subscription.currentPeriodEndsAt, subscription);
   if (
     periodStart === null ||
     periodEnd === null ||

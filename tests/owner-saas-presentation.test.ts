@@ -15,16 +15,33 @@ describe("presentación SaaS sin decidir derechos", () => {
     expect(formatSaasAccessDate("2026-10-26T19:01:00Z")).toContain("20:01");
     expect(formatSaasAccessDate("2026-10-22T21:01:00+02:00")).toContain("21:01");
   });
-  it("no presenta el primer impago como cancelación terminal", () => {
-    expect(saasPaymentNotice("past_due")).toContain("no cancela tu plan por sí solo");
-    expect(saasPaymentNotice("past_due")).toContain("tu acceso es el que confirma");
-    expect(saasPaymentNotice("past_due")).not.toContain("renovación");
+  const club = { planCode: "starter", source: "stripe_subscription", effectiveUntil: "2027-01-04T09:22:00Z" };
+  const free = { planCode: "free", source: "bootstrap", effectiveUntil: null };
+  const periodEnd = "2026-12-28T09:22:00Z";
+  const notice = (status: string, entitlement: typeof club | typeof free = club) =>
+    saasPaymentNotice({ status, currentPeriodEndsAt: periodEnd }, entitlement);
+
+  it("un pago fallido dice hasta cuándo sigue en Club, y no manda a unas facturas que no se ven", () => {
+    expect(notice("past_due")).toContain("tu club sigue en Club hasta el 4 de enero.");
+    expect(notice("past_due")).not.toMatch(/facturas|portal/);
+  });
+  it("pasado el margen dice que está en Gratis y que no se ha borrado nada", () => {
+    expect(notice("past_due", free)).toContain("ha vuelto a Gratis. No se ha borrado nada");
+    expect(notice("past_due", free)).not.toContain("sigue en Club");
   });
   it("no resuelve unpaid iniciando otra contratación", () => {
-    expect(saasPaymentNotice("unpaid")).toContain("No contrates el plan otra vez");
+    expect(notice("unpaid")).toContain("No contrates el plan otra vez");
+    expect(notice("unpaid")).not.toMatch(/facturas|portal/);
   });
-  it.each(["active", "canceled", "trialing", "unknown"])("no inventa impago para %s", status => {
-    expect(saasPaymentNotice(status)).toBeNull();
+  it("mientras se cobra la renovación lo explica, sin hablar de impago", () => {
+    expect(notice("active")).toContain("Estamos cobrando la renovación");
+    expect(notice("active")).not.toContain("No hemos podido");
+  });
+  it("dentro del periodo pagado no dice nada", () => {
+    expect(notice("active", { ...club, effectiveUntil: periodEnd })).toBeNull();
+  });
+  it.each(["canceled", "trialing", "unknown"])("no inventa impago para %s", status => {
+    expect(notice(status)).toBeNull();
   });
   it("distingue límite alcanzado de excedente", () => {
     expect(resourceCapacityLabel(30, 30, 0)).toBe("Límite alcanzado");

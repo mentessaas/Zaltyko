@@ -157,6 +157,29 @@ describe("SaaS automatic-collection entitlement", () => {
     ).toEqual({ eligible: false, reason });
   });
 
+  describe("renewal margin", () => {
+    const ended = { effectiveUntil: now };
+    const evaluate = (overrides: Partial<SaasSubscriptionProjection>, at: Date | string = now) =>
+      evaluateAutomaticCollectionPlanEligibility({
+        organizationId: "org-a",
+        entitlement: paidEntitlement(ended),
+        subscription: paidSubscription({ currentPeriodEndsAt: now, cancelAtPeriodEnd: false, ...overrides }),
+        now: new Date(at),
+      });
+
+    it("keeps collecting while the club's own renewal is being charged", () => {
+      expect(evaluate({})).toMatchObject({ eligible: true });
+      const day = 24 * 60 * 60 * 1000;
+      expect(evaluate({}, new Date(new Date(now).getTime() + 7 * day - 1))).toMatchObject({ eligible: true });
+      expect(evaluate({}, new Date(new Date(now).getTime() + 7 * day))).toEqual({ eligible: false, reason: "entitlement_not_effective" });
+    });
+
+    it("stops on the day for a club that cancelled, and for one that owes a payment", () => {
+      expect(evaluate({ cancelAtPeriodEnd: true })).toEqual({ eligible: false, reason: "entitlement_not_effective" });
+      expect(evaluate({ providerStatus: "past_due" })).toEqual({ eligible: false, reason: "subscription_not_active" });
+    });
+  });
+
   it("allows an in-window paid contract without inventing a Stripe subscription", () => {
     expect(
       evaluateAutomaticCollectionPlanEligibility({
