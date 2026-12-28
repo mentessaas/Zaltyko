@@ -293,7 +293,7 @@ export async function addFamilyAdultInTx(
   if (input.sameFamily !== null && theirs.size && !own.some(({ hasAdults, hasOthers }) => hasAdults || hasOthers)) {
     const target = input.sameFamily?.toLowerCase();
     // Without an answer, or with one about a family that is no longer hers, it is asked again with what there is now.
-    if (!target || !theirs.has(target)) return askIfSameFamily(tx, organizationId, [...theirs], `${givenName} ${familyName}`);
+    if (!target || !theirs.has(target)) return askIfSameFamily(tx, organizationId, [...theirs], `${known[0]!.givenName} ${known[0]!.familyName}`);
     await moveTo(tx, { organizationId, athleteId, familyId: target, relationship: input.relationship, own: own[0] });
     return { familyId: target, joined: true };
   }

@@ -133,7 +133,7 @@ describe.skipIf(!disposablePgEnabled)("the enrolment of a girl who joins, on dis
     const eva = await joins("Eva", "Otra Cosa");
     const command = ask(eva, { name: "raquel  TUTORA", phone: null });
     const no = await chargeJoining(command).catch((cause: unknown) => cause);
-    expect(no).toMatchObject({ code: "FAMILY_MATCH", status: 409, details: { families: [{ familyId: moreno.familyId, payer: "Raquel Tutora" }] } });
+    expect(no).toMatchObject({ code: "FAMILY_MATCH", status: 409, details: { adult: "Raquel Tutora", families: [{ familyId: moreno.familyId, payer: "Raquel Tutora" }] } });
     expect([await homes(eva), await written(eva)]).toEqual([[], []]);
     await chargeJoining({ ...command, payer: { name: "Raquel Tutora", phone: null, sameFamily: null }, idempotencyKey: `join-${randomUUID()}` });
     expect((await homes(eva))[0]).not.toBe(moreno.familyId);
