@@ -228,8 +228,8 @@ export function JoinedEvent({
           <p className="max-w-[72ch] px-5 py-3 text-[15px] sm:px-7 lg:px-9">
             {poster.organiser} ve solo lo que mandáis: nombre, apellidos, año,
             categoría, equipo o conjunto, quién entrena y quién puntúa. Los
-            demás clubes no ven vuestra lista ni vosotros la suya. {NAMES_DAYS}{" "}
-            días después se borra.
+            demás clubes no ven vuestra lista ni vosotros la suya. En Zaltyko se
+            borra {NAMES_DAYS} días después.
           </p>
         )}
       </div>
