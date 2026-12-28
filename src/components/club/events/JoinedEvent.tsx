@@ -410,32 +410,6 @@ function Entry({
             {entry.team ? `, ${entry.team}` : ""}
             {entry.coachName ? `, con ${entry.coachName}` : ""}
           </span>
-          {entry.passes ? (
-            <span className="block font-medium">
-              {entry.passes.group
-                ? `Grupo ${entry.passes.group}${entry.passes.startsWith ? `, empieza en ${entry.passes.startsWith}` : ""}. Orden de salida: ${entry.passes.place}`
-                : `Orden de salida: ${entry.passes.order} de ${entry.passes.of}`}
-            </span>
-          ) : null}
-          {entry.result ? (
-            <span className="block font-medium">
-              {entry.result.place ? `Puesto ${entry.result.place}, con ` : ""}
-              {scoreText(entry.result.total)}
-              {programme.length > 1 ? (
-                <span className="font-normal text-club-soft">
-                  {" "}
-                  (
-                  {entry.result.scores
-                    .map(
-                      (score, line) =>
-                        `${programme[line]}: ${score === null ? "–" : scoreText(score)}`
-                    )
-                    .join("; ")}
-                  )
-                </span>
-              ) : null}
-            </span>
-          ) : null}
         </p>
         {may ? (
           <span className="flex flex-wrap gap-1.5">
@@ -468,6 +442,33 @@ function Entry({
           </span>
         ) : null}
       </div>
+      {entry.passes ? (
+        <p className="mt-1.5 font-medium">
+          {entry.passes.group
+            ? `Grupo ${entry.passes.group}${entry.passes.startsWith ? `, empieza en ${entry.passes.startsWith}` : ""}. Orden de salida: ${entry.passes.place}`
+            : `Orden de salida: ${entry.passes.order} de ${entry.passes.of}`}
+        </p>
+      ) : null}
+      {entry.result ? (
+        <>
+          <p className="font-medium">
+            {entry.result.place ? `Puesto ${entry.result.place}, con ` : ""}
+            {scoreText(entry.result.total)}
+          </p>
+          {programme.length > 1 ? (
+            <dl className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
+              {entry.result.scores.map((score, line) => (
+                <div key={line} className="flex gap-1.5">
+                  <dt className="text-club-soft">{programme[line]}</dt>
+                  <dd className="tabular-nums">
+                    {score === null ? "–" : scoreText(score)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </>
+      ) : null}
       {entry.nowSays && may ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] bg-club-fill px-4 py-2.5">
           <p className="min-w-0 flex-1 basis-56">

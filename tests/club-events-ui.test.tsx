@@ -787,6 +787,37 @@ describe("the club that goes", () => {
     );
     expect(screen.getByText("Alma Vidal, 2015")).toBeTruthy();
   });
+  it("a club reads when its gymnast passes, her place and what she was given in each apparatus", () => {
+    show({
+      categories: [
+        { ...categories[0]!, programme: ["Manos libres", "Pelota", "Mazas"] },
+      ],
+      entries: [
+        {
+          id: "e1",
+          revision: 2,
+          name: "Alma Vidal",
+          birthYear: 2015,
+          coachName: null,
+          categoryId: categories[0]!.id,
+          team: null,
+          status: "accepted",
+          passes: { order: 3, of: 12, group: null, place: 3, startsWith: null },
+          result: { scores: [12_350, null, 9_000], total: 21_350, place: 2 },
+          nowSays: null,
+        },
+      ],
+    });
+    expect(screen.getByText("Orden de salida: 3 de 12")).toBeTruthy();
+    expect(screen.getByText("Puesto 2, con 21,350")).toBeTruthy();
+    const read = (name: string) =>
+      screen.getByText(name, { selector: "dt" }).nextSibling?.textContent;
+    expect(["Manos libres", "Pelota", "Mazas"].map(read)).toEqual([
+      "12,350",
+      "–",
+      "9,000",
+    ]);
+  });
   it("the logo of the organiser goes on the poster when it has one", () => {
     show();
     expect(screen.queryByRole("img", { name: /Logo/ })).toBeNull();
