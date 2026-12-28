@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import type { ExtraThing } from "@/modules/extra-charges/application/extra-charges";
@@ -22,8 +22,14 @@ const tile = "grid min-h-[84px] shrink-0 content-start gap-0.5 rounded-2xl bg-cl
 
 /** What the club has charged, thing by thing: the month and the rest. Tapping one leaves only what is owed of it. */
 export function ThingTiles({ things, month, filter, onFilter }: { things: ExtraThing[]; month: string; filter: ThingFilter; onFilter: (filter: ThingFilter) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // On a phone the row is wider than the screen: a page opened with one of them chosen begins by showing it.
+  useEffect(() => {
+    const chosen = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row.current && chosen) row.current.scrollLeft = chosen.offsetLeft - row.current.offsetLeft - 16;
+  }, []);
   return (
-    <div role="group" aria-label="Ver solo una cosa" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] lg:overflow-visible lg:px-0">
+    <div ref={row} role="group" aria-label="Ver solo una cosa" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] lg:overflow-visible lg:px-0">
       <button type="button" aria-pressed={filter === "month"} onClick={() => onFilter(filter === "month" ? null : "month")} className={tile}>
         <span className="font-semibold">Mensualidades</span>
         <b className="font-club-display text-[23px] font-bold leading-tight">{month || "Cobradas"}</b>

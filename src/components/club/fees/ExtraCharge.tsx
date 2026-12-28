@@ -275,7 +275,8 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
       <h1 className="break-words text-[31px] font-bold lg:text-[40px]">{words.ask ? words.label : cleanName(name) || words.label}</h1>
       <p className="mb-4 mt-1.5 max-w-[60ch] text-club-soft">Prepararlo no cobra a nadie: deja apuntado lo que debe cada familia.</p>
 
-      <form ref={form} onSubmit={submit} noValidate className="grid max-w-[760px] grid-cols-[minmax(0,1fr)] gap-6">
+      {/* With the keyboard, whatever has the focus stops above the bar that stays at the bottom. */}
+      <form ref={form} onSubmit={submit} noValidate className="grid max-w-[760px] grid-cols-[minmax(0,1fr)] gap-6 [&_[data-block]_:is(input,button,a)]:scroll-mb-64">
         {naming ? (
           <div data-block className="grid gap-1.5">
             <label className="grid gap-1.5 font-semibold">
@@ -353,11 +354,11 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
                   setChosen((now) => new Set(now.has(group.groupId) ? [...now].filter((id) => id !== group.groupId) : [...now, group.groupId]));
                   touch("groups");
                 }}
-                className="group flex min-h-[64px] items-center gap-2.5 rounded-2xl bg-club-fill px-3 py-2 text-left hover:bg-club-fill-2 aria-pressed:shadow-[inset_0_0_0_3px_var(--club-ink)]"
+                className="group flex min-h-[64px] items-center gap-2 rounded-2xl bg-club-fill px-2.5 py-2 text-left hover:bg-club-fill-2 aria-pressed:shadow-[inset_0_0_0_3px_var(--club-ink)]"
               >
-                <Leotard look={group.look} className="w-8 opacity-45 group-aria-pressed:opacity-100" />
+                <Leotard look={group.look} className="w-8 shrink-0 opacity-45 group-aria-pressed:opacity-100" />
                 <span className="min-w-0">
-                  <b className="block truncate font-semibold">{group.name}</b>
+                  <b lang="es" className="block hyphens-auto break-words font-semibold leading-tight">{group.name}</b>
                   <span className="block text-[15px] text-club-soft">
                     {count(options.gymnasts.filter(({ groupIds }) => groupIds.includes(group.groupId)).length, "gimnasta", "gimnastas")}
                   </span>
@@ -370,6 +371,15 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
             <p className="text-[15px] text-club-soft">
               {inGroups.length - missing.length === 1 ? "Una" : inGroups.length - missing.length} ya {words.already.startsWith("lo") ? "lo" : "la"} {inGroups.length - missing.length === 1 ? "tiene" : "tienen"}: no se
               cobra otra vez.
+            </p>
+          ) : null}
+          {nobodyPays.length ? (
+            <p>
+              <b className="font-semibold">{nobodyPays.length > 3 ? count(nobodyPays.length, "gimnasta", "gimnastas") : joinNames(nobodyPays.map(({ name: who }) => who))}</b> {nobodyPays.length === 1 ? "se queda" : "se quedan"} fuera: falta{" "}
+              <a href="#quien-paga" className="font-semibold underline underline-offset-4">
+                decir quién paga
+              </a>
+              .
             </p>
           ) : null}
           {can.length ? (
@@ -392,7 +402,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
                           className="group grid h-full min-h-[96px] w-full content-start justify-items-center gap-1 rounded-2xl bg-club-fill px-1 py-2 text-center text-[15px] leading-tight hover:bg-club-fill-2 aria-[pressed=false]:bg-transparent aria-[pressed=false]:text-club-soft aria-[pressed=false]:line-through aria-[pressed=false]:shadow-[inset_0_0_0_2px_var(--club-line)]"
                         >
                           {look ? <Leotard look={look} className="w-9 group-aria-[pressed=false]:opacity-30" /> : null}
-                          <span className="break-words">{one.name}</span>
+                          <span lang="es" className="w-full hyphens-auto break-words">{one.name}</span>
                         </button>
                       </li>
                     );
@@ -429,8 +439,8 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
           {said("due")}
         </div>
 
-        {/* Above the menu of a phone. */}
-        <div className="sticky bottom-[calc(var(--club-tabs-height,0px)+10px)] z-20 grid gap-2.5 rounded-[20px] bg-club-bg p-4 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2026] lg:bottom-4">
+        {/* Above the menu of a phone. With large letters or a phone on its side it would cover the form: then it goes at the end. */}
+        <div data-bar className="bottom-[calc(var(--club-tabs-height,0px)+10px)] z-20 grid gap-2.5 rounded-[20px] bg-club-bg p-4 [@media(min-height:36rem)]:sticky shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2026] lg:bottom-4">
           <p className="flex items-baseline justify-between gap-3">
             <span>{going.length ? `${count(going.length, "gimnasta", "gimnastas")}, ${count(families, "familia", "familias")}` : "Todavía nadie"}</span>
             <b className="font-club-display text-[26px] font-bold leading-none">{going.length && priced ? money(total(going), currency) : ""}</b>
@@ -465,7 +475,7 @@ function NobodyPays({ organizationId, gymnasts, adults, period, at }: { organiza
   const ask = [...families].map(([familyId, girls]) => ({ familyId, who: joinNames(girls.map(({ name }) => name)), adults: adults![familyId]! }));
   const alone = gymnasts.filter(({ familyId }) => !familyId || !families.has(familyId));
   return (
-    <div className="max-w-[760px]">
+    <div id="quien-paga" className="max-w-[760px] scroll-mt-4">
       {ask.length ? <WhoPays organizationId={organizationId} period={period} families={ask} stage={false} /> : null}
       {alone.length ? (
         <section aria-label="Falta quién paga" className="mt-8">
