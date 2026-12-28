@@ -109,9 +109,11 @@ export default async function OwnerSaasBillingPage({
       />
       {organization.role === "owner" &&
       organization.locationScopeMode === "all" ? (
-        <div className="mx-auto max-w-5xl px-5">
-          <OwnerAcademyDataExport organizationId={organization.organizationId} />
-          <OwnerClubClosure key={organization.organizationId} organizationId={organization.organizationId} />
+        <div className="mx-auto max-w-6xl px-5 lg:px-10">
+          <div className="mx-auto max-w-5xl">
+            <OwnerAcademyDataExport organizationId={organization.organizationId} />
+            <OwnerClubClosure key={organization.organizationId} organizationId={organization.organizationId} />
+          </div>
         </div>
       ) : null}
     </OwnerWorkspacePageShell>
