@@ -10,8 +10,8 @@ export const maxDuration = 60;
 /**
  * Deletes unconverted contact leads after six months without linked activity.
  * Each batch is transactional and bounded; only aggregate counts are returned
- * or logged. Scheduling candidate, not applied: docs/deployment/scheduler/
- * candidates/lead-retention.sql.
+ * or logged. Scheduled since 2026-12-28:
+ * docs/deployment/scheduler/candidates/lead-retention.sql.
  */
 export async function POST(request: Request) {
   const authError = requireCronAuth(request);

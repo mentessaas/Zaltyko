@@ -1,17 +1,19 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
-## 2026-12-28 — Closing a club and erasing its data (not applied anywhere)
+## 2026-12-28 — Closing a club and erasing its data
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228120000_club_closure_candidate.sql` | `74b259f9a68f735aaa098315f3220d681fa3061bd4ee7656a68ec7a171f81675` | Sin aplicar en ningún entorno: espera el sí de Elvis para cada uno |
+| `20261228120000_club_closure_candidate.sql` | `74b259f9a68f735aaa098315f3220d681fa3061bd4ee7656a68ec7a171f81675` | Aplicada en staging y en producción el 28-12-2026, con el sí de Elvis |
 
 Adds one table and three functions in `zaltyko_domain_private`, and lets the rows of the four
 histories that nobody can edit go with their club, only while that club is being erased
 (docs/privacy/cerrar-un-club.md). No row changes when it is applied, and it can be repeated.
 Tried on the structure of production, without data: an invented club of 51 tables in 0.2
 seconds, and one of 300 gymnasts with three years of lists (127,000 rows) in 6.
-`tests/club-closure-pg.test.ts` checks it.
+`tests/club-closure-pg.test.ts` checks it. Walked on staging the day it was applied with an
+invented club that had paid: erased with its photo and the account of its owner, its open
+checkout expired, and two contracts the database had not heard of ended in Stripe.
 
 Needs `20261114120000_account_erasure_candidate.sql`, which both databases have. Runtime
 compatibility: without it the button is not shown and the daily round does nothing.

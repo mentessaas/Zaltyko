@@ -2,14 +2,14 @@
 
 > **Borrador generado por IA, no es asesoramiento jurídico; requiere revisión por abogado o servicio jurídico antes de publicarse.**
 
-Esta carpeta contiene borradores. **Nada de lo que hay aquí está publicado** ni
+Esta carpeta contiene borradores de noviembre. Nada de lo que hay aquí
 cambia las páginas de zaltyko.com (`src/app/terminos/page.tsx`,
 `src/app/politica-privacidad/page.tsx`). Cuando el abogado los apruebe, los
 cambios se llevarán a esas páginas en un PR aparte.
 
 **28-12-2026:** los tres borradores se han pasado a páginas en la rama
-`legal/texts-to-sell`, puestos al día. Desde que se publiquen, manda la página y
-estos archivos quedan como historia. Los escribió una IA; ningún abogado los ha
+`legal/texts-to-sell`, puestos al día, y se han publicado con el sí de Elvis. Manda
+la página; estos archivos quedan como historia. Los escribió una IA; ningún abogado los ha
 revisado.
 
 Los datos personales del titular aparecen como marcadores:
