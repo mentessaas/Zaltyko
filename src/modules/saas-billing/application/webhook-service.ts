@@ -887,6 +887,7 @@ async function processPaidInvoice(input: {
 
   await lockOrganizationForSaasMutation(tx, organizationId);
   if (await isContractWithdrawn(tx, { organizationId, environment: config.environment, subscriptionReference })) {
+    logger.error("saas_billing.paid_after_withdrawal", undefined, { organizationId, subscriptionReference, invoiceReference: invoiceId });
     return { outcome: "ignored", organizationId };
   }
   const [lockedOperation] = await tx

@@ -70,8 +70,15 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
         source_reference = 'stripe-invoice:in_ciw', subscription_id = ${subscriptionId}::uuid,
         effective_from = ${start.toISOString()}::timestamptz, effective_until = ${end.toISOString()}::timestamptz
       where organization_id = ${organizationId}::uuid`);
-    mocks.stripe.invoices.list.mockResolvedValue({ data: [invoice(start, end)] });
+    billed(invoice(start, end));
     return { organizationId, userId: owner.userId, customer, subscription, member, bought, operationId, start, end };
+  }
+
+  /** Stripe is asked for all of them and for the ones still to be paid. */
+  function billed(...invoices: Record<string, unknown>[]) {
+    mocks.stripe.invoices.list.mockImplementation(async ({ status }: { status?: string }) => ({
+      data: invoices.filter((one) => !status || one.status === status),
+    }));
   }
 
   function invoice(start: Date, end: Date, changes: Record<string, unknown> = {}) {
@@ -96,7 +103,7 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
 
   beforeEach(() => {
     mocks.send.mockReset().mockResolvedValue({ messageId: "ci", simulated: false });
-    mocks.stripe.invoices = { list: vi.fn() };
+    mocks.stripe.invoices = { list: vi.fn(), voidInvoice: vi.fn().mockResolvedValue({}) };
     mocks.stripe.subscriptions = { retrieve: vi.fn().mockResolvedValue({ status: "active" }), cancel: vi.fn().mockResolvedValue({}) };
     mocks.stripe.invoiceItems = { list: vi.fn().mockResolvedValue({ data: [] }), del: vi.fn().mockResolvedValue({}) };
     mocks.stripe.refunds = { list: vi.fn().mockResolvedValue({ data: [] }), create: vi.fn().mockResolvedValue({ id: "re_ciw", status: "succeeded" }) };
@@ -121,7 +128,8 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
 
   it("writes it down, goes back to Gratis, cancels, gives the money back and sends both mails", async () => {
     const club = await contract(5);
-    mocks.stripe.invoiceItems.list.mockResolvedValue({ data: [{ id: "ii_site" }] });
+    const item = (id: string, subscription: string) => ({ id, parent: { subscription_details: { subscription } } });
+    mocks.stripe.invoiceItems.list.mockResolvedValue({ data: [item("ii_site", club.subscription), item("ii_later_contract", "sub_later")] });
     const at = new Date();
 
     expect(await withdrawOwnerContract({ ...club, at })).toEqual({ status: "received", receivedAt: at.toISOString(), refundCents: 2500 });
@@ -133,10 +141,10 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
       { idempotencyKey: `zaltyko-saas-withdrawal-cancel-${club.subscription}` }
     );
     expect(mocks.stripe.invoiceItems.list).toHaveBeenCalledWith(expect.objectContaining({ customer: club.customer, pending: true }));
-    expect(mocks.stripe.invoiceItems.del).toHaveBeenCalledWith("ii_site");
+    expect(mocks.stripe.invoiceItems.del).toHaveBeenCalledExactlyOnceWith("ii_site");
     expect(mocks.stripe.refunds.create).toHaveBeenCalledWith(
       expect.objectContaining({ payment_intent: "pi_ciw", amount: 2500 }),
-      { idempotencyKey: `zaltyko-saas-withdrawal-refund-${club.subscription}` }
+      { idempotencyKey: `zaltyko-saas-withdrawal-refund-${club.subscription}-0` }
     );
     const [asked, settled] = await records(club.organizationId);
     expect(asked).toMatchObject({ action: "saas_contract.withdrawn", metadata: { receivedAt: at.toISOString(), statement: expect.stringContaining("Desisto del contrato del plan Club") } });
@@ -197,12 +205,17 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
     expect(mocks.stripe.refunds.create).not.toHaveBeenCalled();
   });
 
-  it("does not give the money back twice when it could not write that it had", async () => {
+  it.each([
+    ["all of it was already given back", [{ id: "re_before", status: "succeeded", amount: 2700 }], null, 2700],
+    ["by hand, and more than was due", [{ id: "re_by_hand", status: "pending", amount: 3000 }], null, 3000],
+    ["a part, so the rest is", [{ id: "re_part", status: "succeeded", amount: 500 }], 2200, 2700],
+    ["one that failed does not count", [{ id: "re_failed", status: "failed", amount: 2700 }], 2700, 2700],
+  ])("looks at what Stripe has given back: %s", async (_name, earlier, asked, refundCents) => {
     const club = await contract(3);
-    mocks.stripe.refunds.list.mockResolvedValue({ data: [{ id: "re_other", metadata: {} }, { id: "re_before", status: "succeeded", metadata: { zaltyko_withdrawal: club.subscription } }] });
-    expect(await withdrawOwnerContract(club)).toMatchObject({ refundCents: 2700 });
-    expect(mocks.stripe.refunds.create).not.toHaveBeenCalled();
-    expect((await records(club.organizationId))[1].metadata.refundReference).toBe("re_before");
+    mocks.stripe.refunds.list.mockResolvedValue({ data: earlier });
+    expect(await withdrawOwnerContract(club)).toMatchObject({ refundCents });
+    if (asked === null) expect(mocks.stripe.refunds.create).not.toHaveBeenCalled();
+    else expect(mocks.stripe.refunds.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: asked }), { idempotencyKey: expect.stringMatching(/-1$/) });
   });
 
   it("sends the receipt the next day when the mail was down", async () => {
@@ -214,9 +227,15 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + DAY });
     await finishPendingWithdrawals();
     const mine = () => receipts().filter((mail) => mail.to.includes(club.userId));
+    const told = () => alerts().filter((mail) => (mail as unknown as { replyTo: string }).replyTo.includes(club.userId));
     expect(mine()).toHaveLength(1);
+    // Whoever runs Zaltyko had not heard of it either.
+    expect(told()).toHaveLength(1);
+    expect(told()[0].text).toMatch(/Devuelto: 27,00\s€/);
+    expect(told()[0].text).not.toContain("justificante");
     await finishPendingWithdrawals();
     expect(mine()).toHaveLength(1);
+    expect(told()).toHaveLength(1);
     expect(mocks.stripe.refunds.create).toHaveBeenCalledTimes(1);
   });
 
@@ -252,7 +271,7 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
     const club = await contract(8, { periodDaysAgo: 2 });
     const start = new Date(Date.now() - 2 * DAY);
     const twice = invoice(start, new Date(start.getTime() + 30 * DAY));
-    mocks.stripe.invoices.list.mockResolvedValue({ data: [twice, twice] });
+    billed(twice, twice);
 
     expect(await getOwnerContractWithdrawal(club)).toMatchObject({ status: "available", contractedAt: club.bought.toISOString(), refund: null });
     expect(await withdrawOwnerContract(club)).toMatchObject({ status: "received", refundCents: null });
@@ -264,19 +283,21 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
     expect((await records(club.organizationId)).at(-1)).toMatchObject({ action: "saas_contract.withdrawal_settled", metadata: { refundCents: null } });
   });
 
-  it("does not take for the only payment one with another still to be charged", async () => {
+  it("an invoice still to be charged is voided, and the amount is for a person", async () => {
     const club = await contract(2);
     const one = invoice(club.start, club.end);
-    mocks.stripe.invoices.list.mockResolvedValue({ data: [{ ...one, status: "open" }, one] });
-    expect(await getOwnerContractWithdrawal(club)).toMatchObject({ refund: null });
-    mocks.stripe.invoices.list.mockResolvedValue({ data: [{ ...one, status: "void" }, one] });
+    billed({ ...one, status: "void" }, one);
     expect(await getOwnerContractWithdrawal(club)).toMatchObject({ refund: { refundCents: 2800 } });
+    billed({ ...one, id: "in_open", status: "open" }, one);
+    expect(await getOwnerContractWithdrawal(club)).toMatchObject({ refund: null });
+    expect(await withdrawOwnerContract(club)).toMatchObject({ refundCents: null });
+    expect(mocks.stripe.invoices.voidInvoice).toHaveBeenCalledExactlyOnceWith("in_open");
   });
 
   it("a paid contract with nothing charged gives nothing back", async () => {
     const club = await contract(1);
     const start = new Date(Date.now() - DAY);
-    mocks.stripe.invoices.list.mockResolvedValue({ data: [invoice(start, new Date(start.getTime() + 30 * DAY), { amount_paid: 0, payments: { data: [] } })] });
+    billed(invoice(start, new Date(start.getTime() + 30 * DAY), { amount_paid: 0, payments: { data: [] } }));
     expect(await withdrawOwnerContract(club)).toMatchObject({ refundCents: 0 });
     expect(mocks.stripe.refunds.create).not.toHaveBeenCalled();
   });

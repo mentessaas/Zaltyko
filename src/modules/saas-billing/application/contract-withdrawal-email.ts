@@ -72,14 +72,21 @@ export function buildWithdrawalReceipt(notice: WithdrawalNotice, supportEmail: s
   ]);
 }
 
+export interface WithdrawalResult {
+  outcome: WithdrawalOutcome;
+  /** Null until it is given back. */
+  refundedCents: number | null;
+  receiptSent: boolean;
+}
+
 /** For whoever runs Zaltyko: what has been done and what is left for them. */
-export function buildWithdrawalAlert(notice: WithdrawalNotice, result: { outcome: WithdrawalOutcome; receiptSent: boolean }) {
+export function buildWithdrawalAlert(notice: WithdrawalNotice, result: WithdrawalResult) {
   const { refund, subscriptionReference } = notice;
   const amount = refund ? formatEuroCentsExact(refund.refundCents) : "lo pagado menos los días usados";
   const on = (days: number) => long.format(new Date(notice.receivedAt.getTime() + days * DAY_MS));
   const said = {
-    done: `Stripe ya ha cancelado la suscripción. Devuelto: ${amount}.`,
-    by_hand: "Stripe ya ha cancelado la suscripción. El dinero no se ha devuelto: tiene más de una factura y hay que calcularlo a mano.",
+    done: `Stripe ya ha cancelado la suscripción. Devuelto: ${formatEuroCentsExact(result.refundedCents ?? 0)}.`,
+    by_hand: "Stripe ya ha cancelado la suscripción. El dinero no se ha devuelto: no fue un solo pago y hay que calcularlo a mano.",
     failed: "Stripe no ha contestado. Zaltyko lo vuelve a intentar cada mañana y te avisa cuando esté hecho.",
   }[result.outcome];
   const pending = [
@@ -89,8 +96,8 @@ export function buildWithdrawalAlert(notice: WithdrawalNotice, result: { outcome
     ...(result.outcome === "failed"
       ? [`Si el ${on(3)} no te ha llegado ese aviso, abre en Stripe la suscripción ${subscriptionReference}, cancélala sin prorrateo y devuelve ${amount} antes del ${on(14)}.`]
       : []),
-    ...(result.receiptSent ? [] : [`El justificante no ha salido todavía. Si mañana sigue sin salir, mándaselo tú a ${notice.declarant.email ?? "la dirección del club"}.`]),
-    ...(refund?.refundCents === 0 ? [] : ["Emite la factura rectificativa cuando se haya devuelto el dinero."]),
+    ...(result.receiptSent ? [] : [`El justificante del club no ha salido. Zaltyko lo intenta cada mañana y te avisa cuando salga. Si el ${on(2)} no te ha llegado ese aviso, mándaselo tú a ${notice.declarant.email ?? "la dirección del club"}.`]),
+    ...(result.refundedCents === 0 ? [] : ["Emite la factura rectificativa cuando se haya devuelto el dinero."]),
   ];
   return page(`${notice.environment === "test" ? "[Modo prueba] " : ""}${notice.clubName} ha desistido del contrato`, [
     `${notice.clubName} ha desistido del plan Club el ${moment(notice.receivedAt)}.`,
@@ -134,15 +141,13 @@ export async function sendWithdrawalReceipt(notice: WithdrawalNotice): Promise<b
   return send(notice, notice.declarant.email, "receipt", buildWithdrawalReceipt(notice, supportEmail), supportEmail);
 }
 
-export async function sendWithdrawalAlert(
-  notice: WithdrawalNotice,
-  result: { outcome: WithdrawalOutcome; receiptSent: boolean }
-): Promise<boolean> {
+export async function sendWithdrawalAlert(notice: WithdrawalNotice, result: WithdrawalResult): Promise<boolean> {
   const { supportEmail } = getCommercialLaunchProfile();
   return send(
     notice,
     getAtRiskAlertRecipient() ?? supportEmail,
-    `alert-${result.outcome}`,
+    // Without the receipt it is not the last word: the round looks for the other one.
+    `alert-${result.outcome}${result.receiptSent ? "" : "-no-receipt"}`,
     buildWithdrawalAlert(notice, result),
     notice.declarant.email ?? supportEmail
   );

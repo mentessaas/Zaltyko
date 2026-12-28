@@ -8,6 +8,11 @@ export function withdrawalRecordKey(environment: SaasStripeEnvironment, subscrip
   return `saas-contract-withdrawal:${environment}:${subscriptionReference}`;
 }
 
+/** What the plan of a club says it comes from once it has left the contract. */
+export function withdrawnPlanReference(subscriptionReference: string): string {
+  return `contract-withdrawal:${subscriptionReference}`;
+}
+
 /**
  * The club left this contract. An event of it that Stripe delivers late may not
  * give the plan back.

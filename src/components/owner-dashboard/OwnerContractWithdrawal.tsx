@@ -126,7 +126,7 @@ export function OwnerContractWithdrawal({ organizationId, onWithdrawn }: { organ
         <p className="mt-2 max-w-[56ch]">
           Fue el {long.format(at)}, a las {clock.format(at)} (hora de Madrid).{" "}
           {withdrawal.refundCents === null
-            ? "Te devolvemos lo que pagaste menos los días usados, en 14 días como máximo."
+            ? "Te devolvemos lo que pagaste menos los días usados, en 14 días como máximo desde ese momento."
             : withdrawal.refundCents === 0
               ? "No había nada que devolver."
               : `Te hemos devuelto ${formatEuroCentsExact(withdrawal.refundCents)}. Tu banco puede tardar unos días en enseñarlo.`}
