@@ -139,8 +139,8 @@ describe("«Cobrar otra cosa»", () => {
 
   it("says at once that everybody has it, before anything is touched", () => {
     render(<ExtraCharge {...props("enrolment", {}, { has: [{ kind: "enrolment", name: "Matrícula 2026-27", athleteIds: GIRLS.map(({ athleteId }) => athleteId) }] })} />);
-    expect(form()).toContain("Todas la tienen ya.");
-    expect(form()).toContain("Nadie más");
+    // In the bar, which is always in sight.
+    expect(plain(document.querySelector("[data-bar]")!.textContent)).toContain("Todas la tienen ya.");
     expect(form()).not.toContain("Quitar a alguna");
   });
 

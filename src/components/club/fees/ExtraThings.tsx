@@ -84,7 +84,7 @@ export function UndoThing({ organizationId, locationId, thing, onDone }: { organ
 
   if (!asking)
     return (
-      <button type="button" onClick={() => setAsking(true)} className="-mt-2 mb-3 inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline">
+      <button type="button" onClick={() => setAsking(true)} className="-mt-2 mb-3 inline-flex min-h-11 items-center text-left font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline">
         Me he equivocado con {thing.name}
       </button>
     );
