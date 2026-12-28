@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import { localDate } from "@/modules/habitual-use/domain/local-time";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import { isAdviceId, LONGEST_REST } from "../domain/advice";
 import type { WeekMark } from "../domain/facts";
@@ -33,15 +34,22 @@ export async function readMarks(organizationId: string, now: Date, zone: string)
       and marked.created_at > ${now.toISOString()}::timestamptz - make_interval(days => ${LONGEST_REST + 1}::int)
       and not exists (select 1 from zaltyko.audit_log as undone where undone.organization_id = marked.organization_id
         and undone.action = ${UNDONE} and undone.request_id = marked.request_id)
-    order by marked.created_at limit 500
+    order by marked.created_at desc limit 500
   `);
   return (result.rows as Array<{ metadata: { advice: string; state: WeekMark["state"]; about: string[] }; created_at: string | Date }>).map(({ metadata, created_at }) => ({
     advice: metadata.advice, state: metadata.state, about: metadata.about, on: localDate(new Date(created_at), zone),
   }));
 }
 
+/** The log only grows: nobody has this many things to do in a day. */
+const MOST_IN_A_DAY = 60;
+
 /** The caller has checked who it is and that she runs this club. */
 export async function saveMark(userId: string, { organizationId, mark, advice, state, about }: z.output<typeof markSchema>): Promise<void> {
+  const today = await db.execute(sql`
+    select count(*)::int as n from zaltyko.audit_log where organization_id = ${organizationId}::uuid and action = ${MARKED} and created_at > now() - interval '1 day'
+  `);
+  if (Number(today.rows[0]?.n) >= MOST_IN_A_DAY) throw new OperationalError("ASKED_TOO_OFTEN", "Has marcado muchas cosas hoy. Vuelve mañana.", 429);
   await db.execute(sql`
     insert into zaltyko.audit_log (organization_id, actor_user_id, action, target_type, request_id, idempotency_key, metadata)
     values (${organizationId}::uuid, ${userId}::uuid, ${MARKED}, 'business_week', ${mark}, ${`business-week:${mark}`}, ${JSON.stringify({ advice, state, about })}::jsonb)

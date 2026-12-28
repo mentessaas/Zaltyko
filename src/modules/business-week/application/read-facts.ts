@@ -20,7 +20,9 @@ import { readMarks } from "./marks";
 /** So many classes back are enough to see who has stopped coming. */
 const DAYS_OF_LISTS = 70;
 /** Without a season that says it, its name does. Nobody who asks for a trial starts in one of these. */
-const COMPETES = /compet|\bbase\s*\d|\bnivel\s*\d|v[ií]a\s+ol|federad|absolut/i;
+const COMPETES = /compet|\bbase\s*\d|v[ií]a\s+ol|federad|absolut/i;
+/** What somebody is called, whole and without surnames. */
+const called = (alias: string) => sql.raw(`coalesce(nullif(btrim(${alias}.preferred_name), ''), ${alias}.given_name)`);
 
 type Row = Record<string, unknown>;
 const rowsOf = <T>(result: { rows: Row[] }) => result.rows as unknown as T[];
@@ -41,10 +43,10 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   const everySite: OwnerScope = { ...scope, selectedLocationId: null, canViewOrganizationAggregate: true };
 
   const [withFees, withRequests, withSeasons] = await Promise.all([canSetGroupFees(), isAdmissionStorageAvailable(db), isSeasonOffered()]);
-  const [club, looks, groupRows, gymnastRows, listRows, requestRows, coachGroups, coachNames, fees, attention, marks] = await Promise.all([
+  const [club, looks, groupRows, gymnastRows, listRows, requestRows, coachGroups, coachNames, payers, fees, attention, marks] = await Promise.all([
     db.execute(sql`
       select academy.country_code as country,
-        (select ${sql.raw("coalesce(nullif(btrim(person.preferred_name), ''), person.given_name)")} from zaltyko.staff_profiles as staff
+        (select ${called("person")} from zaltyko.staff_profiles as staff
           join zaltyko.people as person on person.organization_id = staff.organization_id and person.id = staff.person_id
           where staff.organization_id = academy.id and staff.member_id = ${scope.member.id}::uuid limit 1) as director,
         exists (select 1 from zaltyko.sessions as session where session.organization_id = academy.id and session.status <> 'cancelled'
@@ -54,10 +56,13 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     getAcademyLooks(organizationId),
     db.execute(sql`
       with lesson as (
-        select link.group_id, class.id, class.capacity from zaltyko.class_template_groups as link
+        -- What fits in a class that two groups share says nothing of how many fit in each.
+        select link.group_id, class.id, case when (select count(*) from zaltyko.class_template_groups as shared
+          where shared.organization_id = link.organization_id and shared.class_template_id = link.class_template_id) = 1 then class.capacity end as capacity
+        from zaltyko.class_template_groups as link
         join zaltyko.class_templates as class
           on class.organization_id = link.organization_id and class.id = link.class_template_id and class.status = 'active'
-         and (class.effective_to is null or class.effective_to >= ${today}::date)
+         and class.effective_from <= ${today}::date and (class.effective_to is null or class.effective_to >= ${today}::date)
         where link.organization_id = ${org}
       )
       select academy_group.id::text as id, academy_group.name,
@@ -96,31 +101,37 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
       with stay as (
         select member.athlete_id, min(member.starts_on) as first_day,
           max(member.ends_on) filter (where member.status = 'ended') as last_day,
-          bool_or(member.status <> 'ended') as open,
+          bool_or(member.status <> 'ended') as open, bool_and(member.status = 'paused') filter (where member.status <> 'ended') as paused,
           (array_agg(member.group_id order by member.status = 'ended', member.status = 'active' desc, coalesce(member.ends_on, member.starts_on) desc, member.id))[1] as group_id
         from zaltyko.group_memberships as member where member.organization_id = ${org} group by member.athlete_id
       ), place as (
         select enrollment.athlete_id, min(enrollment.starts_on) as first_day, max(enrollment.ends_on) as last_day,
-          bool_or(enrollment.status in ('pending', 'active', 'paused')) as open
-        from zaltyko.enrollments as enrollment where enrollment.organization_id = ${org} and enrollment.status <> 'trial' group by enrollment.athlete_id
+          bool_or(enrollment.status in ('pending', 'active', 'paused')) as open,
+          bool_and(enrollment.status = 'paused') filter (where enrollment.status in ('pending', 'active', 'paused')) as paused
+        from zaltyko.enrollments as enrollment
+        -- Whoever only came to try a class has not joined, and has not left either.
+        where enrollment.organization_id = ${org} and enrollment.status <> 'trial'
+          and not exists (select 1 from zaltyko.trials as trial where trial.organization_id = enrollment.organization_id and trial.trial_enrollment_id = enrollment.id)
+        group by enrollment.athlete_id
       ), gymnast as (
-        select athlete.id, athlete.person_id, stay.group_id,
+        select athlete.id, athlete.person_id, stay.group_id, coalesce(stay.paused, false) or coalesce(place.paused, false) as paused,
           coalesce(least(stay.first_day, place.first_day), athlete.created_at::date) as from_day,
           case when athlete.is_active and (coalesce(stay.open, false) or coalesce(place.open, false) or (stay.athlete_id is null and place.athlete_id is null)) then null
             else coalesce(greatest(stay.last_day, place.last_day), athlete.updated_at::date) end as to_day
         from zaltyko.athletes as athlete
         left join stay on stay.athlete_id = athlete.id
         left join place on place.athlete_id = athlete.id
-        where athlete.organization_id = ${org}
+        where athlete.organization_id = ${org} and (stay.athlete_id is not null or place.athlete_id is not null
+          or not exists (select 1 from zaltyko.enrollments as any_place where any_place.organization_id = athlete.organization_id and any_place.athlete_id = athlete.id))
       )
-      select gymnast.id::text as id, ${displayName(sql.raw("person"))} as name, person.date_of_birth::text as born, gymnast.group_id::text as "group",
+      select gymnast.id::text as id, ${called("person")} as name, person.date_of_birth::text as born, gymnast.paused, gymnast.group_id::text as "group",
         gymnast.from_day::text as "from", gymnast.to_day::text as "to", adult.family_id::text as family, adult.name as guardian, adult.phone
       from gymnast
       join zaltyko.people as person on person.organization_id = ${org} and person.id = gymnast.person_id
       left join lateral (
         select relative.family_id, link.name, link.phone from zaltyko.family_members as relative
         left join lateral (
-          select ${displayName(sql.raw("someone"))} as name,
+          select ${called("someone")} as name,
             (select contact.value from zaltyko.guardian_contacts as contact
               where contact.organization_id = guardian.organization_id and contact.guardian_id = guardian.id and contact.kind = 'phone'
               order by contact.is_primary desc, contact.created_at limit 1) as phone
@@ -149,8 +160,8 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     `),
     withRequests
       ? db.execute(sql`
-          select request.id::text as id, request.contact_name as asks, request.contact_phone as phone, request.contact_email as email,
-            request.athlete_given_name as gymnast, request.athlete_birth_year as year, (request.created_at at time zone ${zone})::date::text as "on",
+          select request.id::text as id, split_part(btrim(request.contact_name), ' ', 1) as asks, request.contact_phone as phone, request.contact_email as email,
+            btrim(request.athlete_given_name) as gymnast, request.athlete_birth_year as year, (request.created_at at time zone ${zone})::date::text as "on",
             case when request.status = 'new' then null else (coalesce(request.handled_at, request.updated_at) at time zone ${zone})::date::text end as answered
           from zaltyko.admission_requests as request
           where request.organization_id = ${org} and request.status in ('new', 'contacted') and request.anonymized_at is null
@@ -159,9 +170,20 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
       : null,
     getGroupsByCoach({ organizationId, locationIds: access.locationIds }),
     db.execute(sql`
-      select staff.id::text as id, coalesce(nullif(btrim(person.preferred_name), ''), person.given_name) as name from zaltyko.staff_profiles as staff
+      select staff.id::text as id, ${called("person")} as name from zaltyko.staff_profiles as staff
       join zaltyko.people as person on person.organization_id = staff.organization_id and person.id = staff.person_id
       where staff.organization_id = ${org} and staff.is_active
+    `),
+    // Who pays is not always the adult who was written down first: the telephone has to be of the same person as the name.
+    db.execute(sql`
+      select distinct on (payer.family_id, name) payer.family_id::text as family, ${displayName(sql.raw("person"))} as name, ${called("person")} as called,
+        (select contact.value from zaltyko.guardian_contacts as contact
+          where contact.organization_id = guardian.organization_id and contact.guardian_id = guardian.id and contact.kind = 'phone'
+          order by contact.is_primary desc, contact.created_at limit 1) as phone
+      from zaltyko.family_payers as payer
+      join zaltyko.guardians as guardian on guardian.organization_id = payer.organization_id and guardian.id = payer.guardian_id
+      join zaltyko.people as person on person.organization_id = guardian.organization_id and person.id = guardian.person_id
+      where payer.organization_id = ${org} order by payer.family_id, name, payer.id
     `),
     pendingFeesByFamily(access, { page: 1, pageSize: 300 }),
     getOwnerAttentionItems({ scope: everySite, includeFinancials: false }),
@@ -183,14 +205,16 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     const look = looks.get(group.id);
     return look ? [{ ...group, look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name) }] : [];
   });
-  const phones = new Map(gymnasts.flatMap(({ family, phone }) => (family && phone ? [[family, phone] as const] : [])));
+  const payerOf = new Map(rowsOf<{ family: string; name: string; called: string; phone: string | null }>(payers).map((one) => [`${one.family} ${one.name}`, one]));
+  const nameOf = new Map(gymnasts.map(({ id, name }) => [id, name]));
   const debts = fees.items.flatMap((family): WeekDebt[] => {
     const late = family.charges.filter(({ overdue }) => overdue);
     if (family.currency !== currency || !late.length) return [];
     const local = (value: string): Day => localDate(new Date(value), zone);
+    const payer = payerOf.get(`${family.familyId} ${family.payerName}`);
     return [{
-      family: family.familyId, payer: family.payerName, phone: phones.get(family.familyId) ?? null,
-      gymnasts: [...new Set(late.flatMap(({ athleteName }) => athleteName ?? []))], cents: Number(family.overdueCents),
+      family: family.familyId, payer: payer?.called ?? family.payerName, phone: payer?.phone ?? null,
+      gymnasts: [...new Set(late.flatMap(({ athleteId, athleteName }) => (athleteId && nameOf.get(athleteId)) || athleteName || []))], cents: Number(family.overdueCents),
       since: late.map(({ dueAt }) => local(dueAt)).sort()[0]!, months: late.map(({ servicePeriodStart }) => servicePeriodStart.slice(0, 7)).sort(),
       group: late.flatMap(({ groupIds }) => groupIds)[0] ?? null,
     }];

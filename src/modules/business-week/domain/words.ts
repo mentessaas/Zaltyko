@@ -7,11 +7,9 @@ const NUMBERS = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete
 /** Of gymnasts, families, classes, weeks: all of them are «una». */
 export const count = (n: number) => NUMBERS[n] ?? String(n);
 export const many = (n: number, one: string, more: string) => `${count(n)} ${n === 1 ? one : more}`;
-export const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 /** «Luna, Candela y dos más». */
 export function names(all: readonly string[], most = 3): string {
-  const shown = all.map(first);
-  return listed(shown.length > most ? [...shown.slice(0, most - 1), `${count(shown.length - most + 1)} más`] : shown);
+  return listed(all.length > most ? [...all.slice(0, most - 1), `${count(all.length - most + 1)} más`] : all);
 }
 export const ago = (day: Day, today: Day) => {
   const n = daysBetween(day, today);

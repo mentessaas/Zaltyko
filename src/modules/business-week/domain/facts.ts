@@ -25,11 +25,14 @@ export interface WeekGroup {
 
 export interface WeekGymnast {
   id: string;
+  /** As here in every name: what she is called, whole («María José») and without surnames. */
   name: string;
   born: Day | null;
   family: string | null;
   guardian: string | null;
   phone: string | null;
+  /** Her place is kept for her and nobody expects her in class: an injury, some months away. */
+  paused: boolean;
   /** The one she is in, or the last one she was in. */
   group: string | null;
   from: Day;
@@ -54,6 +57,7 @@ export interface WeekRequest {
 export interface WeekDebt {
   family: string;
   payer: string | null;
+  /** Of who pays, and of nobody else in the family. */
   phone: string | null;
   gymnasts: readonly string[];
   cents: number;

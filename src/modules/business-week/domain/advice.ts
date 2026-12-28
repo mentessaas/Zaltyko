@@ -2,7 +2,7 @@ import { daysBetween, mondayOf, plus, weekday } from "@/modules/group-season/dom
 import { fullDay } from "@/modules/group-season/domain/words-of-days";
 
 import type { ClubFacts, Day, WeekGroup, WeekGymnast } from "./facts";
-import { ago, count, first, hours, listed, many, money, monthName, names } from "./words";
+import { ago, count, hours, listed, many, money, monthName, names } from "./words";
 
 /**
  * What whoever runs a club could do this week, worked out by rules from what the club has written down. No AI and no cost.
@@ -70,7 +70,7 @@ const RESTS: Record<AdviceId, number> = {
   contestar: 60, decidir: 21, enlace: 28, horario: 0, amiga: 28, ausentes: 21, fuga: 28, nuevas: 60, secundaria: 60, cobrar: 0, listas: 0, renovar: 28,
 };
 export const LONGEST_REST = Math.max(...Object.values(RESTS));
-export const isAdviceId = (id: string): id is AdviceId => id in RESTS;
+export const isAdviceId = (id: string): id is AdviceId => Object.hasOwn(RESTS, id);
 
 const HBR: Source = { kind: "estudio", text: "Quien contesta en la primera hora tiene casi siete veces más opciones de llegar a hablar de verdad con la persona que quien tarda una hora más (1,25 millones de contactos de 42 empresas de EE. UU., no clubs).", url: "https://hbr.org/2011/03/the-short-life-of-online-sales-leads" };
 const ICLASS: Source = { kind: "dato", text: "En los clubs de gimnasia que usan iClassPro se apunta cerca del 60 % de quienes prueban sin haber estado antes (2024 y 2025). Es el dato de un vendedor de software.", url: "https://iclasspro.com/iclasspro-blog/2025-youth-activity-industry-trends" };
@@ -99,13 +99,16 @@ export const monthsLeft = (day: Day) => {
   return month >= 7 ? Math.min(10, 19 - month) : 7 - month;
 };
 
-/** Three weeks or more without coming, by what the lists say. After the summer, two classes are enough. */
+/**
+ * She has stopped coming, by what the lists say: three classes in a row that take a week or more, so that the days before the holidays
+ * are not one long absence. After the summer, two classes are enough.
+ */
 function hasStopped(one: WeekGymnast, today: Day): boolean {
   const gone = missed(one);
-  if (!gone.length) return false;
+  if (!gone.length || one.paused) return false;
   const start = `${today.slice(0, 4)}-09-01`;
   if (today.slice(5, 7) === "09" && one.from < start && gone[0]!.day >= start) return gone.length >= 2;
-  return gone.length >= 3 && daysBetween(gone[0]!.day, today) >= 12;
+  return gone.length >= 3 && daysBetween(gone[0]!.day, gone[gone.length - 1]!.day) >= 7 && daysBetween(gone[0]!.day, today) >= 12;
 }
 
 /** A group that is losing its gymnasts: three or more in two months, and almost one of each five. */
@@ -140,17 +143,19 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   const free = (group: WeekGroup) => (group.capacity === null ? null : Math.max(0, group.capacity - group.taken));
   const current = facts.gymnasts.filter((one) => isIn(one, today));
   const start = facts.gymnasts.map(({ from }) => from).sort()[0] ?? today;
-  const hello = (name: string | null) => `Hola${name ? `, ${first(name)}` : ""}. ${facts.director ? `Soy ${first(facts.director)}, de ${facts.club}.` : `Te escribo de ${facts.club}.`}`;
+  const hello = (name: string | null) => `Hola${name ? `, ${name}` : ""}. ${facts.director ? `Soy ${facts.director}, de ${facts.club}.` : `Te escribo de ${facts.club}.`}`;
   /** Whoever is of age answers for herself. */
   const grown = (one: WeekGymnast) => one.born !== null && one.born <= `${Number(today.slice(0, 4)) - 18}${today.slice(4)}`;
   const home = (one: WeekGymnast) => one.family ?? one.id;
-  const answers = (one: WeekGymnast) => (grown(one) ? first(one.name) : one.guardian ? first(one.guardian) : `Familia de ${first(one.name)}`);
+  const answers = (one: WeekGymnast) => (grown(one) ? one.name : one.guardian ?? `Familia de ${one.name}`);
   const greets = (one: WeekGymnast) => (grown(one) ? one.name : one.guardian);
+  /** Never the telephone of a parent for whoever is of age: she is the one the message speaks to. */
+  const phoneOf = (one: WeekGymnast) => (grown(one) && one.guardian !== one.name ? null : one.phone);
   /** Brothers and sisters are one call and one message. */
   const byFamily = (some: readonly WeekGymnast[]) => [...new Set(some.map(home))].map((id) => some.filter((one) => home(one) === id));
-  const namesOf = (some: readonly WeekGymnast[]) => listed(some.map((one) => first(one.name)));
+  const namesOf = (some: readonly WeekGymnast[]) => listed(some.map(({ name }) => name));
   /** Who trains them, by name. She does not ask herself. */
-  const coaches = (ids: ReadonlyArray<string | null>) => [...new Set(ids.flatMap((id) => groupOf(id)?.coaches ?? []))].filter((name) => name !== facts.director).map(first).slice(0, 3);
+  const coaches = (ids: ReadonlyArray<string | null>) => [...new Set(ids.flatMap((id) => groupOf(id)?.coaches ?? []))].filter((name) => name !== facts.director).slice(0, 3);
 
   // What she marked stays away for a while; what she put off, until the next Monday.
   const monday = mondayOf(today);
@@ -186,7 +191,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   };
   const requests = facts.requests ?? [];
   const asks = requests.filter(({ id, answered }) => answered === null && !rests("contestar", id)).sort((a, b) => (a.on < b.on ? -1 : 1)).map((one) => ({ one, ...seat(one.year) }));
-  const who = ({ gymnast, year }: { gymnast: string; year: number | null }) => `${first(gymnast)}${year ? `, de ${year}` : ""}`;
+  const who = ({ gymnast, year }: { gymnast: string; year: number | null }) => `${gymnast}${year ? `, de ${year}` : ""}`;
   if (asks.length) {
     const could = asks.filter((ask) => ask.room);
     const { one: top } = asks[0]!;
@@ -196,8 +201,8 @@ export function adviceFor(facts: ClubFacts): Advice[] {
     const staff = coaches(could.map(({ group }) => group!.id));
     all.push({
       id: "contestar", urgency: 1, group: asks[0]!.group?.id ?? null, about: asks.map(({ one }) => one.id), stake: sum(could.map(({ group }) => fee(group!.id))) || 1,
-      title: asks.length === 1 ? `${verb} hoy a ${first(top.asks)}` : `${verb} hoy a ${first(top.asks)} y a ${many(asks.length - 1, "familia", "familias")} más`,
-      why: asks.length === 1 ? `Pidió una prueba para ${first(top.gymnast)} ${ago(top.on, today)} y sigue sin respuesta.` : `Han pedido una prueba y siguen sin respuesta. La primera la pidió ${ago(top.on, today)}.`,
+      title: asks.length === 1 ? `${verb} hoy a ${top.asks}` : `${verb} hoy a ${top.asks} y a ${many(asks.length - 1, "familia", "familias")} más`,
+      why: asks.length === 1 ? `Pidió una prueba para ${top.gymnast} ${ago(top.on, today)} y sigue sin respuesta.` : `Han pedido una prueba y siguen sin respuesta. La primera la pidió ${ago(top.on, today)}.`,
       ...(could.length && fees.every((one) => one !== null) ? { money: { cents: sum(fees as number[]), how: could.length === 1 ? `la cuota de ${could[0]!.group!.name}, si se apunta` : `las ${count(could.length)} cuotas de quienes tienen sitio, si se apuntan` } } : {}),
       minutes: 3 * asks.length + 2,
       steps: [
@@ -206,14 +211,14 @@ export function adviceFor(facts: ClubFacts): Advice[] {
         "Marca la solicitud como contestada en Solicitudes.",
       ],
       people: asks.map(({ one, group, room: has }) => {
-        const name = first(one.gymnast);
+        const name = one.gymnast;
         const body = has && group
           ? `Para ${name} tenemos sitio en ${group.name}${group.slots.length ? `, ${hours(group)}` : ""}. ${group.next ? `¿Te viene bien que pruebe el ${fullDay(group.next.day)}, a las ${group.next.time}?` : "¿Qué día te viene bien que pruebe?"} Solo hace falta ropa cómoda y, si tiene el pelo largo, recogido.`
           : has === false
             ? `Ahora no queda sitio en los grupos de la edad de ${name}. Si quieres, te apunto y te escribo cuando haya una plaza.`
             : `¿Qué tardes te vienen bien? Te digo en qué grupo puede probar ${name} y qué día.`;
         return {
-          id: one.id, name: first(one.asks), group: group?.id ?? null, phone: one.phone, email: one.email,
+          id: one.id, name: one.asks, group: group?.id ?? null, phone: one.phone, email: one.email,
           line: `${who(one)}. Escribió ${ago(one.on, today)}${has && group ? `. Hay sitio en ${group.name}` : has === false ? ". No hay sitio en los grupos de su edad" : ""}`,
           text: `${hello(one.asks)} Gracias por escribirnos${daysBetween(one.on, today) >= 2 ? " y perdona la espera" : ""}. ${body}`,
         };
@@ -235,14 +240,14 @@ export function adviceFor(facts: ClubFacts): Advice[] {
     const waits = quiet.map((row) => daysBetween(row.answered, today));
     all.push({
       id: "decidir", urgency: 2, group: quiet[0]!.group?.id ?? null, about: quiet.map(({ one }) => one.id), stake: sum(quiet.map(({ group }) => fee(group?.id ?? null))),
-      title: quiet.length === 1 ? `Llama a ${first(top.asks)}, que no ha dicho si se apunta` : `Llama a ${many(quiet.length, "familia", "familias")} que no han dicho si se apuntan`,
+      title: quiet.length === 1 ? `Llama a ${top.asks}, que no ha dicho si se apunta` : `Llama a ${many(quiet.length, "familia", "familias")} que no han dicho si se apuntan`,
       why: quiet.length === 1 ? `Le contestaste ${ago(answered, today)} y su solicitud sigue abierta.` : `Les contestaste hace entre ${Math.min(...waits)} y ${Math.max(...waits)} días y sus solicitudes siguen abiertas.`,
       minutes: 5 * quiet.length,
       steps: ["Mejor llamar que escribir: en dos minutos sabes qué falta.", "Si es el horario, ofrece otro grupo. Si es que no, cierra la solicitud."],
       people: quiet.map((row) => ({
-        id: row.one.id, name: first(row.one.asks), group: row.group?.id ?? null, phone: row.one.phone, email: row.one.email,
+        id: row.one.id, name: row.one.asks, group: row.group?.id ?? null, phone: row.one.phone, email: row.one.email,
         line: `${who(row.one)}. Le contestaste ${ago(row.answered, today)}`,
-        text: `${hello(row.one.asks)} Nos quedó pendiente lo de ${first(row.one.gymnast)}. ¿Sigue con ganas de probar? Te digo qué días hay sitio. Y si ya no te viene bien, me lo dices y listo.`,
+        text: `${hello(row.one.asks)} Nos quedó pendiente lo de ${row.one.gymnast}. ¿Sigue con ganas de probar? Te digo qué días hay sitio. Y si ya no te viene bien, me lo dices y listo.`,
       })),
       open: { place: "requests", label: "Abrir Solicitudes" },
       sources: [ICLASS, ours("Llamar cuando pasan cinco días sin saber nada.")],
@@ -298,7 +303,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       people: [],
       message: {
         to: `Las familias de ${group.name}`,
-        text: `Hola. El ${fullDay(when)} hacemos clase abierta en ${group.name}. Si conoces a alguien con ganas de probar, puede venir ese día. Hay ${count(n)} huecos y se piden aquí: ${link}. Si prefieres no recibir estos avisos, dímelo. ${facts.director ? `${first(facts.director)}, ` : ""}${facts.club}`,
+        text: `Hola. El ${fullDay(when)} hacemos clase abierta en ${group.name}. Si conoces a alguien con ganas de probar, puede venir ese día. Hay ${count(n)} huecos y se piden aquí: ${link}. Si prefieres no recibir estos avisos, dímelo. ${facts.director ? `${facts.director}, ` : ""}${facts.club}`,
       },
       open: { place: "notices", label: "Abrir Avisos" },
       sources: [AUSPORT, ...(facts.country === "ES" ? [LSSI] : [])],
@@ -311,13 +316,12 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   if (toCall.length) {
     const families = byFamily(toCall);
     const top = toCall[0]!;
-    const weeks = (one: WeekGymnast) => Math.max(2, Math.round(daysBetween(missed(one)[0]!.day, today) / 7));
     const warned = (one: WeekGymnast) => missed(one).filter(({ excused }) => excused).length;
     const staff = coaches(toCall.map(({ group }) => group));
     all.push({
       id: "ausentes", urgency: 1, group: top.group, about: toCall.map(({ id }) => id), stake: sum(toCall.map(({ group }) => fee(group))),
-      title: toCall.length === 1 && grown(top) ? `Llama a ${first(top.name)}` : families.length === 1 ? `Llama a la familia de ${names(toCall.map(({ name }) => name))}` : `Llama a las familias de ${names(toCall.map(({ name }) => name))}`,
-      why: toCall.every(back) ? `${toCall.length === 1 ? "No ha vuelto" : "No han vuelto"} desde el verano.` : toCall.length === 1 ? `Ha faltado a las últimas ${count(missed(top).length)} clases.` : "Llevan dos semanas o más sin venir.",
+      title: toCall.length === 1 && grown(top) ? `Llama a ${top.name}` : families.length === 1 ? `Llama a la familia de ${names(toCall.map(({ name }) => name))}` : `Llama a las familias de ${names(toCall.map(({ name }) => name))}`,
+      why: toCall.every(back) ? `${toCall.length === 1 ? "No ha vuelto" : "No han vuelto"} desde el verano.` : toCall.length === 1 ? `Ha faltado a las últimas ${count(missed(top).length)} clases.` : "Han faltado a tres clases seguidas o más.",
       minutes: 5 * families.length,
       steps: ["Pregunta qué tal está, no por la cuota.", "Si es el horario o el grupo, ofrece un cambio en la misma llamada.", ...(staff.length ? [`Cuéntaselo a ${listed(staff)}, para que la vuelta sea fácil.`] : [])],
       people: families.map((hers) => {
@@ -327,15 +331,15 @@ export function adviceFor(facts: ClubFacts): Advice[] {
         const more = hers.length > 1;
         const text = hers.every(back)
           ? big ? "Ya hemos empezado el curso y no te hemos visto. ¿Sigues este año? Si te va mejor otro día, lo miramos." : `Ya hemos empezado el curso y no hemos visto a ${name}. ¿${more ? "Siguen" : "Sigue"} este año? Si le${more ? "s" : ""} va mejor otro día, lo miramos.`
-          : `${hers.some((each) => warned(each)) ? "Gracias por avisarnos de las faltas. " : ""}${big ? `Llevas ${count(weeks(one))} semanas sin venir y quería saber cómo estás` : `${name} ${more ? "llevan" : "lleva"} ${count(Math.max(...hers.map(weeks)))} semanas sin venir y quería saber cómo ${more ? "están" : "está"}`}. ¿Todo bien? Si te viene mejor, te llamo esta tarde.`;
+          : `${hers.some((each) => warned(each)) ? "Gracias por avisarnos de las faltas. " : ""}${big ? "No has" : `${name} no ${more ? "han" : "ha"}`} venido a las últimas ${count(Math.min(...hers.map((each) => missed(each).length)))} clases y quería saber cómo ${big ? "estás" : more ? "están" : "está"}. ¿Todo bien? Si te viene mejor, te llamo esta tarde.`;
         const times = warned(one);
         return {
-          id: one.id, name: answers(one), group: one.group, phone: one.phone,
+          id: one.id, name: answers(one), group: one.group, phone: phoneOf(one),
           line: `${big ? "" : `${name}, `}${groupOf(one.group)?.name ?? "sin grupo"}. ${back(one) ? "No ha vuelto desde el verano" : `Ha faltado a las últimas ${count(missed(one).length)} clases${times ? `, y avisó ${times === 1 ? "una vez" : `${count(times)} veces`}` : ""}`}`,
           text: `${hello(greets(one))} ${text}`,
         };
       }),
-      sources: [VISITS, ours("Avisar con dos semanas y tres clases seguidas sin venir. En septiembre, con las dos primeras.")],
+      sources: [VISITS, ours("Avisar con tres clases seguidas sin venir, si pasa una semana o más. En septiembre, con las dos primeras.")],
     });
   }
   if (leak && facts.open && !rests("fuga", leak.group.id)) {
@@ -354,7 +358,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       steps: goesOn
         ? [staff.length ? `Habla hoy con ${listed(staff)}: qué ve, qué ha probado y qué necesita.` : "Pide a alguien de confianza que vea una clase y te diga qué cambiaría.", "Acordad un cambio para esta semana: menos fila, otro orden, un reto para cada gimnasta.", `Habla con las ${count(now)} familias que quedan antes de que lo decidan ellas.`]
         : ["Ve a una clase entera. Mira cuánto rato esperan en fila y si repiten siempre lo mismo.", ...(staff.length ? [`Después habla con ${listed(staff)}: qué ve y qué le hace falta. Es para ayudar, no un examen.`] : []), "Llama a dos de las familias que se fueron y pregunta por qué. Solo escuchar."],
-      people: gone.map((one) => ({ id: one.id, name: first(one.name), group: group.id, line: `Se fue el ${fullDay(one.to!)}${owes.has(one.family ?? "") ? ". Tiene una cuota pendiente: a esta familia, mejor no" : ""}` })),
+      people: gone.map((one) => ({ id: one.id, name: one.name, group: group.id, line: `Se fue el ${fullDay(one.to!)}${owes.has(one.family ?? "") ? ". Tiene una cuota pendiente: a esta familia, mejor no" : ""}` })),
       sources: [NORTH("Algunas familias que se fueron hablaban de clases siempre iguales y de poco rato en cada aparato (estudio británico).", 61), NORTH("Cuando se va alguien, sus amistades pueden irse detrás.", 19)],
     });
   }
@@ -374,7 +378,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
         const more = hers.length > 1;
         const big = !more && grown(one);
         return {
-          id: one.id, name: answers(one), group: one.group, phone: one.phone,
+          id: one.id, name: answers(one), group: one.group, phone: phoneOf(one),
           line: `${big ? "" : `${namesOf(hers)}. `}${one.seen.length ? `Ha venido a ${one.seen.filter(({ here }) => here).length} de ${one.seen.length} clases` : "Aún no tiene listas"}`,
           text: `${hello(greets(one))} ${big ? "Ya llevas un mes viniendo. ¿Qué tal? ¿Estás a gusto en el grupo?" : `${namesOf(hers)} ya ${more ? "llevan" : "lleva"} un mes viniendo. ¿Qué tal? ¿${more ? "Van" : "Va"} a clase con ganas?`} Lo que quieras contarme, aquí estoy.`,
         };
@@ -393,7 +397,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       people: byFamily(leaving).map((hers) => {
         const [one, more] = [hers[0]!, hers.length > 1];
         return {
-          id: one.id, name: answers(one), group: one.group, phone: one.phone, line: `${namesOf(hers)}, ${groupOf(one.group)?.name ?? "sin grupo"}`,
+          id: one.id, name: answers(one), group: one.group, phone: phoneOf(one), line: `${namesOf(hers)}, ${groupOf(one.group)?.name ?? "sin grupo"}`,
           text: `${hello(greets(one))} ${namesOf(hers)} ${more ? "pasan" : "pasa"} a secundaria después del verano y nos gustaría que ${more ? "siguieran" : "siguiera"}. ¿Hablamos cinco minutos esta semana de qué días le${more ? "s" : ""} irían bien?`,
         };
       }),
@@ -415,16 +419,16 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       why: `Hay ${many(owing.length, "familia", "familias")} con más de una semana de retraso.${owing.length > 1 || old >= 30 ? ` La cuota más antigua es de ${monthName(top.months[0]!)}.` : ""}`,
       minutes: 2 * owing.length + 2,
       steps: [
-        ...(spared.length ? [`Falta también la cuota de ${names(spared)}, pero ${spared.length === 1 ? "lleva" : "llevan"} semanas sin venir: primero, la llamada.`] : []),
+        ...(spared.length ? [`Falta también la cuota de ${names(spared)}, pero ${spared.length === 1 ? "ha" : "han"} dejado de venir: primero, la llamada.`] : []),
         "Manda hoy el recordatorio a cada familia, todas con el mismo tono.",
-        old >= 30 && top.payer ? `A ${first(top.payer)}, mejor por teléfono: es quien más tiempo lleva.` : "El viernes mira quién falta y llama.",
+        old >= 30 && top.payer ? `A ${top.payer}, mejor por teléfono: es quien más tiempo lleva.` : "El viernes mira quién falta y llama.",
       ],
       people: owing.map((one) => {
         const months = [...new Set(one.months)].map(monthName);
-        const what = `${months.length === 1 ? "la cuota" : "las cuotas"} de ${listed(months)}${one.gymnasts.length ? ` de ${listed(one.gymnasts.map(first))}` : ""}`;
+        const what = `${months.length === 1 ? "la cuota" : "las cuotas"} de ${listed(months)}${one.gymnasts.length ? ` de ${listed(one.gymnasts)}` : ""}`;
         return {
-          id: one.family, name: one.payer ? first(one.payer) : `Familia de ${one.gymnasts.length ? listed(one.gymnasts.map(first)) : "una gimnasta"}`, group: one.group, phone: one.phone,
-          line: `${one.gymnasts.length ? `${listed(one.gymnasts.map(first))}. ` : ""}${cash(one.cents)}, de ${listed(months)}`,
+          id: one.family, name: one.payer ?? `Familia de ${one.gymnasts.length ? listed(one.gymnasts) : "una gimnasta"}`, group: one.group, phone: one.phone,
+          line: `${one.gymnasts.length ? `${listed(one.gymnasts)}. ` : ""}${cash(one.cents)}, de ${listed(months)}`,
           text: `${hello(one.payer)} Nos ${months.length === 1 ? "sale pendiente" : "salen pendientes"} ${what}: ${cash(one.cents)}${months.length === 1 ? "" : " en total"}. Si ya está hecho, dímelo y lo corrijo. Y si necesitas otra fecha, me dices.`,
         };
       }),
@@ -452,12 +456,12 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       title: "Pregunta quién sigue el curso que viene",
       why: `Hoy son ${count(current.length)} gimnastas. Si en junio sabes quién sigue, haces los grupos con tiempo y en verano llenas los huecos.`,
       minutes: 20,
-      ...(away.length ? { mind: `A ${names(away.map(({ name }) => name))}, que ${away.length === 1 ? "lleva" : "llevan"} semanas sin venir, mejor una llamada.` } : {}),
+      ...(away.length ? { mind: `A ${names(away.map(({ name }) => name))}, que ${away.length === 1 ? "ha" : "han"} dejado de venir, mejor una llamada.` } : {}),
       steps: ["Manda la pregunta con una fecha para contestar.", "Cuando pase la fecha, llama solo a quien no haya dicho nada."],
       people: [],
       message: {
         to: "Las familias del club",
-        text: `Hola. Estamos preparando el curso que viene. ¿Contamos contigo en septiembre? Contesta «Sí» o «No» antes del ${fullDay(plus(today, 11))} y te guardamos la plaza en el club. El grupo y el horario te los decimos en junio. Gracias. ${facts.director ? `${first(facts.director)}, ` : ""}${facts.club}`,
+        text: `Hola. Estamos preparando el curso que viene. ¿Contamos contigo en septiembre? Contesta «Sí» o «No» antes del ${fullDay(plus(today, 11))} y te guardamos la plaza en el club. El grupo y el horario te los decimos en junio. Gracias. ${facts.director ? `${facts.director}, ` : ""}${facts.club}`,
       },
       open: { place: "notices", label: "Abrir Avisos" },
       sources: [MAY, ours("Preguntar en mayo, con una fecha y sin prometer un grupo.")],

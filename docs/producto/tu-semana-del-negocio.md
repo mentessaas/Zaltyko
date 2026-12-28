@@ -25,7 +25,7 @@ información». The second one opens with **one single thing to do**, and to tha
 | Marketing | Turn on the link to ask for a trial | It is off |
 | | Publish the groups with room | September |
 | | An open class | Three weeks a year, in a group with three places or more |
-| Service | Call whoever has stopped coming | Three classes in a row and twelve days; in September, two |
+| Service | Call whoever has stopped coming | Three classes in a row that take a week or more; in September, two |
 | | Look at a group that is emptying | Three or more in two months, and almost one of each five |
 | | Ask after a month | 24 to 37 days since she came |
 | | Talk to those who start secondary school | May |
@@ -39,7 +39,10 @@ Rules that hold in all of them (`tests/business-week.test.ts` tries them on a wh
 - **In Service gymnasts are counted, never money.**
 - A place is offered once. Nobody new is sent to a group that is emptying if there is another, nor ever to one that competes.
 - Nobody writes the ages of a group: they are those of who is in it. If they are not known, the message asks instead of promising.
-- The holidays are not absences: three classes with a list are needed, and there must be class in the next seven days.
+- The holidays are not absences: three classes with a list are needed, over a week or more, and there must be class in the next seven days.
+- **The telephone is always of the person whose name is next to it:** who pays, for a fee; nobody, for a gymnast of age. Whoever only came to try a class has
+  not joined and has not left, and whoever has her place kept is not missing.
+- What fits in a class that two groups share is not what fits in each: without a number of its own, a group offers no place.
 - Nobody knows whether a gymnast is a girl or a boy, and no text takes it for granted.
 - What is only ours is said to be ours. The order (`ODDS`) is ours too, and it is not a measure of anything.
 
@@ -50,7 +53,7 @@ Rules that hold in all of them (`tests/business-week.test.ts` tries them on a wh
 not in it. The screen is `src/components/club/week/`.
 
 **What she marks is a line of the audit log** (`business_week.marked`, `business_week.undone`): who said that what was done, and when. It
-needs no table. What is done rests for some time (`RESTS`); what is put off, until Monday.
+needs no table, and takes no more than 60 in a day. What is done rests for some time (`RESTS`); what is put off, until Monday.
 
 A group competes if its season says so (`temporada-del-grupo.md`) or, without one, if its name does.
 

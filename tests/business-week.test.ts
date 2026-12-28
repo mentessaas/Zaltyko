@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { BUSINESS_WEEK_FLAG, isBusinessWeekEnabled, mayUseBusinessWeek } from "@/modules/business-week/config";
-import { adviceFor, type Advice, type AdviceId } from "@/modules/business-week/domain/advice";
+import { adviceFor, isAdviceId, type Advice, type AdviceId } from "@/modules/business-week/domain/advice";
 import type { ClubFacts, WeekGymnast, WeekMark, WeekRequest } from "@/modules/business-week/domain/facts";
 import { buildWeek, MOST } from "@/modules/business-week/domain/week";
 import { weekdayOf } from "@/modules/group-season/domain/words-of-days";
@@ -15,11 +15,11 @@ const base = factsOf(LEVANTE, "2027-01-11");
 /** One group with room, and nothing else to say. */
 const quiet: ClubFacts = { ...base, gymnasts: [], requests: [], debts: [], lists: { count: 0, id: null, name: null }, groups: [{ ...base.groups[1]!, id: "g", name: "Iniciación", capacity: 14, taken: 5 }] };
 const gymnast = (id: string, more: Partial<WeekGymnast> = {}): WeekGymnast => ({
-  id, name: `Vega${id} Ruiz`, born: "2018-05-01", family: `f${id}`, guardian: "Marta Ruiz", phone: null, group: "g", from: "2025-09-08", to: null, seen: [], ...more,
+  id, name: `Vega${id}`, paused: false, born: "2018-05-01", family: `f${id}`, guardian: "Marta", phone: null, group: "g", from: "2025-09-08", to: null, seen: [], ...more,
 });
 const class_ = (day: string, here: boolean, excused = false) => ({ day, here, excused });
 const five = ["1", "2", "3", "4", "5"].map((id) => gymnast(id));
-const request = (id: string, more: Partial<WeekRequest> = {}): WeekRequest => ({ id, asks: "Raquel Soler", phone: "600123123", email: "r@example.com", gymnast: "Mía", year: 2018, on: "2027-01-08", answered: null, ...more });
+const request = (id: string, more: Partial<WeekRequest> = {}): WeekRequest => ({ id, asks: "Raquel", phone: "600123123", email: "r@example.com", gymnast: "Mía", year: 2018, on: "2027-01-08", answered: null, ...more });
 /** The currency is written with a space that does not break. */
 const plain = <T>(one: T): T => (one ? (JSON.parse(JSON.stringify(one).replaceAll("\u00a0", " ")) as T) : one);
 const find = (facts: ClubFacts, id: AdviceId) => plain(adviceFor(facts).find((one) => one.id === id));
@@ -36,6 +36,10 @@ describe("the switch and who may see it", () => {
     const may = (role: string, locationScopeMode = "all") => mayUseBusinessWeek({ role, locationScopeMode });
     expect([may("owner"), may("admin"), may("manager"), may("coach"), may("admin", "selected"), mayUseBusinessWeek(null)]).toEqual([true, true, false, false, false, false]);
   });
+});
+
+it("knows its own advice and nothing that every object has", () => {
+  expect(["cobrar", "toString", "constructor", "__proto__", ""].map(isAdviceId)).toEqual([true, false, false, false, false]);
 });
 
 describe("whoever has written", () => {
@@ -73,35 +77,48 @@ describe("whoever has written", () => {
 });
 
 describe("whoever stops coming", () => {
-  const gone = (days: string[], more: Partial<WeekGymnast> = {}) => gymnast("9", { name: "Luna Vidal", seen: [class_("2026-12-16", true), ...days.map((day) => class_(day, false))], ...more });
+  const gone = (days: string[], more: Partial<WeekGymnast> = {}) => gymnast("9", { name: "Luna", seen: [class_("2026-12-09", true), ...days.map((day) => class_(day, false))], ...more });
   it("is called after three classes in a row and twelve days, and not after the holidays", () => {
     expect(find({ ...quiet, gymnasts: [gone(["2026-12-21", "2027-01-08"])] }, "ausentes")).toBeUndefined();
     expect(find({ ...quiet, gymnasts: [gone(["2027-01-04", "2027-01-06", "2027-01-08"])] }, "ausentes")).toBeUndefined();
-    const one = find({ ...quiet, gymnasts: [gone(["2026-12-18", "2026-12-21", "2027-01-08"])] }, "ausentes")!;
+    // The three days before Christmas, seen on the first Monday of January.
+    expect(find({ ...quiet, today: "2027-01-04", gymnasts: [gone(["2026-12-16", "2026-12-18", "2026-12-21"])] }, "ausentes")).toBeUndefined();
+    const one = find({ ...quiet, gymnasts: [gone(["2026-12-14", "2026-12-21", "2027-01-08"])] }, "ausentes")!;
     expect(one).toMatchObject({ title: "Llama a la familia de Luna", why: "Ha faltado a las últimas tres clases." });
     expect(one.people[0]).toMatchObject({ name: "Marta", line: "Luna, Iniciación. Ha faltado a las últimas tres clases" });
-    expect(find({ ...quiet, open: false, gymnasts: [gone(["2026-12-18", "2026-12-21", "2027-01-08"])] }, "ausentes")).toBeUndefined();
+    expect(find({ ...quiet, open: false, gymnasts: [gone(["2026-12-14", "2026-12-21", "2027-01-08"])] }, "ausentes")).toBeUndefined();
   });
   it("gets the call and not the bill, and two of the same family are one call", () => {
-    const days = ["2026-12-18", "2026-12-21", "2027-01-08"];
-    const facts = { ...quiet, gymnasts: [gone(days), gone(days, { id: "8", name: "Vera Vidal" })], debts: [{ family: "f9", payer: "Marta", phone: null, gymnasts: ["Luna Vidal"], cents: 4000, since: "2026-12-05", months: ["2026-12"], group: "g" }] };
+    const days = ["2026-12-14", "2026-12-21", "2027-01-08"];
+    const facts = { ...quiet, gymnasts: [gone(days), gone(days, { id: "8", name: "Vera" })], debts: [{ family: "f9", payer: "Marta", phone: null, gymnasts: ["Luna"], cents: 4000, since: "2026-12-05", months: ["2026-12"], group: "g" }] };
     const one = find(facts, "ausentes")!;
     expect(one.title).toBe("Llama a la familia de Luna y Vera");
     expect(one.people).toHaveLength(1);
-    expect(one.people[0]!.text).toContain("Luna y Vera llevan tres semanas sin venir y quería saber cómo están.");
+    expect(one.people[0]!.text).toContain("Luna y Vera no han venido a las últimas tres clases y quería saber cómo están.");
     expect(find(facts, "cobrar")).toBeUndefined();
   });
   it("of age answers for herself, and one with no family written down is still called", () => {
-    const days = ["2026-12-18", "2026-12-21", "2027-01-08"];
+    const days = ["2026-12-14", "2026-12-21", "2027-01-08"];
     const adult = find({ ...quiet, gymnasts: [gone(days, { born: "1990-01-01", guardian: null, family: null })] }, "ausentes")!;
     expect(adult).toMatchObject({ title: "Llama a Luna", people: [{ name: "Luna" }] });
-    expect(adult.people[0]!.text).toContain("Hola, Luna. Soy Clara, de Club Levante. Llevas tres semanas");
+    expect(adult.people[0]!.text).toContain("Hola, Luna. Soy Clara, de Club Levante. No has venido a las últimas tres clases y quería saber cómo estás.");
     const alone = find({ ...quiet, director: null, gymnasts: [gone(days, { guardian: null, family: null })] }, "ausentes")!;
     expect(alone.people[0]).toMatchObject({ name: "Familia de Luna" });
-    expect(alone.people[0]!.text).toContain("Hola. Te escribo de Club Levante. Luna lleva");
+    expect(alone.people[0]!.text).toContain("Hola. Te escribo de Club Levante. Luna no ha venido");
+  });
+  it("is not called while her place is kept for her, nor is her mother if she is of age", () => {
+    const days = ["2026-12-14", "2026-12-21", "2027-01-08"];
+    expect(find({ ...quiet, gymnasts: [gone(days, { paused: true })] }, "ausentes")).toBeUndefined();
+    const phone = (more: Partial<WeekGymnast>) => find({ ...quiet, gymnasts: [gone(days, { phone: "600123123", ...more })] }, "ausentes")!.people[0]!.phone;
+    expect([phone({}), phone({ born: "2007-01-01" }), phone({ born: "2007-01-01", guardian: "Luna" })]).toEqual(["600123123", null, "600123123"]);
+  });
+  it("keeps a name of two words whole", () => {
+    const one = find({ ...quiet, gymnasts: [gone(["2026-12-14", "2026-12-21", "2027-01-08"], { name: "María José", guardian: "Juan Carlos" })] }, "ausentes")!;
+    expect(one.title).toBe("Llama a la familia de María José");
+    expect(one.people[0]!.text).toMatch(/^Hola, Juan Carlos\. /);
   });
   it("is left in peace for three weeks after the call", () => {
-    const facts = (today: string) => ({ ...quiet, today, gymnasts: [gone(["2026-12-18", "2026-12-21", "2027-01-08"])], marks: [mark("ausentes", ["9"], "2027-01-11")] });
+    const facts = (today: string) => ({ ...quiet, today, gymnasts: [gone(["2026-12-14", "2026-12-21", "2027-01-08"])], marks: [mark("ausentes", ["9"], "2027-01-11")] });
     expect(find(facts("2027-01-25"), "ausentes")).toBeUndefined();
     expect(find(facts("2027-02-01"), "ausentes")).toBeDefined();
   });
@@ -123,7 +140,7 @@ describe("a group that empties", () => {
 
 describe("the rest", () => {
   it("asks for a fee with a week of delay, by family", () => {
-    const debt = { family: "f1", payer: "Ana Ruiz", phone: null, gymnasts: ["Noa Ruiz", "Vera Ruiz"], cents: 8050, since: "2026-11-05", months: ["2026-11", "2026-12", "2026-12"], group: "g" };
+    const debt = { family: "f1", payer: "Ana", phone: null, gymnasts: ["Noa", "Vera"], cents: 8050, since: "2026-11-05", months: ["2026-11", "2026-12", "2026-12"], group: "g" };
     const one = find({ ...quiet, debts: [debt, { ...debt, family: "f2", since: "2027-01-06" }] }, "cobrar")!;
     expect(one).toMatchObject({ title: "Pide 80,50 € que faltan por cobrar", why: "Hay una familia con más de una semana de retraso. La cuota más antigua es de noviembre." });
     expect(one.people[0]!.text).toBe("Hola, Ana. Soy Clara, de Club Levante. Nos salen pendientes las cuotas de noviembre y diciembre de Noa y Vera: 80,50 € en total. Si ya está hecho, dímelo y lo corrijo. Y si necesitas otra fecha, me dices.");

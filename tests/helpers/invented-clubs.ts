@@ -218,6 +218,7 @@ export const INVENTED_CLUBS: readonly InventedClub[] = [
 /** What Zaltyko would know of an invented club on the morning of a day. One of each nine gymnasts has a brother or a sister in the club. */
 export function factsOf(club: InventedClub, day: Day, marks: readonly WeekMark[] = []): ClubFacts {
   const looks = resolveLeotards(club.groups.map(({ id, color, cut }) => ({ id, color: LEOTARD_COLORS.find((one) => one.id === color)!.base, cut: LEOTARD_CUTS.find((one) => one.id === cut)!.id })));
+  const called = (name: string) => name.split(" ")[0]!;
   const familyOf = (id: string) => { const n = Number(id.slice(1)); return `f${n % 9 === 0 && n > 1 ? n - 1 : n}`; };
   const known = club.girls.filter((girl) => girl.from <= day);
   const isIn = (girl: Girl) => !girl.to || girl.to > day;
@@ -234,15 +235,15 @@ export function factsOf(club: InventedClub, day: Day, marks: readonly WeekMark[]
       slots: group.days.map((one) => ({ day: one, time: group.time })), taken: club.girls.filter((one) => one.group === group.id && isIn(one) && one.from <= plus(day, 14)).length,
     })),
     gymnasts: known.map((one) => ({
-      id: one.id, name: one.name, born: one.birth, family: familyOf(one.id), guardian: girl(`g${familyOf(one.id).slice(1)}`).guardian, phone: null, group: one.group, from: one.from, to: one.to && one.to <= day ? one.to : null,
+      id: one.id, name: called(one.name), paused: false, born: one.birth, family: familyOf(one.id), guardian: girl(`g${familyOf(one.id).slice(1)}`).guardian, phone: null, group: one.group, from: one.from, to: one.to && one.to <= day ? one.to : null,
       seen: one.seen.filter((seen) => seen.day < day && between(seen.day, day) <= 70).map((seen) => ({ day: seen.day, here: seen.here, excused: Boolean(seen.excused) })),
     })),
     requests: club.requests.filter((one) => one.at < day && !(one.closed && one.closed <= day) && !(one.joined && one.joined <= plus(day, 14))).map((one) => ({
-      id: one.id, asks: one.guardian, phone: null, email: "familia@example.com", gymnast: one.girl, year: Number(one.birth.slice(0, 4)), on: one.at, answered: one.answered && one.answered < day ? one.answered : null,
+      id: one.id, asks: one.guardian, phone: null, email: "familia@example.com", gymnast: called(one.girl), year: Number(one.birth.slice(0, 4)), on: one.at, answered: one.answered && one.answered < day ? one.answered : null,
     })),
     link: club.link && club.link <= day ? "https://zaltyko.example/solicitar-prueba/abc" : null,
     debts: [...debts].map(([family, fees]) => ({
-      family, payer: girl(`g${family.slice(1)}`).guardian, phone: null, gymnasts: [...new Set(fees.map((fee) => girl(fee.girl).name))], cents: fees.reduce((sum, { amount }) => sum + amount * 100, 0),
+      family, payer: girl(`g${family.slice(1)}`).guardian, phone: null, gymnasts: [...new Set(fees.map((fee) => called(girl(fee.girl).name)))], cents: fees.reduce((sum, { amount }) => sum + amount * 100, 0),
       since: fees.map(({ due }) => due).sort()[0]!, months: fees.map(({ month }) => month).sort(), group: girl(fees[0]!.girl).group,
     })),
     lists: { count: lists.length, id: lists.length ? "s1" : null, name: lists.length ? club.groups.find(({ id }) => id === lists.at(-1)!.group)!.name : null },

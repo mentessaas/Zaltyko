@@ -52,7 +52,7 @@ export function weekView(facts: ClubFacts, organizationId: string, noticesPath: 
     if (!at) return undefined;
     const month = money(at.cents, currency);
     if (at.once) return `${month}: ${at.how}.`;
-    return `${month} al mes: ${at.how}. ${Number(today.slice(5, 7)) >= 7 ? "En todo el curso" : "Hasta junio"}, ${money(at.cents * monthsLeft(today), currency)}. No es una promesa: es lo que hay en juego.`;
+    return `${month} al mes: ${at.how}. ${["07", "08", "09"].includes(today.slice(5, 7)) ? "En todo el curso" : "Hasta junio"}, ${money(at.cents * monthsLeft(today), currency)}. No es una promesa: es lo que hay en juego.`;
   };
   const task = (one: Advice): WeekTask => ({
     id: one.id, title: one.title, why: one.why, minutes: one.minutes, look: lookOf(one.group), steps: one.steps, sources: one.sources, about: one.about,

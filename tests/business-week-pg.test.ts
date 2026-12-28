@@ -101,7 +101,7 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
     expect(read.groups[0]).toMatchObject({ id: group, name: "Iniciación", capacity: 6, taken: 3, fee: null, slots: [{ day: 1, time: "17:00" }, { day: 3, time: "17:00" }], next: { day: day(3), time: "17:00" }, coaches: [], competes: false });
     const of = (name: string) => read.gymnasts.find(({ id }) => id === ids[name]);
     expect(read.gymnasts).toHaveLength(4);
-    expect(of("Luna")).toMatchObject({ name: "Luna Prueba", born: "2018-03-01", family: ids.family, guardian: "Marta Paga", phone: "600 123 123", group, from: "2026-09-01", to: null });
+    expect(of("Luna")).toMatchObject({ name: "Luna", born: "2018-03-01", family: ids.family, guardian: "Marta", phone: "600 123 123", group, from: "2026-09-01", to: null });
     expect(of("Luna")!.seen).toEqual([
       { day: day(-24), here: true, excused: false }, { day: day(-20), here: false, excused: false }, { day: day(-16), here: false, excused: true }, { day: day(-9), here: false, excused: false },
     ]);
@@ -116,7 +116,7 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
     const week = await getBusinessWeek(await resolveOwnerScope({ userId: academy.owner.userId, organizationId: academy.organizationId }), now);
     const call = [...week.tasks, ...week.others].find(({ id }) => id === "ausentes")!;
     expect(call).toMatchObject({ title: "Llama a la familia de Luna", about: [ids.Luna], people: [{ name: "Marta", phone: "600 123 123" }] });
-    expect(call.people[0]!.text).toContain("Hola, Marta. Te escribo de CI group classes WEEK. Gracias por avisarnos de las faltas. Luna lleva");
+    expect(call.people[0]!.text).toContain("Hola, Marta. Te escribo de CI group classes WEEK. Gracias por avisarnos de las faltas. Luna no ha venido a las últimas tres clases");
     const list = [...week.tasks, ...week.others].find(({ id }) => id === "listas")!;
     expect(list.open).toEqual({ href: `/owner?organizationId=${academy.organizationId}&sessionId=${ids.missing}`, label: "Pasarla ahora", main: true });
     // No birth date, and nobody the advice does not speak of.
@@ -158,7 +158,50 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
     await money.issue({ familyId: ids.family!, familyPayerId: String(payer.id) }, "2026-10");
     const read = await facts();
     expect(read.groups[0]!.fee).toBe(4000);
-    expect(read.debts).toEqual([{ family: ids.family, payer: "Marta Paga", phone: "600 123 123", gymnasts: expect.arrayContaining(["Luna Prueba", "Vera Prueba"]), cents: 8000, since: expect.stringMatching(/^2026-10-2[89]$/), months: ["2026-10", "2026-10"], group }]);
+    expect(read.debts).toEqual([{ family: ids.family, payer: "Marta", phone: "600 123 123", gymnasts: expect.arrayContaining(["Luna", "Vera"]), cents: 8000, since: expect.stringMatching(/^2026-10-2[89]$/), months: ["2026-10", "2026-10"], group }]);
+  });
+
+  it("never puts the telephone of one adult next to the name of another", async () => {
+    // The father pays now, he left no telephone, and the mother was written down first.
+    const [person, guardian] = [randomUUID(), randomUUID()];
+    await db.execute(sql`insert into zaltyko.people (id, organization_id, given_name, family_name) values (${person}::uuid, ${academy.organizationId}::uuid, 'Juan Carlos', 'Paga')`);
+    await db.execute(sql`insert into zaltyko.guardians (id, organization_id, person_id) values (${guardian}::uuid, ${academy.organizationId}::uuid, ${person}::uuid)`);
+    await db.execute(sql`insert into zaltyko.family_guardians (organization_id, family_id, guardian_id, relationship) values (${academy.organizationId}::uuid, ${ids.family}::uuid, ${guardian}::uuid, 'parent')`);
+    await db.execute(sql`update zaltyko.family_payers set guardian_id = ${guardian}::uuid where family_id = ${ids.family}::uuid`);
+    expect((await facts()).debts[0]).toMatchObject({ payer: "Juan Carlos", phone: null });
+    await db.execute(sql`insert into zaltyko.guardian_contacts (organization_id, guardian_id, kind, value, normalized_value, is_primary)
+      values (${academy.organizationId}::uuid, ${guardian}::uuid, 'phone', '600 999 999', '+34600999999', true)`);
+    expect((await facts()).debts[0]).toMatchObject({ payer: "Juan Carlos", phone: "600 999 999" });
+    // The call about the gymnast is still for the first one.
+    expect((await facts()).gymnasts.find(({ id }) => id === ids.Luna)).toMatchObject({ guardian: "Marta", phone: "600 123 123" });
+  });
+
+  it("does not take a trial for somebody who joined, or who left, nor a kept place for an absence", async () => {
+    const money = fees(academy);
+    for (const [name, status] of [["Prueba", "trial"], ["Desiste", "cancelled"]] as const) {
+      ids[name] = await academy.athlete(name);
+      const enrollment = await money.enroll(ids[name]!, classId, { status });
+      await db.execute(sql`insert into zaltyko.trials (organization_id, location_id, athlete_id, session_id, trial_enrollment_id)
+        values (${academy.organizationId}::uuid, ${academy.locationIds[0]}::uuid, ${ids[name]}::uuid, ${ids.missing}::uuid, ${enrollment}::uuid)`);
+    }
+    const { gymnasts } = await facts();
+    expect(gymnasts.filter(({ id }) => id === ids.Prueba || id === ids.Desiste)).toEqual([]);
+    expect(gymnasts.find(({ id }) => id === ids.Noa)).toMatchObject({ paused: false, to: null });
+    await db.execute(sql`update zaltyko.group_memberships set status = 'paused' where athlete_id = ${ids.Noa}::uuid`);
+    expect((await facts()).gymnasts.find(({ id }) => id === ids.Noa)).toMatchObject({ paused: true, to: null });
+    await db.execute(sql`update zaltyko.group_memberships set status = 'active' where athlete_id = ${ids.Noa}::uuid`);
+  });
+
+  it("does not promise twice what fits in a class of two groups, nor what a class of next year will have", async () => {
+    const [one, two] = [await academy.group("Mitad A"), await academy.group("Mitad B")];
+    const shared = await academy.classTemplate("Compartida", { capacity: 20 });
+    await academy.link(one, shared);
+    await academy.link(two, shared);
+    const later = await academy.classTemplate("Del curso que viene", { capacity: 30, from: day(60) });
+    const next = await academy.group("Nuevo");
+    await academy.link(next, later);
+    const read = await facts();
+    expect([one, two, next].map((id) => read.groups.find((each) => each.id === id)!.capacity)).toEqual([null, null, null]);
   });
 
   it("keeps what she marks, once, lets her undo it and does not mix clubs", async () => {
