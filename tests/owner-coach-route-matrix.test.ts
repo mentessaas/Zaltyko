@@ -714,6 +714,9 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/payments/automatic-collection/route.ts": { guard: "resolveOwnerScope", via: "src/modules/family-collection/application/family-collection-academy-actions.ts" },
   // The job of a coach (ADR-0036): only an active owner of that club, asked for inside the transaction.
   "POST owner/club/job-questions/[entryId]/route.ts": { guard: "assertRunsClub", via: "src/modules/coach-account/application/coach-profile.ts" },
+  // «Tu semana»: owner or admin with every site, and only with its switch on (tests/business-week-routes.test.ts).
+  "POST owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
+  "DELETE owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/staff/[staffProfileId]/archive/route.ts": { guard: "requireOwnerAllScope" },
   "POST owner/staff/[staffProfileId]/reactivate/route.ts": { guard: "requireOwnerAllScope" },
   "PATCH owner/staff/[staffProfileId]/route.ts": { guard: "requireOwnerAllScope" },

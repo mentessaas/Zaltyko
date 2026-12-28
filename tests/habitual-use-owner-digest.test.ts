@@ -185,6 +185,24 @@ describe("disparo del resumen semanal (cron)", () => {
     });
   });
 
+  it("a quien tiene «Tu semana» le manda una sola cosa que hacer, y nada si no la hay", async () => {
+    process.env.ZALTYKO_BUSINESS_WEEK_ENABLED = "true";
+    process.env.ZALTYKO_NEW_UI_ENABLED = "true";
+    const loadWeek = vi.fn(async () => ({ tasks: [{ id: "cobrar", minutes: 6 }] }) as never);
+    const loadMetrics = vi.fn(async () => ({ ...quiet, overdueInvoices: 2 }));
+    const send = (resolveScope = async () => scope) =>
+      runOwnerWeeklyDigest({ now: MONDAY, appUrl: "https://zaltyko.com", loadRecipients: async () => [recipient()], resolveScope, loadMetrics, loadWeek });
+    expect(await send()).toMatchObject({ sent: 1 });
+    expect(mocks.send.mock.calls[0]?.[0]).toMatchObject({ subject: "Club Prueba: hay cuotas fuera de plazo", template: "owner-weekly-digest" });
+    expect(mocks.send.mock.calls[0]?.[0].text).toContain(`https://zaltyko.com/owner/semana?organizationId=${ORG}`);
+    expect(loadMetrics).not.toHaveBeenCalled();
+    loadWeek.mockResolvedValueOnce({ tasks: [] } as never);
+    expect(await send()).toMatchObject({ sent: 0, empty: 1 });
+    // Whoever cannot open that page keeps the summary of always.
+    expect(await send(async () => ({ ...scope, member: { ...scope.member, role: "manager" } }))).toMatchObject({ sent: 1 });
+    expect(loadMetrics).toHaveBeenCalledTimes(1);
+  });
+
   it("no envía fuera de la mañana del lunes de la sede", async () => {
     expect((await run({ now: new Date("2026-11-17T07:30:00Z") })).inWindow).toBe(0); // martes
     expect((await run({ now: new Date("2026-11-16T05:00:00Z") })).inWindow).toBe(0); // 06:00 local

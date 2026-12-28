@@ -161,6 +161,14 @@ describe("the five sections", () => {
     expect(labels("coach", true)).toBeUndefined();
   });
 
+  it("shows «Tu semana» inside Hoy when it is on, only to who runs the whole club", () => {
+    const links = (role: string, locationScopeMode: string, week: boolean) =>
+      clubSections({ capabilities: ownerWorkspaceCapabilitiesFor({ role, locationScopeMode }), organizationId: "org", locationId: "site", pathname: "/owner/semana", week })
+        .find(({ label }) => label === "Hoy")!.links.map(({ label, href, active }) => [label, href, active]);
+    expect(links("owner", "all", true)).toEqual([["Hoy", "/owner?organizationId=org&locationId=site", false], ["Tu semana", "/owner/semana?organizationId=org", true]]);
+    for (const [role, mode, on] of [["owner", "all", false], ["manager", "all", true], ["admin", "selected", true], ["coach", "all", true]] as const) expect(links(role, mode, on)).toHaveLength(1);
+  });
+
   it("offers nothing without a checked academy and role", () => {
     expect(clubSections({ capabilities: undefined, organizationId: "org", locationId: null, pathname: "/owner" })).toEqual([]);
     expect(

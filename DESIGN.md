@@ -117,6 +117,7 @@ group in the fees and the family's screen. After a week nobody reads the name of
 | `SeasonYear`, `SeasonBlocks` | The year of a group that does not compete: one bar for each week on its cloth, and what is worked in each stretch. What is behind steps back |
 | `MacroChart`, `MacroWeek`, `MacroProgramme` | The macrocycle of a group that competes: the plan of the year, each week by sessions and what its programme asks for. Technical words, because whoever reads it has the title. Its four tones come from the leotard, with `club-scale` |
 | `RoutineScreen`, `RoutineDrawing` | The competition routines of a group: tabs with the D of each apparatus on the cloth, and the routine drawn as it is done. The four tones say what each line is: acrobatic, dance or turn (a ring), always with its number |
+| `BusinessWeek` | «Tu semana»: one thing to do on the cloth of its group, with one button. Whatever is not that is closed. Count the words in sight on a phone before showing a screen like this: some 100 |
 | `EmptyStage` | A part of the club with nothing in it: cloth, a gymnast and the one thing to do now |
 | `StageHeader` | The heading of a screen that has no group to take its colour from (Ayudante, Avisos) |
 | `PanelCloth` | The colour of the section for the headings of the screens not redrawn yet |

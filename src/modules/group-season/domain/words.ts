@@ -6,7 +6,7 @@ import { BASE_LEVELS, levelOf, type BaseLevel } from "./macro/answers";
 import { fullDay, monthOf } from "./words-of-days";
 import { card, minutesOf, withSteps, type Place, type Season, type SeasonRequest, type SeasonWeek, type StageKind } from "./season";
 
-export { dayNumber, dayText, fullDay, monthOf, spanText, WEEKDAYS, weekdayOf } from "./words-of-days";
+export { dayNumber, dayText, fullDay, listed, monthOf, spanText, WEEKDAYS, weekdayOf } from "./words-of-days";
 
 /** The season in the words of the gym: for the screen of the group and for the plan of each class. */
 export const WHO_WORDS: Record<(typeof SEASON_LEVELS)[number], string> = {
@@ -23,7 +23,6 @@ export const STAGE_WORDS: Record<StageKind, string> = {
 export const LOAD_WORDS = ["Sin clase", "Suave", "Normal", "Fuerte"] as const;
 export const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-export const listed = (all: readonly string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(all);
 export const nameOf = (id: string) => exerciseLabel(card(id));
 
 const months = ({ from, to }: { from: string; to: string }, joined: "en" | "") =>
