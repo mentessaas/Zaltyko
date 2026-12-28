@@ -46,6 +46,7 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
 ## The "+" and the search
 
 - "+": name, surname and group. Somebody with the same name, archived ones included, is asked about once before creating another person, with a link to the record that is already there.
+  In a club that charges an enrolment, «¿Le cobras la matrícula?» comes after it: `otros-cobros.md`, «When a girl joins».
 - Search (`⌘K`, `Ctrl K`): gymnasts, families, groups, classes and invoice numbers, each for who may see it. First the names that begin with
   what was typed; Enter opens the first. An adult with one gymnast leads to her record.
 

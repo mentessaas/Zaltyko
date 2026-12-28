@@ -48,7 +48,8 @@ export async function adultsWithoutPayer(executor: Executor, organizationId: str
   return Object.fromEntries((result.rows as Array<{ id: string; adults: FamilyAdult[] }>).map(({ id, adults }) => [id, adults]));
 }
 
-async function assertRunsTheClub(tx: TransactionClient, { organizationId, actor }: { organizationId: string; actor: { userId: string; memberId: string } }): Promise<void> {
+/** Families are shared by every site: only owner or administrator with all of them. */
+export async function assertRunsTheClub(tx: TransactionClient, { organizationId, actor }: { organizationId: string; actor: { userId: string; memberId: string } }): Promise<void> {
   const result = await tx.execute(sql`
     select role::text as role, location_scope_mode::text as mode from zaltyko.organization_members
     where organization_id = ${organizationId}::uuid and id = ${actor.memberId}::uuid and user_id = ${actor.userId}::uuid and status = 'active' for share
@@ -171,6 +172,62 @@ async function askIfSameFamily(tx: TransactionClient, organizationId: string, fa
   throw new OperationalError("FAMILY_MATCH", `${adult} ya está en el club. Di si es la misma familia.`, 409, { ...match });
 }
 
+interface Home {
+  /** Of her place in it. */
+  id: string;
+  familyId: string;
+  hasAdults: boolean;
+  hasOthers: boolean;
+}
+
+/** The families she is in now, held until the transaction ends. */
+async function homesOf(tx: TransactionClient, organizationId: string, athleteId: string): Promise<Home[]> {
+  const result = await tx.execute(sql`
+    select member.id::text as id, member.family_id::text as "familyId",
+      exists (select 1 from zaltyko.family_guardians as link join zaltyko.guardians as guardian
+        on guardian.organization_id = link.organization_id and guardian.id = link.guardian_id and guardian.is_active
+        where link.organization_id = member.organization_id and link.family_id = member.family_id and link.is_active) as "hasAdults",
+      exists (select 1 from zaltyko.family_members as other where other.organization_id = member.organization_id
+        and other.family_id = member.family_id and other.athlete_id <> member.athlete_id) as "hasOthers"
+    from zaltyko.family_members as member
+    join zaltyko.families as family on family.organization_id = member.organization_id and family.id = member.family_id and family.is_active
+    where member.organization_id = ${organizationId}::uuid and member.athlete_id = ${athleteId}::uuid and member.ends_on is null
+    order by member.starts_on, member.id for update of member
+  `);
+  return result.rows as unknown as Home[];
+}
+
+/** Her own family, if she had one, was empty but for her: it goes away. */
+async function moveTo(tx: TransactionClient, { organizationId, athleteId, familyId, relationship, own }: { organizationId: string; athleteId: string; familyId: string; relationship: Relationship; own?: Home }): Promise<void> {
+  const org = sql`${organizationId}::uuid`;
+  if (own) {
+    await tx.execute(sql`update zaltyko.family_members set family_id = ${familyId}::uuid, updated_at = now() where organization_id = ${org} and id = ${own.id}::uuid`);
+    await tx.execute(sql`update zaltyko.families set is_active = false, updated_at = now() where organization_id = ${org} and id = ${own.familyId}::uuid`);
+  } else {
+    await tx.execute(sql`insert into zaltyko.family_members (organization_id, family_id, athlete_id, relationship, starts_on)
+      values (${org}, ${familyId}::uuid, ${athleteId}::uuid, ${relationship}, current_date)`);
+  }
+}
+
+/** Puts a gymnast in the family that was chosen for her, when it is still there and she has nobody yet. After the checks of the caller. */
+export async function joinFamilyInTx(tx: TransactionClient, input: { organizationId: string; athleteId: string; familyId: string }): Promise<{ familyId: string; joined: true }> {
+  const own = await homesOf(tx, input.organizationId, input.athleteId);
+  const there = await tx.execute(sql`select 1 from zaltyko.families where organization_id = ${input.organizationId}::uuid and id = ${input.familyId}::uuid and is_active for share`);
+  if (own.length > 1 || own.some(({ hasAdults, hasOthers }) => hasAdults || hasOthers) || !there.rows.length)
+    throw new OperationalError("QUOTE_STALE", "Su familia ha cambiado mientras tanto. Míralo otra vez.", 409);
+  await moveTo(tx, { ...input, relationship: "parent", own: own[0] });
+  return { familyId: input.familyId, joined: true };
+}
+
+const EVENT = "family.adult_added";
+
+/** No name, telephone or e-mail: the log and the events never carry them (ADR 0006). */
+export async function noteAdultAdded(tx: TransactionClient, input: { organizationId: string; athleteId: string; actor: { userId: string }; idempotencyKey: string }, done: { familyId: string; joined: boolean }): Promise<void> {
+  const { organizationId, athleteId, idempotencyKey } = input;
+  await appendOutboxEvent(tx, { organizationId, locationId: null, eventName: EVENT, aggregateType: "family", aggregateId: done.familyId, idempotencyKey, payload: { ...done, athleteId } });
+  await appendAuditEntry(tx, { organizationId, locationId: null, actorUserId: input.actor.userId, action: EVENT, targetType: "family", targetId: done.familyId, idempotencyKey, after: { ...done, athleteId } });
+}
+
 /**
  * Adds an adult to the family of a gymnast, inside the caller's transaction and after its checks. If the club already has that same
  * person (same name, and same telephone or e-mail), it asks if the gymnast goes to that family: she may be a sister. Who comes first
@@ -189,6 +246,8 @@ export async function addFamilyAdultInTx(
     /** A telephone or an e-mail that cannot be read is left out instead of refused: nobody is there to correct it. */
     lenient?: boolean;
     sameFamily?: string | null;
+    /** Her name alone is enough to ask if it is the same family. Without it, the telephone or the e-mail has to be the same too. */
+    byName?: boolean;
   }
 ): Promise<{ familyId: string; joined: boolean }> {
   const { organizationId, athleteId } = input;
@@ -205,27 +264,17 @@ export async function addFamilyAdultInTx(
 
   const here = await tx.execute(sql`select 1 from zaltyko.athletes where organization_id = ${org} and id = ${athleteId}::uuid and is_active for share`);
   if (!here.rows.length) throw new OperationalError("NOT_FOUND", "Esa gimnasta ya no está en el club.", 404);
-  const own = (await tx.execute(sql`
-    select member.id::text as id, member.family_id::text as "familyId",
-      exists (select 1 from zaltyko.family_guardians as link join zaltyko.guardians as guardian
-        on guardian.organization_id = link.organization_id and guardian.id = link.guardian_id and guardian.is_active
-        where link.organization_id = member.organization_id and link.family_id = member.family_id and link.is_active) as "hasAdults",
-      exists (select 1 from zaltyko.family_members as other where other.organization_id = member.organization_id
-        and other.family_id = member.family_id and other.athlete_id <> member.athlete_id) as "hasOthers"
-    from zaltyko.family_members as member
-    join zaltyko.families as family on family.organization_id = member.organization_id and family.id = member.family_id and family.is_active
-    where member.organization_id = ${org} and member.athlete_id = ${athleteId}::uuid and member.ends_on is null
-    order by member.starts_on, member.id for update of member
-  `)).rows as Array<{ id: string; familyId: string; hasAdults: boolean; hasOthers: boolean }>;
+  const own = await homesOf(tx, organizationId, athleteId);
 
-  const same = (phone || email ? (await tx.execute(sql`
+  const same = (phone || email || input.byName ? (await tx.execute(sql`
     select distinct guardian.id::text as "guardianId", person.given_name as "givenName", person.family_name as "familyName", link.family_id::text as "familyId"
-    from zaltyko.guardian_contacts as contact
-    join zaltyko.guardians as guardian on guardian.organization_id = contact.organization_id and guardian.id = contact.guardian_id and guardian.is_active
+    from zaltyko.guardians as guardian
     join zaltyko.people as person on person.organization_id = guardian.organization_id and person.id = guardian.person_id
     join zaltyko.family_guardians as link on link.organization_id = guardian.organization_id and link.guardian_id = guardian.id and link.is_active
     join zaltyko.families as family on family.organization_id = link.organization_id and family.id = link.family_id and family.is_active
-    where contact.organization_id = ${org} and ((contact.kind = 'phone' and contact.normalized_value = ${phone}) or (contact.kind = 'email' and contact.normalized_value = ${email}))
+    where guardian.organization_id = ${org} and guardian.is_active and (${input.byName ?? false} or exists (select 1 from zaltyko.guardian_contacts as contact
+      where contact.organization_id = guardian.organization_id and contact.guardian_id = guardian.id
+        and ((contact.kind = 'phone' and contact.normalized_value = ${phone}) or (contact.kind = 'email' and contact.normalized_value = ${email}))))
   `)).rows : []) as Array<{ guardianId: string; givenName: string; familyName: string; familyId: string }>;
   const called = nameKey(`${givenName} ${familyName}`);
   const known = same.filter((one) => nameKey(`${one.givenName} ${one.familyName}`) === called);
@@ -237,13 +286,7 @@ export async function addFamilyAdultInTx(
     const target = input.sameFamily?.toLowerCase();
     // Without an answer, or with one about a family that is no longer hers, it is asked again with what there is now.
     if (!target || !theirs.has(target)) return askIfSameFamily(tx, organizationId, [...theirs], `${givenName} ${familyName}`);
-    if (own[0]) {
-      await tx.execute(sql`update zaltyko.family_members set family_id = ${target}::uuid, updated_at = now() where organization_id = ${org} and id = ${own[0].id}::uuid`);
-      await tx.execute(sql`update zaltyko.families set is_active = false, updated_at = now() where organization_id = ${org} and id = ${own[0].familyId}::uuid`);
-    } else {
-      await tx.execute(sql`insert into zaltyko.family_members (organization_id, family_id, athlete_id, relationship, starts_on)
-        values (${org}, ${target}::uuid, ${athleteId}::uuid, ${input.relationship}, current_date)`);
-    }
+    await moveTo(tx, { organizationId, athleteId, familyId: target, relationship: input.relationship, own: own[0] });
     return { familyId: target, joined: true };
   }
 
@@ -266,7 +309,6 @@ export async function addFamilyAdultInTx(
   return { familyId, joined: false };
 }
 
-const EVENT = "family.adult_added";
 const addAdultCommand = familyAdultSchema.extend({ athleteId: z.guid(), actor, idempotencyKey: z.string().trim().min(8).max(150) }).strict();
 
 /** The same, as the director asks for it from the record of a gymnast. */
@@ -278,9 +320,7 @@ export async function addFamilyAdult(command: z.input<typeof addAdultCommand>): 
     const prior = await findOutboxEvent(tx, { organizationId: input.organizationId, eventName: EVENT, idempotencyKey: input.idempotencyKey });
     if (prior) return { familyId: String(prior.payload.familyId), joined: prior.payload.joined === true };
     const done = await addFamilyAdultInTx(tx, input);
-    // No name, telephone or e-mail: the log and the events never carry them (ADR 0006).
-    await appendOutboxEvent(tx, { organizationId: input.organizationId, locationId: null, eventName: EVENT, aggregateType: "family", aggregateId: done.familyId, idempotencyKey: input.idempotencyKey, payload: { ...done, athleteId: input.athleteId } });
-    await appendAuditEntry(tx, { organizationId: input.organizationId, locationId: null, actorUserId: input.actor.userId, action: EVENT, targetType: "family", targetId: done.familyId, idempotencyKey: input.idempotencyKey, after: { ...done, athleteId: input.athleteId } });
+    await noteAdultAdded(tx, input, done);
     return done;
   }));
 }

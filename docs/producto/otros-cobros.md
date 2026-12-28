@@ -3,7 +3,8 @@
 «Cobrar otra cosa»: the enrolment, the federation licence, a competition, a leotard or whatever the club names. Behind
 `ZALTYKO_EXTRA_CHARGES_ENABLED` and `ZALTYKO_NEW_UI_ENABLED`, and only where the table of the candidate
 `20261228180000_extra_charges_candidate.sql` exists. Off by default; on in staging and in production since 2026-12-28. Elvis approved the sample that day.
-Code: `src/modules/extra-charges/`, `src/components/club/fees/{ExtraCharge,ExtraThings}.tsx`, `POST` and `DELETE /api/v1/owner/extra-charges`.
+Code: `src/modules/extra-charges/`, `src/components/club/fees/{ExtraCharge,ExtraThings,JoinedWithout}.tsx`, `src/components/club/gymnasts/JoinEnrolment.tsx`,
+`POST` and `DELETE /api/v1/owner/extra-charges`, `GET` and `POST /api/v1/owner/extra-charges/joining`.
 
 ## The road
 
@@ -15,6 +16,23 @@ Code: `src/modules/extra-charges/`, `src/components/club/fees/{ExtraCharge,Extra
 
 Then Cobros shows each thing apart, with what is missing, how many families have paid and, for a licence, what goes to the federation. One tap filters
 the list, and «Ya ha pagado» there pays only that.
+
+## When a girl joins
+
+«Añadir gimnasta» asks for a name and a group, as always. With her record already made, a club that charges an enrolment is asked one thing: «¿Le cobras la
+matrícula?», with the last price, who pays and the day (fifteen from today). Elvis approved the sample on 2026-12-28. It hangs from the same switch and table.
+
+- **Asked only where it makes sense:** the club has charged an enrolment before, she does not have the one of this season, and whoever adds her sees the
+  money. Who has only some sites is asked only when who pays is already written, because families are shared by every site. Without an answer from the
+  server in five seconds nothing is asked: she is in all the same.
+- **Which one:** the enrolment first charged since June of the season that runs, with the name the club gave it; otherwise the name we propose. The price is
+  the highest of the last hour in which it was charged: what whoever was new paid.
+- **Sisters:** whoever pays for girls with her same two surnames is offered, never chosen, because two families cannot be separated from a screen. One
+  surname alone says nothing. A name typed by hand that is already in the club is asked about, whatever the telephone.
+- **All or nothing:** who pays and what she owes are written in one transaction, with one key. Without an answer the form is locked and the same is sent.
+- **Paid on the spot:** the same ways as in Cobros and the same payment, for the whole amount.
+- **«Ahora no» is not lost:** Cobros says «Han entrado sin matrícula» for a month. Only who came in after the enrolment was first charged: whoever was left
+  out on purpose is not said again.
 
 ## The rules
 
@@ -42,6 +60,8 @@ the events (ADR-0006).
 
 ## Not here yet
 
-- The enrolment by itself when a girl joins; a register of licences with their number and expiry; a whole season in instalments.
+- A register of licences with their number and expiry; a whole season in instalments.
+- The question about the enrolment for girls who come from a list, from the public form or back from the archive: the first two are in «Han entrado sin
+  matrícula», the third goes through «Cobrar otra cosa».
 - How a licence should appear on a receipt when the club only passes the money on: that is a question for each club's adviser, and nothing is said about it
   on the screen.

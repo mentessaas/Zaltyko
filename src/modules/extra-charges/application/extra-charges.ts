@@ -58,14 +58,14 @@ export function sitesOf(scope: OwnerScope): Sites {
   const { wholeAcademy, locationIds } = directoryAccess(scope);
   return wholeAcademy ? null : locationIds;
 }
-const at = (sites: Sites) => (column: SQL): SQL => (sites ? sql`${column} = any(${sqlUuidArray(sites)})` : sql`true`);
+export const at = (sites: Sites) => (column: SQL): SQL => (sites ? sql`${column} = any(${sqlUuidArray(sites)})` : sql`true`);
 
-async function offered(): Promise<void> {
+export async function offered(): Promise<void> {
   if (!(await isExtraChargesOffered())) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Todavía no se puede cobrar otra cosa.", 503);
 }
 
 /** Gymnasts of the club that are in a group, with who pays for them. Whoever pays is the main one or, if nobody is, the only one. */
-async function readGymnasts(executor: Executor, organizationId: string, where: { athletes?: SQL; site: (column: SQL) => SQL }): Promise<ExtraGymnast[]> {
+export async function readGymnasts(executor: Executor, organizationId: string, where: { athletes?: SQL; site: (column: SQL) => SQL }): Promise<ExtraGymnast[]> {
   const org = sql`${organizationId}::uuid`;
   const result = await executor.execute(sql`
     select athlete.id::text as "athleteId", ${displayName(sql.raw("person"))} as name,
@@ -109,7 +109,7 @@ async function readGymnasts(executor: Executor, organizationId: string, where: {
   return result.rows as unknown as ExtraGymnast[];
 }
 
-const currencyOf = async (executor: Executor, organizationId: string): Promise<string> =>
+export const currencyOf = async (executor: Executor, organizationId: string): Promise<string> =>
   ((await executor.execute(sql`select default_currency as currency from zaltyko.organizations where id = ${organizationId}::uuid`)).rows[0] as { currency: string }).currency;
 
 /** Null when it is not offered here. `scope` is already checked, and only owner and administrator get here. */
@@ -191,8 +191,8 @@ export const prepareExtraSchema = z
 const sites = z.array(z.guid()).max(500).nullable();
 const prepareCommand = prepareExtraSchema.and(z.object({ actor, sites, idempotencyKey: z.string().trim().min(8).max(120) }));
 
-const EVENT = "extra_charges.prepared";
-const changed = () => new OperationalError("QUOTE_STALE", "Algo ha cambiado mientras lo preparabas. Míralo otra vez.", 409);
+export const EVENT = "extra_charges.prepared";
+export const changed = () => new OperationalError("QUOTE_STALE", "Algo ha cambiado mientras lo preparabas. Míralo otra vez.", 409);
 const print = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export interface PreparedExtra {
@@ -204,78 +204,81 @@ export interface PreparedExtra {
 /** Writes down what each family owes for this. All or nothing, and asking twice for the same is the same request. */
 export async function prepareExtraCharges(command: z.input<typeof prepareCommand>): Promise<PreparedExtra> {
   const input = prepareCommand.parse(command);
-  const { organizationId } = input;
   await offered();
-  return withoutPersonalData("Preparar otro cobro", () => db.transaction(async (tx) => {
-    const org = sql`${organizationId}::uuid`;
-    const { actor: who, idempotencyKey, sites: hers, ...asked } = input;
-    const commandFingerprint = print({ ...asked, athleteIds: [...asked.athleteIds].map((id) => id.toLowerCase()).sort() });
-    await lockCommand(tx, organizationId, idempotencyKey);
+  return withoutPersonalData("Preparar otro cobro", () => db.transaction((tx) => prepareInTx(tx, input)));
+}
 
-    const athletes = sqlUuidArray(asked.athleteIds);
-    const found = await readGymnasts(tx, organizationId, { athletes, site: at(hers) });
-    if (found.length !== asked.athleteIds.length) throw changed();
-    // Each of their sites, before anything is said about them.
-    for (const locationId of new Set(found.map((one) => one.locationId))) await assertOperationalAccess(tx, { organizationId, locationId, actor: who, allowedRoles: ROLES });
+/** The same inside the caller's transaction, with everything it checks. */
+export async function prepareInTx(tx: TransactionClient, input: z.output<typeof prepareCommand>): Promise<PreparedExtra> {
+  const { organizationId } = input;
+  const org = sql`${organizationId}::uuid`;
+  const { actor: who, idempotencyKey, sites: hers, ...asked } = input;
+  const commandFingerprint = print({ ...asked, athleteIds: [...asked.athleteIds].map((id) => id.toLowerCase()).sort() });
+  await lockCommand(tx, organizationId, idempotencyKey);
 
-    const prior = await findOutboxEvent(tx, { organizationId, eventName: EVENT, idempotencyKey });
-    if (prior) {
-      assertIdempotencyPayload(prior.payload, { commandFingerprint });
-      return { gymnasts: Number(prior.payload.gymnasts), families: Number(prior.payload.families), totalCents: Number(prior.payload.totalCents) };
-    }
+  const athletes = sqlUuidArray(asked.athleteIds);
+  const found = await readGymnasts(tx, organizationId, { athletes, site: at(hers) });
+  if (found.length !== asked.athleteIds.length) throw changed();
+  // Each of their sites, before anything is said about them.
+  for (const locationId of new Set(found.map((one) => one.locationId))) await assertOperationalAccess(tx, { organizationId, locationId, actor: who, allowedRoles: ROLES });
 
-    const already = await tx.execute(sql`select 1 from zaltyko.extra_charges
-      where organization_id = ${org} and kind = ${asked.kind} and lower(name) = lower(${asked.name}) and athlete_id = any(${athletes}) limit 1`);
-    if (already.rows.length) throw changed();
-    if (found.some(({ twoFamilies }) => twoFamilies)) throw changed();
-    if (found.some((one) => !one.familyId || !one.familyPayerId)) throw new OperationalError("FAMILY_PAYER_REQUIRED", "Falta decir quién paga en alguna familia. Recarga la página.", 422);
+  const prior = await findOutboxEvent(tx, { organizationId, eventName: EVENT, idempotencyKey });
+  if (prior) {
+    assertIdempotencyPayload(prior.payload, { commandFingerprint });
+    return { gymnasts: Number(prior.payload.gymnasts), families: Number(prior.payload.families), totalCents: Number(prior.payload.totalCents) };
+  }
 
-    const zones = new Map(((await tx.execute(sql`select id::text as id, timezone from zaltyko.locations where organization_id = ${org}`)).rows as Array<{ id: string; timezone: string }>).map(({ id, timezone }) => [id, timezone]));
-    const today = todayIn(zones.get(found[0]!.locationId)!);
-    const latest = new Date(Date.parse(`${today}T00:00:00Z`) + LAST_DAY * 86_400_000).toISOString().slice(0, 10);
-    if (asked.dueDate < today) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha ya ha pasado.", 422);
-    if (asked.dueDate > latest) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha está muy lejos. Mira el año.", 422);
-    const cents = new Map(linesOf(found, asked, today).map((line) => [line.athleteId, line.cents]));
-    const totalCents = [...cents.values()].reduce((sum, one) => sum + one, 0);
-    if (totalCents !== asked.expectedCents) throw changed();
+  const already = await tx.execute(sql`select 1 from zaltyko.extra_charges
+    where organization_id = ${org} and kind = ${asked.kind} and lower(name) = lower(${asked.name}) and athlete_id = any(${athletes}) limit 1`);
+  if (already.rows.length) throw changed();
+  if (found.some(({ twoFamilies }) => twoFamilies)) throw changed();
+  if (found.some((one) => !one.familyId || !one.familyPayerId)) throw new OperationalError("FAMILY_PAYER_REQUIRED", "Falta decir quién paga en alguna familia. Recarga la página.", 422);
 
-    // One invoice for each family and site: its sisters together.
-    const bills = new Map<string, ExtraGymnast[]>();
-    for (const one of found) bills.set(`${one.familyId} ${one.locationId}`, [...(bills.get(`${one.familyId} ${one.locationId}`) ?? []), one]);
-    const currency = await currencyOf(tx, organizationId);
-    for (const [at, girls] of [...bills].sort(([one], [other]) => one.localeCompare(other))) {
-      const { familyId, familyPayerId, locationId } = girls[0]!;
-      const key = `extra:${print([idempotencyKey, at]).slice(0, 48)}`;
-      const invoice = await issueInvoiceInTransaction(tx, {
-        organizationId,
-        locationId,
-        familyId: familyId!,
-        familyPayerId: familyPayerId!,
-        reference: `COBRO-${today.replaceAll("-", "")}-${print([organizationId, key]).slice(0, 12).toUpperCase()}`,
-        currency,
-        dueAt: calendarDueDateToUtc(asked.dueDate, zones.get(locationId)!),
-        idempotencyKey: key,
-        actor: who,
-        lines: girls.map(({ athleteId }) => ({ lineType: EXTRA_LINE_TYPE, quantity: 1, unitAmountCents: cents.get(athleteId)!, servicePeriodStart: today, servicePeriodEnd: today })),
-      }, { collectionMode: "manual" });
-      await tx.execute(sql`
-        insert into zaltyko.extra_charges (organization_id, invoice_line_id, athlete_id, kind, name, federation_cents, created_by_member_id)
-        select charge.organization_id, charge.invoice_line_id, item.athlete_id, ${asked.kind}, ${asked.name}, ${asked.federationCents}::integer, ${who.memberId}::uuid
-        from jsonb_to_recordset(${JSON.stringify(girls.map(({ athleteId }, index) => ({ athlete_id: athleteId, charge_key: `${key}:charge:${index}` })))}::jsonb) as item(athlete_id uuid, charge_key text)
-        join zaltyko.charges as charge on charge.organization_id = ${org} and charge.invoice_id = ${invoice.id}::uuid and charge.idempotency_key = item.charge_key
-      `);
-    }
-    const written = await tx.execute(sql`select count(*)::int as lines from zaltyko.extra_charges
-      where organization_id = ${org} and kind = ${asked.kind} and lower(name) = lower(${asked.name}) and athlete_id = any(${athletes})`);
-    if ((written.rows[0] as { lines: number }).lines !== found.length) throw new Error("extra charges: a line was left without its gymnast");
+  const zones = new Map(((await tx.execute(sql`select id::text as id, timezone from zaltyko.locations where organization_id = ${org}`)).rows as Array<{ id: string; timezone: string }>).map(({ id, timezone }) => [id, timezone]));
+  const today = todayIn(zones.get(found[0]!.locationId)!);
+  const latest = new Date(Date.parse(`${today}T00:00:00Z`) + LAST_DAY * 86_400_000).toISOString().slice(0, 10);
+  if (asked.dueDate < today) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha ya ha pasado.", 422);
+  if (asked.dueDate > latest) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha está muy lejos. Mira el año.", 422);
+  const cents = new Map(linesOf(found, asked, today).map((line) => [line.athleteId, line.cents]));
+  const totalCents = [...cents.values()].reduce((sum, one) => sum + one, 0);
+  if (totalCents !== asked.expectedCents) throw changed();
 
-    const done = { gymnasts: found.length, families: new Set(found.map((one) => one.familyId)).size, totalCents };
-    // Neither the name the club gave it nor any person: the log and the events never carry them (ADR 0006).
-    const about = { kind: asked.kind, ...done, currency };
-    await appendOutboxEvent(tx, { organizationId, locationId: null, eventName: EVENT, aggregateType: "organization", aggregateId: organizationId, idempotencyKey, payload: { ...about, commandFingerprint } });
-    await appendAuditEntry(tx, { organizationId, locationId: null, actorUserId: who.userId, action: EVENT, targetType: "organization", targetId: organizationId, idempotencyKey, after: about });
-    return done;
-  }));
+  // One invoice for each family and site: its sisters together.
+  const bills = new Map<string, ExtraGymnast[]>();
+  for (const one of found) bills.set(`${one.familyId} ${one.locationId}`, [...(bills.get(`${one.familyId} ${one.locationId}`) ?? []), one]);
+  const currency = await currencyOf(tx, organizationId);
+  for (const [at, girls] of [...bills].sort(([one], [other]) => one.localeCompare(other))) {
+    const { familyId, familyPayerId, locationId } = girls[0]!;
+    const key = `extra:${print([idempotencyKey, at]).slice(0, 48)}`;
+    const invoice = await issueInvoiceInTransaction(tx, {
+      organizationId,
+      locationId,
+      familyId: familyId!,
+      familyPayerId: familyPayerId!,
+      reference: `COBRO-${today.replaceAll("-", "")}-${print([organizationId, key]).slice(0, 12).toUpperCase()}`,
+      currency,
+      dueAt: calendarDueDateToUtc(asked.dueDate, zones.get(locationId)!),
+      idempotencyKey: key,
+      actor: who,
+      lines: girls.map(({ athleteId }) => ({ lineType: EXTRA_LINE_TYPE, quantity: 1, unitAmountCents: cents.get(athleteId)!, servicePeriodStart: today, servicePeriodEnd: today })),
+    }, { collectionMode: "manual" });
+    await tx.execute(sql`
+      insert into zaltyko.extra_charges (organization_id, invoice_line_id, athlete_id, kind, name, federation_cents, created_by_member_id)
+      select charge.organization_id, charge.invoice_line_id, item.athlete_id, ${asked.kind}, ${asked.name}, ${asked.federationCents}::integer, ${who.memberId}::uuid
+      from jsonb_to_recordset(${JSON.stringify(girls.map(({ athleteId }, index) => ({ athlete_id: athleteId, charge_key: `${key}:charge:${index}` })))}::jsonb) as item(athlete_id uuid, charge_key text)
+      join zaltyko.charges as charge on charge.organization_id = ${org} and charge.invoice_id = ${invoice.id}::uuid and charge.idempotency_key = item.charge_key
+    `);
+  }
+  const written = await tx.execute(sql`select count(*)::int as lines from zaltyko.extra_charges
+    where organization_id = ${org} and kind = ${asked.kind} and lower(name) = lower(${asked.name}) and athlete_id = any(${athletes})`);
+  if ((written.rows[0] as { lines: number }).lines !== found.length) throw new Error("extra charges: a line was left without its gymnast");
+
+  const done = { gymnasts: found.length, families: new Set(found.map((one) => one.familyId)).size, totalCents };
+  // Neither the name the club gave it nor any person: the log and the events never carry them (ADR 0006).
+  const about = { kind: asked.kind, ...done, currency };
+  await appendOutboxEvent(tx, { organizationId, locationId: null, eventName: EVENT, aggregateType: "organization", aggregateId: organizationId, idempotencyKey, payload: { ...about, commandFingerprint } });
+  await appendAuditEntry(tx, { organizationId, locationId: null, actorUserId: who.userId, action: EVENT, targetType: "organization", targetId: organizationId, idempotencyKey, after: about });
+  return done;
 }
 
 export const undoExtraSchema = z.object({ organizationId: z.guid(), locationId: siteSchema, kind: z.enum(EXTRA_KINDS), name: extraNameSchema }).strict();

@@ -8,17 +8,7 @@ import { zonedWallTimeToUtc } from "@/modules/family-access/domain/family-access
 
 import { ClubButton, Segmented } from "../controls";
 import { money } from "../gymnasts/facts";
-import { amountText, askedOf, monthName, parseAmount, splitPayment, type PaymentPart } from "./amounts";
-
-const METHODS = [
-  { value: "bank_transfer", label: "Transferencia", said: "por transferencia" },
-  { value: "cash", label: "Efectivo", said: "en efectivo" },
-  { value: "card_terminal", label: "Tarjeta en el club", said: "con tarjeta" },
-  { value: "other", label: "Otro", said: "de otra forma" },
-] as const;
-/** In Spain it is how most families pay. The ledger keeps it with the other ways that are none of the first three. */
-const WITH_BIZUM = METHODS.map((way) => (way.value === "other" ? { ...way, label: "Bizum u otro", said: "por Bizum u otro" } : way));
-type Method = (typeof METHODS)[number]["value"];
+import { amountText, askedOf, type Method, monthName, parseAmount, type PaymentPart, splitPayment, waysToPay } from "./amounts";
 
 interface PayFormProps {
   organizationId: string;
@@ -44,7 +34,7 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
   const owed = Number(family.outstandingCents);
   const [text, setText] = useState(() => amountText(askedOf(family)));
   const [method, setMethod] = useState<Method | null>(null);
-  const ways = family.currency === "EUR" ? WITH_BIZUM : METHODS;
+  const ways = waysToPay(family.currency);
   const [day, setDay] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

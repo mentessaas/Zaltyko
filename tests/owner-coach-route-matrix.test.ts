@@ -735,6 +735,9 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },
   // What is charged besides the month: owner or administrator with each site, checked again in the transaction (tests/extra-charges-*.test.ts).
   "POST owner/extra-charges/route.ts": { guard: "resolveOwnerScope" },
+  // The enrolment of a girl who joins: the same, and with every site when it writes her family (tests/join-enrolment-*.test.ts).
+  "GET owner/extra-charges/joining/route.ts": { guard: "resolveOwnerScope" },
+  "POST owner/extra-charges/joining/route.ts": { guard: "resolveOwnerScope" },
   "DELETE owner/extra-charges/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/staff/[staffProfileId]/archive/route.ts": { guard: "requireOwnerAllScope" },
   "POST owner/staff/[staffProfileId]/reactivate/route.ts": { guard: "requireOwnerAllScope" },
