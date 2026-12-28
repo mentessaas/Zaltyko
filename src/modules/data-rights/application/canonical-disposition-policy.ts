@@ -85,7 +85,7 @@ export const REVIEWED_DISPOSITION_OPTIONAL_GROUPS: readonly (readonly ExcludedPo
   // Which clubs Zaltyko has checked (candidate 20261224200000, not applied).
   [e("club_checks", "platform_marks")],
   // Events between clubs (candidate 20261228180000, not applied).
-  ["club_events", "club_event_categories", "club_event_changes", "club_event_clubs", "club_event_entries"].map((table) => e(table, "events_between_clubs")),
+  ["club_events", "club_event_categories", "club_event_changes", "club_event_clubs", "club_event_entries", "club_event_scores"].map((table) => e(table, "events_between_clubs")),
 ];
 
 /**

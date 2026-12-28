@@ -27,7 +27,7 @@ import {
  */
 export const CLUB_EVENTS_TABLES = {
   club_checks: ["checked_at", "checked_name", "organization_id"],
-  club_event_categories: ["born_from", "born_to", "event_id", "id", "name", "organization_id", "places", "position"],
+  club_event_categories: ["born_from", "born_to", "event_id", "id", "name", "organization_id", "passes_at", "passes_on", "places", "position", "programme", "ranked"],
   club_event_changes: ["changes", "created_at", "event_id", "id", "organization_id"],
   club_event_clubs: [
     "confirmed_at",
@@ -37,6 +37,7 @@ export const CLUB_EVENTS_TABLES = {
     "created_at",
     "event_id",
     "id",
+    "judge",
     "organization_id",
     "paid_at",
   ],
@@ -52,13 +53,18 @@ export const CLUB_EVENTS_TABLES = {
     "given_name",
     "id",
     "organization_id",
+    "pass_order",
     "revision",
     "status",
+    "team",
     "updated_at",
   ],
+  club_event_scores: ["created_at", "entry_id", "event_id", "line", "organization_id", "score", "updated_at"],
   club_events: [
+    "asks_judge",
     "client_request_id",
     "closes_on",
+    "club_places",
     "contact",
     "created_at",
     "currency",
@@ -68,10 +74,12 @@ export const CLUB_EVENTS_TABLES = {
     "kind",
     "link_token",
     "names_erased_at",
+    "order_published_at",
     "organization_id",
     "place",
     "places",
     "price_cents",
+    "results_published_at",
     "revision",
     "starts_at",
     "starts_on",
@@ -183,11 +191,15 @@ export interface EventRow {
   price_cents: number | null;
   currency: string;
   places: number | null;
+  club_places: number | null;
+  asks_judge: boolean;
   details: string | null;
   contact: string | null;
   status: EventStatus;
   link_token: string | null;
   revision: number;
+  order_published: boolean;
+  results_published: boolean;
   /** The day after its last one has begun. */
   over: boolean;
   /** A club may still send. */
@@ -202,7 +214,8 @@ export async function readEvent(client: DatabaseClient, where: SQL): Promise<Eve
     client,
     sql`select e.id::text, e.organization_id::text, o.name as organiser, ${isChecked(sql`e.organization_id`)} as checked,
         e.kind, e.title, e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text,
-        e.price_cents, e.currency, e.places, e.details, e.contact, e.status, e.link_token, e.revision,
+        e.price_cents, e.currency, e.places, e.club_places, e.asks_judge, e.details, e.contact, e.status, e.link_token, e.revision,
+        e.order_published_at is not null as order_published, e.results_published_at is not null as results_published,
         ${today(sql`e`)} > e.ends_on as over,
         (e.status='open' and ${today(sql`e`)} <= e.closes_on) as taking,
         ${showsNames(sql`e`)} as shows_names, ${organiserShowsNames(sql`e`)} as organiser_shows_names
@@ -214,13 +227,34 @@ export async function readEvent(client: DatabaseClient, where: SQL): Promise<Eve
 
 export async function readCategories(client: DatabaseClient, eventId: string): Promise<EventCategory[]> {
   // unbounded-read-ok: at most CATEGORIES_MAX in an event.
-  const found = await rows<{ id: string; name: string; born_from: number | null; born_to: number | null; places: number | null }>(
+  const found = await rows<{
+    id: string;
+    name: string;
+    born_from: number | null;
+    born_to: number | null;
+    places: number | null;
+    programme: string[];
+    ranked: boolean;
+    passes_on: string | null;
+    passes_at: string | null;
+  }>(
     client,
-    sql`select id::text, name, born_from, born_to, places from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
+    sql`select id::text, name, born_from, born_to, places, to_jsonb(programme) as programme, ranked, passes_on::text, to_char(passes_at, 'HH24:MI') as passes_at from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
   );
-  return found.map(({ id, name, born_from, born_to, places }) => ({ id, name, bornFrom: born_from, bornTo: born_to, places }));
+  return found.map((one) => ({
+    id: one.id,
+    name: one.name,
+    bornFrom: one.born_from,
+    bornTo: one.born_to,
+    places: one.places,
+    programme: one.programme,
+    ranked: one.ranked,
+    passesOn: one.passes_on,
+    passesAt: one.passes_at,
+  }));
 }
 
+/** The hours of each category are part of the order: whoever has the link does not read them before it is published. */
 export const toPoster = (event: EventRow, categories: EventCategory[]): EventPoster => ({
   kind: event.kind,
   title: event.title,
@@ -233,9 +267,11 @@ export const toPoster = (event: EventRow, categories: EventCategory[]): EventPos
   priceCents: event.price_cents,
   currency: event.currency,
   places: event.places,
+  clubPlaces: event.club_places,
+  asksJudge: event.asks_judge,
   details: event.details,
   contact: event.contact,
-  categories,
+  categories: event.order_published ? categories : categories.map((one) => ({ ...one, passesOn: null, passesAt: null })),
 });
 
 export interface EventChange {
@@ -253,4 +289,34 @@ export async function readChanges(client: DatabaseClient, eventId: string, parti
       order by created_at desc, id desc limit 40`
   );
   return found;
+}
+
+/** One entry as the order and the results see it: no name, no birth, no file. Only the server reads these of everybody. */
+export interface PassingRow {
+  id: string;
+  categoryId: string;
+  clubId: string;
+  team: string | null;
+  order: number | null;
+  scores: (number | null)[];
+}
+
+/** Those that are in, with what they were given in each line of the programme of their category. */
+export async function readPassing(client: DatabaseClient, eventId: string, categories: readonly EventCategory[]): Promise<PassingRow[]> {
+  // unbounded-read-ok: at most CLUBS_MAX clubs of CLUB_ENTRIES_MAX entries in one event.
+  const found = await rows<{ id: string; category_id: string; club_id: string; team: string | null; pass_order: number | null; scores: { line: number; score: number }[] }>(
+    client,
+    sql`select n.id::text, n.category_id::text, n.event_club_id::text as club_id, n.team, n.pass_order,
+        coalesce((select jsonb_agg(jsonb_build_object('line', s.line, 'score', s.score)) from zaltyko.club_event_scores s where s.entry_id=n.id), '[]'::jsonb) as scores
+      from zaltyko.club_event_entries n where n.event_id=${eventId}::uuid and n.status='accepted' order by n.pass_order nulls last, n.id`
+  );
+  const lines = new Map(categories.map(({ id, programme }) => [id, programme.length]));
+  return found.map((one) => ({
+    id: one.id,
+    categoryId: one.category_id,
+    clubId: one.club_id,
+    team: one.team,
+    order: one.pass_order,
+    scores: Array.from({ length: lines.get(one.category_id) ?? 0 }, (_, line) => one.scores.find((given) => given.line === line)?.score ?? null),
+  }));
 }

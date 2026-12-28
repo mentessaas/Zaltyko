@@ -13,7 +13,7 @@ vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
 import { actAsJoined, clubsThatMayJoin, getJoined, joinEvent, listJoined, readPoster } from "@/modules/club-events/application/joined";
-import { actOnEvent, createEvent, downloadList, getOrganised, listOrganised, updateEvent } from "@/modules/club-events/application/organiser";
+import { actOnEvent, createEvent, eventActionSchema, downloadList, getOrganised, listOrganised, updateEvent } from "@/modules/club-events/application/organiser";
 import { eraseEventNames } from "@/modules/club-events/application/purge";
 import { isClubEventsStorageAvailable, resolveEventActor } from "@/modules/club-events/application/shared";
 import { createEventSchema, DATA_CONFIRM_VERSION, type EventPosterInput } from "@/modules/club-events/domain/club-event";
@@ -40,7 +40,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
       [
         "zaltyko.club_events",
         "20261228180000_club_events_candidate.sql",
-        "zaltyko.club_event_entries, zaltyko.club_event_clubs, zaltyko.club_event_changes, zaltyko.club_event_categories, zaltyko.club_events",
+        "zaltyko.club_event_scores, zaltyko.club_event_entries, zaltyko.club_event_clubs, zaltyko.club_event_changes, zaltyko.club_event_categories, zaltyko.club_events",
       ],
     ]) {
       if ((await one(sql`select to_regclass(${table}) is not null as there`)).there) continue;
@@ -81,11 +81,13 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     closesOn: inDays(10),
     priceCents: 1200,
     places: null,
+    clubPlaces: null,
+    asksJudge: false,
     details: null,
     contact: null,
     categories: [
-      { name: "Alevín", bornFrom: 2014, bornTo: 2016, places: null },
-      { name: "Infantil", bornFrom: 2011, bornTo: 2013, places: null },
+      { name: "Alevín", bornFrom: 2014, bornTo: 2016, places: null, programme: ["Suelo", "Salto"], ranked: true },
+      { name: "Infantil", bornFrom: 2011, bornTo: 2013, places: null, programme: [], ranked: true },
     ],
     ...extra,
   });
@@ -104,6 +106,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
         organizationId: guest.organizationId,
         confirm: confirm(organiser),
         coachId: null,
+        team: null,
         gymnasts: athletes.map((athleteId) => ({ athleteId, categoryId: categories[category].id, birthYear: null })),
       });
     }
@@ -176,7 +179,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect(await readPoster(token)).toBeNull();
     expect(JSON.stringify(await getOrganised(organiser.actor, id))).toContain("Celia");
     const { categories } = await getJoined(guest.actor, participation);
-    const more = { action: "send" as const, organizationId: guest.organizationId, coachId: null, gymnasts: [{ athleteId: await guest.gymnast("Dora"), categoryId: categories[0].id, birthYear: null }] };
+    const more = { action: "send" as const, organizationId: guest.organizationId, coachId: null, team: null, gymnasts: [{ athleteId: await guest.gymnast("Dora"), categoryId: categories[0].id, birthYear: null }] };
     await expect(actAsJoined(guest.actor, participation, { ...more, confirm: null })).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
     // Without the check: no link, no names, no file.
     await db.execute(sql`delete from zaltyko.club_checks where organization_id=${organiser.organizationId}::uuid`);
@@ -276,7 +279,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     const participation = await joins(guest, organiser, token, []);
     const { categories } = await getJoined(guest.actor, participation);
     const send = async (confirmation: { version: string; organiser: string } | null, name: string) =>
-      actAsJoined(guest.actor, participation, { action: "send", organizationId: guest.organizationId, confirm: confirmation, coachId: null, gymnasts: [{ athleteId: await guest.gymnast(name), categoryId: categories[0].id, birthYear: null }] });
+      actAsJoined(guest.actor, participation, { action: "send", organizationId: guest.organizationId, confirm: confirmation, coachId: null, team: null, gymnasts: [{ athleteId: await guest.gymnast(name), categoryId: categories[0].id, birthYear: null }] });
     await expect(send(null, "Gala")).rejects.toEqual(refused("INVALID_RELATION"));
     await expect(send({ version: DATA_CONFIRM_VERSION, organiser: "Otro club" }, "Gala")).rejects.toEqual(refused("VERSION_CONFLICT"));
     await send(confirm(organiser), "Gala");
@@ -303,7 +306,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect((both.find(({ status }) => status === "rejected") as PromiseRejectedResult).reason).toEqual(refused("CAPACITY_FULL"));
     // She learns nothing of it: sending is not refused, and nothing says that it is full.
     const { id: category } = (await getJoined(first.actor, one_)).categories[0];
-    await actAsJoined(first.actor, one_, { action: "send", organizationId: first.organizationId, confirm: null, coachId: null, gymnasts: [{ athleteId: await first.gymnast("Lola"), categoryId: category, birthYear: null }] });
+    await actAsJoined(first.actor, one_, { action: "send", organizationId: first.organizationId, confirm: null, coachId: null, team: null, gymnasts: [{ athleteId: await first.gymnast("Lola"), categoryId: category, birthYear: null }] });
     await expect(updateEvent(organiser.actor, id, { ...poster({ places: 1 }), categories: (await getOrganised(organiser.actor, id)).categories.map((c, i) => ({ ...c, places: i === 0 ? 1 : null })), revision: 1 })).resolves.toBeUndefined();
 
     // What she looked at is no longer so: one was withdrawn, and one arrived afterwards.
@@ -327,7 +330,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect(a).toBe(b);
     const { categories } = await getJoined(guest.actor, a);
     const send = async (name: string) =>
-      actAsJoined(guest.actor, a, { action: "send", organizationId: guest.organizationId, confirm: confirm(organiser), coachId: null, gymnasts: [{ athleteId: await guest.gymnast(name), categoryId: categories[0].id, birthYear: null }] });
+      actAsJoined(guest.actor, a, { action: "send", organizationId: guest.organizationId, confirm: confirm(organiser), coachId: null, team: null, gymnasts: [{ athleteId: await guest.gymnast(name), categoryId: categories[0].id, birthYear: null }] });
     await send("Mara");
     await db.execute(sql`update zaltyko.club_events set closes_on=current_date-1 where id=${id}::uuid`);
     await expect(send("Nora")).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
@@ -432,7 +435,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     const participation = await joins(guest, organiser, token, athletes);
     await accept(organiser, id);
     const { categories } = await getJoined(guest.actor, participation);
-    await actAsJoined(guest.actor, participation, { action: "send", organizationId: guest.organizationId, confirm: null, coachId: null, gymnasts: [{ athleteId: await guest.gymnast("Sin mirar"), categoryId: categories[0].id, birthYear: null }] });
+    await actAsJoined(guest.actor, participation, { action: "send", organizationId: guest.organizationId, confirm: null, coachId: null, team: null, gymnasts: [{ athleteId: await guest.gymnast("Sin mirar"), categoryId: categories[0].id, birthYear: null }] });
     const text = await downloadList(organiser.actor, id);
     expect(text).not.toContain("Sin mirar");
     for (const cell of text.split(/[;\r\n]+/)) expect(cell).not.toMatch(/^[=+\-@\t＝]/u);
@@ -450,7 +453,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect(await readPoster(linkToken!)).toMatchObject({ taking: true, poster: { organiser: organiser.name, title: "Amistoso de invierno" } });
     const participation = await joins(guest, organiser, linkToken!, [await guest.gymnast("Vera"), await guest.gymnast("Wen")]);
     const own = await joinEvent(organiser.actor, { eventId: id });
-    await actAsJoined(organiser.actor, own, { action: "send", organizationId: organiser.organizationId, confirm: confirm(organiser), coachId: null, gymnasts: [{ athleteId: await organiser.gymnast("Xana"), categoryId: categories[0].id, birthYear: null }] });
+    await actAsJoined(organiser.actor, own, { action: "send", organizationId: organiser.organizationId, confirm: confirm(organiser), coachId: null, team: null, gymnasts: [{ athleteId: await organiser.gymnast("Xana"), categoryId: categories[0].id, birthYear: null }] });
     await accept(organiser, id);
     await updateEvent(organiser.actor, id, { ...poster({ startsAt: "11:30", place: "Otro pabellón" }), categories, revision });
     await expect(updateEvent(organiser.actor, id, { ...poster(), categories, revision })).rejects.toEqual(refused("VERSION_CONFLICT"));
@@ -516,6 +519,98 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
       await db.execute(sql`alter table zaltyko.club_event_entries rename column coach to coach_name`);
     }
     expect((await eraseEventNames()).events).toBeGreaterThan(0);
+  });
+
+  const act = (organiser: Club, id: string, command: Record<string, unknown>) =>
+    actOnEvent(organiser.actor, id, eventActionSchema.parse({ organizationId: organiser.organizationId, ...command }));
+  const sends = async (guest: Club, organiser: Club, participation: string, athletes: string[], team: string | null = null) => {
+    const { categories } = await getJoined(guest.actor, participation);
+    await actAsJoined(guest.actor, participation, {
+      action: "send", organizationId: guest.organizationId, confirm: confirm(organiser), coachId: null, team,
+      gymnasts: athletes.map((athleteId) => ({ athleteId, categoryId: categories[0]!.id, birthYear: null })),
+    });
+  };
+
+  it("a club reads when its own pass and how they did, once each thing is published, and nothing of the others", async () => {
+    const [organiser, first, second] = await Promise.all([club("EV ORDEN", true), club("EV LUNA"), club("EV MAR")]);
+    const { id, token } = await opens(organiser);
+    const mine = await joins(first, organiser, token, []);
+    await sends(first, organiser, mine, [await first.gymnast("Alma"), await first.gymnast("Bruna")], "Conjunto A");
+    await sends(first, organiser, mine, [await first.gymnast("Carla")]);
+    const theirs = await joins(second, organiser, token, [await second.gymnast("Secreta"), await second.gymnast("Oculta")]);
+    await accept(organiser, id);
+    const looks = async () => (await getJoined(first.actor, mine)).entries.map(({ name, passes, result }) => ({ name: name!.split(" ")[0], passes, result }));
+    const inside = async () => (await getOrganised(organiser.actor, id)).clubs.flatMap(({ entries }) => entries);
+
+    await expect(act(organiser, id, { action: "publish_order" })).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
+    await act(organiser, id, { action: "schedule", categories: [{ id: (await getOrganised(organiser.actor, id)).categories[0]!.id, passesOn: inDays(20), passesAt: "10:30" }] });
+    await act(organiser, id, { action: "draw", categoryId: null });
+    // The team is one: four numbers for five gymnasts.
+    expect([...new Set((await inside()).map(({ order }) => order))].sort()).toEqual([1, 2, 3, 4]);
+    // Drawn, but not published: nobody else reads anything, not even the hour.
+    expect((await looks()).every(({ passes, result }) => passes === null && result === null)).toBe(true);
+    expect((await getJoined(first.actor, mine)).categories[0]!.passesAt).toBeNull();
+    expect((await readPoster(token))!.poster.categories[0]!.passesAt).toBeNull();
+
+    const carla = (await inside()).find(({ givenName }) => givenName === "Carla")!;
+    await act(organiser, id, { action: "move", entryId: carla.id, to: 1 });
+    expect((await inside()).find(({ givenName }) => givenName === "Carla")!.order).toBe(1);
+    expect([...new Set((await inside()).map(({ order }) => order))].sort()).toEqual([1, 2, 3, 4]);
+    await act(organiser, id, { action: "publish_order" });
+    const alma = (await looks()).find(({ name }) => name === "Alma")!;
+    expect((await looks()).find(({ name }) => name === "Carla")!.passes).toEqual({ order: 1, of: 4 });
+    expect((await looks()).find(({ name }) => name === "Bruna")!.passes).toEqual(alma.passes);
+    expect((await getJoined(first.actor, mine)).categories[0]!.passesAt).toBe("10:30");
+    await expect(act(organiser, id, { action: "draw", categoryId: null })).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
+
+    // Whoever is accepted later goes last, and nobody's number changes.
+    const before = (await inside()).map(({ id: entry, order }) => [entry, order]);
+    await sends(second, organiser, theirs, [await second.gymnast("Tardía")]);
+    await accept(organiser, id);
+    const after = await inside();
+    expect(after.filter(({ id: entry }) => before.some(([known]) => known === entry)).map(({ id: entry, order }) => [entry, order]).sort()).toEqual(before.sort());
+    expect(after.find(({ givenName }) => givenName === "Tardía")!.order).toBe(5);
+
+    const score = (name: string, ...scores: (number | null)[]) => scores.map((value, line) => ({ entryId: after.find(({ givenName }) => givenName === name)!.id, line, score: value }));
+    await act(organiser, id, { action: "score", scores: [...score("Alma", 12_000, 11_500), ...score("Carla", 11_500, 12_000), ...score("Secreta", 10_000, 10_000), ...score("Oculta", 13_000)] });
+    expect((await looks()).every(({ result }) => result === null)).toBe(true);
+    await act(organiser, id, { action: "publish_results" });
+    // The team carries one score, equal totals share the place, and one that lacks a score has none.
+    expect((await looks()).map(({ name, result }) => [name, result!.total, result!.place])).toEqual([["Alma", 23_500, 1], ["Bruna", 23_500, 1], ["Carla", 23_500, 1]]);
+    const others = (await getJoined(second.actor, theirs)).entries.map(({ name, result }) => [name!.split(" ")[0], result?.place ?? null]);
+    expect(Object.fromEntries(others)).toEqual({ Secreta: 3, Oculta: null, "Tardía": null });
+    expect(JSON.stringify(await getJoined(first.actor, mine))).not.toMatch(/Secreta|Oculta|Tardía|EV MAR/);
+
+    // Out: without number and without scores. And what is scored cannot change under scores that are there.
+    const { categories, revision } = await getOrganised(organiser.actor, id);
+    await expect(updateEvent(organiser.actor, id, { ...poster(), revision, categories: [{ ...categories[0]!, programme: ["Suelo"] }, categories[1]!] })).rejects.toEqual(refused("INVALID_RELATION"));
+    const out = after.find(({ givenName }) => givenName === "Secreta")!;
+    await act(organiser, id, { action: "refuse", entries: [{ id: out.id, revision: out.revision }] });
+    expect(await one(sql`select pass_order, (select count(*)::int from zaltyko.club_event_scores s where s.entry_id=n.id) as scores from zaltyko.club_event_entries n where id=${out.id}::uuid`)).toEqual({ pass_order: null, scores: 0 });
+    // A category without places gives scores and nothing else.
+    await db.execute(sql`update zaltyko.club_event_categories set ranked=false where event_id=${id}::uuid`);
+    expect((await looks())[0]!.result).toMatchObject({ total: 23_500, place: null });
+
+    // Thirty days later there are neither names, scores nor judges.
+    await actAsJoined(first.actor, mine, { action: "judge", organizationId: first.organizationId, judge: "Persona Jueza, nivel 2" });
+    expect((await getOrganised(organiser.actor, id)).clubs.map(({ judge }) => judge).sort()).toEqual(["Persona Jueza, nivel 2", null]);
+    await moves(id, -51);
+    await eraseEventNames();
+    expect(await one(sql`select (select count(*)::int from zaltyko.club_event_scores where event_id=${id}::uuid) as scores,
+      (select count(*)::int from zaltyko.club_event_clubs where event_id=${id}::uuid and judge is not null) as judges,
+      (select count(*)::int from zaltyko.club_event_entries where event_id=${id}::uuid and team is not null) as teams`)).toEqual({ scores: 0, judges: 0, teams: 0 });
+  });
+
+  it("a club brings as many as the organiser said, whoever sends them", async () => {
+    const [organiser, guest] = await Promise.all([club("EV TOPE", true), club("EV GRANDE")]);
+    const { token } = await opens(organiser, { clubPlaces: 2 });
+    const participation = await joins(guest, organiser, token, []);
+    const three = await Promise.all(["Alma", "Bruna", "Carla"].map((name) => guest.gymnast(name)));
+    await expect(sends(guest, organiser, participation, three)).rejects.toEqual(refused("CAPACITY_FULL"));
+    await sends(guest, organiser, participation, three.slice(0, 2));
+    await expect(sends(guest, organiser, participation, three.slice(2))).rejects.toEqual(refused("CAPACITY_FULL"));
+    await change(guest, participation, "withdraw");
+    await sends(guest, organiser, participation, three.slice(2));
   });
 
   it("moving an event again and again does not keep the names for longer than was said", async () => {

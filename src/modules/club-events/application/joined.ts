@@ -15,12 +15,14 @@ import {
   CLUB_ENTRIES_MAX,
   CLUBS_MAX,
   DATA_CONFIRM_VERSION,
+  line,
   type EntryStatus,
   type EventCategory,
   type EventKind,
   type EventPoster,
   type EventStatus,
 } from "../domain/club-event";
+import { places, totalOf, unitOf } from "../domain/competition";
 import {
   areClubEventsAvailable,
   changedMeanwhile,
@@ -30,6 +32,7 @@ import {
   readCategories,
   readChanges,
   readEvent,
+  readPassing,
   toPoster,
   type EventActor,
   type EventChange,
@@ -38,7 +41,8 @@ import {
 
 /**
  * The side of a club that joined. Every statement asks for its own participation or its own entries by
- * `organization_id`, which here is this club, and nothing in this file can tell that there are others.
+ * `organization_id`, which here is this club. The only thing that counts the others is `howTheyPass`, once the organiser has published the
+ * order or the results, and it gives back numbers of its own gymnasts and nothing else (ADR-0039).
  */
 
 /** A link that works: 43 letters, an event that goes on, and an organiser that Zaltyko has checked. */
@@ -144,12 +148,15 @@ export const joinedActionSchema = z.discriminatedUnion("action", [
       /** The name of the organiser she read when she confirmed that these names may be sent; null, it was confirmed before. */
       confirm: z.object({ version: z.string().max(20), organiser: z.string().max(400) }).strict().nullable(),
       coachId: z.guid().nullable(),
+      /** All of these go as one: «Conjunto A». */
+      team: line(60, "Ponle nombre al conjunto.").nullable().default(null),
       gymnasts: z
         .array(z.object({ athleteId: z.guid(), categoryId: z.guid(), birthYear: z.number().int().min(1930).max(2100).nullable() }).strict())
         .min(1)
         .max(CLUB_ENTRIES_MAX),
     })
     .strict(),
+  z.object({ action: z.literal("judge"), organizationId: z.guid(), judge: line(200, "Escribe quién va a puntuar.").nullable() }).strict(),
   z.object({ action: z.enum(["withdraw", "forget", "correct"]), organizationId: z.guid(), entryId: z.guid(), revision: z.number().int().positive() }).strict(),
 ]);
 export type JoinedAction = z.output<typeof joinedActionSchema>;
@@ -165,6 +172,11 @@ export async function actAsJoined(actor: EventActor, participationId: string, co
     const { participation, event } = await lockParticipation(tx, actor, participationId);
     if (event.status === "cancelled") throw conflict("INVALID_STATE_TRANSITION", "Este evento está cancelado.");
     if (command.action === "send") return send(tx, actor, participation, event, command);
+    if (command.action === "judge") {
+      if (event.over) throw conflict("INVALID_STATE_TRANSITION", "Este evento ya ha pasado.");
+      await rows(tx, sql`update zaltyko.club_event_clubs set judge=${command.judge} where id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid`);
+      return;
+    }
     return change(tx, actor, participation, event, command);
   });
 }
@@ -205,17 +217,20 @@ async function send(
   // The year of her file wins over the one that is written by hand.
   const sent = await rows(
     tx,
-    sql`insert into zaltyko.club_event_entries (organization_id, event_id, event_club_id, category_id, athlete_id, given_name, family_name, birth_year, coach_name)
-      select ${actor.organizationId}::uuid, ${event.id}::uuid, ${participation.id}::uuid, g.category, f.id, f.given_name, f.family_name, coalesce(f.birth_year, g.year), ${coach}
+    sql`insert into zaltyko.club_event_entries (organization_id, event_id, event_club_id, category_id, athlete_id, given_name, family_name, birth_year, coach_name, team)
+      select ${actor.organizationId}::uuid, ${event.id}::uuid, ${participation.id}::uuid, g.category, f.id, f.given_name, f.family_name, coalesce(f.birth_year, g.year), ${coach}, ${command.team}
       from jsonb_to_recordset(${asked}::jsonb) as g(athlete uuid, category uuid, year int) join ${files(actor.organizationId)} f on f.id=g.athlete
       on conflict (event_id, category_id, athlete_id) where athlete_id is not null do nothing
       returning id`
   );
-  const [{ total }] = await rows<{ total: number }>(
+  const [{ total, going }] = await rows<{ total: number; going: number }>(
     tx,
-    sql`select count(*)::int as total from zaltyko.club_event_entries where event_club_id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid`
+    sql`select count(*)::int as total, count(*) filter (where status in ('sent','accepted'))::int as going from zaltyko.club_event_entries where event_club_id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid`
   );
   if (total > CLUB_ENTRIES_MAX) throw conflict("CAPACITY_FULL", `Como mucho, ${CLUB_ENTRIES_MAX} gimnastas de un club en un evento.`);
+  if (event.club_places && going > event.club_places) {
+    throw conflict("CAPACITY_FULL", `Cada club puede llevar ${event.club_places} como mucho, y con estos nombres seríais ${going}.`);
+  }
   if (sent.length) await audit(tx, actor, "club_event.entries_sent", participation.id, { entries: sent.length, organiser: event.organiser });
 }
 
@@ -277,6 +292,29 @@ async function change(
   }
 }
 
+/**
+ * The number of each one and how many pass with her; her scores and her place. It counts everybody to know it, and whoever calls it only takes
+ * the ones of the club that asks.
+ */
+async function howTheyPass(event: EventRow, categories: readonly EventCategory[]): Promise<Map<string, Pick<OwnEntry, "passes" | "result">>> {
+  if (!event.shows_names || (!event.order_published && !event.results_published)) return new Map();
+  const passing = await readPassing(db, event.id, categories);
+  const found = new Map<string, Pick<OwnEntry, "passes" | "result">>();
+  for (const { id, ranked } of categories) {
+    const same = passing.filter(({ categoryId }) => categoryId === id);
+    const units = [...new Map(same.map((one) => [unitOf(one), { unit: unitOf(one), scores: one.scores }])).values()];
+    const place = ranked ? places(units) : new Map<string, number>();
+    for (const one of same) {
+      const total = totalOf(one);
+      found.set(one.id, {
+        passes: event.order_published && one.order ? { order: one.order, of: units.length } : null,
+        result: event.results_published && total !== null ? { scores: one.scores, total, place: place.get(unitOf(one)) ?? null } : null,
+      });
+    }
+  }
+  return found;
+}
+
 /* ------------------------------------------------------------------------ */
 /* Reading                                                                   */
 /* ------------------------------------------------------------------------ */
@@ -314,7 +352,12 @@ export interface OwnEntry {
   birthYear: number | null;
   coachName: string | null;
   categoryId: string;
+  team: string | null;
   status: EntryStatus;
+  /** When she passes: only once the organiser has published the order. */
+  passes: { order: number; of: number } | null;
+  /** How she did: only once the results are published. */
+  result: { scores: (number | null)[]; total: number; place: number | null } | null;
   /** What her file says now, when it is not what was sent. */
   nowSays: string | null;
 }
@@ -338,6 +381,8 @@ export interface JoinedEvent {
   ownEventId: string | null;
   confirmed: boolean;
   paid: boolean;
+  /** Who this club brings to judge. */
+  judge: string | null;
   categories: EventCategory[];
   entries: OwnEntry[];
   changes: EventChange[];
@@ -346,9 +391,9 @@ export interface JoinedEvent {
 }
 
 export async function getJoined(actor: EventActor, participationId: string): Promise<JoinedEvent> {
-  const [participation] = await rows<Participation & { paid: boolean }>(
+  const [participation] = await rows<Participation & { paid: boolean; judge: string | null }>(
     db,
-    sql`select id::text, event_id::text, confirmed_version, confirmed_organiser, paid_at is not null as paid from zaltyko.club_event_clubs
+    sql`select id::text, event_id::text, confirmed_version, confirmed_organiser, judge, paid_at is not null as paid from zaltyko.club_event_clubs
       where id=${participationId}::uuid and organization_id=${actor.organizationId}::uuid`
   );
   const event = participation && (await readEvent(db, sql`e.id=${participation.event_id}::uuid`));
@@ -356,8 +401,9 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
   const own = event.organization_id === actor.organizationId;
   const open = event.taking && event.checked;
   const taking = open && actor.mayWrite;
-  const [categories, entries, changes, gymnasts, coaches] = await Promise.all([
-    readCategories(db, event.id),
+  const categories = await readCategories(db, event.id);
+  const [howIs, entries, changes, gymnasts, coaches] = await Promise.all([
+    howTheyPass(event, categories),
     // unbounded-read-ok: at most CLUB_ENTRIES_MAX of one club in one event.
     rows<{
       id: string;
@@ -366,11 +412,12 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
       birth_year: number | null;
       coach_name: string | null;
       category_id: string;
+      team: string | null;
       status: EntryStatus;
       now_says: string | null;
     }>(
       db,
-      sql`select n.id::text, n.revision, n.category_id::text, n.status,
+      sql`select n.id::text, n.revision, n.category_id::text, n.team, n.status,
           case when ${event.shows_names} then n.given_name || ' ' || n.family_name end as name,
           case when ${event.shows_names} then n.birth_year end as birth_year,
           case when ${event.shows_names} then n.coach_name end as coach_name,
@@ -413,7 +460,8 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
     ownEventId: own ? event.id : null,
     confirmed: isConfirmed(participation, event),
     paid: participation.paid,
-    categories,
+    judge: event.shows_names ? participation.judge : null,
+    categories: toPoster(event, categories).categories,
     entries: entries.map((row) => ({
       id: row.id,
       revision: row.revision,
@@ -421,7 +469,9 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
       birthYear: row.birth_year,
       coachName: row.coach_name,
       categoryId: row.category_id,
+      team: row.team,
       status: row.status,
+      ...(howIs.get(row.id) ?? { passes: null, result: null }),
       nowSays: event.checked && !event.over && ["sent", "accepted"].includes(row.status) ? row.now_says : null,
     })),
     changes,

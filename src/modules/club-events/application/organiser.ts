@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
 
 import {
+  CATEGORIES_MAX,
   changesOf,
   DECIDE_MAX,
   ENTRY_WORDS,
@@ -23,6 +24,7 @@ import {
   type EventPosterInput,
   type EventStatus,
 } from "../domain/club-event";
+import { draw, PROGRAMME_MAX, SCORE_MAX, scoreText, totalOf, unitOf } from "../domain/competition";
 import {
   changedMeanwhile,
   conflict,
@@ -32,10 +34,12 @@ import {
   readCategories,
   readChanges,
   readEvent,
+  readPassing,
   toPoster,
   type EventActor,
   type EventChange,
   type EventRow,
+  type PassingRow,
 } from "./shared";
 
 /**
@@ -111,9 +115,9 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
     const [created] = await rows<{ id: string }>(
       tx,
       sql`insert into zaltyko.club_events (organization_id, kind, title, starts_on, ends_on, starts_at, time_zone, place, closes_on, price_cents, currency,
-          places, details, contact, link_token, client_request_id)
+          places, club_places, asks_judge, details, contact, link_token, client_request_id)
         values (${actor.organizationId}::uuid, ${input.kind}, ${input.title}, ${input.startsOn}::date, ${input.endsOn}::date, ${input.startsAt}::time, ${club.timeZone},
-          ${input.place}, ${input.closesOn}::date, ${input.priceCents}, ${club.currency}, ${input.places}, ${input.details}, ${input.contact},
+          ${input.place}, ${input.closesOn}::date, ${input.priceCents}, ${club.currency}, ${input.places}, ${input.clubPlaces}, ${input.asksJudge}, ${input.details}, ${input.contact},
           ${newToken()}, ${input.clientRequestId}::uuid)
         on conflict (organization_id, client_request_id) do update set updated_at=club_events.updated_at
         returning id::text`
@@ -134,14 +138,23 @@ async function writeCategories(tx: TransactionClient, organizationId: string, ev
     if (used) throw conflict("INVALID_RELATION", `Hay gimnastas en «${gone.name}»: no se puede quitar.`);
     await rows(tx, sql`delete from zaltyko.club_event_categories where event_id=${eventId}::uuid and id=${gone.id}::uuid`);
   }
-  for (const [position, { id, name, bornFrom, bornTo, places }] of categories.entries()) {
+  for (const [position, { id, name, bornFrom, bornTo, places, programme, ranked }] of categories.entries()) {
+    const now = before.find((category) => category.id === id);
+    if (now && JSON.stringify(now.programme) !== JSON.stringify(programme)) {
+      const [scored] = await rows(
+        tx,
+        sql`select 1 from zaltyko.club_event_scores s join zaltyko.club_event_entries n on n.id=s.entry_id where n.event_id=${eventId}::uuid and n.category_id=${id}::uuid limit 1`
+      );
+      if (scored) throw conflict("INVALID_RELATION", `Ya hay notas en «${now.name}»: no se puede cambiar lo que se puntúa.`);
+    }
+    const lines = sql`(select coalesce(array_agg(l.line order by l.at), '{}') from jsonb_array_elements_text(${JSON.stringify(programme)}::jsonb) with ordinality as l(line, at))`;
     await rows(
       tx,
       id
-        ? sql`update zaltyko.club_event_categories set name=${name}, born_from=${bornFrom}, born_to=${bornTo}, places=${places}, position=${position}
+        ? sql`update zaltyko.club_event_categories set name=${name}, born_from=${bornFrom}, born_to=${bornTo}, places=${places}, programme=${lines}, ranked=${ranked}, position=${position}
             where event_id=${eventId}::uuid and id=${id}::uuid`
-        : sql`insert into zaltyko.club_event_categories (organization_id, event_id, name, born_from, born_to, places, position)
-            values (${organizationId}::uuid, ${eventId}::uuid, ${name}, ${bornFrom}, ${bornTo}, ${places}, ${position})`
+        : sql`insert into zaltyko.club_event_categories (organization_id, event_id, name, born_from, born_to, places, programme, ranked, position)
+            values (${organizationId}::uuid, ${eventId}::uuid, ${name}, ${bornFrom}, ${bornTo}, ${places}, ${lines}, ${ranked}, ${position})`
     );
   }
 }
@@ -178,6 +191,7 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
       tx,
       sql`update zaltyko.club_events set kind=${input.kind}, title=${input.title}, starts_on=${input.startsOn}::date, ends_on=${input.endsOn}::date,
           starts_at=${input.startsAt}::time, place=${input.place}, closes_on=${input.closesOn}::date, price_cents=${input.priceCents}, places=${input.places},
+          club_places=${input.clubPlaces}, asks_judge=${input.asksJudge},
           details=${input.details}, contact=${input.contact}, revision=revision+1, updated_at=clock_timestamp()
         where id=${eventId}::uuid`
     );
@@ -213,6 +227,12 @@ async function tell(tx: TransactionClient, event: EventRow, changes: EventChange
   );
 }
 
+const dayOrNone = z.iso.date().nullable();
+const hourOrNone = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pon la hora así: 09:30.")
+  .nullable();
+
 export const eventActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["close", "reopen", "cancel", "new_link", "stop_link"]), organizationId: z.guid() }).strict(),
   z
@@ -224,6 +244,30 @@ export const eventActionSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.enum(["remove_club", "paid", "not_paid"]), organizationId: z.guid(), clubId: z.guid() }).strict(),
+  z.object({ action: z.enum(["publish_order", "hide_order", "publish_results", "hide_results"]), organizationId: z.guid() }).strict(),
+  z
+    .object({
+      action: z.literal("schedule"),
+      organizationId: z.guid(),
+      categories: z
+        .array(z.object({ id: z.guid(), passesOn: dayOrNone, passesAt: hourOrNone }).strict())
+        .min(1)
+        .max(CATEGORIES_MAX),
+    })
+    .strict(),
+  /** Null: every category. */
+  z.object({ action: z.literal("draw"), organizationId: z.guid(), categoryId: z.guid().nullable() }).strict(),
+  z.object({ action: z.literal("move"), organizationId: z.guid(), entryId: z.guid(), to: z.number().int().min(1).max(9999) }).strict(),
+  z
+    .object({
+      action: z.literal("score"),
+      organizationId: z.guid(),
+      scores: z
+        .array(z.object({ entryId: z.guid(), line: z.number().int().min(0).max(PROGRAMME_MAX - 1), score: z.number().int().min(0).max(SCORE_MAX).nullable() }).strict())
+        .min(1)
+        .max(400),
+    })
+    .strict(),
 ]);
 export type EventAction = z.output<typeof eventActionSchema>;
 
@@ -278,9 +322,107 @@ export async function actOnEvent(actor: EventActor, eventId: string, command: Ev
             where id=${command.clubId}::uuid and event_id=${eventId}::uuid returning 1`
         );
         if (!done.length) throw notFound();
+        return;
       }
+      default:
+        return actOnCompetition(tx, actor, event, command);
     }
   });
+}
+
+type CompetitionAction = Extract<EventAction, { action: "publish_order" | "hide_order" | "publish_results" | "hide_results" | "schedule" | "draw" | "move" | "score" }>;
+
+/** Order and results (ADR-0039). Also the days after the event: that is when the scores are typed. */
+async function actOnCompetition(tx: TransactionClient, actor: EventActor, event: EventRow, command: CompetitionAction): Promise<void> {
+  if (event.status === "cancelled") throw conflict("INVALID_STATE_TRANSITION", "Este evento está cancelado.");
+  if (!event.organiser_shows_names) throw conflict("INVALID_STATE_TRANSITION", "Los nombres de este evento ya se han borrado.");
+  const categories = await readCategories(tx, event.id);
+  const passing = await readPassing(tx, event.id, categories);
+  const give = (order: Map<string, number>) => giveOrder(tx, event.id, order);
+  const unpublished = () => {
+    if (event.order_published) throw conflict("INVALID_STATE_TRANSITION", "El orden ya está publicado. Para cambiarlo, quítalo primero de la vista de los clubes.");
+  };
+  switch (command.action) {
+    case "schedule": {
+      if (command.categories.some(({ id }) => !categories.some((one) => one.id === id))) throw changedMeanwhile();
+      if (command.categories.some(({ passesOn }) => passesOn && (passesOn < event.starts_on || passesOn > event.ends_on))) {
+        throw new OperationalError("INVALID_DATE_RANGE", "Ese día no es del evento.", 422);
+      }
+      for (const { id, passesOn, passesAt } of command.categories) {
+        await rows(tx, sql`update zaltyko.club_event_categories set passes_on=${passesOn}::date, passes_at=${passesAt}::time where event_id=${event.id}::uuid and id=${id}::uuid`);
+      }
+      return;
+    }
+    case "draw": {
+      unpublished();
+      const inside = passing.filter(({ categoryId }) => !command.categoryId || categoryId === command.categoryId);
+      if (!inside.length) throw conflict("INVALID_RELATION", "Todavía no hay nadie dentro para sortear.");
+      return give(draw(inside, (below) => randomInt(below)));
+    }
+    case "move": {
+      unpublished();
+      const moved = passing.find(({ id }) => id === command.entryId);
+      if (!moved) throw changedMeanwhile();
+      const same = passing.filter(({ categoryId }) => categoryId === moved.categoryId);
+      const units = inOrder(same).filter((unit) => unit !== unitOf(moved));
+      units.splice(command.to - 1, 0, unitOf(moved));
+      return give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one)) + 1])));
+    }
+    case "publish_order": {
+      if (event.order_published) return;
+      if (!passing.some(({ order }) => order)) throw conflict("INVALID_STATE_TRANSITION", "Primero sortea el orden.");
+      // Whoever came in after the draw goes last, never without a number.
+      for (const { id } of categories) {
+        const same = passing.filter(({ categoryId }) => categoryId === id);
+        const units = inOrder(same);
+        await give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one)) + 1])));
+      }
+      await rows(tx, sql`update zaltyko.club_events set order_published_at=clock_timestamp(), updated_at=clock_timestamp() where id=${event.id}::uuid`);
+      return audit(tx, actor, "club_event.order_published", event.id, { entries: passing.length });
+    }
+    case "publish_results": {
+      if (event.results_published) return;
+      if (!passing.some(({ scores }) => scores.some((one) => one !== null))) throw conflict("INVALID_STATE_TRANSITION", "Todavía no hay ninguna nota.");
+      await rows(tx, sql`update zaltyko.club_events set results_published_at=clock_timestamp(), updated_at=clock_timestamp() where id=${event.id}::uuid`);
+      return audit(tx, actor, "club_event.results_published", event.id, { entries: passing.length });
+    }
+    case "hide_order":
+    case "hide_results": {
+      const column = sql.raw(command.action === "hide_order" ? "order_published_at" : "results_published_at");
+      await rows(tx, sql`update zaltyko.club_events set ${column}=null, updated_at=clock_timestamp() where id=${event.id}::uuid`);
+      return audit(tx, actor, `club_event.${command.action === "hide_order" ? "order" : "results"}_hidden`, event.id);
+    }
+    case "score": {
+      const lines = new Map(categories.map(({ id, programme }) => [id, programme.length]));
+      for (const { entryId, line, score } of command.scores) {
+        const scored = passing.find(({ id }) => id === entryId);
+        if (!scored || line >= (lines.get(scored.categoryId) ?? 0)) throw changedMeanwhile();
+        // A team is scored once, and each of its gymnasts carries it.
+        const together = sql.join(passing.filter((one) => unitOf(one) === unitOf(scored)).map(({ id }) => sql`${id}::uuid`), sql`,`);
+        await rows(
+          tx,
+          score === null
+            ? sql`delete from zaltyko.club_event_scores where event_id=${event.id}::uuid and line=${line} and entry_id in (${together})`
+            : sql`insert into zaltyko.club_event_scores (organization_id, event_id, entry_id, line, score)
+                select n.organization_id, n.event_id, n.id, ${line}, ${score} from zaltyko.club_event_entries n where n.event_id=${event.id}::uuid and n.id in (${together})
+                on conflict (entry_id, line) do update set score=excluded.score, updated_at=clock_timestamp()`
+        );
+      }
+    }
+  }
+}
+
+/** The units of a category as they pass now; those without a number, last. */
+const inOrder = (passing: readonly PassingRow[]) =>
+  [...new Set([...passing].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1)).map(unitOf))];
+
+async function giveOrder(tx: TransactionClient, eventId: string, order: Map<string, number>) {
+  if (!order.size) return;
+  await rows(
+    tx,
+    sql`update zaltyko.club_event_entries n set pass_order=o.at from jsonb_to_recordset(${JSON.stringify([...order].map(([id, at]) => ({ id, at })))}::jsonb) as o(id uuid, at int)
+      where n.event_id=${eventId}::uuid and n.id=o.id and n.pass_order is distinct from o.at`
+  );
 }
 
 async function decide(tx: TransactionClient, actor: EventActor, event: EventRow, action: "accept" | "refuse", asked: { id: string; revision: number }[]) {
@@ -301,7 +443,24 @@ async function decide(tx: TransactionClient, actor: EventActor, event: EventRow,
     sql`update zaltyko.club_event_entries set status=${action === "accept" ? "accepted" : "refused"}, revision=revision+1, updated_at=clock_timestamp()
       where event_id=${event.id}::uuid and id in (${sql.join(found.map(({ id }) => sql`${id}::uuid`), sql`,`)})`
   );
-  if (action === "accept") await assertPlaces(tx, event.id);
+  const these = sql.join(found.map(({ id }) => sql`${id}::uuid`), sql`,`);
+  if (action === "accept") {
+    await assertPlaces(tx, event.id);
+    if (event.order_published) {
+      // The clubs have read their numbers: nobody's changes, and the new one goes last. With her team, if it has a number.
+      const passing = await readPassing(tx, event.id, []);
+      const order = new Map<string, number>();
+      for (const one of passing.filter(({ order: at }) => !at)) {
+        const same = passing.filter(({ categoryId }) => categoryId === one.categoryId);
+        const at = same.find((other) => unitOf(other) === unitOf(one) && (other.order ?? order.get(other.id)));
+        order.set(one.id, at ? (at.order ?? order.get(at.id)!) : 1 + Math.max(0, ...same.map((other) => other.order ?? order.get(other.id) ?? 0)));
+      }
+      await giveOrder(tx, event.id, order);
+    }
+  } else {
+    await rows(tx, sql`update zaltyko.club_event_entries set pass_order=null where event_id=${event.id}::uuid and id in (${these}) and pass_order is not null`);
+    await rows(tx, sql`delete from zaltyko.club_event_scores where event_id=${event.id}::uuid and entry_id in (${these})`);
+  }
   await audit(tx, actor, `club_event.entries_${action === "accept" ? "accepted" : "refused"}`, event.id, { entries: found.length });
 }
 
@@ -345,6 +504,10 @@ export interface OrganiserEntry {
   birthYear: number | null;
   coachName: string | null;
   categoryId: string;
+  /** «Conjunto A»: they pass and are scored together. */
+  team: string | null;
+  order: number | null;
+  scores: (number | null)[];
   status: Exclude<EntryStatus, "refused">;
 }
 export interface OrganiserClub {
@@ -352,6 +515,8 @@ export interface OrganiserClub {
   name: string;
   own: boolean;
   paid: boolean;
+  /** Who it brings to judge. */
+  judge: string | null;
   entries: OrganiserEntry[];
 }
 export interface OrganisedEvent {
@@ -363,6 +528,8 @@ export interface OrganisedEvent {
   taking: boolean;
   checked: boolean;
   showsNames: boolean;
+  orderPublished: boolean;
+  resultsPublished: boolean;
   linkToken: string | null;
   categories: EventCategory[];
   clubs: OrganiserClub[];
@@ -375,7 +542,7 @@ export interface OrganisedEvent {
  * Refused ones and those withdrawn in time are not in it: they are of no use to the organiser any more. Past the date,
  * cancelled or without the check of Zaltyko, there are counts and no names.
  */
-async function entriesFor(event: EventRow): Promise<Map<string, OrganiserEntry[]>> {
+async function entriesFor(event: EventRow, categories: readonly EventCategory[]): Promise<Map<string, OrganiserEntry[]>> {
   // unbounded-read-ok: at most CLUBS_MAX clubs of CLUB_ENTRIES_MAX entries in one event.
   const found = await rows<{
     id: string;
@@ -386,10 +553,12 @@ async function entriesFor(event: EventRow): Promise<Map<string, OrganiserEntry[]
     birth_year: number | null;
     coach_name: string | null;
     category_id: string;
+    team: string | null;
+    pass_order: number | null;
     status: OrganiserEntry["status"];
   }>(
     db,
-    sql`select n.id::text, n.event_club_id::text as club_id, n.revision, n.category_id::text, n.status,
+    sql`select n.id::text, n.event_club_id::text as club_id, n.revision, n.category_id::text, n.status, n.team, n.pass_order,
         case when ${event.organiser_shows_names} then n.given_name end as given_name,
         case when ${event.organiser_shows_names} then n.family_name end as family_name,
         case when ${event.organiser_shows_names} then n.birth_year end as birth_year,
@@ -397,6 +566,7 @@ async function entriesFor(event: EventRow): Promise<Map<string, OrganiserEntry[]
       from zaltyko.club_event_entries n where n.event_id=${event.id}::uuid and n.status<>'refused'
       order by n.family_name, n.given_name, n.id`
   );
+  const scores = new Map(event.organiser_shows_names ? (await readPassing(db, event.id, categories)).map((one) => [one.id, one.scores]) : []);
   const byClub = new Map<string, OrganiserEntry[]>();
   for (const row of found) {
     const entry = {
@@ -407,6 +577,9 @@ async function entriesFor(event: EventRow): Promise<Map<string, OrganiserEntry[]
       birthYear: row.birth_year,
       coachName: row.coach_name,
       categoryId: row.category_id,
+      team: row.team,
+      order: row.pass_order,
+      scores: scores.get(row.id) ?? [],
       status: row.status,
     };
     byClub.set(row.club_id, [...(byClub.get(row.club_id) ?? []), entry]);
@@ -417,14 +590,15 @@ async function entriesFor(event: EventRow): Promise<Map<string, OrganiserEntry[]
 export async function getOrganised(actor: EventActor, eventId: string): Promise<OrganisedEvent> {
   const event = await readEvent(db, sql`e.id=${eventId}::uuid and e.organization_id=${actor.organizationId}::uuid`);
   if (!event) throw notFound();
-  const [categories, entries, changes, clubs] = await Promise.all([
-    readCategories(db, event.id),
-    entriesFor(event),
+  const categories = await readCategories(db, event.id);
+  const [entries, changes, clubs] = await Promise.all([
+    entriesFor(event, categories),
     readChanges(db, event.id, null),
     // unbounded-read-ok: at most CLUBS_MAX in an event.
-    rows<{ id: string; name: string; own: boolean; paid: boolean }>(
+    rows<{ id: string; name: string; own: boolean; paid: boolean; judge: string | null }>(
       db,
-      sql`select c.id::text, o.name, c.organization_id=${actor.organizationId}::uuid as own, c.paid_at is not null as paid
+      sql`select c.id::text, o.name, c.organization_id=${actor.organizationId}::uuid as own, c.paid_at is not null as paid,
+          case when ${event.organiser_shows_names} then c.judge end as judge
         from zaltyko.club_event_clubs c join zaltyko.organizations o on o.id=c.organization_id where c.event_id=${event.id}::uuid order by o.name, c.id`
     ),
   ]);
@@ -437,6 +611,8 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
     taking: event.taking,
     checked: event.checked,
     showsNames: event.organiser_shows_names,
+    orderPublished: event.order_published,
+    resultsPublished: event.results_published,
     linkToken: actor.mayWrite && event.status !== "cancelled" && !event.over && event.checked ? event.link_token : null,
     categories,
     clubs: clubs.map((club) => ({ ...club, entries: entries.get(club.id) ?? [] })),
@@ -444,6 +620,11 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
     ownParticipationId: clubs.find(({ own }) => own)?.id ?? null,
   };
 }
+
+const totalText = (entry: OrganiserEntry) => {
+  const total = totalOf(entry);
+  return total === null ? "" : scoreText(total);
+};
 
 /** The list for the table. The line of who took it is written before there is a file: without it there is none. */
 export async function downloadList(actor: EventActor, eventId: string): Promise<string> {
@@ -460,12 +641,15 @@ export async function downloadList(actor: EventActor, eventId: string): Promise<
         String(entry.birthYear ?? ""),
         club.name,
         entry.coachName ?? "",
+        entry.team ?? "",
+        String(entry.order ?? ""),
+        totalText(entry),
         ENTRY_WORDS[entry.status],
       ])
   );
   const inSpanish = new Intl.Collator("es", { sensitivity: "base", numeric: true });
   lines.sort((a, b) => inSpanish.compare(a[0], b[0]) || inSpanish.compare(a[1], b[1]) || inSpanish.compare(a[2], b[2]));
   await db.transaction((tx) => audit(tx, actor, "club_event.list_downloaded", eventId, { entries: lines.length }));
-  const head = ["Categoría", "Apellidos", "Nombre", "Año", "Club", "Quién entrena", "Estado"];
+  const head = ["Categoría", "Apellidos", "Nombre", "Año", "Club", "Quién entrena", "Conjunto", "Orden", "Nota", "Estado"];
   return `\uFEFF${[head, ...lines].map((cells) => cells.map(escapeCsvCell).join(";")).join("\r\n")}\r\n`;
 }

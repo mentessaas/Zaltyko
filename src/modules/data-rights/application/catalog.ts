@@ -188,7 +188,7 @@ export const OPTIONAL_CLUB_CHECK_EXPORT_TABLES = [
 /** Events between clubs (ADR-0038;
  * docs/deployment/candidates/20261228180000_club_events_candidate.sql, not
  * applied in any environment). `organization_id` is the academy that organises
- * in the first three and the one that joined in the last two, so the count of an
+ * in the first three and the one that joined in the last three, so the count of an
  * academy never says anything of another. No name of a gymnast leaves here.
  */
 export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
@@ -196,13 +196,13 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
     table: "club_events",
     category: "events_between_clubs",
     reason: "The events this academy organises for other clubs, with the secret of their link; only this academy's count is included.",
-    columns: ["id", "organization_id", "kind", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "currency", "places", "details", "contact", "status", "link_token", "revision", "names_erased_at", "client_request_id", "created_at", "updated_at"],
+    columns: ["id", "organization_id", "kind", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "currency", "places", "club_places", "details", "contact", "asks_judge", "status", "link_token", "revision", "order_published_at", "results_published_at", "names_erased_at", "client_request_id", "created_at", "updated_at"],
   },
   {
     table: "club_event_categories",
     category: "events_between_clubs",
     reason: "Part of an event between clubs; only this academy's count is included.",
-    columns: ["id", "organization_id", "event_id", "name", "born_from", "born_to", "places", "position"],
+    columns: ["id", "organization_id", "event_id", "name", "born_from", "born_to", "places", "programme", "ranked", "passes_on", "passes_at", "position"],
   },
   {
     table: "club_event_changes",
@@ -214,13 +214,19 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
     table: "club_event_clubs",
     category: "events_between_clubs",
     reason: "That this academy joined the event of another club; only this academy's count is included.",
-    columns: ["id", "organization_id", "event_id", "confirmed_by_member_id", "confirmed_at", "confirmed_version", "confirmed_organiser", "paid_at", "created_at"],
+    columns: ["id", "organization_id", "event_id", "confirmed_by_member_id", "confirmed_at", "confirmed_version", "confirmed_organiser", "paid_at", "judge", "created_at"],
   },
   {
     table: "club_event_entries",
     category: "events_between_clubs",
     reason: "Copies of the gymnasts it sent to an event, emptied thirty days after it; they are in the bundle as gymnasts of this academy, so only the count is included.",
-    columns: ["id", "organization_id", "event_id", "event_club_id", "category_id", "athlete_id", "given_name", "family_name", "birth_year", "coach_name", "status", "revision", "created_at", "updated_at"],
+    columns: ["id", "organization_id", "event_id", "event_club_id", "category_id", "athlete_id", "given_name", "family_name", "birth_year", "coach_name", "team", "pass_order", "status", "revision", "created_at", "updated_at"],
+  },
+  {
+    table: "club_event_scores",
+    category: "events_between_clubs",
+    reason: "What its gymnasts were given in an event, deleted thirty days after it; only this academy's count is included.",
+    columns: ["organization_id", "event_id", "entry_id", "line", "score", "created_at", "updated_at"],
   },
 ] as const;
 

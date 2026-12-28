@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { PROGRAMME_MAX } from "./competition";
+
 /**
  * Events between clubs (ADR-0038). Pure contract, without database.
  *
@@ -85,6 +87,8 @@ export const categorySchema = z
     bornFrom: year.nullable(),
     bornTo: year.nullable(),
     places: z.number().int().min(1).max(PLACES_MAX).nullable(),
+    programme: z.array(line(60, "Falta el nombre de un aparato.")).max(PROGRAMME_MAX, `Como mucho ${PROGRAMME_MAX} notas por gimnasta.`).default([]),
+    ranked: z.boolean().default(true),
   })
   .strict()
   .refine(({ bornFrom, bornTo }) => !bornFrom || !bornTo || bornFrom <= bornTo, {
@@ -105,6 +109,8 @@ const poster = {
   closesOn: day("Pon hasta qué día se pueden apuntar."),
   priceCents: z.number().int().min(1).max(PRICE_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable(),
   places: z.number().int().min(1).max(PLACES_MAX).nullable(),
+  clubPlaces: z.number().int().min(1).max(CLUB_ENTRIES_MAX).nullable().default(null),
+  asksJudge: z.boolean().default(false),
   details: z
     .string()
     .nullish()
@@ -144,6 +150,12 @@ export interface EventCategory {
   bornFrom: number | null;
   bornTo: number | null;
   places: number | null;
+  /** What is scored; nothing, there are no scores. */
+  programme: string[];
+  /** Places are given, not only scores. */
+  ranked: boolean;
+  passesOn: string | null;
+  passesAt: string | null;
 }
 /** What the link says to whoever has it: what a poster would. */
 export interface EventPoster {
@@ -158,6 +170,8 @@ export interface EventPoster {
   priceCents: number | null;
   currency: string;
   places: number | null;
+  clubPlaces: number | null;
+  asksJudge: boolean;
   details: string | null;
   contact: string | null;
   categories: EventCategory[];

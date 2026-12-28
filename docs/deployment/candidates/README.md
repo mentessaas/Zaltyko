@@ -4,10 +4,10 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228180000_club_events_candidate.sql` | `45062446e72b4e74a85ef1a64f1c90c2d5480b7aff6bdb7e550e7bc00db9de0c` | No aplicada en ningún entorno |
+| `20261228180000_club_events_candidate.sql` | `46d58ad7b06552fb594ed2ba75b18af89abdcc691de1fd9077ba99cfa1fea713` | No aplicada en ningún entorno |
 
-Five tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038):
-`club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs` and `club_event_entries`. No row that exists
+Six tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038 and 0039):
+`club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs`, `club_event_entries` and `club_event_scores`. No row that exists
 changes. It stops if `club_checks` is not there: it comes with `20261224200000_coach_profile_candidate.sql`, which needs
 `20261224170000_coach_accounts_candidate.sql` before. Both can be applied with the switch of the coach off.
 `tests/club-events-pg.test.ts` applies the three and checks what each side can and cannot see.
@@ -16,7 +16,7 @@ Runtime compatibility: without them, or with `ZALTYKO_CLUB_EVENTS_ENABLED` off, 
 offer «Eventos» and `/api/cron/lead-retention` does nothing about them. With the tables and the switch off, that run still
 empties the names thirty days after each event.
 
-To undo it, with no event open: drop the five tables, the ones of entries first.
+To undo it, with no event open: drop the six tables, the ones of scores and entries first.
 
 ## 2026-12-28 — Closing a club and erasing its data
 
