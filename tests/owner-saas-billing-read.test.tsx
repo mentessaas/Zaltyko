@@ -1028,7 +1028,7 @@ describe("contratación en España: sede fiscal, precio con IVA y casilla de ini
     fetchMock.mockImplementation(async (_url, options) => response(options.method === "POST" ? checkoutResult : checkoutFixture()));
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia sintética" taxTerritoryRequired />);
     fireEvent.click(await screen.findByLabelText("Península o Islas Baleares"));
-    fireEvent.click(screen.getByRole("checkbox", { name: /pierdo el derecho de desistimiento de 14 días/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /tengo 14 días para desistir/ }));
     const incomplete = screen.getAllByRole("button", { name: "Completa los datos de factura" });
     expect(incomplete).toHaveLength(1);
     for (const button of incomplete) expect(button).toBeDisabled();
@@ -1059,7 +1059,7 @@ describe("contratación en España: sede fiscal, precio con IVA y casilla de ini
     const blocked = screen.getAllByRole("button", { name: "Marca la casilla para contratar" });
     expect(blocked).toHaveLength(1);
     for (const button of blocked) expect(button).toBeDisabled();
-    const consent = screen.getByRole("checkbox", { name: /pierdo el derecho de desistimiento de 14 días/ });
+    const consent = screen.getByRole("checkbox", { name: /tengo 14 días para desistir/ });
     expect(consent).toBeRequired();
     expect(consent).not.toBeChecked();
     expect(posts()).toHaveLength(0);

@@ -11,6 +11,7 @@ import {
   isSaasCheckoutEnabled,
   isSaasCheckoutEnabledForMarket,
   readSellerIdentityFromEnvironment,
+  SELLER_PHONE_ENV,
   SELLER_PROFESSIONAL_ADDRESS_ENV,
   SELLER_TAX_ID_ENV,
 } from "@/lib/launch/commercial-launch-profile";
@@ -25,8 +26,11 @@ const PROFILE_PATH = "src/lib/launch/commercial-launch-profile.ts";
 const source = (path: string) => readFileSync(join(REPO, path), "utf8");
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-function stubSellerEnvironment(taxId: string | undefined, address: string | undefined) {
+const SYNTHETIC_PHONE = "+34 600 000 000";
+
+function stubSellerEnvironment(taxId: string | undefined, address: string | undefined, phone = taxId?.trim() ? SYNTHETIC_PHONE : undefined) {
   vi.stubEnv(SELLER_TAX_ID_ENV, taxId);
+  vi.stubEnv(SELLER_PHONE_ENV, phone);
   vi.stubEnv(SELLER_PROFESSIONAL_ADDRESS_ENV, address);
 }
 
@@ -39,6 +43,7 @@ describe("lectura de NIF y domicilio desde variables de entorno del servidor", (
   it("usa los nombres de variable acordados, sin prefijo público", () => {
     expect(SELLER_TAX_ID_ENV).toBe("ZALTYKO_SELLER_TAX_ID");
     expect(SELLER_PROFESSIONAL_ADDRESS_ENV).toBe("ZALTYKO_SELLER_PROFESSIONAL_ADDRESS");
+    expect(SELLER_PHONE_ENV).toBe("ZALTYKO_SELLER_PHONE");
   });
 
   it("lee y recorta los valores presentes", () => {
@@ -46,10 +51,12 @@ describe("lectura de NIF y domicilio desde variables de entorno del servidor", (
     expect(readSellerIdentityFromEnvironment()).toEqual({
       taxId: SYNTHETIC_TAX_ID,
       professionalAddress: SYNTHETIC_ADDRESS,
+      phone: SYNTHETIC_PHONE,
     });
     expect(getCommercialLaunchProfile()).toMatchObject({
       taxId: SYNTHETIC_TAX_ID,
       professionalAddress: SYNTHETIC_ADDRESS,
+      phone: SYNTHETIC_PHONE,
     });
   });
 
@@ -59,7 +66,7 @@ describe("lectura de NIF y domicilio desde variables de entorno del servidor", (
     ["solo espacios", "   "],
   ])("trata como null las variables %s", (_label, value) => {
     stubSellerEnvironment(value, value);
-    expect(readSellerIdentityFromEnvironment()).toEqual({ taxId: null, professionalAddress: null });
+    expect(readSellerIdentityFromEnvironment()).toEqual({ taxId: null, professionalAddress: null, phone: null });
     expect(getCommercialLaunchProfile()).toMatchObject({ taxId: null, professionalAddress: null });
   });
 
@@ -134,6 +141,7 @@ describe("taxTreatmentReviewed solo cubre España", () => {
     ...getCommercialLaunchProfile({
       ZALTYKO_SELLER_TAX_ID: SYNTHETIC_TAX_ID,
       ZALTYKO_SELLER_PROFESSIONAL_ADDRESS: SYNTHETIC_ADDRESS,
+      ZALTYKO_SELLER_PHONE: SYNTHETIC_PHONE,
     }),
     supportMailboxVerified: true,
     checkoutTaxVerified: true,
@@ -192,6 +200,7 @@ describe("el NIF y el domicilio no se escriben en el repositorio público", () =
     const profile = source(PROFILE_PATH);
     expect(profile).toContain("process.env.ZALTYKO_SELLER_TAX_ID");
     expect(profile).toContain("process.env.ZALTYKO_SELLER_PROFESSIONAL_ADDRESS");
+    expect(profile).toContain("process.env.ZALTYKO_SELLER_PHONE");
     expect(profile).not.toMatch(/\b(?:taxId|professionalAddress)\s*:\s*["'`]/u);
     expect(profile).not.toMatch(/ELVIS:/u);
   });
@@ -214,6 +223,7 @@ describe("el NIF y el domicilio no se escriben en el repositorio público", () =
     if (path === ".env.example") {
       expect(content).toMatch(/^ZALTYKO_SELLER_TAX_ID=$/mu);
       expect(content).toMatch(/^ZALTYKO_SELLER_PROFESSIONAL_ADDRESS=$/mu);
+      expect(content).toMatch(/^ZALTYKO_SELLER_PHONE=$/mu);
     }
   });
 });

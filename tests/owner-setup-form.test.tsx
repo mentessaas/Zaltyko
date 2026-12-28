@@ -207,7 +207,7 @@ describe("alta owner greenfield", () => {
     const view = renderFreshSignupForm();
     expect(
       screen.queryByRole("checkbox", {
-        name: /Acepto los términos y condiciones y he leído la política de privacidad/,
+        name: /Acepto los términos y condiciones y el contrato de datos\s?, y he leído la política de privacidad/,
       })
     ).not.toBeInTheDocument();
     await completeRequiredFields(user);
@@ -615,7 +615,7 @@ describe("alta owner greenfield", () => {
     await completeRequiredFields(user);
 
     const consentCheckbox = screen.getByRole("checkbox", {
-      name: /Acepto los términos y condiciones y he leído la política de privacidad/,
+      name: /Acepto los términos y condiciones y el contrato de datos\s?, y he leído la política de privacidad/,
     });
     expect(consentCheckbox).not.toBeChecked();
     expect(consentCheckbox).toBeRequired();
@@ -656,7 +656,7 @@ describe("alta owner greenfield", () => {
     );
 
     const consentCheckbox = screen.getByRole("checkbox", {
-      name: /Acepto los términos y condiciones y he leído la política de privacidad/,
+      name: /Acepto los términos y condiciones y el contrato de datos\s?, y he leído la política de privacidad/,
     });
     const submitButton = screen.getByRole("button", {
       name: "Crear espacio de dirección",

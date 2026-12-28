@@ -85,6 +85,7 @@ const serverEnvSchema = z.object({
   // valida getCommercialLaunchReadiness, no este esquema.
   ZALTYKO_SELLER_TAX_ID: z.string().optional(),
   ZALTYKO_SELLER_PROFESSIONAL_ADDRESS: z.string().optional(),
+  ZALTYKO_SELLER_PHONE: z.string().optional(),
 
   // App
   NEXT_PUBLIC_APP_URL: z.string().url().optional(),

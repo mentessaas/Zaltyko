@@ -122,7 +122,7 @@ const metadata = {
   billing_interval: "month",
   provider_account_reference: "acct_synthetic",
   environment: "test",
-  immediate_start_consent: "desistimiento-14d-v1",
+  immediate_start_consent: "desistimiento-14d-v2",
 };
 
 const price = {

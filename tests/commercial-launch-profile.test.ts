@@ -12,6 +12,7 @@ describe("live contracting requires verified seller and tax readiness", () => {
   beforeEach(() => {
     vi.stubEnv("ZALTYKO_SELLER_TAX_ID", undefined);
     vi.stubEnv("ZALTYKO_SELLER_PROFESSIONAL_ADDRESS", undefined);
+    vi.stubEnv("ZALTYKO_SELLER_PHONE", undefined);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -24,6 +25,7 @@ describe("live contracting requires verified seller and tax readiness", () => {
     // Valores sintéticos con formato válido; no son datos del vendedor.
     taxId: "12345678Z",
     professionalAddress: "Calle Sintética 1, 2º B, 28001 Madrid (Madrid)",
+    phone: "+34 600 000 000",
     supportEmail: "support@example.invalid",
     registrationStatus: "verified",
     registrationVerifiedOn: "2026-11-01",
@@ -113,7 +115,7 @@ describe("live contracting requires verified seller and tax readiness", () => {
 
   it("does not treat identity completion as verification of registration, taxes or release", () => {
     const result = getCommercialLaunchReadiness({
-      ...commercialLaunchProfile, taxId: complete.taxId, professionalAddress: complete.professionalAddress,
+      ...commercialLaunchProfile, taxId: complete.taxId, professionalAddress: complete.professionalAddress, phone: complete.phone,
     });
     expect(result.missing).not.toContain("seller_tax_id");
     expect(result.missing).not.toContain("seller_address");
