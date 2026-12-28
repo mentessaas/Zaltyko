@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { z } from "zod";
 
 import { ClubFeesScreen } from "@/components/club/fees/ClubFeesScreen";
+import { ExtraChargeScreen } from "@/components/club/fees/ExtraChargeScreen";
 import { GroupFeesScreen } from "@/components/club/fees/GroupFeesScreen";
 import { ManualPaymentForm } from "@/components/owner-dashboard/ManualPaymentForm";
 import { OwnerAutomaticCollectionsPanel } from "@/components/owner-dashboard/OwnerAutomaticCollectionsPanel";
@@ -26,6 +27,8 @@ import {
   arePaymentRemindersAvailable,
   isAutomaticPaymentRemindersFlagEnabled,
 } from "@/modules/payment-reminders/application/storage";
+import { extraNameSchema, getExtraOptions } from "@/modules/extra-charges/application/extra-charges";
+import { EXTRA_KINDS } from "@/modules/extra-charges/domain/extra-charge";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { listGroupFees } from "@/modules/owner-directory/application/group-fees";
 import {
@@ -54,6 +57,18 @@ const feesQuerySchema = z.object({
   groupId: z.guid().optional().catch(undefined),
   ver: z.literal("pagadas").optional().catch(undefined),
   paginas: z.coerce.number().int().min(1).max(10).catch(1),
+  que: z.enum(EXTRA_KINDS).nullable().catch(null),
+  /** «mes», or a kind and the name the club gave it: «licence.Licencia 2027». */
+  cosa: z
+    .string()
+    .transform((value) => {
+      if (value === "mes") return "month" as const;
+      const [, kind, name] = /^([a-z]+)\.(.+)$/u.exec(value) ?? [];
+      const read = z.object({ kind: z.enum(EXTRA_KINDS), name: extraNameSchema }).safeParse({ kind, name });
+      return read.success ? read.data : null;
+    })
+    .nullable()
+    .catch(null),
 });
 
 /**
@@ -123,13 +138,16 @@ export default async function OwnerPaymentsPage({
       throw error;
     }
     if (feesScope.member.role !== "owner" && feesScope.member.role !== "admin") notFound();
+    // «Cobrar otra cosa»: an enrolment, a licence, a competition. Where it is not offered, Cobros as always.
+    const extra = raw.vista === "cobrar" ? await getExtraOptions(feesScope) : null;
+    if (extra) return <ExtraChargeScreen scope={feesScope} kind={filters.que} options={extra} />;
     const groupFees = raw.vista === "cuotas" ? await listGroupFees(feesScope) : null;
     if (groupFees) return <GroupFeesScreen scope={feesScope} fees={groupFees} />;
     return (
       <ClubFeesScreen
         scope={feesScope}
         userId={user.id}
-        filters={{ groupId: filters.groupId, paid: filters.ver === "pagadas", pages: filters.paginas }}
+        filters={{ groupId: filters.groupId, paid: filters.ver === "pagadas", pages: filters.paginas, thing: filters.cosa }}
       />
     );
   }

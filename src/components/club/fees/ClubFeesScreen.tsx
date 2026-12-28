@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { logger } from "@/lib/logger";
+import { listExtraThings } from "@/modules/extra-charges/application/extra-charges";
+import { isExtraChargesOffered } from "@/modules/extra-charges/application/extra-charge-storage";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getMonthFees, listPaidFees } from "@/modules/owner-directory/application/club-fees";
 import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
@@ -14,6 +16,7 @@ import { todayIn } from "@/modules/scheduling/domain/calendar";
 import { ClubShell } from "../ClubShell";
 import type { FeeReminders } from "./ClubFees";
 import { ClubFees } from "./ClubFeesLazy";
+import type { ThingFilter } from "./ExtraThings";
 
 const PAGE = 100;
 
@@ -22,6 +25,8 @@ export interface FeeFilters {
   paid: boolean;
   /** Pages open so far. */
   pages: number;
+  /** Only the month, or only one of the other things that are charged. */
+  thing?: ThingFilter;
 }
 
 /** Which charges can be reminded. An extra: without it the screen works the same. */
@@ -52,16 +57,19 @@ async function readReminders(scope: OwnerScope, userId: string): Promise<FeeRemi
 export async function ClubFeesScreen({
   scope,
   userId,
-  filters,
+  filters: asked,
 }: {
   scope: OwnerScope;
   userId: string;
   filters: FeeFilters;
 }) {
   const oneSite = !scope.canViewOrganizationAggregate;
-  const list = { page: 1, groupId: filters.groupId };
+  const offered = await isExtraChargesOffered();
+  const thing = (offered && asked.thing) || null;
+  const filters = { ...asked, thing };
+  const list = { page: 1, groupId: filters.groupId, ...(thing === "month" ? { monthOnly: true } : thing ? { extra: thing } : {}) };
   const pageSize = PAGE * filters.pages;
-  const [pending, paid, month, looks, groups, reminders, groupFees] = await Promise.all([
+  const [pending, paid, month, looks, groups, reminders, groupFees, things] = await Promise.all([
     listPendingFees(scope, { ...list, pageSize: filters.paid ? 1 : pageSize }),
     listPaidFees(scope, { ...list, pageSize: filters.paid ? pageSize : 1 }),
     getMonthFees(scope),
@@ -72,6 +80,7 @@ export async function ClubFeesScreen({
     `),
     readReminders(scope, userId),
     canSetGroupFees(),
+    offered ? listExtraThings(scope) : null,
   ]);
   const sites = new Set(scope.selectedLocationId ? [scope.selectedLocationId] : scope.locations.map(({ id }) => id));
   const site = scope.locations.find(({ id }) => id === scope.selectedLocationId) ?? scope.locations[0];
@@ -98,6 +107,7 @@ export async function ClubFeesScreen({
         })}
         reminders={reminders}
         groupFees={groupFees}
+        things={things}
         today={todayIn(timezone)}
         timezone={timezone}
       />
