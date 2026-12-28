@@ -353,7 +353,7 @@ export function MonthFees(props: MonthFeesProps) {
           actions={
             <ClubButton asChild>
               {starts && !prepared ? (
-                <Link href={to({ period: nextMonth })}>Preparar las de {starts}</Link>
+                <Link href={to({ period: nextMonth })}>Ir a las cuotas de {starts}</Link>
               ) : (
                 <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
                   {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
