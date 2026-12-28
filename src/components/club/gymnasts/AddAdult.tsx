@@ -68,7 +68,7 @@ export function AddAdult({ organizationId, athleteId, girl, first, onAdded }: { 
         {said}
       </p>
       {open && match ? (
-        <div className="grid gap-3 rounded-2xl bg-club-fill p-4">
+        <div className="grid gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">
           <p ref={question} tabIndex={-1} className="font-semibold outline-none">
             {familyQuestion(match)}
           </p>

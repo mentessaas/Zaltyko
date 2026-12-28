@@ -516,7 +516,7 @@ export function OwnerTrialRequestsWorkspace({
                   </div>
 
                   {match?.id === item.id && data.canManage ? (
-                    <div className={`${ownerUi.subtlePanel} mt-4 grid gap-3`}>
+                    <div className="mt-4 grid gap-3 rounded-lg border-2 border-z-line p-3.5 sm:p-4">
                       <p role="alert" className="font-semibold text-z-ink">{familyQuestion(match.found)}</p>
                       <p className={ownerUi.help}>{familyMeans(match.found, item.athleteGivenName)}</p>
                       <div className="flex flex-wrap gap-2">
