@@ -15,13 +15,13 @@ source:
 - La base de datos obliga a los 30 días y sigue sin dejar que nadie toque el registro de un club que no se está borrando.
 - SQL candidato `20261228120000_club_closure_candidate.sql`, aplicado en staging y en producción el 28-12-2026 con el sí de Elvis. Ensayado entero en staging con un club inventado. `docs/privacy/cerrar-un-club.md`.
 
-## 2026-12-28 — Textos legales para poder vender Club (sin publicar: esperan el sí de Elvis)
+## 2026-12-28 — Textos legales para poder vender Club
 
 - Condiciones, privacidad y una página nueva, `/contrato-datos` (art. 28 RGPD), en palabras llanas. Salen de los borradores de noviembre, puestos al día con lo que el programa hace hoy y con la ley leída en el BOE el 28-12-2026.
 - La casilla del pago decía que se pierde el derecho a desistir al empezar el servicio. Para un servicio no es así: pasa a `desistimiento-14d-v2`.
 - Al crear un club se acepta también el contrato de datos. Vender pide además un teléfono (`ZALTYKO_SELLER_PHONE`, `seller_phone` en la readiness).
 - El correo de confirmación dice las sedes extra, el derecho a desistir y la fecha de las condiciones.
-- Las tres páginas comparten fecha: `src/lib/legal/legal-date.ts`. Al publicar hay que anotar esa versión en `owner_signup_consent_policy`.
+- Las tres páginas comparten fecha: `src/lib/legal/legal-date.ts`. Publicadas el 28-12-2026 con el sí de Elvis, y anotada la versión `v2-2026-12-28` en `owner_signup_consent_policy` de staging y de producción. Quien crea un club la acepta; a los clubs que ya estaban hay que avisarles por correo 30 días antes.
 
 ## 2026-12-28 — Desistir del contrato desde «Plan y facturación»
 
