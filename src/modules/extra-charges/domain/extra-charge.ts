@@ -62,6 +62,8 @@ export interface ExtraGymnast {
   /** Who pays in her family; without anybody it cannot be prepared. */
   payerName: string | null;
   familyPayerId: string | null;
+  /** In two homes at once: nobody is chosen for them. */
+  twoFamilies: boolean;
   /** The first day she is in a group or a class of the club. */
   since: string | null;
 }

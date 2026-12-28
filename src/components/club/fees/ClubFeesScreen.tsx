@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { logger } from "@/lib/logger";
 import { listExtraThings } from "@/modules/extra-charges/application/extra-charges";
 import { isExtraChargesOffered } from "@/modules/extra-charges/application/extra-charge-storage";
+import { sameThing } from "@/modules/extra-charges/domain/extra-charge";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getMonthFees, listPaidFees } from "@/modules/owner-directory/application/club-fees";
 import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
@@ -65,7 +66,11 @@ export async function ClubFeesScreen({
 }) {
   const oneSite = !scope.canViewOrganizationAggregate;
   const offered = await isExtraChargesOffered();
-  const thing = (offered && asked.thing) || null;
+  const reading = offered ? listExtraThings(scope) : Promise.resolve(null);
+  // A link to something that is no longer there shows everything, not an empty list that looks like nobody owes.
+  const wanted = asked.thing ?? null;
+  const known = wanted === null || wanted === "month" ? offered : (await reading)?.some(({ kind, name }) => kind === wanted.kind && sameThing(name, wanted.name));
+  const thing = known ? wanted : null;
   const filters = { ...asked, thing };
   const list = { page: 1, groupId: filters.groupId, ...(thing === "month" ? { monthOnly: true } : thing ? { extra: thing } : {}) };
   const pageSize = PAGE * filters.pages;
@@ -80,7 +85,7 @@ export async function ClubFeesScreen({
     `),
     readReminders(scope, userId),
     canSetGroupFees(),
-    offered ? listExtraThings(scope) : null,
+    reading,
   ]);
   const sites = new Set(scope.selectedLocationId ? [scope.selectedLocationId] : scope.locations.map(({ id }) => id));
   const site = scope.locations.find(({ id }) => id === scope.selectedLocationId) ?? scope.locations[0];

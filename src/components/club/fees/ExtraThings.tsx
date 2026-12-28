@@ -21,7 +21,7 @@ export const isThing = (filter: ThingFilter, thing: ExtraThing) => filter !== nu
 const tile = "grid min-h-[84px] shrink-0 content-start gap-0.5 rounded-2xl bg-club-fill px-4 py-3 text-left hover:bg-club-fill-2 aria-pressed:bg-club-ink aria-pressed:text-club-bg max-lg:w-[212px]";
 
 /** What the club has charged, thing by thing: the month and the rest. Tapping one leaves only what is owed of it. */
-export function ThingTiles({ things, month, filter, onFilter }: { things: ExtraThing[]; month: string; filter: ThingFilter; onFilter: (filter: ThingFilter) => void }) {
+export function ThingTiles({ things, month, filter, onFilter }: { things: ExtraThing[]; /** What is owed of the months; null when there has never been one. */ month: string | null; filter: ThingFilter; onFilter: (filter: ThingFilter) => void }) {
   const row = useRef<HTMLDivElement>(null);
   // On a phone the row is wider than the screen: a page opened with one of them chosen begins by showing it.
   useEffect(() => {
@@ -30,10 +30,12 @@ export function ThingTiles({ things, month, filter, onFilter }: { things: ExtraT
   }, []);
   return (
     <div ref={row} role="group" aria-label="Ver solo una cosa" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] lg:overflow-visible lg:px-0">
-      <button type="button" aria-pressed={filter === "month"} onClick={() => onFilter(filter === "month" ? null : "month")} className={tile}>
-        <span className="font-semibold">Mensualidades</span>
-        <b className="font-club-display text-[23px] font-bold leading-tight">{month || "Cobradas"}</b>
-      </button>
+      {month === null && filter !== "month" ? null : (
+        <button type="button" aria-pressed={filter === "month"} onClick={() => onFilter(filter === "month" ? null : "month")} className={tile}>
+          <span className="font-semibold">Cuotas mensuales</span>
+          <b className="font-club-display text-[23px] font-bold leading-tight">{month || "Cobradas"}</b>
+        </button>
+      )}
       {things.map((thing) => {
         const pressed = isThing(filter, thing);
         return (
@@ -52,7 +54,7 @@ export function ThingTiles({ things, month, filter, onFilter }: { things: ExtraT
 }
 
 /** A price with a figure too many is seen by every family. What nobody has paid any of can be taken back. */
-export function UndoThing({ organizationId, thing, onDone }: { organizationId: string; thing: ExtraThing; onDone: (said: string) => void }) {
+export function UndoThing({ organizationId, locationId, thing, onDone }: { organizationId: string; /** The site of the screen: nothing of another one is touched. */ locationId: string | null; thing: ExtraThing; onDone: (said: string) => void }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,7 @@ export function UndoThing({ organizationId, thing, onDone }: { organizationId: s
       const { undone, kept } = await clubRequest<{ undone: number; kept: number }>("/api/v1/owner/extra-charges", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ organizationId, kind: thing.kind, name: thing.name }),
+        body: JSON.stringify({ organizationId, locationId, kind: thing.kind, name: thing.name }),
       });
       onDone(`${thing.name}: ${undone === 1 ? "quitado 1 cobro" : `quitados ${undone} cobros`}.${kept ? ` ${kept === 1 ? "Queda 1, que ya tiene" : `Quedan ${kept}, que ya tienen`} algo pagado.` : ""}`);
     } catch (cause) {
@@ -89,7 +91,10 @@ export function UndoThing({ organizationId, thing, onDone }: { organizationId: s
   return (
     <div className="mt-4 grid max-w-[560px] gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">
       <p className="font-semibold">¿Quitar {thing.name}?</p>
-      <p className="text-club-soft">Deja de deberlo quien no ha pagado nada, y podrás prepararlo otra vez. Lo que ya está pagado se queda.</p>
+      <p className="text-club-soft">
+        {thing.families - thing.paidFamilies === 1 ? "Lo debe 1 familia" : `Lo deben ${thing.families - thing.paidFamilies} familias`}: {money(thing.outstandingCents, thing.currency)}. Dejan de deberlo
+        las que no han pagado nada, y podrás prepararlo otra vez. Lo que tiene algo pagado se queda.
+      </p>
       {error ? (
         <p role="alert" className="font-semibold text-club-due">
           {error}

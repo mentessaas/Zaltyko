@@ -15,8 +15,8 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 const id = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`;
 const ORG = id(1);
-const enrolment = { organizationId: ORG, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null, dueDate: "2027-01-12", athleteIds: [id(2)], expectedCents: 3000 };
-const mistake = { organizationId: ORG, kind: "enrolment", name: "Matrícula 2026-27" };
+const enrolment = { organizationId: ORG, locationId: null, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null, dueDate: "2027-01-12", athleteIds: [id(2)], expectedCents: 3000 };
+const mistake = { organizationId: ORG, locationId: null, kind: "enrolment", name: "Matrícula 2026-27" };
 const ask = (method: string, body: unknown, headers: Record<string, string>) =>
   new Request("https://zaltyko.test/api/v1/owner/extra-charges", { method, headers: { "content-type": "application/json", origin: "https://zaltyko.test", "idempotency-key": "club-extra:1", ...headers }, body: JSON.stringify(body) });
 const prepare = (body: unknown = enrolment, headers = {}) => POST(ask("POST", body, headers));
@@ -25,7 +25,7 @@ const undo = (body: unknown = mistake, headers = {}) => DELETE(ask("DELETE", bod
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
   mocks.user.mockResolvedValue({ id: "u" });
-  mocks.scope.mockResolvedValue({ organization: { id: ORG }, member: { id: "m" } });
+  mocks.scope.mockResolvedValue({ organization: { id: ORG }, member: { id: "m", role: "owner", locationScopeMode: "all" }, locations: [{ id: id(8) }, { id: id(9) }], selectedLocationId: null, canViewOrganizationAggregate: true });
   mocks.limit.mockResolvedValue({ success: true });
   mocks.prepare.mockResolvedValue({ gymnasts: 1, families: 1, totalCents: 3000 });
   mocks.undo.mockResolvedValue({ undone: 1, kept: 0 });
@@ -46,9 +46,23 @@ describe("the route of what is charged besides the month", () => {
   it("hands over exactly what was asked, with who asks and never cached", async () => {
     const said = await prepare();
     expect([said.status, said.headers.get("cache-control"), await said.json()]).toEqual([200, "private, no-store", { ok: true, data: { gymnasts: 1, families: 1, totalCents: 3000 } }]);
-    expect(mocks.prepare).toHaveBeenCalledWith({ ...enrolment, idempotencyKey: "club-extra:1", actor: { userId: "u", memberId: "m" } });
+    expect(mocks.prepare).toHaveBeenCalledWith({ ...enrolment, sites: null, idempotencyKey: "club-extra:1", actor: { userId: "u", memberId: "m" } });
     expect((await undo()).status).toBe(200);
-    expect(mocks.undo).toHaveBeenCalledWith({ ...mistake, actor: { userId: "u", memberId: "m" } });
+    expect(mocks.undo).toHaveBeenCalledWith({ ...mistake, sites: null, actor: { userId: "u", memberId: "m" } });
+  });
+
+  it("takes the sites from who asks, never from what the browser says", async () => {
+    const scope = { organization: { id: ORG }, member: { id: "m", role: "admin", locationScopeMode: "selected" }, locations: [{ id: id(8) }, { id: id(9) }], selectedLocationId: null, canViewOrganizationAggregate: false };
+    mocks.scope.mockResolvedValue(scope);
+    for (const [call, work] of [[prepare, mocks.prepare], [undo, mocks.undo]] as const) {
+      expect((await call()).status).toBe(200);
+      expect(work.mock.lastCall![0]).toMatchObject({ sites: [id(8), id(9)] });
+    }
+    expect((await prepare({ ...enrolment, sites: null })).status).toBe(400);
+    mocks.scope.mockResolvedValue({ ...scope, selectedLocationId: id(9) });
+    expect((await undo({ ...mistake, locationId: id(9) })).status).toBe(200);
+    expect(mocks.scope).toHaveBeenLastCalledWith({ userId: "u", organizationId: ORG, locationId: id(9) });
+    expect(mocks.undo.mock.lastCall![0]).toMatchObject({ sites: [id(9)] });
   });
 
   it("refuses what it cannot read, and says the reason of the club when it says no", async () => {

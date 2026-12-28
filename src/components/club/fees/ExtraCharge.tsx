@@ -96,9 +96,13 @@ export function ExtraCharge(props: ExtraChargeProps) {
   );
 }
 
+const NOTHING: PreparedExtra = { gymnasts: 0, families: 0, totalCents: 0 };
+const plus = (all: PreparedExtra, { done: one }: { done: PreparedExtra | null }): PreparedExtra =>
+  one ? { gymnasts: all.gymnasts + one.gymnasts, families: all.families + one.families, totalCents: all.totalCents + one.totalCents } : all;
+
 type Field = "name" | "price" | "returning" | "federation" | "groups" | "due";
 
-function ExtraForm({ organizationId, kind, options, groups, adults, today, at }: ExtraChargeProps & { kind: ExtraKind; at: URLSearchParams }) {
+function ExtraForm({ organizationId, locationId, kind, options, groups, adults, today, at }: ExtraChargeProps & { kind: ExtraKind; at: URLSearchParams }) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -118,9 +122,14 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<{ at: number; of: number } | null>(null);
   const [done, setDone] = useState<PreparedExtra | null>(null);
-  /** Something was sent and there was no answer: what follows is the same request again. */
+  /** Something was sent and there was no answer: until there is one nothing can be changed, and what follows is the same request again. */
   const [again, setAgain] = useState(false);
+  /** Already written in this visit, whatever came after. */
+  const [written, setWritten] = useState<PreparedExtra | null>(null);
+  const held = Boolean(progress) || again;
   const form = useRef<HTMLFormElement>(null);
+  /** What earlier requests of this visit wrote, for the count at the end. */
+  const before = useRef<PreparedExtra>(NOTHING);
   /** What is being sent. While it stands, trying again sends the same requests, and what is already written is not repeated. */
   const sent = useRef<{ about: string; parts: Array<{ body: string; key: string; done: PreparedExtra | null }> } | null>(null);
 
@@ -181,7 +190,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
           key: commandKey("club-extra"),
           done: null,
           body: JSON.stringify({
-            organizationId, kind, name: cleanName(name), cents, returningCents: less, federationCents: toFederation, dueDate: due,
+            organizationId, locationId, kind, name: cleanName(name), cents, returningCents: less, federationCents: toFederation, dueDate: due,
             athleteIds: some.map(({ athleteId }) => athleteId), expectedCents: total(some),
           }),
         })),
@@ -190,17 +199,21 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
     const { parts } = sent.current;
     setAgain(false);
     setProgress({ at: parts.filter((part) => part.done).length, of: parts.length });
+    const all = () => parts.reduce(plus, before.current);
     try {
       for (const [index, part] of parts.entries()) {
         part.done ??= await clubRequest<PreparedExtra>(API, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": part.key }, body: part.body });
         setProgress({ at: index + 1, of: parts.length });
       }
-      setDone(parts.reduce((all, { done: one }) => ({ gymnasts: all.gymnasts + one!.gymnasts, families: all.families + one!.families, totalCents: all.totalCents + one!.totalCents }), { gymnasts: 0, families: 0, totalCents: 0 }));
+      setDone(all());
       window.scrollTo(0, 0);
     } catch (cause) {
+      const saved = all();
+      setWritten(saved.gymnasts ? saved : null);
       setError(errorText(cause));
       // The server said no: what it knows is not what is on the screen. Without an answer, the same is sent again.
       if (cause instanceof ClubRequestError && cause.answered) {
+        before.current = saved;
         sent.current = null;
         router.refresh();
       } else setAgain(true);
@@ -227,7 +240,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
       >
         <p>
           {cleanName(name)}: {money(done.totalCents, currency)} de {count(done.families, "familia", "familias")}, hasta el {longDay(`${due}T12:00:00Z`)}. No se ha cobrado a nadie: queda
-          apuntado lo que debe cada una, y cada familia lo ve en su móvil.
+          apuntado lo que debe cada una. Las familias que entran en Zaltyko lo ven en su móvil.
         </p>
       </EmptyStage>
     );
@@ -250,7 +263,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
             autoComplete="off"
             maxLength={12}
             value={value}
-            readOnly={Boolean(progress)}
+            readOnly={held}
             aria-invalid={wrong?.at === field || undefined}
             aria-describedby={wrong?.at === field ? `extra-${field}` : undefined}
             onChange={(event) => {
@@ -287,7 +300,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
                 maxLength={NAME_MAX}
                 autoComplete="off"
                 placeholder={words.example}
-                readOnly={Boolean(progress)}
+                readOnly={held || Boolean(written)}
                 aria-invalid={wrong?.at === "name" || undefined}
                 aria-describedby={wrong?.at === "name" ? "extra-name" : undefined}
                 onChange={(event) => {
@@ -299,7 +312,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
             </label>
             {said("name")}
           </div>
-        ) : (
+        ) : held || written ? null : (
           <button type="button" onClick={() => setNaming(true)} className={cn(text, "-my-3")}>
             Cambiar el nombre
           </button>
@@ -318,7 +331,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
             <div className="max-w-[220px]">{amount("price", "Cuánto paga cada una", price, setPrice)}</div>
             {last ? <p className="text-[15px] text-club-soft">Lo de la última vez.</p> : null}
             {kind === "enrolment" && old ? (
-              <button type="button" onClick={() => setReturning(price)} className={text}>
+              <button type="button" disabled={held} onClick={() => setReturning(price)} className={text}>
                 Otro precio a quien ya estaba
               </button>
             ) : null}
@@ -331,7 +344,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
             </div>
             <p className="text-[15px] text-club-soft">
               {count(old, "gimnasta ya estaba", "gimnastas ya estaban")} en el club antes de este curso.{" "}
-              <button type="button" onClick={() => setReturning(null)} className="font-semibold underline underline-offset-4">
+              <button type="button" disabled={held} onClick={() => setReturning(null)} className="font-semibold underline underline-offset-4">
                 Que paguen todas igual
               </button>
             </p>
@@ -349,7 +362,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
                 type="button"
                 {...(index ? {} : { "data-field": "groups" })}
                 aria-pressed={chosen.has(group.groupId)}
-                disabled={Boolean(progress)}
+                disabled={held}
                 onClick={() => {
                   setChosen((now) => new Set(now.has(group.groupId) ? [...now].filter((id) => id !== group.groupId) : [...now, group.groupId]));
                   touch("groups");
@@ -375,9 +388,9 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
           ) : null}
           {nobodyPays.length ? (
             <p>
-              <b className="font-semibold">{nobodyPays.length > 3 ? count(nobodyPays.length, "gimnasta", "gimnastas") : joinNames(nobodyPays.map(({ name: who }) => who))}</b> {nobodyPays.length === 1 ? "se queda" : "se quedan"} fuera: falta{" "}
+              <b className="font-semibold">{nobodyPays.length > 3 ? count(nobodyPays.length, "gimnasta", "gimnastas") : joinNames(nobodyPays.map(({ name: who }) => who))}</b> {nobodyPays.length === 1 ? "se queda" : "se quedan"} fuera:{" "}
               <a href="#quien-paga" className="font-semibold underline underline-offset-4">
-                decir quién paga
+                {nobodyPays.every(({ twoFamilies }) => twoFamilies) ? (nobodyPays.length === 1 ? "está en dos familias" : "están en dos familias") : "falta decir quién paga"}
               </a>
               .
             </p>
@@ -394,7 +407,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
                         <button
                           type="button"
                           aria-pressed={!out.has(one.athleteId)}
-                          disabled={Boolean(progress)}
+                          disabled={held}
                           onClick={() => {
                             setOut((now) => new Set(now.has(one.athleteId) ? [...now].filter((id) => id !== one.athleteId) : [...now, one.athleteId]));
                             touch("groups");
@@ -426,7 +439,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
               min={today}
               max={later(today, 366)}
               value={due}
-              readOnly={Boolean(progress)}
+              readOnly={held}
               aria-invalid={wrong?.at === "due" || undefined}
               aria-describedby={wrong?.at === "due" ? "extra-due" : undefined}
               onChange={(event) => {
@@ -449,6 +462,7 @@ function ExtraForm({ organizationId, kind, options, groups, adults, today, at }:
           {error ? (
             <p role="alert" className="font-semibold text-club-due">
               {error}
+              {written ? ` Ya hay ${written.gymnasts === 1 ? `1 ${words.done}` : `${written.gymnasts} ${words.doneMany}`}: no se repiten.` : ""}
             </p>
           ) : null}
           <ClubButton type="submit" aria-disabled={Boolean(progress) || readOnly} disabled={readOnly} className="w-full">
@@ -473,7 +487,8 @@ function NobodyPays({ organizationId, gymnasts, adults, period, at }: { organiza
   const families = new Map<string, ExtraGymnast[]>();
   for (const one of gymnasts) if (one.familyId && adults?.[one.familyId]?.length) families.set(one.familyId, [...(families.get(one.familyId) ?? []), one]);
   const ask = [...families].map(([familyId, girls]) => ({ familyId, who: joinNames(girls.map(({ name }) => name)), adults: adults![familyId]! }));
-  const alone = gymnasts.filter(({ familyId }) => !familyId || !families.has(familyId));
+  const alone = gymnasts.filter(({ familyId, twoFamilies }) => !twoFamilies && (!familyId || !families.has(familyId)));
+  const two = gymnasts.filter(({ twoFamilies }) => twoFamilies);
   return (
     <div id="quien-paga" className="max-w-[760px] scroll-mt-4">
       {ask.length ? <WhoPays organizationId={organizationId} period={period} families={ask} stage={false} /> : null}
@@ -490,6 +505,14 @@ function NobodyPays({ organizationId, gymnasts, adults, period, at }: { organiza
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+      {two.length ? (
+        <section aria-label="En dos familias" className="mt-8">
+          <h2 className="text-[24px] font-bold">En dos familias</h2>
+          <p className="mt-1 text-club-soft">
+            {joinNames(two.map(({ name }) => name))} {two.length === 1 ? "está" : "están"} en dos familias a la vez. Zaltyko no elige a cuál cobrárselo: se {two.length === 1 ? "queda" : "quedan"} fuera.
+          </p>
         </section>
       ) : null}
     </div>

@@ -15,7 +15,7 @@ import type { ExtraGymnast, ExtraKind } from "@/modules/extra-charges/domain/ext
 
 const looks = resolveLeotards([{ id: "base" }, { id: "mini" }]);
 const girl = (name: string, group: string, extra: Partial<ExtraGymnast> = {}): ExtraGymnast => ({
-  athleteId: `a-${name}`, name, groupIds: [group], locationId: "l", familyId: `f-${name}`, payerName: `Madre de ${name}`, familyPayerId: `p-${name}`, since: "2026-09-01", ...extra,
+  athleteId: `a-${name}`, name, groupIds: [group], locationId: "l", familyId: `f-${name}`, payerName: `Madre de ${name}`, familyPayerId: `p-${name}`, twoFamilies: false, since: "2026-09-01", ...extra,
 });
 const GIRLS = [girl("Alma", "base", { since: "2025-09-01", familyId: "f-Vidal" }), girl("Noa", "base", { familyId: "f-Vidal" }), girl("Leo", "mini")];
 const props = (kind: ExtraKind | null, extra: Partial<ExtraChargeProps> = {}, options: Partial<ExtraChargeProps["options"]> = {}): ExtraChargeProps => ({
@@ -70,7 +70,7 @@ describe("«Cobrar otra cosa»", () => {
     await user.click(screen.getByRole("button", { name: "Preparar 3 matrículas" }));
     expect(await screen.findByRole("heading", { name: "3 matrículas preparadas" })).toBeTruthy();
     expect(asked).toHaveLength(1);
-    expect(asked[0]!.body).toEqual({ organizationId: "org", kind: "enrolment", name: "Matrícula 2026-27", cents: 3050, returningCents: null, federationCents: null, dueDate: "2027-01-12", athleteIds: ["a-Alma", "a-Noa", "a-Leo"], expectedCents: 9150 });
+    expect(asked[0]!.body).toEqual({ organizationId: "org", locationId: null, kind: "enrolment", name: "Matrícula 2026-27", cents: 3050, returningCents: null, federationCents: null, dueDate: "2027-01-12", athleteIds: ["a-Alma", "a-Noa", "a-Leo"], expectedCents: 9150 });
     expect(plain(document.body.textContent)).toContain("No se ha cobrado a nadie");
   });
 
@@ -168,6 +168,11 @@ describe("«Cobrar otra cosa»", () => {
     answer = (body) => (++calls === 2 ? new TypeError("Failed to fetch") : { gymnasts: (body.athleteIds as string[]).length, families: (body.athleteIds as string[]).length, totalCents: body.expectedCents });
     await send();
     await screen.findByRole("button", { name: "Volver a intentarlo" });
+    // Sixty are written: with another name they would be charged twice, so nothing can be changed until there is an answer.
+    expect(plain(screen.getByRole("alert").textContent)).toContain("Ya hay 60 preparadas: no se repiten.");
+    expect(screen.queryByRole("button", { name: "Cambiar el nombre" })).toBeNull();
+    expect((screen.getByLabelText(/Cuánto paga/) as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByRole("button", { name: /Base 3/ }) as HTMLButtonElement).disabled).toBe(true);
     await send();
     expect(await screen.findByRole("heading", { name: "130 matrículas preparadas" })).toBeTruthy();
     expect(asked.map(({ body }) => (body.athleteIds as string[]).length)).toEqual([60, 60, 60, 10]);
@@ -177,6 +182,29 @@ describe("«Cobrar otra cosa»", () => {
   });
 });
 
+it("keeps the name, and counts them all, when the server refuses a later part", async () => {
+  const many = Array.from({ length: 100 }, (_, index) => girl(`G${index}`, "base"));
+  const { rerender } = render(<ExtraCharge {...props("other", {}, { gymnasts: many })} />);
+  await user.type(screen.getByLabelText(/Qué es/), "Campus");
+  await user.type(screen.getByLabelText(/Cuánto paga/), "10");
+  await user.click(screen.getByRole("button", { name: /Base 3/ }));
+  let calls = 0;
+  answer = (body) => (++calls === 2 ? Response.json({ detail: "Algo ha cambiado." }, { status: 409 }) : { gymnasts: (body.athleteIds as string[]).length, families: 1, totalCents: body.expectedCents });
+  await send();
+  expect(plain((await screen.findByRole("alert")).textContent)).toBe("Algo ha cambiado. Ya hay 60 preparados: no se repiten.");
+  rerender(<ExtraCharge {...props("other", {}, { gymnasts: many, has: [{ kind: "other", name: "campus", athleteIds: many.slice(0, 60).map(({ athleteId }) => athleteId) }] })} />);
+  expect((screen.getByLabelText(/Qué es/) as HTMLInputElement).readOnly).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Preparar 40 cobros" }));
+  expect(await screen.findByRole("heading", { name: "100 cobros preparados" })).toBeTruthy();
+});
+
+it("does not choose between two homes, and says so", () => {
+  render(<ExtraCharge {...props("enrolment", {}, { gymnasts: [...GIRLS, girl("Iris", "mini", { familyId: null, familyPayerId: null, payerName: null, twoFamilies: true })] })} />);
+  expect(form()).toContain("Iris se queda fuera: está en dos familias.");
+  expect(plain(screen.getByRole("region", { name: "En dos familias" }).textContent)).toContain("Iris está en dos familias a la vez. Zaltyko no elige a cuál cobrárselo");
+  expect(screen.queryByRole("region", { name: "Falta quién paga" })).toBeNull();
+});
+
 const thing = (extra: Partial<ExtraThing> = {}): ExtraThing => ({ kind: "licence", name: "Licencia 2027", currency: "EUR", families: 3, paidFamilies: 1, billedCents: 18000, outstandingCents: 12000, federationCents: 15000, ...extra });
 
 describe("each thing apart in Cobros", () => {
@@ -184,7 +212,7 @@ describe("each thing apart in Cobros", () => {
     const onFilter = vi.fn();
     const { rerender } = render(<ThingTiles things={[thing(), thing({ kind: "enrolment", name: "Matrícula", outstandingCents: 0, paidFamilies: 3, federationCents: null })]} month="112 €" filter={null} onFilter={onFilter} />);
     expect(screen.getAllByRole("button").map((one) => plain(one.textContent))).toEqual([
-      "Mensualidades112 €", "Licencia 2027120 €Ha pagado 1 de 3 familias. A la federación, 150 €", "MatrículaCobradoHan pagado 3 de 3 familias",
+      "Cuotas mensuales112 €", "Licencia 2027120 €Ha pagado 1 de 3 familias. A la federación, 150 €", "MatrículaCobradoHan pagado 3 de 3 familias",
     ]);
     await user.click(screen.getByRole("button", { name: /Licencia/ }));
     expect(onFilter).toHaveBeenLastCalledWith({ kind: "licence", name: "Licencia 2027" });
@@ -194,15 +222,21 @@ describe("each thing apart in Cobros", () => {
     expect(onFilter).toHaveBeenLastCalledWith(null);
   });
 
+  it("does not say that the months are paid when there has been none", () => {
+    render(<ThingTiles things={[thing()]} month={null} filter={null} onFilter={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Cuotas mensuales/ })).toBeNull();
+  });
+
   it("takes a mistake back only after asking, once, and says what stays", async () => {
     const onDone = vi.fn();
     answer = () => ({ undone: 2, kept: 1 });
-    render(<UndoThing organizationId="org" thing={thing()} onDone={onDone} />);
+    render(<UndoThing organizationId="org" locationId="south" thing={thing()} onDone={onDone} />);
     await user.click(screen.getByRole("button", { name: "Me he equivocado con Licencia 2027" }));
     expect(asked).toEqual([]);
+    expect(plain(document.body.textContent)).toContain("Lo deben 2 familias: 120 €.");
     await user.dblClick(screen.getByRole("button", { name: "Sí, quitarlo" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    expect(asked).toEqual([{ method: "DELETE", key: undefined, body: { organizationId: "org", kind: "licence", name: "Licencia 2027" } }]);
+    expect(asked).toEqual([{ method: "DELETE", key: undefined, body: { organizationId: "org", locationId: "south", kind: "licence", name: "Licencia 2027" } }]);
     expect(onDone).toHaveBeenCalledWith("Licencia 2027: quitados 2 cobros. Queda 1, que ya tiene algo pagado.");
   });
 });

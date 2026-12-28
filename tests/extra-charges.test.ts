@@ -48,11 +48,11 @@ describe("the rules of what is charged besides the month", () => {
   });
 
   it("reads only a request that can be right", () => {
-    const good = { organizationId: id(1), kind: "licence", name: " Licencia  2027 ", cents: 6000, returningCents: null, federationCents: 5000, dueDate: "2027-01-12", athleteIds: [id(2), id(3)], expectedCents: 12000 };
+    const good = { organizationId: id(1), locationId: null, kind: "licence", name: " Licencia  2027 ", cents: 6000, returningCents: null, federationCents: 5000, dueDate: "2027-01-12", athleteIds: [id(2), id(3)], expectedCents: 12000 };
     expect(prepareExtraSchema.parse(good).name).toBe("Licencia 2027");
     for (const wrong of [
       { cents: 0 }, { cents: -100 }, { cents: 30.5 }, { cents: 500_001 }, { returningCents: 0 }, { federationCents: -1 }, { name: "   " }, { name: "x".repeat(NAME_MAX + 1) }, { name: "a\u0000b" },
-      { dueDate: "2027-02-30" }, { athleteIds: [] }, { athleteIds: [id(2), id(2)] }, { athleteIds: Array.from({ length: 61 }, (_, n) => id(n + 1)) }, { kind: "enrolment" }, { kind: "fine" }, { extra: true },
+      { dueDate: "2027-02-30" }, { athleteIds: [] }, { athleteIds: [id(2), id(2)] }, { athleteIds: Array.from({ length: 61 }, (_, n) => id(n + 1)) }, { kind: "enrolment" }, { kind: "fine" }, { extra: true }, { sites: null }, { locationId: "x" },
     ]) expect(prepareExtraSchema.safeParse({ ...good, ...wrong }).success, JSON.stringify(wrong).slice(0, 80)).toBe(false);
   });
 });

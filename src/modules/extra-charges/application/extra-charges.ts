@@ -52,6 +52,14 @@ export interface ExtraOptions {
   currency: string;
 }
 
+/** The sites of the screen: what she sees there is what she charges or takes back, and nothing of another site. Null: the whole club. */
+export type Sites = string[] | null;
+export function sitesOf(scope: OwnerScope): Sites {
+  const { wholeAcademy, locationIds } = directoryAccess(scope);
+  return wholeAcademy ? null : locationIds;
+}
+const at = (sites: Sites) => (column: SQL): SQL => (sites ? sql`${column} = any(${sqlUuidArray(sites)})` : sql`true`);
+
 async function offered(): Promise<void> {
   if (!(await isExtraChargesOffered())) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Todavía no se puede cobrar otra cosa.", 503);
 }
@@ -62,7 +70,7 @@ async function readGymnasts(executor: Executor, organizationId: string, where: {
   const result = await executor.execute(sql`
     select athlete.id::text as "athleteId", ${displayName(sql.raw("person"))} as name,
       place.group_ids as "groupIds", place.location_id::text as "locationId", family.id::text as "familyId",
-      payer.id::text as "familyPayerId", payer.name as "payerName",
+      payer.id::text as "familyPayerId", payer.name as "payerName", coalesce(cardinality(homes.ids), 0) > 1 as "twoFamilies",
       least(place.since, (select min(class.starts_on) from zaltyko.enrollments as class
         where class.organization_id = athlete.organization_id and class.athlete_id = athlete.id))::text as since
     from zaltyko.athletes as athlete
@@ -77,12 +85,13 @@ async function readGymnasts(executor: Executor, organizationId: string, where: {
       where member.organization_id = athlete.organization_id and member.athlete_id = athlete.id
         and member.status in ('pending', 'active', 'paused') and ${where.site(sql`academy_group.location_id`)}
     ) as place on place.group_ids is not null
-    left join lateral (
-      select home.id from zaltyko.family_members as member
+    cross join lateral (
+      select array_agg(distinct home.id) as ids from zaltyko.family_members as member
       join zaltyko.families as home on home.organization_id = member.organization_id and home.id = member.family_id and home.is_active
       where member.organization_id = athlete.organization_id and member.athlete_id = athlete.id and member.ends_on is null
-      order by member.starts_on, member.id limit 1
-    ) as family on true
+    ) as homes
+    -- In two homes nobody is chosen for them, as with the fee of the month.
+    cross join lateral (select case when cardinality(homes.ids) = 1 then homes.ids[1] end as id) as family
     left join lateral (
       select one.id, one.name from (
         select payer.id, payer.is_primary, count(*) over () as several, ${displayName(sql.raw("adult"))} as name
@@ -123,9 +132,10 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
     `),
     currencyOf(db, access.organizationId),
   ]);
+  const here = new Set(gymnasts.map(({ athleteId }) => athleteId));
   return {
     gymnasts,
-    has: has.rows as unknown as ExtraOptions["has"],
+    has: (has.rows as unknown as ExtraOptions["has"]).map((thing) => ({ ...thing, athleteIds: thing.athleteIds.filter((id) => here.has(id)) })).filter(({ athleteIds }) => athleteIds.length),
     last: Object.fromEntries((last.rows as unknown as Array<{ kind: ExtraKind; cents: number; federationCents: number | null }>).map(({ kind, ...price }) => [kind, price])),
     currency,
   };
@@ -151,7 +161,7 @@ export async function listExtraThings(scope: OwnerScope): Promise<ExtraThing[]> 
       case when kind = 'licence' and count(*) = count(federation_cents) then sum(federation_cents)::float8 end as "federationCents"
     from line group by kind, lower(name), currency
     having sum(outstanding) > 0 or max(created_at) > now() - interval '60 days'
-    order by max(created_at) desc, lower(min(name)) limit 24
+    order by max(created_at) desc, lower(min(name)) limit 300
   `);
   return result.rows as unknown as ExtraThing[];
 }
@@ -159,9 +169,12 @@ export async function listExtraThings(scope: OwnerScope): Promise<ExtraThing[]> 
 const actor = operationalActorSchema.strict();
 const money = z.number().int().min(1).max(MAX_CENTS);
 export const extraNameSchema = z.string().max(400).transform(cleanName).pipe(z.string().min(1).max(NAME_MAX).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)));
+const siteSchema = z.guid().nullable();
 export const prepareExtraSchema = z
   .object({
     organizationId: z.guid(),
+    /** The site chosen on the screen. Null: every one of hers. */
+    locationId: siteSchema,
     kind: z.enum(EXTRA_KINDS),
     name: extraNameSchema,
     cents: money,
@@ -174,7 +187,9 @@ export const prepareExtraSchema = z
   })
   .strict()
   .refine(({ kind, federationCents }) => kind === "licence" || federationCents === null);
-const prepareCommand = prepareExtraSchema.and(z.object({ actor, idempotencyKey: z.string().trim().min(8).max(120) }));
+/** From her scope, never from what the browser says. */
+const sites = z.array(z.guid()).max(500).nullable();
+const prepareCommand = prepareExtraSchema.and(z.object({ actor, sites, idempotencyKey: z.string().trim().min(8).max(120) }));
 
 const EVENT = "extra_charges.prepared";
 const changed = () => new OperationalError("QUOTE_STALE", "Algo ha cambiado mientras lo preparabas. Míralo otra vez.", 409);
@@ -193,12 +208,12 @@ export async function prepareExtraCharges(command: z.input<typeof prepareCommand
   await offered();
   return withoutPersonalData("Preparar otro cobro", () => db.transaction(async (tx) => {
     const org = sql`${organizationId}::uuid`;
-    const { actor: who, idempotencyKey, ...asked } = input;
+    const { actor: who, idempotencyKey, sites: hers, ...asked } = input;
     const commandFingerprint = print({ ...asked, athleteIds: [...asked.athleteIds].map((id) => id.toLowerCase()).sort() });
     await lockCommand(tx, organizationId, idempotencyKey);
 
     const athletes = sqlUuidArray(asked.athleteIds);
-    const found = await readGymnasts(tx, organizationId, { athletes, site: () => sql`true` });
+    const found = await readGymnasts(tx, organizationId, { athletes, site: at(hers) });
     if (found.length !== asked.athleteIds.length) throw changed();
     // Each of their sites, before anything is said about them.
     for (const locationId of new Set(found.map((one) => one.locationId))) await assertOperationalAccess(tx, { organizationId, locationId, actor: who, allowedRoles: ROLES });
@@ -212,10 +227,11 @@ export async function prepareExtraCharges(command: z.input<typeof prepareCommand
     const already = await tx.execute(sql`select 1 from zaltyko.extra_charges
       where organization_id = ${org} and kind = ${asked.kind} and lower(name) = lower(${asked.name}) and athlete_id = any(${athletes}) limit 1`);
     if (already.rows.length) throw changed();
+    if (found.some(({ twoFamilies }) => twoFamilies)) throw changed();
     if (found.some((one) => !one.familyId || !one.familyPayerId)) throw new OperationalError("FAMILY_PAYER_REQUIRED", "Falta decir quién paga en alguna familia. Recarga la página.", 422);
 
-    const sites = new Map(((await tx.execute(sql`select id::text as id, timezone from zaltyko.locations where organization_id = ${org}`)).rows as Array<{ id: string; timezone: string }>).map(({ id, timezone }) => [id, timezone]));
-    const today = todayIn(sites.get(found[0]!.locationId)!);
+    const zones = new Map(((await tx.execute(sql`select id::text as id, timezone from zaltyko.locations where organization_id = ${org}`)).rows as Array<{ id: string; timezone: string }>).map(({ id, timezone }) => [id, timezone]));
+    const today = todayIn(zones.get(found[0]!.locationId)!);
     const latest = new Date(Date.parse(`${today}T00:00:00Z`) + LAST_DAY * 86_400_000).toISOString().slice(0, 10);
     if (asked.dueDate < today) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha ya ha pasado.", 422);
     if (asked.dueDate > latest) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha está muy lejos. Mira el año.", 422);
@@ -237,7 +253,7 @@ export async function prepareExtraCharges(command: z.input<typeof prepareCommand
         familyPayerId: familyPayerId!,
         reference: `COBRO-${today.replaceAll("-", "")}-${print([organizationId, key]).slice(0, 12).toUpperCase()}`,
         currency,
-        dueAt: calendarDueDateToUtc(asked.dueDate, sites.get(locationId)!),
+        dueAt: calendarDueDateToUtc(asked.dueDate, zones.get(locationId)!),
         idempotencyKey: key,
         actor: who,
         lines: girls.map(({ athleteId }) => ({ lineType: EXTRA_LINE_TYPE, quantity: 1, unitAmountCents: cents.get(athleteId)!, servicePeriodStart: today, servicePeriodEnd: today })),
@@ -262,12 +278,12 @@ export async function prepareExtraCharges(command: z.input<typeof prepareCommand
   }));
 }
 
-export const undoExtraSchema = z.object({ organizationId: z.guid(), kind: z.enum(EXTRA_KINDS), name: extraNameSchema }).strict();
-const undoCommand = undoExtraSchema.extend({ actor }).strict();
+export const undoExtraSchema = z.object({ organizationId: z.guid(), locationId: siteSchema, kind: z.enum(EXTRA_KINDS), name: extraNameSchema }).strict();
+const undoCommand = undoExtraSchema.extend({ actor, sites }).strict();
 
 /**
  * It was a mistake: takes back what nobody has paid any of. The invoices stay, voided, and those gymnasts can be charged again.
- * An invoice with something paid is left as it is, with its sisters.
+ * An invoice with something paid is left as it is, with its sisters. Only of the sites she has on the screen.
  */
 export async function undoExtraCharges(command: z.input<typeof undoCommand>): Promise<{ undone: number; kept: number }> {
   const input = undoCommand.parse(command);
@@ -285,13 +301,14 @@ export async function undoExtraCharges(command: z.input<typeof undoCommand>): Pr
       join zaltyko.invoices as invoice on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
       join zaltyko.charges as charge on charge.organization_id = invoice.organization_id and charge.invoice_id = invoice.id
       where extra.organization_id = ${org} and extra.kind = ${input.kind} and lower(extra.name) = lower(${input.name})
+        and ${at(input.sites)(sql`invoice.location_id`)}
       group by invoice.id, invoice.location_id, invoice.status order by invoice.id
     `)).rows as Array<{ id: string; locationId: string; lines: number; touched: boolean }>;
     if (!bills.length) throw new OperationalError("NOT_FOUND", "Eso ya no está. Recarga la página.", 404);
     for (const locationId of new Set(bills.map((bill) => bill.locationId)))
       await assertOperationalAccess(tx, { organizationId: input.organizationId, locationId, actor: input.actor, intent: "write", allowedRoles: ROLES });
     const free = bills.filter(({ touched }) => !touched);
-    if (!free.length) throw new OperationalError("INVALID_STATE_TRANSITION", "Ya han pagado todas: no queda nada que quitar.", 409);
+    if (!free.length) throw new OperationalError("INVALID_STATE_TRANSITION", "No queda nada que quitar: lo que hay ya tiene algo pagado.", 409);
     const ids = sqlUuidArray(free.map(({ id }) => id));
     await tx.execute(sql`delete from zaltyko.extra_charges as extra using zaltyko.invoice_lines as line
       where extra.organization_id = ${org} and line.organization_id = extra.organization_id and line.id = extra.invoice_line_id and line.invoice_id = any(${ids})`);

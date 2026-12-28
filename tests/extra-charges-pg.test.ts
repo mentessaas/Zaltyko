@@ -10,7 +10,7 @@ vi.mock("server-only", () => ({}));
 import { db } from "@/db";
 import { recordManualPaymentForCharge } from "@/modules/billing/application/ledger-service";
 import { forgetExtraChargesInstalled, isExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
-import { getExtraOptions, listExtraThings, prepareExtraCharges, undoExtraCharges } from "@/modules/extra-charges/application/extra-charges";
+import { getExtraOptions, listExtraThings, prepareExtraCharges, sitesOf, undoExtraCharges } from "@/modules/extra-charges/application/extra-charges";
 import { EXTRA_CHARGES_FLAG } from "@/modules/extra-charges/config";
 import { linesOf } from "@/modules/extra-charges/domain/extra-charge";
 import { getFeeOwners } from "@/modules/family-portal/application/family-home";
@@ -36,7 +36,7 @@ describe.skipIf(!disposablePgEnabled)("what a club charges besides the month, on
   let before = false;
   const scope = (actor: Actor = club.owner, locationId?: string) => resolveOwnerScope({ userId: actor.userId, organizationId: club.organizationId, locationId });
   const ask = (athleteIds: string[], extra: Partial<Command> = {}): Command => ({
-    organizationId: club.organizationId, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null,
+    organizationId: club.organizationId, locationId: null, sites: null, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null,
     dueDate: addDays(club.today, 10), athleteIds, expectedCents: 3000 * athleteIds.length, actor: club.owner, idempotencyKey: `extra-${randomUUID()}`, ...extra,
   });
   const lines = async (name: string) =>
@@ -186,13 +186,13 @@ describe.skipIf(!disposablePgEnabled)("what a club charges besides the month, on
     await prepareExtraCharges(ask([girls.vega, girls.martina, girls.nora], { kind: "kit", name: "Maillot", cents: 300_000, expectedCents: 900_000 }));
     const wrong = await lines("Maillot");
     await pay(girls.nora, "Maillot", 1000);
-    expect(await undoExtraCharges({ organizationId: club.organizationId, kind: "kit", name: "maillot", actor: club.owner })).toEqual({ undone: 2, kept: 1 });
+    expect(await undoExtraCharges({ organizationId: club.organizationId, locationId: null, sites: null, kind: "kit", name: "maillot", actor: club.owner })).toEqual({ undone: 2, kept: 1 });
     expect((await lines("Maillot")).map(({ girl }) => girl)).toEqual(["Nora"]);
     const { rows } = await db.execute(sql`select status::text as status, voided_at is not null as voided from zaltyko.invoices where id = ${String(wrong[0]!.id)}::uuid`);
     expect(rows).toEqual([{ status: "void", voided: true }]);
     await prepareExtraCharges(ask([girls.vega, girls.martina], { kind: "kit", name: "Maillot", cents: 30_00, expectedCents: 60_00 }));
     expect((await lines("Maillot")).map(({ girl, cents }) => [girl, cents])).toEqual([["Martina", 3000], ["Nora", 300_000], ["Vega", 3000]]);
-    await expect(undoExtraCharges({ organizationId: club.organizationId, kind: "other", name: "Nada", actor: club.owner })).rejects.toMatchObject({ status: 404 });
+    await expect(undoExtraCharges({ organizationId: club.organizationId, locationId: null, sites: null, kind: "other", name: "Nada", actor: club.owner })).rejects.toMatchObject({ status: 404 });
   });
 
   it("is only for who sees the money, at her sites, and never with a gymnast of another club", async () => {
@@ -201,13 +201,47 @@ describe.skipIf(!disposablePgEnabled)("what a club charges besides the month, on
     const south = await club.member("admin", [club.locationIds[1]!]);
     for (const actor of [coach, manager]) await expect(prepareExtraCharges(ask([girls.vega], { name: "No", actor }))).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(prepareExtraCharges(ask([girls.vega], { name: "No", actor: south }))).rejects.toMatchObject({ code: "LOCATION_SCOPE_DENIED" });
-    await expect(undoExtraCharges({ organizationId: club.organizationId, kind: "enrolment", name: "Matrícula 2026-27", actor: south })).rejects.toMatchObject({ code: "LOCATION_SCOPE_DENIED" });
+    await expect(undoExtraCharges({ organizationId: club.organizationId, locationId: null, sites: null, kind: "enrolment", name: "Matrícula 2026-27", actor: south })).rejects.toMatchObject({ code: "LOCATION_SCOPE_DENIED" });
     expect(await prepareExtraCharges(ask([girls.south], { name: "Sí", actor: south }))).toMatchObject({ gymnasts: 1 });
     const stranger = await other.athlete("Ajena");
     await expect(prepareExtraCharges(ask([stranger], { name: "No" }))).rejects.toMatchObject({ code: "QUOTE_STALE" });
     await expect(prepareExtraCharges(ask([girls.vega], { name: "No", actor: other.owner }))).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(scope(coach)).rejects.toMatchObject({ status: 403 });
     expect(await getExtraOptions(await scope(manager))).toBeNull();
+    expect(await lines("No")).toEqual([]);
+  });
+
+  it("with two sites, each one charges and takes back only what it has on the screen", async () => {
+    const [north, south] = club.locationIds as [string, string];
+    // In a group of each site; by its name, the one of the north would come first.
+    const both = await club.athlete("Dora", "Dos");
+    await club.existingMembership(await club.group("Alevín"), both);
+    await club.existingMembership(await club.group("Zeta", { locationId: south }), both);
+    await family(club, [both], { name: "Dolores", email: "dolores-x@example.invalid", phone: "+34600333004" });
+    const admin = await club.member("admin", [south]);
+    const hers = sitesOf(await scope(admin));
+    expect(hers).toEqual([south]);
+    expect(sitesOf(await scope())).toBeNull();
+    expect((await getExtraOptions(await scope(admin)))!.gymnasts.find(({ athleteId }) => athleteId === both)).toMatchObject({ locationId: south });
+    await prepareExtraCharges(ask([both, girls.south], { name: "Campus", kind: "other", actor: admin, sites: hers }));
+    await prepareExtraCharges(ask([girls.vega], { name: "Campus", kind: "other" }));
+    const sites = async () => (await db.execute(sql`select invoice.location_id::text as site, count(*)::int as n from zaltyko.extra_charges extra join zaltyko.charges charge on charge.invoice_line_id = extra.invoice_line_id
+      join zaltyko.invoices invoice on invoice.id = charge.invoice_id where extra.organization_id = ${club.organizationId}::uuid and extra.name = 'Campus' group by 1`)).rows;
+    expect(await sites()).toEqual(expect.arrayContaining([{ site: south, n: 2 }, { site: north, n: 1 }]));
+    // She takes back hers, without a word about the other site; and what is not hers is not found.
+    await expect(undoExtraCharges({ organizationId: club.organizationId, locationId: null, sites: hers, kind: "enrolment", name: "Matrícula 2026-27", actor: admin })).rejects.toMatchObject({ status: 404 });
+    expect(await undoExtraCharges({ organizationId: club.organizationId, locationId: null, sites: hers, kind: "other", name: "Campus", actor: admin })).toEqual({ undone: 2, kept: 0 });
+    expect(await sites()).toEqual([{ site: north, n: 1 }]);
+  });
+
+  it("does not choose between two homes", async () => {
+    const shared = await club.athlete("Iris", "Compartida");
+    await club.existingMembership(base, shared);
+    await family(club, [shared], { name: "Marta", email: "marta-x@example.invalid", phone: "+34600333005" });
+    await family(club, [shared], { name: "Pablo", email: "pablo-x@example.invalid", phone: "+34600333006" });
+    expect((await getExtraOptions(await scope()))!.gymnasts.find(({ athleteId }) => athleteId === shared)).toMatchObject({ familyId: null, familyPayerId: null, payerName: null, twoFamilies: true });
+    expect((await getExtraOptions(await scope()))!.gymnasts.find(({ athleteId }) => athleteId === girls.vega)).toMatchObject({ twoFamilies: false });
+    await expect(prepareExtraCharges(ask([shared], { name: "No" }))).rejects.toMatchObject({ code: "QUOTE_STALE" });
     expect(await lines("No")).toEqual([]);
   });
 

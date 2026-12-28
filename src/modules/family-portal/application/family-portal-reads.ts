@@ -122,7 +122,7 @@ export interface FamilyFee {
   /**
    * Cobro automático (Fase 4, Tarea 7, D2): cuota nueva por una domiciliación
    * que el banco devolvió, «Cuota de noviembre de 2026 · devuelta por el
-   * banco», o el nombre de lo que no es la mensualidad, «Matrícula 2026-27».
+   * banco», o el nombre de lo que no es la cuota del mes, «Matrícula 2026-27».
    * Solo en esas; las demás se titulan con su referencia.
    */
   label?: string;

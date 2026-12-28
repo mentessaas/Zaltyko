@@ -41,6 +41,12 @@ column `groups.monthly_price_plan_id`. Otherwise there is no link and the addres
 - "Quien entre ahora no tendrá cuota. Vuelve a guardarla." means that a class was added to the group later, or its plan was archived.
 - A group without classes has nothing to charge for: it links to Horario.
 
+## What is not the month
+
+The enrolment, a licence, a competition or a leotard: `otros-cobros.md`. Where it is on, Cobros has a tile for each thing and one for «Cuotas mensuales»;
+the address keeps the one chosen (`?cosa=mes`, `?cosa=licence.Licencia 2027`). Each family then says what it owes for: «Cuota de diciembre: 90 €»,
+«Matrícula 2026-27: 60 €».
+
 ## Not here yet
 
 - Undoing a payment.

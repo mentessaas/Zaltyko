@@ -417,7 +417,7 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
           await family(ours, [girl], { name: `Madre ${index}`, email: `ci-matricula-${index}-${randomUUID()}@example.invalid`, phone: `+3460033310${index}` });
         }
         await prepareExtraCharges({
-          organizationId: ours.organizationId, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null,
+          organizationId: ours.organizationId, locationId: null, sites: null, kind: "enrolment", name: "Matrícula 2026-27", cents: 3000, returningCents: null, federationCents: null,
           dueDate: addDays(ours.today, 10), athleteIds: girls, expectedCents: 6000, actor: ours.owner, idempotencyKey: `cierre-${randomUUID()}`,
         });
         const { id } = await one(sql`select charge.id::text as id from zaltyko.charges charge join zaltyko.extra_charges extra on extra.invoice_line_id = charge.invoice_line_id where extra.athlete_id = ${girls[0]!}::uuid`);
