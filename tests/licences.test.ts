@@ -19,7 +19,7 @@ const id = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`;
 const ORG = id(1);
 const one = (extra: Partial<Licence> = {}): Licence => ({
   id: "l1", holder: "athlete", athleteId: "a1", staffProfileId: null, name: "Laura Ferrer", givenName: "Laura", groupIds: ["g"], familyId: "f1", payer: "Silvia Molina", kind: "Autonómica",
-  familyCents: 6500, federationCents: 6000, state: "missing", lacks: [], toldOn: null, owedCents: 6500, chargeId: "c1", ...extra,
+  familyCents: 6500, federationCents: 6000, state: "missing", lacks: [], toldOn: null, chargedCents: 6500, owedCents: 6500, chargeId: "c1", shared: false, twoHomes: false, ...extra,
 });
 
 describe("a federation licence", () => {
@@ -36,17 +36,20 @@ describe("a federation licence", () => {
       [
         one(), one({ owedCents: 0 }), one({ lacks: ["photo"], owedCents: 0 }), one({ lacks: ["identity"] }), one({ lacks: ["photo", "consent"], owedCents: 0 }),
         one({ owedCents: null }), one({ owedCents: null, payer: null }), one({ owedCents: null, payer: null, lacks: ["photo"] }), one({ state: "requested" }), one({ state: "held" }),
-        one({ holder: "coach", owedCents: 0, lacks: ["certificate"] }),
-      ].map(licenceNote)
+        one({ holder: "coach", owedCents: 0, lacks: ["certificate"] }), one({ owedCents: null, payer: null, twoHomes: true }),
+      ].map((it) => licenceNote(it))
     ).toEqual([
       "No ha pagado", "Lista para pedir", "Falta la foto", "Falta el DNI en vigor y no ha pagado", "Falta la foto y que la familia acepte el correo de la federación",
-      "Sin cobrar", "Falta decir quién paga", "Falta la foto, y falta decir quién paga", "Pedida a la federación", "Vale hasta el 31 de diciembre", "Falta el certificado de delitos sexuales de este año",
+      "Sin cobrar", "Falta decir quién paga", "Falta la foto, y falta decir quién paga", "Pedida a la federación", "Vale hasta el 31 de diciembre", "Falta el certificado de delitos sexuales de este año", "Tiene dos familias: no está cobrada",
     ]);
+    expect(licenceNote(one({ state: "held" }), true)).toBe("Valió hasta el 31 de diciembre");
   });
 
   it("adds up what is collected and what has gone to the federation, with a part paid", () => {
-    const all = [one({ owedCents: 0, state: "held" }), one({ owedCents: 2500 }), one({ owedCents: null }), one({ holder: "club", familyCents: 0, owedCents: 0, federationCents: 15000, state: "requested" })];
+    const all = [one({ owedCents: 0, state: "held" }), one({ owedCents: 2500 }), one({ owedCents: null, chargedCents: null }), one({ holder: "club", familyCents: 0, chargedCents: null, owedCents: 0, federationCents: 15000, state: "requested" })];
     expect(licenceTotals(all)).toEqual({ familyCents: 19500, collectedCents: 10500, federationCents: 33000, requestedCents: 21000 });
+    // What was written down in Cobros, not what the register said it would be.
+    expect(licenceTotals([one({ chargedCents: 2500, owedCents: 2500 }), one({ familyCents: 0, chargedCents: 3000, owedCents: 1000 })])).toMatchObject({ familyCents: 5500, collectedCents: 2000 });
   });
 
   it("tells each family of its own gymnasts, and never a coach nor whoever is in two homes with others", () => {

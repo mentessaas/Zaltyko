@@ -81,6 +81,21 @@ async function clubToday(executor: Executor, organizationId: string): Promise<st
 
 const everySite = () => sql`true`;
 
+/**
+ * An extra charge (alias `extra`) that is of the licence of this year, whatever the club has called it: by the year in its name or, without
+ * one, by when it was written down. One of the year before never passes for this one's.
+ */
+const ofYear = (year: SQL) => sql`(extra.kind = ${KIND} and case when extra.name ~ '20[0-9]{2}' then extra.name ~ ('(^|[^0-9])' || ${year}::text || '([^0-9]|$)')
+  else extra.created_at >= make_date(${year} - 1, 11, 1) and extra.created_at < make_date(${year}, 11, 1) end)`;
+/** What her family was charged for a `licence`: the one with its name or, failing that, any of its year. */
+const chargeOf = sql`
+  select charge.id, charge.invoice_id, charge.amount_cents, extra.name
+  from zaltyko.extra_charges as extra
+  join zaltyko.charges as charge on charge.organization_id = extra.organization_id and charge.invoice_line_id = extra.invoice_line_id and charge.status <> 'void'
+  where extra.organization_id = licence.organization_id and extra.athlete_id = licence.athlete_id and extra.kind = ${KIND}
+    and (lower(extra.name) = lower(licence.charge_name) or ${ofYear(sql`licence.year`)})
+  order by (lower(extra.name) = lower(licence.charge_name)) desc nulls last, extra.created_at, extra.invoice_line_id limit 1`;
+
 /** The licences of a year, with what each family still owes. `only` when some are enough. */
 async function readLicences(executor: Executor, organizationId: string, year: number, only?: SQL): Promise<Licence[]> {
   const { rows } = await executor.execute(sql`
@@ -88,30 +103,29 @@ async function readLicences(executor: Executor, organizationId: string, year: nu
       licence.state, licence.lacks, licence.told_on::text as "toldOn",
       case licence.holder when 'club' then 'El club' else ${displayName(sql.raw("person"))} end as name,
       case licence.holder when 'club' then 'El club' else coalesce(nullif(btrim(person.preferred_name), ''), person.given_name) end as "givenName",
-      case when licence.charge_name is null then 0 else owed.cents end::float8 as "owedCents", owed.id::text as "chargeId"
+      owed.amount_cents::float8 as "chargedCents", owed.id::text as "chargeId", coalesce(owed.lines > 1, false) as shared,
+      case when owed.id is null and licence.family_cents = 0 then 0 else owed.left_cents end::float8 as "owedCents"
     from zaltyko.federation_licences as licence
     left join zaltyko.athletes as athlete on athlete.organization_id = licence.organization_id and athlete.id = licence.athlete_id
     left join zaltyko.staff_profiles as staff on staff.organization_id = licence.organization_id and staff.id = licence.staff_profile_id
     left join zaltyko.people as person on person.organization_id = licence.organization_id and person.id = coalesce(athlete.person_id, staff.person_id)
     left join lateral (
-      select charge.id, greatest(charge.amount_cents - coalesce((select sum(allocation.amount_cents) from zaltyko.payment_allocations as allocation
-          where allocation.organization_id = charge.organization_id and allocation.charge_id = charge.id), 0), 0) as cents
-      from zaltyko.extra_charges as extra
-      join zaltyko.charges as charge on charge.organization_id = extra.organization_id and charge.invoice_line_id = extra.invoice_line_id and charge.status <> 'void'
-      where extra.organization_id = licence.organization_id and extra.athlete_id = licence.athlete_id and extra.kind = ${KIND} and lower(extra.name) = lower(licence.charge_name)
-      limit 1
+      select one.id, one.amount_cents, (select count(*) from zaltyko.invoice_lines as line where line.organization_id = licence.organization_id and line.invoice_id = one.invoice_id) as lines,
+        greatest(one.amount_cents - coalesce((select sum(allocation.amount_cents) from zaltyko.payment_allocations as allocation
+          where allocation.organization_id = licence.organization_id and allocation.charge_id = one.id), 0), 0) as left_cents
+      from (${chargeOf}) as one
     ) as owed on true
     where licence.organization_id = ${organizationId}::uuid and licence.year = ${year} ${only ? sql`and ${only}` : sql``}
       -- Whoever left before it was asked for does not need it any more.
       and (licence.state <> 'missing' or licence.holder = 'club' or coalesce(athlete.is_active, staff.is_active))
     order by case licence.holder when 'club' then 0 when 'coach' then 1 else 2 end, lower(person.given_name), lower(person.family_name), licence.id
   `);
-  const lines = rows as unknown as Array<Omit<Licence, "groupIds" | "familyId" | "payer">>;
+  const lines = rows as unknown as Array<Omit<Licence, "groupIds" | "familyId" | "payer" | "twoHomes">>;
   const athletes = lines.flatMap(({ athleteId }) => athleteId ?? []);
   const who = new Map((athletes.length ? await readGymnasts(executor, organizationId, { athletes: sqlUuidArray(athletes), site: everySite }) : []).map((one) => [one.athleteId, one]));
   return lines.map((line) => {
     const her = line.athleteId ? who.get(line.athleteId) : undefined;
-    return { ...line, groupIds: her?.groupIds ?? [], familyId: her?.familyId ?? null, payer: her?.payerName ?? null };
+    return { ...line, groupIds: her?.groupIds ?? [], familyId: her?.familyId ?? null, payer: her?.payerName ?? null, twoHomes: her?.twoFamilies ?? false };
   });
 }
 
@@ -134,19 +148,15 @@ async function readReach(organizationId: string, athletes: readonly string[]): P
   return Object.fromEntries((rows as Array<{ id: string; portal: boolean; phone: string | null }>).map(({ id, ...reach }) => [id, reach]));
 }
 
-/** What the licence of this year is called among what families owe: what the club has already called it, or our proposal. */
-async function readChargeName(executor: Executor, organizationId: string, year: number): Promise<string> {
-  const proposed = `Licencia ${year}`;
+/** Whoever already has the licence of this year among what her family owes or has paid, under any of its names; the last one first. */
+async function readCharged(executor: Executor, organizationId: string, year: number, athletes?: readonly string[]): Promise<Array<{ id: string; name: string; cents: number; federationCents: number | null }>> {
   const { rows } = await executor.execute(sql`
-    select name from (
-      select max(charge_name) as name, 0 as place, max(created_at) as at from zaltyko.federation_licences
-        where organization_id = ${organizationId}::uuid and year = ${year} and charge_name is not null group by lower(charge_name)
-      union all
-      select max(name), 1, max(created_at) from zaltyko.extra_charges where organization_id = ${organizationId}::uuid and kind = ${KIND} group by lower(name)
-        having min(created_at) >= make_date(${year - 1}, 11, 1) and min(created_at) < make_date(${year}, 11, 1)
-    ) as called order by place, (lower(name) = lower(${proposed})) desc, at desc limit 1
+    select extra.athlete_id::text as id, extra.name, line.unit_amount_cents::float8 as cents, extra.federation_cents as "federationCents" from zaltyko.extra_charges as extra
+    join zaltyko.invoice_lines as line on line.organization_id = extra.organization_id and line.id = extra.invoice_line_id
+    where extra.organization_id = ${organizationId}::uuid and ${ofYear(sql`${year}::integer`)} ${athletes ? sql`and extra.athlete_id = any(${sqlUuidArray([...athletes])})` : sql``}
+    order by extra.created_at desc, extra.invoice_line_id
   `);
-  return (rows[0] as { name: string } | undefined)?.name ?? proposed;
+  return rows as unknown as Array<{ id: string; name: string; cents: number; federationCents: number | null }>;
 }
 
 /** Proposed only as a name to begin with: the club writes those of its federation, and always the prices. */
@@ -166,7 +176,6 @@ export async function getLicenceBook(scope: OwnerScope, wanted?: number): Promis
   const next = licenceYear(today);
   const year = wanted && (years.includes(wanted) || wanted === next) ? wanted : next;
   const before = years.find((one) => one < year) ?? null;
-  const chargeName = await readChargeName(db, organizationId, year);
   const [licences, last, gymnasts, coaches, charged, currency] = await Promise.all([
     readLicences(db, organizationId, year),
     // This year's prices when it has begun: whoever comes in later pays the same.
@@ -176,13 +185,10 @@ export async function getLicenceBook(scope: OwnerScope, wanted?: number): Promis
     db.execute(sql`select staff.id::text as "staffProfileId", ${displayName(sql.raw("person"))} as name from zaltyko.staff_profiles as staff
       join zaltyko.people as person on person.organization_id = staff.organization_id and person.id = staff.person_id
       where staff.organization_id = ${org} and staff.is_active order by lower(person.given_name), lower(person.family_name), staff.id limit 200`),
-    db.execute(sql`select extra.athlete_id::text as id, line.unit_amount_cents::float8 as cents, extra.federation_cents as "federationCents" from zaltyko.extra_charges as extra
-      join zaltyko.invoice_lines as line on line.organization_id = extra.organization_id and line.id = extra.invoice_line_id
-      where extra.organization_id = ${org} and extra.kind = ${KIND} and lower(extra.name) = lower(${chargeName}) order by extra.created_at desc`),
+    readCharged(db, organizationId, year),
     currencyOf(db, organizationId),
   ]);
   const rows = last.rows as Array<{ holder: string; athleteId: string | null; staffProfileId: string | null; kind: string | null; familyCents: number; federationCents: number; year: number }>;
-  const paid = charged.rows as Array<{ id: string; cents: number; federationCents: number | null }>;
   const started = licences.length > 0;
   const past = started ? [] : rows.filter((row) => row.year === before);
   const kinds: LicencePrices["kinds"] = [];
@@ -190,15 +196,17 @@ export async function getLicenceBook(scope: OwnerScope, wanted?: number): Promis
   if (!kinds.length) {
     const code = (country.rows[0] as { code: string }).code;
     // A club that has charged them through «Cobrar otra cosa» has already said a price.
-    kinds.push(...(FIRST_KINDS[code] ?? ["Anual"]).map((name, index) => ({ name, familyCents: index ? null : (paid[0]?.cents ?? null), federationCents: index ? null : (paid[0]?.federationCents ?? null) })));
+    kinds.push(...(FIRST_KINDS[code] ?? ["Anual"]).map((name, index) => ({ name, familyCents: index ? null : (charged[0]?.cents ?? null), federationCents: index ? null : (charged[0]?.federationCents ?? null) })));
   }
   const active = new Set(gymnasts.map(({ athleteId }) => athleteId));
   const who: Record<string, string> = {};
   for (const { athleteId, kind } of past) if (athleteId && kind && active.has(athleteId)) who[athleteId] = kind;
-  if (!started && !past.length) for (const { id } of paid) if (active.has(id)) who[id] = kinds[0]!.name;
+  if (!started && !past.length) for (const { id } of charged) if (active.has(id)) who[id] = kinds[0]!.name;
   const team = coaches.rows as unknown as LicenceBook["coaches"];
   return {
-    year, years, today, currency, licences, chargeName, coaches: team,
+    year, years, today, currency, licences, coaches: team,
+    // What the club has already called it this year, or our proposal.
+    chargeName: charged[0]?.name ?? `Licencia ${year}`,
     reach: await readReach(organizationId, licences.flatMap((one) => (one.athleteId && one.state === "missing" ? one.athleteId : []))),
     start: {
       kinds, who, from: past.length ? before : null,
@@ -208,7 +216,7 @@ export async function getLicenceBook(scope: OwnerScope, wanted?: number): Promis
       coaches: past.flatMap(({ staffProfileId }) => (staffProfileId && team.some((one) => one.staffProfileId === staffProfileId) ? staffProfileId : [])),
     },
     gymnasts: gymnasts.map(({ athleteId, name, groupIds, familyId, familyPayerId }) => ({ athleteId, name, groupIds, familyId, payer: Boolean(familyPayerId) })),
-    charged: paid.map(({ id }) => id),
+    charged: [...new Set(charged.map(({ id }) => id))],
   };
 }
 
@@ -271,12 +279,8 @@ export async function prepareLicences(command: z.input<typeof prepareCommand>): 
         and (athlete_id = any(${sqlUuidArray(ids)}) or staff_profile_id = any(${sqlUuidArray(coaches)}) or (holder = 'club' and ${input.clubCents !== null})) limit 1`);
       if (taken.rows.length) throw changed();
 
-      const owes = new Map(
-        ((ids.length ? await tx.execute(sql`select extra.athlete_id::text as id, line.unit_amount_cents::float8 as cents from zaltyko.extra_charges as extra
-          join zaltyko.invoice_lines as line on line.organization_id = extra.organization_id and line.id = extra.invoice_line_id
-          where extra.organization_id = ${org} and extra.kind = ${KIND} and lower(extra.name) = lower(${chargeName}) and extra.athlete_id = any(${sqlUuidArray(ids)})`) : { rows: [] })
-          .rows as Array<{ id: string; cents: number }>).map(({ id, cents }) => [id, cents])
-      );
+      // Under any name of this year: nobody is charged twice because the club called it another way.
+      const owes = new Map((ids.length ? await readCharged(tx, organizationId, year, ids) : []).reverse().map((one) => [one.id, one]));
       const kindOf = new Map(input.athletes.map(({ athleteId, kind }) => [athleteId.toLowerCase(), input.kinds.find(({ name }) => sameThing(name, kind))!]));
       let charged = 0;
       for (const [index, kind] of input.kinds.entries()) {
@@ -299,8 +303,9 @@ export async function prepareLicences(command: z.input<typeof prepareCommand>): 
         ...coaches.map((staff) => ({ holder: "coach", staff_profile_id: staff, federation_cents: input.coaches!.federationCents })),
         ...ids.map((id) => {
           const kind = kindOf.get(id.toLowerCase())!;
-          const cents = owes.get(id.toLowerCase()) ?? kind.familyCents;
-          return { holder: "athlete", athlete_id: id, kind: kind.name, family_cents: cents, charge_name: cents ? chargeName : null, federation_cents: kind.federationCents };
+          const charge = owes.get(id.toLowerCase());
+          const cents = charge?.cents ?? kind.familyCents;
+          return { holder: "athlete", athlete_id: id, kind: kind.name, family_cents: cents, charge_name: cents ? (charge?.name ?? chargeName) : null, federation_cents: kind.federationCents };
         }),
       ];
       await tx.execute(sql`
@@ -394,22 +399,20 @@ export async function dropLicence(command: z.input<typeof dropCommand>): Promise
       const idempotencyKey = `licence-drop:${randomUUID()}`;
       await lockCommand(tx, organizationId, idempotencyKey);
       await assertRunsTheClub(tx, { organizationId, actor: who });
-      const { rows } = await tx.execute(sql`delete from zaltyko.federation_licences where organization_id = ${org} and id = ${id}::uuid and state = 'missing'
-        returning athlete_id::text as "athleteId", charge_name as "chargeName", year`);
-      const line = rows[0] as { athleteId: string | null; chargeName: string | null; year: number } | undefined;
+      const { rows } = await tx.execute(sql`
+        select licence.year, one.invoice_id::text as "invoiceId" from zaltyko.federation_licences as licence left join lateral (${chargeOf}) as one on true
+        where licence.organization_id = ${org} and licence.id = ${id}::uuid and licence.state = 'missing' for update of licence`);
+      const line = rows[0] as { year: number; invoiceId: string | null } | undefined;
       if (!line) throw changed();
-      const bill =
-        line.athleteId && line.chargeName
-          ? ((await tx.execute(sql`
-              select invoice.id::text as id, invoice.location_id::text as "locationId", (select count(*)::int from zaltyko.invoice_lines as line where line.organization_id = invoice.organization_id and line.invoice_id = invoice.id) as lines,
-                (invoice.status <> 'issued' or exists (select 1 from zaltyko.charges as charge join zaltyko.payment_allocations as allocation on allocation.organization_id = charge.organization_id and allocation.charge_id = charge.id
-                  where charge.organization_id = invoice.organization_id and charge.invoice_id = invoice.id)) as touched
-              from zaltyko.extra_charges as extra
-              join zaltyko.invoice_lines as line on line.organization_id = extra.organization_id and line.id = extra.invoice_line_id
-              join zaltyko.invoices as invoice on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
-              where extra.organization_id = ${org} and extra.kind = ${KIND} and lower(extra.name) = lower(${line.chargeName}) and extra.athlete_id = ${line.athleteId}::uuid
-            `)).rows[0] as { id: string; locationId: string; lines: number; touched: boolean } | undefined)
-          : undefined;
+      await tx.execute(sql`delete from zaltyko.federation_licences where organization_id = ${org} and id = ${id}::uuid`);
+      const bill = line.invoiceId
+        ? ((await tx.execute(sql`
+            select invoice.id::text as id, invoice.location_id::text as "locationId", (select count(*)::int from zaltyko.invoice_lines as line where line.organization_id = invoice.organization_id and line.invoice_id = invoice.id) as lines,
+              (invoice.status <> 'issued' or exists (select 1 from zaltyko.charges as charge join zaltyko.payment_allocations as allocation on allocation.organization_id = charge.organization_id and allocation.charge_id = charge.id
+                where charge.organization_id = invoice.organization_id and charge.invoice_id = invoice.id)) as touched
+            from zaltyko.invoices as invoice where invoice.organization_id = ${org} and invoice.id = ${line.invoiceId}::uuid
+          `)).rows[0] as { id: string; locationId: string; lines: number; touched: boolean })
+        : undefined;
       // One written down with her sister's, through «Cobrar otra cosa», is taken back there.
       const free = bill && !bill.touched && bill.lines === 1;
       if (free) await voidBills(tx, { organizationId, actor: who, key: idempotencyKey, kind: KIND, bills: [bill] });
@@ -430,7 +433,7 @@ export const canTellFamilies = async (): Promise<boolean> => (await isFamilyAcce
  * Tells each family what is missing for its gymnasts, and nothing of the others. Once a day at most. Who does not come into the portal is
  * left for the club, with a message ready for WhatsApp. The text is written here: what the screen shows is the same function.
  */
-export async function tellFamilies(command: z.input<typeof tellCommand>): Promise<{ told: number }> {
+export async function tellFamilies(command: z.input<typeof tellCommand>): Promise<{ told: number; /** Whose licences they were about. */ ids: string[] }> {
   const { organizationId, year, actor: who } = tellCommand.parse(command);
   await offered();
   if (!(await canTellFamilies())) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Todavía no se puede avisar a las familias desde aquí.", 503);
@@ -441,18 +444,20 @@ export async function tellFamilies(command: z.input<typeof tellCommand>): Promis
       const today = await clubToday(tx, organizationId);
       const licences = await readLicences(tx, organizationId, year, sql`licence.state = 'missing' and licence.lacks <> '{}'`);
       let families = 0;
+      const about: string[] = [];
       for (const message of familyMessages(year, licences)) {
         if (message.licenceIds.every((one) => licences.find(({ id }) => id === one)!.toldOn === today)) continue;
         const reached = await tellFamilyInTx(tx, { organizationId, memberId: who.memberId, athleteIds: message.athleteIds, title: message.title, body: message.body, about: ["licence", year, today, ...message.licenceIds, print(message.body)] });
         if (!reached) continue;
         families += 1;
+        about.push(...message.licenceIds);
         await tx.execute(sql`update zaltyko.federation_licences set told_on = ${today}::date, updated_at = now() where organization_id = ${organizationId}::uuid and id = any(${sqlUuidArray(message.licenceIds)})`);
       }
       if (families) await appendAuditEntry(tx, { organizationId, locationId: null, actorUserId: who.userId, action: "licences.families_told", targetType: "organization", targetId: organizationId, idempotencyKey: `licences-tell:${randomUUID()}`, after: { year, families } });
-      return families;
+      return { told: families, ids: about };
     })
   );
   // Saved already: an e-mail that does not leave now is for the daily round.
-  if (told) await deliverNoticeEmails({ organizationId }).catch(() => undefined);
-  return { told };
+  if (told.told) await deliverNoticeEmails({ organizationId }).catch(() => undefined);
+  return told;
 }

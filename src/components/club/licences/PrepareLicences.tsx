@@ -44,10 +44,12 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
   const router = useRouter();
   const { start, currency, today, year } = book;
   const adding = book.licences.length > 0;
-  const taken = new Set(book.licences.flatMap(({ athleteId }) => athleteId ?? []));
+  /** Written down in this visit, before the page says so. */
+  const [saved, setSaved] = useState<{ athletes: ReadonlySet<string>; team: boolean }>({ athletes: new Set(), team: false });
+  const taken = new Set([...book.licences.flatMap(({ athleteId }) => athleteId ?? []), ...saved.athletes]);
   const free = book.gymnasts.filter(({ athleteId }) => !taken.has(athleteId));
-  const noClub = book.licences.some(({ holder }) => holder === "club");
-  const coaches = book.coaches.filter(({ staffProfileId }) => !book.licences.some((one) => one.staffProfileId === staffProfileId));
+  const noClub = saved.team || book.licences.some(({ holder }) => holder === "club");
+  const coaches = saved.team ? [] : book.coaches.filter(({ staffProfileId }) => !book.licences.some((one) => one.staffProfileId === staffProfileId));
 
   const [kinds, setKinds] = useState<Kind[]>(() => start.kinds.map((one, index) => ({ id: `k${index}`, name: one.name, family: written(one.familyCents), federation: written(one.federationCents) })));
   const next = useRef(start.kinds.length);
@@ -57,8 +59,10 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
     Object.fromEntries(Object.entries(start.who).flatMap(([athleteId, name]) => (taken.has(athleteId) ? [] : [[athleteId, `k${Math.max(start.kinds.findIndex((one) => sameThing(one.name, name)), 0)}`]])))
   );
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const [club, setClub] = useState(start.club);
-  const [team, setTeam] = useState<ReadonlySet<string>>(() => new Set(start.coaches));
+  const [clubToo, setClub] = useState(start.club);
+  const [chosenTeam, setTeam] = useState<ReadonlySet<string>>(() => new Set(start.coaches));
+  const club = clubToo && !noClub;
+  const team = new Set(coaches.flatMap(({ staffProfileId }) => (chosenTeam.has(staffProfileId) ? staffProfileId : [])));
   const [clubPrice, setClubPrice] = useState(written(start.clubCents));
   const [coachPrice, setCoachPrice] = useState(written(start.coachCents));
   const [wrong, setWrong] = useState<{ at: string; say: string } | null>(null);
@@ -68,7 +72,9 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
   const [done, setDone] = useState<PreparedLicences | null>(null);
   const form = useRef<HTMLFormElement>(null);
   /** What is being sent. While it stands, trying again sends the same requests, and what is already written is not repeated. */
-  const sent = useRef<Array<{ body: string; key: string; done: PreparedLicences | null }> | null>(null);
+  const sent = useRef<Array<{ body: string; key: string; athletes: string[]; done: PreparedLicences | null }> | null>(null);
+  /** What earlier requests of this visit wrote, for the count at the end. */
+  const before = useRef<PreparedLicences>({ licences: 0, charged: 0 });
   const held = Boolean(progress) || again;
 
   const charged = new Set(book.charged);
@@ -135,6 +141,7 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
       const parts = going.length ? slices(going, LICENCES_AT_ONCE) : [[]];
       sent.current = parts.map((some, index) => ({
         key: commandKey("club-licences"),
+        athletes: some.map(({ athleteId }) => athleteId),
         done: null,
         body: JSON.stringify({
           organizationId, year, chargeName: book.chargeName, dueDate: due,
@@ -146,6 +153,7 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
       }));
     }
     const parts = sent.current!;
+    const all = () => parts.reduce((sum, part) => ({ licences: sum.licences + (part.done?.licences ?? 0), charged: sum.charged + (part.done?.charged ?? 0) }), before.current);
     setAgain(false);
     setProgress({ at: parts.filter((part) => part.done).length, of: parts.length });
     try {
@@ -153,13 +161,17 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
         part.done ??= await clubRequest<PreparedLicences>(API, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": part.key }, body: part.body });
         setProgress({ at: index + 1, of: parts.length });
       }
-      setDone(parts.reduce((all, part) => ({ licences: all.licences + part.done!.licences, charged: all.charged + part.done!.charged }), { licences: 0, charged: 0 }));
+      setDone(all());
       window.scrollTo(0, 0);
     } catch (cause) {
       setError(errorText(cause));
       // The server said no: what it knows is not what is on the screen. Without an answer, the same is sent again.
-      if (cause instanceof ClubRequestError && cause.answered) router.refresh();
-      else setAgain(true);
+      if (cause instanceof ClubRequestError && cause.answered) {
+        const written = parts.filter((part) => part.done);
+        before.current = all();
+        if (written.length) setSaved((now) => ({ athletes: new Set([...now.athletes, ...written.flatMap((part) => part.athletes)]), team: true }));
+        router.refresh();
+      } else setAgain(true);
     }
     setProgress(null);
   }

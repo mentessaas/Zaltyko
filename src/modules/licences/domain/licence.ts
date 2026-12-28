@@ -45,8 +45,14 @@ export interface Licence {
   state: LicenceState;
   lacks: Paper[];
   toldOn: string | null;
-  /** What her family still owes for it; null when nothing has been written down and it should. */
+  /** What was written down that her family owes, which may not be what the register said; null when nothing was. */
+  chargedCents: number | null;
+  /** What is still left of it; null when nothing has been written down and it should. */
   owedCents: number | null;
+  /** Written down with her sister's in one invoice, through «Cobrar otra cosa»: it cannot be taken back alone. */
+  shared: boolean;
+  /** In two homes at once: nobody is chosen for them. */
+  twoHomes: boolean;
   /** To pay it from here. */
   chargeId: string | null;
 }
@@ -60,13 +66,13 @@ export const isPaid = ({ owedCents }: Pick<Licence, "owedCents">): boolean => ow
 export const isReady = (one: Pick<Licence, "state" | "lacks" | "owedCents">): boolean => one.state === "missing" && !one.lacks.length && isPaid(one);
 
 /** Why it cannot be asked for yet, in one line. */
-export function licenceNote(one: Pick<Licence, "state" | "lacks" | "owedCents" | "payer" | "holder">): string {
-  if (one.state === "held") return "Vale hasta el 31 de diciembre";
+export function licenceNote(one: Pick<Licence, "state" | "lacks" | "owedCents" | "payer" | "holder" | "twoHomes">, ended = false): string {
+  if (one.state === "held") return ended ? "Valió hasta el 31 de diciembre" : "Vale hasta el 31 de diciembre";
   if (one.state === "requested") return "Pedida a la federación";
   if (isReady(one)) return "Lista para pedir";
-  const money = isPaid(one) ? "" : one.owedCents === null ? (one.payer ? "sin cobrar" : "falta decir quién paga") : "no ha pagado";
+  const money = isPaid(one) ? "" : one.owedCents === null ? (one.twoHomes ? "tiene dos familias: no está cobrada" : one.payer ? "sin cobrar" : "falta decir quién paga") : "no ha pagado";
   const papers = one.lacks.length ? `falta ${names(one.lacks.map((paper) => PAPER_WORDS[paper].club))}` : "";
-  const all = [papers, money].filter(Boolean).join(papers && money === "falta decir quién paga" ? ", y " : " y ");
+  const all = [papers, money].filter(Boolean).join(papers && money.includes(" ") && one.owedCents === null && !one.payer ? ", y " : " y ");
   return all.charAt(0).toUpperCase() + all.slice(1);
 }
 
@@ -79,8 +85,8 @@ export interface LicenceTotals {
 export function licenceTotals(all: readonly Licence[]): LicenceTotals {
   const sum = (of: (one: Licence) => number) => all.reduce((total, one) => total + of(one), 0);
   return {
-    familyCents: sum((one) => one.familyCents),
-    collectedCents: sum((one) => (one.owedCents === null ? 0 : Math.max(one.familyCents - one.owedCents, 0))),
+    familyCents: sum((one) => one.chargedCents ?? one.familyCents),
+    collectedCents: sum((one) => (one.chargedCents ?? 0) - (one.chargedCents === null ? 0 : (one.owedCents ?? 0))),
     federationCents: sum((one) => one.federationCents),
     requestedCents: sum((one) => (one.state === "missing" ? 0 : one.federationCents)),
   };

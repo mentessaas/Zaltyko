@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ClubButton } from "../controls";
 import { money } from "../gymnasts/facts";
@@ -26,9 +26,18 @@ export function PaidNow({
   const { busy, again, held, error, send } = useSend();
   const ways = waysToPay(charge.currency);
   const how = ways.find(({ value }) => value === way)?.said ?? "";
-  async function pay() {
-    onBusy?.(true);
-    await send(
+  // Of what is happening, not of each tap: the second one of a double tap returns at once.
+  const tell = useRef(onBusy);
+  useEffect(() => {
+    tell.current = onBusy;
+  });
+  useEffect(() => {
+    tell.current?.(busy);
+    // It goes away with the payment saved: nobody is busy any more.
+    return () => tell.current?.(false);
+  }, [busy]);
+  const pay = () =>
+    send(
       {
         url: "/api/v1/owner/billing/manual-payments",
         body: { organizationId, chargeId: charge.chargeId, amountCents: charge.cents, method: way, receivedAt: new Date().toISOString(), expectedOutstandingCents: charge.cents },
@@ -36,8 +45,6 @@ export function PaidNow({
       },
       () => onPaid(how)
     );
-    onBusy?.(false);
-  }
   return (
     <>
       <div role="group" aria-labelledby={labelledBy} className="grid grid-cols-2 gap-1.5">

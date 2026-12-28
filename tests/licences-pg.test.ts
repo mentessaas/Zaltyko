@@ -127,7 +127,7 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     const [one, again] = [await prepareLicences(command), await prepareLicences(command)];
     expect([one, again]).toEqual([{ licences: 7, charged: 3 }, one]);
     const { licences } = await book();
-    expect(licences.map((it) => [it.givenName, it.holder, it.kind, it.familyCents, it.federationCents, it.owedCents, it.state])).toEqual([
+    expect(licences.map((it) => [it.givenName, it.holder, it.kind, it.chargedCents ?? it.familyCents, it.federationCents, it.owedCents, it.state])).toEqual([
       ["El club", "club", null, 0, 15000, 0, "missing"], ["Noelia", "coach", null, 0, 8000, 0, "missing"], ["Ines", "athlete", "Promoción", 3500, 3000, 3500, "missing"],
       ["Laura", "athlete", "Autonómica", 6500, 6000, 6500, "missing"], ["Lucia", "athlete", "Autonómica", 6500, 6000, 6500, "missing"], ["Marta", "athlete", "Autonómica", 7000, 6000, 7000, "missing"],
       ["Sola", "athlete", "Promoción", 3500, 3000, null, "missing"],
@@ -178,7 +178,8 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     expect((await book()).reach).toEqual({ [girls.Laura!]: { portal: true, phone: "+34600555101" }, [girls.Lucia!]: { portal: true, phone: "+34600555101" }, [girls.Marta!]: { portal: false, phone: "+34600555102" }, [blanca]: { portal: false, phone: "+34600555104" } });
     mail.send.mockClear();
     const tell = () => tellFamilies({ organizationId: club.organizationId, year, actor: club.owner });
-    expect([await tell(), await tell()]).toEqual([{ told: 1 }, { told: 0 }]);
+    const [told, twice] = [await tell(), await tell()];
+    expect([told.told, [...told.ids].sort(), twice]).toEqual([1, [laura.id, lucia.id].sort(), { told: 0, ids: [] }]);
     const { rows } = await db.execute(sql`select title, body from zaltyko.family_notices where organization_id = ${club.organizationId}::uuid`);
     expect(rows).toEqual([{ title: `Licencia ${year}: falta algo`, body: `Para pedir la licencia ${year} de Laura falta una foto de carnet y que aceptes el correo que te ha mandado la federación. Para pedir la licencia ${year} de Lucia falta su DNI en vigor. Sin la licencia no puede competir.` }]);
     expect([(await line("Laura")).toldOn, (await line("Lucia")).toldOn, (await line("Blanca")).toldOn]).toEqual([club.today, club.today, null]);
@@ -204,12 +205,47 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     await expect(dropLicence({ organizationId: club.organizationId, id: (await line("Ines")).id, actor: club.owner })).rejects.toMatchObject({ code: "QUOTE_STALE" });
     // Marta can be written down again, without being charged again.
     expect(await prepareLicences(ask([[girls.Marta!, "Autonómica"]]))).toEqual({ licences: 1, charged: 0 });
-    expect(await line("Marta")).toMatchObject({ familyCents: 7000, owedCents: 6000 });
+    expect(await line("Marta")).toMatchObject({ familyCents: 7000, chargedCents: 7000, owedCents: 6000 });
+  });
+
+  it("knows the charges of this year by any of its names, and never takes last year's for them", async () => {
+    const some = ["Ona", "Pia", "Rut", "Gema"];
+    for (const given of some) {
+      girls[given] = await club.athlete(given, "Extra");
+      await club.existingMembership(base, girls[given]!);
+    }
+    await family(club, [girls.Ona!, girls.Pia!], { name: "Olga", email: "olga-l@example.invalid", phone: "+34600555201" });
+    await family(club, [girls.Rut!], { name: "Rosa", email: "rosa-l@example.invalid", phone: "+34600555202" });
+    // In two homes at once: nobody is chosen for them.
+    for (const [index, tutor] of ["Gloria", "Guillermo"].entries()) await family(club, [girls.Gema!], { name: tutor, email: `${tutor}-l@example.invalid`, phone: `+3460055521${index}` });
+    const cobros = (athleteIds: string[], name: string, cents: number) =>
+      prepareExtraCharges({ organizationId: club.organizationId, locationId: null, sites: null, kind: "licence", name, cents, returningCents: null, federationCents: null, dueDate: addDays(club.today, 10), athleteIds, expectedCents: cents * athleteIds.length, actor: club.owner, idempotencyKey: `extra-${randomUUID()}` });
+    await cobros([girls.Rut!], `Licencia ${year - 1}`, 5000);
+    await pay((await db.execute(sql`select charge.id::text as id from zaltyko.charges as charge join zaltyko.extra_charges as extra on extra.invoice_line_id = charge.invoice_line_id where extra.athlete_id = ${girls.Rut!}::uuid`)).rows[0]!.id as string, 5000);
+    await cobros([girls.Ona!, girls.Pia!], `Federativa ${year} escuela`, 3000);
+    const before = await book();
+    expect([girls.Ona, girls.Pia, girls.Rut].map((one) => before.charged.includes(one!))).toEqual([true, true, false]);
+    expect(await prepareLicences(ask(some.map((given) => [girls[given]!, "Autonómica"])))).toEqual({ licences: 4, charged: 1 });
+    const seen = async (given: string) => (({ chargedCents, owedCents, shared, twoHomes }) => ({ chargedCents, owedCents, shared, twoHomes }))(await line(given));
+    expect(await seen("Ona")).toEqual({ chargedCents: 3000, owedCents: 3000, shared: true, twoHomes: false });
+    expect(await seen("Rut")).toEqual({ chargedCents: 6500, owedCents: 6500, shared: false, twoHomes: false });
+    expect(await seen("Gema")).toEqual({ chargedCents: null, owedCents: null, shared: false, twoHomes: true });
+    // In one invoice with her sister's: it stays, and it is said.
+    expect(await dropLicence({ organizationId: club.organizationId, id: (await line("Ona")).id, actor: club.owner })).toEqual({ debt: "kept" });
+    expect((await seen("Pia")).owedCents).toBe(3000);
+    // One that the club was going to pay, charged later in Cobros: it is owed.
+    await dropLicence({ organizationId: club.organizationId, id: (await line("Rut")).id, actor: club.owner });
+    await prepareLicences(ask([[girls.Rut!, "Autonómica"]], { kinds: [{ name: "Autonómica", familyCents: 0, federationCents: 6000 }] }));
+    expect(await seen("Rut")).toMatchObject({ chargedCents: null, owedCents: 0 });
+    await cobros([girls.Rut!], `Licencia ${year}`, 2500);
+    expect(await seen("Rut")).toMatchObject({ chargedCents: 2500, owedCents: 2500 });
+    await db.execute(sql`update zaltyko.athletes set is_active = false where id = any(${sql`array[${sql.join(some.map((given) => sql`${girls[given]!}::uuid`), sql`, `)}]`})`);
+    expect((await book()).licences.map(({ givenName }) => givenName)).not.toContain("Pia");
   });
 
   it("the next year begins with whoever had one, with her kind and the last prices", async () => {
     await db.execute(sql`update zaltyko.federation_licences set year = year - 1, charge_name = case when charge_name is null then null else 'Licencia vieja' end where organization_id = ${club.organizationId}::uuid`);
-    await db.execute(sql`update zaltyko.extra_charges set name = 'Licencia vieja', created_at = created_at - interval '14 months' where organization_id = ${club.organizationId}::uuid`);
+    await db.execute(sql`update zaltyko.extra_charges set name = 'Licencia vieja ' || left(invoice_line_id::text, 8), created_at = created_at - interval '14 months' where organization_id = ${club.organizationId}::uuid`);
     const next = await book();
     expect([next.licences, next.years, next.chargeName, next.charged, next.start.from]).toEqual([[], [year - 1], `Licencia ${year}`, [], year - 1]);
     expect(next.start.who).toEqual({ [girls.Laura!]: "Autonómica", [girls.Blanca!]: "Autonómica", [girls.Marta!]: "Autonómica", [girls.Ines!]: "Promoción" });

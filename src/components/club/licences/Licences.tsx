@@ -39,8 +39,10 @@ export function Licences(props: LicencesProps) {
   const { organizationId, book, groups, preparing } = props;
   const at = (more: Record<string, string> = {}) => `/owner/licencias?${new URLSearchParams({ organizationId, ano: String(book.year), ...more })}`;
   const policy = useOwnerPlanPolicy(organizationId);
-  const readOnly = policy.status === "ready" && policy.readOnly;
-  if (preparing && !readOnly) return <PrepareLicences key={`${book.year}:${book.licences.length > 0}`} organizationId={organizationId} book={book} groups={groups} listHref={at()} />;
+  /** Its year is over: it is there to look at. */
+  const ended = book.year < Number(book.today.slice(0, 4));
+  const readOnly = ended || (policy.status === "ready" && policy.readOnly);
+  if (preparing && !readOnly) return <PrepareLicences key={book.year} organizationId={organizationId} book={book} groups={groups} listHref={at()} />;
   if (!book.licences.length) {
     const had = Object.keys(book.start.who).length;
     const ending = book.start.from !== null && book.today.startsWith(String(book.start.from));
@@ -68,7 +70,7 @@ export function Licences(props: LicencesProps) {
       </>
     );
   }
-  return <Register {...props} at={at} readOnly={readOnly} />;
+  return <Register {...props} at={at} readOnly={readOnly} ended={ended} />;
 }
 
 function Years({ book, at, organizationId }: { book: LicenceBook; at: () => string; organizationId: string }) {
@@ -90,7 +92,7 @@ function Years({ book, at, organizationId }: { book: LicenceBook; at: () => stri
   );
 }
 
-function Register({ organizationId, book, groups, canTell, at, readOnly }: LicencesProps & { at: (more?: Record<string, string>) => string; readOnly: boolean }) {
+function Register({ organizationId, book, groups, canTell, at, readOnly, ended }: LicencesProps & { at: (more?: Record<string, string>) => string; readOnly: boolean; ended: boolean }) {
   const router = useRouter();
   const { currency, year, today } = book;
   // What has just been changed is seen at once; what the server says next takes its place.
@@ -100,7 +102,7 @@ function Register({ organizationId, book, groups, canTell, at, readOnly }: Licen
     setSeen(book);
     setLines(book.licences);
   }
-  const [tab, setTab] = useState<LicenceState>("missing");
+  const [tab, setTab] = useState<LicenceState>(ended ? "held" : "missing");
   const [openId, setOpenId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "asked">("list");
   const [telling, setTelling] = useState(false);
@@ -203,9 +205,9 @@ function Register({ organizationId, book, groups, canTell, at, readOnly }: Licen
     <>
       <Years book={book} at={at} organizationId={organizationId} />
       <h1 ref={title} tabIndex={-1} className="text-[31px] font-bold outline-none lg:text-[40px]">
-        {missing ? (missing === 1 ? "Falta 1 licencia" : `Faltan ${missing} licencias`) : sent.length ? "Están todas pedidas" : "Todas la tienen"}
+        {ended ? `Licencias ${year}` : missing ? (missing === 1 ? "Falta 1 licencia" : `Faltan ${missing} licencias`) : sent.length ? "Están todas pedidas" : "Todas la tienen"}
       </h1>
-      <p className="mb-5 mt-1.5 text-club-soft">Licencias {year}</p>
+      <p className="mb-5 mt-1.5 text-club-soft">{ended ? "Ese año ya ha terminado." : `Licencias ${year}`}</p>
       <ClubNotice onClose={() => setSaid("")}>{said}</ClubNotice>
       {next}
 
@@ -228,7 +230,7 @@ function Register({ organizationId, book, groups, canTell, at, readOnly }: Licen
                     <b className="block break-words font-semibold leading-snug">{one.name}</b>
                     <span className="block break-words text-[15px] text-club-soft">{one.holder === "club" ? "Licencia de club" : one.holder === "coach" ? "Del equipo" : [groupOf(one)?.name, one.kind].filter(Boolean).join(", ")}</span>
                     <span className={cn("block break-words text-[15px]", one.state === "missing" && !can ? "text-club-due" : "text-club-soft", can && "font-semibold text-club-ink")}>
-                      {licenceNote(one)}
+                      {licenceNote(one, ended)}
                       {one.lacks.length && one.toldOn === today ? ". Avisada hoy" : ""}
                     </span>
                   </span>
@@ -332,7 +334,7 @@ function Asked({
   lines: Licence[];
   currency: string;
   face: (one: Licence) => React.ReactNode;
-  title: React.RefObject<HTMLHeadingElement | null>;
+  title: React.RefObject<HTMLHeadingElement>;
   onBack: () => void;
   onAsked: (ids: string[], cents: number) => void;
   onStale: (say: string) => void;

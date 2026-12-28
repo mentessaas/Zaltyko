@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { clubRequest } from "@/lib/club-ui/request";
 import type { LicenceBook } from "@/modules/licences/application/licences";
@@ -34,6 +34,8 @@ export function TellFamilies({
   onClose: () => void;
 }) {
   const { busy, again, error, send } = useSend();
+  /** The server reached nobody: they have to be told by hand. */
+  const [nobody, setNobody] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
@@ -86,6 +88,11 @@ export function TellFamilies({
           );
         })}
       </ul>
+      {nobody ? (
+        <p role="alert" className="font-semibold text-club-due">
+          No le ha llegado a nadie por Zaltyko. Míralo otra vez o díselo tú.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="font-semibold text-club-due">
           {error}
@@ -96,8 +103,8 @@ export function TellFamilies({
           <ClubButton
             aria-disabled={busy}
             onClick={() =>
-              void send<{ told: number }>({ url: `${API}/tell`, body: { organizationId, year: book.year }, name: "club-licence-tell" }, ({ told }) =>
-                onTold(byPortal.flatMap(({ licenceIds }) => licenceIds), told === 1 ? "Aviso enviado a 1 familia." : `Aviso enviado a ${told} familias.`)
+              void send<{ told: number; ids: string[] }>({ url: `${API}/tell`, body: { organizationId, year: book.year }, name: "club-licence-tell" }, ({ told, ids }) =>
+                told ? onTold(ids, told === 1 ? "Aviso enviado a 1 familia." : `Aviso enviado a ${told} familias.`) : setNobody(true)
               )
             }
           >

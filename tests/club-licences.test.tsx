@@ -18,9 +18,9 @@ const girl = (name: string, group: string, extra: Partial<LicenceGymnast> = {}):
 const GIRLS = [girl("Noa", "b2"), girl("Sara", "b2"), girl("Laura", "b4"), girl("Marta", "b4"), girl("Ainhoa", "b4")];
 const line = (name: string, extra: Partial<Licence> = {}): Licence => ({
   id: `l-${name}`, holder: "athlete", athleteId: `a-${name}`, staffProfileId: null, name: `${name} Prueba`, givenName: name, groupIds: ["b4"], familyId: `f-${name}`, payer: `Madre de ${name}`, kind: "Autonómica",
-  familyCents: 6500, federationCents: 6000, state: "missing", lacks: [], toldOn: null, owedCents: 0, chargeId: `c-${name}`, ...extra,
+  familyCents: 6500, federationCents: 6000, state: "missing", lacks: [], toldOn: null, chargedCents: 6500, owedCents: 0, chargeId: `c-${name}`, shared: false, twoHomes: false, ...extra,
 });
-const CLUB = line("El club", { id: "l-club", holder: "club", athleteId: null, name: "El club", groupIds: [], familyId: null, payer: null, kind: null, familyCents: 0, federationCents: 15000, chargeId: null });
+const CLUB = line("El club", { id: "l-club", holder: "club", athleteId: null, name: "El club", groupIds: [], familyId: null, payer: null, kind: null, familyCents: 0, chargedCents: null, federationCents: 15000, chargeId: null });
 const book = (extra: Partial<LicenceBook> = {}, start: Partial<LicenceBook["start"]> = {}): LicenceBook => ({
   year: 2027, years: [], today: "2026-12-28", currency: "EUR", licences: [], reach: {}, chargeName: "Licencia 2027", gymnasts: GIRLS, coaches: [{ staffProfileId: "s1", name: "Noelia Prueba" }], charged: [], ...extra,
   start: { kinds: [{ name: "Promoción", familyCents: 3500, federationCents: 3000 }, { name: "Autonómica", familyCents: 6500, federationCents: 6000 }], who: {}, clubCents: null, coachCents: null, club: false, coaches: [], from: null, ...start },
@@ -153,6 +153,24 @@ describe("preparing the licences of a year", () => {
     expect(asked.map(({ body }) => body.clubCents)).toEqual([15000, null, null]);
   });
 
+  it("when a part is refused, says why and keeps what was chosen, without what is already written", async () => {
+    const many = Array.from({ length: 40 }, (_, index) => girl(`G${index}`, "b4"));
+    let no = true;
+    answer = ({ body }) => (no && asked.length === 2 ? problem(409, "quote-stale", "Algo ha cambiado mientras lo preparabas. Míralo otra vez.") : { licences: (body.athletes as unknown[]).length, charged: 0 });
+    const { rerender } = show(book({ gymnasts: many }, { club: true, clubCents: 15000 }), { preparing: true });
+    await inGroup("Base 4", "Autonómica");
+    await tap("Preparar 41 licencias");
+    expect((await screen.findByRole("alert")).textContent).toContain("Algo ha cambiado");
+    // The page is read again and brings the first ones.
+    rerender(<Licences organizationId="org" book={book({ gymnasts: many, licences: many.slice(0, 30).map(({ athleteId }) => line(athleteId.slice(2), { athleteId })) }, { club: true, clubCents: 15000 })} groups={GROUPS} canTell preparing />);
+    expect(screen.getByRole("alert").textContent).toContain("Algo ha cambiado");
+    no = false;
+    await tap("Preparar 10 licencias");
+    await waitFor(() => expect(h1()).toBe("40 licencias preparadas"));
+    expect(asked[2]!.body).toMatchObject({ clubCents: null });
+    expect((asked[2]!.body.athletes as unknown[]).length).toBe(10);
+  });
+
   it("later in the year offers only who has none", () => {
     show(book({ licences: [CLUB, line("Laura"), line("Marta")], years: [2027] }), { preparing: true });
     expect(h1()).toBe("Añadir licencias");
@@ -220,6 +238,8 @@ describe("the register", () => {
     await tap("Bizum u otro");
     await tap("Guardar 65 € por Bizum u otro");
     await waitFor(() => expect(page()).toContain("Pagada: 65 €"));
+    // It was the form that said it was busy, and it is gone.
+    expect((button("Cerrar") as HTMLButtonElement).disabled).toBe(false);
     expect(asked[0]).toMatchObject({ url: "billing/manual-payments", body: { chargeId: "c-Marta", amountCents: 6500, method: "other", expectedOutstandingCents: 6500 } });
   });
 
@@ -237,6 +257,35 @@ describe("the register", () => {
     expect(page()).toContain("Ya ha pagado 65 €: lo cobrado se queda en Cobros, y devolverlo es cosa del club.");
   });
 
+  it("after a lost answer does again what was lost, not what the button said before", async () => {
+    let down = true;
+    answer = () => (down ? new TypeError("offline") : { changed: 1 });
+    show(book({ licences: LINES }));
+    await tap(/Laura Prueba/);
+    await tap("Foto de carnet");
+    await screen.findByRole("alert");
+    down = false;
+    await tap("Volver a intentarlo");
+    await waitFor(() => expect(button("Foto de carnet").getAttribute("aria-pressed")).toBe("true"));
+    expect(asked[1]).toEqual(asked[0]);
+    expect(h1()).toBe("Faltan 4 licencias");
+  });
+
+  it("never promises what does not happen to the money: with her sister's, in two homes or not charged", async () => {
+    show(book({ licences: [line("Laura", { owedCents: 3000, chargedCents: 3000, shared: true }), line("Iris", { owedCents: null, chargedCents: null, chargeId: null, payer: null, twoHomes: true }), line("Mia", { owedCents: null, chargedCents: null, chargeId: null })] }));
+    await tap(/Laura Prueba/);
+    await tap("No la necesita este año");
+    expect(page()).toContain("Madre de Laura seguirá debiendo 30 €: está en el mismo recibo que lo de su hermana, y se quita en Cobros.");
+    await tap("No, dejarla");
+    await tap("Cerrar");
+    await tap(/Iris Prueba/);
+    expect(page()).toContain("Tiene dos familias");
+    expect(within(screen.getByRole("dialog")).queryByRole("link")).toBeNull();
+    await tap("Cerrar");
+    await tap(/Mia Prueba/);
+    expect(screen.getByRole("link", { name: "Cobrarla en Cobros" }).getAttribute("href")).toBe("/owner/payments?organizationId=org&vista=cobrar&que=licence");
+  });
+
   it("closes and reads again when somebody else changed it", async () => {
     answer = () => problem(409, "quote-stale", "Algo ha cambiado mientras lo preparabas. Míralo otra vez.");
     show(book({ licences: LINES }));
@@ -249,7 +298,8 @@ describe("the register", () => {
 
   it("without anything ready, the families with something missing go first, and then what was asked for", async () => {
     const reach = { "a-Blanca": { portal: true, phone: null }, "a-Iris": { portal: false, phone: "+34600555101" }, "a-Mia": { portal: false, phone: null } };
-    answer = () => ({ told: 1 });
+    let reached: string[] = [];
+    answer = () => ({ told: reached.length, ids: reached });
     show(book({ licences: [line("Blanca", { lacks: ["photo"] }), line("Iris", { lacks: ["identity"] }), line("Mia", { lacks: ["photo"] }), line("Ana", { state: "requested" })], reach }));
     await tap("Avisar a las 3 familias");
     const items = within(screen.getByRole("dialog")).getAllByRole("listitem");
@@ -259,6 +309,11 @@ describe("the register", () => {
     ]);
     const whatsapp = within(items[1]!).getByRole("link");
     expect(decodeURIComponent(whatsapp.getAttribute("href")!)).toBe("https://wa.me/34600555101?text=Hola. Para pedir la licencia 2027 de Iris falta su DNI en vigor. Sin la licencia no puede competir.");
+    await tap("Enviar 1 aviso");
+    expect((await screen.findByRole("alert")).textContent).toContain("No le ha llegado a nadie por Zaltyko");
+    expect(screen.queryByText("Avisada hoy")).toBeNull();
+    reached = ["l-Blanca"];
+    asked = [];
     await tap("Enviar 1 aviso");
     await waitFor(() => expect(within(screen.getByRole("dialog")).getAllByText("Avisada hoy")).toHaveLength(1));
     expect(asked[0]).toMatchObject({ url: "licences/tell", body: { organizationId: "org", year: 2027 } });
@@ -274,6 +329,15 @@ describe("the register", () => {
     await waitFor(() => expect(h1()).toBe("Todas la tienen"));
     expect(asked[0]!.body).toMatchObject({ ids: ["l-Laura", "l-Marta"], change: { from: "requested", to: "held" } });
     expect(screen.queryByRole("region", { name: "Lo siguiente" })).toBeNull();
+  });
+
+  it("a year that is over is there to look at", async () => {
+    show(book({ licences: [line("Laura", { state: "held" }), line("Marta")], year: 2026, years: [2027, 2026], today: "2027-02-01" }));
+    expect(h1()).toBe("Licencias 2026");
+    expect(page()).toContain("Valió hasta el 31 de diciembre");
+    expect(screen.queryByRole("link", { name: "Añadir más licencias" })).toBeNull();
+    await tap(/Laura Prueba/);
+    expect(within(screen.getByRole("dialog")).getAllByRole("button").map((one) => one.textContent)).toEqual(["Cerrar"]);
   });
 
   it("goes from one year to another, and a club over its plan can only read", async () => {

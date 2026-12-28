@@ -61,7 +61,7 @@ export function LicenceSheet({
   const drop = () =>
     send<{ debt: "none" | "voided" | "kept" }>(
       { url: API, method: "DELETE", body: { organizationId, id: one.id }, name: "club-licence" },
-      ({ debt }) => onChanged(null, `${one.givenName} no la necesita este año.${debt === "kept" ? " Lo que ya estaba cobrado sigue en Cobros." : ""}`, true),
+      ({ debt }) => onChanged(null, `${one.givenName} no la necesita este año.${debt === "kept" ? " Lo que se le cobró por ella se queda en Cobros." : ""}`, true),
       stale
     );
 
@@ -80,11 +80,13 @@ export function LicenceSheet({
           ¿Quitar la licencia de {one.givenName}?
         </h2>
         <p>
-          {one.familyCents && one.owedCents !== null
-            ? one.owedCents < one.familyCents
-              ? `Ya ha pagado ${money(one.familyCents - one.owedCents, currency)}: lo cobrado se queda en Cobros, y devolverlo es cosa del club.`
-              : `${one.payer ?? "Su familia"} deja de deber ${money(one.owedCents, currency)}.`
-            : "Sale de la lista de este año."}
+          {one.chargedCents === null || one.owedCents === null
+            ? "Sale de la lista de este año."
+            : one.owedCents < one.chargedCents
+              ? `Ya ha pagado ${money(one.chargedCents - one.owedCents, currency)}: lo cobrado se queda en Cobros, y devolverlo es cosa del club.`
+              : one.shared
+                ? `${one.payer ?? "Su familia"} seguirá debiendo ${money(one.owedCents, currency)}: está en el mismo recibo que lo de su hermana, y se quita en Cobros.`
+                : `${one.payer ?? "Su familia"} deja de deber ${money(one.owedCents, currency)}.`}
         </p>
         {trouble}
         <p className="flex flex-wrap gap-2">
@@ -143,10 +145,10 @@ export function LicenceSheet({
         </section>
       ) : null}
 
-      {one.familyCents ? (
+      {one.chargedCents !== null || one.familyCents ? (
         <section className={card}>
           <h3 id={`${id}-money`} className="text-[21px] font-bold">
-            {isPaid(one) ? `Pagada: ${money(one.familyCents, currency)}` : one.owedCents === null ? (one.payer ? "No está cobrada" : "Falta decir quién paga") : `${one.payer ?? "Su familia"} debe ${money(one.owedCents, currency)}`}
+            {isPaid(one) ? `Pagada: ${money(one.chargedCents ?? one.familyCents, currency)}` : one.owedCents === null ? (one.twoHomes ? "Tiene dos familias" : one.payer ? "No está cobrada" : "Falta decir quién paga") : `${one.payer ?? "Su familia"} debe ${money(one.owedCents, currency)}`}
           </h3>
           {isPaid(one) || readOnly ? null : one.owedCents !== null && one.chargeId ? (
             howPaid ? (
@@ -165,6 +167,8 @@ export function LicenceSheet({
                 Ya ha pagado
               </ClubButton>
             )
+          ) : one.twoHomes ? (
+            <p className="text-club-soft">Desde Zaltyko todavía no se puede cobrar a quien tiene dos familias: arréglalo con ellas y apúntala cuando la pidas.</p>
           ) : (
             <Link href={one.payer ? `/owner/payments?${new URLSearchParams({ organizationId, vista: "cobrar", que: "licence" })}` : record} className="inline-flex min-h-11 items-center justify-self-start font-semibold underline underline-offset-4">
               {one.payer ? "Cobrarla en Cobros" : "Decirlo en su ficha"}
