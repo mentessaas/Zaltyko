@@ -55,6 +55,19 @@ looked at again. Going to an event of another club needs no check: who goes sees
    nobody else.
 3. The same SQL in production, the switch, and at least one checked club.
 
+## The legal words, proposed
+
+Written by an AI on 2026-12-28 and read by no lawyer. They go live with the switch in production, not before, and only with the yes of Elvis: the data contract
+changes its version, and an existing club is told 30 days before.
+
+| Where | Today | Proposed |
+|---|---|---|
+| `/contrato-datos` §11 | «Cada club ve solo lo suyo.» | «Cada club ve solo lo suyo, salvo lo que él mismo manda a un evento de otro club: el nombre, los apellidos, el año de nacimiento, la categoría, el equipo y quién entrena.» |
+| `/contrato-datos`, new point | nothing | «Eventos entre clubes. Tu club decide a qué evento va y a quién apunta, y antes de mandar nada ve los datos exactos y quién los recibe. Debe contar con el permiso de las familias. Desde que los recibe, el club que organiza responde de ellos y solo puede usarlos para ese evento. Los demás clubes no los ven. Treinta días después del evento borramos los nombres y las notas.» |
+| `/politica-privacidad` §9 | «Cada club ve solo lo suyo…» | The same exception, in one line |
+| `/politica-privacidad` §10 | nothing | «Si tu club apunta a tu gimnasta a un evento de otro club, ese club recibe su nombre, sus apellidos, su año de nacimiento, su categoría y quién entrena, y apunta el orden y las notas. Se borra a los 30 días. Pregunta a tu club si no quieres que vaya.» |
+| Public questions | «Cada academia ve solo lo suyo.» | «Cada academia ve solo lo suyo. Si va a un evento de otro club, ella elige qué nombres manda y se borran a los 30 días.» |
+
 ## Files
 
 | What | Where |

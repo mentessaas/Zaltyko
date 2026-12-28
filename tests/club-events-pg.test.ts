@@ -426,6 +426,11 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     };
     await erase(guest.organizationId);
     expect((await getOrganised(organiser.actor, id)).clubs.map(({ name }) => name)).toEqual([third.name]);
+    // With a confirmation signed by one of its people, an order and scores: nothing of it holds the club back.
+    await accept(organiser, id);
+    await actOnEvent(organiser.actor, id, eventActionSchema.parse({ organizationId: organiser.organizationId, action: "draw", categoryId: null }));
+    const [scored] = (await getOrganised(organiser.actor, id)).clubs.flatMap(({ entries }) => entries);
+    await actOnEvent(organiser.actor, id, eventActionSchema.parse({ organizationId: organiser.organizationId, action: "score", scores: [{ entryId: scored!.id, line: 0, score: 9_000 }] }));
     await erase(organiser.organizationId);
     await expect(getJoined(third.actor, stays)).rejects.toEqual(refused("NOT_FOUND"));
     expect(await stored(id)).toBe("[]");

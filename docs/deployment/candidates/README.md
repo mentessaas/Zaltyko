@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228180000_club_events_candidate.sql` | `3e13ec6c5e7083f207bbd7fa0e7f7a991b03db2ddc006407a04e52e08ca3e599` | No aplicada en ningún entorno |
+| `20261228180000_club_events_candidate.sql` | `3e13ec6c5e7083f207bbd7fa0e7f7a991b03db2ddc006407a04e52e08ca3e599` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
 
 Six tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038 and 0039):
 `club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs`, `club_event_entries` and `club_event_scores`. No row that exists
@@ -230,11 +230,11 @@ removes the column afterwards.
 To undo it: `alter table zaltyko.groups drop column monthly_price_plan_id;`
 (the fee chosen for each group is lost; the fees gymnasts already have stay).
 
-## 2026-11-24 — Private academy logo (not applied)
+## 2026-11-24 — Private academy logo
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261124120000_organization_logos_candidate.sql` | `5069c597bdaa26adc3a52504ef812a9a44d872dc3b4bd754ccd513ff6f53d08a` | No aplicada en ningún entorno |
+| `20261124120000_organization_logos_candidate.sql` | `5069c597bdaa26adc3a52504ef812a9a44d872dc3b4bd754ccd513ff6f53d08a` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
 
 Adds `zaltyko.organizations.logo_path` and the private `organization-logos`
 bucket (PNG, JPEG or WebP, up to 1 MB). Objects use
