@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useMemo, useState, type RefObject } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
-import { weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { MAIN_NAME, weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { dScore, rateOf, type Track } from "@/modules/group-season/domain/macro/macro";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
 import { appsOf, sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
 import { allApps, decimal, hoursText, judged, macroHeadline, macroNotes, SPORT_WORDS } from "@/modules/group-season/domain/macro/words";
-import { dayText } from "@/modules/group-season/domain/words-of-days";
+import { dayText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubButton } from "../../controls";
 import { Cloth, groupVars } from "../../Leotard";
@@ -63,7 +63,7 @@ export function MacroScreen({
   const bonus = scores.reduce((sum, one) => sum + one.bonus, 0);
   const fixed = scores.every(({ points }) => points !== null);
   const facts: ReadonlyArray<readonly [string, string, string]> = [
-    ["Competición principal", dayText(main.date), main.name],
+    ["Competición principal", dayText(main.date), main.name === MAIN_NAME ? weekdayOf(main.date) : main.name],
     sport === "gr"
       ? ["Dificultad corporal", decimal(dScore(plan, "DB").points!), "en cada ejercicio, con lo que llega a tiempo"]
       : [

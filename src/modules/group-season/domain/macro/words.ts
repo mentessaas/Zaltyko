@@ -111,7 +111,7 @@ export function macroNotes({ plan }: MacroSeason): string[] {
   const old = level.most && youngest > level.most ? levels.find(({ most }) => (most ?? 0) >= youngest) : undefined;
   return [
     ...(lost * 2 > reqs.length && sport !== "gr" ? [`Más de la mitad de ${level.name} no llega. Es mejor competir en un nivel más bajo, o dejar este para la temporada que viene.`] : []),
-    ...(late.length ? [`No llegan a 3 sobre 4: ${namesText(late)}. ${what}`] : []),
+    ...(late.length ? [`No llegan a 3 sobre 4: ${namesText(late)}. ${what}${plan.input.controls.length ? "" : " Si alguno ya les sale, márcalo más abajo: el plan se rehace con él."}`] : []),
     ...(level.most && youngest > level.most
       ? [`En ${level.name} se compite hasta los ${level.most} años que se cumplen ese año, y el más pequeño tiene ${youngest}.${old ? ` Por edad les toca ${old.name}.` : ""}`]
       : []),

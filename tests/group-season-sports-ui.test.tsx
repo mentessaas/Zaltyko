@@ -130,6 +130,17 @@ describe("the macrocycle of each sport", () => {
     expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object/);
   });
 
+  it("made in the middle of the year, says that what already comes out can be marked, and does not say the same twice", () => {
+    const answers = compete("gri2", { from: TODAY, main: "2027-04-13", to: "2027-05-08", days: [2, 4], minutes: 60, youngest: 8, name: "Competición principal", exercises: ["libres"] });
+    render(<GroupSeason {...props(["gr"], { saved: { answers, revision: 1 } })} />);
+    expect(screen.getByText(/No llegan a 3 sobre 4: .* Si alguno ya les sale, márcalo más abajo/)).toBeTruthy();
+    expect(screen.getAllByText("Competición principal", { selector: "dt" })).toHaveLength(1);
+    expect(screen.getByText("martes")).toBeTruthy();
+    // With free hands they handle rope and ball, and it is said that nobody judges it.
+    expect(screen.getByRole("heading", { level: 3, name: "Aparato: cuerda y pelota" })).toBeTruthy();
+    expect(screen.getByText(/No se juzga: se compite a manos libres/)).toBeTruthy();
+  });
+
   it("says the physical preparation of the year, general and special, and how the FIG measures it", () => {
     render(<GroupSeason {...props(["gam"], { saved: { answers: compete("gam2"), revision: 4 } })} />);
     const section = within(screen.getByRole("heading", { level: 2, name: "Preparación física del año" }).closest("section")!);
