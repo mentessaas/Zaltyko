@@ -39,6 +39,21 @@ export const SCORE_MAX = 999_999;
 /** Headings that almost every call has, for whoever starts from nothing. */
 export const CALL_HEADINGS = "Horario previsto:\nReglamento:\nPremios:\nMúsica (cómo y hasta cuándo):\nLicencia o seguro:\nEntrenadoras y acompañantes:\nFotos y vídeos:";
 
+const HEADINGS = new Set(CALL_HEADINGS.split("\n"));
+/** Those that she left without anything are not read by the clubs. */
+export const withoutEmptyHeadings = (details: string): string => {
+  const lines = details.split("\n");
+  // Under a heading there may be more lines: it is empty when what follows is another heading, or nothing.
+  return lines
+    .filter((line, index) => {
+      if (!HEADINGS.has(line.trim())) return true;
+      const next = lines.slice(index + 1).find((other) => other.trim());
+      return Boolean(next) && ![...HEADINGS].some((heading) => next!.trim().startsWith(heading));
+    })
+    .join("\n")
+    .trim();
+};
+
 export interface Passing {
   id: string;
   categoryId: string;

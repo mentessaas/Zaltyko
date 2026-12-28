@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { presetsFor } from "@/modules/club-events/domain/category-presets";
-import { apparatusOf, draw, isWhole, places, readScore, rotationOf, scoreText, teamPlaces, totalOf } from "@/modules/club-events/domain/competition";
+import { apparatusOf, CALL_HEADINGS, draw, isWhole, places, readScore, rotationOf, scoreText, teamPlaces, totalOf, withoutEmptyHeadings } from "@/modules/club-events/domain/competition";
 
 const one = (id: string, categoryId = "a", team: string | null = null, clubId = "c1") => ({ id, categoryId, clubId, team });
 
@@ -37,6 +37,12 @@ describe("the draw", () => {
     }));
     expect(new Set(seen).size).toBe(6);
   });
+});
+
+it("the headings that she left empty are not published", () => {
+  expect(withoutEmptyHeadings("Horario previsto: de 9 a 14\nReglamento:\nPremios:\nMedallas para todas\nFotos y vídeos:")).toBe("Horario previsto: de 9 a 14\nPremios:\nMedallas para todas");
+  expect(withoutEmptyHeadings(CALL_HEADINGS)).toBe("");
+  expect(withoutEmptyHeadings("Lo que quiera:\n")).toBe("Lo que quiera:");
 });
 
 describe("the results", () => {

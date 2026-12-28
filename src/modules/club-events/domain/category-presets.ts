@@ -29,7 +29,7 @@ function spain(discipline: EventDiscipline): PresetList[] {
   const all = [...apparatusOf(discipline, "ES")];
   const lists = competitions.map((competition) => ({
     label: competition.name,
-    source: `${source.title}, página ${competition.page}`,
+    source: `${source.title}, ${/ (y|a) /.test(competition.page) ? "páginas" : "página"} ${competition.page}`,
     categories: competition.categories.map(({ name, oldest, youngest, apparatus }) => ({
       name,
       bornFrom: oldest,

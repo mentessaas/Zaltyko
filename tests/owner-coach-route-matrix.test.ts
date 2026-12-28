@@ -698,6 +698,13 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "GET owner/academy-settings/logo/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/academy-settings/logo/route.ts": { guard: "resolveOwnerScope" },
   "DELETE owner/academy-settings/logo/route.ts": { guard: "resolveOwnerScope" },
+  // Events between clubs: one door for all of them (club-events-http.ts), which asks for the management surface.
+  "POST owner/events/route.ts": { guard: "resolveOwnerScope", via: "src/modules/club-events/application/shared.ts" },
+  "PUT owner/events/[eventId]/route.ts": { guard: "resolveOwnerScope", via: "src/modules/club-events/application/shared.ts" },
+  "POST owner/events/[eventId]/route.ts": { guard: "resolveOwnerScope", via: "src/modules/club-events/application/shared.ts" },
+  "POST owner/events/[eventId]/list/route.ts": { guard: "resolveOwnerScope", via: "src/modules/club-events/application/shared.ts" },
+  "POST owner/joined-events/route.ts": { guard: "resolveOwnerScope", via: "src/modules/club-events/application/shared.ts" },
+  "POST owner/joined-events/[participationId]/route.ts": { guard: "resolveOwnerScope", via: "src/modules/club-events/application/shared.ts" },
   "PATCH owner/guardians/[guardianId]/contacts/route.ts": { guard: "resolveOwnerScope" },
   "PATCH owner/guardians/[guardianId]/profile/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/health-score/targets/route.ts": { guard: "resolveOwnerScope" },

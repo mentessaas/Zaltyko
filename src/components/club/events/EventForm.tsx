@@ -22,6 +22,7 @@ import {
 import {
   apparatusOf,
   CALL_HEADINGS,
+  withoutEmptyHeadings,
   DISCIPLINES,
   type EventDiscipline,
 } from "@/modules/club-events/domain/competition";
@@ -210,7 +211,7 @@ export function EventForm({
       places: whole(places),
       clubPlaces: whole(clubPlaces),
       asksJudge,
-      details: details || null,
+      details: withoutEmptyHeadings(details) || null,
       contact: contact || null,
       categories: categories.map((one) => ({
         ...(one.id ? { id: one.id } : {}),
@@ -760,45 +761,47 @@ function Presets({
   const list = lists.find(({ label }) => label === which);
   if (!lists.length) return null;
   return (
-    <div className="grid gap-2 rounded-[18px] bg-club-fill p-4 [--club-fill:var(--club-bg)]">
-      <label htmlFor={id} className="font-semibold">
-        Traer categorías de la federación
-      </label>
-      <select
-        id={id}
-        value={which}
-        onChange={(changed) => setWhich(changed.target.value)}
-        className={fieldClass}
-      >
-        <option value="">Elige una competición</option>
-        {lists.map(({ label }) => (
-          <option key={label}>{label}</option>
-        ))}
-      </select>
-      {list ? (
-        <>
-          <div
-            role="group"
-            aria-label={`Categorías: ${list.label}`}
-            className="flex flex-wrap gap-1.5"
-          >
-            {list.categories.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                aria-pressed={chosen.includes(preset.name)}
-                onClick={() => onToggle(preset)}
-                className="min-h-11 rounded-[14px] bg-club-fill px-3.5 text-[15px] font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
-              >
-                {preset.name}
-              </button>
-            ))}
-          </div>
-          <p className="text-[15px] text-club-soft">
-            De la {list.source}. Puedes cambiar lo que quieras después.
-          </p>
-        </>
-      ) : null}
+    <div className="rounded-[18px] bg-club-fill p-4">
+      <div className="grid gap-2 [--club-fill:var(--club-bg)]">
+        <label htmlFor={id} className="font-semibold">
+          Traer categorías de la federación
+        </label>
+        <select
+          id={id}
+          value={which}
+          onChange={(changed) => setWhich(changed.target.value)}
+          className={fieldClass}
+        >
+          <option value="">Elige una competición</option>
+          {lists.map(({ label }) => (
+            <option key={label}>{label}</option>
+          ))}
+        </select>
+        {list ? (
+          <>
+            <div
+              role="group"
+              aria-label={`Categorías: ${list.label}`}
+              className="flex flex-wrap gap-1.5"
+            >
+              {list.categories.map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  aria-pressed={chosen.includes(preset.name)}
+                  onClick={() => onToggle(preset)}
+                  className="min-h-11 rounded-[14px] bg-club-fill px-3.5 text-[15px] font-semibold aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-[15px] text-club-soft">
+              De la {list.source}. Puedes cambiar lo que quieras después.
+            </p>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
