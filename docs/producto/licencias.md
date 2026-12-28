@@ -25,12 +25,15 @@ offences of the year. The one of the club and of its coach go first. Without it 
 
 - **No paper ever comes in.** They are identity documents and photographs of minors: here is only whether one is missing.
 - **Ready** is paid and with nothing missing. The club can mark another one as asked for all the same: some pay it in advance.
-- **What the family owes is «Cobrar otra cosa»:** a charge of kind `licence` with the name of the year («Licencia 2027»), found by the gymnast and that name.
-  Whoever was already charged there is not charged again. Each one has its own invoice, also between sisters.
-- **Who has nobody who pays** has her licence written down all the same, and it says so.
+- **What the family owes is «Cobrar otra cosa»:** a charge of kind `licence`, found by the gymnast and the year in its name («Licencia 2027», «Federativa 2027
+  escuela») or, in a name without a year, by when it was written down (from November to October). Whoever was already charged there is not charged again, and
+  last year's never passes for this one's. What counts is what was written down in Cobros, not what the register said it would be.
+- **Each one has its own invoice**, also between sisters. One that was charged with her sister's in Cobros cannot be taken back alone, and it is said.
+- **Who has nobody who pays, or two homes at once,** has her licence written down all the same, and it says so.
 - **Each family is told only of its own gymnasts**, in the portal, once a day at most, by the same notices as always. Whoever does not come into the portal is
   left for the club, with the message ready for WhatsApp. The text is written by the server.
 - **Not needed after all:** only before it is asked for. What was owed goes with it while nobody has paid any of it; what is paid stays in Cobros.
+- **A year that is over** is there to look at: nothing in it can be changed.
 - **Only owner and administrator with every site:** a federation looks at the whole club, and families are shared by every site.
 - The log says how many and which number, never a name, a kind or a telephone (ADR-0006).
 

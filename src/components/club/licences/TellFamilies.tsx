@@ -42,13 +42,15 @@ export function TellFamilies({
   }, []);
   const reach = (message: FamilyMessage) => book.reach[message.athleteIds[0]!] ?? { portal: false, phone: null };
   const byPortal = canTell ? messages.filter((message) => reach(message).portal && !toldToday(message)) : [];
+  /** Who has not been told today, in whatever way. */
+  const left = messages.filter((message) => !toldToday(message)).length;
   const count = (n: number) => (n === 1 ? "1 aviso" : `${n} avisos`);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-6">
       <div>
         <h2 ref={title} tabIndex={-1} className="text-[26px] font-bold leading-tight outline-none">
-          {messages.length === 1 ? "Un aviso a 1 familia" : `Un aviso a ${messages.length} familias`}
+          {left === 1 ? "Un aviso a 1 familia" : `Un aviso a ${left} familias`}
         </h2>
         <p className="mt-1 text-club-soft">Cada una lee solo lo suyo.</p>
       </div>

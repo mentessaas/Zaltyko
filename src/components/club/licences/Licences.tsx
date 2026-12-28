@@ -102,7 +102,7 @@ function Register({ organizationId, book, groups, canTell, at, readOnly, ended }
     setSeen(book);
     setLines(book.licences);
   }
-  const [tab, setTab] = useState<LicenceState>(ended ? "held" : "missing");
+  const [tab, setTab] = useState<LicenceState>(() => (ended ? undefined : (["missing", "requested"] as const).find((state) => lines.some((one) => one.state === state))) ?? "held");
   const [openId, setOpenId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "asked">("list");
   const [telling, setTelling] = useState(false);

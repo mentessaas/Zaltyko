@@ -316,19 +316,31 @@ describe("the register", () => {
     asked = [];
     await tap("Enviar 1 aviso");
     await waitFor(() => expect(within(screen.getByRole("dialog")).getAllByText("Avisada hoy")).toHaveLength(1));
+    // Who has been told counts no more.
+    const heading = () => within(screen.getByRole("dialog")).getByRole("heading", { level: 2 }).textContent;
+    expect(heading()).toBe("Un aviso a 2 familias");
     expect(asked[0]).toMatchObject({ url: "licences/tell", body: { organizationId: "org", year: 2027 } });
     whatsapp.addEventListener("click", (event) => event.preventDefault());
     await user.click(whatsapp);
     await waitFor(() => expect(asked[1]).toMatchObject({ method: "PATCH", body: { ids: ["l-Iris"], change: { told: true } } }));
+    expect(heading()).toBe("Un aviso a 1 familia");
   });
 
   it("asks if they have arrived once nothing else can be done, and then it is all in order", async () => {
     show(book({ licences: [line("Laura", { state: "requested" }), line("Marta", { state: "requested" })] }));
     expect(h1()).toBe("Están todas pedidas");
+    // It opens where there is something to see.
+    expect(screen.getByRole("button", { name: "Pedidas (2)" }).getAttribute("aria-pressed")).toBe("true");
     await tap("Sí, ya las tenemos");
     await waitFor(() => expect(h1()).toBe("Todas la tienen"));
     expect(asked[0]!.body).toMatchObject({ ids: ["l-Laura", "l-Marta"], change: { from: "requested", to: "held" } });
     expect(screen.queryByRole("region", { name: "Lo siguiente" })).toBeNull();
+  });
+
+  it("opens on the ones they have when nothing is left to do", () => {
+    show(book({ licences: [line("Laura", { state: "held" })] }));
+    expect(screen.getByRole("button", { name: "La tienen (1)" }).getAttribute("aria-pressed")).toBe("true");
+    expect(page()).toContain("Laura Prueba");
   });
 
   it("a year that is over is there to look at", async () => {
