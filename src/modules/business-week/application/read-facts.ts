@@ -213,11 +213,12 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     if (family.currency !== currency || !late.length) return [];
     const local = (value: string): Day => localDate(new Date(value), zone);
     const payer = payerOf.get(`${family.familyId} ${family.payerName}`);
+    const things = [...new Set(late.flatMap(({ name }) => name ?? []))];
     return [{
       family: family.familyId, payer: payer?.called ?? family.payerName, phone: payer?.phone ?? null,
       gymnasts: [...new Set(late.flatMap(({ athleteId, athleteName }) => (athleteId && nameOf.get(athleteId)) || athleteName || []))], cents: Number(family.overdueCents),
       since: late.map(({ dueAt }) => local(dueAt)).sort()[0]!, months: late.flatMap(({ name, servicePeriodStart }) => (name ? [] : [servicePeriodStart.slice(0, 7)])).sort(),
-      things: [...new Set(late.flatMap(({ name }) => name ?? []))],
+      ...(things.length ? { things } : {}),
       group: late.flatMap(({ groupIds }) => groupIds)[0] ?? null,
     }];
   });
