@@ -137,6 +137,13 @@ describe("«Cobrar otra cosa»", () => {
     expect(asked[0]!.body).toMatchObject({ athleteIds: ["a-Leo"], expectedCents: 3000 });
   });
 
+  it("says at once that everybody has it, before anything is touched", () => {
+    render(<ExtraCharge {...props("enrolment", {}, { has: [{ kind: "enrolment", name: "Matrícula 2026-27", athleteIds: GIRLS.map(({ athleteId }) => athleteId) }] })} />);
+    expect(form()).toContain("Todas la tienen ya.");
+    expect(form()).toContain("Nadie más");
+    expect(form()).not.toContain("Quitar a alguna");
+  });
+
   it("leaves out, and says so, whoever has nobody to pay for her", async () => {
     render(<ExtraCharge {...props("enrolment", {}, { gymnasts: [...GIRLS, girl("Zoe", "mini", { familyId: null, familyPayerId: null, payerName: null })] })} />);
     expect(form()).toContain("3 gimnastas, 2 familias");

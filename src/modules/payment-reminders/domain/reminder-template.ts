@@ -266,7 +266,8 @@ export function renderReminder(
 ): RenderedReminder {
   const normalized = normalizeTemplateDraft(draft);
   const variables = buildVariables(context, normalized.paymentInstructions);
-  const subjectTemplate = normalized.subject ?? DEFAULT_SUBJECT;
+  // An enrolment or a licence is not a «cuota».
+  const subjectTemplate = normalized.subject ?? (context.charges.some(({ extraName }) => extraName) ? DEFAULT_SUBJECT.replace("cuota", "pago") : DEFAULT_SUBJECT);
   const bodyTemplate = normalized.body ?? DEFAULT_BODY;
 
   const subject = singleLine(substitute(subjectTemplate, variables, singleLine));

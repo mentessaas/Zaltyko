@@ -22,11 +22,11 @@ To undo it, with no club closing: drop `zaltyko_domain_private.erase_closed_orga
 give the four `reject_…`/`prevent_…` functions back their body without the `DELETE` branch, and
 drop `is_organization_being_erased(uuid)`, `is_account_needed(uuid)` and `organization_closures`.
 
-## 2026-12-28 — What a club charges besides the month (not applied anywhere)
+## 2026-12-28 — What a club charges besides the month (staging only)
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228180000_extra_charges_candidate.sql` | `d2fd6fd91f93baa32a23566f457cc3143b2e8e8595baa4884b3c93ef1246a4be` | Sin aplicar. Pide el sí de Elvis, uno para staging y otro para producción |
+| `20261228180000_extra_charges_candidate.sql` | `d2fd6fd91f93baa32a23566f457cc3143b2e8e8595baa4884b3c93ef1246a4be` | Aplicada solo en staging el 28-12-2026, con la autorización de Elvis. En producción, no |
 
 Adds one table, `zaltyko.extra_charges`: for each invoice line that is not the month, what it is
 (enrolment, licence, competition, leotard or whatever the club names), whose, and what the

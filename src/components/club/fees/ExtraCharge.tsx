@@ -382,6 +382,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
             ))}
           </div>
           {said("groups")}
+          {inGroups.length && !missing.length && !wrong ? <p className="font-semibold">Todas {words.already}.</p> : null}
           {inGroups.length > missing.length && missing.length ? (
             <p className="text-[15px] text-club-soft">
               {inGroups.length - missing.length === 1 ? "Una" : inGroups.length - missing.length} ya {words.already.startsWith("lo") ? "lo" : "la"} {inGroups.length - missing.length === 1 ? "tiene" : "tienen"}: no se
@@ -457,7 +458,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
         {/* Above the menu of a phone. With large letters or a phone on its side it would cover the form: then it goes at the end. */}
         <div data-bar className="bottom-[calc(var(--club-tabs-height,0px)+10px)] z-20 grid gap-2.5 rounded-[20px] bg-club-bg p-4 [@media(min-height:36rem)]:sticky shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2026] lg:bottom-4">
           <p className="flex items-baseline justify-between gap-3">
-            <span>{going.length ? `${count(going.length, "gimnasta", "gimnastas")}, ${count(families, "familia", "familias")}` : "Todavía nadie"}</span>
+            <span>{going.length ? `${count(going.length, "gimnasta", "gimnastas")}, ${count(families, "familia", "familias")}` : inGroups.length && !missing.length ? "Nadie más" : "Todavía nadie"}</span>
             <b className="font-club-display text-[26px] font-bold leading-none">{going.length && priced ? money(total(going), currency) : ""}</b>
           </p>
           {toFederation !== null && going.length ? <p className="text-[15px] text-club-soft">A la federación le pagas {money(toFederation * going.length, currency)}.</p> : null}

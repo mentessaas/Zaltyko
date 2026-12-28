@@ -251,6 +251,19 @@ export function ClubFees(props: ClubFeesProps) {
         </p>
       ) : null}
       {things.length ? <ThingTiles things={things} month={ofMonths.length ? amounts(ofMonths) : billed.length ? "Cobradas" : null} filter={filters.thing ?? null} onFilter={(thing) => go({ thing })} /> : null}
+      {/* Beside its tile: with a whole club in the list, at the end nobody would find it. */}
+      {chosen && chosen.paidFamilies < chosen.families && !readOnly && !filters.paid ? (
+        <UndoThing
+          key={`${chosen.kind}:${chosen.name}`}
+          organizationId={organizationId}
+          locationId={locationId}
+          thing={chosen}
+          onDone={(text) => {
+            finish(text);
+            go({ thing: null });
+          }}
+        />
+      ) : null}
 
       {tiles.length > 1 || filters.groupId ? (
         <div
@@ -446,10 +459,6 @@ export function ClubFees(props: ClubFeesProps) {
                   : "Nadie debe nada."}
             </p>
           ) : null}
-          {chosen && chosen.paidFamilies < chosen.families && !readOnly && !filters.paid ? <UndoThing key={`${chosen.kind}:${chosen.name}`} organizationId={organizationId} locationId={locationId} thing={chosen} onDone={(text) => {
-            finish(text);
-            go({ thing: null });
-          }} /> : null}
           {list.length < total ? (
             <ClubButton
               tone="soft"

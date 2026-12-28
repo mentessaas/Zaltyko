@@ -84,12 +84,12 @@ export function UndoThing({ organizationId, locationId, thing, onDone }: { organ
 
   if (!asking)
     return (
-      <button type="button" onClick={() => setAsking(true)} className="mt-4 inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline">
+      <button type="button" onClick={() => setAsking(true)} className="-mt-2 mb-3 inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline">
         Me he equivocado con {thing.name}
       </button>
     );
   return (
-    <div className="mt-4 grid max-w-[560px] gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">
+    <div className="mb-4 grid max-w-[560px] gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">
       <p className="font-semibold">¿Quitar {thing.name}?</p>
       <p className="text-club-soft">
         {thing.families - thing.paidFamilies === 1 ? "Lo debe 1 familia" : `Lo deben ${thing.families - thing.paidFamilies} familias`}: {money(thing.outstandingCents, thing.currency)}. Dejan de deberlo
