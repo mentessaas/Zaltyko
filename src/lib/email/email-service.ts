@@ -41,7 +41,8 @@ export interface SendEmailOptions {
    * no puede impedir una confirmación legal. Siguen aplicando las preferencias
    * de notificación, la elegibilidad de la academia y la dedupe. No tiene
    * efecto con `purpose: "marketing"`. Usarla solo en envíos con obligación
-   * legal revisada (hoy: contract-confirmation-email.ts).
+   * legal revisada (hoy: contract-confirmation-email.ts y el justificante de
+   * contract-withdrawal-email.ts, TRLGDCU art. 106 bis).
    */
   legallyRequired?: true;
 }

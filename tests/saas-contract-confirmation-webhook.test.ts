@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     limitQueue: [] as unknown[][],
     returningQueue: [] as unknown[][],
     committed: false,
+    withdrawn: [] as unknown[],
   };
   function chain(): Record<string, unknown> {
     const query: Record<string, unknown> = {};
@@ -42,6 +43,8 @@ const mocks = vi.hoisted(() => {
     select: () => chain(),
     insert: () => chain(),
     update: () => chain(),
+    // Only one query is written by hand: whether the club left the contract.
+    execute: async () => ({ rows: state.withdrawn }),
   };
   return {
     state,
@@ -209,6 +212,7 @@ beforeEach(() => {
   mocks.state.limitQueue.length = 0;
   mocks.state.returningQueue.length = 0;
   mocks.state.committed = false;
+  mocks.state.withdrawn = [];
   mocks.transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => {
     const result = await fn(mocks.client);
     mocks.state.committed = true;
@@ -223,6 +227,16 @@ beforeEach(() => {
 });
 
 describe("confirmación de la contratación desde el webhook SaaS", () => {
+  it("un pago que llega tarde no devuelve el plan a quien ya desistió del contrato", async () => {
+    queueFirstPurchase();
+    mocks.state.withdrawn = [{ withdrawn: 1 }];
+
+    await expect(processSaasBillingWebhook({ event, rawBody, config })).resolves.toEqual({ duplicate: false, ignored: true, quarantined: false });
+    expect(mocks.lock).toHaveBeenCalledTimes(1);
+    expect(mocks.grant).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
   it("el primer invoice.paid confirma la contratación una vez, después del commit", async () => {
     queueFirstPurchase();
     let committedBeforeSend: boolean | null = null;
