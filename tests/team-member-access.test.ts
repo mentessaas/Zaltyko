@@ -47,6 +47,7 @@ const WITHOUT_ASKING: Record<string, [reads: number, why: string]> = {
   "src/modules/saas-billing/application/contract-confirmation-email.ts": [1, "the email of who signed that contract"],
   "src/modules/coach-account/application/coach-profile.ts": [2, "where she coaches or did, for her own curriculum: it opens nothing, and who answers has to be active"],
   "src/modules/data-rights/application/account-erasure.ts": [2, "erases an account, in whatever state it is"],
+  "src/modules/data-rights/application/club-closure.ts": [1, "whether an account still has another club, also one that has suspended it"],
   "src/modules/data-rights/application/canonical-academy-return.ts": [1, "the copy of everything the academy has"],
   "src/modules/staff/application/canonical-team-access.ts": [4, "the list of the team, the seats of the plan, who already has one, and one that asks after a condition"],
   "src/modules/staff/application/member-access.ts": [3, "the access that is being taken away or given back"],

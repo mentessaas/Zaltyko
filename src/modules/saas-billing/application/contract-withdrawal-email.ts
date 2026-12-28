@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
-import { escapeHtml } from "@/lib/email/escape-html";
+import { plainEmail, type PlainEmail } from "@/lib/email/plain-email";
 import { getCommercialLaunchProfile } from "@/lib/launch/commercial-launch-profile";
 import { logger } from "@/lib/logger";
 import { getAtRiskAlertRecipient } from "@/modules/habitual-use/domain/flags";
@@ -37,22 +37,6 @@ function moment(date: Date): string {
   return `${long.format(date)}, a las ${clock.format(date)} (hora de Madrid)`;
 }
 
-function page(subject: string, paragraphs: readonly string[]) {
-  return {
-    subject,
-    text: paragraphs.join("\n\n"),
-    html: `<!DOCTYPE html>
-<html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${escapeHtml(subject)}</title></head>
-<body style="margin: 0; padding: 32px 16px; background-color: #f1f1f7; font-family: Figtree, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;">
-<div style="max-width: 600px; margin: 0 auto; padding: 32px 28px 16px; background-color: #ffffff; border-radius: 18px; color: #161a3a; font-size: 16px; line-height: 1.5;">
-${paragraphs.map((line) => `<p style="margin: 0 0 16px 0;">${escapeHtml(line)}</p>`).join("\n")}
-</div>
-</body>
-</html>`,
-  };
-}
-
 /** The receipt the law asks for: what was declared, and its date and time (art. 106 bis TRLGDCU). */
 export function buildWithdrawalReceipt(notice: WithdrawalNotice, supportEmail: string) {
   const { refund } = notice;
@@ -61,7 +45,7 @@ export function buildWithdrawalReceipt(notice: WithdrawalNotice, supportEmail: s
     : refund.refundCents === 0
       ? "No hay nada que devolver."
       : `Te devolvemos ${formatEuroCentsExact(refund.refundCents)}: pagaste ${formatEuroCentsExact(refund.paidCents)} y has usado ${refund.usedDays} de ${refund.totalDays} días. Llega por el mismo medio con el que pagaste, en 14 días como máximo.`;
-  return page(`${notice.environment === "test" ? "[Modo prueba] " : ""}Hemos recibido tu desistimiento`, [
+  return plainEmail(`${notice.environment === "test" ? "[Modo prueba] " : ""}Hemos recibido tu desistimiento`, [
     `Hola${notice.declarant.name ? `, ${notice.declarant.name}` : ""}:`,
     `Hemos recibido tu desistimiento el ${moment(notice.receivedAt)}. Guarda este correo: es tu justificante.`,
     `Esto es lo que nos has comunicado: «${notice.statement}»`,
@@ -99,7 +83,7 @@ export function buildWithdrawalAlert(notice: WithdrawalNotice, result: Withdrawa
     ...(result.receiptSent ? [] : [`El justificante del club no ha salido. Zaltyko lo intenta cada mañana y te avisa cuando salga. Si el ${on(2)} no te ha llegado ese aviso, mándaselo tú a ${notice.declarant.email ?? "la dirección del club"}.`]),
     ...(result.refundedCents === 0 ? [] : ["Emite la factura rectificativa. El borrador sale solo cuando se devuelve el dinero."]),
   ];
-  return page(`${notice.environment === "test" ? "[Modo prueba] " : ""}${notice.clubName} ha desistido del contrato`, [
+  return plainEmail(`${notice.environment === "test" ? "[Modo prueba] " : ""}${notice.clubName} ha desistido del contrato`, [
     `${notice.clubName} ha desistido del plan Club el ${moment(notice.receivedAt)}.`,
     said,
     ...(pending.length ? ["Lo que tienes que hacer tú:", ...pending.map((line) => `- ${line}`)] : ["No tienes que hacer nada."]),
@@ -110,7 +94,7 @@ export function buildWithdrawalAlert(notice: WithdrawalNotice, result: Withdrawa
  * Whether it has gone out, now or before. The sender refuses a key it has seen,
  * also when that time it failed, so each day has its own.
  */
-async function send(notice: WithdrawalNotice, to: string, kind: string, content: ReturnType<typeof page>, replyTo: string) {
+async function send(notice: WithdrawalNotice, to: string, kind: string, content: PlainEmail, replyTo: string) {
   const key = `${notice.recordKey}:${kind}:`;
   try {
     const sent = await db.execute(sql`

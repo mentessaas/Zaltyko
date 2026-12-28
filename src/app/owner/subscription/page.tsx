@@ -5,6 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { OwnerSaasBillingManager } from "@/components/owner-dashboard/OwnerSaasBillingManager";
+import { OwnerClubClosure } from "@/components/owner-dashboard/OwnerClubClosure";
 import { OwnerAcademyDataExport } from "@/components/owner-dashboard/OwnerAcademyDataExport";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { db } from "@/db";
@@ -110,6 +111,7 @@ export default async function OwnerSaasBillingPage({
       organization.locationScopeMode === "all" ? (
         <div className="mx-auto max-w-5xl px-5">
           <OwnerAcademyDataExport organizationId={organization.organizationId} />
+          <OwnerClubClosure key={organization.organizationId} organizationId={organization.organizationId} />
         </div>
       ) : null}
     </OwnerWorkspacePageShell>

@@ -7,9 +7,9 @@
  * Describe lo que hace PostgreSQL con las claves foráneas al borrar una
  * gimnasta, una pertenencia o una academia, y al suprimir una cuenta con
  * `account-erasure.ts` (tras el candidato de supresión de cuentas). No es un
- * procedimiento de borrado ni lo autoriza: ningún flujo de Zaltyko borra
- * gimnastas, fichas del equipo ni academias (se archivan), y el plan de
- * disposición sigue bloqueado.
+ * procedimiento de borrado ni lo autoriza: ningún flujo de Zaltyko borra una
+ * gimnasta ni una ficha del equipo sueltas (se archivan). Un club entero sí,
+ * cuando lo pide su dirección: docs/privacy/cerrar-un-club.md.
  * `tests/data-rights-activated-modules-contract.test.ts` deduce cada efecto
  * de los candidatos SQL y falla si esta tabla y el SQL dejan de coincidir.
  */

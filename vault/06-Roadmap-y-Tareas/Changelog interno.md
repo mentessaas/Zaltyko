@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — Cerrar un club y borrar sus datos (falta aplicar su SQL)
+
+- En «Plan y facturación», debajo de la descarga de datos: «Cerrar el club». Lo pide la dirección escribiendo el nombre del club. Durante 30 días todo sigue igual y se puede echar atrás; después se borra solo, en la ronda diaria.
+- Se borra el club entero en una sola operación, también su registro de acciones, sus archivos, los correos guardados y las cuentas que no tengan otro club. Queda cinco años el nombre del club y lo que contrató, sin datos de personas.
+- **Si algo falla no se queda a medias:** o se borra todo o nada, se reintenta cada mañana y llega un aviso. Una tabla nueva que cuelgue del club se borra sin tocar el código.
+- La base de datos obliga a los 30 días y sigue sin dejar que nadie toque el registro de un club que no se está borrando.
+- SQL candidato `20261228120000_club_closure_candidate.sql`, sin aplicar en ningún sitio. Sin él, el botón no aparece. `docs/privacy/cerrar-un-club.md`.
+
 ## 2026-12-28 — Desistir del contrato desde «Plan y facturación»
 
 - La ley lo exige desde el 25 de enero de 2027 (art. 106 bis TRLGDCU): un botón «Desistir del contrato aquí», otro «Confirmar desistimiento» y un justificante por correo con lo comunicado, la fecha y la hora.

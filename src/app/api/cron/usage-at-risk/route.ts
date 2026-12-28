@@ -4,6 +4,7 @@ import { runCronWithLease } from "@/lib/cron-lease";
 import { logger } from "@/lib/logger";
 import { runAtRiskAlert } from "@/modules/habitual-use/application/at-risk-alert";
 import { runSignupAlert } from "@/modules/habitual-use/application/signup-alert";
+import { runClubClosures } from "@/modules/data-rights/application/club-closure";
 import { finishPendingWithdrawals } from "@/modules/saas-billing/application/contract-withdrawal-service";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,8 @@ export const maxDuration = 300;
  * ZALTYKO_USAGE_METRICS_ENABLED, ZALTYKO_AT_RISK_ALERTS_ENABLED y un destinatario
  * en ZALTYKO_AT_RISK_ALERT_EMAIL. En el mismo disparo van las altas del último
  * día, y se termina lo que Stripe o el correo dejaran a medias cuando un club desistió
- * del contrato (sin interruptor): un fallo en una parte no impide las otras. Lo lanza pg_cron en Supabase una vez al día
+ * del contrato, y se borran los clubes que pidieron cerrar hace 30 días (los dos sin
+ * interruptor): un fallo en una parte no impide las otras. Lo lanza pg_cron en Supabase una vez al día
  * (07:00 UTC; docs/deployment/scheduler, ADR-0016).
  */
 export async function POST(request: Request) {
@@ -25,15 +27,17 @@ export async function POST(request: Request) {
 
   try {
     const execution = await runCronWithLease("cron:usage-at-risk", async () => {
-      const [signups, atRisk, withdrawals] = await Promise.allSettled([
+      const [signups, atRisk, withdrawals, closures] = await Promise.allSettled([
         runSignupAlert(),
         runAtRiskAlert(),
         finishPendingWithdrawals(),
+        runClubClosures(),
       ]);
       if (signups.status === "rejected") throw signups.reason;
       if (atRisk.status === "rejected") throw atRisk.reason;
       if (withdrawals.status === "rejected") throw withdrawals.reason;
-      return { ...atRisk.value, signups: signups.value, withdrawals: withdrawals.value };
+      if (closures.status === "rejected") throw closures.reason;
+      return { ...atRisk.value, signups: signups.value, withdrawals: withdrawals.value, closures: closures.value };
     });
     if (!execution.acquired) {
       return apiSuccess({ skipped: true, reason: "ALREADY_RUNNING" });
