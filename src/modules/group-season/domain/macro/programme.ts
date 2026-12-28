@@ -3,9 +3,16 @@
  * in the FIG Code of Points, equipment, limits and what is lost. Never a sentence of the document. Each level says its page.
  * RFEG, women's artistic technical programme 2027 (14 October 2026), pages 3 to 14.
  */
-export type App = "VT" | "UB" | "BB" | "FX";
-export const APPS: readonly App[] = ["VT", "UB", "BB", "FX"];
-export const APP_NAME: Record<App, string> = { VT: "Salto", UB: "Paralelas", BB: "Barra", FX: "Suelo" };
+import { MEN_SKILL } from "./programme-men";
+import { RHYTHMIC_SKILL } from "./programme-rhythmic";
+
+/** Women's and men's: the vault and the floor are of both. Rhythmic goes by what is worked: body, apparatus, the five together and the routine. */
+export type WomensApp = "VT" | "UB" | "BB" | "FX";
+export type App = WomensApp | "PH" | "SR" | "PB" | "HB" | "DB" | "AP" | "CJ" | "EJ";
+export type Sport = "gaf" | "gam" | "gr";
+/** The four of women's artistic. */
+export const APPS: readonly WomensApp[] = ["VT", "UB", "BB", "FX"];
+const APPS_OF: Record<Sport, readonly App[]> = { gaf: APPS, gam: ["FX", "PH", "SR", "VT", "PB", "HB"], gr: ["DB", "AP", "EJ"] };
 /** acro: it turns over; danza: jumps, leaps and turns; base: swings, supports, holds and runs. */
 export type Family = "acro" | "danza" | "base";
 /** `g`: OURS, how long it takes from zero, 1 (short) to 4 (very long). `impact`: it lands from the air. `after`: what has to come out first. */
@@ -16,10 +23,12 @@ export interface Skill {
   family: Family;
   g: 1 | 2 | 3 | 4;
   impact?: boolean;
+  /** A dismount: until it is there they compete with the one before. */
+  out?: boolean;
   /** Landings of one repetition, when they are not one. */ land?: number;
   after?: readonly string[];
   /** The programme leaves the element to the coach: she picks it from the Code, and `fig` is only what we propose. */
-  pick?: { from: "vault" | "uneven_bars" | "beam" | "floor"; groups: readonly number[]; values: readonly string[] };
+  pick?: { from: "vault" | "uneven_bars" | "beam" | "floor" | "vault_men" | "pommel_horse" | "rhythmic"; groups: readonly number[]; values: readonly string[] };
   /** They already do it if they do one of these. */
   by?: readonly string[];
   /** Requirements of composition: they are met with the whole routine, so nothing is dosed until she composes it. */
@@ -244,6 +253,8 @@ export const SKILL: Record<string, Skill> = {
   "fx-linea-at": { name: "Línea acrobática atrás", family: "acro", g: 3, impact: true, after: ["fx-mortal"], by: ["fx-2lineas"] },
   "fx-linea-ad": { name: "Línea acrobática adelante", family: "acro", g: 3, impact: true, after: ["fx-mortal-ad"] },
   "fx-rc": { name: "Requisitos de composición del Código", family: "acro", g: 3, open: true },
+  ...MEN_SKILL,
+  ...RHYTHMIC_SKILL,
 };
 
 export interface Req {
@@ -257,7 +268,11 @@ export interface Spec {
   gear: readonly string[];
   vd?: string;
   d: string;
-  bonus: ReadonlyArray<{ text: string; id?: string }>;
+  /** What each requirement is worth, when it is not the 0.50 of women's. */
+  each?: number;
+  /** Of two vaults to choose from, what each one is worth. */
+  worth?: readonly [number, number];
+  bonus: ReadonlyArray<{ text: string; id?: string; plus?: number }>;
   order?: boolean;
   notes?: readonly string[];
   reqs: readonly Req[];
@@ -270,8 +285,23 @@ export interface Level {
   page: number;
   time?: string;
   kind: "obligatorio" | "libre";
-  spec: Record<App, Spec>;
+  /** Women's when it is not said. */
+  sport?: "gam" | "gr";
+  /** OURS. How far on they are, on the scale of the ten levels of women's: from it come the hours, the volume and the doses. */
+  stage?: number;
+  /** The oldest they can be, by the year they were born. */
+  most?: number;
+  /** Of rhythmic: its parts, the exercises of the group, how long the longest one lasts and whether they compete five at once. */
+  apps?: readonly App[];
+  exercises?: readonly string[];
+  seconds?: number;
+  group?: boolean;
+  spec: Readonly<Partial<Record<App, Spec>>>;
 }
+export const sportOf = ({ sport }: Pick<Level, "sport">): Sport => sport ?? "gaf";
+export const appsOf = (level: Pick<Level, "sport" | "apps">) => level.apps ?? APPS_OF[sportOf(level)];
+/** Of an apparatus of its own sport: it is always there. */
+export const specOf = (level: Level, app: App): Spec => level.spec[app]!;
 
 const FREE: Req = { code: "Entrada", skills: ["bb-entrar"], choice: "libre, según el Código" };
 const FREE_B: Req = { code: "Entrada", skills: ["bb-entrada"], choice: "libre, según el Código" };
@@ -857,4 +887,4 @@ export const RFEG_BASE: readonly Level[] = [
   },
 ];
 export const skillsOf = (level: Level) =>
-  APPS.flatMap((app) => level.spec[app].reqs.flatMap(({ code, skills }) => skills.map((id) => ({ app, code, id }))));
+  appsOf(level).flatMap((app) => specOf(level, app).reqs.flatMap(({ code, skills }) => skills.map((id) => ({ app, code, id }))));

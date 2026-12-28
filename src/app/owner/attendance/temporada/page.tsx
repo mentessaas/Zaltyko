@@ -64,6 +64,7 @@ export default async function GroupSeasonPage({
         saved={view.saved}
         start={startingAnswers(view)}
         country={view.known.country}
+        sports={view.known.sports}
         sessions={view.sessions}
         showing={showing}
         pages={pages}

@@ -10,7 +10,9 @@ import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
 import { buildMacroSeason, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { elementOf } from "@/modules/group-season/domain/macro/code";
+import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import type { Track } from "@/modules/group-season/domain/macro/macro";
+import { sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
 import { buildSeason } from "@/modules/group-season/domain/season";
 import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
 
@@ -39,6 +41,8 @@ export interface GroupSeasonProps {
   start: SeasonDraft;
   /** Where the club is: each federation has its own programme. */
   country: string | null;
+  /** What this group can prepare, by its discipline. */
+  sports: readonly Sport[];
   /** The next classes of the group that are in the timetable. */
   sessions: ReadonlyArray<{ id: string; date: string }>;
   back: { href: string; label: string };
@@ -50,7 +54,7 @@ export interface GroupSeasonProps {
 const json = { "content-type": "application/json" };
 
 /** The year of a group: what is worked on each week, and what of it arrives in time. */
-export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sessions, back, showing = "year", pages }: GroupSeasonProps) {
+export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, back, showing = "year", pages }: GroupSeasonProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
@@ -96,6 +100,10 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     const here = same?.matches(":disabled") ? same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)") : same;
     (here ?? title.current)?.focus({ preventScroll: !here });
   }, [answers]);
+  /** Only women's artistic has its competition routines. */
+  const women = macro !== null && sportOf(macro.plan.input.level) === "gaf";
+  /** Without the programme of that country there is nothing to prepare for who competes, and in men's and rhythmic there is nothing else. */
+  const without = sports.includes("gaf") ? null : whyNoProgramme(country, sports);
   const over = answers !== null && today > answers.to;
   // The week of the next class there is.
   const now = season ? Math.max(0, season.weeks.findIndex(({ classes }) => classes.some(({ date }) => date >= today))) : 0;
@@ -238,7 +246,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           {back.label}
         </Link>
       </p>
-      {macro && showing === "routines" ? (
+      {macro && women && showing === "routines" ? (
         <RoutineScreen
           season={macro}
           look={look}
@@ -258,7 +266,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           today={today}
           titleRef={title}
           planOf={planOf}
-          routinesHref={pages.routines}
+          routinesHref={women ? pages.routines : undefined}
           onChange={closed ? undefined : change.open}
           changeLabel={change.label}
           onMark={onMark}
@@ -293,7 +301,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
               Di qué nivel son, qué días entrenan y qué fechas tenéis. Zaltyko reparte el año, semana a semana, y cada día lleva su clase.
             </p>
             {saved && !saved.answers ? <p className="relative mt-3 font-semibold">La que había ya no se puede leer. Prepárala otra vez.</p> : null}
-            {closed ? null : (
+            {without ? <p className="relative mt-3 max-w-[60ch] font-semibold">{without}</p> : null}
+            {closed || without ? null : (
               <div className="relative mt-6">
                 <ClubButton tone="onGroup" onClick={() => setForm("next")}>
                   Preparar la temporada
@@ -335,6 +344,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           look={look}
           answers={form === "now" && answers ? draftOf(competes(answers) ? answers : answersToday(answers, today)) : start}
           country={country}
+          sports={sports}
           kept={form === "now" ? answers : null}
           today={today}
           fresh={form === "next"}

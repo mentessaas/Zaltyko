@@ -5,7 +5,9 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { mesoAim, microAim, preparations } from "@/modules/group-season/domain/macro/guide";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
+import { sportOf } from "@/modules/group-season/domain/macro/programme";
 import { hoursText, MICRO_WORDS, namesText, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayNumber, fullDay, spanText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
 
@@ -32,6 +34,7 @@ export function MacroWeek({
   const { weeks } = season;
   const one = weeks[week]!;
   const { plan } = one;
+  const sport = sportOf(plan.input.level);
   const sessions = sessionsOf(plan, one.n);
   const { elements, half, full } = sumsOf(plan.input.level, sessions);
   /** On a phone, one session at a time: the next one there is. */
@@ -58,7 +61,9 @@ export function MacroWeek({
     ["Intensidad", one.dates.length ? `${one.intensity} %` : "0 %", "según el período"],
     ["½ ejercicios", half, "por gimnasta"],
     ["Completos", full, "por gimnasta"],
-    ["Recepciones", Math.max(0, ...sessions.map(({ landings }) => landings)), `el día que más, de ${sessions[0]?.limit ?? 0}`],
+    sport === "gr"
+      ? ["Limpios", sessions.reduce((sum, { blocks }) => sum + blocks.reduce((all, { clean = 0 }) => all + clean, 0), 0), "ejercicios que valgan"]
+      : ["Recepciones", Math.max(0, ...sessions.map(({ landings }) => landings)), `el día que más, de ${sessions[0]?.limit ?? 0}`],
     ["Horas", hoursText((one.dates.length * plan.input.minutes) / 60), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
   ];
   const unseen = [...new Set(sessions.flatMap(({ blocks }) => blocks.flatMap((block) => block.unseen)))];
@@ -79,6 +84,11 @@ export function MacroWeek({
             {one.micro ? `${MICRO_WORDS[one.micro]}. Período ${PERIOD_WORDS[one.period!].toLowerCase()}, mesociclo ${plan.mesos[one.meso!]!.name.toLowerCase()}` : one.off}
             {one.rest ? ". Vuelta de vacaciones" : ""}
           </p>
+          {one.micro ? (
+            <p className="mt-1 text-[15px] leading-snug text-club-soft">
+              {mesoAim(plan.mesos[one.meso!]!.name, sport)}. Esta semana, {microAim(one.micro)}.
+            </p>
+          ) : null}
         </div>
         {step(1)}
       </div>
@@ -100,6 +110,22 @@ export function MacroWeek({
           </div>
         ))}
       </dl>
+      {one.period && sessions.length ? (
+        <details className="mt-3 rounded-[14px] bg-club-fill px-4 py-1.5 print:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+            Qué se prepara en este período
+            <ClubIcon name="siguiente" />
+          </summary>
+          <dl className="grid gap-x-8 gap-y-2.5 pb-2.5 md:grid-cols-2">
+            {preparations(one.period, sport).map(([name, text]) => (
+              <div key={name}>
+                <dt className="font-semibold">{name}</dt>
+                <dd className="text-club-soft">{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      ) : null}
       {sessions.length > 1 ? (
         <div role="group" aria-label="Día" className="mt-4 flex flex-wrap gap-1.5 md:hidden print:hidden">
           {sessions.map(({ date }) => (

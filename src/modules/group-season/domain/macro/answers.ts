@@ -5,16 +5,39 @@ import { cleanRoutines, routinesSchema, type SavedRoutines } from "../routines/s
 import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from "../shared";
 import { choicesFor } from "./code";
 import { buildMacro, isForeseen, marksAt, READY, type Control, type Macro, type Week } from "./macro";
-import { RFEG_BASE, SKILL, type Level } from "./programme";
+import { RFEG_BASE, SKILL, type Level, type Sport } from "./programme";
+import { RFEG_GAM } from "./programme-men";
+import { CATEGORIES, RHYTHMIC_APPARATUS, rhythmicLevel, rhythmicLevels, type RhythmicApparatus } from "./programme-rhythmic";
 
 /**
  * What is kept of the season of a group that competes: the answers of who coaches it, never the plan, which is made again
  * each time. No gymnast is in it: `marks` is what nearly all of them do.
  */
 export const BASE_LEVELS = ["base1", "base2", "base3", "base4", "base5", "base6", "base7", "base8", "base9", "base10"] as const;
-export type BaseLevel = (typeof BASE_LEVELS)[number];
-export const isBase = (who: string): who is BaseLevel => (BASE_LEVELS as readonly string[]).includes(who);
-export const levelOf = (who: BaseLevel): Level => RFEG_BASE[BASE_LEVELS.indexOf(who)]!;
+/** Men's, and the six categories of rhythmic: alone, and in a group of five. */
+export const MEN_LEVELS = ["gam1", "gam2", "gam3", "gam4", "gam5"] as const;
+export const ALONE_LEVELS = ["gri1", "gri2", "gri3", "gri4", "gri5", "gri6"] as const;
+export const GROUP_LEVELS = ["grc1", "grc2", "grc3", "grc4", "grc5", "grc6"] as const;
+export const MACRO_LEVELS = [...BASE_LEVELS, ...MEN_LEVELS, ...ALONE_LEVELS, ...GROUP_LEVELS] as const;
+export type MacroLevel = (typeof MACRO_LEVELS)[number];
+/** Whether that level competes: it has a macrocycle. */
+export const isBase = (who: string): who is MacroLevel => (MACRO_LEVELS as readonly string[]).includes(who);
+export const sportOfWho = (who: MacroLevel): Sport => (who.startsWith("base") ? "gaf" : who.startsWith("gam") ? "gam" : "gr");
+/** What a rhythmic group prepares when she has not said it: what its category competes with this year. */
+export const usualExercises = (who: MacroLevel): RhythmicApparatus[] =>
+  sportOfWho(who) === "gr" ? [CATEGORIES[who.startsWith("gri") ? "individual" : "conjunto"][Number(who.slice(3)) - 1]!.apparatus] : [];
+export function levelsOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[]): readonly Level[] {
+  if (sportOfWho(who) === "gam") return RFEG_GAM;
+  if (sportOfWho(who) === "gr") return rhythmicLevels(who.startsWith("gri") ? "individual" : "conjunto", Number(who.slice(3)) - 1, exercises);
+  return RFEG_BASE;
+}
+export function levelOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[]): Level {
+  if (sportOfWho(who) === "gam") return RFEG_GAM[MEN_LEVELS.indexOf(who as (typeof MEN_LEVELS)[number])]!;
+  if (sportOfWho(who) === "gr") return rhythmicLevel(who.startsWith("gri") ? "individual" : "conjunto", Number(who.slice(3)) - 1, exercises);
+  return RFEG_BASE[BASE_LEVELS.indexOf(who as (typeof BASE_LEVELS)[number])]!;
+}
+/** Routines that one gymnast, or one group of five, prepares at once. */
+export const EXERCISES_MOST = 3;
 
 /** With less than an hour there is no room for two apparatus and the strength. */
 export const TRAINING_MINUTES = { min: 60, max: 240 } as const;
@@ -32,7 +55,7 @@ const name = z.string().trim().min(1, "Pon un nombre a cada competición.").max(
 const eventId = z.guid().optional();
 /** What the plan is made with, and may change with the season already going. */
 const planShape = {
-  who: z.enum(BASE_LEVELS),
+  who: z.enum(MACRO_LEVELS),
   days: groupShape.days,
   minutes: z.number().int().min(TRAINING_MINUTES.min, "Para competir hace falta al menos una hora de clase.").max(TRAINING_MINUTES.max),
   girls: groupShape.girls,
@@ -44,6 +67,8 @@ const planShape = {
   meets: z.array(z.object({ date: daySchema, name, event: eventId }).strict()).max(MEETS_MOST, `Hasta ${MEETS_MOST} competiciones antes de la principal.`),
   /** Number in the Code of what she chose where the programme leaves it open. */
   picks: z.record(z.string().max(20), z.string().max(8)),
+  /** Of rhythmic: the routines they prepare. Empty in artistic. */
+  exercises: z.array(z.enum(RHYTHMIC_APPARATUS)).max(EXERCISES_MOST, `Hasta ${EXERCISES_MOST} ejercicios a la vez.`).transform((all) => [...new Set(all)]),
 };
 const planSchema = z.object(planShape);
 export type PlanAnswers = z.output<typeof planSchema>;
@@ -52,6 +77,8 @@ const PLAN_KEYS = Object.keys(planShape) as Array<keyof PlanAnswers>;
 export const macroAnswersSchema = z
   .object({
     ...planShape,
+    // Missing in what was saved before there was rhythmic.
+    exercises: planShape.exercises.default([]),
     from: datesShape.from,
     to: datesShape.to,
     programme: z.literal("rfeg-2027"),
@@ -79,6 +106,7 @@ export const macroAnswersSchema = z
   .transform(({ routines, ...answers }) => ({
     ...answers,
     ...withClean(routines, answers.who),
+    exercises: sportOfWho(answers.who) !== "gr" ? [] : answers.exercises.length ? answers.exercises : usualExercises(answers.who),
     picks: Object.fromEntries(
       Object.entries(answers.picks).filter(([id, fig]) => choicesFor(id, levelOf(answers.who)).some((one) => one.fig === fig))
     ),
@@ -130,9 +158,10 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
   for (const { data, until } of plans) {
     // The season began later than that, or its competition was before: it has nothing to say.
     if (until && (until <= mondayOf(from) || data.main < from)) continue;
+    const levels = levelsOf(data.who, data.exercises);
     const plan = buildMacro({
-      levels: RFEG_BASE,
-      level: levelOf(data.who),
+      levels,
+      level: levels.find(({ id }) => id === levelOf(data.who).id)!,
       from,
       to: answers.to > data.main ? answers.to : data.main,
       meets: [

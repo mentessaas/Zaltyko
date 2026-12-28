@@ -2,7 +2,7 @@ import { exerciseLabel } from "@/modules/class-builder/domain/build-class";
 
 import type { SEASON_LEVELS } from "./answers";
 import { plus } from "./dates";
-import { BASE_LEVELS, levelOf, type BaseLevel } from "./macro/answers";
+import { levelOf, MACRO_LEVELS, type MacroLevel } from "./macro/answers";
 import { fullDay, monthOf } from "./words-of-days";
 import { card, minutesOf, withSteps, type Place, type Season, type SeasonRequest, type SeasonWeek, type StageKind } from "./season";
 
@@ -12,7 +12,7 @@ export { dayNumber, dayText, fullDay, listed, monthOf, spanText, WEEKDAYS, weekd
 export const WHO_WORDS: Record<(typeof SEASON_LEVELS)[number], string> = {
   peques: "Peques",
   iniciacion: "Iniciación",
-  ...(Object.fromEntries(BASE_LEVELS.map((who) => [who, levelOf(who).name])) as Record<BaseLevel, string>),
+  ...(Object.fromEntries(MACRO_LEVELS.map((who) => [who, levelOf(who).name])) as Record<MacroLevel, string>),
 };
 export const PLACE_WORDS: Record<Place, string> = { salto: "Salto", paralelas: "Paralelas", barra: "Barra", suelo: "Suelo" };
 export const STAGE_WORDS: Record<StageKind, string> = {

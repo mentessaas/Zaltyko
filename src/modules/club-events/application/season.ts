@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { getGroupSeason, listMacrosOf, saveGroupSeason } from "@/modules/group-season/application/season-service";
 import { competes, seasonAnswersSchema } from "@/modules/group-season/domain/answers";
-import { eventIn, sameDay, withEvent } from "@/modules/group-season/domain/macro/answers";
+import { eventIn, sameDay, sportOfWho, withEvent, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -16,9 +16,10 @@ import { areClubEventsAvailable, isChecked, notFound, readEvent } from "./shared
  * plan keeps a name, a day and which event it is; it never reads the event again on its own.
  */
 
-/** The macrocycle is of women's artistic, and what goes in it is something where they are looked at. */
-export const goesInSeason = ({ kind, discipline }: { kind: EventKind; discipline: EventPoster["discipline"] }) =>
-  (kind === "competition" || kind === "friendly") && (discipline === null || discipline === "gaf");
+/** What goes in a macrocycle is something where they are looked at. */
+export const goesInSeason = ({ kind }: { kind: EventKind }) => kind === "competition" || kind === "friendly";
+/** And of their sport, when it says which one. */
+const suits = ({ who }: MacroAnswers, discipline: EventPoster["discipline"]) => discipline === null || discipline === sportOfWho(who);
 
 export interface SeasonChoice {
   organizationId: string;
@@ -43,7 +44,7 @@ export async function seasonChoices(
   const found = await listMacrosOf(userId, organizationId);
   if (!found) return null;
   return found
-    .filter(({ answers }) => answers.to >= event.startsOn || eventIn(answers, event.id))
+    .filter(({ answers }) => suits(answers, event.discipline) && (answers.to >= event.startsOn || eventIn(answers, event.id)))
     .map(({ answers, ...group }) => ({ ...group, main: { name: answers.name, date: answers.main }, has: eventIn(answers, event.id), same: sameDay(answers, { id: event.id, date: event.startsOn }) }));
 }
 
@@ -70,6 +71,7 @@ export async function putInSeason(input: {
   if (!saved?.answers || !competes(saved.answers)) {
     throw new OperationalError("INVALID_STATE_TRANSITION", "Este grupo todavía no tiene macrociclo. Prepáralo primero.", 409);
   }
+  if (!suits(saved.answers, event.discipline)) throw notFound();
   const read = seasonAnswersSchema.safeParse(withEvent(saved.answers, { id: event.id, name: event.title, date: event.starts_on }, input.main, today));
   if (!read.success) throw new OperationalError("INVALID_RELATION", read.error.issues[0]!.message, 422);
   await saveGroupSeason({ actor, groupId, command: { organizationId, locationId, expectedRevision: saved.revision, answers: read.data } });

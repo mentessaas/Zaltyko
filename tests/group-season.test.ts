@@ -215,7 +215,7 @@ describe("the answers", () => {
     expect(savedFrom(competing, beginners, "2027-01-20")).toMatchObject({ past: [] });
     // Without a day to count backwards from there is no plan.
     expect(seasonAnswersSchema.safeParse(answersOf({ ...draft, who: "base2", main: null })).error!.issues[0]!.path).toEqual(["main"]);
-    expect(SEASON_LEVELS.map((who) => WHO_WORDS[who])).toEqual(["Peques", "Iniciación", ...Array.from({ length: 10 }, (_, i) => `Base ${i + 1}`)]);
+    expect(SEASON_LEVELS.slice(0, 12).map((who) => WHO_WORDS[who])).toEqual(["Peques", "Iniciación", ...Array.from({ length: 10 }, (_, i) => `Base ${i + 1}`)]);
   });
 
   it.each([

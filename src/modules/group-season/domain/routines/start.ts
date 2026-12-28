@@ -1,5 +1,5 @@
 import { choicesFor } from "../macro/code";
-import { RFEG_BASE, SKILL, type Level } from "../macro/programme";
+import { RFEG_BASE, SKILL, specOf, type Level } from "../macro/programme";
 import { EL, VAULTS, type Cls, type Free, type Value } from "./elements";
 import { broken } from "./follow";
 import { isFree, type Step } from "./rules";
@@ -140,7 +140,7 @@ const JOINS: Record<string, readonly [code: string, text: string]> = {
 };
 export function blocksOf(level: Level, app: Free): Block[] {
   const joins = app === "UB" ? JOINS[level.id] : undefined;
-  return level.spec[app].reqs.map(({ code, skills, choice, limit }) => ({
+  return specOf(level, app).reqs.map(({ code, skills, choice, limit }) => ({
     code,
     parts: skills.map((skill) => ({ skill, slots: OPEN[level.id]?.[skill] ?? [{ from: [skill], start: skill }] })),
     notes: [choice, limit].filter((text): text is string => Boolean(text)),
@@ -163,7 +163,7 @@ export interface VaultChoice {
 export function vaultsOf(answers: LevelAnswers): VaultChoice[] {
   const level = levelOf(answers);
   if (!isFree(level.id)) {
-    const { reqs } = level.spec.VT;
+    const { reqs } = specOf(level, "VT");
     const names = reqs.map(({ skills }) => skills.map((id) => SKILL[id]!.name).join(" y "));
     const two = reqs.some(({ code }) => code === "b");
     return two
@@ -187,7 +187,7 @@ export function nextVault(vaults: readonly VaultChoice[], now: VaultChoice): Vau
   return vaults.find((one) => one.d > now.d && entry(one) === entry(now));
 }
 /** The vault of a free level is the one that the season prepares. */
-export const vaultSkill = (level: Level) => level.spec.VT.reqs[0]!.skills.find((id) => SKILL[id]!.pick);
+export const vaultSkill = (level: Level) => specOf(level, "VT").reqs[0]!.skills.find((id) => SKILL[id]!.pick);
 export const vaultFig = (answers: LevelAnswers) => {
   const level = levelOf(answers);
   const skill = vaultSkill(level)!;

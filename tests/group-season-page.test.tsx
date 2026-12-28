@@ -39,7 +39,7 @@ beforeEach(() => {
   Object.assign(mocks, { user: { id: "u1" }, offered: true });
   mocks.scope.mockReset();
   as("owner");
-  mocks.season.mockReset().mockResolvedValue({ group: { id: GROUP, name: "Base 1" }, today: "2026-12-27", saved: null, sessions: [], known: { country: "MX" } });
+  mocks.season.mockReset().mockResolvedValue({ group: { id: GROUP, name: "Base 1" }, today: "2026-12-27", saved: null, sessions: [], known: { country: "MX", sports: ["gr"] } });
 });
 
 describe("the page of the season of a group", () => {
@@ -79,7 +79,7 @@ describe("the page of the season of a group", () => {
   });
 
   it("reads it as who is looking, and goes back to where she came from", async () => {
-    expect(await open()).toMatchObject({ ...{ organizationId: ORG, locationId: SITE }, group: { name: "Base 1" }, saved: null, country: "MX", back: { href: `/owner/club?organizationId=${ORG}`, label: "Volver a Club" } });
+    expect(await open()).toMatchObject({ ...{ organizationId: ORG, locationId: SITE }, group: { name: "Base 1" }, saved: null, country: "MX", sports: ["gr"], back: { href: `/owner/club?organizationId=${ORG}`, label: "Volver a Club" } });
     expect(mocks.season).toHaveBeenCalledWith({ actor: { userId: "u1", memberId: "m1" }, groupId: GROUP, query: { organizationId: ORG, locationId: SITE } });
     expect((await open({ ...asked, sessionId: CLASS })).back).toEqual({ href: `/owner/attendance/plan?organizationId=${ORG}&locationId=${SITE}&sessionId=${CLASS}`, label: "Volver al plan de la clase" });
     // A coach has no Club.

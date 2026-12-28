@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { plus } from "@/modules/group-season/domain/dates";
 import type { MacroSeason, SeasonWeek } from "@/modules/group-season/domain/macro/answers";
 import { partsOf, type Content, type MicroType, type Period } from "@/modules/group-season/domain/macro/macro";
-import { CONTENT_WORDS, MICRO_WORDS, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
+import { sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
+import { contentText, MICRO_WORDS, PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
 import { monthOf, spanText } from "@/modules/group-season/domain/words-of-days";
 
 /** Something is trained or competed in that week. */
@@ -33,6 +34,7 @@ const CONTENT_TONE: Record<Content, string> = {
   activo: "bg-club-fill",
 };
 const CONTENT_SHORT: Record<Content, string> = { elementos: "El.", enlaces: "Enl.", medio: "½", completo: "1", activo: "Desc." };
+const shortOf = (content: Content, rhythmic: boolean) => (rhythmic && content === "enlaces" ? "Pt." : CONTENT_SHORT[content]);
 
 /** What comes one after the other and is the same, and how many weeks it has. */
 function runs<T>(all: readonly T[]): Array<{ of: T; weeks: number }> {
@@ -118,7 +120,15 @@ export function MacroChart({
   const periods = runs(filled(weeks, ({ period }) => period));
   const mesos = runs(filled(weeks, ({ meso, plan }) => (meso === undefined ? undefined : `${meso} ${plan.mesos[meso]!.name}`)));
   const contents = runs(filled(weeks, ({ content }) => content));
-  const parts = runs(filled(weeks, ({ period, plan }) => (period ? `${plan.rank} ${period}` : undefined)));
+  const parts = runs(
+    filled(weeks, ({ period, plan }) => {
+      if (!period) return undefined;
+      const { F, T, A } = partsOf(plan, period);
+      return `${F} ${T} ${A}`;
+    })
+  );
+  const rhythmic = sportOf(season.plan.input.level) === "gr";
+  const dances = parts.some(({ of }) => of && !of.endsWith(" 0"));
 
   return (
     <div ref={box} role="region" aria-label="Plan gráfico, semana a semana" tabIndex={0} className="relative overflow-x-auto overscroll-x-contain print:overflow-visible">
@@ -152,8 +162,8 @@ export function MacroChart({
             "Contenido",
             "",
             contents.map(({ of, weeks: many }, i) => (
-              <td key={i} colSpan={many} title={of && CONTENT_WORDS[of]} className={cn(band, "h-8 whitespace-nowrap", of && CONTENT_TONE[of])}>
-                {of ? (many > 5 ? CONTENT_WORDS[of] : many > 1 ? CONTENT_SHORT[of] : "") : null}
+              <td key={i} colSpan={many} title={of && contentText(of, rhythmic)} className={cn(band, "h-8 whitespace-nowrap", of && CONTENT_TONE[of])}>
+                {of ? (many > 5 ? contentText(of, rhythmic) : many > 1 ? shortOf(of, rhythmic) : "") : null}
               </td>
             ))
           )}
@@ -219,15 +229,15 @@ export function MacroChart({
           )}
           {row(
             "Tiempo",
-            "% F, T y A",
+            dances ? "% F, T y A" : "% F y T",
             parts.map(({ of, weeks: many }, i) => {
               if (!of) return <td key={i} colSpan={many} />;
-              const [rank, period] = of.split(" ") as [string, Period];
-              const share = partsOf(Number(rank), period);
+              const [F, T, A] = of.split(" ").map(Number) as [number, number, number];
+              const share = { F, T, A };
               return (
                 <td key={i} colSpan={many} className="p-0">
                   <span className="flex h-7 gap-0.5">
-                    {(["F", "T", "A"] as const).map((part) => (
+                    {(["F", "T", "A"] as const).filter((part) => share[part]).map((part) => (
                       <span
                         key={part}
                         style={{ flexGrow: share[part] }}
@@ -254,7 +264,7 @@ export function MacroChart({
 }
 
 const LEGEND: readonly MicroType[] = ["O", "CH", "A", "C", "R"];
-export function MacroLegend() {
+export function MacroLegend({ sport }: { sport: Sport }) {
   return (
     <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-club-soft">
       {LEGEND.map((kind) => (
@@ -269,8 +279,8 @@ export function MacroLegend() {
           {text}
         </li>
       ))}
-      <li>½, medio ejercicio. 1, ejercicio completo.</li>
-      <li>F, física. T, técnica. A, artística.</li>
+      <li>{sport === "gr" ? "El., montaje y elementos. Pt., partes. " : ""}½, medio ejercicio. 1, ejercicio completo.</li>
+      <li>F, física. T, técnica.{sport === "gam" ? "" : sport === "gr" ? " A, danza y expresión." : " A, artística."}</li>
     </ul>
   );
 }

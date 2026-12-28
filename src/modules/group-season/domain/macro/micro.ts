@@ -1,7 +1,10 @@
 /** One week of the macrocycle, day by day: apparatus, elements, doses and strength. The numbers are OURS where nothing else is said. */
 import { daysBetween, plus } from "../dates";
-import { backAt, isForeseen, isReadyAt, partsOf, phaseOf, rateOf, skillAs, vaultAt, type Macro, type MicroType, type Phase, type Track } from "./macro";
-import { APPS, SKILL, type App, type Level } from "./programme";
+import { backAt, bonusOf, isForeseen, isReadyAt, partsOf, phaseOf, rateOf, skillAs, vaultAt, type Macro, type MicroType, type Phase, type Track } from "./macro";
+import { elementsOf, IN_PART, rhythmicWeek } from "./micro-rhythmic";
+import { physicalOf, type Exercise } from "./physical";
+import { appsOf, SKILL, specOf, sportOf, type App, type Level, type Sport } from "./programme";
+import { RUNS } from "./programme-men";
 
 export interface Work {
   ids: readonly string[];
@@ -17,8 +20,15 @@ export interface Work {
 }
 export interface Block {
   app: App;
+  /** Of rhythmic: which routine it is. */
+  label?: string;
   minutes: number;
   work: Work[];
+  /** Of rhythmic: parts of the routine; how many of the whole ones have to be clean, and with how many mistakes at most; and how it is done. */
+  parts?: number;
+  clean?: number;
+  faults?: number;
+  note?: string;
   /** Half and whole routines. */
   half: number;
   full: number;
@@ -30,10 +40,11 @@ export interface Block {
   unseen: string[];
 }
 export interface Session {
+  sport: Sport;
   date: string;
   /** The last class before a competition: the day before, or a few days before. */
   eve: boolean;
-  /** The four apparatus in a row and with a judge, a week before. */
+  /** All the apparatus in a row and with a judge, a week before. */
   rehearsal: boolean;
   /** Landings from the air of each gymnast, and how many at most. */
   landings: number;
@@ -42,52 +53,49 @@ export interface Session {
   warm: number;
   physical: number;
   art: number;
+  /** The end of the class, flexibility included. */
   calm: number;
   blocks: Block[];
-  strength: Array<{ name: string; dose: string; why: string }>;
+  strength: Exercise[];
+  /** The rest between sets. */
+  rest: string;
+  stretch: Exercise[];
 }
 type Item = Omit<Work, "sets" | "reps" | "how"> & { weight: number };
 
-/** What each thing that is being worked needs. The exercises are the ones that the FIG battery measures. */
-const NEEDS: ReadonlyArray<{ name: string; n: number; unit: string; jump?: boolean; for: RegExp; why: string }> = [
-  { name: "Pino contra la pared", n: 30, unit: " s", for: /pino|vert|quinta|vt-|entrada/, why: "verticales" },
-  { name: "Elevaciones de piernas en espaldera", n: 8, unit: "", for: /kippe|vuelo|escuadra|banda|cambio/, why: "vuelos y kippe" },
-  { name: "Impulsos desde el apoyo", n: 8, unit: "", for: /imp-|vuelta-apoyo|poltron|quinta|molino|subir/, why: "impulsos en paralelas" },
-  { name: "Puente con hombros abiertos", n: 15, unit: " s", for: /arco|flic|paloma|puente/, why: "arcos y palomas" },
-  { name: "Hueco y arco", n: 20, unit: " s", for: /./, why: "línea del cuerpo" },
-  { name: "Spagat derecho, izquierdo y frontal", n: 30, unit: " s", for: /serie|pasaje|zancada|lanz|mant|galope/, why: "danza" },
-  { name: "Saltos al cajón con recepción", n: 5, unit: "", jump: true, for: /batida|rondada|mortal|vt-|paloma|medio|salida/, why: "batida y recepciones" },
-  { name: "Relevés a una pierna", n: 12, unit: "", for: /giro|passe|relev/, why: "giros y equilibrios" },
-  { name: "Trepa de cuerda", n: 1, unit: " subida", for: /kippe|subir|vuelo|imp-/, why: "tracción" },
-  { name: "Fondos y empuje de hombros", n: 8, unit: "", for: /vt-|flic|paloma|rondada|vert/, why: "repulsión" },
-];
 /** Landings from the air that a girl does in a day, box jumps and routines included: four for each year of age. */
 export const landingsOf = (age: number) => age * 4;
 /** Of the landings of a day, the part that an easier week takes. */
 const EASY: Record<MicroType, number> = { O: 1, CH: 1, A: 0.8, C: 0.6, R: 0.6 };
 /** What flies or ends in a salto: it waits after a holiday. */
-export const FLIES = /^(bb|ub)-salida$|^bb-(serie-)?vuelo$|acro-b$|mortal|flic|linea/;
+export const FLIES = /^(bb|ub)-salida$|^bb-(serie-)?vuelo$|acro-b$|mortal|flic|linea|doble|pirueta|delchev|magyar$/;
 /** Coming back, the landings grow week by week, by about a third, until there are as many as before. */
 const RAMP = { long: [0.15, 0.25, 0.35, 0.5, 0.65, 0.85], short: [0.3, 0.45, 0.6, 0.8] } as const;
 const WARM = 15;
 const CALM = 5;
-/** The last class before competing is an hour, whatever the class lasts. */
-const EVE = 60;
 /** A week has at most a third more landings than the hardest of the three before it, once it has more than a full day of them. */
 const RISE = 1.35;
 /** From easy to hard: until one is there, they compete with the one before. */
-const DISMOUNTS: Record<App, readonly string[]> = {
+const DISMOUNTS: Partial<Record<App, readonly string[]>> = {
   VT: ["paloma-esp", "vt-paloma", "vt-g1", "vt-fig"],
   UB: ["imp-salida", "poltron", "poltron-180", "ub-salida"],
   BB: ["bb-salto-fin", "bb-rondada", "bb-salida"],
   FX: [],
+  PH: [],
+  SR: ["msr-salida-ap", "msr-mortal", "msr-mortal-pl", "msr-doble", "msr-doble-libre"],
+  PB: ["mpb-lateral", "mpb-salida-pino", "mpb-mortal", "mpb-mortal-pl"],
+  HB: ["mhb-salida-ap", "mhb-mortal", "mhb-mortal-pl", "mhb-doble"],
 };
+/** In men's, the vault goes from the salto onto the mats to the ones of the Code. */
+const VAULTS_MEN = ["mvt-mortal-ag", "mvt-paloma", "mvt-fig"];
+/** A dismount, by its code in women's and by what it is in men's, where it belongs to the last section. */
+const isOut = (code: string, ids: readonly string[]) => code === "Salida" || ids.some((id) => SKILL[id]!.out);
 
 const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
 const five = (value: number) => Math.round(value / 5) * 5;
 /** Elements that a whole routine has. */
 const elementsIn = (level: Level, app: App) =>
-  level.kind === "libre" && app !== "VT" ? 8 : level.spec[app].reqs.reduce((sum, { skills }) => sum + skills.length, 0);
+  level.kind === "libre" && app !== "VT" ? 8 : specOf(level, app).reqs.reduce((sum, { skills }) => sum + skills.length, 0);
 /** It lands from something that turns over: it is drilled every week, or it does not go in the routine. */
 const isFlight = (id: string) => SKILL[id]!.impact === true && SKILL[id]!.family === "acro";
 const landingsIn = (id: string) => (SKILL[id]!.impact ? (SKILL[id]!.land ?? 1) : 0);
@@ -97,27 +105,37 @@ const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1)
 const WARM_LANDINGS = 3;
 function basicsOf(macro: Macro, n: number, calm: boolean): { text: string; landings: number } {
   const has = (id: string) => (macro.tracks.some((one) => one.id === id) ? isReadyAt(macro, id, n) : macro.past.has(id));
-  const { rank } = macro;
-  const lands = !calm && has("fx-rondada");
-  const text = listed([
-    has("f-pino") ? `Pino 5 × ${rank < 2 ? 5 : rank < 5 ? 10 : 15} s` : "Pino contra la pared",
+  const { stage } = macro;
+  const men = sportOf(macro.input.level) === "gam";
+  const lands = !calm && has(men ? "mfx-rondada" : "fx-rondada");
+  // SOURCED: moving and not holding a stretch before what jumps (Di Cagno, 2010); wrists and ankles every day (Gymnastics BC, 2020).
+  const text = `Movilidad activa, muñecas y tobillos. ${listed([
+    has("f-pino") ? `Pino 5 × ${stage < 2 ? 5 : stage < 5 ? 10 : 15} s` : "Pino contra la pared",
     ...(has("f-vad") ? ["4 volteretas"] : []),
-    ...(has("fx-rueda-pj") ? ["4 ruedas"] : []),
+    ...(has(men ? "mfx-rueda" : "fx-rueda-pj") ? ["4 ruedas"] : []),
     ...(lands ? ["3 rondadas"] : []),
     ...(!calm && has("fx-arco") ? ["3 arcos"] : []),
-  ]);
+    ...(!calm && men && has("mph-2") ? ["2 series de molinos en la seta"] : []),
+  ])}`;
   return { text, landings: lands ? WARM_LANDINGS : 0 };
 }
 
-/** Which apparatus goes on which day. SOURCED: two or three in a day (Nanu and Savu). */
+/** OURS. What each apparatus of men's asks of the body: hanging, holding on the hands or falling. Two alike are not put on the same day when it can be helped. */
+const ASKS: Partial<Record<App, "caer" | "apoyo" | "colgar">> = { FX: "caer", VT: "caer", PH: "apoyo", PB: "apoyo", SR: "colgar", HB: "colgar" };
+
+/** Which apparatus goes on which day. SOURCED: two or three in a day (Nanu and Savu). In men's, OURS: no document gives a rule. */
 function deal(macro: Macro, n: number): Session[] {
-  const { input, rank } = macro;
+  const { input } = macro;
+  const { level } = input;
+  const men = sportOf(level) === "gam";
+  const apps = appsOf(level);
   const week = macro.weeks[n]!;
-  const parts = partsOf(rank, week.period!);
-  const art = Math.max(10, five((input.minutes * parts.A) / 100));
+  const parts = partsOf(macro, week.period!);
+  const art = parts.A ? Math.max(10, five((input.minutes * parts.A) / 100)) : 0;
   const wanted = Math.max(10, five((input.minutes * parts.F) / 100) - WARM);
   const tech = input.minutes - WARM - CALM - art - wanted;
-  const per = tech >= 75 ? 3 : 2;
+  // With six, four in a day only when they come once or twice a week.
+  const per = men ? clamp(Math.floor(tech / 20), 2, input.days.length * 3 >= apps.length ? 3 : 4) : tech >= 75 ? 3 : 2;
   const each = Math.floor(tech / per / 5) * 5;
   const physical = input.minutes - WARM - CALM - art - each * per;
   const block = (app: App, minutes: number): Block => ({ app, minutes, work: [], half: 0, full: 0, pending: [], without: [], unseen: [] });
@@ -125,8 +143,10 @@ function deal(macro: Macro, n: number): Session[] {
   const near = [week, macro.weeks[n + 1]].flatMap((one) => one?.dates ?? []);
   const isEve = (date: string) =>
     input.meets.some((meet) => meet.date > date && daysBetween(date, meet.date) <= 4 && !near.some((one) => one > date && one < meet.date));
-  // A week before competing, the last class is as the day: four apparatus, one routine in each.
-  const quarter = Math.floor((input.minutes - WARM - CALM - 10) / APPS.length / 5) * 5;
+  // A week before competing, the last class is as the day: every apparatus, one routine in each.
+  const quarter = Math.floor((input.minutes - WARM - CALM - 10) / apps.length / 5) * 5;
+  /** The last class before competing: ten minutes on each, or five when there is no time for more. */
+  const short = input.minutes >= WARM + CALM + 10 * apps.length ? 10 : 5;
   const last = [...week.dates].reverse().find((date) => !isEve(date));
   const judged = week.micro === "A" && week.content === "completo" && week.dates.length > 1 && quarter >= 10 && backAt(macro, week.dates[0]!).days >= 14 ? last : undefined;
   const sessions = week.dates.map((date): Session => {
@@ -136,33 +156,35 @@ function deal(macro: Macro, n: number): Session[] {
     const ramp = RAMP[long ? "long" : "short"][Math.floor(days / 7)] ?? 1;
     const limit = Math.round(landingsOf(input.youngest) * Math.min(EASY[week.micro!], ramp));
     const { text, landings } = basicsOf(macro, n, eve || days < 14);
-    const some = { date, eve, rehearsal, landings, limit, basics: text, warm: WARM, calm: CALM, strength: [] };
-    // An hour: the four apparatus, once and without tiring. With two days or more until then, one routine in each.
-    if (eve) return { ...some, physical: 0, art: 0, blocks: APPS.map((app) => block(app, (EVE - WARM - CALM) / APPS.length)) };
-    if (rehearsal) return { ...some, physical: 0, art: input.minutes - WARM - CALM - quarter * APPS.length, blocks: APPS.map((app) => block(app, quarter)) };
+    const some = { sport: sportOf(level), date, eve, rehearsal, landings, limit, basics: text, warm: WARM, calm: CALM, strength: [], rest: "", stretch: [] };
+    // Short: every apparatus, once and without tiring. With two days or more until then, one routine in each.
+    if (eve) return { ...some, physical: 0, art: 0, blocks: apps.map((app) => block(app, short)) };
+    if (rehearsal) return { ...some, physical: 0, art: input.minutes - WARM - CALM - quarter * apps.length, blocks: apps.map((app) => block(app, quarter)) };
     return { ...some, physical, art, blocks: [] };
   });
   const work = sessions.filter(({ eve, rehearsal }) => !eve && !rehearsal);
   const S = work.length;
   const total = per * S;
   // Two days of vault from four sessions on. Who only has one class a week does it every other week. The rest by turns.
-  const seldom = S && input.days.length * per < 4 ? n % 2 : 0;
-  const slots: Record<App, number> = { VT: total >= 4 ? (S >= 4 ? 2 : 1) : seldom, UB: 0, BB: 0, FX: 0 };
-  const rest: App[] = ["FX", "BB", "UB"];
+  const seldom = S && input.days.length * per < apps.length ? n % 2 : 0;
+  const rest: App[] = men ? ["FX", "PH", "SR", "PB", "HB"] : ["FX", "BB", "UB"];
+  const slots = Object.fromEntries(rest.map((app) => [app, 0])) as Record<App, number>;
+  slots.VT = total >= apps.length ? (S >= 4 ? 2 : 1) : seldom;
   for (let i = slots.VT; i < total; i += 1) {
-    const turn = (app: App) => (rest.indexOf(app) + n) % 3;
+    const turn = (app: App) => (rest.indexOf(app) + n) % rest.length;
     const [app] = rest.filter((one) => slots[one] < S).sort((a, b) => slots[a] - slots[b] || turn(a) - turn(b));
     if (app) slots[app] += 1;
   }
   // The vault is given its days first: before a competition, the last one is two or three days away from it.
   const soon = week.micro === "C" || week.micro === "A";
-  for (const app of ["VT", ...(["UB", "BB", "FX"] as App[]).sort((a, b) => slots[b] - slots[a])] as App[]) {
+  const alike = ({ blocks }: Session, app: App) => (men ? blocks.filter((one) => ASKS[one.app] === ASKS[app]).length : 0);
+  for (const app of ["VT", ...[...rest].reverse().sort((a, b) => slots[b] - slots[a])] as App[]) {
     for (let i = 0; i < slots[app]; i += 1) {
       const aim = app === "VT" && soon ? (i === 0 ? S - 1 : 0) : ((i + 0.5) * S) / slots[app];
       const [free] = work
         .map((session, k) => ({ session, k }))
         .filter(({ session }) => session.blocks.length < per && !session.blocks.some((one) => one.app === app))
-        .sort((a, b) => (app === "VT" ? 0 : a.session.blocks.length - b.session.blocks.length) || Math.abs(a.k - aim) - Math.abs(b.k - aim));
+        .sort((a, b) => alike(a.session, app) - alike(b.session, app) || (app === "VT" ? 0 : a.session.blocks.length - b.session.blocks.length) || Math.abs(a.k - aim) - Math.abs(b.k - aim));
       free?.session.blocks.push(block(app, each));
     }
   }
@@ -191,14 +213,15 @@ export function sessionsOf(macro: Macro, n: number): readonly Session[] {
   if (!macro.weeks[n]?.dates.length) return [];
   if (!made.has(macro)) made.set(macro, new Map());
   const weeks = made.get(macro)!;
-  if (!weeks.has(n)) weeks.set(n, makeWeek(macro, n));
+  if (!weeks.has(n)) weeks.set(n, sportOf(macro.input.level) === "gr" ? rhythmicWeek(macro, n) : makeWeek(macro, n));
   return weeks.get(n)!;
 }
 
 function makeWeek(macro: Macro, n: number): Session[] {
   const week = macro.weeks[n]!;
-  const { input, rank, lead } = macro;
+  const { input, rank, stage: far, lead } = macro;
   const { level } = input;
+  const men = sportOf(level) === "gam";
   const sessions = deal(macro, n);
   /** Coming back, the first two classes on each apparatus; and the first two weeks of the season, all of them. */
   const easing = easingOf(macro, n, sessions);
@@ -211,12 +234,13 @@ function makeWeek(macro: Macro, n: number): Session[] {
     at < n && (track.state[at] !== "listo" || Boolean(rehearsed?.blocks.find(({ app }) => app === track.app)?.without.includes(track.said)));
   const by = new Map(macro.tracks.map((track) => [track.id, track]));
   const stage = week.content!;
+  const bonusCode = `+${bonusOf(level).toFixed(2).replace(".", ",")}`;
   const say = (id: string) => by.get(id)?.said ?? skillAs(id, level).said;
 
-  for (const app of APPS) {
+  for (const app of appsOf(level)) {
     const mine = sessions.flatMap((session) => session.blocks.filter((one) => one.app === app).map((block) => ({ block, session })));
     if (!mine.length) continue;
-    const spec = level.spec[app];
+    const spec = specOf(level, app);
     const routines = stage === "medio" || stage === "completo";
     const vault = app === "VT" ? vaultAt(macro, at) : null;
     /** What is judged this year. */
@@ -228,7 +252,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
     const learning = tracks.filter(({ phase }) => phase === "aprendizaje" || phase === "perfeccionamiento");
     const inside = new Set(learning.map(({ track }) => track.id));
     const labelOf = ({ id, kind }: Track) => {
-      if (kind === "bonus") return "+0,30";
+      if (kind === "bonus") return macro.bonuses.has(id) ? bonusCode : "Previo";
       if (kind === "next") return input.levels[rank + 1]?.id ?? "";
       return kind === "step" ? "Previo" : (codeOf(id) ?? "Previo");
     };
@@ -256,7 +280,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
       })),
       ...tracks
         .filter(({ track, phase }) => track.kind === "bonus" && phase && !inside.has(track.id))
-        .map(({ track }) => ({ code: "+0,30", kind: "bonus" as const, ids: [track.id] })),
+        .map(({ track }) => ({ code: bonusCode, kind: "bonus" as const, ids: [track.id] })),
     ]
       .filter(({ ids }) => ids.length)
       .map((one): Item => {
@@ -265,32 +289,44 @@ function makeWeek(macro: Macro, n: number): Session[] {
         return { ...one, names: one.ids.map(say), phase: joined ? "enlace" : phase, weight: 1 };
       });
     // Until the new dismount or vault is there, the best of the ones before that they already do.
-    const oldVault = Object.values(input.levels[rank - 1]?.propose ?? {})[0];
+    const [oldVault] = Object.entries(input.levels[rank - 1]?.propose ?? {});
     /** The new vault is there by the plan and not by her mark: the one before stays beside it. */
     const newVault = app === "VT" ? tracks.find(({ track }) => (vault ? codeOf(track.id) === "b" : track.kind === "own") && isForeseen(macro, track, at))?.track : undefined;
     if (newVault && vault === "b") {
       const [first] = spec.reqs[0]!.skills;
       held.unshift({ code: "a", ids: [first!], names: [say(first!)], kind: "own", phase: routines ? (stage as Phase) : "consolidacion", weight: 1 });
     }
-    for (const { code, skills } of routines ? all.filter((one) => one.code === "Salida" || one.code === "Salto") : []) {
+    for (const { code, skills: whole } of routines ? all.filter((one) => one.code === "Salto" || isOut(one.code, one.skills)) : []) {
+      const skills = code === "Salto" || code === "Salida" ? whole : whole.filter((id) => SKILL[id]!.out);
       if (skills.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!)) && !(newVault && code === "Salto")) continue;
-      const before = DISMOUNTS[app].slice(0, Math.max(0, DISMOUNTS[app].indexOf(skills[0]!)));
+      const ladder = men && app === "VT" ? VAULTS_MEN : (DISMOUNTS[app] ?? []);
+      const before = ladder.slice(0, Math.max(0, ladder.indexOf(skills[0]!)));
       const usual = before.reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, at) : macro.past.has(id)));
-      const name = app === "VT" && oldVault ? skillAs("vt-fig", level, oldVault).said : usual && SKILL[usual]!.name;
+      const name = app === "VT" && oldVault ? skillAs(oldVault[0], level, oldVault[1]).said : usual && SKILL[usual]!.name;
       if (name) held.unshift({ code, ids: [usual ?? "vt-paloma"], names: [name], kind: "own", phase: stage as Phase, weight: 1 });
     }
     // Requirements of composition: until she chooses them, what the level before asked for.
-    const under = pending.length ? input.levels.slice(0, rank).reverse().find((one) => !one.spec[app].reqs.some(isOpen)) : undefined;
-    for (const { code, skills } of under?.spec[app].reqs ?? []) {
+    const under = pending.length ? input.levels.slice(0, rank).reverse().find((one) => !specOf(one, app).reqs.some(isOpen)) : undefined;
+    for (const { code, skills } of under ? specOf(under, app).reqs : []) {
       if (code !== "Entrada") held.push({ code: under!.id, ids: skills, names: skills.map(say), kind: "own", phase: "consolidacion", weight: 1 });
     }
     // With little of this level yet, what the one before asked for is not left to go cold.
     const lower = input.levels[rank - 1];
     if (app !== "VT" && stage === "elementos" && held.length < 3 && !under && lower) {
-      for (const { skills } of lower.spec[app].reqs.filter(({ code }) => code !== "Entrada" && code !== "a" && code !== "b")) {
+      for (const { skills } of specOf(lower, app).reqs.filter(({ code }) => code !== "Entrada" && code !== "a" && code !== "b")) {
         const ids = skills.filter((id) => !SKILL[id]!.open && !by.has(id) && macro.past.has(id));
         if (ids.length) held.push({ code: lower.id, ids, names: ids.map(say), kind: "own", phase: "consolidacion", weight: 1 });
       }
+    }
+    // Four in a row have the one, the two and the three inside.
+    for (const run of RUNS) {
+      const inRun = held.filter(({ ids }) => ids.some((id) => run.includes(id)));
+      if (inRun.length < 2) continue;
+      const far = ({ ids }: Item) => Math.max(...ids.map((id) => run.indexOf(id)));
+      const [longest, ...inside] = inRun.sort((a, b) => far(b) - far(a));
+      const codes = inRun.map(({ code }) => code).filter((code) => /^S/.test(code)).sort();
+      if (codes.length > 1) longest!.code = `${codes[0]} a ${codes.at(-1)}`;
+      for (const one of inside) held.splice(held.indexOf(one), 1);
     }
     /** What the routine should have: asked for, or the dismount that its value needs. */
     const wanted = tracks.filter(({ track }) => track.kind === "own" || (track.kind === "option" && app !== "VT" && macro.shown.has(track.id))).map(({ track }) => track);
@@ -328,7 +364,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
       }
 
       // Each thing once a week: first the dismount and what lands, and of the rest, what does not fit is not always the same.
-      const out = ready.filter(({ code }) => code === "Salida");
+      const out = ready.filter(({ code, ids }) => isOut(code, ids));
       const first = [...out, ...ready.filter((one) => !out.includes(one) && (app === "VT" || one.ids.some(isFlight)))];
       const rest = ready.filter((one) => !first.includes(one));
       const from = rest.length ? n % rest.length : 0;
@@ -346,7 +382,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
       const due = block.half || block.full ? ready.filter(({ ids }) => ids.some(cold)).slice(0, 2) : [];
       const turnsOf = byTurns.length ? byTurns : ready.slice(0, 1);
       const others = turnsOf.filter((one) => !due.includes(one));
-      const dismount = others.filter(({ code }) => code === "Salida");
+      const dismount = others.filter(({ code, ids }) => isOut(code, ids));
       const take = [...due, ...dismount, ...news, ...others.filter((one) => !dismount.includes(one))].slice(0, Math.max(most, due.length));
       for (const { ids } of take) for (const id of ids) drilled.set(id, date);
       const inside = block.half + block.full > 0;
@@ -364,7 +400,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
 
       // A run of vault for one girl takes the group about 35 seconds; on the rest, three stations and 15 seconds for each element.
       const routine = block.full * elementsIn(level, app) + block.half * Math.ceil(elementsIn(level, app) / 2);
-      const pace = Math.min(rateOf(rank), (3 * 240) / input.girls);
+      const pace = Math.min(rateOf(far), (3 * 240) / input.girls);
       const fromLoad = week.load / 85;
       const quota =
         app === "VT"
@@ -405,7 +441,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
       spare(session, level);
     }
   }
-  strengthen(macro, n, sessions, cap);
+  prepare(macro, n, sessions, cap);
   // What lands and has not been drilled in the last seven days does not go in the routine, whoever does it.
   const drills = [...sessionsOf(macro, n - 1), ...sessions].flatMap(({ date, blocks }) =>
     blocks.flatMap(({ work }) => work.flatMap(({ ids, how }) => (how === SOFT ? [] : ids.map((id) => ({ id, date })))))
@@ -430,6 +466,7 @@ function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; sof
   if (one.care && !one.isNew) return one.hits ? "vuelta poco a poco: con ayuda y recepción blanda" : "vuelta poco a poco";
   if (one.soft) return SOFT;
   if (!one.isNew) return "";
+  if (one.app === "PH") return one.first ? "primero con los pies en el cubo" : "contando los que salen seguidos";
   if (one.app === "BB") return one.first ? "en línea y barra baja" : "de la baja a la media; a la alta, cuando tú lo veas";
   // A run takes the group half a minute: the rest have something to do meanwhile.
   if (one.app === "VT") return `${one.first ? "con ayuda y recepción blanda" : "recepción reglamentaria cuando tú lo veas"}; y otra estación, de batida y repulsión`;
@@ -443,8 +480,8 @@ const SOFT = "progresión, sin recepción";
 function spare(session: Session, level: Level): void {
   const inRoutine = (app: App) =>
     level.kind === "libre"
-      ? { VT: 0, UB: 1, BB: 3, FX: 4 }[app]
-      : level.spec[app].reqs.flatMap(({ skills }) => skills).reduce((sum, id) => sum + landingsIn(id), 0);
+      ? ({ VT: 0, UB: 1, BB: 3, FX: 4 } as Partial<Record<App, number>>)[app] ?? 1
+      : specOf(level, app).reqs.flatMap(({ skills }) => skills).reduce((sum, id) => sum + landingsIn(id), 0);
   const warmed = session.basics.includes("rondadas") ? WARM_LANDINGS : 0;
   const count = () =>
     warmed + session.blocks.reduce(
@@ -456,8 +493,8 @@ function spare(session: Session, level: Level): void {
     );
   for (let guard = 0; guard < 60 && count() > session.limit; guard += 1) {
     // With something else to take off, not the dismount nor what is being learnt.
-    const kept = ({ code, phase, sets, reps }: Work) =>
-      sets > 2 || reps > 2 ? 0 : code === "Salida" ? 2 : phase === "aprendizaje" || phase === "perfeccionamiento" ? 1 : 0;
+    const kept = ({ code, ids, phase, sets, reps }: Work) =>
+      sets > 2 || reps > 2 ? 0 : isOut(code, ids) ? 2 : phase === "aprendizaje" || phase === "perfeccionamiento" ? 1 : 0;
     const [most] = session.blocks
       .flatMap((block) => block.work.map((work) => ({ block, work })))
       .filter(({ work }) => work.how !== SOFT && work.ids.some((id) => landingsIn(id)))
@@ -489,35 +526,47 @@ function spare(session: Session, level: Level): void {
   session.landings = Math.round(count());
 }
 
-/** It grows until the special period and is kept, not built, when they compete. */
-function strengthen(macro: Macro, n: number, sessions: Session[], cap: number): void {
-  const { rank, tracks } = macro;
+/** The physical part of each class of the week, by what is being worked in that mesocycle. */
+function prepare(macro: Macro, n: number, sessions: Session[], cap: number): void {
+  const { stage, tracks, input } = macro;
   const week = macro.weeks[n]!;
-  const learnt = (track: Track) => track.state[n] === "listo";
-  const now = tracks
-    .filter((track) => phaseOf(macro, track, n))
+  const meso = macro.mesos[week.meso!]!;
+  // The exercises are the ones of the first week of the mesocycle: they change with it, and not every Monday.
+  const first = meso.weeks.find((k) => macro.weeks[k]!.dates.length) ?? n;
+  const learnt = (track: Track) => track.state[first] === "listo";
+  const working = tracks
+    .filter((track) => phaseOf(macro, track, first))
     .sort((a, b) => Number(learnt(a)) - Number(learnt(b)) || b.g - a.g)
     .map(({ id }) => id);
-  const place = (need: (typeof NEEDS)[number]) => {
-    const at = now.findIndex((id) => need.for.test(id));
-    return at < 0 ? now.length : at;
-  };
-  const ranked = [...NEEDS].sort((a, b) => place(a) - place(b));
-  const full = { general: week.load > 75 ? 4 : 3, especial: 4, competitivo: 2, transitorio: 2 }[week.period!];
-  const sets = week.micro === "R" || week.micro === "C" ? 2 : Math.max(2, full - (rank < 2 ? 1 : 0));
-  const much = rank < 2 ? 0.7 : rank < 5 ? 1 : 1.4;
-  sessions.forEach((session, i) => {
-    if (!session.physical) return;
-    const fits = sessions.reduce((sum, { landings }) => sum + landings, 0) + sets * 5 <= cap;
-    const jumps = fits && week.micro !== "C" && backAt(macro, session.date).days >= 14 && session.landings + sets * 5 <= session.limit;
-    const list = ranked.filter(({ jump }) => !jump || jumps);
-    const many = clamp(Math.round(session.physical / (sets * 2)), 2, Math.min(7, list.length));
-    session.strength = Array.from({ length: many }, (_, k) => list[(k + i * 3) % list.length]!).map(({ name, n: base, unit, jump, why }) => {
-      const by = unit === " s" ? 5 : 1;
-      const amount = jump ? base : Math.round((base * much) / by) * by;
-      if (jump) session.landings += sets * amount;
-      return { name, dose: unit === " subida" ? `${sets} subidas` : `${sets} × ${amount}${unit}`, why };
+  const live = meso.weeks.filter((k) => macro.weeks[k]!.dates.length);
+  const own = sessions.filter(({ physical }) => physical);
+  const split = input.days.length > 3;
+  own.forEach((session, i) => {
+    const jumping = (many: number) =>
+      week.micro !== "C" && backAt(macro, session.date).days >= 14 && session.landings + many <= session.limit && sessions.reduce((sum, { landings }) => sum + landings, 0) + many <= cap;
+    const made = physicalOf({
+      sport: sportOf(input.level),
+      stage,
+      youngest: input.youngest,
+      period: week.period!,
+      micro: week.micro!,
+      meso: meso.n,
+      name: meso.name,
+      week: Math.max(0, live.indexOf(n)),
+      weeks: live.length,
+      i,
+      sessions: own.length,
+      split,
+      minutes: session.physical,
+      working,
+      jumps: jumping(15),
     });
+    session.strength = made.strength;
+    session.rest = made.rest;
+    session.stretch = made.stretch;
+    session.physical -= made.stretching;
+    session.calm += made.stretching;
+    session.landings += made.jumps;
   });
 }
 
@@ -525,12 +574,14 @@ function strengthen(macro: Macro, n: number, sessions: Session[], cap: number): 
 export function sumsOf(level: Level, sessions: readonly Session[]): { elements: number; half: number; full: number } {
   const blocks = sessions.flatMap((session) => session.blocks);
   const sum = (of: (block: Block) => number) => blocks.reduce((all, block) => all + of(block), 0);
+  const whole = (app: App) => (sportOf(level) === "gr" ? elementsOf(level) : elementsIn(level, app));
   return {
     elements: sum(
-      ({ app, work, half, full }) =>
+      ({ app, work, half, full, parts = 0 }) =>
         work.reduce((all, { sets, reps, ids }) => all + sets * reps * ids.length, 0) +
-        full * elementsIn(level, app) +
-        half * Math.ceil(elementsIn(level, app) / 2)
+        full * whole(app) +
+        half * Math.ceil(whole(app) / 2) +
+        parts * IN_PART
     ),
     half: sum(({ half }) => half),
     full: sum(({ full }) => full),

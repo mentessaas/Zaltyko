@@ -28,12 +28,12 @@ const answers: PlayAnswers = {
 /** They compete Base 4. */
 const competing: MacroAnswers = {
   who: "base4", programme: "rfeg-2027", from: "2026-09-07", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [{ date: "2027-02-20", name: "Control de club" }],
-  off: OFF, days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 10, picks: {}, controls: [], past: [],
+  off: OFF, days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 10, picks: {}, exercises: [], controls: [], past: [],
 };
 const start = firstAnswers({ today: TODAY, country: "ES", days: [1, 3, 5], minutes: 60, girls: 10, youngest: 7 });
 const props = (change: Partial<GroupSeasonProps> = {}): GroupSeasonProps => ({
   organizationId: "o", locationId: "l", group: { id: "g", name: "Delfines" }, look, today: TODAY,
-  saved: { answers, revision: 4 }, start, country: "ES", sessions: [{ id: "s1", date: "2027-01-22" }], back: { href: "/owner/club", label: "Volver a Club" },
+  saved: { answers, revision: 4 }, start, country: "ES", sports: ["gaf"], sessions: [{ id: "s1", date: "2027-01-22" }], back: { href: "/owner/club", label: "Volver a Club" },
   pages: { year: "/season", routines: "/season?ver=ejercicios" }, ...change,
 });
 /** Something they are learning by then. */
@@ -590,8 +590,10 @@ describe("what the season gives to the class of a day", () => {
       const { body, url } = calls()[0]!;
       expect(url).toBe("/api/v1/owner/sessions/s1/plan");
       expect(body).toMatchObject({ source: "manual", expectedRevision: null, focus: "Macrociclo. Microciclo 19, ordinario. Preparatorio general" });
-      expect(body.blocks.map(({ kind }: { kind: string }) => kind)).toEqual(["warmup", "technique", "technique", "choreography", "conditioning", "cooldown"]);
+      expect(body.blocks.map(({ kind }: { kind: string }) => kind)).toEqual(["warmup", "technique", "technique", "choreography", "conditioning", "conditioning", "flexibility"]);
       expect(body.blocks[1]).toMatchObject({ apparatus: "uneven_bars", discipline: "gaf", durationMinutes: 25, content: expect.stringContaining("B5: Kippe, 2 × 3") });
+      expect(body.blocks[4].content).toMatch(/^General\n· .+, \d × \d+/);
+      expect(body.blocks[5].content).toMatch(/^Especial\n· .+, \d × \d+/);
     });
 
     it("goes back to the class without it, and says when the class does not last the same", () => {

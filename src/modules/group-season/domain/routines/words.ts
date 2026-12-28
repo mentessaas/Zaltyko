@@ -1,4 +1,4 @@
-import type { App, Level } from "../macro/programme";
+import { specOf, type App, type Level } from "../macro/programme";
 import { decimal } from "../macro/words";
 import { listed } from "../words";
 import { EL, risky, type Cls, type El, type Free } from "./elements";
@@ -32,7 +32,7 @@ export const elementText = ({ name, value, fig }: Pick<El, "name" | "value" | "f
 
 /** What is said of a level before its routine. */
 export function aboutLevel(level: Level, app: App): string[] {
-  const { gear, vd } = level.spec[app];
+  const { gear, vd } = specOf(level, app);
   const timed = app === "BB" || app === "FX";
   // In the free levels the eight elements are said once for all, and not as one more thing of the equipment.
   const things = gear.filter((one) => !/^8 elementos/.test(one));
@@ -107,7 +107,7 @@ export function checksOf(level: string, app: Free, steps: readonly Step[], one: 
 }
 /** The same for a compulsory one: what its page says, and what is not seen in the list. */
 export const checksOfGiven = (level: Level, app: Free): Check[] => [
-  ...(level.spec[app].notes ?? []).filter((note) => !/^Lo que pase/.test(note)).map((note) => eye(`${note}.`)),
+  ...(specOf(level, app).notes ?? []).filter((note) => !/^Lo que pase/.test(note)).map((note) => eye(`${note}.`)),
   ...(app === "UB" ? [eye("Puede usar el trampolín para subir en cualquier momento.")] : [eye("Ningún requisito cerca del final: pasado el tiempo no cuenta."), ...NOT_SEEN[app]]),
 ];
 
