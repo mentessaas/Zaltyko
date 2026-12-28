@@ -128,6 +128,9 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
   const stored = async (eventId: string) =>
     JSON.stringify((await db.execute(sql`select n.* from zaltyko.club_event_entries n where n.event_id=${eventId}::uuid`)).rows);
 
+  const joinedOf = async (guest: Club, eventId: string) =>
+    String((await one(sql`select id::text from zaltyko.club_event_clubs where event_id=${eventId}::uuid and organization_id=${guest.organizationId}::uuid`)).id);
+
   it("is closed to direct clients, and off without the switch", async () => {
     expect(await isClubEventsStorageAvailable()).toBe(true);
     const reach = await one(sql`select bool_or(has_table_privilege(r.rolname, c.oid, 'select,insert,update,delete')) as any
@@ -631,6 +634,90 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     // With numbers given, what a team is does not change any more.
     const { revision, categories } = await getOrganised(organiser.actor, id);
     await expect(updateEvent(organiser.actor, id, { ...poster({ discipline: "gr" }), categories, revision })).rejects.toEqual(refused("INVALID_RELATION"));
+  });
+
+  it("what the clubs have read does not move when somebody leaves, is corrected or arrives", async () => {
+    const [organiser, guest] = await Promise.all([club("EV QUIETO", true), club("EV MUEVE")]);
+    const { id, token } = await opens(organiser, { discipline: "gaf" });
+    const participation = await joins(guest, organiser, token, []);
+    const athletes = await Promise.all(Array.from({ length: 8 }, (_, index) => guest.gymnast(`Gimnasta${index}`)));
+    await sends(guest, organiser, participation, athletes);
+    await accept(organiser, id);
+    const category = (await getOrganised(organiser.actor, id)).categories[0]!;
+    await act(organiser, id, { action: "schedule", categories: [{ id: category.id, passesOn: inDays(20), passesAt: "09:00", groups: 2 }] });
+    // Not even how many groups there are is read before it is shown.
+    expect((await readPoster(token))!.poster.categories[0]).toMatchObject({ groups: 1, passOf: null });
+    await act(organiser, id, { action: "draw", categoryId: null });
+    await act(organiser, id, { action: "publish_order" });
+    const read = async () => Object.fromEntries((await getJoined(guest.actor, participation)).entries.map(({ name, passes }) => [name, passes && [passes.order, passes.group, passes.place].join()]));
+    const before = await read();
+    const by = async (order: number) => (await getOrganised(organiser.actor, id)).clubs.flatMap((one) => one.entries).find((entry) => entry.order === order && entry.status === "accepted")!;
+    await expect(act(organiser, id, { action: "schedule", categories: [{ id: category.id, passesOn: null, passesAt: "09:00", groups: 1 }] })).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
+
+    // The last one leaves after the closing day, and another is corrected into another year.
+    await db.execute(sql`update zaltyko.club_events set closes_on=current_date-1 where id=${id}::uuid`);
+    const [last, third] = [await by(8), await by(3)];
+    await actAsJoined(guest.actor, participation, { action: "withdraw", organizationId: guest.organizationId, entryId: last.id, revision: last.revision });
+    await db.execute(sql`update zaltyko.people p set date_of_birth='2014-01-01' from zaltyko.club_event_entries n join zaltyko.athletes a on a.id=n.athlete_id where n.id=${third.id}::uuid and p.id=a.person_id`);
+    await actAsJoined(guest.actor, participation, { action: "correct", organizationId: guest.organizationId, entryId: third.id, revision: third.revision });
+    await accept(organiser, id);
+    const after = await read();
+    const [gone, again] = [`${last.givenName} ${last.familyName}`, `${third.givenName} ${third.familyName}`];
+    for (const [name, passes] of Object.entries(before)) if (name !== gone && name !== again) expect(after[name], name).toBe(passes);
+    // Nobody inherits a number that was read: hers is a new one, at the end of the last group.
+    expect(after[again]).toBe("9,2,5");
+    expect(after[gone]).toBeNull();
+
+    // Another day for the event: the hours that were of the old one do not stay behind.
+    const now = await getOrganised(organiser.actor, id);
+    await updateEvent(organiser.actor, id, { ...poster({ discipline: "gaf", startsOn: inDays(30), endsOn: inDays(30) }), categories: now.categories, revision: now.revision });
+    expect((await getOrganised(organiser.actor, id)).categories[0]).toMatchObject({ passesOn: null, passesAt: "09:00" });
+  });
+
+  it("a group of rhythmic is whole: in one category, with the same score, also for who comes in later", async () => {
+    const [organiser, guest, other] = await Promise.all([club("EV ENTERO", true), club("EV CONJUNTO"), club("EV SOLA")]);
+    const { id, token } = await opens(organiser);
+    const participation = await joins(guest, organiser, token, []);
+    const { categories } = await getJoined(guest.actor, participation);
+    const [alma, bruna, carla] = await Promise.all(["Alma", "Bruna", "Carla"].map((name) => guest.gymnast(name)));
+    await expect(
+      actAsJoined(guest.actor, participation, {
+        action: "send", organizationId: guest.organizationId, confirm: confirm(organiser), coachId: null, team: "Conjunto A",
+        gymnasts: [{ athleteId: alma!, categoryId: categories[0]!.id, birthYear: null }, { athleteId: bruna!, categoryId: categories[1]!.id, birthYear: null }],
+      })
+    ).rejects.toEqual(refused("INVALID_RELATION"));
+    await sends(guest, organiser, participation, [alma!, bruna!], "Conjunto A");
+    await joins(other, organiser, token, [await other.gymnast("Sola")]);
+    await accept(organiser, id);
+    await act(organiser, id, { action: "draw", categoryId: null });
+    await act(organiser, id, { action: "publish_order" });
+    const entries = async () => (await getOrganised(organiser.actor, id)).clubs.flatMap((one) => one.entries);
+    const of = async (name: string) => (await entries()).find(({ givenName }) => givenName === name)!;
+    const score = async (name: string, value: number) => act(organiser, id, { action: "score", scores: [0, 1].map((line) => ({ entryId: "", line, score: value })).map((one) => ({ ...one, entryId: scored[name]! })) });
+    const scored = { Alma: (await of("Alma")).id, Sola: (await of("Sola")).id } as Record<string, string>;
+    await score("Alma", 12_000);
+    await score("Sola", 10_000);
+    await act(organiser, id, { action: "publish_results" });
+    // The substitute arrives by herself, with the name of the group in small letters.
+    await sends(guest, organiser, participation, [carla!], "conjunto a");
+    await accept(organiser, id);
+    expect((await of("Carla")).order).toBe((await of("Alma")).order);
+    const places = async (from: Club, participationId: string) => (await getJoined(from.actor, participationId)).entries.map(({ result }) => result && [result.total, result.place].join());
+    expect(await places(guest, participation)).toEqual(["24000,1", "24000,1", "24000,1"]);
+
+    // After the event her club erases one name: she was there, and nobody else's place moves.
+    await moves(id, -25);
+    const lone = await joinedOf(other, id);
+    expect(await places(other, lone)).toEqual(["20000,2"]);
+    for (const { id: entryId, revision } of (await getJoined(guest.actor, participation)).entries) {
+      await expect(actAsJoined(guest.actor, participation, { action: "withdraw", organizationId: guest.organizationId, entryId, revision })).rejects.toEqual(refused("INVALID_STATE_TRANSITION"));
+      await actAsJoined(guest.actor, participation, { action: "forget", organizationId: guest.organizationId, entryId, revision });
+    }
+    expect(await places(other, lone)).toEqual(["20000,2"]);
+    expect(await stored(id)).not.toMatch(/Alma|Bruna|Carla/);
+    await moves(id, -31);
+    await eraseEventNames();
+    expect(await stored(id)).not.toMatch(/onjunto/);
   });
 
   it("in rhythmic a gymnast goes alone and in a group, and counts once for the limit of the club", async () => {

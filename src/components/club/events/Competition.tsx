@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 
 import { cn } from "@/lib/utils";
 import type {
@@ -47,18 +46,15 @@ interface Unit {
   scores: (number | null)[];
 }
 
+/** Her club may erase her name after the event; her place stays. */
 const nameOf = (entry: OrganiserEntry) =>
-  `${entry.givenName} ${entry.familyName}`;
+  entry.givenName ? `${entry.givenName} ${entry.familyName}` : "Nombre borrado";
 
 export function unitsOf(event: OrganisedEvent, categoryId: string): Unit[] {
   const units = new Map<string, Unit>();
   for (const club of event.clubs) {
     for (const entry of club.entries) {
-      if (
-        entry.status !== "accepted" ||
-        entry.categoryId !== categoryId ||
-        !entry.givenName
-      )
+      if (entry.status !== "accepted" || entry.categoryId !== categoryId)
         continue;
       const key = unitOf(
         { ...entry, clubId: club.id },
@@ -122,7 +118,14 @@ export function FoldPiece({
           className="text-club-soft group-open:rotate-180"
         />
       </summary>
-      {open ? <div className="pb-6 lg:pb-9">{children}</div> : null}
+      {open ? (
+        <div className="pb-6 lg:pb-9">
+          <h2 className="mb-3 hidden text-2xl font-bold print:block">
+            {title}
+          </h2>
+          {children}
+        </div>
+      ) : null}
     </details>
   );
 }
@@ -165,10 +168,14 @@ export function OrderOfPassing({
   event,
   mayWrite,
   command,
+  printing,
+  onPrint,
 }: {
   event: OrganisedEvent;
   mayWrite: boolean;
   command: Command;
+  printing: boolean;
+  onPrint: () => void;
 }) {
   const { poster, categories, orderPublished } = event;
   const days = poster.startsOn !== poster.endsOn;
@@ -178,14 +185,13 @@ export function OrderOfPassing({
       categories.map(({ id, passesOn, passesAt, groups }) => [
         id,
         {
-          on: passesOn ?? (days ? "" : poster.startsOn),
+          on: days ? (passesOn ?? "") : poster.startsOn,
           at: passesAt ?? "",
           groups,
         },
       ])
     )
   );
-  const [printing, setPrinting] = useState(false);
   const busy = command.busy || !mayWrite;
   const all = categories
     .map((category) => ({ category, units: unitsOf(event, category.id) }))
@@ -201,11 +207,6 @@ export function OrderOfPassing({
       hours[id]!.at !== (passesAt ?? "") ||
       (days && hours[id]!.on !== (passesOn ?? ""))
   );
-  const print = () => {
-    flushSync(() => setPrinting(true));
-    window.print();
-    setPrinting(false);
-  };
   return (
     <FoldPiece
       title="Orden de paso"
@@ -281,6 +282,7 @@ export function OrderOfPassing({
                       Grupos
                       <select
                         value={hours[category.id]!.groups}
+                        disabled={orderPublished}
                         onChange={(typed) =>
                           setHours((now) => ({
                             ...now,
@@ -316,7 +318,11 @@ export function OrderOfPassing({
                 // With several groups the number is the one of her group, and each group says where it starts.
                 const turn =
                   rotate && category.groups > 1 && unit.order
-                    ? rotationOf(unit.order, units.length, category.groups)
+                    ? rotationOf(
+                        unit.order,
+                        category.passOf ?? units.length,
+                        category.groups
+                      )
                     : null;
                 return (
                   <li
@@ -455,7 +461,7 @@ export function OrderOfPassing({
             </>
           )}
           {drawn ? (
-            <ClubButton tone="soft" onClick={print}>
+            <ClubButton tone="soft" onClick={onPrint}>
               Imprimir el orden
             </ClubButton>
           ) : null}
@@ -476,14 +482,17 @@ export function Results({
   event,
   mayWrite,
   command,
+  printing,
+  onPrint,
 }: {
   event: OrganisedEvent;
   mayWrite: boolean;
   command: Command;
+  printing: boolean;
+  onPrint: () => void;
 }) {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [wrong, setWrong] = useState("");
-  const [printing, setPrinting] = useState(false);
   const all = event.categories
     .filter(({ programme }) => programme.length)
     .map((category) => ({ category, units: unitsOf(event, category.id) }))
@@ -492,11 +501,6 @@ export function Results({
   const units = all.flatMap(({ units: some }) => some);
   const whole = units.filter(isWhole).length;
   const any = units.some((unit) => totalOf(unit) !== null);
-  const print = () => {
-    flushSync(() => setPrinting(true));
-    window.print();
-    setPrinting(false);
-  };
   const save = async () => {
     const scores: { entryId: string; line: number; score: number | null }[] =
       [];
@@ -516,6 +520,7 @@ export function Results({
     }
     setWrong("");
     if (!scores.length) return setTyped({});
+    const sent = typed;
     const parts = Array.from(
       { length: Math.ceil(scores.length / 400) },
       (_, part) => ({
@@ -530,8 +535,14 @@ export function Results({
           ? "Nota guardada."
           : `${scores.length} notas guardadas.`
       ))
-    )
-      setTyped({});
+    ) {
+      // What she went on typing meanwhile stays.
+      setTyped((now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(([key, written]) => sent[key] !== written)
+        )
+      );
+    }
   };
   return (
     <FoldPiece
@@ -690,7 +701,7 @@ export function Results({
               </ClubButton>
             ) : null}
             {any ? (
-              <ClubButton tone="soft" onClick={print}>
+              <ClubButton tone="soft" onClick={onPrint}>
                 Imprimir los puestos
               </ClubButton>
             ) : null}
@@ -713,7 +724,11 @@ function Teams({
   mayWrite: boolean;
   command: Command;
 }) {
-  if (!isArtistic(event.poster.discipline)) return null;
+  if (
+    !isArtistic(event.poster.discipline) ||
+    !event.categories.find(({ id }) => id === categoryId)?.ranked
+  )
+    return null;
   const teams = teamPlaces(
     event.clubs.flatMap((club) =>
       club.entries

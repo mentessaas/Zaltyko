@@ -42,6 +42,7 @@ const categories = [
     programme: ["Suelo", "Salto"],
     ranked: true,
     groups: 1,
+    passOf: null,
     passesOn: null,
     passesAt: null,
   },
@@ -54,6 +55,7 @@ const categories = [
     programme: [],
     ranked: true,
     groups: 1,
+    passOf: null,
     passesOn: null,
     passesAt: null,
   },
@@ -543,6 +545,149 @@ describe("the club that organises", () => {
         .getByRole("link", { name: "Mandar por WhatsApp" })
         .getAttribute("href")
     ).toContain(encodeURIComponent(`/evento#${TOKEN}`));
+  });
+});
+
+describe("the order and the scores", () => {
+  const scored = (
+    id: string,
+    order: number | null,
+    scores: (number | null)[],
+    more: object = {}
+  ) => entry(id, { status: "accepted", order, scores, ...more });
+  const show = (
+    entries: ReturnType<typeof entry>[],
+    more: Partial<Organised> = {}
+  ) =>
+    render(
+      <OrganisedEvent
+        organizationId={ORG}
+        country="ES"
+        disciplines={["gaf"]}
+        mayWrite
+        today="2026-12-28"
+        event={organised({
+          clubs: [
+            {
+              id: "c1",
+              name: "Los Olivos",
+              own: false,
+              paid: false,
+              judge: null,
+              entries,
+            },
+          ],
+          ...more,
+        })}
+      />
+    );
+  const open = (title: string) => {
+    const box = screen
+      .getByText(title, { selector: "span" })
+      .closest("details")!;
+    box.open = true;
+    fireEvent(box, new Event("toggle"));
+    return within(box);
+  };
+
+  it("draws first, shows later, and in artistic each group says where it starts", async () => {
+    show([
+      scored("Alma", null, [null, null]),
+      scored("Bruna", null, [null, null]),
+    ]);
+    const box = open("Orden de paso");
+    expect(
+      box.queryByRole("button", { name: "Enseñarlo a los clubes" })
+    ).toBeNull();
+    fireEvent.change(box.getByLabelText("Empieza a las"), {
+      target: { value: "10:00" },
+    });
+    fireEvent.change(box.getByLabelText("Grupos"), { target: { value: "2" } });
+    fireEvent.click(box.getByRole("button", { name: "Guardar las horas" }));
+    await waitFor(() =>
+      expect(bodies()[0]![1]).toMatchObject({
+        action: "schedule",
+        categories: [
+          { id: "ale", passesOn: "2027-03-13", passesAt: "10:00", groups: 2 },
+          { id: "inf" },
+        ],
+      })
+    );
+    cleanup();
+    const rotating = [
+      {
+        ...categories[0]!,
+        groups: 2,
+        passOf: 2,
+        passesOn: "2027-03-13",
+        passesAt: "10:00",
+      },
+      categories[1]!,
+    ];
+    show([scored("Alma", 2, [null, null]), scored("Bruna", 1, [null, null])], {
+      categories: rotating,
+      orderPublished: true,
+    });
+    const shown = open("Orden de paso");
+    expect(shown.getByText("Grupo 1. Empieza en Suelo")).toBeTruthy();
+    expect(shown.getByText("Grupo 2. Empieza en Salto")).toBeTruthy();
+    expect(shown.getByLabelText("Grupos")).toHaveProperty("disabled", true);
+    expect(shown.queryByRole("button", { name: /Sortear|Subir/ })).toBeNull();
+  });
+
+  it("a score that is not one goes nowhere, and what she types while saving stays", async () => {
+    let answer = (_: Response) => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((done) => (answer = done)))
+    );
+    show([
+      scored("Alma", 1, [12_000, null]),
+      scored("Bruna", 2, [11_000, 11_000]),
+    ]);
+    const box = open("Notas y puestos");
+    const field = (name: string) =>
+      box.getByLabelText(name) as HTMLInputElement;
+    expect(field("Suelo de Alma Ruiz").value).toBe("12,000");
+    fireEvent.change(field("Salto de Alma Ruiz"), {
+      target: { value: "doce" },
+    });
+    fireEvent.click(box.getByRole("button", { name: "Guardar las notas" }));
+    expect(box.getByRole("alert").textContent).toBe(
+      "La nota de Alma Ruiz no se entiende. Va así: 12,350."
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(field("Salto de Alma Ruiz"), {
+      target: { value: "11,5" },
+    });
+    fireEvent.click(box.getByRole("button", { name: "Guardar las notas" }));
+    await waitFor(() =>
+      expect(bodies()[0]![1]).toMatchObject({
+        action: "score",
+        scores: [{ entryId: "Alma", line: 1, score: 11_500 }],
+      })
+    );
+    fireEvent.change(field("Suelo de Bruna Ruiz"), { target: { value: "10" } });
+    answer(Response.json({ ok: true, data: { saved: true } }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(field("Suelo de Bruna Ruiz").value).toBe("10");
+  });
+
+  it("the teams of artistic add up with the scores that count", () => {
+    const team = ["Alma", "Bruna", "Carla"].map((name, index) =>
+      scored(name, index + 1, [10_000, 10_000], { team: "Equipo A" })
+    );
+    show(team);
+    expect(
+      open("Notas y puestos").getByText(/^1\. Equipo A, Los Olivos$/)
+    ).toBeTruthy();
+    cleanup();
+    show(team.slice(0, 2));
+    expect(
+      open("Notas y puestos").getByText(
+        "Todavía ningún equipo tiene bastantes notas."
+      )
+    ).toBeTruthy();
   });
 });
 

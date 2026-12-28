@@ -90,10 +90,12 @@ export function draw(entries: readonly Omit<Passing, "order">[], discipline: Eve
 
 /**
  * Artistic: they rotate in groups, as even as can be, and each one starts in another apparatus and goes on in Olympic order. From the number that
- * was drawn come her group, her place in it and where she starts. With one group everybody starts in the first apparatus.
+ * was drawn come her group, her place in it and where she starts. With one group everybody starts in the first apparatus. A number above `of` is
+ * of somebody who came in after the order was shown: she goes last in the last group.
  */
 export function rotationOf(order: number, of: number, groups: number): { group: number; place: number } {
   const many = Math.max(1, Math.min(groups, of));
+  if (order > of) return { group: many, place: rotationOf(Math.max(1, of), Math.max(1, of), groups).place + order - of };
   const small = Math.floor(of / many);
   const large = of % many;
   const beforeSmall = large * (small + 1);

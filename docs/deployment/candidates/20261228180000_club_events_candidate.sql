@@ -91,6 +91,8 @@ create table zaltyko.club_event_categories (
   ranked boolean not null default true,
   -- Artistic: they rotate in so many groups, each from another apparatus.
   groups smallint not null default 1 check (groups between 1 and 8),
+  -- How many passed when the order was shown: the groups of who has read hers do not move when somebody leaves or arrives.
+  pass_of smallint check (pass_of between 1 and 9999),
   passes_on date,
   passes_at time,
   position smallint not null check (position between 0 and 99),

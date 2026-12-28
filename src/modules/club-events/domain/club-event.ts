@@ -158,6 +158,8 @@ export interface EventCategory {
   ranked: boolean;
   /** Artistic: in how many groups they rotate. */
   groups: number;
+  /** How many passed when the order was shown. */
+  passOf: number | null;
   passesOn: string | null;
   passesAt: string | null;
 }

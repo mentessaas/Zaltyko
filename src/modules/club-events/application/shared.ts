@@ -29,7 +29,7 @@ import type { EventDiscipline } from "../domain/competition";
  */
 export const CLUB_EVENTS_TABLES = {
   club_checks: ["checked_at", "checked_name", "organization_id"],
-  club_event_categories: ["born_from", "born_to", "event_id", "groups", "id", "name", "organization_id", "passes_at", "passes_on", "places", "position", "programme", "ranked"],
+  club_event_categories: ["born_from", "born_to", "event_id", "groups", "id", "name", "organization_id", "pass_of", "passes_at", "passes_on", "places", "position", "programme", "ranked"],
   club_event_changes: ["changes", "created_at", "event_id", "id", "organization_id"],
   club_event_clubs: [
     "confirmed_at",
@@ -244,11 +244,12 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
     programme: string[];
     ranked: boolean;
     groups: number;
+    pass_of: number | null;
     passes_on: string | null;
     passes_at: string | null;
   }>(
     client,
-    sql`select id::text, name, born_from, born_to, places, to_jsonb(programme) as programme, ranked, groups, passes_on::text, to_char(passes_at, 'HH24:MI') as passes_at from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
+    sql`select id::text, name, born_from, born_to, places, to_jsonb(programme) as programme, ranked, groups, pass_of, passes_on::text, to_char(passes_at, 'HH24:MI') as passes_at from zaltyko.club_event_categories where event_id=${eventId}::uuid order by position, name`
   );
   return found.map((one) => ({
     id: one.id,
@@ -259,6 +260,7 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
     programme: one.programme,
     ranked: one.ranked,
     groups: one.groups,
+    passOf: one.pass_of,
     passesOn: one.passes_on,
     passesAt: one.passes_at,
   }));
@@ -284,7 +286,7 @@ export const toPoster = (event: EventRow, categories: EventCategory[], logoUrl: 
   asksJudge: event.asks_judge,
   details: event.details,
   contact: event.contact,
-  categories: event.order_published ? categories : categories.map((one) => ({ ...one, passesOn: null, passesAt: null })),
+  categories: event.order_published ? categories : categories.map((one) => ({ ...one, groups: 1, passOf: null, passesOn: null, passesAt: null })),
 });
 
 /** The logo of whoever organises. A poster without it is still a poster: a failure of the storage does not stop the page. */

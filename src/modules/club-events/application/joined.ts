@@ -202,6 +202,9 @@ async function send(
   } else if (!isConfirmed(participation, event)) {
     throw new OperationalError("INVALID_RELATION", "Antes de mandar los nombres, confirma que puedes hacerlo.", 422);
   }
+  if (command.team && !isArtistic(event.discipline) && new Set(command.gymnasts.map(({ categoryId }) => categoryId)).size > 1) {
+    throw new OperationalError("INVALID_RELATION", "Un conjunto va entero en una categoría. Elige la misma para todos sus nombres.", 422);
+  }
   const coach = command.coachId ? await coachName(tx, actor.organizationId, command.coachId) : null;
   const categories = new Set((await readCategories(tx, event.id)).map(({ id }) => id));
   if (command.gymnasts.some(({ categoryId }) => !categories.has(categoryId))) throw changedMeanwhile();
@@ -264,19 +267,25 @@ async function change(
   if (entry.revision !== command.revision) throw changedMeanwhile();
   switch (command.action) {
     case "withdraw":
+      // What happened, happened: afterwards only a name may be erased.
+      if (event.over) throw conflict("INVALID_STATE_TRANSITION", "Este evento ya ha pasado.");
       // In time nobody has printed anything: she is simply not there. Afterwards she stays crossed out.
       if (event.taking || entry.status === "refused") {
         await rows(tx, sql`delete from zaltyko.club_event_entries where ${hers}`);
       } else if (entry.status !== "withdrawn") {
         await rows(tx, sql`update zaltyko.club_event_entries set status='withdrawn', revision=revision+1, updated_at=clock_timestamp() where ${hers}`);
+        await rows(tx, sql`delete from zaltyko.club_event_scores where entry_id=${command.entryId}::uuid and organization_id=${actor.organizationId}::uuid`);
       }
       return audit(tx, actor, "club_event.entry_withdrawn", participation.id, { organiser: event.organiser });
     case "forget":
       await rows(
         tx,
         sql`update zaltyko.club_event_entries set given_name=null, family_name=null, birth_year=null, coach_name=null, athlete_id=null,
-            status=case when status='refused' then status else 'withdrawn' end, revision=revision+1, updated_at=clock_timestamp() where ${hers}`
+            team=case when ${event.over} then team end,
+            -- After the event she was there, and the places of the others do not move because her name goes.
+            status=case when status='refused' or ${event.over} then status else 'withdrawn' end, revision=revision+1, updated_at=clock_timestamp() where ${hers}`
       );
+      if (!event.over) await rows(tx, sql`delete from zaltyko.club_event_scores where entry_id=${command.entryId}::uuid and organization_id=${actor.organizationId}::uuid`);
       return audit(tx, actor, "club_event.entry_emptied", participation.id, { organiser: event.organiser });
     case "correct": {
       if (!entry.athlete_id || !event.checked || event.over || entry.status === "withdrawn") throw changedMeanwhile();
@@ -285,10 +294,16 @@ async function change(
         tx,
         sql`update zaltyko.club_event_entries n set given_name=f.given_name, family_name=f.family_name, birth_year=coalesce(f.birth_year, n.birth_year),
             status=case when n.status='accepted' and coalesce(f.birth_year, n.birth_year)<>n.birth_year then 'sent' else n.status end,
+            pass_order=case when n.status='accepted' and coalesce(f.birth_year, n.birth_year)<>n.birth_year then null else n.pass_order end,
             revision=n.revision+1, updated_at=clock_timestamp()
           from ${files(actor.organizationId)} f where f.id=n.athlete_id and n.id=${command.entryId}::uuid and n.organization_id=${actor.organizationId}::uuid returning 1`
       );
       if (!done.length) throw changedMeanwhile();
+      // She waits again: neither her number nor her scores are hers any more.
+      await rows(
+        tx,
+        sql`delete from zaltyko.club_event_scores s using zaltyko.club_event_entries n where s.entry_id=n.id and n.status='sent' and n.id=${command.entryId}::uuid and n.organization_id=${actor.organizationId}::uuid`
+      );
       return audit(tx, actor, "club_event.entry_corrected", participation.id, { organiser: event.organiser });
     }
   }
@@ -314,7 +329,7 @@ async function howTheyPass(
   if (!event.shows_names || (!event.order_published && !event.results_published)) return { of: new Map(), teams };
   const passing = await readPassing(db, event.id, categories);
   const found = new Map<string, Pick<OwnEntry, "passes" | "result">>();
-  for (const { id, ranked, groups, programme } of categories) {
+  for (const { id, ranked, groups, passOf, programme } of categories) {
     const same = passing.filter(({ categoryId }) => categoryId === id);
     const units = [...new Map(same.map((one) => [unitOf(one, event.discipline), { unit: unitOf(one, event.discipline), scores: one.scores }])).values()];
     const place = ranked ? places(units) : new Map<string, number>();
@@ -327,7 +342,7 @@ async function howTheyPass(
       if (one.clubId !== participationId) continue;
       const total = totalOf(one);
       found.set(one.id, {
-        passes: event.order_published && one.order ? { order: one.order, of: units.length, ...rotates(event, one.order, units.length, groups, programme) } : null,
+        passes: event.order_published && one.order ? { order: one.order, of: Math.max(units.length, ...same.map(({ order }) => order ?? 0)), ...rotates(event, one.order, passOf ?? units.length, groups, programme) } : null,
         result: event.results_published && total !== null ? { scores: one.scores, total, place: place.get(unitOf(one, event.discipline)) ?? null } : null,
       });
     }
@@ -443,7 +458,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
       now_says: string | null;
     }>(
       db,
-      sql`select n.id::text, n.revision, n.category_id::text, n.team, n.status,
+      sql`select n.id::text, n.revision, n.category_id::text, case when ${event.shows_names} then n.team end as team, n.status,
           case when ${event.shows_names} then n.given_name || ' ' || n.family_name end as name,
           case when ${event.shows_names} then n.birth_year end as birth_year,
           case when ${event.shows_names} then n.coach_name end as coach_name,

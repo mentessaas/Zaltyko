@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,16 @@ export function OrganisedEvent({
     organizationId
   );
   const [open, setOpen] = useState<"link" | "change" | null>(null);
+  /** What goes on paper: only one of the three at a time. */
+  const [paper, setPaper] = useState<"list" | "order" | "results">("list");
+  const print = (what: typeof paper) => {
+    flushSync(() => setPaper(what));
+    // On a phone the page is taken after this returns: it goes back when the paper is done.
+    window.addEventListener("afterprint", () => setPaper("list"), {
+      once: true,
+    });
+    window.print();
+  };
   const cancelled = event.status === "cancelled";
   const alive = !over && !cancelled;
   const may = mayWrite && alive;
@@ -210,6 +221,8 @@ export function OrganisedEvent({
         ) : showsNames && waitingCount && !someoneIn ? null : showsNames ? (
           <Inside
             event={event}
+            printing={paper === "list"}
+            onPrint={() => print("list")}
             organizationId={organizationId}
             mayWrite={may}
             mayDownload={mayWrite}
@@ -253,8 +266,16 @@ export function OrganisedEvent({
               event={event}
               mayWrite={mayWrite}
               command={command}
+              printing={paper === "order"}
+              onPrint={() => print("order")}
             />
-            <Results event={event} mayWrite={mayWrite} command={command} />
+            <Results
+              event={event}
+              mayWrite={mayWrite}
+              command={command}
+              printing={paper === "results"}
+              onPrint={() => print("results")}
+            />
           </>
         ) : null}
 
@@ -481,12 +502,16 @@ function Waiting({
 /** The list for the table, by category. It is what is printed. */
 function Inside({
   event,
+  printing,
+  onPrint,
   organizationId,
   mayWrite,
   mayDownload,
   command,
 }: {
   event: Organised;
+  printing: boolean;
+  onPrint: () => void;
   organizationId: string;
   mayWrite: boolean;
   mayDownload: boolean;
@@ -547,6 +572,7 @@ function Inside({
 
   return (
     <Piece
+      className={printing ? undefined : "print:hidden"}
       title={
         inside
           ? `${gymnasts(inside)} dentro${event.poster.places ? ` de ${event.poster.places} plazas` : ""}`
@@ -555,7 +581,7 @@ function Inside({
     >
       {everybody.length ? (
         <div className="mt-4 flex flex-wrap gap-2 print:hidden">
-          <ClubButton tone="soft" onClick={() => window.print()}>
+          <ClubButton tone="soft" onClick={onPrint}>
             Imprimir
           </ClubButton>
           {mayDownload ? (
@@ -692,7 +718,10 @@ function Clubs({
 }) {
   const [removing, setRemoving] = useState<string | null>(null);
   const { currency } = event.poster;
-  const costs = Boolean(event.poster.priceCents || event.poster.teamPriceCents);
+  // Without the teams the sum would be another: it goes with the names.
+  const costs =
+    event.showsNames &&
+    Boolean(event.poster.priceCents || event.poster.teamPriceCents);
   return (
     <Piece title={clubsText(event.clubs.length)} className="print:hidden">
       <ul className="mt-2">
@@ -714,7 +743,10 @@ function Clubs({
                       : club.entries.length
                         ? "Nadie dentro todavía"
                         : "Nadie en la lista"}
-                    {event.poster.asksJudge && !club.own ? (
+                    {costs && inside && !club.own
+                      ? `, ${money(amountOf(club.entries.filter(is("accepted")), event.poster), currency)}${club.paid ? ", pagado" : ""}`
+                      : ""}
+                    {event.poster.asksJudge && event.showsNames && !club.own ? (
                       club.judge ? (
                         `. Puntúa ${club.judge}`
                       ) : (
@@ -723,9 +755,6 @@ function Clubs({
                         </b>
                       )
                     ) : null}
-                    {costs && inside && !club.own
-                      ? `, ${money(amountOf(club.entries.filter(is("accepted")), event.poster), currency)}${club.paid ? ", pagado" : ""}`
-                      : ""}
                   </span>
                 </p>
                 {club.own ? (

@@ -26,7 +26,7 @@ export async function eraseEventNames(): Promise<{ events: number; entries: numb
       tx,
       sql`update zaltyko.club_event_entries set given_name=null, family_name=null, birth_year=null, coach_name=null, athlete_id=null, team=null,
           revision=revision+1, updated_at=clock_timestamp()
-        where event_id in (${ids}) and given_name is not null returning 1`
+        where event_id in (${ids}) and (given_name is not null or team is not null) returning 1`
     );
     await rows(tx, sql`delete from zaltyko.club_event_scores where event_id in (${ids})`);
     await rows(tx, sql`update zaltyko.club_event_clubs set judge=null where event_id in (${ids}) and judge is not null`);

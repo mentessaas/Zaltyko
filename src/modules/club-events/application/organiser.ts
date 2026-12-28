@@ -25,7 +25,7 @@ import {
   type EventPosterInput,
   type EventStatus,
 } from "../domain/club-event";
-import { draw, PROGRAMME_MAX, SCORE_MAX, scoreText, TEAM_COUNTS_MAX, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
+import { draw, isArtistic, PROGRAMME_MAX, SCORE_MAX, scoreText, TEAM_COUNTS_MAX, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
 import {
   changedMeanwhile,
   conflict,
@@ -190,8 +190,12 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     isAlive(event);
     if (event.revision !== input.revision) throw changedMeanwhile();
     if (event.discipline !== input.discipline) {
-      const [begun] = await rows(tx, sql`select 1 from zaltyko.club_event_entries where event_id=${eventId}::uuid and pass_order is not null limit 1`);
-      if (begun) throw conflict("INVALID_RELATION", "Ya hay un orden de paso: no se puede cambiar de disciplina.");
+      const [begun] = await rows(
+        tx,
+        sql`select 1 from zaltyko.club_event_entries n where n.event_id=${eventId}::uuid
+          and (n.pass_order is not null or exists (select 1 from zaltyko.club_event_scores s where s.entry_id=n.id)) limit 1`
+      );
+      if (begun) throw conflict("INVALID_RELATION", "Ya hay un orden de paso o notas: no se puede cambiar de disciplina.");
     }
     // One that has begun may last longer, but it does not begin another day in the past.
     if (input.startsOn !== event.starts_on || input.endsOn !== event.ends_on || input.closesOn !== event.closes_on) {
@@ -211,6 +215,8 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
         where id=${eventId}::uuid`
     );
     await writeCategories(tx, actor.organizationId, eventId, input.categories);
+    // The hours that were of a day that is no longer of the event.
+    await rows(tx, sql`update zaltyko.club_event_categories set passes_on=null where event_id=${eventId}::uuid and passes_on not between ${input.startsOn}::date and ${input.endsOn}::date`);
     await assertPlaces(tx, eventId);
     await tell(
       tx,
@@ -365,6 +371,8 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
       if (command.categories.some(({ passesOn }) => passesOn && (passesOn < event.starts_on || passesOn > event.ends_on))) {
         throw new OperationalError("INVALID_DATE_RANGE", "Ese día no es del evento.", 422);
       }
+      // The clubs have read in which group their own rotate.
+      if (command.categories.some(({ id, groups }) => groups !== categories.find((one) => one.id === id)!.groups)) unpublished();
       for (const { id, passesOn, passesAt, groups } of command.categories) {
         await rows(tx, sql`update zaltyko.club_event_categories set passes_on=${passesOn}::date, passes_at=${passesAt}::time, groups=${groups} where event_id=${event.id}::uuid and id=${id}::uuid`);
       }
@@ -396,6 +404,7 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
         const same = passing.filter(({ categoryId }) => categoryId === id);
         const units = inOrder(same, event.discipline);
         await give(new Map(same.map((one) => [one.id, units.indexOf(unitOf(one, event.discipline)) + 1])));
+        await rows(tx, sql`update zaltyko.club_event_categories set pass_of=${units.length || null} where event_id=${event.id}::uuid and id=${id}::uuid`);
       }
       await rows(tx, sql`update zaltyko.club_events set order_published_at=clock_timestamp(), updated_at=clock_timestamp() where id=${event.id}::uuid`);
       return audit(tx, actor, "club_event.order_published", event.id, { entries: passing.length });
@@ -469,13 +478,32 @@ async function decide(tx: TransactionClient, actor: EventActor, event: EventRow,
     if (event.order_published) {
       // The clubs have read their numbers: nobody's changes, and the new one goes last. With her team, if it has a number.
       const passing = await readPassing(tx, event.id, []);
+      // Also the numbers of who withdrew: they were read, and nobody else may have them.
+      const taken = await rows<{ category_id: string; last: number }>(
+        tx,
+        sql`select category_id::text, max(pass_order)::int as last from zaltyko.club_event_entries where event_id=${event.id}::uuid and pass_order is not null group by category_id`
+      );
+      const last = new Map(taken.map((one) => [one.category_id, one.last]));
       const order = new Map<string, number>();
       for (const one of passing.filter(({ order: at }) => !at)) {
-        const same = passing.filter(({ categoryId }) => categoryId === one.categoryId);
-        const at = same.find((other) => unitOf(other, event.discipline) === unitOf(one, event.discipline) && (other.order ?? order.get(other.id)));
-        order.set(one.id, at ? (at.order ?? order.get(at.id)!) : 1 + Math.max(0, ...same.map((other) => other.order ?? order.get(other.id) ?? 0)));
+        const mate = passing.find((other) => unitOf(other, event.discipline) === unitOf(one, event.discipline) && (other.order ?? order.get(other.id)));
+        const at = mate ? (mate.order ?? order.get(mate.id)!) : 1 + (last.get(one.categoryId) ?? 0);
+        last.set(one.categoryId, Math.max(at, last.get(one.categoryId) ?? 0));
+        order.set(one.id, at);
       }
       await giveOrder(tx, event.id, order);
+    }
+    // Whoever comes into a group that already has scores carries them, like the rest of it.
+    if (!isArtistic(event.discipline)) {
+      await rows(
+        tx,
+        sql`insert into zaltyko.club_event_scores (organization_id, event_id, entry_id, line, score)
+          select distinct on (n.id, s.line) n.organization_id, n.event_id, n.id, s.line, s.score from zaltyko.club_event_entries n
+            join zaltyko.club_event_entries mate on mate.event_club_id=n.event_club_id and mate.category_id=n.category_id and lower(mate.team)=lower(n.team) and mate.status='accepted'
+            join zaltyko.club_event_scores s on s.entry_id=mate.id
+          where n.event_id=${event.id}::uuid and n.id in (${these}) and n.team is not null
+          on conflict (entry_id, line) do nothing`
+      );
     }
   } else {
     await rows(tx, sql`update zaltyko.club_event_entries set pass_order=null where event_id=${event.id}::uuid and id in (${these}) and pass_order is not null`);
@@ -580,7 +608,7 @@ async function entriesFor(event: EventRow, categories: readonly EventCategory[])
     status: OrganiserEntry["status"];
   }>(
     db,
-    sql`select n.id::text, n.event_club_id::text as club_id, n.revision, n.category_id::text, n.status, n.team, n.pass_order,
+    sql`select n.id::text, n.event_club_id::text as club_id, n.revision, n.category_id::text, n.status, case when ${event.organiser_shows_names} then n.team end as team, n.pass_order,
         case when ${event.organiser_shows_names} then n.given_name end as given_name,
         case when ${event.organiser_shows_names} then n.family_name end as family_name,
         case when ${event.organiser_shows_names} then n.birth_year end as birth_year,

@@ -191,7 +191,7 @@ export function SendGymnasts({
           ? null
           : { version: DATA_CONFIRM_VERSION, organiser: poster.organiser },
         coachId: coachId || null,
-        team: chosen.length > 1 ? team.trim() || null : null,
+        team: team.trim() || null,
         gymnasts: chosen.map((one) => ({
           athleteId: one.id,
           categoryId: picked.get(one.id)!.categoryId,
@@ -487,7 +487,7 @@ export function SendGymnasts({
               </select>
             </div>
           ) : null}
-          {chosen.length > 1 ? (
+          {chosen.length > 1 || poster.discipline ? (
             <div className="grid gap-1">
               <label htmlFor={together} className="font-semibold">
                 {team_.question}

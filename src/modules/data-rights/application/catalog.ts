@@ -202,7 +202,7 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
     table: "club_event_categories",
     category: "events_between_clubs",
     reason: "Part of an event between clubs; only this academy's count is included.",
-    columns: ["id", "organization_id", "event_id", "name", "born_from", "born_to", "places", "programme", "ranked", "groups", "passes_on", "passes_at", "position"],
+    columns: ["id", "organization_id", "event_id", "name", "born_from", "born_to", "places", "programme", "ranked", "groups", "pass_of", "passes_on", "passes_at", "position"],
   },
   {
     table: "club_event_changes",

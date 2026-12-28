@@ -27,6 +27,8 @@ describe("the draw", () => {
     expect(all.map(({ place }) => place)).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 1, 2]);
     expect(rotationOf(2, 2, 4)).toEqual({ group: 2, place: 1 });
     expect(rotationOf(3, 5, 1)).toEqual({ group: 1, place: 3 });
+    // Whoever comes in after the order was shown goes last, in the last group.
+    expect([rotationOf(11, 10, 4), rotationOf(12, 10, 4)]).toEqual([{ group: 4, place: 3 }, { group: 4, place: 4 }]);
   });
   it("gives every order the same chance", () => {
     // Every answer that the chance can give for three: six orders, once each.

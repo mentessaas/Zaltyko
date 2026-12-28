@@ -54,6 +54,8 @@ export function JoinedEvent({
   );
   const state = cancelled ? "Cancelado" : over ? "Ya ha pasado" : null;
   const named = entries.filter(({ name }) => name);
+  /** What is paid is who is in. */
+  const inside = going.filter(({ status }) => status === "accepted");
   const refused = named.filter(({ status }) => status === "refused");
   const emptied = entries.length - named.length;
   const may = mayWrite && !cancelled;
@@ -105,7 +107,7 @@ export function JoinedEvent({
         <Piece
           title={
             going.length
-              ? `${over ? "Llevasteis" : cancelled ? "Ibais a llevar" : "Lleváis"} ${gymnasts(going.length)}`
+              ? `${over ? "Llevasteis" : cancelled ? "Ibais a llevar" : "Lleváis"} ${gymnasts(event.going || going.length)}`
               : over || cancelled
                 ? "No llevasteis a nadie"
                 : "Todavía no lleváis a nadie"
@@ -121,12 +123,20 @@ export function JoinedEvent({
                 <div key={category.id} className="mt-6">
                   <h3 className="text-lg font-semibold">
                     {category.name}
-                    {category.passesAt ? (
+                    {category.passesAt ||
+                    (category.passesOn && poster.startsOn !== poster.endsOn) ? (
                       <span className="font-normal text-club-soft">
-                        {category.passesOn && poster.startsOn !== poster.endsOn
-                          ? ` ${dayText(category.passesOn)}`
-                          : ""}
-                        , a las {category.passesAt}
+                        ,{" "}
+                        {[
+                          category.passesOn && poster.startsOn !== poster.endsOn
+                            ? dayText(category.passesOn)
+                            : null,
+                          category.passesAt
+                            ? `a las ${category.passesAt}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
                       </span>
                     ) : null}
                   </h3>
@@ -203,16 +213,20 @@ export function JoinedEvent({
           ) : null}
           {(poster.priceCents || poster.teamPriceCents) &&
           !event.own &&
-          going.length ? (
+          inside.length &&
+          named.length ? (
             <p className="mt-4 font-medium">
               {event.paid
                 ? `${poster.organiser} ha apuntado que ya habéis pagado.`
-                : `Son ${money(amountOf(going, poster), poster.currency)}. Se paga a ${poster.organiser}, no por aquí.`}
+                : `Son ${money(amountOf(inside, poster), poster.currency)}. Se paga a ${poster.organiser}, no por aquí.`}
             </p>
           ) : null}
         </Piece>
 
-        {poster.asksJudge && !cancelled && !event.own ? (
+        {poster.asksJudge &&
+        !cancelled &&
+        !event.own &&
+        (!over || event.judge) ? (
           <Judge
             key={event.judge ?? ""}
             judge={event.judge}
@@ -228,8 +242,9 @@ export function JoinedEvent({
         {event.own ? null : (
           <p className="max-w-[72ch] px-5 py-3 text-[15px] sm:px-7 lg:px-9">
             {poster.organiser} ve solo lo que mandáis: nombre, apellidos, año,
-            categoría y quién entrena. Los demás clubes no ven vuestra lista ni
-            vosotros la suya. {NAMES_DAYS} días después se borra.
+            categoría, equipo o conjunto, quién entrena y quién puntúa. Los
+            demás clubes no ven vuestra lista ni vosotros la suya. {NAMES_DAYS}{" "}
+            días después se borra.
           </p>
         )}
       </div>
