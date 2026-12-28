@@ -216,7 +216,8 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     return [{
       family: family.familyId, payer: payer?.called ?? family.payerName, phone: payer?.phone ?? null,
       gymnasts: [...new Set(late.flatMap(({ athleteId, athleteName }) => (athleteId && nameOf.get(athleteId)) || athleteName || []))], cents: Number(family.overdueCents),
-      since: late.map(({ dueAt }) => local(dueAt)).sort()[0]!, months: late.map(({ servicePeriodStart }) => servicePeriodStart.slice(0, 7)).sort(),
+      since: late.map(({ dueAt }) => local(dueAt)).sort()[0]!, months: late.flatMap(({ name, servicePeriodStart }) => (name ? [] : [servicePeriodStart.slice(0, 7)])).sort(),
+      things: [...new Set(late.flatMap(({ name }) => name ?? []))],
       group: late.flatMap(({ groupIds }) => groupIds)[0] ?? null,
     }];
   });

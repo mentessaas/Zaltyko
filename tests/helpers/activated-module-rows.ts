@@ -103,6 +103,7 @@ const VALUES: Record<string, Record<string, unknown>> = {
       days: [2, 4], minutes: 60, girls: 12, youngest: 7, known: ["rod-balancin"], wish: ["rue-lateral"], out: {}, more: {}, since: null,
     },
   },
+  extra_charges: { invoice_line_id: id(43), kind: "licence", name: "Licencia 2027", federation_cents: 5000 },
   // Biblioteca de elementos (candidato 20261119120500, sin aplicar): nota de la academia.
   academy_element_notes: {
     id: id(50), catalog_element_id: ACTIVATED_IDS.catalogElement, note: "Synthetic coaching note", revision: 1,

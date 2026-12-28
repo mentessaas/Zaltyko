@@ -806,6 +806,8 @@ const ACTIVATED_CANDIDATES = [
   "20261224160000_assistant_candidate.sql",
   // The season of each group (not applied yet).
   "20261227160000_group_seasons_candidate.sql",
+  // What a club charges besides the month (not applied yet).
+  "20261228180000_extra_charges_candidate.sql",
   // Biblioteca de elementos (sin aplicar): exige niveles y guiones ya instalados
   // con su forma exacta; luego las notas de la academia.
   "20261119120000_element_library_candidate.sql",
@@ -1079,6 +1081,11 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
     })}::jsonb, 2, ${memberId}::uuid from academy_group
   `);
   await db.execute(sql`
+    insert into zaltyko.extra_charges (organization_id, invoice_line_id, athlete_id, kind, name, federation_cents, created_by_member_id)
+    select ${organizationId}::uuid, line.id, ${athleteId}::uuid, 'licence', ${`${marker}_LICENCE`}, 5000, ${memberId}::uuid
+    from zaltyko.invoice_lines as line where line.organization_id = ${organizationId}::uuid order by line.id limit 1
+  `);
+  await db.execute(sql`
     insert into zaltyko.guardian_notification_preferences (organization_id, guardian_id, email_manual_notices)
     values (${organizationId}::uuid, ${guardianId}::uuid, false)
   `);
@@ -1120,7 +1127,7 @@ describeDisposablePg("academy export with the modules activated on 2026-11-12", 
       for (const table of [
         "academy_element_notes", "content_withdrawals", "content_notices", "catalog_elements", "catalog_element_editions",
         "athlete_level_passes", "athlete_skill_progress", "skill_elements", "skill_levels", "skill_templates",
-        "payment_reminders", "payment_reminder_settings", "assistant_settings", "group_seasons",
+        "payment_reminders", "payment_reminder_settings", "assistant_settings", "group_seasons", "extra_charges",
         "family_notice_athletes", "family_notice_questions", "family_notice_recipients", "family_notices", "guardian_notification_preferences", "guardian_access_invitations",
         "admission_requests", "admission_links",
         "session_plan_objectives", "session_plan_blocks", "session_plans", "class_plan_templates",

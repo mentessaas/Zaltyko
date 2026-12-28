@@ -65,6 +65,8 @@ export interface WeekDebt {
   since: Day;
   /** "2026-11" of each fee. */
   months: readonly string[];
+  /** What is late and is not a month: «Matrícula 2026-27». */
+  things?: readonly string[];
   group: string | null;
 }
 

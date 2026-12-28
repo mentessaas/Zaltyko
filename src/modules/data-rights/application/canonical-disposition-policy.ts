@@ -114,6 +114,8 @@ export const REVIEWED_DISPOSITION_OPTIONAL_INCLUDED_MODULES: readonly (readonly 
   ["assistant_settings"],
   // The season of each group (candidate 20261227160000, not applied).
   ["group_seasons"],
+  // What a club charges besides the month (candidate 20261228180000, not applied).
+  ["extra_charges"],
   // Biblioteca de elementos: notas de la academia (candidato 20261119120500, sin aplicar).
   ["academy_element_notes"],
 ];

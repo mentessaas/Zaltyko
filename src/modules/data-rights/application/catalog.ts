@@ -1055,6 +1055,18 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
     ],
   },
   {
+    // What a club charges besides the month (candidate 20261228180000, not applied): what each of those invoice lines is and whose.
+    // The money itself is in invoices, charges and payments.
+    module: "extra_charges",
+    tables: [
+      includedTable({
+        name: "extra_charges",
+        expectedColumns: "organization_id invoice_line_id athlete_id kind name federation_cents created_by_member_id created_at",
+        orderBy: ["invoice_line_id"],
+      }),
+    ],
+  },
+  {
     // Biblioteca de elementos: la nota de cada academia sobre un elemento del
     // catálogo (ADR-0029 §2.4, candidata 20261119120500, sin aplicar). Con
     // valores: es contenido de la academia. El elemento del catálogo es global

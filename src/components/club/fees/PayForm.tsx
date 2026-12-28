@@ -173,7 +173,7 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
       <ul aria-label="Qué cuotas paga" className="text-club-soft">
         {(plan ?? parts).map(({ charge, cents: part }) => (
           <li key={charge.chargeId}>
-            {[charge.athleteName ?? "Otros gastos", monthName(charge.servicePeriodStart)].join(", ")}:{" "}
+            {[charge.athleteName ?? "Otros gastos", charge.name ?? monthName(charge.servicePeriodStart)].join(", ")}:{" "}
             {money(part, family.currency)}
             {part < Number(charge.outstandingCents)
               ? `, y quedan ${money(Number(charge.outstandingCents) - part, family.currency)}`

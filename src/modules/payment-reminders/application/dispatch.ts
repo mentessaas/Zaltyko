@@ -111,6 +111,7 @@ function renderGroup(
       outstandingCents: candidate.outstandingCents,
       dueAt: candidate.dueAt,
       returnedByBank: candidate.returnedByBank === true,
+      extraName: candidate.extraName ?? null,
     })),
   });
 }
