@@ -53,7 +53,7 @@ looked at again. Going to an event of another club needs no check: who goes sees
 
 ## Before switching it on
 
-1. Done on 2026-12-28: the SQL on staging, and the whole walk there with three invented clubs. The logo of the poster needs its own SQL
+1. Done on 2026-12-28: the SQL on staging, also the one of who follows an event, and the whole walk there with three invented clubs. The logo of the poster needs its own SQL
    (`20261124120000_organization_logos_candidate.sql`), on staging since the same day: in production both go together.
 2. The words about events in the legal texts: published on 2026-12-28, version `v3-2026-12-28` (below). Then 30 days since the clubs that were already there
    are told.
