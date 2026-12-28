@@ -99,9 +99,11 @@ const sections: LegalSection[] = [
     title: "8. Derecho a desistir en 14 días",
     paragraphs: [
       "Este derecho es de los clubes que contratan como consumidores (apartado 2). Tienes 14 días naturales desde que contratas Club para echarte atrás, sin dar explicaciones.",
-      "Para hacerlo, escribe a hola@zaltyko.com, o al domicilio que aparece arriba, antes de que terminen los 14 días. Puedes usar el modelo de aquí abajo, aunque no es obligatorio. Te confirmamos por correo que lo hemos recibido.",
-      "Al contratar pides que el servicio empiece ya, sin esperar a que pasen los 14 días. Si luego desistes, te devolvemos lo que pagaste menos la parte de los días que has tenido el servicio. El derecho solo se pierde cuando el servicio contratado se ha prestado por completo.",
-      "Te devolvemos el dinero en 14 días como máximo desde que nos lo dices, por el mismo medio con el que pagaste y sin coste. Tu club pasa a Gratis y conserva sus datos.",
+      "Lo más rápido es hacerlo en tu panel: abre «Plan y facturación», pulsa «Desistir del contrato aquí» y después «Confirmar desistimiento». Al momento te mandamos un correo con lo que has comunicado, la fecha y la hora.",
+      "También puedes escribir a hola@zaltyko.com, o al domicilio que aparece arriba, antes de que terminen los 14 días. Puedes usar el modelo de aquí abajo, aunque no es obligatorio. Te confirmamos por correo que lo hemos recibido.",
+      "Si el último día cae en sábado, domingo o festivo nacional, tienes hasta el final del siguiente día laborable.",
+      "Al contratar pides que el servicio empiece ya, sin esperar a que pasen los 14 días. Si luego desistes, te devolvemos lo que pagaste menos la parte de los días que has tenido el servicio. Solo cuentan los días completos. El derecho solo se pierde cuando el servicio contratado se ha prestado por completo.",
+      "Te devolvemos el dinero en 14 días como máximo desde que nos lo dices, por el mismo medio con el que pagaste y sin coste. Tu club pasa a Gratis en cuanto desistes y conserva sus datos.",
       "Modelo para desistir:",
       {
         list: [

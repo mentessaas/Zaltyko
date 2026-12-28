@@ -195,7 +195,7 @@ export function buildSaasContractConfirmationEmail(input: {
   const consent = confirmation.immediateStartConsentAccepted
     ? `Al contratar marcaste esta casilla: «${IMMEDIATE_START_CONSENT_TEXT}»`
     : null;
-  const withdrawal = `Si contratas como consumidor (por ejemplo, un club sin ánimo de lucro), tienes 14 días naturales desde hoy para desistir sin dar explicaciones. Escríbenos a ${seller.supportEmail} con el nombre del club, la fecha de contratación y que quieres desistir. Te devolvemos lo pagado menos los días usados, en 14 días como máximo. El modelo está en las condiciones, apartado 8.`;
+  const withdrawal = `Si contratas como consumidor (por ejemplo, un club sin ánimo de lucro), tienes 14 días naturales desde hoy para desistir sin dar explicaciones. Hazlo en el panel, en «Plan y facturación», con el botón «Desistir del contrato aquí», o escríbenos a ${seller.supportEmail} con el nombre del club, la fecha de contratación y que quieres desistir. Te devolvemos lo pagado menos los días usados, en 14 días como máximo. El modelo está en las condiciones, apartado 8.`;
   const testNotice = isTest
     ? "Cobro en modo de prueba de Stripe: no se ha cobrado dinero real."
     : null;
