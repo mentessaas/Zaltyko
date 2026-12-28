@@ -106,7 +106,7 @@ const sections: LegalSection[] = [
     title: "9. Al terminar",
     paragraphs: [
       "Antes de cerrar la cuenta, y durante los 30 días siguientes a pedirlo, tu club puede descargar sus datos en «Plan y facturación». Es un archivo que sirve para llevárselos a otro programa (formato JSON). Si tiene muchos datos y la descarga no sale, si quiere un Excel o si necesita los archivos subidos, nos lo pide y se lo mandamos.",
-      "Pasados esos 30 días borramos los datos del club en otros 30 como máximo. Las copias de seguridad desaparecen solas 30 días después. Si tu club lo pide, se lo confirmamos por escrito.",
+      "Pasados esos 30 días borramos los datos del club en otros 30 como máximo. Las copias de seguridad desaparecen solas 30 días después. Cuando está hecho, se lo confirmamos por correo a la dirección del club.",
       "Solo conservamos lo que una ley nos obligue a guardar, bloqueado y durante el tiempo que marque.",
     ],
   },

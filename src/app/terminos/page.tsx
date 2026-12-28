@@ -91,7 +91,7 @@ const sections: LegalSection[] = [
       "Puedes cancelar cuando quieras en «Plan y facturación», con el botón «Gestionar suscripción». Si no puedes entrar, escríbenos a hola@zaltyko.com y lo hacemos nosotros. No hay penalización.",
       "Al cancelar conservas Club hasta el final de lo que ya has pagado, y no se renueva. Si tu club es consumidor, paga por años y prefiere irse antes, le devolvemos los meses completos que no vaya a usar.",
       "Después tu club pasa a Gratis con todos sus datos. Si tiene más gimnastas de las que caben en Gratis, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran o vuelvas a Club.",
-      "Para cerrar la cuenta del club, escríbenos a hola@zaltyko.com. Antes descarga tus datos en «Plan y facturación»; si tienes muchos y no sale, pídenoslos y te los mandamos. El contrato de datos dice qué pasa con ellos al cerrar.",
+      "Para cerrar el club y borrar sus datos, alguien de la dirección pulsa «Cerrar el club» en «Plan y facturación». También puedes pedírnoslo a hola@zaltyko.com. Desde ese día hay 30 para echarse atrás; después lo borramos y no se puede recuperar. Antes descarga tus datos en esa misma página; si tienes muchos y no sale, pídenoslos y te los mandamos. El contrato de datos dice qué pasa con ellos al cerrar.",
       "Podemos suspender o cerrar una cuenta que incumpla gravemente estas condiciones o si lo exige una autoridad. Avisamos antes, salvo que la urgencia o la ley lo impidan, y te damos ocasión de descargar tus datos.",
     ],
   },
