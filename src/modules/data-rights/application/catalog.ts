@@ -900,7 +900,7 @@ const GROUP_SEASON_ANSWERS_PROJECTION = `(
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "licences" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -1120,6 +1120,21 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
         name: "extra_charges",
         expectedColumns: "organization_id invoice_line_id athlete_id kind name federation_cents created_by_member_id created_at",
         orderBy: ["invoice_line_id"],
+      }),
+    ],
+  },
+  {
+    // The federation licences of each year (candidate 20261229100000, not applied): whose, of which kind, what was missing and whether it
+    // came. The papers themselves never come in.
+    module: "licences",
+    tables: [
+      includedTable({
+        name: "federation_licences",
+        expectedColumns:
+          "id organization_id year holder athlete_id staff_profile_id kind charge_name family_cents federation_cents state lacks told_on requested_on held_on created_by_member_id created_at updated_at",
+        // A list of four known words.
+        projections: { lacks: "to_jsonb(lacks)" },
+        orderBy: ["id"],
       }),
     ],
   },

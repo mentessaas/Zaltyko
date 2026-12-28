@@ -405,6 +405,8 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       const there = async () => Boolean((await one(sql`select to_regclass('zaltyko.extra_charges') is not null as there`)).there);
       const lent = !(await there());
       if (lent) await db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261228180000_extra_charges_candidate.sql"), "utf8")));
+      // The register of licences hangs from it.
+      await db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261229100000_federation_licences_candidate.sql"), "utf8")));
       vi.stubEnv("ZALTYKO_EXTRA_CHARGES_ENABLED", "true");
       vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "true");
       forgetExtraChargesInstalled();
@@ -423,12 +425,16 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
         const { id } = await one(sql`select charge.id::text as id from zaltyko.charges charge join zaltyko.extra_charges extra on extra.invoice_line_id = charge.invoice_line_id where extra.athlete_id = ${girls[0]!}::uuid`);
         await recordManualPaymentForCharge({ organizationId: ours.organizationId, chargeId: String(id), amountCents: 3000, method: "cash", receivedAt: new Date().toISOString(), idempotencyKey: `cierre-pago-${randomUUID()}`, actor: ours.owner });
         expect(await rows(ours)).toHaveProperty(["zaltyko.extra_charges"], 2);
+        await db.execute(sql`insert into zaltyko.federation_licences (organization_id, year, holder, athlete_id, kind, federation_cents) values (${ours.organizationId}::uuid, 2027, 'athlete', ${girls[0]!}::uuid, 'Autonómica', 6000)`);
+        await db.execute(sql`insert into zaltyko.federation_licences (organization_id, year, holder, federation_cents) values (${ours.organizationId}::uuid, 2027, 'club', 15000)`);
+        expect(await rows(ours)).toHaveProperty(["zaltyko.federation_licences"], 2);
         await requestClubClosure(ours);
         await due(ours);
         await runClubClosures();
         expect(await rows(ours)).toEqual({});
       } finally {
         vi.unstubAllEnvs();
+        await db.execute(sql`drop table zaltyko.federation_licences`);
         if (lent) await db.execute(sql`drop table zaltyko.extra_charges`);
         forgetExtraChargesInstalled();
       }

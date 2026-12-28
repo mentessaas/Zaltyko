@@ -52,6 +52,26 @@ To undo it, with no club closing: drop `zaltyko_domain_private.erase_closed_orga
 give the four `reject_…`/`prevent_…` functions back their body without the `DELETE` branch, and
 drop `is_organization_being_erased(uuid)`, `is_account_needed(uuid)` and `organization_closures`.
 
+## 2026-12-29 — The register of federation licences
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261229100000_federation_licences_candidate.sql` | `572cdb329194385b44e89af4eccde218057b0d8919a81a0c62e51e0e71d46099` | Sin aplicar en ningún entorno |
+
+Adds one table, `zaltyko.federation_licences`: for each year, who needs a licence, of which kind,
+what is missing to ask for it and whether it has arrived (docs/producto/licencias.md). No paper is
+kept, only whether one is missing. Needs `20261228180000_extra_charges_candidate.sql`, where what
+the family owes is written. RLS is forced, with no policy and no grant for any client role. It goes
+with the gymnast or the coach it is of. **Deploy the code first:** what a club takes with it stops
+at a table it does not know.
+
+Runtime compatibility: without the table nothing is offered, `/owner/licencias` is not found and
+its routes answer 503. `tests/licences-pg.test.ts` checks both states on a disposable database.
+
+To undo it: turn `ZALTYKO_LICENCES_ENABLED` off, `drop table zaltyko.federation_licences;` and
+publish again at once, because a running server remembers that the table is there. What families
+owe stays in Cobros.
+
 ## 2026-12-28 — What a club charges besides the month
 
 | Candidata | SHA-256 | Estado |

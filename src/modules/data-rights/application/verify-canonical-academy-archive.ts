@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 
 import { readAnswers } from "@/modules/group-season/domain/answers";
+import { PAPERS } from "@/modules/licences/domain/licence";
 
 import {
   ALL_KNOWN_CANONICAL_TABLE_NAMES,
@@ -207,6 +208,7 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   assistant_settings: ["accepted_at", "accepted_by_member_id", "accepted_version", "suspended_at"],
   group_seasons: [],
   extra_charges: ["federation_cents"],
+  federation_licences: ["athlete_id", "staff_profile_id", "kind", "charge_name", "told_on", "requested_on", "held_on", "created_by_member_id"],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };
 
@@ -246,6 +248,7 @@ const INT4_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   assistant_settings: ["uses"],
   group_seasons: ["rules", "revision"],
   extra_charges: ["federation_cents"],
+  federation_licences: ["year", "family_cents", "federation_cents"],
   academy_element_notes: ["revision"],
 };
 
@@ -571,6 +574,9 @@ const STRUCTURED_JSON_COLUMNS: Readonly<Record<string, (value: unknown) => void>
   // The same reader as the screen: what it does not understand is not a season.
   "group_seasons.answers": (value) => {
     if (!readAnswers(value)) rejectArchive();
+  },
+  "federation_licences.lacks": (value) => {
+    if (!Array.isArray(value) || new Set(value).size !== value.length || value.some((paper) => !PAPERS.includes(paper))) rejectArchive();
   },
 };
 

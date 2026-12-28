@@ -680,6 +680,38 @@ export async function remindFamilies(input: { actor: OperationalActor; command: 
   return { people, emails: people ? await deliverAfterCommit({ organizationId, noticeId }) : null };
 }
 
+/**
+ * A message of the club to one family about its own gymnasts, inside the caller's transaction and after its checks. Nobody else is told,
+ * and it is false when nobody of that family comes into the portal: then nothing is written. The e-mails go out as those of any notice.
+ */
+export async function tellFamilyInTx(tx: Tx, input: { organizationId: string; memberId: string; athleteIds: readonly string[]; title: string; body: string; /** Asking twice for the same is one message. */ about: readonly (string | number)[] }): Promise<boolean> {
+  const athleteSet = sql`select unnest(array[${sql.join(input.athleteIds.map((id) => sql`${id}::uuid`), sql`, `)}]) as athlete_id`;
+  const [site] = await rows<{ id: string; timezone: string }>(tx, sql`select l.id::text, l.timezone from zaltyko.group_memberships m
+    join zaltyko.groups gr on gr.organization_id=m.organization_id and gr.id=m.group_id and gr.status='active'
+    join zaltyko.locations l on l.organization_id=gr.organization_id and l.id=gr.location_id
+    where m.organization_id=${input.organizationId}::uuid and m.athlete_id in (${athleteSet}) and m.status in ('pending','active','paused')
+    order by l.created_at, l.id limit 1`);
+  if (!site) return false;
+  const recipients = recipientGuardians({ organizationId: input.organizationId, athleteSet, onDate: sql`(clock_timestamp() at time zone ${site.timezone})::date` });
+  const [reach] = await rows<{ people: number }>(tx, sql`select count(auth_user_id)::int as people from (${recipients}) as who`);
+  if (!reach?.people) return false;
+  const created = await createNotice(tx, {
+    organizationId: input.organizationId,
+    locationId: site.id,
+    kind: "manual",
+    sessionId: null,
+    classTemplateId: null,
+    groupId: null,
+    title: input.title,
+    body: input.body,
+    dedupeKey: noticeDedupeKey(input.about.map(String)),
+    memberId: input.memberId,
+    recipients,
+  });
+  if (!created.replayed) await attachAthletes(tx, { organizationId: input.organizationId, noticeId: created.noticeId, athleteSet });
+  return true;
+}
+
 /** A level is news for this long: writing down the ones of last year tells nobody. */
 const LEVEL_NEWS_DAYS = 14;
 
@@ -761,7 +793,7 @@ export type OwnerNotice = {
   createdAt: string;
   locationId: string;
   locationName: string;
-  /** The class or the group. Null when it went to the whole site. */
+  /** The class, the group or the family of a gymnast. Null when it went to the whole site. */
   targetName: string | null;
   recipients: OwnerNoticeRecipient[];
   /** What it asked and what each gymnast answered. Null when it only told something. */
@@ -787,10 +819,19 @@ export async function getOwnerNoticesBundle(input: {
     const locationIds = await memberLocationIds(tx, { organizationId: input.organizationId, memberId: member.id, scopeMode: member.locationScopeMode });
     if (locationIds.length === 0) return { notices: [], classes: [], groups: [], upcomingSessions: [] };
     const inLocations = (column: SQL) => sql`${column} in (${sql.join(locationIds.map((id) => sql`${id}::uuid`), sql`,`)})`;
+    const canAsk = await areFamilyAnswersAvailable(tx);
     const notices = await rows<{
       id: string; kind: FamilyNoticeKind; title: string; body: string; created_at: string | Date; location_id: string; location_name: string; target_name: string | null;
     }>(tx, sql`select n.id::text, n.kind, n.title, n.body, n.created_at, n.location_id::text, l.name as location_name,
-        coalesce(ct.name, gr.name) as target_name
+        ${canAsk
+          ? // Of a gymnast and without a question: it went only to her family.
+            sql`coalesce(ct.name, gr.name, (select 'La familia de ' || string_agg(coalesce(nullif(btrim(who.preferred_name), ''), who.given_name), ' y ' order by who.given_name)
+              from zaltyko.family_notice_athletes about
+              join zaltyko.athletes girl on girl.organization_id=about.organization_id and girl.id=about.athlete_id
+              join zaltyko.people who on who.organization_id=girl.organization_id and who.id=girl.person_id
+              where about.organization_id=n.organization_id and about.notice_id=n.id
+                and not exists (select 1 from zaltyko.family_notice_questions q where q.organization_id=n.organization_id and q.notice_id=n.id)))`
+          : sql`coalesce(ct.name, gr.name)`} as target_name
       from zaltyko.family_notices n
       join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
       left join zaltyko.class_templates ct on ct.organization_id=n.organization_id and ct.id=n.class_template_id
@@ -799,7 +840,6 @@ export async function getOwnerNoticesBundle(input: {
         -- Nobody of the club wrote these: they are in the record of the gymnast.
         and n.kind <> 'level_passed'
       order by n.created_at desc, n.id limit ${OWNER_NOTICES_LIMIT}`);
-    const canAsk = await areFamilyAnswersAvailable(tx);
     const questions = canAsk ? await readClubQuestions(tx, { organizationId: input.organizationId, noticeIds: notices.map(({ id }) => id) }) : null;
     const recipients = notices.length === 0 ? [] : await rows<{
       notice_id: string; given_name: string; family_name: string; read_at: string | Date | null; email_status: OwnerNoticeRecipient["emailStatus"];

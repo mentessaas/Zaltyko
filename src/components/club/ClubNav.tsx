@@ -36,6 +36,8 @@ interface ClubNavProps {
   week?: boolean;
   /** Events between clubs are on for this person. */
   events?: boolean;
+  /** The register of federation licences is on for this person. */
+  licences?: boolean;
   /** Whoever has an account follows events, also without seeing those of the club. */
   savedEvents?: boolean;
   /** The bell, when it is on. */
@@ -57,6 +59,7 @@ export function ClubNav({
   assistant = false,
   week = false,
   events = false,
+  licences = false,
   savedEvents = false,
   notices = false,
   coachSpace = false,
@@ -64,7 +67,7 @@ export function ClubNav({
   demo = false,
 }: ClubNavProps) {
   const pathname = clubRealPath(usePathname());
-  const sections = clubSections({ capabilities, organizationId, locationId, pathname, assistant, week, events });
+  const sections = clubSections({ capabilities, organizationId, locationId, pathname, assistant, week, events, licences });
   const current = sections.find((section) => section.active);
   const home = sections[0]?.href ?? "/owner";
 
