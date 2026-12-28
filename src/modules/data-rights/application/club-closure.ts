@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { withTransaction } from "@/lib/db-transactions";
+import type { PlainEmail } from "@/lib/email/plain-email";
 import { getCommercialLaunchProfile } from "@/lib/launch/commercial-launch-profile";
 import { logger } from "@/lib/logger";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -17,7 +18,9 @@ import {
   closureCancelledEmail,
   closureDoneEmail,
   closureReminderEmail,
+  closureLogPrefix,
   closureRequestedEmail,
+  hasAnyOwnerBeenTold,
   sendClosureAlert,
   sendClosureEmail,
   type ClosureNotice,
@@ -31,6 +34,8 @@ import {
  */
 const DAY_MS = 86_400_000;
 const REMINDER_DAYS = 3;
+/** A club with years of lists takes longer than any other question to the database. */
+const ERASE_TIMEOUT = "240s";
 /** Who cannot be told in a week will not be: the address may not be kept waiting for ever. */
 const CONFIRMATION_DAYS = 7;
 /** How long the proof of what was contracted is kept (privacy policy, section 4). */
@@ -77,7 +82,7 @@ export async function requestClubClosure(input: {
   const contract = await readOpenContract(db, scope.organizationId);
   if (contract?.renews) {
     try {
-      await requireSaasStripe().subscriptions.update(contract.subscriptionReference, { cancel_at_period_end: true });
+      await requireSaasStripe().stripe.subscriptions.update(contract.subscriptionReference, { cancel_at_period_end: true });
     } catch (error) {
       if (error instanceof OperationalError) throw error;
       logger.error("club_closure.renewal_not_stopped", error, { organizationId: scope.organizationId });
@@ -128,25 +133,24 @@ export async function cancelClubClosure(input: { userId: string; organizationId:
 }
 
 /**
- * The daily round. Reminds, erases what is due and finishes what was left half
- * done. One club that cannot be erased does not stop the others.
+ * The daily round. Tells who does not know yet, erases what is due and finishes
+ * what was left half done. One club that cannot be erased does not stop the others.
  */
-export async function runClubClosures(at: Date = new Date()): Promise<{ reminded: number; erased: number; unfinished: number }> {
-  const summary = { reminded: 0, erased: 0, unfinished: 0 };
+export async function runClubClosures(at: Date = new Date()): Promise<{ waiting: number; erased: number; unfinished: number }> {
+  const summary = { waiting: 0, erased: 0, unfinished: 0 };
   if (!(await isClubClosureAvailable())) return summary;
   await db.execute(sql`delete from ${closures} where finished_at < now() - ${EVIDENCE}`);
 
-  const soon = await db.execute(sql`
+  const waiting = await db.execute(sql`
     select organization_id, club_name, requested_at, erase_on from ${closures}
-    where erased_at is null and reminded_at is null and erase_on > ${at.toISOString()}::timestamptz
-      and erase_on <= ${new Date(at.getTime() + REMINDER_DAYS * DAY_MS).toISOString()}::timestamptz
-    limit 100
+    where erased_at is null and erase_on > ${at.toISOString()}::timestamptz limit 200
   `);
-  for (const row of soon.rows) {
+  for (const row of waiting.rows) {
     const notice = toNotice(row);
-    if (!(await tellOwners(notice, "reminder", closureReminderEmail))) continue;
-    await db.execute(sql`update ${closures} set reminded_at = now() where organization_id = ${notice.organizationId}::uuid`);
-    summary.reminded += 1;
+    // Both are sent once: asking again only reaches who has not got it.
+    await tellOwners(notice, "requested", closureRequestedEmail);
+    if (notice.eraseOn.getTime() - at.getTime() <= REMINDER_DAYS * DAY_MS) await tellOwners(notice, "reminder", closureReminderEmail);
+    summary.waiting += 1;
   }
 
   const due = await db.execute(sql`
@@ -159,15 +163,25 @@ export async function runClubClosures(at: Date = new Date()): Promise<{ reminded
     let erased = Boolean(row.erased_at);
     try {
       if (!erased) {
+        await tellOwners(notice, "requested", closureRequestedEmail);
+        if (!(await hasAnyOwnerBeenTold(notice))) throw new Error("nobody_told");
         await eraseClub(notice);
         erased = true;
         summary.erased += 1;
       }
       if (await finishClosure(notice, at)) continue;
-      logger.warn("club_closure.unfinished", { organizationId: notice.organizationId });
     } catch (error) {
+      const why = message(error);
+      // Taken back a second ago: there is nothing to say.
+      if (why.includes("organization_closure_not_due")) continue;
       logger.error("club_closure.unfinished", error, { organizationId: notice.organizationId });
-      const reason = erased ? "half_done" : message(error).includes("organization_erasure_needs_a_person") ? "needs_a_person" : "failed";
+      const reason = erased
+        ? "half_done"
+        : why.includes("organization_erasure_needs_a_person")
+          ? "needs_a_person"
+          : why.includes("nobody_told")
+            ? "nobody_told"
+            : "failed";
       await sendClosureAlert(notice, { kind: "blocked", reason });
     }
     summary.unfinished += 1;
@@ -175,67 +189,96 @@ export async function runClubClosures(at: Date = new Date()): Promise<{ reminded
   return summary;
 }
 
+/**
+ * The whole club or nothing, in one step of the database, which is also where
+ * it is decided whether the club took it back a second ago. So what cannot be
+ * undone elsewhere comes after.
+ */
 async function eraseClub(notice: ClosureNotice): Promise<void> {
-  // Nothing may go on being charged to somebody who is not here any more.
-  const contract = await readOpenContract(db, notice.organizationId);
-  if (contract) await endContractInStripe(requireSaasStripe(), contract, "El club se ha cerrado");
-  const result = await db.execute(
-    sql`select zaltyko_domain_private.erase_closed_organization(${notice.organizationId}::uuid) as rows`
-  );
-  logger.info("club_closure.erased", { organizationId: notice.organizationId, rows: result.rows[0]?.rows });
+  const counts = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('statement_timeout', ${ERASE_TIMEOUT}, true)`);
+    const result = await tx.execute(
+      sql`select zaltyko_domain_private.erase_closed_organization(${notice.organizationId}::uuid) as rows`
+    );
+    return result.rows[0]?.rows;
+  });
+  logger.info("club_closure.erased", { organizationId: notice.organizationId, rows: counts });
 }
 
-/** Files, accounts that belonged to nothing else, and the confirmation. True when nothing is left. */
+interface Evidence {
+  subscription?: { paidUntil: string };
+  customers?: { reference: string; environment: string }[];
+  openSessions?: string[];
+}
+
+/**
+ * The renewal was stopped when it was asked for. Now nothing may be left alive,
+ * also what the database had not heard of: a checkout still open, or paid a
+ * minute ago.
+ */
+async function endContracts({ customers = [], openSessions = [] }: Evidence): Promise<void> {
+  if (customers.length === 0) return;
+  const { stripe, environment } = requireSaasStripe();
+  if (customers.some((customer) => customer.environment !== environment)) throw new Error("contract_of_another_environment");
+  for (const session of openSessions) {
+    if ((await stripe.checkout.sessions.retrieve(session)).status === "open") await stripe.checkout.sessions.expire(session);
+  }
+  for (const { reference: customerReference } of customers) {
+    const live = await stripe.subscriptions.list({ customer: customerReference, limit: 100 });
+    for (const { id, status } of live.data) {
+      if (status === "canceled" || status === "incomplete_expired") continue;
+      await endContractInStripe(stripe, { subscriptionReference: id, customerReference }, "El club se ha cerrado");
+    }
+  }
+}
+
+/** Contracts, files, accounts that belonged to nothing else, and only then the confirmation. True when nothing is left. */
 async function finishClosure(notice: ClosureNotice, at: Date): Promise<boolean> {
+  const result = await db.execute(sql`
+    select pending_accounts, owner_emails, erased_at, evidence from ${closures} where organization_id = ${notice.organizationId}::uuid
+  `);
+  const row = result.rows[0] as { pending_accounts: string[]; owner_emails: string[]; erased_at: string; evidence: Evidence };
+  const erasedAt = new Date(row.erased_at);
+  await endContracts(row.evidence);
   await removeFiles(notice.organizationId);
-  const read = async () => {
-    const result = await db.execute(sql`
-      select pending_accounts, owner_emails, erased_at from ${closures} where organization_id = ${notice.organizationId}::uuid
-    `);
-    return result.rows[0] as { pending_accounts: string[]; owner_emails: string[]; erased_at: string };
-  };
-  const { pending_accounts: accounts, owner_emails: owners, erased_at: erasedAtText } = await read();
-  const erasedAt = new Date(erasedAtText);
-  for (const userId of accounts) {
+
+  let failure: unknown;
+  for (const userId of row.pending_accounts) {
     try {
       await eraseAccountWithNothingLeft(userId);
     } catch (error) {
-      logger.error("club_closure.account_pending", error, { organizationId: notice.organizationId });
+      failure = error;
       continue;
     }
     await db.execute(sql`
       update ${closures} set pending_accounts = array_remove(pending_accounts, ${userId}::uuid) where organization_id = ${notice.organizationId}::uuid
     `);
   }
-  const { supportEmail } = getCommercialLaunchProfile();
-  const giveUp = at.getTime() - erasedAt.getTime() > CONFIRMATION_DAYS * DAY_MS;
-  for (const [index, to] of owners.entries()) {
-    const sent = await sendClosureEmail({
-      to,
-      email: closureDoneEmail(notice, erasedAt, supportEmail),
-      kind: "done",
-      organizationId: null,
-      dedupeKey: `club-closure:${notice.organizationId}:done:${index}:${at.toISOString().slice(0, 10)}`,
-    });
-    if (!sent && !giveUp) continue;
-    await db.execute(sql`
-      update ${closures} set owner_emails = array_remove(owner_emails, ${to}) where organization_id = ${notice.organizationId}::uuid
-    `);
-  }
-  const left = await read();
-  if (left.pending_accounts.length > 0 && giveUp) throw new Error("accounts_pending");
-  if (left.pending_accounts.length > 0 || left.owner_emails.length > 0) return false;
-  await db.execute(sql`update ${closures} set finished_at = now() where organization_id = ${notice.organizationId}::uuid`);
-  await sendClosureAlert(notice, { kind: "done", erasedAt });
+  // Nobody is told that everything is erased while something is not.
+  if (failure) throw failure;
+
+  const email = closureDoneEmail(notice, erasedAt, getCommercialLaunchProfile().supportEmail);
+  const told = [];
+  for (const to of row.owner_emails) told.push(await sendClosureEmail(notice, { to, email, kind: "done" }));
+  const ownersTold = told.length > 0 && told.every(Boolean);
+  if (!ownersTold && told.length > 0 && at.getTime() - erasedAt.getTime() <= CONFIRMATION_DAYS * DAY_MS) return false;
+
+  await db.execute(sql`
+    update ${closures} set finished_at = now(), owner_emails = '{}' where organization_id = ${notice.organizationId}::uuid
+  `);
+  // Whom it was sent to is written nowhere any more.
+  await db.execute(sql`delete from public.email_logs where starts_with(idempotency_key, ${closureLogPrefix(notice.organizationId)})`);
+  const paidUntil = row.evidence.subscription ? new Date(row.evidence.subscription.paidUntil) : null;
+  await sendClosureAlert(notice, { kind: "done", erasedAt, paidUntil, ownersTold });
   return true;
 }
 
-/** Whatever is kept under the id of the club, in any bucket. */
-async function removeFiles(organizationId: string): Promise<void> {
+/** Whatever is kept under the id of the club, or of a person, in any bucket. */
+async function removeFiles(owner: string): Promise<void> {
   const present = await db.execute(sql`select to_regclass('storage.objects') is not null as present`);
   if (present.rows[0]?.present !== true) return;
   const files = await db.execute(sql`
-    select bucket_id, array_agg(name) as names from storage.objects where position(${organizationId} in name) > 0 group by bucket_id
+    select bucket_id, array_agg(name) as names from storage.objects where position(${owner} in name) > 0 group by bucket_id
   `);
   for (const { bucket_id: bucket, names } of files.rows as { bucket_id: string; names: string[] }[]) {
     for (let from = 0; from < names.length; from += 100) {
@@ -251,21 +294,9 @@ async function removeFiles(organizationId: string): Promise<void> {
  * in the directory, and nobody of Zaltyko.
  */
 async function eraseAccountWithNothingLeft(userId: string): Promise<void> {
-  const coaches = await db.execute(sql`select to_regclass('zaltyko.coach_accounts') is not null as present`);
-  const hers =
-    coaches.rows[0]?.present === true
-      ? sql`exists (select 1 from zaltyko.coach_accounts c where c.user_id = ${userId}::uuid)`
-      : sql`false`;
   const result = await db.execute(sql`
-    select p.id as profile_id,
-      exists (select 1 from zaltyko.organization_members m where m.user_id = ${userId}::uuid and m.status <> 'revoked')
-        or exists (select 1 from zaltyko.guardians g where g.auth_user_id = ${userId}::uuid)
-        or exists (select 1 from public.academies a where a.owner_id = p.id)
-        or exists (select 1 from public.directory_grants d where d.user_id = ${userId}::uuid)
-        or coalesce(p.role::text, '') in ('super_admin', 'admin')
-        or ${hers} as needed
-    from (select 1) one left join public.profiles p on p.user_id = ${userId}::uuid
-    limit 1
+    select zaltyko_domain_private.is_account_needed(${userId}::uuid) as needed,
+      (select p.id from public.profiles p where p.user_id = ${userId}::uuid limit 1) as profile_id
   `);
   const row = result.rows[0] as { profile_id: string | null; needed: boolean };
   if (row.needed) return;
@@ -288,14 +319,15 @@ async function eraseAccountWithNothingLeft(userId: string): Promise<void> {
     }
     throw error;
   }
+  await removeFiles(userId);
 }
 
-/** Every active owner. True when at least one of them has been told, now or before. */
+/** Every active owner who has not got it yet. */
 async function tellOwners(
   notice: ClosureNotice,
   kind: "requested" | "reminder" | "cancelled",
-  build: (notice: ClosureNotice, support: string) => ReturnType<typeof closureRequestedEmail>
-): Promise<boolean> {
+  build: (notice: ClosureNotice, support: string) => PlainEmail
+): Promise<void> {
   const owners = await db.execute(sql`
     select distinct lower(btrim(u.email)) as email
     from zaltyko.organization_members m inner join auth.users u on u.id = m.user_id
@@ -303,18 +335,7 @@ async function tellOwners(
       and position('@' in coalesce(u.email, '')) > 1
   `);
   const email = build(notice, getCommercialLaunchProfile().supportEmail);
-  let told = false;
-  for (const { email: to } of owners.rows as { email: string }[]) {
-    told =
-      (await sendClosureEmail({
-        to,
-        email,
-        kind,
-        organizationId: notice.organizationId,
-        dedupeKey: `club-closure:${notice.organizationId}:${notice.requestedAt.toISOString()}:${kind}:${to}`,
-      })) || told;
-  }
-  return told;
+  for (const { email: to } of owners.rows as { email: string }[]) await sendClosureEmail(notice, { to, email, kind });
 }
 
 function record(

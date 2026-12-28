@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 
 import type { DatabaseClient } from "@/lib/db-transactions";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
-import { createSaasStripeClient, getSaasStripeConfig } from "./saas-billing-config";
+import { createSaasStripeClient, getSaasStripeConfig, type SaasStripeEnvironment } from "./saas-billing-config";
 
 /**
  * Ends a contract at once: cancelled, and nothing of it charged any more,
@@ -61,12 +61,12 @@ export async function readOpenContract(client: DatabaseClient, organizationId: s
 }
 
 /** Stripe of this environment. A contract without it cannot be ended, and that must be known. */
-export function requireSaasStripe(): Stripe {
+export function requireSaasStripe(): { stripe: Stripe; environment: SaasStripeEnvironment } {
   const config = getSaasStripeConfig();
   if (!config) {
     throw new OperationalError("FEATURE_NOT_AVAILABLE", "No hemos podido hablar con el sistema de pagos. Vuelve a intentarlo.", 503, {
       code: "BILLING_CONFIGURATION_UNAVAILABLE",
     });
   }
-  return createSaasStripeClient(config, { timeout: 8_000, maxNetworkRetries: 1 });
+  return { stripe: createSaasStripeClient(config, { timeout: 8_000, maxNetworkRetries: 1 }), environment: config.environment };
 }

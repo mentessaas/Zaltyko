@@ -9,14 +9,30 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   stripe: {} as Record<string, Record<string, ReturnType<typeof vi.fn>>>,
+  sessions: {} as Record<"retrieve" | "expire", ReturnType<typeof vi.fn>>,
   send: vi.fn(),
   erase: vi.fn(),
+  /** Something that happens right before a question to the database. */
+  before: null as null | ((query: string) => Promise<void> | void),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/db", async (original) => {
+  const real = await original<typeof import("@/db")>();
+  const execute = async (query: never) => {
+    await mocks.before?.(JSON.stringify(query));
+    return real.db.execute(query);
+  };
+  const transaction = async (work: never) => {
+    await mocks.before?.("transaction");
+    return real.db.transaction(work);
+  };
+  const seen: Record<string | symbol, unknown> = { execute, transaction };
+  return { ...real, db: new Proxy(real.db, { get: (target, key) => seen[key] ?? Reflect.get(target, key) }) };
+});
 vi.mock("@/lib/brevo", () => ({ sendEmail: mocks.send }));
 vi.mock("@/modules/saas-billing/application/saas-billing-config", () => ({
   getSaasStripeConfig: () => ({ environment: "test", providerAccountReference: "acct_ciclosure" }),
@@ -57,22 +73,29 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
   });
   afterAll(async () => {
     await db.execute(sql`drop function if exists zaltyko_domain_private.erase_closed_organization(uuid)`);
+    await db.execute(sql`drop function if exists zaltyko_domain_private.is_account_needed(uuid)`);
     for (const definition of before) await db.execute(sql.raw(definition));
     await db.execute(sql`drop function if exists zaltyko_domain_private.is_organization_being_erased(uuid)`);
     await db.execute(sql`drop table if exists zaltyko_domain_private.organization_closures`);
     if (lentColumn) await db.execute(sql`alter table zaltyko.organization_saas_checkout_operations drop column extra_location_quantity`);
   });
   beforeEach(() => {
+    mocks.before = null;
     mocks.send.mockReset().mockResolvedValue({ messageId: "ci", simulated: false });
     mocks.erase.mockReset().mockResolvedValue(undefined);
     mocks.stripe.subscriptions = {
       update: vi.fn().mockResolvedValue({}),
       retrieve: vi.fn().mockResolvedValue({ status: "active" }),
       cancel: vi.fn().mockResolvedValue({}),
+      list: vi.fn().mockResolvedValue({ data: [] }),
     };
+    mocks.sessions = { retrieve: vi.fn().mockResolvedValue({ status: "open" }), expire: vi.fn().mockResolvedValue({}) };
+    (mocks.stripe as Record<string, unknown>).checkout = { sessions: mocks.sessions };
     mocks.stripe.invoices = { list: vi.fn().mockResolvedValue({ data: [] }), voidInvoice: vi.fn() };
     mocks.stripe.invoiceItems = { list: vi.fn().mockResolvedValue({ data: [] }), del: vi.fn() };
   });
+
+  afterEach(() => vi.useRealTimers());
 
   /** A club with gymnasts, a class, fees, a family with its own access and the mail that was sent to it. */
   async function club(name: string) {
@@ -99,9 +122,15 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
   }
   type Club = Awaited<ReturnType<typeof club>>;
 
-  /** A paid contract that renews. */
+  /** A paid contract that renews, with the events of Stripe that brought it. */
   async function pays({ organizationId }: Club, paidUntil = new Date(Date.now() + 200 * DAY)) {
     const reference = `sub_cic${organizationId.slice(0, 8)}`;
+    mocks.stripe.subscriptions.list.mockImplementation(async ({ customer }: { customer: string }) => ({
+      data: customer === `cus_cic${organizationId.slice(0, 8)}` ? [{ id: reference, status: "active" }] : [],
+    }));
+    const events = await db.execute(sql`insert into zaltyko.organization_saas_webhook_events (organization_id, environment, provider_account_reference, provider_event_id, event_type, livemode, signature_verified, payload_sha256, status, processed_at)
+      select ${organizationId}::uuid, 'test', 'acct_ciclosure', ${`evt_cic${organizationId.slice(0, 8)}`} || n, 'invoice.paid', false, true, repeat('c', 64), 'processed', now() from generate_series(1, 2) n returning id`);
+    await db.execute(sql`insert into zaltyko.organization_saas_webhook_payload_conflicts (webhook_event_id, observed_payload_sha256) values (${String(events.rows[0].id)}::uuid, ${"d".repeat(64)})`);
     await db.execute(sql`insert into zaltyko.organization_saas_customers (organization_id, environment, provider_account_reference, customer_reference, status, creation_idempotency_key, creation_request_hash)
       values (${organizationId}::uuid, 'test', 'acct_ciclosure', ${`cus_cic${organizationId.slice(0, 8)}`}, 'ready', ${`ci-closure-${organizationId}`}, ${"a".repeat(64)})`);
     await db.execute(sql`insert into zaltyko.organization_saas_subscriptions (organization_id, environment, provider_account_reference, customer_reference, subscription_reference, price_reference, plan_code, provider_status, billing_interval, current_period_started_at, current_period_ends_at, last_synced_at)
@@ -111,9 +140,13 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
 
   const row = ({ organizationId }: { organizationId: string }) =>
     one(sql`select *, erase_on > now() as waiting from zaltyko_domain_private.organization_closures where organization_id = ${organizationId}::uuid`);
-  /** As if the 30 days had gone by. */
-  const due = ({ organizationId }: { organizationId: string }) =>
-    db.execute(sql`update zaltyko_domain_private.organization_closures set requested_at = requested_at - interval '31 days', erase_on = erase_on - interval '31 days' where organization_id = ${organizationId}::uuid`);
+  /** As if the 30 days had gone by, also for the mail that was sent about it. */
+  const due = async ({ organizationId }: { organizationId: string }) => {
+    const { requested_at: asked } = await row({ organizationId });
+    const moved = new Date(new Date(String(asked)).getTime() - 31 * DAY).toISOString();
+    await db.execute(sql`update zaltyko_domain_private.organization_closures set requested_at = ${moved}::timestamptz, erase_on = erase_on - interval '31 days' where organization_id = ${organizationId}::uuid`);
+    await db.execute(sql`update public.email_logs set idempotency_key = replace(idempotency_key, ${new Date(String(asked)).toISOString()}, ${moved}) where idempotency_key like ${`email:club-closure:${organizationId}:%`}`);
+  };
   const mails = () => mocks.send.mock.calls.map(([mail]) => mail as { to: string; subject: string; text: string });
   /** Rows of the club in every table that has any, by table. */
   async function rows({ organizationId }: { organizationId: string }) {
@@ -131,7 +164,7 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
     const ours = await club("CIERRE SIN BASE");
     expect(await getClubClosure(ours)).toBeNull();
     await expect(requestClubClosure(ours)).rejects.toMatchObject({ status: 503 });
-    expect(await runClubClosures()).toEqual({ reminded: 0, erased: 0, unfinished: 0 });
+    expect(await runClubClosures()).toEqual({ waiting: 0, erased: 0, unfinished: 0 });
     expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
   });
 
@@ -159,8 +192,7 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       expect(told[0].text).toContain("No cerrar el club");
       expect(alert.text).toContain("devolverle los meses completos");
       const { "zaltyko.audit_log": audit, ...rest } = await rows(ours);
-      expect(rest).toEqual((({ "zaltyko.audit_log": _, ...others }) => others)(untouched));
-      expect(audit).toBe(untouched["zaltyko.audit_log"] + 1);
+      expect({ ...rest, "zaltyko.audit_log": audit - 1 }).toEqual(untouched);
 
       // Asking again changes neither the date nor who has been told.
       expect((await requestClubClosure({ ...ours, at: new Date(at.getTime() + DAY) })).closure).toEqual(asked.closure);
@@ -218,16 +250,46 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       expect(await rows(ours)).toHaveProperty("zaltyko.audit_log");
     });
 
-    it("reminds three days before, once", async () => {
+    it("tells every owner until they know, and reminds them three days before, once", async () => {
       const ours = await club("CIERRE AVISO");
+      const partner = await ours.member("owner");
+      const mail = (id: string) => `ci-gc-${id}@example.invalid`;
+      mocks.send.mockImplementation(async ({ to }: { to: string }) => {
+        if (to === mail(partner.userId)) throw new Error("BREVO_API_ERROR:500");
+        return { messageId: "ci", simulated: false };
+      });
       await requestClubClosure(ours);
-      mocks.send.mockClear();
-      const reminders = () => mails().filter((mail) => mail.subject === `En unos días borramos ${ours.clubName}`);
-      await runClubClosures(new Date(Date.now() + 20 * DAY));
-      expect(reminders()).toHaveLength(0);
-      await runClubClosures(new Date(Date.now() + 28 * DAY));
-      await runClubClosures(new Date(Date.now() + 29 * DAY));
-      expect(reminders()).toHaveLength(1);
+      const got = (subject: string) => mails().filter((sent) => sent.subject === subject).map((sent) => sent.to);
+      const asked = `${ours.clubName} se va a cerrar en Zaltyko`;
+      const reminder = `En unos días borramos ${ours.clubName}`;
+      expect(got(asked).sort()).toEqual([mail(ours.userId), mail(partner.userId)].sort());
+
+      // The next day the mail works again: only who does not know is told.
+      mocks.send.mockReset().mockResolvedValue({ messageId: "ci", simulated: false });
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + DAY });
+      await runClubClosures();
+      expect(got(asked)).toEqual([mail(partner.userId)]);
+      expect(got(reminder)).toEqual([]);
+      for (const days of [28, 29]) {
+        vi.setSystemTime(Date.now() + (days === 28 ? 27 * DAY : DAY));
+        await runClubClosures();
+      }
+      expect(got(asked)).toHaveLength(1);
+      expect(got(reminder).sort()).toEqual([mail(ours.userId), mail(partner.userId)].sort());
+    });
+
+    it("does not erase a club whose direction could not be told", async () => {
+      const ours = await club("CIERRE SIN CORREO");
+      mocks.send.mockRejectedValue(new Error("BREVO_API_ERROR:500"));
+      await requestClubClosure(ours);
+      await due(ours);
+      await runClubClosures();
+      expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
+      expect(mails().find((mail) => mail.subject === `Falta algo para borrar ${ours.clubName}`)?.text).toContain("No se borra hasta que lo sepan");
+      mocks.send.mockReset().mockResolvedValue({ messageId: "ci", simulated: false });
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + DAY });
+      await runClubClosures();
+      expect(await rows(ours)).toEqual({});
     });
 
     it("erases the whole club, its mail and the accounts that belonged to nothing else, and only that", async () => {
@@ -245,8 +307,20 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       const onlyOurs = `ci-solo-${randomUUID()}@example.invalid`;
       await db.execute(sql`insert into zaltyko.guardian_contacts (organization_id, guardian_id, kind, value, normalized_value)
         select organization_id, id, 'email', ${onlyOurs.toUpperCase()}, ${onlyOurs} from zaltyko.guardians where organization_id = ${ours.organizationId}::uuid`);
-      await db.execute(sql`insert into public.email_logs (to_email, subject, template, status, metadata) values
-        (${shared}, 'Aviso', 'family_notice', 'sent', '{}'), (${onlyOurs}, 'Aviso', 'family_notice', 'sent', '{}')`);
+      // A coach who accepted an invitation and left: nothing else points to her account.
+      const leaver = randomUUID();
+      const invited = Boolean((await one(sql`select to_regclass('zaltyko.organization_member_invitations') is not null as there`)).there);
+      if (invited) {
+        const former = await ours.member("coach");
+        await db.execute(sql`insert into auth.users (id, email) values (${leaver}::uuid, ${`ci-antes-${leaver}@example.invalid`})`);
+        await db.execute(sql`insert into zaltyko.organization_member_invitations (organization_id, normalized_email, role, status, token_sha256, invited_by_member_id, expires_at, accepted_at, accepted_by_user_id, accepted_member_id, invitee_given_name, invitee_family_name)
+          values (${ours.organizationId}::uuid, ${`ci-antes-${leaver}@example.invalid`}, 'coach', 'accepted', ${"f".repeat(64)}, ${ours.owner.memberId}::uuid, now() + interval '7 days', now(), ${leaver}::uuid, ${former.memberId}::uuid, 'Ana', 'Antes')`);
+      }
+      await db.execute(sql`insert into public.email_logs (to_email, subject, template, status, metadata, tenant_id) values
+        (${shared}, 'Aviso', 'family_notice', 'sent', '{}', null), (${onlyOurs}, 'Aviso', 'family_notice', 'sent', '{}', null),
+        (${`antigua-${shared}`}, 'Recibo', 'payment_reminder', 'sent', '{}', ${ours.organizationId}::uuid),
+        (${ours.mail}, 'Sin avisos', 'habitual_use_preference', 'sent', '{}', null),
+        (${`ci-gc-${coach.userId}@example.invalid`}, 'Aviso', 'other', 'sent', '{}', null)`);
       await requestClubClosure(ours);
       await due(ours);
       const neighbour = await rows(theirs);
@@ -264,20 +338,25 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
 
       // The family's mail is gone; that she wants no news, and the mail of the other club, stay.
       const left = await db.execute(sql`select to_email, template from public.email_logs where to_email in (${ours.mail}, ${theirs.mail}, ${shared}, ${onlyOurs}) order by to_email, template`);
-      expect(left.rows.filter((mail) => mail.to_email === ours.mail).map((mail) => mail.template)).toEqual(["unsubscribe_confirmation"]);
+      expect(left.rows.filter((mail) => mail.to_email === ours.mail).map((mail) => mail.template)).toEqual(["habitual_use_preference", "unsubscribe_confirmation"]);
       expect(left.rows.filter((mail) => mail.to_email === theirs.mail)).toHaveLength(2);
       expect(left.rows.map((mail) => mail.to_email)).toContain(shared);
       expect(left.rows.map((mail) => mail.to_email)).not.toContain(onlyOurs);
+      const log = async (to: string) => Number((await one(sql`select count(*)::int as n from public.email_logs where to_email = ${to}`)).n);
+      expect(await log(`antigua-${shared}`)).toBe(0);
+      expect(await log(`ci-gc-${coach.userId}@example.invalid`)).toBe(1);
 
       // The owner and the family had nothing else; the coach works in the other club.
       const erasedAccounts = mocks.erase.mock.calls.map(([, input]) => (input as { userId: string }).userId);
       expect(erasedAccounts).toEqual(expect.arrayContaining([ours.userId, ours.familyUser]));
       expect(erasedAccounts).not.toContain(coach.userId);
+      if (invited) expect(erasedAccounts).toContain(leaver);
 
       const done = await row(ours);
       expect(done).toMatchObject({ pending_accounts: [], owner_emails: [], requested_by_user_id: null, evidence: { subscription: { reference } } });
       expect(done.finished_at).not.toBeNull();
       expect(JSON.stringify(done)).not.toContain("@");
+      expect(mails().find((mail) => mail.subject === `${ours.clubName}, borrado`)?.text).toContain("devolverle los meses completos");
       const confirmation = mails().find((mail) => mail.to === `ci-gc-${ours.userId}@example.invalid`)!;
       expect(confirmation.subject).toBe(`Hemos borrado ${ours.clubName}`);
       expect((await one(sql`select count(*)::int as n from public.email_logs where to_email = ${confirmation.to}`)).n).toBe(0);
@@ -299,10 +378,98 @@ describe.skipIf(!disposablePgEnabled)("closing a club", () => {
       await runClubClosures();
       expect(await rows(ours)).toEqual({});
       expect(await row(ours)).toMatchObject({ pending_accounts: [ours.familyUser], finished_at: null });
+      const done = () => mails().filter((mail) => mail.subject === `Hemos borrado ${ours.clubName}`);
+      expect(done()).toEqual([]);
+      expect(mails().find((mail) => mail.subject === `Falta algo para borrar ${ours.clubName}`)?.text).toContain("alguna cuenta");
 
       mocks.erase.mockReset().mockResolvedValue(undefined);
       await runClubClosures();
       expect(mocks.erase.mock.calls.map(([, input]) => (input as { userId: string }).userId)).toContain(ours.familyUser);
+      expect((await row(ours)).finished_at).not.toBeNull();
+      expect(done()).toHaveLength(1);
+    });
+
+    it("does not say that the direction knows when its mail never went out", async () => {
+      const ours = await club("CIERRE SIN CONFIRMAR");
+      await requestClubClosure(ours);
+      await due(ours);
+      mocks.send.mockImplementation(async ({ subject }: { subject: string }) => {
+        if (subject.startsWith("Hemos borrado")) throw new Error("BREVO_API_ERROR:500");
+        return { messageId: "ci", simulated: false };
+      });
+      await runClubClosures();
+      expect(await rows(ours)).toEqual({});
+      expect((await row(ours)).finished_at).toBeNull();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 8 * DAY });
+      await runClubClosures();
+      expect((await row(ours)).owner_emails).toEqual([]);
+      expect(mails().find((mail) => mail.subject === `${ours.clubName}, borrado`)?.text).toContain("no le ha llegado a toda la dirección");
+      expect(Number((await one(sql`select count(*)::int as n from public.email_logs where to_email = ${`ci-gc-${ours.userId}@example.invalid`}`)).n)).toBe(0);
+    });
+
+    it("also ends what the database had not heard of: an open checkout and a contract paid a minute ago", async () => {
+      const ours = await club("CIERRE CHECKOUT");
+      const customer = `cus_cic${ours.organizationId.slice(0, 8)}`;
+      const customerId = randomUUID();
+      await db.execute(sql`insert into zaltyko.organization_saas_customers (id, organization_id, environment, provider_account_reference, customer_reference, status, creation_idempotency_key, creation_request_hash)
+        values (${customerId}::uuid, ${ours.organizationId}::uuid, 'test', 'acct_ciclosure', ${customer}, 'ready', ${`ci-closure-${ours.organizationId}`}, ${"a".repeat(64)})`);
+      await db.execute(sql`insert into zaltyko.organization_saas_checkout_operations (organization_id, requested_by_member_id, customer_id, environment, provider_account_reference, plan_code, billing_interval, idempotency_key, request_hash, stripe_idempotency_key, status, checkout_session_reference, session_expires_at)
+        values (${ours.organizationId}::uuid, ${ours.owner.memberId}::uuid, ${customerId}::uuid, 'test', 'acct_ciclosure', 'starter', 'month', ${`ci-op-${ours.organizationId}`}, ${"b".repeat(64)}, ${`ci-st-${ours.organizationId}`}, 'open', ${`cs_cic${ours.organizationId.slice(0, 8)}`}, now() + interval '1 day')`);
+      await requestClubClosure(ours);
+      await due(ours);
+      mocks.stripe.subscriptions.list.mockImplementation(async (asked: { customer: string }) => ({
+        data: asked.customer === customer ? [{ id: "sub_just_paid", status: "active" }, { id: "sub_never", status: "incomplete_expired" }] : [],
+      }));
+      await runClubClosures();
+      expect(mocks.sessions.expire).toHaveBeenCalledExactlyOnceWith(`cs_cic${ours.organizationId.slice(0, 8)}`);
+      expect(mocks.stripe.subscriptions.cancel.mock.calls.map(([asked]) => asked)).toEqual(["sub_just_paid"]);
+      expect((await row(ours)).finished_at).not.toBeNull();
+    });
+
+    it("waits for a refund to the club that is not finished", async () => {
+      const ours = await club("CIERRE SIN DEVOLVER");
+      await requestClubClosure(ours);
+      await due(ours);
+      await db.execute(sql`insert into zaltyko.audit_log (organization_id, action, target_type, idempotency_key) values (${ours.organizationId}::uuid, 'saas_contract.withdrawn', 'saas_subscription', ${`w-${ours.organizationId}`})`);
+      await runClubClosures();
+      expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
+      expect(mails().find((mail) => mail.subject === `Falta algo para borrar ${ours.clubName}`)?.text).toContain("una devolución sin terminar");
+      await db.execute(sql`insert into zaltyko.audit_log (organization_id, action, target_type, idempotency_key) values (${ours.organizationId}::uuid, 'saas_contract.withdrawal_settled', 'saas_subscription', ${`w-${ours.organizationId}:settled`})`);
+      await runClubClosures();
+      expect(await rows(ours)).toEqual({});
+    });
+
+    it("does not cancel the contract of a club that took it back, and ends it later when Stripe was down", async () => {
+      const ours = await club("CIERRE CONTRATO");
+      const reference = await pays(ours);
+      const mine = () => mocks.stripe.subscriptions.cancel.mock.calls.filter(([asked]) => asked === reference);
+      await requestClubClosure(ours);
+      await due(ours);
+      // Taken back between the moment the round reads its list and the moment it erases.
+      let near = false;
+      mocks.before = async (query) => {
+        // Once it has looked at who was told, the next thing is to erase.
+        if (query.includes(`${ours.organizationId}:`) && query.includes("starts_with")) near = true;
+        if (!near || query !== "transaction") return;
+        mocks.before = null;
+        await cancelClubClosure(ours);
+      };
+      await runClubClosures();
+      expect(mocks.before).toBeNull();
+      expect(mails().some((mail) => mail.subject.startsWith("Falta algo") && mail.subject.includes(ours.clubName))).toBe(false);
+      expect(await rows(ours)).toHaveProperty("zaltyko.athletes");
+      expect(mine()).toHaveLength(0);
+
+      await requestClubClosure(ours);
+      await due(ours);
+      mocks.stripe.subscriptions.list.mockRejectedValue(new Error("stripe is down"));
+      await runClubClosures();
+      expect(await rows(ours)).toEqual({});
+      expect((await row(ours)).finished_at).toBeNull();
+      expect(mails().find((mail) => mail.subject === `Falta algo para borrar ${ours.clubName}`)?.text).toContain("queda su contrato en Stripe");
+      mocks.stripe.subscriptions.list.mockResolvedValue({ data: [{ id: reference, status: "active" }] });
+      await runClubClosures();
+      expect(mine()).toHaveLength(1);
       expect((await row(ours)).finished_at).not.toBeNull();
     });
 

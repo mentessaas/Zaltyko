@@ -28,7 +28,7 @@ describe("closing the club from the plan screen", () => {
   it("says what is erased and when, and waits for the name of the club", async () => {
     show();
     await ask();
-    expect(screen.getByText(/Durante 30 días todo sigue igual/)).toHaveTextContent("deja de renovarse desde hoy");
+    expect(screen.getByText(/Durante 30 días puedes seguir usándolo/)).toHaveTextContent("deja de renovarse desde hoy");
     expect(screen.getByText(/No se puede recuperar/)).toBeVisible();
     expect(screen.getByText(/y la tuya si no tienes ninguno más/)).toBeVisible();
     expect(confirm()).toBeDisabled();

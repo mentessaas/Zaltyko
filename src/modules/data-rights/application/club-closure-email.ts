@@ -1,8 +1,5 @@
-import { sql } from "drizzle-orm";
-
-import { db } from "@/db";
-import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { plainEmail, type PlainEmail } from "@/lib/email/plain-email";
+import { hasGoneOut, sendOnce } from "@/lib/email/send-once";
 import { getAppUrl } from "@/lib/env";
 import { getCommercialLaunchProfile } from "@/lib/launch/commercial-launch-profile";
 import { logger } from "@/lib/logger";
@@ -33,7 +30,7 @@ export function closureRequestedEmail(notice: ClosureNotice, support: string): P
     "Hola:",
     `Alguien de la dirección ha pedido cerrar ${notice.clubName} en Zaltyko. A partir del ${day.format(notice.eraseOn)} borraremos el club y todos sus datos, y después ya no se podrán recuperar.`,
     WHAT_GOES,
-    "Hasta ese día todo funciona como siempre. Descarga antes tus datos: si necesitas las cuotas y los pagos para tus cuentas, son cosa de tu club y no los guardaremos.",
+    "Hasta ese día podéis seguir usándolo. Si pagabais Club, no se renueva: cuando acabe lo que ya está pagado, el club pasa a Gratis. Descarga antes tus datos: si necesitas las cuotas y los pagos para tus cuentas, son cosa de tu club y no los guardaremos.",
     `Para descargarlos, o si no quieres cerrar el club, entra en «Plan y facturación»: ${planUrl(notice.organizationId)}`,
     `¿No sabías nada de esto? Entra ahí y pulsa «No cerrar el club», o escríbenos a ${support}.`,
   ]);
@@ -70,8 +67,15 @@ export function closureDoneEmail(notice: Pick<ClosureNotice, "clubName" | "reque
 export type ClosureAlert =
   | { kind: "requested"; paidUntil: Date | null }
   | { kind: "cancelled" }
-  | { kind: "done"; erasedAt: Date }
-  | { kind: "blocked"; reason: "needs_a_person" | "failed" | "half_done" };
+  | { kind: "done"; erasedAt: Date; paidUntil: Date | null; ownersTold: boolean }
+  | { kind: "blocked"; reason: "needs_a_person" | "nobody_told" | "failed" | "half_done" };
+
+const refund = (paidUntil: Date | null, from: Date): string[] =>
+  paidUntil && paidUntil > from
+    ? [
+        `Tiene pagado Club hasta el ${day.format(paidUntil)}. Si contrató como consumidor, hay que devolverle los meses completos que no use (condiciones, apartado 7). Eso lo haces tú en Stripe.`,
+      ]
+    : [];
 
 /** For whoever runs Zaltyko. */
 export function closureAlertEmail(notice: ClosureNotice, alert: ClosureAlert): PlainEmail {
@@ -79,45 +83,56 @@ export function closureAlertEmail(notice: ClosureNotice, alert: ClosureAlert): P
     case "requested":
       return plainEmail(`${notice.clubName} quiere cerrar`, [
         `${notice.clubName} ha pedido cerrar su club. A partir del ${day.format(notice.eraseOn)} se borra solo. Hasta entonces puede echarse atrás.`,
-        ...(alert.paidUntil && alert.paidUntil > notice.eraseOn
-          ? [
-              `Tiene pagado Club hasta el ${day.format(alert.paidUntil)}. Si contrató como consumidor, hay que devolverle los meses completos que no use (condiciones, apartado 7). Eso lo haces tú en Stripe.`,
-            ]
-          : []),
+        ...refund(alert.paidUntil, notice.eraseOn),
         "Es buen momento para preguntarle por qué se va.",
       ]);
     case "cancelled":
       return plainEmail(`${notice.clubName} se queda`, [`${notice.clubName} se ha echado atrás: ya no se cierra y no se borra nada.`]);
-    case "done":
+    case "done": {
+      const pending = [
+        ...refund(alert.paidUntil, alert.erasedAt),
+        ...(alert.ownersTold ? [] : ["La confirmación no le ha llegado a toda la dirección: el correo no salía. Si alguien pregunta, se borró ese día."]),
+      ];
       return plainEmail(`${notice.clubName}, borrado`, [
-        `El ${day.format(alert.erasedAt)} se ha borrado ${notice.clubName} con todos sus datos. A la dirección le ha llegado la confirmación. No tienes que hacer nada.`,
+        `El ${day.format(alert.erasedAt)} se ha borrado ${notice.clubName} con todos sus datos.`,
+        ...(pending.length ? pending : ["A la dirección le hemos mandado la confirmación. No tienes que hacer nada."]),
       ]);
+    }
     case "blocked": {
       const said = {
-        needs_a_person: `Hoy tocaba borrar ${notice.clubName}, pero tiene cobros de familias por Stripe o decisiones de cobro guardadas, y eso hay que mirarlo antes. No se ha borrado nada.`,
+        needs_a_person: `Hoy tocaba borrar ${notice.clubName}, pero tiene cobros de familias por Stripe, decisiones de cobro guardadas o una devolución sin terminar, y eso hay que mirarlo antes. No se ha borrado nada.`,
+        nobody_told: `Hoy tocaba borrar ${notice.clubName}, pero ningún correo ha llegado a salir hacia su dirección. No se borra hasta que lo sepan.`,
         failed: `Hoy tocaba borrar ${notice.clubName} y algo ha fallado. No se ha borrado nada. Zaltyko lo vuelve a intentar mañana.`,
-        half_done: `Los datos de ${notice.clubName} ya están borrados, pero queda algún archivo o alguna cuenta. Zaltyko lo vuelve a intentar mañana.`,
+        half_done: `Los datos de ${notice.clubName} ya están borrados, pero queda su contrato en Stripe, algún archivo o alguna cuenta. Zaltyko lo vuelve a intentar mañana.`,
       }[alert.reason];
+      const now = alert.reason === "needs_a_person" || alert.reason === "nobody_told";
       return plainEmail(`Falta algo para borrar ${notice.clubName}`, [
         said,
-        `El contrato da 30 días más, hasta el ${day.format(new Date(notice.eraseOn.getTime() + 30 * 86_400_000))}. ${alert.reason === "needs_a_person" ? "Pídeselo a Claude." : "Si te vuelve a llegar este correo, pídeselo a Claude."}`,
+        `El contrato da 30 días más, hasta el ${day.format(new Date(notice.eraseOn.getTime() + 30 * 86_400_000))}. ${now ? "Pídeselo a Claude." : "Si te vuelve a llegar este correo, pídeselo a Claude."}`,
       ]);
     }
   }
 }
 
-/** Never throws: a mail that does not go out may not stop or undo a closure. */
-export async function sendClosureEmail(input: {
-  to: string;
-  email: PlainEmail;
-  kind: string;
-  /** Null once the club is gone: then the message leaves no trace of whom it was sent to. */
-  organizationId: string | null;
-  dedupeKey: string;
-}): Promise<boolean> {
+const closureKey = (notice: Pick<ClosureNotice, "organizationId" | "requestedAt">) =>
+  `club-closure:${notice.organizationId}:${notice.requestedAt.toISOString()}`;
+
+/** Somebody who runs the club knows that it will be erased. */
+export async function hasAnyOwnerBeenTold(notice: ClosureNotice): Promise<boolean> {
+  return (await hasGoneOut(`${closureKey(notice)}:requested:`)) || (await hasGoneOut(`${closureKey(notice)}:reminder:`));
+}
+
+/** Everything that was written down about these messages, once the club is gone. */
+export const closureLogPrefix = (organizationId: string) => `email:club-closure:${organizationId}:`;
+
+/** Never throws: a mail that does not go out may not stop or undo a closure. It can be asked for every day. */
+export async function sendClosureEmail(
+  notice: ClosureNotice,
+  input: { to: string; email: PlainEmail; kind: string }
+): Promise<boolean> {
   const { supportEmail } = getCommercialLaunchProfile();
   try {
-    const sent = await sendEmailWithLogging({
+    return await sendOnce({
       purpose: "transactional",
       // Leaving our news does not leave anybody without knowing that their data will be erased (RGPD, art. 28.3.g).
       legallyRequired: true,
@@ -125,15 +140,11 @@ export async function sendClosureEmail(input: {
       ...input.email,
       replyTo: supportEmail,
       template: TEMPLATE,
-      metadata: input.organizationId ? { organizationId: input.organizationId, kind: input.kind } : { kind: input.kind },
-      dedupeKey: input.dedupeKey,
+      metadata: { organizationId: notice.organizationId, kind: input.kind },
+      key: `${closureKey(notice)}:${input.kind}:${input.to}`,
     });
-    if (sent && !input.organizationId) {
-      await db.execute(sql`delete from public.email_logs where idempotency_key = ${`email:${input.dedupeKey}`}`);
-    }
-    return sent;
   } catch (error) {
-    logger.error("club_closure.email_failed", error, { organizationId: input.organizationId, kind: input.kind });
+    logger.error("club_closure.email_failed", error, { organizationId: notice.organizationId, kind: input.kind });
     return false;
   }
 }
@@ -142,11 +153,9 @@ export function sendClosureAlert(notice: ClosureNotice, alert: ClosureAlert): Pr
   const { supportEmail } = getCommercialLaunchProfile();
   // A closure that is stuck is said again every day; the rest, once.
   const again = alert.kind === "blocked" ? `:${new Date().toISOString().slice(0, 10)}` : "";
-  return sendClosureEmail({
+  return sendClosureEmail(notice, {
     to: getAtRiskAlertRecipient() ?? supportEmail,
     email: closureAlertEmail(notice, alert),
-    kind: `alert_${alert.kind}`,
-    organizationId: notice.organizationId,
-    dedupeKey: `club-closure:${notice.organizationId}:${notice.requestedAt.toISOString()}:alert-${alert.kind}${again}`,
+    kind: `alert-${alert.kind}${again}`,
   });
 }

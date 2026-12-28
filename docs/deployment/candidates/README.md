@@ -4,20 +4,21 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228120000_club_closure_candidate.sql` | `d7fc5c2338932f5da9960b8eec05d295e0e4c3f3db4f70c62de2d487ac10b5c5` | Sin aplicar en ningún entorno: espera el sí de Elvis para cada uno |
+| `20261228120000_club_closure_candidate.sql` | `575b62e1cf88cdec11319dfc350b3144f589704f648435c1f6403d6ac9806382` | Sin aplicar en ningún entorno: espera el sí de Elvis para cada uno |
 
-Adds one table and two functions in `zaltyko_domain_private`, and lets the rows of the four
+Adds one table and three functions in `zaltyko_domain_private`, and lets the rows of the four
 histories that nobody can edit go with their club, only while that club is being erased
 (docs/privacy/cerrar-un-club.md). No row changes when it is applied, and it can be repeated.
-Tried on the structure of production, without data, with an invented club: 867 rows of 51
-tables in 0.2 seconds. `tests/club-closure-pg.test.ts` checks it.
+Tried on the structure of production, without data: an invented club of 51 tables in 0.2
+seconds, and one of 300 gymnasts with three years of lists (127,000 rows) in 6.
+`tests/club-closure-pg.test.ts` checks it.
 
 Needs `20261114120000_account_erasure_candidate.sql`, which both databases have. Runtime
 compatibility: without it the button is not shown and the daily round does nothing.
 
 To undo it, with no club closing: drop `zaltyko_domain_private.erase_closed_organization(uuid)`,
 give the four `reject_…`/`prevent_…` functions back their body without the `DELETE` branch, and
-drop `is_organization_being_erased(uuid)` and `organization_closures`.
+drop `is_organization_being_erased(uuid)`, `is_account_needed(uuid)` and `organization_closures`.
 
 ## 2026-12-27 — The free trial of Club lasts 30 days
 

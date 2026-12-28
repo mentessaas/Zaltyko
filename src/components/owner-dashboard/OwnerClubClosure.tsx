@@ -87,7 +87,7 @@ export function OwnerClubClosure({ organizationId }: { organizationId: string })
           El club se borra a partir del {day.format(new Date(club.closure.eraseOn))}
         </h2>
         <p className="mt-2 max-w-[56ch]">
-          Se pidió el {day.format(new Date(club.closure.requestedAt))}. Hasta ese día todo funciona como siempre. Descarga antes tus datos, aquí
+          Se pidió el {day.format(new Date(club.closure.requestedAt))}. Hasta ese día puedes seguir usándolo. Descarga antes tus datos, aquí
           arriba: después no se podrán recuperar.
         </p>
         {failure}
@@ -131,8 +131,8 @@ export function OwnerClubClosure({ organizationId }: { organizationId: string })
           <h2 className="font-club-display text-2xl font-bold">Cerrar {club.clubName}</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>
-              Durante 30 días todo sigue igual y puedes echarte atrás en esta misma página.
-              {club.renews ? " Tu plan Club deja de renovarse desde hoy." : ""}
+              Durante 30 días puedes seguir usándolo y echarte atrás en esta misma página.
+              {club.renews ? " Tu plan Club deja de renovarse desde hoy: cuando acabe lo que ya has pagado, el club pasa a Gratis." : ""}
             </li>
             <li>Después borramos las gimnastas, las familias, los grupos, las listas, las cuotas y todo lo demás. No se puede recuperar.</li>
             <li>También las cuentas del equipo y de las familias que no tengan otro club, y la tuya si no tienes ninguno más.</li>

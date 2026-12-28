@@ -1,8 +1,5 @@
-import { sql } from "drizzle-orm";
-
-import { db } from "@/db";
-import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { plainEmail, type PlainEmail } from "@/lib/email/plain-email";
+import { sendOnce } from "@/lib/email/send-once";
 import { getCommercialLaunchProfile } from "@/lib/launch/commercial-launch-profile";
 import { logger } from "@/lib/logger";
 import { getAtRiskAlertRecipient } from "@/modules/habitual-use/domain/flags";
@@ -90,18 +87,9 @@ export function buildWithdrawalAlert(notice: WithdrawalNotice, result: Withdrawa
   ]);
 }
 
-/**
- * Whether it has gone out, now or before. The sender refuses a key it has seen,
- * also when that time it failed, so each day has its own.
- */
 async function send(notice: WithdrawalNotice, to: string, kind: string, content: PlainEmail, replyTo: string) {
-  const key = `${notice.recordKey}:${kind}:`;
   try {
-    const sent = await db.execute(sql`
-      select 1 from public.email_logs where status = 'sent' and starts_with(idempotency_key, ${`email:${key}`}) limit 1
-    `);
-    if (sent.rows.length > 0) return true;
-    return await sendEmailWithLogging({
+    return await sendOnce({
       purpose: "transactional",
       // Leaving our news does not leave the club without its receipt.
       ...(kind === "receipt" ? { legallyRequired: true as const } : {}),
@@ -110,7 +98,7 @@ async function send(notice: WithdrawalNotice, to: string, kind: string, content:
       replyTo,
       template: TEMPLATE,
       metadata: { organizationId: notice.organizationId, subscriptionReference: notice.subscriptionReference, kind },
-      dedupeKey: `${key}${new Date().toISOString().slice(0, 10)}`,
+      key: `${notice.recordKey}:${kind}`,
     });
   } catch (error) {
     logger.error("saas_billing.contract_withdrawal_email_failed", error, { organizationId: notice.organizationId, kind });
