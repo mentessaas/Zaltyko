@@ -33,7 +33,7 @@ export function ThingTiles({ things, month, filter, onFilter }: { things: ExtraT
       {month === null && filter !== "month" ? null : (
         <button type="button" aria-pressed={filter === "month"} onClick={() => onFilter(filter === "month" ? null : "month")} className={tile}>
           <span className="font-semibold">Cuotas mensuales</span>
-          <b className="font-club-display text-[23px] font-bold leading-tight">{month || "Cobradas"}</b>
+          <b className="font-club-display text-[23px] font-bold leading-tight">{month ?? "Ninguna"}</b>
         </button>
       )}
       {things.map((thing) => {

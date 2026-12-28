@@ -250,7 +250,7 @@ export function ClubFees(props: ClubFeesProps) {
           </ClubButton>
         </p>
       ) : null}
-      {things.length ? <ThingTiles things={things} month={ofMonths.length ? amounts(ofMonths) : billed.length ? "" : null} filter={filters.thing ?? null} onFilter={(thing) => go({ thing })} /> : null}
+      {things.length ? <ThingTiles things={things} month={ofMonths.length ? amounts(ofMonths) : billed.length ? "Cobradas" : null} filter={filters.thing ?? null} onFilter={(thing) => go({ thing })} /> : null}
 
       {tiles.length > 1 || filters.groupId ? (
         <div

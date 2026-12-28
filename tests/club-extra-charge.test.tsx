@@ -198,6 +198,23 @@ it("keeps the name, and counts them all, when the server refuses a later part", 
   expect(await screen.findByRole("heading", { name: "100 cobros preparados" })).toBeTruthy();
 });
 
+it("sends the same again even if the page changed underneath while there was no answer", async () => {
+  const many = Array.from({ length: 100 }, (_, index) => girl(`G${index}`, "base"));
+  const lost = girl("Zoe", "base", { familyId: "f-Zoe", familyPayerId: null, payerName: null });
+  const { rerender } = render(<ExtraCharge {...props("enrolment", {}, { gymnasts: [...many, lost] })} />);
+  await user.type(screen.getByLabelText(/Cuánto paga/), "10");
+  let calls = 0;
+  answer = (body) => (++calls === 2 ? new TypeError("Failed to fetch") : { gymnasts: (body.athleteIds as string[]).length, families: 1, totalCents: body.expectedCents });
+  await send();
+  await screen.findByRole("button", { name: "Volver a intentarlo" });
+  // Meanwhile somebody says who pays for Zoe, and the first sixty come back as charged.
+  rerender(<ExtraCharge {...props("enrolment", {}, { gymnasts: [...many, { ...lost, familyPayerId: "p-Zoe" }], has: [{ kind: "enrolment", name: "matrícula 2026-27", athleteIds: many.slice(0, 60).map(({ athleteId }) => athleteId) }] })} />);
+  await send();
+  expect(await screen.findByRole("heading", { name: "100 matrículas preparadas" })).toBeTruthy();
+  expect(asked.map(({ body }) => (body.athleteIds as string[]).length)).toEqual([60, 40, 40]);
+  expect(asked[1]).toEqual(asked[2]);
+});
+
 it("does not choose between two homes, and says so", () => {
   render(<ExtraCharge {...props("enrolment", {}, { gymnasts: [...GIRLS, girl("Iris", "mini", { familyId: null, familyPayerId: null, payerName: null, twoFamilies: true })] })} />);
   expect(form()).toContain("Iris se queda fuera: está en dos familias.");
@@ -216,7 +233,7 @@ describe("each thing apart in Cobros", () => {
     ]);
     await user.click(screen.getByRole("button", { name: /Licencia/ }));
     expect(onFilter).toHaveBeenLastCalledWith({ kind: "licence", name: "Licencia 2027" });
-    rerender(<ThingTiles things={[thing()]} month="" filter={{ kind: "licence", name: "licencia  2027" }} onFilter={onFilter} />);
+    rerender(<ThingTiles things={[thing()]} month="Cobradas" filter={{ kind: "licence", name: "licencia  2027" }} onFilter={onFilter} />);
     expect(screen.getByRole("button", { name: /Licencia/ }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: /Licencia/ }));
     expect(onFilter).toHaveBeenLastCalledWith(null);
@@ -225,6 +242,10 @@ describe("each thing apart in Cobros", () => {
   it("does not say that the months are paid when there has been none", () => {
     render(<ThingTiles things={[thing()]} month={null} filter={null} onFilter={vi.fn()} />);
     expect(screen.queryByRole("button", { name: /Cuotas mensuales/ })).toBeNull();
+    cleanup();
+    // Chosen at another site: it stays, to be able to leave it, and does not say «Cobradas».
+    render(<ThingTiles things={[thing()]} month={null} filter="month" onFilter={vi.fn()} />);
+    expect(plain(screen.getByRole("button", { name: /Cuotas mensuales/ }).textContent)).toBe("Cuotas mensualesNinguna");
   });
 
   it("takes a mistake back only after asking, once, and says what stays", async () => {

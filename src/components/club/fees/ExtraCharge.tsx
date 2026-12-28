@@ -170,7 +170,9 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (progress) return;
-    const no = problem();
+    // Without an answer yet, the same goes again, whatever has changed on the page meanwhile.
+    const waiting = again ? sent.current : null;
+    const no = waiting ? null : problem();
     setWrong(no);
     setError("");
     if (no) {
@@ -183,7 +185,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
       return;
     }
     const about = JSON.stringify([cleanName(name), cents, less, toFederation, due, going.map(({ athleteId }) => athleteId)]);
-    if (sent.current?.about !== about) {
+    if (!waiting && sent.current?.about !== about) {
       sent.current = {
         about,
         parts: slices(going).map((some) => ({
@@ -196,7 +198,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
         })),
       };
     }
-    const { parts } = sent.current;
+    const { parts } = sent.current!;
     setAgain(false);
     setProgress({ at: parts.filter((part) => part.done).length, of: parts.length });
     const all = () => parts.reduce(plus, before.current);
