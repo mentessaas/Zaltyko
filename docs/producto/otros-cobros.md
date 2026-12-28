@@ -2,7 +2,7 @@
 
 «Cobrar otra cosa»: the enrolment, the federation licence, a competition, a leotard or whatever the club names. Behind
 `ZALTYKO_EXTRA_CHARGES_ENABLED` and `ZALTYKO_NEW_UI_ENABLED`, and only where the table of the candidate
-`20261228180000_extra_charges_candidate.sql` exists. Off by default. Elvis approved the sample on 2026-12-28.
+`20261228180000_extra_charges_candidate.sql` exists. Off by default; on in staging and in production since 2026-12-28. Elvis approved the sample that day.
 Code: `src/modules/extra-charges/`, `src/components/club/fees/{ExtraCharge,ExtraThings}.tsx`, `POST` and `DELETE /api/v1/owner/extra-charges`.
 
 ## The road
