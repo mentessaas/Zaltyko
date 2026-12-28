@@ -11,10 +11,12 @@ import { cn } from "@/lib/utils";
 import type { ExtraOptions, PreparedExtra } from "@/modules/extra-charges/application/extra-charges";
 import {
   cleanName,
+  DAYS_TO_PAY,
   EXTRA_KINDS,
   type ExtraGymnast,
   type ExtraKind,
   KINDS,
+  later,
   linesOf,
   MAX_CENTS,
   NAME_MAX,
@@ -31,7 +33,7 @@ import { ClubButton } from "../controls";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 import { fieldClass } from "../schedule/fields";
-import { amountText, parseAmount } from "./amounts";
+import { amountText, parseAmount, priceProblem } from "./amounts";
 import { WhoPays } from "./WhoPays";
 
 export interface ExtraGroup {
@@ -53,7 +55,6 @@ export interface ExtraChargeProps {
 }
 
 const API = "/api/v1/owner/extra-charges";
-const later = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function Back({ href, children }: { href: string; children: ReactNode }) {
@@ -109,7 +110,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const words = KINDS[kind];
   const { currency } = options;
   const last = options.last[kind];
-  const [name, setName] = useState(() => proposedName(kind, today));
+  const [name, setName] = useState(() => (kind === "enrolment" ? options.enrolmentName : undefined) ?? proposedName(kind, today));
   const [naming, setNaming] = useState(Boolean(words.ask));
   const [price, setPrice] = useState(last ? amountText(last.cents) : "");
   const [returning, setReturning] = useState<string | null>(null);
@@ -117,7 +118,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(kind === "enrolment" ? groups.map(({ groupId }) => groupId) : []));
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const [picking, setPicking] = useState(false);
-  const [due, setDue] = useState(() => later(today, 15));
+  const [due, setDue] = useState(() => later(today, DAYS_TO_PAY));
   const [wrong, setWrong] = useState<{ at: Field; say: string } | null>(null);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<{ at: number; of: number } | null>(null);
@@ -149,14 +150,11 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const lookOf = ({ groupIds }: ExtraGymnast) => groups.find(({ groupId }) => groupIds.includes(groupId))?.look;
   const cobros = `/owner/payments?${at}`;
 
-  const amountProblem = (text: string, value: number | null) =>
-    !text.trim() ? "Escribe cuánto es." : value === null || value <= 0 ? "Eso no es un precio. Escríbelo así: 30 o 30,50." : value > MAX_CENTS ? `Como mucho, ${money(MAX_CENTS, currency)}.` : null;
-
   function problem(): { at: Field; say: string } | null {
     if (!cleanName(name)) return { at: "name", say: kind === "competition" ? "Escribe cuál es." : "Escribe qué vas a cobrar." };
-    const first = amountProblem(price, cents);
+    const first = priceProblem(price, cents, currency);
     if (first) return { at: "price", say: first };
-    const second = returning === null ? null : amountProblem(returning, less);
+    const second = returning === null ? null : priceProblem(returning, less, currency);
     if (second) return { at: "returning", say: second };
     if (kind === "licence" && federation.trim() && (toFederation === null || toFederation > MAX_CENTS)) return { at: "federation", say: "Eso no es un precio. Escríbelo así: 50 o 50,50." };
     if (!chosen.size) return { at: "groups", say: "Toca los grupos que lo pagan." };

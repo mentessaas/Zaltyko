@@ -74,6 +74,12 @@ describe("«Cobrar otra cosa»", () => {
     expect(plain(document.body.textContent)).toContain("No se ha cobrado a nadie");
   });
 
+  it("begins with the name the club has already given it this season", () => {
+    render(<ExtraCharge {...props("enrolment", {}, { enrolmentName: "Inscripción del curso", has: [{ kind: "enrolment", name: "inscripción del curso", athleteIds: ["a-Alma", "a-Noa", "a-Leo"] }] })} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Inscripción del curso");
+    expect(form()).toContain("Todas la tienen ya");
+  });
+
   it("asks less of whoever was already here", async () => {
     render(<ExtraCharge {...props("enrolment")} />);
     await user.type(screen.getByLabelText(/Cuánto paga cada una/), "30");

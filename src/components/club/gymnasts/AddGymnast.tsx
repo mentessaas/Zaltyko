@@ -1,10 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { clubRequest, commandKey, errorText, GYMNASTS_CHANGED } from "@/lib/club-ui/request";
+import type { JoinQuestion } from "@/modules/extra-charges/domain/extra-charge";
 import type { JoinFee } from "@/modules/groups/domain/join-fee";
 import type { AthleteList } from "@/modules/owner-directory/application/list-athletes";
 
@@ -13,6 +15,11 @@ import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { feeText } from "./facts";
 import { GroupPicker } from "./GroupPicker";
+import { readJoinQuestion } from "./join-question";
+
+/** Its code only travels when there is something to ask. */
+const loadJoinEnrolment = () => import("./JoinEnrolment").then((module) => module.JoinEnrolment);
+const JoinEnrolment = dynamic(loadJoinEnrolment);
 
 export interface Joined {
   athleteId: string;
@@ -34,6 +41,13 @@ export function joinedText(name: string, group: string, joined: Joined, isNew: b
   return `${name} ya está en ${group} y sale en sus listas.${fee}`;
 }
 
+/** The same of a girl who has just come in, for below a title that already says where she is. */
+function joinedRest(group: string, joined: Joined, money = false): string {
+  if (!joined.enrollments) return "Para que salga en la lista, falta apuntar su clase en Inscripciones.";
+  if (joined.enrollments.length === 0) return "Ese grupo todavía no tiene clases.";
+  return `Sale en sus listas.${money && joined.fee ? ` ${feeText(joined.fee, group)}` : ""}`;
+}
+
 interface AddGymnastProps {
   organizationId: string;
   locationId?: string | null;
@@ -48,6 +62,8 @@ interface AddGymnastProps {
 /** The "+" of the header: a name, a group, and she is in. */
 export function AddGymnast({ organizationId, locationId, importHref, seesMoney, inWords = false }: AddGymnastProps) {
   const [open, setOpen] = useState(false);
+  /** Her enrolment is being asked: a tap outside does not take away what is written. */
+  const [asking, setAsking] = useState(false);
   return (
     <>
       {inWords ? (
@@ -64,7 +80,11 @@ export function AddGymnast({ organizationId, locationId, importHref, seesMoney, 
       )}
       <ClubDialog
         open={open}
-        onClose={() => setOpen(false)}
+        keep={asking}
+        onClose={() => {
+          setOpen(false);
+          setAsking(false);
+        }}
         label="Añadir gimnasta"
         className="m-auto max-h-[calc(100dvh-24px)]"
       >
@@ -73,7 +93,11 @@ export function AddGymnast({ organizationId, locationId, importHref, seesMoney, 
           locationId={locationId}
           importHref={importHref}
           seesMoney={seesMoney}
-          onClose={() => setOpen(false)}
+          onAsking={setAsking}
+          onClose={() => {
+            setOpen(false);
+            setAsking(false);
+          }}
         />
       </ClubDialog>
     </>
@@ -85,8 +109,9 @@ function AddForm({
   locationId,
   importHref,
   seesMoney,
+  onAsking,
   onClose,
-}: AddGymnastProps & { onClose: () => void }) {
+}: AddGymnastProps & { onAsking: (asking: boolean) => void; onClose: () => void }) {
   const id = useId();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -102,7 +127,7 @@ function AddForm({
   const [attempt, setAttempt] = useState(0);
   /** Somebody with the same name: asked once before creating another. */
   const [twin, setTwin] = useState<{ text: string; athleteId: string; archived: boolean } | null>(null);
-  const [done, setDone] = useState<{ text: string; athleteId: string } | null>(null);
+  const [done, setDone] = useState<{ text: string; athleteId: string; name: string; group: string; joined: Joined; question: JoinQuestion | null } | null>(null);
   const key = useRef<{ body: string; value: string } | null>(null);
   const first = useRef<HTMLInputElement>(null);
   const result = useRef<HTMLHeadingElement>(null);
@@ -174,13 +199,39 @@ function AddForm({
         body,
       });
       key.current = null;
-      setDone({ text: joinedText(givenName, group.name, joined, true, seesMoney), athleteId: joined.athleteId });
       window.dispatchEvent(new Event(GYMNASTS_CHANGED));
+      // She is in whatever happens here: without an answer nothing is asked, and Cobros says who has no enrolment.
+      const question = seesMoney ? await readJoinQuestion({ organizationId, locationId, athleteId: joined.athleteId }).catch(() => null) : null;
+      const ready = question !== null && (await loadJoinEnrolment().then(() => true, () => false));
+      setDone({ text: joinedText(givenName, group.name, joined, true, seesMoney), athleteId: joined.athleteId, name: givenName, group: group.name, joined, question: ready ? question : null });
+      onAsking(ready);
     } catch (cause) {
       setError(errorText(cause));
     } finally {
       setBusy(false);
     }
+  }
+
+  const another = () => {
+    setDone(null);
+    setTwin(null);
+    setNames({ givenName: "", familyName: "" });
+    requestAnimationFrame(() => first.current?.focus());
+  };
+
+  if (done?.question) {
+    return (
+      <JoinEnrolment
+        organizationId={organizationId}
+        locationId={locationId ?? null}
+        girl={{ athleteId: done.athleteId, givenName: done.name }}
+        question={done.question}
+        joined={{ title: `${done.name} ya está en ${done.group}`, text: joinedRest(done.group, done.joined, seesMoney) }}
+        onAnswered={() => onAsking(false)}
+        onAnother={another}
+        onClose={onClose}
+      />
+    );
   }
 
   if (done) {
@@ -191,16 +242,7 @@ function AddForm({
         </h2>
         <p className="text-lg">{done.text}</p>
         <p className="flex flex-wrap gap-2">
-          <ClubButton
-            onClick={() => {
-              setDone(null);
-              setTwin(null);
-              setNames({ givenName: "", familyName: "" });
-              requestAnimationFrame(() => first.current?.focus());
-            }}
-          >
-            Añadir a alguien más
-          </ClubButton>
+          <ClubButton onClick={another}>Añadir a alguien más</ClubButton>
           <ClubButton asChild tone="soft">
             <Link href={`/owner/athletes?${query}&athleteId=${done.athleteId}`} onClick={onClose}>
               Ver su ficha

@@ -53,6 +53,43 @@ export const sameThing = (one: string, other: string): boolean => cleanName(one)
 /** Whoever was in the club before this season began. */
 export const wasHere = (since: string | null, today: string): boolean => since !== null && since < `${seasonStart(today)}-08-01`;
 
+/** So many days to pay, unless the club says another. */
+export const DAYS_TO_PAY = 15;
+export const later = (today: string, days: number): string => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** What is asked when a girl joins a club that charges an enrolment. */
+export interface JoinQuestion {
+  /** The one of this season, as the club calls it. */
+  name: string;
+  /** What it was the last time for whoever was new. */
+  cents: number;
+  currency: string;
+  today: string;
+  /** Who pays for her already. */
+  payer: string | null;
+  /** The adults of her family when nobody is written down as who pays: it is said here. */
+  adults: Array<{ guardianId: string; name: string }>;
+  /** Whoever pays for girls with her same two surnames: offered, never chosen. */
+  families: Array<{ familyId: string; payer: string; gymnasts: string[] }>;
+}
+
+/** Somebody who came in after the enrolment of this season was charged, and does not have it. */
+export interface JoinedWithout {
+  athleteId: string;
+  name: string;
+  givenName: string;
+  groupIds: string[];
+}
+
+export interface JoinCharged {
+  chargeId: string;
+  cents: number;
+  currency: string;
+  payer: string;
+  /** Somebody of that family already comes into Zaltyko: they see it. */
+  sees: boolean;
+}
+
 export interface ExtraGymnast {
   athleteId: string;
   name: string;

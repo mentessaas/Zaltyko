@@ -6,11 +6,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
+import { GYMNASTS_CHANGED } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
 import { clubHrefAt } from "@/modules/demo/demo-routes";
 import type { FeeAthlete, MonthFees, PaidFamily, PaidFees } from "@/modules/owner-directory/application/club-fees";
 import type { FamilyPendingFees, PendingFees } from "@/modules/owner-directory/application/pending-fees";
 import type { ExtraThing } from "@/modules/extra-charges/application/extra-charges";
+import type { JoinedWithout as Joined } from "@/modules/extra-charges/domain/extra-charge";
 import type { ReminderSkipReason } from "@/modules/payment-reminders/domain/reminder-policy";
 
 import { ClubIcon } from "../ClubIcon";
@@ -22,6 +24,7 @@ import { joinNames, longDay, money } from "../gymnasts/facts";
 import { askedOf, monthName } from "./amounts";
 import type { FeeFilters } from "./ClubFeesScreen";
 import { isThing, ThingTiles, UndoThing } from "./ExtraThings";
+import { JoinedWithout } from "./JoinedWithout";
 import { PayForm } from "./PayForm";
 import { RemindForm } from "./RemindForm";
 
@@ -59,6 +62,8 @@ export interface ClubFeesProps {
   groupFees?: boolean;
   /** What has been charged besides the month; null where it is not offered. */
   things?: ExtraThing[] | null;
+  /** Who has come in lately without the enrolment. */
+  joined?: Joined[];
   today: string;
   timezone: string;
 }
@@ -127,6 +132,12 @@ export function ClubFees(props: ClubFeesProps) {
     document.getElementById(id)?.scrollIntoView({ block: "center" });
   }, []);
   const status = useRef<HTMLParagraphElement>(null);
+  // The «+» of the header is also here, and what it writes is owed.
+  useEffect(() => {
+    const again = () => router.refresh();
+    window.addEventListener(GYMNASTS_CHANGED, again);
+    return () => window.removeEventListener(GYMNASTS_CHANGED, again);
+  }, [router]);
 
   const address = (change: Partial<FeeFilters> & { locationId?: string | null } = {}) => {
     const next = { ...filters, pages: 1, ...change };
@@ -249,6 +260,17 @@ export function ClubFees(props: ClubFeesProps) {
             <Link href={`/owner/payments?${invoices}&vista=cobrar`}>Cobrar otra cosa</Link>
           </ClubButton>
         </p>
+      ) : null}
+      {props.joined && !readOnly ? (
+        <JoinedWithout
+          organizationId={organizationId}
+          locationId={locationId}
+          girls={props.joined}
+          groups={groups}
+          allHref={`/owner/payments?${invoices}&vista=cobrar&que=enrolment`}
+          hidden={Boolean(filters.thing || filters.paid || filters.groupId)}
+          onChanged={() => router.refresh()}
+        />
       ) : null}
       {things.length ? <ThingTiles things={things} month={ofMonths.length ? amounts(ofMonths) : billed.length ? "Cobradas" : null} filter={filters.thing ?? null} onFilter={(thing) => go({ thing })} /> : null}
       {/* Beside its tile: with a whole club in the list, at the end nobody would find it. */}

@@ -1,4 +1,22 @@
+import { MAX_CENTS } from "@/modules/extra-charges/domain/extra-charge";
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
+
+import { money } from "../gymnasts/facts";
+
+const METHODS = [
+  { value: "bank_transfer", label: "Transferencia", said: "por transferencia" },
+  { value: "cash", label: "Efectivo", said: "en efectivo" },
+  { value: "card_terminal", label: "Tarjeta en el club", said: "con tarjeta" },
+  { value: "other", label: "Otro", said: "de otra forma" },
+] as const;
+/** In Spain it is how most families pay. The ledger keeps it with the other ways that are none of the first three. */
+const WITH_BIZUM = METHODS.map((way) => (way.value === "other" ? { ...way, label: "Bizum u otro", said: "por Bizum u otro" } : way));
+export type Method = (typeof METHODS)[number]["value"];
+export const waysToPay = (currency: string) => (currency === "EUR" ? WITH_BIZUM : METHODS);
+
+/** Why what is written is not a price, or null when it is. */
+export const priceProblem = (text: string, cents: number | null, currency: string): string | null =>
+  !text.trim() ? "Escribe cuánto es." : cents === null || cents <= 0 ? "Eso no es un precio. Escríbelo así: 30 o 30,50." : cents > MAX_CENTS ? `Como mucho, ${money(MAX_CENTS, currency)}.` : null;
 
 /** "45", "45,50", "1.250" or "1,250.00": cents, or null when it is not an amount. */
 export function parseAmount(text: string, currency = "EUR"): number | null {
