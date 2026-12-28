@@ -29,7 +29,7 @@ const SHARE_FIVE: typeof SHARE = {
   elementos: { DB: 25, AP: 25, CJ: 45, EJ: 30 },
   enlaces: { DB: 25, AP: 25, CJ: 45, EJ: 30 },
   medio: { DB: 20, AP: 20, CJ: 35, EJ: 45 },
-  completo: { DB: 15, AP: 15, CJ: 25, EJ: 60 },
+  completo: { DB: 15, AP: 15, CJ: 40, EJ: 55 },
   activo: { DB: 40, AP: 45, CJ: 15, EJ: 0 },
 };
 /** SOURCED for a national team: a routine with more than five mistakes is not counted, and then with more than three (Laffranchi, 2005). */

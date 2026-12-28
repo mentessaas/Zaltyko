@@ -27,12 +27,14 @@ describe("the physical preparation", () => {
         for (const { n, name, period } of MESOS) {
           for (const micro of ["O", "CH", "A", "C", "R"] as const) {
             for (const week of [0, 1, 2, 3]) {
+              // In rhythmic, nobody goes down to six repetitions with three minutes of rest.
+              const line = sport === "gr" ? Math.min(1, grade) : grade;
               const { general, special, fast } = doseOf(at({ ...who, sport, meso: n, name, period, micro, week }));
               const tag = `${grade} ${name} ${micro} ${week}: ${general} ${special} ${fast}`;
               for (const [sets, reps] of [general, special]) {
                 // An easy week takes one set off, and coming back everybody starts as who starts.
-                expect(inside(sets, name === "Introductorio" ? [1, 2] : [Math.max(1, STRENGTH[grade]![0][0] - 1), STRENGTH[grade]![0][1]]), tag).toBe(true);
-                expect(name === "Introductorio" ? inside(reps, [12, 15]) : inside(reps, STRENGTH[grade]![1]), tag).toBe(true);
+                expect(inside(sets, name === "Introductorio" ? [1, 2] : [Math.max(1, STRENGTH[line]![0][0] - 1), STRENGTH[line]![0][1]]), tag).toBe(true);
+                expect(name === "Introductorio" ? inside(reps, [12, 15]) : inside(reps, STRENGTH[line]![1]), tag).toBe(true);
               }
               expect(inside(fast[0], [1, 3]) && inside(fast[1], [3, 6]), tag).toBe(true);
             }
@@ -68,7 +70,7 @@ describe("the physical preparation", () => {
   });
 
   it("has arms, legs and trunk in every class of strength, and nothing that a child of eight cannot do", () => {
-    const areas = { arms: /Flexiones|Remo|Dominadas|Fondos|Pino|Trepa|Tirón|Lanzamientos|Impulsos|Molinos|Apoyo|Repulsión|fuerza|Plancha agrupada/, legs: /Sentadilla|Subidas al banco|Zancadas|Relevés|Saltos|Pierna|Carreras|Equilibrio/, trunk: /Plancha (frontal|lateral)|Puente|Hueco|Elevaciones|Abdominales|Ángulo|Rodillas/ };
+    const areas = { arms: /Flexiones|Remo|Dominadas|Fondos|Pino|Trepa|Tirón|Lanzamientos|Impulsos|Molinos|Apoyo|Repulsión|fuerza|Plancha agrupada/, legs: /Sentadilla|Subidas al banco|Zancadas|Relevés|Saltos|Carreras/, trunk: /Plancha (frontal|lateral)|Puente|Hueco|Elevaciones|Abdominales|Ángulo|Rodillas/ };
     for (const sport of SPORTS) {
       for (const who of [{ stage: 0, youngest: 8 }, { stage: 4, youngest: 11 }, { stage: 7, youngest: 15 }]) {
         for (const { n, name, period } of MESOS.slice(0, 7)) {
@@ -82,7 +84,7 @@ describe("the physical preparation", () => {
                 expect(new Set(names).size, tag).toBe(names.length);
                 if (!who.stage) expect(names.join()).not.toMatch(/^Dominadas,|Dominadas con algo|Elevaciones de piernas|Fondos en paralelas,? *$|Abdominales en V|con peso/);
                 // In rhythmic, nobody hangs without help.
-                if (sport === "gr") expect(names.some((one) => one === "Dominadas" || /peso/.test(one)), tag).toBe(false);
+                if (sport === "gr") expect(names.some((one) => one === "Dominadas" || /^Dominadas.*peso/.test(one)), tag).toBe(false);
               }
             }
           }

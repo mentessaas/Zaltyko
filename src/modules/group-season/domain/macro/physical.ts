@@ -15,7 +15,8 @@ export interface Exercise {
   /** Of the special ones: what it prepares. */
   why?: string;
 }
-type Area = "empuje" | "traccion" | "piernas" | "tronco";
+/** «control» is a leg held or a balance: it is not strength of any part. */
+type Area = "empuje" | "traccion" | "piernas" | "tronco" | "control";
 type Three = readonly [number, number, number];
 interface Drill {
   name: string;
@@ -33,8 +34,9 @@ interface Drill {
   runs?: boolean;
   /** Always as many. */
   reps?: number;
-  /** What who starts does in its place. */
+  /** What who starts does in its place, and how many when it hangs or holds the whole body. */
   easier?: string;
+  few?: number;
   /** From which grade on, and up to which one. */
   from?: 1 | 2;
   until?: 0 | 1;
@@ -44,7 +46,7 @@ interface Drill {
 }
 
 /** OURS: the exercises of each part of the body, from easy to hard. The parts are SOURCED (Gymnastics BC, 2020; NSCA, 2009). */
-const GENERAL: Record<Area, readonly Drill[]> = {
+const GENERAL: Record<Exclude<Area, "control">, readonly Drill[]> = {
   empuje: [
     { name: "Flexiones con las manos en un banco", area: "empuje" },
     { name: "Flexiones con las rodillas apoyadas", area: "empuje" },
@@ -54,7 +56,7 @@ const GENERAL: Record<Area, readonly Drill[]> = {
   ],
   traccion: [
     { name: "Remo tumbado bajo una barra", area: "traccion" },
-    { name: "Dominadas con goma", area: "traccion" },
+    { name: "Dominadas con goma", few: 6, area: "traccion" },
     { name: "Dominadas con goma, bajando en tres segundos", area: "traccion" },
     { name: "Dominadas", area: "traccion" },
     { name: "Dominadas con algo de peso", area: "traccion" },
@@ -78,7 +80,7 @@ const GENERAL: Record<Area, readonly Drill[]> = {
 const FIRST = [0, 1, 3] as const;
 
 const SHAPES: Drill = { name: "Hueco, y después arco", area: "tronco", hold: [10, 20, 25], for: /./, why: "la línea del cuerpo" };
-const LEG_LIFTS = { name: "Elevaciones de piernas en espaldera", easier: "Rodillas al pecho, en espaldera", area: "tronco" } as const;
+const LEG_LIFTS = { name: "Elevaciones de piernas en espaldera", easier: "Rodillas al pecho, en espaldera", few: 6, area: "tronco" } as const;
 const SPRINTS = { name: "Carreras con salida rápida", area: "piernas", runs: true, fast: true, from: 1, for: /vt-|carrera|batida/, why: "la carrera de salto" } as const;
 const STRAIGHT_PULL = { name: "Tirón con los brazos rectos y goma", area: "traccion" } as const;
 const ROPE = { name: "Trepa de cuerda", area: "traccion", climbs: true, from: 1 } as const;
@@ -97,7 +99,7 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     { ...BOX, for: /batida|rondada|mortal|vt-|paloma|medio|salida/, why: "la batida y las recepciones" },
     { ...BLOCKING, for: /vt-|flic|paloma|rondada|medio/, why: "la repulsión en salto y en suelo" },
     { name: "Relevés a una pierna", area: "piernas", sides: true, for: /giro|passe|relev/, why: "los giros y los equilibrios" },
-    { name: "Pierna arriba sin ayuda", area: "piernas", hold: [5, 8, 10], sides: true, for: /serie|pasaje|zancada|lanz|mant|galope/, why: "la danza" },
+    { name: "Pierna arriba sin ayuda", area: "control", hold: [5, 8, 10], sides: true, for: /serie|pasaje|zancada|lanz|mant|galope/, why: "la danza" },
     { ...ROPE, for: /kippe|subir|vuelo|imp-/, why: "la tracción" },
     { ...PRESS, for: /quinta|vert|molino|acro/, why: "las verticales con control" },
     SPRINTS,
@@ -111,7 +113,7 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     { name: "Apoyo en anillas, con los brazos extendidos", area: "empuje", hold: [5, 10, 15], for: /msr-(apoyo|angulo|subida|pollo|pino|libre|dominacion|olimpico)/, why: "el apoyo en anillas" },
     { name: "Ángulo en paralelas", area: "tronco", hold: [5, 8, 12], for: /angulo|-v$|-90|olimpico|sentado/, why: "los ángulos" },
     { ...LEG_LIFTS, for: /kippe|vela|-90|vuelo|canaria|-v$/, why: "la vela y el kippe" },
-    { name: "Fondos en paralelas", easier: "Fondos en paralelas, con goma", area: "empuje", for: /mpb-|msr-(subida|apoyo)/, why: "el apoyo en paralelas" },
+    { name: "Fondos en paralelas", easier: "Fondos en paralelas, con goma", few: 6, area: "empuje", for: /mpb-|msr-(subida|apoyo)/, why: "el apoyo en paralelas" },
     { ...STRAIGHT_PULL, for: /kippe|libre|disl|moy|molino|salon/, why: "el kippe, el libre y las dislocaciones" },
     { ...ROPE, name: "Trepa de cuerda, sin piernas", for: /subida|kippe|canaria|msr-|mhb-/, why: "la tracción" },
     { ...BOX, for: /batida|rondada|mortal|mvt-|paloma|salida|doble|pirueta/, why: "la batida y las recepciones" },
@@ -123,13 +125,13 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     SHAPES,
   ],
   gr: [
-    { name: "Pierna arriba sin ayuda, delante, al lado y atrás", area: "piernas", hold: [5, 8, 10], sides: true, for: /gb-|gr-/, why: "los equilibrios y las rotaciones" },
+    { name: "Pierna arriba sin ayuda, delante, al lado y atrás", area: "control", hold: [5, 8, 10], sides: true, for: /gb-|gr-/, why: "los equilibrios y las rotaciones" },
     { name: "Saltos pequeños seguidos, solo con los tobillos", area: "piernas", reps: 15, for: /gj-/, why: "los saltos" },
     { name: "Relevés a una pierna", area: "piernas", sides: true, for: /g[bjr]-/, why: "los pies" },
     { name: "Zancadas seguidas, con impulso", area: "piernas", fast: true, from: 1, for: /gj-/, why: "los saltos" },
     { name: "Elevaciones de tronco, boca abajo", area: "tronco", for: /gb-|gj-|gr-|gw-/, why: "las flexiones de tronco" },
-    { name: "Abdominales en V", easier: "Rodillas al pecho, desde el suelo", area: "tronco", for: /gj-|gk-/, why: "los saltos y las rotaciones de los riesgos" },
-    { name: "Equilibrio en relevé, con los ojos cerrados", area: "piernas", hold: [5, 8, 12], sides: true, for: /gb-|gr-/, why: "los equilibrios" },
+    { name: "Abdominales en V", easier: "Rodillas al pecho, desde el suelo", few: 8, area: "tronco", for: /gj-|gk-/, why: "los saltos y las rotaciones de los riesgos" },
+    { name: "Equilibrio en relevé, con los ojos cerrados", area: "control", hold: [5, 8, 12], sides: true, for: /gb-|gr-/, why: "los equilibrios" },
     { name: "Lanzamientos de balón ligero, desde el suelo", area: "empuje", fast: true, for: /ga-|gk-|gc-/, why: "los lanzamientos" },
     { name: "Pino contra la pared", area: "empuje", hold: [5, 8, 10], for: /gk-/, why: "los elementos preacrobáticos" },
     { name: "Hueco", area: "tronco", hold: [10, 20, 30], for: /./, why: "la postura" },
@@ -177,8 +179,9 @@ const TABLE = [
   { sets: [3, 4], reps: [6, 10], rest: "2 a 3 minutos" },
 ] as const;
 /** OURS: which line of the table is theirs. By the years they must have been training, and never the last one before 13. */
-export const gradeOf = ({ stage, youngest }: { stage: number; youngest: number }): 0 | 1 | 2 =>
-  stage < 2 || youngest < 9 ? 0 : stage < 5 || youngest < 13 ? 1 : 2;
+export const gradeOf = ({ stage, youngest, sport }: { stage: number; youngest: number; sport?: Discipline }): 0 | 1 | 2 =>
+  // In rhythmic nobody trains strength with few repetitions and long rests: it stays in the second line, with harder exercises.
+  stage < 2 || youngest < 9 ? 0 : stage < 5 || youngest < 13 || sport === "gr" ? 1 : 2;
 
 export interface Moment {
   sport: Discipline;
@@ -201,6 +204,15 @@ export function specialShare({ stage, period, name }: Pick<Moment, "stage" | "pe
   const base = name === "Introductorio" ? 30 : { general: 50, especial: 70, competitivo: 80, transitorio: 20 }[period];
   const age = stage < 1 ? -15 : stage < 3 ? -5 : stage >= 6 ? 5 : 0;
   return Math.min(85, Math.max(15, base + age));
+}
+
+/** Which exercise of each part they begin with. OURS. */
+function hardOf(at: Moment, area: Area): number {
+  const grade = gradeOf(at);
+  // Coming back, everybody does the easy ones; and nobody hangs without help in rhythmic, nor before thirteen.
+  if (at.name === "Introductorio" || (at.sport === "gr" && area === "traccion")) return Math.min(1, FIRST[grade]);
+  if (grade === 1 && area !== "traccion" && (at.sport === "gr" ? at.stage >= 5 : at.sport === "gam" && area === "empuje")) return 2;
+  return FIRST[grade];
 }
 
 const between = ([least, most]: readonly [number, number], along: number) => Math.round(least + (most - least) * along);
@@ -242,8 +254,9 @@ const textOf = (drill: Drill, [sets, reps]: readonly [number, number], fast: rea
   if (drill.climbs) return sets === 1 ? "1 subida" : `${sets} subidas`;
   if (drill.runs) return `${fast[0]} × 20 m`;
   const [many, one] = drill.fast ? fast : [sets, reps];
+  const count = drill.reps ?? (grade ? one : Math.min(one, drill.few ?? one));
   const seconds = drill.hold && Math.max(5, Math.round(drill.hold[grade] * HELD[Math.min(meso, HELD.length - 1)]!));
-  return `${many} × ${seconds ? `${seconds} s` : (drill.reps ?? one)}${drill.sides ? ", cada lado" : ""}`;
+  return `${many} × ${seconds ? `${seconds} s` : count}${drill.sides ? ", cada lado" : ""}`;
 };
 
 /** Minutes that a set takes, with its rest and in pairs: one works while the other rests. OURS. */
@@ -313,19 +326,19 @@ export function physicalOf(
   const drills = Array.from({ length: general }, (_, k) => {
     const at0 = k + (at.split ? 0 : i * general);
     const area = areas[at0 % areas.length]!;
-    // Coming back, everybody does the easy ones.
-    const first = at.name === "Introductorio" ? Math.min(1, FIRST[grade]) : sport === "gr" && grade ? 1 : FIRST[grade];
-    return GENERAL[area][first + ((at.meso + Math.floor(k / areas.length)) % 2)]!;
+    return GENERAL[area as keyof typeof GENERAL][hardOf(at, area) + (at.stage < 1 && (area === "empuje" || area === "traccion") ? 0 : (at.meso + Math.floor(k / areas.length)) % 2)]!;
   });
   const able = SPECIAL[sport].filter(({ from = 0, until = 2, jump }) => from <= grade && until >= grade && (!jump || at.jumps));
-  const today = able.filter(({ area }) => areas.includes(area));
+  const today = able.filter(({ area }) => area === "control" || areas.includes(area));
   // One for each element that is being worked, from the first one down, before a second one for the same.
   const pool: Drill[] = [];
   // Arms, legs and trunk in every class: what the general leaves out goes first.
   for (const part of [["empuje", "traccion"], ["piernas"], ["tronco"]] as ReadonlyArray<readonly Area[]>) {
     if (drills.some(({ area }) => part.includes(area)) || pool.length >= special) continue;
     const mine = able.filter(({ area }) => part.includes(area));
-    const helps = mine.find((one) => at.working.some((id) => one.for!.test(id))) ?? mine[0];
+    const own = mine.filter((one) => at.working.some((id) => one.for!.test(id)));
+    // By turns: the back is not loaded in every class.
+    const helps = own.length ? own[i % own.length] : mine[0];
     if (helps) pool.push(helps);
   }
   const must = pool.length;

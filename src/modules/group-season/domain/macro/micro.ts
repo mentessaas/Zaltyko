@@ -95,7 +95,7 @@ const DISMOUNTS: Partial<Record<App, readonly string[]>> = {
   HB: ["mhb-salida-ap", "mhb-mortal", "mhb-mortal-pl", "mhb-doble"],
 };
 /** In men's, the vault goes from the salto onto the mats to the ones of the Code. */
-const VAULTS_MEN = ["mvt-mortal-ag", "mvt-mortal-carp", "mvt-paloma", "mvt-fig", "mvt-fig2"];
+const VAULTS_MEN = ["mvt-mortal-ag", "mvt-mortal-carp", "mvt-rondada", "mvt-paloma", "mvt-fig", "mvt-fig2"];
 /** A dismount, by its code in women's and by what it is in men's, where it belongs to the last section. */
 const isOut = (code: string, ids: readonly string[]) => code === "Salida" || ids.some((id) => SKILL[id]!.out);
 
@@ -316,8 +316,8 @@ function makeWeek(macro: Macro, n: number): Session[] {
       const [first] = spec.reqs[0]!.skills;
       held.unshift({ code: "a", ids: [first!], names: [say(first!)], kind: "own", phase: routines ? (stage as Phase) : "consolidacion", weight: 1 });
     }
-    for (const { code, skills: whole } of routines ? all.filter((one) => one.code === "Salto" || isOut(one.code, one.skills)) : []) {
-      const skills = code === "Salto" || code === "Salida" ? whole : whole.filter((id) => SKILL[id]!.out);
+    for (const { code, skills: whole } of routines ? all.filter((one) => one.code === "Salto" || (men && one.code === "a" && vault === "a") || isOut(one.code, one.skills)) : []) {
+      const skills = app === "VT" || code === "Salida" ? whole : whole.filter((id) => SKILL[id]!.out);
       if (skills.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!)) && !(newVault && code === "Salto")) continue;
       const ladder = men && app === "VT" ? VAULTS_MEN : (DISMOUNTS[app] ?? []);
       const before = ladder.slice(0, Math.max(0, ladder.indexOf(skills[0]!)));
@@ -418,13 +418,13 @@ function makeWeek(macro: Macro, n: number): Session[] {
         take.push({ ids, names: ids.map(say), code: "Base", kind: "own", phase: "consolidacion", weight: 1 });
       }
 
-      // A run of vault for one girl takes the group about 35 seconds; on the rest, three stations and 15 seconds for each element.
+      // A run of vault for one girl takes the group about 35 seconds, and in men's with two stations beside it, 25; on the rest, three stations and 15 seconds for each element.
       const routine = block.full * elementsIn(level, app) + block.half * Math.ceil(elementsIn(level, app) / 2);
       const pace = Math.min(rateOf(far), (3 * 240) / input.girls);
       const fromLoad = week.load / 85;
       const quota =
         app === "VT"
-          ? Math.min(Math.floor((block.minutes * 60) / (input.girls * 35)), eve ? 3 : near ? 5 : 10 * fromLoad)
+          ? Math.min(Math.floor((block.minutes * 60) / (input.girls * (men ? 25 : 35))), eve ? 3 : near ? 5 : 10 * fromLoad)
           : eve
             ? 6
             : Math.max(4, (block.minutes / 60) * pace * (app === "PH" ? SHORT : 1) * (week.period === "competitivo" ? 0.6 : 1) * fromLoad - routine);
@@ -440,11 +440,13 @@ function makeWeek(macro: Macro, n: number): Session[] {
         // A new landing, never two days in a row.
         const soft = hits && isNew && app !== "VT" && Boolean(lastHard) && daysBetween(lastHard, date) <= 1;
         if (hits && isNew && !soft) hard = date;
-        const reps = app === "VT" ? 1 : isNew ? (g >= 3 ? 3 : one.phase === "aprendizaje" ? 5 : 4) : one.phase === "consolidacion" ? 4 : 3;
+        // What turns over twice is done few times.
+        const twice = one.ids.some((id) => landingsIn(id) > 1);
+        const reps = app === "VT" ? 1 : twice ? 3 : isNew ? (g >= 3 ? 3 : one.phase === "aprendizaje" ? 5 : 4) : one.phase === "consolidacion" ? 4 : 3;
         const easy = week.micro === "R" && week.period !== "transitorio";
-        const top = care || easy ? (app === "VT" ? 4 : 2) : app === "VT" ? 8 : hits ? Math.max(2, Math.floor((g >= 4 ? 8 : 12) / reps)) : 6;
+        const top = care || easy ? (app === "VT" ? 4 : 2) : app === "VT" ? 8 : hits ? Math.max(2, Math.floor((twice ? 6 : g >= 4 ? 8 : 12) / reps)) : 6;
         const sets = eve ? (app === "VT" ? 2 : 1) : clamp(Math.round((quota * own) / weight / one.ids.length / reps), 2, top);
-        return { ...one, reps, sets, how: howOf({ app, eve, isNew, care, soft, hits, first: one.phase === "aprendizaje", acro: SKILL[one.ids[0]!]!.family === "acro", high: one.ids[0] === "mvt-fig2", men }) };
+        return { ...one, reps, sets, how: howOf({ app, eve, isNew, care, soft, hits, first: one.phase === "aprendizaje", acro: SKILL[one.ids[0]!]!.family === "acro", out: isOut("", one.ids), high: one.ids[0] === "mvt-fig2", men }) };
       });
       if (hard) lastHard = hard;
     });
@@ -483,7 +485,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
 }
 
 /** The help is never taken away by the calendar: that is for who is there. */
-function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; soft: boolean; hits: boolean; first: boolean; acro: boolean; high: boolean; men: boolean }): string {
+function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; soft: boolean; hits: boolean; first: boolean; acro: boolean; out: boolean; high: boolean; men: boolean }): string {
   if (one.eve) return "suave, de memoria";
   if (one.care && !one.isNew) return one.hits ? "vuelta poco a poco: con ayuda y recepción blanda" : "vuelta poco a poco";
   if (one.soft) return SOFT;
@@ -493,6 +495,7 @@ function howOf(one: { app: App; eve: boolean; isNew: boolean; care: boolean; sof
   // A run takes the group half a minute: the rest have something to do meanwhile.
   if (one.app === "VT" && one.high) return one.first ? "a colchonetas altas, primero agrupado y con ayuda" : "agrupado y después en su forma, con recepción blanda";
   if (one.app === "VT") return `${one.first ? "con ayuda y recepción blanda" : "recepción reglamentaria cuando tú lo veas"}${one.men ? "" : "; y otra estación, de batida y repulsión"}`;
+  if (one.hits && one.out && one.men) return one.first ? "al foso o a colchonetas altas, y con ayuda" : "recepción blanda; a la reglamentaria, cuando tú lo veas";
   if (one.hits) return one.first ? "con ayuda y recepción blanda" : "recepción reglamentaria cuando tú lo veas";
   if (one.acro) return one.first ? "con ayuda" : "por partes; la ayuda la quitas tú";
   return "";

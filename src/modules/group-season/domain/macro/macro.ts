@@ -167,7 +167,7 @@ export const usualHours = (stage: number) => [4, 4.5, 6, 7.5, 9, 10, 12, 14, 15,
 const MOST: Record<Sport, Partial<Record<App, number>>> = {
   gaf: { VT: 1, UB: 2, BB: 2, FX: 2 },
   // On the floor there is no dance beside it, and on the rings and both bars supporting, hanging and swinging do not get in each other's way.
-  gam: { VT: 1, FX: 3, PH: 2, SR: 3, PB: 3, HB: 3 },
+  gam: { VT: 2, FX: 4, PH: 2, SR: 3, PB: 3, HB: 3 },
   // The body and the handling are worked every day, a little of each thing.
   gr: { DB: 4, AP: 4, CJ: 6, EJ: 2 },
 };
@@ -487,24 +487,25 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   ]);
   const seen = (id: string) => skillAs(id, level, input.picks[id]);
   /** In men's, the bonus of one level is what the next one asks for: who comes to it has already tried. */
-  const tried = new Set(sportOf(level) === "gam" ? apps.flatMap((app) => lower.at(-1)?.spec[app]?.bonus.flatMap(({ id }) => id ?? []) ?? []) : []);
-  /** And what comes before that was nearly there. */
+  const tried = new Set(sportOf(level) === "gam" ? apps.flatMap((app) => lower.at(-1)?.spec[app]?.bonus.flatMap(({ id }) => id ?? []) ?? []).filter((id) => rank !== 1 || !HER_CALL.has(id)) : []);
+  /** And what comes before that was on its way: what turns over is not taken for so good. */
   const nearly = closure(tried);
-  const vaulted = new Set(sportOf(level) === "gam" ? skillsOf(lower.at(-1) ?? level).map(({ id }) => id).filter((id) => lower.length && SKILL[id]!.pick && isVault(id)) : []);
 
   /** OURS: what whoever comes to this level brings, until she marks it. */
   const usual = (id: string): number => {
     const skill = seen(id);
     const hers = Boolean(input.picks[id]);
     // The rotations of the risks and of the collaborations are looked at again at the beginning of each year.
-    if (id === "gk-rot" && rank < 4) return 2;
+    if ((id === "gk-rot" && rank < 4) || (id === "mvt-lateral" && past.has(id))) return 2;
     if (fresh.has(id) && !hers) return 1;
     if (past.has(id) && !hers) return READY;
     // The element that she picks may be one that they already do.
     if (skill.pick && skill.fig && pastFigs.has(figKey(id, skill.fig))) return READY;
     if (skill.by?.some((one) => past.has(one))) return READY;
-    if (optional.has(id) || tried.has(id) || vaulted.has(id)) return 1;
-    if (nearly.has(id)) return 2;
+    // The first level turns over on the trampoline, and leaves the dismount for later.
+    if (rank === 1 && [...HER_CALL].some((one) => SKILL[one]!.after!.at(-1) === id)) return 2;
+    if (optional.has(id) || tried.has(id)) return 1;
+    if (nearly.has(id)) return skill.family === "acro" ? 1 : 2;
     // OURS. Another apparatus each year, and hands that have already held others.
     if (rank > 0 && id.startsWith("ga-")) return skill.g === 1 ? (rank > 1 ? READY : 2) : rank > 1 ? 2 : 1;
     // What the five do together and the dance steps are new ones each year: exchanges are begun in pairs, and steps without the music.
@@ -699,7 +700,8 @@ export function phaseOf(macro: Macro, track: Track, n: number): Phase | null {
   const { dates, period, content } = macro.weeks[n]!;
   const state = track.state[n]!;
   if (!dates.length) return null;
-  if (period === "transitorio") return state === "listo" ? "consolidacion" : null;
+  // Resting, in men's nothing that turns over twice.
+  if (period === "transitorio") return state === "listo" && !(track.id.startsWith("m") && SKILL[track.id]!.land === 2) ? "consolidacion" : null;
   const routines = content === "medio" || content === "completo";
   if ((track.kind === "next" && routines) || state === "espera") return null;
   if (state !== "listo") return period === "competitivo" ? null : state;

@@ -198,7 +198,7 @@ describe("the macrocycle of a rhythmic group", () => {
       const whole = plan.weeks.findIndex(({ content }) => content === "completo");
       for (const { id, state } of plan.tracks.filter((one) => one.id.startsWith("gc-de"))) expect(state[whole], `${who} ${id}`).toBe("listo");
       expect(plan.tracks.some(({ id }) => id === "gk-rot"), who).toBe(Number(who.slice(3)) < 5);
-      for (const { n } of plan.weeks.filter(({ dates, period, micro }) => dates.length && period === "general" && micro === "O")) {
+      for (const { n } of plan.weeks.filter(({ dates, period, micro }) => dates.length && period !== "transitorio" && micro === "O")) {
         for (const { blocks } of sessionsOf(plan, n)) expect(blocks.find(({ app }) => app === "CJ")!.minutes, `${who} ${n}`).toBeGreaterThanOrEqual(20);
       }
       const [first] = sessionsOf(plan, 0);

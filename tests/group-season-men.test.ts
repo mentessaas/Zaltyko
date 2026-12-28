@@ -129,11 +129,27 @@ describe("the macrocycle of a men's group", () => {
     expect(first.tracks.some(({ id }) => id === "msr-mortal" || id === "mhb-mortal")).toBe(false);
     expect(first.tracks.some(({ id }) => id === "mfx-cama")).toBe(true);
     for (const id of ["msr-mortal", "mhb-mortal", "mpb-mortal", "mfx-mortal-at"]) expect(SKILL[id]!.after, id).toContain("mfx-cama");
-    for (const id of ["msr-doble", "mhb-doble"]) expect(SKILL[id]!.after, id).toContain("mfx-cama-doble");
+    for (const id of ["msr-doble-foso", "mhb-doble"]) expect(SKILL[id]!.after, id).toContain("mfx-cama-doble");
+    expect(SKILL["msr-doble"]!.after).toEqual(["msr-doble-foso"]);
     expect([SKILL["mvt-mortal-ext"]!.after, SKILL["mvt-mortal-carp"]!.after, SKILL["mfx-pirueta"]!.after]).toEqual([["mvt-mortal-carp"], ["mvt-mortal-ag"], ["mfx-media-pirueta"]]);
     expect(SKILL["mvt-fig2"]!.after).toContain("mvt-lateral");
     // With their usual hours, the second level and the ones above have nothing asked for left out but the longest run on the horse.
     for (const i of [1, 2, 3, 4]) expect(buildMacroSeason(group(i)).plan.tracks.filter(({ late }) => late).map(({ id }) => id).filter((id) => !id.startsWith("mph-")), `Base ${i + 1}`).toEqual([]);
+  });
+
+  it("competes with the vault that they have, and lands few doubles", () => {
+    const { plan } = buildMacroSeason(group(1));
+    const n = plan.weeks.findIndex(({ meets }) => meets.some(({ name }) => name === "Control de club"));
+    const vaults = sessionsOf(plan, n).flatMap(({ blocks }) => blocks.filter(({ app }) => app === "VT").flatMap(({ work }) => work.flatMap(({ ids }) => ids)));
+    expect(plan.tracks.find(({ id }) => id === "mvt-paloma")!.state[n]).not.toBe("listo");
+    expect(vaults.length).toBeGreaterThan(0);
+    expect(vaults).not.toContain("mvt-paloma");
+    const last = buildMacroSeason(group(4)).plan;
+    for (const week of last.weeks.filter(({ dates }) => dates.length)) {
+      for (const { blocks, date } of sessionsOf(last, week.n)) {
+        for (const { ids, sets, reps } of blocks.flatMap(({ work }) => work)) if (ids.includes("msr-doble")) expect(sets * reps, date).toBeLessThanOrEqual(6);
+      }
+    }
   });
 
   it("does not start a step towards something that will not be there", () => {

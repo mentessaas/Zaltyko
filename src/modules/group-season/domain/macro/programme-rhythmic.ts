@@ -132,8 +132,8 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   // Code, page 56: what makes a difficulty of an element of the apparatus.
   ...Object.fromEntries(
     HANDLED.flatMap(([app, all]): Array<[string, Skill]> => [
-      [`ga-${app}-6`, { name: `Dificultad con ${withThe(app)}: un elemento de aparato con dos criterios a la vez, como fuera de la vista y sin manos`, family: "base", g: 2, after: [`ga-${app}-${all.findIndex(([, g]) => g === 1)}`] }],
-      [`ga-${app}-7`, { name: `Dificultad con ${withThe(app)}: recoger de un lanzamiento alto con otro elemento de aparato, y un criterio en los dos`, family: "base", g: 2, after: [`ga-${app}-5`] }],
+      [`ga-${app}-6`, { name: `Dificultad con ${withThe(app)}: el elemento que elijas, con dos criterios a la vez, como fuera de la vista y sin manos`, family: "base", g: 2, after: [`ga-${app}-${all.findIndex(([, g]) => g === 1)}`] }],
+      [`ga-${app}-7`, { name: `Dificultad con ${withThe(app)}: recoger de un lanzamiento alto con el elemento que elijas, y un criterio en los dos`, family: "base", g: 2, after: [`ga-${app}-5`] }],
     ])
   ),
   // Code, page 42: a high throw, two whole rotations under it and the catch.
@@ -187,7 +187,7 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
   const held = mine.filter((app): app is Exclude<RhythmicApparatus, "libres"> => app !== "libres");
   const group = kind === "conjunto";
   /** Who competes with free hands handles something every day too: what the Copa Base asks for, or what comes in the next category. Not judged. */
-  const practice = held.length ? held : [one.cup && one.cup !== "libres" ? one.cup : "pelota"] as Array<Exclude<RhythmicApparatus, "libres">>;
+  const practice: ReadonlyArray<Exclude<RhythmicApparatus, "libres">> = held.length ? held : ["cuerda", "pelota"];
   /** With exchanges there is less room for difficulties without them: one of each group. */
   const alone = one.de ? one.db - one.de : one.db;
   const cap = one.cap ? `Cada una, hasta ${one.cap}` : "Cada una, sin límite de valor";
@@ -218,7 +218,7 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
           ...HANDLING[app].map((_, i) => req("Base", `ga-${app}-${i}`)),
           ...(group ? [] : [req("DA", `ga-${app}-6`), req("DA", `ga-${app}-7`), req("R", `gk-${app}-1`, one.r > 2 ? "no es obligatorio: suma, y con uno se empieza" : "no es obligatorio: suma")]),
         ])
-      : practice.flatMap((app) => HANDLING[app].flatMap(([, g], i) => (g < 3 && i < 4 ? [req("Base", `ga-${app}-${i}`)] : []))),
+      : practice.flatMap((app) => HANDLING[app].flatMap(([, g], i) => (g <= (one.stage ? 2 : 1) && i < 3 ? [req("Base", `ga-${app}-${i}`)] : []))),
     comp: group || !held.length || one.r < 3 ? [] : held.map((app) => `gk-${app}-2`),
   };
   const CJ: Spec = {
