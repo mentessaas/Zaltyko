@@ -11,6 +11,8 @@ import { clearStoredSaasCommand, saasCommandStorageKey } from "@/components/owne
 import type { OwnerSaasBillingSnapshot } from "@/components/owner-dashboard/owner-saas-billing-types";
 
 vi.mock("@/components/owner-dashboard/OwnerPlanUsage", () => ({ OwnerPlanUsage: () => null }));
+// It reads on its own: owner-contract-withdrawal.test.tsx. Here, only when it is there.
+vi.mock("@/components/owner-dashboard/OwnerContractWithdrawal", () => ({ OwnerContractWithdrawal: () => <i data-testid="withdrawal" /> }));
 const org = "10000000-0000-4000-8000-000000000001";
 const otherOrg = "10000000-0000-4000-8000-000000000002";
 const fetchMock = vi.fn();
@@ -1080,5 +1082,30 @@ describe("contratación en España: sede fiscal, precio con IVA y casilla de ini
     expect(screen.getByText(/todavía no está disponible: allí no se aplica el IVA/)).toBeVisible();
     for (const button of screen.getAllByRole("button", { name: "No disponible ahora" })) expect(button).toBeDisabled();
     expect(posts()).toHaveLength(0);
+  });
+});
+
+describe("the way out of the contract", () => {
+  const show = async (data: OwnerSaasBillingSnapshot) => {
+    fetchMock.mockResolvedValue(response(data));
+    render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia sintética A" />);
+    await screen.findByLabelText("Estado actual del plan");
+  };
+
+  it("is offered with a subscription and to nobody else", async () => {
+    await show(fixture());
+    expect(screen.getByTestId("withdrawal")).toBeInTheDocument();
+    cleanup();
+    await show({ ...fixture(), entitlement: { ...fixture().entitlement, planCode: "free", source: "bootstrap", effectiveUntil: null }, subscription: null });
+    expect(screen.queryByTestId("withdrawal")).toBeNull();
+  });
+
+  it("promises no access until the end of the period to a club that is already on Gratis", async () => {
+    await show(fixture());
+    expect(screen.getByText(/tienes acceso hasta entonces/)).toBeVisible();
+    cleanup();
+    await show({ ...fixture(), entitlement: { ...fixture().entitlement, planCode: "free", source: "bootstrap", effectiveUntil: null } });
+    expect(screen.queryByText(/tienes acceso hasta entonces/)).toBeNull();
+    expect(screen.queryByText(/Puedes reactivarla/)).toBeNull();
   });
 });

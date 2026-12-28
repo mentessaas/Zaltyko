@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { usePendingCommandExitWarning } from "./use-pending-command-exit-warning";
 import { isCheckoutSessionUrl, isPortalSessionUrl } from "./owner-saas-session-url";
 import { isSaasTimestamp } from "./owner-saas-timestamp";
+import { OwnerContractWithdrawal } from "./OwnerContractWithdrawal";
 import { OwnerPlanUsage } from "./OwnerPlanUsage";
 import { decodeOwnerSaasBillingSnapshot } from "./owner-saas-billing-response";
 import { isDefinitiveSaasCommandRejection } from "./owner-saas-command-rejection";
@@ -871,7 +872,7 @@ export function OwnerSaasBillingManager({
                         ? ` · periodo hasta ${formatDate(subscription.currentPeriodEndsAt) ?? "fecha por confirmar"}`
                         : ""}
                     </p>
-                    {subscription.cancelAtPeriodEnd ? (
+                    {subscription.cancelAtPeriodEnd && planCode !== "free" ? (
                       <p className="mt-2 text-sm font-semibold text-ochre-ink">
                         No se renovará. El plan termina al final del periodo y tienes acceso hasta entonces.
                       </p>
@@ -881,7 +882,8 @@ export function OwnerSaasBillingManager({
                         {paymentNotice}
                       </p>
                     ) : null}
-                    {currentSnapshot.actions.canOpenPortal && subscription.status !== "canceled" ? (
+                    {currentSnapshot.actions.canOpenPortal && subscription.status !== "canceled"
+                      && !(subscription.cancelAtPeriodEnd && planCode === "free") ? (
                       <p className="mt-2 text-sm text-z-soft">
                         {subscription.cancelAtPeriodEnd
                           ? "¿Has cambiado de idea? Puedes reactivarla antes de esa fecha."
@@ -917,6 +919,10 @@ export function OwnerSaasBillingManager({
                 </div>
               ) : null}
             </section>
+
+            {subscription ? (
+              <OwnerContractWithdrawal key={organizationId} organizationId={organizationId} onWithdrawn={refresh} />
+            ) : null}
 
             {!syncIsReady ? (
               <section

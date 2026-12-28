@@ -264,6 +264,8 @@ const deniedCases: DeniedCase[] = [
   { route: "owner/saas/checkout/route.ts", method: "GET", area: "plan", load: () => import("@/app/api/v1/owner/saas/checkout/route"), path: (t) => `/api/v1/owner/saas/checkout${query({ organizationId: t.organizationId })}` },
   { route: "owner/saas/portal/route.ts", method: "POST", area: "plan", load: () => import("@/app/api/v1/owner/saas/portal/route"), path: () => "/api/v1/owner/saas/portal", body: (t) => ({ organizationId: t.organizationId }) },
   { route: "owner/saas/trial/start/route.ts", method: "POST", area: "plan", load: () => import("@/app/api/v1/owner/saas/trial/start/route"), path: () => "/api/v1/owner/saas/trial/start", body: (t) => ({ organizationId: t.organizationId }) },
+  { route: "owner/saas/withdrawal/route.ts", method: "GET", area: "plan", load: () => import("@/app/api/v1/owner/saas/withdrawal/route"), path: (t) => `/api/v1/owner/saas/withdrawal${query({ organizationId: t.organizationId })}` },
+  { route: "owner/saas/withdrawal/route.ts", method: "POST", area: "plan", load: () => import("@/app/api/v1/owner/saas/withdrawal/route"), path: () => "/api/v1/owner/saas/withdrawal", body: (t) => ({ organizationId: t.organizationId, confirm: true }) },
   { route: "owner/saas/usage/route.ts", method: "GET", area: "plan", load: () => import("@/app/api/v1/owner/saas/usage/route"), path: (t) => `/api/v1/owner/saas/usage${query({ organizationId: t.organizationId })}` },
   { route: "owner/saas/usage/route.ts", method: "POST", area: "plan", load: () => import("@/app/api/v1/owner/saas/usage/route"), path: () => "/api/v1/owner/saas/usage", body: (t) => ({ organizationId: t.organizationId, resource: "athletes", resourceId: e, confirmArchive: true }) },
   // Exportación de datos

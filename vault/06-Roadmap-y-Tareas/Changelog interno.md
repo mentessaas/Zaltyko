@@ -7,6 +7,15 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — Desistir del contrato desde «Plan y facturación»
+
+- La ley lo exige desde el 25 de enero de 2027 (art. 106 bis TRLGDCU): un botón «Desistir del contrato aquí», otro «Confirmar desistimiento» y un justificante por correo con lo comunicado, la fecha y la hora.
+- Se ve durante los 14 días que siguen a la contratación. Si el último día es fin de semana o festivo nacional, el plazo acaba el siguiente día hábil.
+- Al confirmar: se anota en el registro de acciones del club, el club pasa a Gratis con todos sus datos, Stripe cancela la suscripción y devuelve lo pagado menos los días enteros usados. La devolución hace saltar la factura rectificativa de siempre.
+- **Si Stripe o el correo fallan, el desistimiento vale igual.** Llega un correo a la dirección de soporte con lo que hay que terminar a mano. También cuando hay más de una factura, porque entonces el importe lo calcula una persona.
+- No se pregunta quién es consumidor: quien lo pulsa a tiempo, sale.
+- Sin SQL ni interruptores. Solo aparece a quien tiene una suscripción, y los cobros reales siguen cerrados.
+
 ## 2026-12-28 — Al renovar, el club ya no cae a Gratis
 
 - Al acabar el periodo, Stripe tarda cerca de una hora en cobrar el siguiente (61 minutos en el cobro de pruebas del 14 de diciembre). En ese rato el club pasaba a Gratis y, con más de 30 gimnastas, no podía cambiar nada.
