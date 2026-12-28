@@ -2,14 +2,16 @@
 
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { clubRequest, ClubRequestError, commandKey, errorText, GYMNASTS_CHANGED } from "@/lib/club-ui/request";
+import { GYMNASTS_CHANGED } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
 import { DAYS_TO_PAY, type JoinCharged, type JoinQuestion, later } from "@/modules/extra-charges/domain/extra-charge";
 import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
 import { ClubButton } from "../controls";
-import { amountText, type Method, parseAmount, priceProblem, waysToPay } from "../fees/amounts";
+import { amountText, parseAmount, priceProblem } from "../fees/amounts";
+import { PaidNow } from "../fees/PaidNow";
 import { fieldClass } from "../schedule/fields";
+import { useSend } from "../use-send";
 import { joinNames, longDay, money } from "./facts";
 import { JOINING, readJoinQuestion } from "./join-question";
 import { familyAnswers, familyMatch, familyMeans, familyQuestion } from "./same-family";
@@ -56,15 +58,12 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   const [due, setDue] = useState(() => later(first.today, DAYS_TO_PAY));
   const [dating, setDating] = useState(false);
   const [wrong, setWrong] = useState<{ at: Field; say: string } | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  /** Sent without an answer: nothing can be changed, and what follows is the same request again. */
-  const [again, setAgain] = useState(false);
+  const { busy, again, held, error, setError, send } = useSend();
   const [match, setMatch] = useState<FamilyMatch | null>(null);
   const [charged, setCharged] = useState<JoinCharged | null>(null);
-  const [way, setWay] = useState<Method | null>(null);
-  const sending = useRef(false);
-  const sent = useRef<{ body: string; key: string } | null>(null);
+  /** «en efectivo». */
+  const [how, setHow] = useState("");
+  const [paying, setPaying] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   /** When «Ahora no» was tapped: the second tap of a double one would press what appears under the finger. */
@@ -76,7 +75,6 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
 
   const cents = parseAmount(price, currency);
   const somebody = !payer && (!choices.length || chosen === "other");
-  const held = busy || again;
 
   function problem(): { at: Field; say: string } | null {
     const no = priceProblem(price, cents, currency);
@@ -89,39 +87,16 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
     return null;
   }
 
-  /** One request at a time; without an answer, the same one goes again with its key. */
-  async function send<T>(url: string, body: unknown, name: string, done: (answer: T) => void, refused: (cause: ClubRequestError) => Promise<void> | void) {
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setError("");
-    sent.current ??= { body: JSON.stringify(body), key: commandKey(name) };
-    try {
-      const answer = await clubRequest<T>(url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": sent.current.key }, body: sent.current.body });
-      sent.current = null;
-      setAgain(false);
-      done(answer);
-    } catch (cause) {
-      const answered = cause instanceof ClubRequestError && cause.answered;
-      setAgain(!answered);
-      setError(errorText(cause));
-      if (answered) {
-        sent.current = null;
-        await refused(cause);
-      }
-    }
-    sending.current = false;
-    setBusy(false);
-  }
-
   const charge = (sameFamily?: string | null) =>
     send<JoinCharged>(
-      JOINING,
       {
-        organizationId, locationId, athleteId: girl.athleteId, name, cents, dueDate: due,
-        payer: payer ? null : somebody ? { name: adult.name.trim(), phone: adult.phone.trim() || null, sameFamily } : adults.length ? { guardianId: chosen } : { familyId: chosen },
+        url: JOINING,
+        name: "club-join",
+        body: {
+          organizationId, locationId, athleteId: girl.athleteId, name, cents, dueDate: due,
+          payer: payer ? null : somebody ? { name: adult.name.trim(), phone: adult.phone.trim() || null, sameFamily } : adults.length ? { guardianId: chosen } : { familyId: chosen },
+        },
       },
-      "club-join",
       (answer) => {
         setCharged(answer);
         setStep("done");
@@ -166,18 +141,6 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
     });
   }
 
-  const pay = (paid: JoinCharged, method: Method) =>
-    send(
-      "/api/v1/owner/billing/manual-payments",
-      { organizationId, chargeId: paid.chargeId, amountCents: paid.cents, method, receivedAt: new Date().toISOString(), expectedOutstandingCents: paid.cents },
-      "club-payment",
-      () => {
-        setStep("paid");
-        window.dispatchEvent(new Event(GYMNASTS_CHANGED));
-      },
-      () => undefined
-    );
-
   const heading = (text: string) => (
     <h2 ref={title} tabIndex={-1} className="break-words text-[28px] font-bold leading-tight outline-none">
       {text}
@@ -200,11 +163,11 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   const after = (main: boolean): ReactNode => (
     <p className="flex flex-wrap gap-2">
       {onAnother ? (
-        <ClubButton tone={main ? "go" : "soft"} disabled={busy} onClick={onAnother}>
+        <ClubButton tone={main ? "go" : "soft"} disabled={busy || paying} onClick={onAnother}>
           Añadir a alguien más
         </ClubButton>
       ) : null}
-      <ClubButton tone={onAnother ? "ghost" : "soft"} disabled={busy} onClick={onClose}>
+      <ClubButton tone={onAnother ? "ghost" : "soft"} disabled={busy || paying} onClick={onClose}>
         Cerrar
       </ClubButton>
     </p>
@@ -225,7 +188,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   if (step === "no") return end(`${girl.givenName} queda sin matrícula`, "Entrena igual. Si la cobras más adelante, la tienes en Cobros.");
   if (step === "had") return end("Ya no hay nada que apuntar", `Algo ha cambiado en la ficha de ${girl.givenName} mientras tanto. Míralo en Cobros.`);
   if (step === "paid" && charged)
-    return end("Matrícula pagada", `${money(charged.cents, charged.currency)} de ${charged.payer} por ${girl.givenName}, ${waysToPay(charged.currency).find(({ value }) => value === way)?.said}.`);
+    return end("Matrícula pagada", `${money(charged.cents, charged.currency)} de ${charged.payer} por ${girl.givenName}, ${how}.`);
 
   if (step === "done" && charged)
     return (
@@ -238,29 +201,17 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
           <h3 id={`${id}-paid`} className="text-[21px] font-bold">
             ¿Te lo ha pagado ya?
           </h3>
-          <div role="group" aria-labelledby={`${id}-paid`} className="grid grid-cols-2 gap-1.5">
-            {waysToPay(charged.currency).map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                disabled={held}
-                aria-pressed={way === value}
-                onClick={() => setWay(value)}
-                className="min-h-[50px] rounded-[14px] bg-club-bg px-2 py-1.5 font-semibold leading-tight aria-pressed:bg-club-ink aria-pressed:text-club-bg"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {way ? (
-            <>
-              {trouble}
-              <ClubButton aria-disabled={busy} onClick={() => void pay(charged, way)}>
-                {busy ? "Guardando…" : again ? "Volver a intentarlo" : `Guardar ${money(charged.cents, charged.currency)} ${waysToPay(charged.currency).find(({ value }) => value === way)!.said}`}
-              </ClubButton>
-              <p className="text-[15px] text-club-soft">Compruébalo antes: después no se puede corregir.</p>
-            </>
-          ) : null}
+          <PaidNow
+            organizationId={organizationId}
+            charge={charged}
+            labelledBy={`${id}-paid`}
+            onBusy={setPaying}
+            onPaid={(how) => {
+              setHow(how);
+              setStep("paid");
+              window.dispatchEvent(new Event(GYMNASTS_CHANGED));
+            }}
+          />
         </div>
         {after(false)}
       </div>

@@ -735,6 +735,11 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },
   // What is charged besides the month: owner or administrator with each site, checked again in the transaction (tests/extra-charges-*.test.ts).
   "POST owner/extra-charges/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
+  // The register of federation licences: owner or administrator with every site, checked again in the transaction (tests/licences-*.test.ts).
+  "POST owner/licences/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
+  "PATCH owner/licences/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
+  "DELETE owner/licences/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
+  "POST owner/licences/tell/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   // The enrolment of a girl who joins: the same, and with every site when it writes her family (tests/join-enrolment-*.test.ts).
   "GET owner/extra-charges/joining/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "POST owner/extra-charges/joining/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },

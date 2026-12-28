@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const one = { method: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : {}, key: (init?.headers as Record<string, string> | undefined)?.["idempotency-key"] };
     asked.push(one);
-    const result = answer(one);
+    const result = await answer(one);
     if (result instanceof Error) throw result;
     return result instanceof Response ? result : Response.json({ ok: true, data: result });
   }));
@@ -230,9 +230,15 @@ describe("«¿Te lo ha pagado ya?»", () => {
     expect(screen.queryByRole("button", { name: /^Guardar/ })).toBeNull();
     await tap("Efectivo");
     expect(page()).toContain("después no se puede corregir");
+    // While it is being saved nothing else can be pressed, also after the second tap of a double one.
+    let saved: (value: unknown) => void = () => undefined;
+    answer = () => new Promise((resolve) => { saved = resolve; });
     await user.dblClick(screen.getByRole("button", { name: called("Guardar 30 € en efectivo") }));
+    expect((screen.getByRole("button", { name: "Cerrar" }) as HTMLButtonElement).disabled).toBe(true);
+    saved({});
     expect(await screen.findByRole("heading", { name: "Matrícula pagada" })).toBeTruthy();
     expect(page()).toContain("30 € de Marta Lara por Noelia, en efectivo.");
+    expect(screen.getAllByRole("button").map((one) => (one as HTMLButtonElement).disabled)).toEqual([false, false]);
     expect(posts()).toHaveLength(2);
     expect(posts()[1]).toMatchObject({ url: "/api/v1/owner/billing/manual-payments", body: { organizationId: "org", chargeId: "c1", amountCents: 3000, method: "cash", expectedOutstandingCents: 3000 } });
     expect(Math.abs(Date.parse(String(posts()[1]!.body.receivedAt)) - Date.now())).toBeLessThan(10_000);

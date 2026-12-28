@@ -12,7 +12,7 @@ interface Screen {
   label: string;
   /** Works for one site: keeps the site chosen. */
   site?: boolean;
-  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean; week: boolean; events: boolean }) => boolean;
+  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean; week: boolean; events: boolean; licences: boolean }) => boolean;
 }
 
 const management = (can: OwnerWorkspaceCapabilities) => !can.coachOperationsOnly;
@@ -42,6 +42,8 @@ const SECTIONS: ReadonlyArray<{
       { path: "/owner/groups", label: "Grupos", site: true, allowed: management },
       { path: "/owner/enrollments", label: "Inscripciones", site: true, allowed: management },
       { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },
+      // Of the whole club: it keeps no site.
+      { path: "/owner/licencias", label: "Licencias", allowed: (can, on) => can.canManageFinancials && on.licences },
     ],
     also: ["/owner/skills"],
   },
@@ -110,13 +112,15 @@ export function clubSections(input: {
   week?: boolean;
   /** Events between clubs are on, for who sees every site (ADR-0038). */
   events?: boolean;
+  /** The register of federation licences is on, for who sees every site (modules/licences/config.ts). */
+  licences?: boolean;
 }): ClubSection[] {
-  const { capabilities, organizationId, locationId, pathname, assistant = false, week = false, events = false } = input;
+  const { capabilities, organizationId, locationId, pathname, assistant = false, week = false, events = false, licences = false } = input;
   // Without a checked academy and role there is nothing to offer.
   if (!capabilities || !organizationId) return [];
   return SECTIONS.flatMap((section) => {
     const links = section.screens
-      .filter((screen) => screen.allowed(capabilities, { assistant, week, events }))
+      .filter((screen) => screen.allowed(capabilities, { assistant, week, events, licences }))
       .map((screen) => {
         const query = new URLSearchParams({ organizationId });
         if (screen.site && locationId) query.set("locationId", locationId);

@@ -214,7 +214,7 @@ export async function prepareExtraCharges(command: z.input<typeof prepareCommand
 }
 
 /** The same inside the caller's transaction, with everything it checks. */
-export async function prepareInTx(tx: TransactionClient, input: z.output<typeof prepareCommand>): Promise<PreparedExtra> {
+export async function prepareInTx(tx: TransactionClient, input: z.output<typeof prepareCommand>, { each = false }: { /** An invoice for each gymnast, also between sisters. */ each?: boolean } = {}): Promise<PreparedExtra> {
   const { organizationId } = input;
   const org = sql`${organizationId}::uuid`;
   const { actor: who, idempotencyKey, sites: hers, ...asked } = input;
@@ -250,7 +250,10 @@ export async function prepareInTx(tx: TransactionClient, input: z.output<typeof 
 
   // One invoice for each family and site: its sisters together.
   const bills = new Map<string, ExtraGymnast[]>();
-  for (const one of found) bills.set(`${one.familyId} ${one.locationId}`, [...(bills.get(`${one.familyId} ${one.locationId}`) ?? []), one]);
+  for (const one of found) {
+    const at = `${one.familyId} ${one.locationId}${each ? ` ${one.athleteId}` : ""}`;
+    bills.set(at, [...(bills.get(at) ?? []), one]);
+  }
   const currency = await currencyOf(tx, organizationId);
   for (const [at, girls] of [...bills].sort(([one], [other]) => one.localeCompare(other))) {
     const { familyId, familyPayerId, locationId } = girls[0]!;
@@ -286,6 +289,21 @@ export async function prepareInTx(tx: TransactionClient, input: z.output<typeof 
   return done;
 }
 
+/** Voids invoices of extra charges that nobody has paid any of, after the checks of the caller, and forgets what their lines were. */
+export async function voidBills(tx: TransactionClient, input: { organizationId: string; actor: { userId: string }; key: string; kind: ExtraKind; bills: ReadonlyArray<{ id: string; locationId: string }> }): Promise<void> {
+  const org = sql`${input.organizationId}::uuid`;
+  const ids = sqlUuidArray(input.bills.map(({ id }) => id));
+  await tx.execute(sql`delete from zaltyko.extra_charges as extra using zaltyko.invoice_lines as line
+    where extra.organization_id = ${org} and line.organization_id = extra.organization_id and line.id = extra.invoice_line_id and line.invoice_id = any(${ids})`);
+  await tx.execute(sql`update zaltyko.charges set status = 'void', version = version + 1, updated_at = now() where organization_id = ${org} and invoice_id = any(${ids})`);
+  await tx.execute(sql`update zaltyko.invoices set status = 'void', voided_at = now(), version = version + 1, updated_at = now() where organization_id = ${org} and id = any(${ids})`);
+  for (const [index, { id, locationId }] of input.bills.entries()) {
+    const records = { organizationId: input.organizationId, locationId, idempotencyKey: `${input.key}:${index}` };
+    await appendOutboxEvent(tx, { ...records, eventName: "invoice.voided", aggregateType: "invoice", aggregateId: id, payload: { invoiceId: id, reason: "extra_charge_undone" } });
+    await appendAuditEntry(tx, { ...records, actorUserId: input.actor.userId, action: "invoice.voided", targetType: "invoice", targetId: id, before: { status: "issued" }, after: { status: "void", kind: input.kind } });
+  }
+}
+
 export const undoExtraSchema = z.object({ organizationId: z.guid(), locationId: siteSchema, kind: z.enum(EXTRA_KINDS), name: extraNameSchema }).strict();
 const undoCommand = undoExtraSchema.extend({ actor, sites }).strict();
 
@@ -317,18 +335,9 @@ export async function undoExtraCharges(command: z.input<typeof undoCommand>): Pr
       await assertOperationalAccess(tx, { organizationId: input.organizationId, locationId, actor: input.actor, intent: "write", allowedRoles: ROLES });
     const free = bills.filter(({ touched }) => !touched);
     if (!free.length) throw new OperationalError("INVALID_STATE_TRANSITION", "No queda nada que quitar: lo que hay ya tiene algo pagado.", 409);
-    const ids = sqlUuidArray(free.map(({ id }) => id));
-    await tx.execute(sql`delete from zaltyko.extra_charges as extra using zaltyko.invoice_lines as line
-      where extra.organization_id = ${org} and line.organization_id = extra.organization_id and line.id = extra.invoice_line_id and line.invoice_id = any(${ids})`);
-    await tx.execute(sql`update zaltyko.charges set status = 'void', version = version + 1, updated_at = now() where organization_id = ${org} and invoice_id = any(${ids})`);
-    await tx.execute(sql`update zaltyko.invoices set status = 'void', voided_at = now(), version = version + 1, updated_at = now() where organization_id = ${org} and id = any(${ids})`);
+    await voidBills(tx, { organizationId: input.organizationId, actor: input.actor, key, kind: input.kind, bills: free });
     const undone = free.reduce((sum, { lines }) => sum + lines, 0);
     const kept = bills.reduce((sum, { lines }) => sum + lines, 0) - undone;
-    for (const [index, { id, locationId }] of free.entries()) {
-      const records = { organizationId: input.organizationId, locationId, idempotencyKey: `${key}:${index}` };
-      await appendOutboxEvent(tx, { ...records, eventName: "invoice.voided", aggregateType: "invoice", aggregateId: id, payload: { invoiceId: id, reason: "extra_charge_undone" } });
-      await appendAuditEntry(tx, { ...records, actorUserId: input.actor.userId, action: "invoice.voided", targetType: "invoice", targetId: id, before: { status: "issued" }, after: { status: "void", kind: input.kind } });
-    }
     return { undone, kept };
   }));
 }
