@@ -49,6 +49,9 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     clubCents: null, coaches: null, actor: club.owner, idempotencyKey: `licences-${randomUUID()}`, ...extra,
   });
   const change = async (ids: string[], what: Parameters<typeof changeLicences>[0]["change"], actor = club.owner) => changeLicences({ organizationId: club.organizationId, ids, change: what, actor });
+  /** Written down in «Cobrar otra cosa», as the club calls it there. */
+  const charge = (athleteIds: string[], name: string, cents: number) =>
+    prepareExtraCharges({ organizationId: club.organizationId, locationId: null, sites: null, kind: "licence", name, cents, returningCents: null, federationCents: null, dueDate: addDays(club.today, 10), athleteIds, expectedCents: cents * athleteIds.length, actor: club.owner, idempotencyKey: `extra-${randomUUID()}` });
   const pay = async (chargeId: string, amountCents: number) =>
     recordManualPaymentForCharge({ organizationId: club.organizationId, chargeId, amountCents, method: "cash", receivedAt: new Date().toISOString(), idempotencyKey: `pay-${randomUUID()}`, actor: club.owner });
   const enters = async (athleteIds: string[], email: string) => {
@@ -179,7 +182,7 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     mail.send.mockClear();
     const tell = () => tellFamilies({ organizationId: club.organizationId, year, actor: club.owner });
     const [told, twice] = [await tell(), await tell()];
-    expect([told.told, [...told.ids].sort(), twice]).toEqual([1, [laura.id, lucia.id].sort(), { told: 0, ids: [] }]);
+    expect([told.told, [...told.ids].sort(), twice]).toEqual([1, [laura.id, lucia.id].sort(), { told: 0, ids: told.ids }]);
     const { rows } = await db.execute(sql`select title, body from zaltyko.family_notices where organization_id = ${club.organizationId}::uuid`);
     expect(rows).toEqual([{ title: `Licencia ${year}: falta algo`, body: `Para pedir la licencia ${year} de Laura falta una foto de carnet y que aceptes el correo que te ha mandado la federación. Para pedir la licencia ${year} de Lucia falta su DNI en vigor. Sin la licencia no puede competir.` }]);
     expect([(await line("Laura")).toldOn, (await line("Lucia")).toldOn, (await line("Blanca")).toldOn]).toEqual([club.today, club.today, null]);
@@ -218,8 +221,7 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     await family(club, [girls.Rut!], { name: "Rosa", email: "rosa-l@example.invalid", phone: "+34600555202" });
     // In two homes at once: nobody is chosen for them.
     for (const [index, tutor] of ["Gloria", "Guillermo"].entries()) await family(club, [girls.Gema!], { name: tutor, email: `${tutor}-l@example.invalid`, phone: `+3460055521${index}` });
-    const cobros = (athleteIds: string[], name: string, cents: number) =>
-      prepareExtraCharges({ organizationId: club.organizationId, locationId: null, sites: null, kind: "licence", name, cents, returningCents: null, federationCents: null, dueDate: addDays(club.today, 10), athleteIds, expectedCents: cents * athleteIds.length, actor: club.owner, idempotencyKey: `extra-${randomUUID()}` });
+    const cobros = charge;
     await cobros([girls.Rut!], `Licencia ${year - 1}`, 5000);
     await pay((await db.execute(sql`select charge.id::text as id from zaltyko.charges as charge join zaltyko.extra_charges as extra on extra.invoice_line_id = charge.invoice_line_id where extra.athlete_id = ${girls.Rut!}::uuid`)).rows[0]!.id as string, 5000);
     await cobros([girls.Ona!, girls.Pia!], `Federativa ${year} escuela`, 3000);
@@ -241,6 +243,40 @@ describe.skipIf(!disposablePgEnabled)("the register of federation licences, on d
     expect(await seen("Rut")).toMatchObject({ chargedCents: 2500, owedCents: 2500 });
     await db.execute(sql`update zaltyko.athletes set is_active = false where id = any(${sql`array[${sql.join(some.map((given) => sql`${girls[given]!}::uuid`), sql`, `)}]`})`);
     expect((await book()).licences.map(({ givenName }) => givenName)).not.toContain("Pia");
+  });
+
+  it("reads the year of a season as its second one, of a name without a year when it was written, and says paid only when all is", async () => {
+    const short = (one: number) => String(one).slice(2);
+    const some = ["Sara", "Tina", "Uma", "Vera"];
+    for (const [index, given] of some.entries()) {
+      girls[given] = await club.athlete(given, "Temporada");
+      await club.existingMembership(base, girls[given]!);
+      await family(club, [girls[given]!], { name: `Madre ${given}`, email: `${given}-t@example.invalid`, phone: `+3460055530${index}` });
+    }
+    await charge([girls.Sara!], `Licencia ${year - 1}-${short(year)}`, 4000);
+    await charge([girls.Tina!], `Licencia ${year}/${year + 1}`, 4100);
+    await charge([girls.Uma!], "Federativa", 4200);
+    await db.execute(sql`update zaltyko.extra_charges set created_at = created_at - interval '14 months' where athlete_id = ${girls.Uma!}::uuid`);
+    await charge([girls.Vera!], `Licencia ${year}`, 4300);
+    await pay((await db.execute(sql`select charge.id::text as id from zaltyko.charges as charge join zaltyko.extra_charges as extra on extra.invoice_line_id = charge.invoice_line_id where extra.athlete_id = ${girls.Vera!}::uuid`)).rows[0]!.id as string, 4300);
+    await charge([girls.Vera!], `Licencia ${year} nacional`, 1500);
+    const { charged, chargeName } = await book();
+    expect(some.map((given) => charged.includes(girls[given]!))).toEqual([true, false, false, true]);
+    // What it is called from now on always says its year.
+    expect(chargeName).toContain(String(year));
+    expect(await prepareLicences(ask(some.map((given) => [girls[given]!, "Autonómica"])))).toEqual({ licences: 4, charged: 2 });
+    expect(await Promise.all(some.map(async (given) => (await line(given)).owedCents))).toEqual([4000, 6500, 6500, 1500]);
+    await expect(prepareLicences(ask([], { chargeName: "Federativa", clubCents: 100 }))).rejects.toThrow();
+    await db.execute(sql`update zaltyko.athletes set is_active = false where id = any(${sql`array[${sql.join(some.map((given) => sql`${girls[given]!}::uuid`), sql`, `)}]`})`);
+  });
+
+  it("changes nothing of a year that is over, also from a page left open", async () => {
+    const [{ id }] = (await db.execute(sql`insert into zaltyko.federation_licences (organization_id, year, holder, athlete_id, kind, family_cents, federation_cents)
+      values (${club.organizationId}::uuid, ${Number(club.today.slice(0, 4)) - 1}, 'athlete', ${girls.Laura!}::uuid, 'Autonómica', 0, 0) returning id::text as id`)).rows as [{ id: string }];
+    const organizationId = club.organizationId;
+    await expect(changeLicences({ organizationId, ids: [id], change: { from: "missing", to: "requested" }, actor: club.owner })).rejects.toThrow("Ese año ya ha terminado.");
+    await expect(dropLicence({ organizationId, id, actor: club.owner })).rejects.toThrow("Ese año ya ha terminado.");
+    await db.execute(sql`delete from zaltyko.federation_licences where id = ${id}::uuid`);
   });
 
   it("the next year begins with whoever had one, with her kind and the last prices", async () => {

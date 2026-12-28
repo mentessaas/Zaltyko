@@ -343,6 +343,15 @@ describe("the register", () => {
     expect(page()).toContain("Laura Prueba");
   });
 
+  it("a repeated notice whose first answer was lost says that they already know", async () => {
+    answer = () => ({ told: 0, ids: ["l-Blanca"] });
+    show(book({ licences: [line("Blanca", { lacks: ["photo"] })], reach: { "a-Blanca": { portal: true, phone: null } } }));
+    await tap("Avisar a la familia");
+    await tap("Enviar 1 aviso");
+    await waitFor(() => expect(page()).toContain("Ya estaban avisadas hoy."));
+    expect(page()).not.toContain("No le ha llegado a nadie");
+  });
+
   it("a year that is over is there to look at", async () => {
     show(book({ licences: [line("Laura", { state: "held" }), line("Marta")], year: 2026, years: [2027, 2026], today: "2027-02-01" }));
     expect(h1()).toBe("Licencias 2026");

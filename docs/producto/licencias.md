@@ -26,7 +26,7 @@ offences of the year. The one of the club and of its coach go first. Without it 
 - **No paper ever comes in.** They are identity documents and photographs of minors: here is only whether one is missing.
 - **Ready** is paid and with nothing missing. The club can mark another one as asked for all the same: some pay it in advance.
 - **What the family owes is «Cobrar otra cosa»:** a charge of kind `licence`, found by the gymnast and the year in its name («Licencia 2027», «Federativa 2027
-  escuela») or, in a name without a year, by when it was written down (from November to October). Whoever was already charged there is not charged again, and
+  escuela»; of a season such as «2026/27», its second year) or, in a name without a year, by when it was written down (from November to October). Whoever was already charged there is not charged again, and
   last year's never passes for this one's. What counts is what was written down in Cobros, not what the register said it would be.
 - **Each one has its own invoice**, also between sisters. One that was charged with her sister's in Cobros cannot be taken back alone, and it is said.
 - **Who has nobody who pays, or two homes at once,** has her licence written down all the same, and it says so.

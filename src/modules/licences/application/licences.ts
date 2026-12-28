@@ -81,20 +81,22 @@ async function clubToday(executor: Executor, organizationId: string): Promise<st
 
 const everySite = () => sql`true`;
 
+/** The name of a season that begins in this year: «2026/2027», «2026-27». */
+const season = (first: SQL) => sql`((${first})::text || ' *[-/] *(20)?' || right((${first} + 1)::text, 2) || '([^0-9]|$)')`;
 /**
- * An extra charge (alias `extra`) that is of the licence of this year, whatever the club has called it: by the year in its name or, without
- * one, by when it was written down. One of the year before never passes for this one's.
+ * An extra charge (alias `extra`) that is of the licence of this year, whatever the club has called it: by the year in its name (of a
+ * season, its second one) or, without one, by when it was written down. One of the year before never passes for this one's.
  */
-const ofYear = (year: SQL) => sql`(extra.kind = ${KIND} and case when extra.name ~ '20[0-9]{2}' then extra.name ~ ('(^|[^0-9])' || ${year}::text || '([^0-9]|$)')
+const ofYear = (year: SQL) => sql`(extra.kind = ${KIND} and case when extra.name ~ ${season(sql`${year} - 1`)} then true when extra.name ~ ${season(year)} then false
+  when extra.name ~ '20[0-9]{2}' then extra.name ~ ('(^|[^0-9])' || ${year}::text || '([^0-9]|$)')
   else extra.created_at >= make_date(${year} - 1, 11, 1) and extra.created_at < make_date(${year}, 11, 1) end)`;
-/** What her family was charged for a `licence`: the one with its name or, failing that, any of its year. */
+/** What her family was charged for a `licence`. Of several in its year, first one that is not paid: it is paid when all of them are. */
 const chargeOf = sql`
   select charge.id, charge.invoice_id, charge.amount_cents, extra.name
   from zaltyko.extra_charges as extra
   join zaltyko.charges as charge on charge.organization_id = extra.organization_id and charge.invoice_line_id = extra.invoice_line_id and charge.status <> 'void'
-  where extra.organization_id = licence.organization_id and extra.athlete_id = licence.athlete_id and extra.kind = ${KIND}
-    and (lower(extra.name) = lower(licence.charge_name) or ${ofYear(sql`licence.year`)})
-  order by (lower(extra.name) = lower(licence.charge_name)) desc nulls last, extra.created_at, extra.invoice_line_id limit 1`;
+  where extra.organization_id = licence.organization_id and extra.athlete_id = licence.athlete_id and ${ofYear(sql`licence.year`)}
+  order by (charge.status = 'paid'), (lower(extra.name) = lower(licence.charge_name)) desc nulls last, extra.created_at, extra.invoice_line_id limit 1`;
 
 /** The licences of a year, with what each family still owes. `only` when some are enough. */
 async function readLicences(executor: Executor, organizationId: string, year: number, only?: SQL): Promise<Licence[]> {
@@ -205,8 +207,8 @@ export async function getLicenceBook(scope: OwnerScope, wanted?: number): Promis
   const team = coaches.rows as unknown as LicenceBook["coaches"];
   return {
     year, years, today, currency, licences, coaches: team,
-    // What the club has already called it this year, or our proposal.
-    chargeName: charged[0]?.name ?? `Licencia ${year}`,
+    // What the club has already called it this year, or our proposal. Always with its year: the same name would be taken the year after.
+    chargeName: charged.find(({ name }) => name.includes(String(year)))?.name ?? `Licencia ${year}`,
     reach: await readReach(organizationId, licences.flatMap((one) => (one.athleteId && one.state === "missing" ? one.athleteId : []))),
     start: {
       kinds, who, from: past.length ? before : null,
@@ -237,6 +239,7 @@ export const prepareLicencesSchema = z
     coaches: z.object({ federationCents: price, staffProfileIds: z.array(z.guid()).min(1).max(200).refine(unique) }).strict().nullable(),
   })
   .strict()
+  .refine(({ chargeName, year }) => chargeName.includes(String(year)))
   .refine(({ athletes, clubCents, coaches }) => athletes.length > 0 || clubCents !== null || coaches !== null)
   .refine(({ athletes, kinds }) => athletes.every(({ kind }) => kinds.some(({ name }) => sameThing(name, kind))));
 const key = z.string().trim().min(8).max(100);
@@ -322,6 +325,10 @@ export async function prepareLicences(command: z.input<typeof prepareCommand>): 
   );
 }
 
+/** A page left open since the year before changes nothing of it. */
+const assertNotOver = (year: number, today: string) => {
+  if (year < Number(today.slice(0, 4))) throw new OperationalError("INVALID_DATE_RANGE", "Ese año ya ha terminado.", 422);
+};
 const ids = z.array(z.guid()).min(1).max(1000).refine(unique);
 const state = z.enum(LICENCE_STATES);
 /** One step forward, or back when it was a mistake. */
@@ -354,6 +361,7 @@ export async function changeLicences(command: z.input<typeof changeCommand>): Pr
       const lines = rows as Array<{ id: string; holder: Licence["holder"]; state: Licence["state"]; lacks: Paper[]; year: number }>;
       if (lines.length !== some.length) throw changed();
       const today = await clubToday(tx, organizationId);
+      for (const line of lines) assertNotOver(line.year, today);
       const all = sql`organization_id = ${org} and id = any(${sqlUuidArray(some)})`;
       if ("to" in change) {
         const left = lines.filter((line) => line.state !== change.to);
@@ -404,6 +412,7 @@ export async function dropLicence(command: z.input<typeof dropCommand>): Promise
         where licence.organization_id = ${org} and licence.id = ${id}::uuid and licence.state = 'missing' for update of licence`);
       const line = rows[0] as { year: number; invoiceId: string | null } | undefined;
       if (!line) throw changed();
+      assertNotOver(line.year, await clubToday(tx, organizationId));
       await tx.execute(sql`delete from zaltyko.federation_licences where organization_id = ${org} and id = ${id}::uuid`);
       const bill = line.invoiceId
         ? ((await tx.execute(sql`
@@ -433,7 +442,7 @@ export const canTellFamilies = async (): Promise<boolean> => (await isFamilyAcce
  * Tells each family what is missing for its gymnasts, and nothing of the others. Once a day at most. Who does not come into the portal is
  * left for the club, with a message ready for WhatsApp. The text is written here: what the screen shows is the same function.
  */
-export async function tellFamilies(command: z.input<typeof tellCommand>): Promise<{ told: number; /** Whose licences they were about. */ ids: string[] }> {
+export async function tellFamilies(command: z.input<typeof tellCommand>): Promise<{ told: number; /** The licences of who already knows today, now or before: a request that is repeated says the same. */ ids: string[] }> {
   const { organizationId, year, actor: who } = tellCommand.parse(command);
   await offered();
   if (!(await canTellFamilies())) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Todavía no se puede avisar a las familias desde aquí.", 503);
@@ -442,11 +451,15 @@ export async function tellFamilies(command: z.input<typeof tellCommand>): Promis
       await lockCommand(tx, organizationId, `licences-tell:${year}`);
       await assertRunsTheClub(tx, { organizationId, actor: who });
       const today = await clubToday(tx, organizationId);
+      assertNotOver(year, today);
       const licences = await readLicences(tx, organizationId, year, sql`licence.state = 'missing' and licence.lacks <> '{}'`);
       let families = 0;
       const about: string[] = [];
       for (const message of familyMessages(year, licences)) {
-        if (message.licenceIds.every((one) => licences.find(({ id }) => id === one)!.toldOn === today)) continue;
+        if (message.licenceIds.every((one) => licences.find(({ id }) => id === one)!.toldOn === today)) {
+          about.push(...message.licenceIds);
+          continue;
+        }
         const reached = await tellFamilyInTx(tx, { organizationId, memberId: who.memberId, athleteIds: message.athleteIds, title: message.title, body: message.body, about: ["licence", year, today, ...message.licenceIds, print(message.body)] });
         if (!reached) continue;
         families += 1;

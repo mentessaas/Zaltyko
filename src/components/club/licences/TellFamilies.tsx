@@ -106,7 +106,7 @@ export function TellFamilies({
             aria-disabled={busy}
             onClick={() =>
               void send<{ told: number; ids: string[] }>({ url: `${API}/tell`, body: { organizationId, year: book.year }, name: "club-licence-tell" }, ({ told, ids }) =>
-                told ? onTold(ids, told === 1 ? "Aviso enviado a 1 familia." : `Aviso enviado a ${told} familias.`) : setNobody(true)
+                ids.length ? onTold(ids, !told ? "Ya estaban avisadas hoy." : told === 1 ? "Aviso enviado a 1 familia." : `Aviso enviado a ${told} familias.`) : setNobody(true)
               )
             }
           >
