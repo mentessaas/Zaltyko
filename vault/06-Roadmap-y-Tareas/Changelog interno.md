@@ -41,7 +41,7 @@ Recorrido entero de un club inventado de 34 gimnastas en la web de pruebas, como
 - **Más de 30 gimnastas:** el alta ofrece allí mismo los 30 días de Club, sin perder la lista.
 - **Quién paga** se pregunta una vez para todas las familias con un solo adulto, no una a una.
 - **Invitadas al equipo o a ver a su hija:** al abrir la cuenta vuelven a la invitación; ya no se les pide el nombre de su club.
-- **La madre** se añade desde la ficha, y pasa sola desde la solicitud de prueba. Una hermana va a la familia que el club ya tiene.
+- **La madre** se añade desde la ficha, y pasa sola desde la solicitud de prueba. Si el club ya tiene a esa persona, pregunta si es la misma familia y quién paga: nunca las junta sola.
 - **Cobros:** cuenta como pagado lo que se preparó por adelantado y no insiste con un mes que nadie paga. «Bizum u otro». «55,555» no son 55.555 €.
 - Los niveles sin poner tienen salida, «Tu semana» abre WhatsApp con el mensaje escrito, los errores del registro salen junto a su campo y nada tapa el botón.
 - Sin SQL ni interruptores. Quedan apuntados: cerrar el club unos días, cambiar una ficha sin salir de ella y la pantalla del plan.

@@ -39,7 +39,7 @@ Las reglas son las mismas que las del alta manual y el editor de contactos; no h
 | Teléfono del tutor | No | Como lo escribe el club: «612 34 56 78», «0034…» o `+34612345678`. Sin prefijo se lee con el país del club (España, México, Colombia, Chile y Perú); en los demás hay que escribirlo. Uno incompleto **no deja fuera a la gimnasta**: entra sin él, con aviso. Lo mismo con un correo mal escrito. Se guarda siempre en E.164. |
 | Parentesco | No | Madre o padre, tutor legal, acogida u otro. Si está vacío se registra madre o padre; si no se reconoce, «otro». Ambos casos dan aviso. |
 
-La columna del adulto se reconoce por «Madre/padre», «Madre», «Tutor/a», «Responsable», «Contacto» y otras formas (`HEADER_SYNONYMS`). Las columnas que no se usan se dicen una vez, con su nombre («No usamos la columna «Cuota»…»).
+La columna del adulto se reconoce por «Madre/padre», «Madre», «Tutor/a», «Responsable», «Contacto» y otras formas (`HEADER_SYNONYMS`). Si la lista trae una columna para la madre y otra para el padre, entra un solo adulto y su nombre nunca va con el teléfono ni el correo del otro. Las columnas que no se usan se dicen una vez, con su nombre («No usamos la columna «Cuota»…»).
 
 ## Qué se crea por cada fila válida
 
