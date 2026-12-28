@@ -55,7 +55,6 @@ const sections: LegalSection[] = [
       "Son precios para clubes con sede fiscal en la Península o Baleares, con el IVA general del 21 %. El IVA se calcula sobre la suma, así que con sedes extra el total puede variar unos céntimos. Antes de pagar siempre ves el importe exacto.",
       "De momento no se puede contratar Club si la sede fiscal está en Canarias, Ceuta, Melilla o fuera de España. El plan Gratis sí se puede usar.",
       "Prueba gratis de Club: 30 días, una vez cada 12 meses y sin tarjeta. Al terminar vuelves a Gratis y no se cobra nada.",
-      "Código de fundador: los 10 primeros clubes de Málaga pagan 24,90 € al mes, con IVA, durante 12 meses. Vale para el pago por meses.",
     ],
   },
   {

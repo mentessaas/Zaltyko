@@ -24,11 +24,9 @@ Los importes para España peninsular y Baleares se muestran con IVA incluido. St
 
 El selector mensual/anual de sedes sigue la periodicidad de Club. Dos sedes en Club mensual cuestan 49 €/mes con IVA incluido; dos sedes en Club anual cuestan 490 €/año con IVA incluido.
 
-### Precio de fundador
+### Descuentos
 
-Los diez primeros clubes de Málaga pueden obtener Club mensual por 24,90 €/mes con IVA incluido durante 12 meses; después se cobra el precio ordinario de 29 €/mes. Se usa un cupón/promotional code de Stripe aplicado en Checkout mensual, con duración de 12 meses y máximo 10 canjes. El cupón se configura por 3,39 € de descuento antes del IVA (4,10 € de reducción final redondeada al aplicar el 21 %). Configurar 4,10 € antes del impuesto bajaría el total a 24,04 €, por lo que no cumple el precio aprobado.
-
-No se ofrece el precio de fundador en anual ni como plan separado. Checkout permite introducir códigos promocionales solo en Club mensual; cualquier código que supere la validación de importe queda rechazado por la aplicación.
+Ninguno. El precio es el mismo para todos los clubes (decisión de Elvis, 28-12-2026). El pago no admite códigos y la aplicación rechaza una sesión de Stripe con descuento. El precio de fundador para clubes de Málaga, del 24-11-2026, se retiró sin haberse usado.
 
 ### Prueba
 
@@ -51,7 +49,7 @@ Antes de abrir checkout, crear y revisar en cada entorno (`test` y `live`) estos
 
 Además, conservar los Price IDs históricos en `STRIPE_SAAS_{TEST|LIVE}_PRICE_STARTER_MONTH`, `_PRICE_STARTER_YEAR`, `_PRICE_GROWTH_MONTH` y `_PRICE_GROWTH_YEAR` para que los webhooks sigan reconociendo suscripciones existentes a 19 €/190 € y 49 €/490 € (importes netos). No reemplazar ni eliminar esos IDs al cargar los nuevos Prices Club.
 
-Crear en Stripe el cupón de importe fijo de 339 céntimos, duración `repeating`, 12 meses, `max_redemptions=10`, y un código promocional habilitado para Club mensual. El código visible debe restringirse a los diez primeros clubes de Málaga en el proceso de venta; el alcance geográfico no lo impone Stripe Checkout. No crear una variable `PRICE_*` para el cupón: se introduce como código promocional. El Tax Rate a conservar es `STRIPE_SAAS_{TEST|LIVE}_TAX_RATE_ES_IVA21`; debe existir el objeto de Stripe correspondiente al 21 % exclusivo.
+El Tax Rate a conservar es `STRIPE_SAAS_{TEST|LIVE}_TAX_RATE_ES_IVA21`; debe existir el objeto de Stripe correspondiente al 21 % exclusivo.
 
 No usar `pnpm stripe:sync` para los nuevos Prices sin adaptar/revisar el flujo. La configuración de Stripe y las variables son una puerta de apertura, no evidencia de que se hayan creado o probado los objetos.
 

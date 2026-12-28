@@ -160,7 +160,7 @@ const ROWS = [
   ["Aina Bosch", "Entra en Mini", true],
   ["Gina Salvat", "Entra en Base 3", true],
   ["Aina Bosch", "Repetida, no se crea", false],
-  ["Iris Camps", "Falta su fecha", false],
+  ["Iris", "Faltan sus apellidos", false],
 ] as const;
 
 /** The preview of the import: each row says what will happen to it. */

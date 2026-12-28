@@ -163,7 +163,7 @@ describe("short paid Checkout orchestration with isolated dependencies", () => {
     expect(savedValues).not.toHaveProperty("createdAt");
     expect(mocks.databaseUrl).not.toHaveBeenCalled();
     expect(mocks.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mode: "subscription", adaptive_pricing: { enabled: false }, customer: "cus_synthetic",
-      allow_promotion_codes: true,
+      allow_promotion_codes: false,
       line_items: [{ price: "price_synthetic", quantity: 1 }], success_url: returnUrl.toString(),
       cancel_url: cancelUrl.toString(), integration_identifier: expect.any(String), metadata, subscription_data: { metadata },
     }), { idempotencyKey: `zaltyko-saas-checkout-${operation!.id}` });

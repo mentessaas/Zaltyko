@@ -250,7 +250,8 @@ describe("L2 — copy pública presente en componentes", () => {
     expect(copy).toContain("Precios finales con IVA");
     expect(copy).toContain("base antes de IVA");
     expect(copy).toContain("Prueba Club durante 30 días, sin tarjeta");
-    expect(copy).toContain("Los 10 primeros clubes de Málaga");
+    // Elvis, 28 December 2026: the same price for everybody.
+    expect(copy).not.toContain("24,90");
     expect(copy).toContain("Empieza gratis y configura tu academia");
     expect(copy).toContain("Aislamiento por academia");
     expect(copy).toContain("Puesta en marcha guiada");

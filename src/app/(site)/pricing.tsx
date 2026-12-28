@@ -399,10 +399,6 @@ export default function PricingSection({
               /año, IVA incluido. La cantidad se ajusta al número de sedes
               activas.
             </p>
-            <p className="mt-2 text-sm text-ramp-600">
-              Los 10 primeros clubes de Málaga pueden usar el código de fundador
-              en Club mensual: 24,90 €/mes durante 12 meses.
-            </p>
           </div>
 
           <div className="mt-16 grid gap-10 border-t-[3px] border-mat-night pt-8 md:grid-cols-3">

@@ -235,7 +235,7 @@ export const SPAIN: LandingCopy = {
   faqs: [],
   closeTitle: "Empieza hoy con tu club",
   closeText:
-    "Empieza gratis y sin tarjeta. Si sois de Málaga, pregunta por el precio de fundador.",
+    "Empieza gratis y sin tarjeta. Prueba Club 30 días cuando quieras.",
 };
 
 /** The catalog FAQs reused on the Spain page, by question (price, families, minors). */
@@ -274,7 +274,7 @@ export const MEXICO: LandingCopy = {
     },
     {
       kind: "not-yet",
-      text: "Todavía no se puede contratar Club desde México: por ahora, el plan Gratis.",
+      text: "Todavía no se puede contratar Club desde México. Puedes usar Gratis y probar Club 30 días, sin tarjeta.",
     },
     {
       kind: "not-yet",
