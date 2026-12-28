@@ -97,7 +97,7 @@ describe("correo legalmente obligatorio frente a la baja de marketing", () => {
     expect(state.send).not.toHaveBeenCalled();
   });
 
-  it("solo la usan la confirmación de la contratación y el justificante de desistir de ella", () => {
+  it("solo la usan lo que se contrata, el justificante de desistir y el aviso de que un club se va a borrar", () => {
     const src = join(process.cwd(), "src");
     const files = (function collect(dir: string): string[] {
       return readdirSync(dir).flatMap((name) => {
@@ -110,6 +110,7 @@ describe("correo legalmente obligatorio frente a la baja de marketing", () => {
       .filter((file) => /legallyRequired\s*:\s*true/.test(readFileSync(file, "utf8")))
       .map((file) => relative(process.cwd(), file).split("\\").join("/"));
     expect(users.sort()).toEqual([
+      "src/modules/data-rights/application/club-closure-email.ts",
       "src/modules/saas-billing/application/contract-confirmation-email.ts",
       "src/modules/saas-billing/application/contract-withdrawal-email.ts",
     ]);
