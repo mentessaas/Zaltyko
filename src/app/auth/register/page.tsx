@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RegisterForm } from "@/components/RegisterForm";
+import { isInvitationPath } from "@/lib/auth/kept-invitation";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
 import { isCoachAccountAvailable } from "@/modules/coach-account/application/coach-account";
@@ -22,6 +23,9 @@ export const metadata: Metadata = {
 };
 
 export default async function Register({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { next } = await searchParams;
+  // She comes from an invitation: she joins a club, she does not open one.
+  if (isNewUiEnabled() && isInvitationPath(next)) return <RegisterForm key={next} invitedTo={next} />;
   const coachAccounts = isNewUiEnabled() && (await isCoachAccountAvailable());
   // A key each: going from one door to the other starts the form again.
   if (coachAccounts && (await searchParams).role === "coach") return <RegisterForm key="coach" coachEntry />;
