@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 import type Stripe from "stripe";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ stripe: {} as Record<string, Record<string, ReturnType<typeof vi.fn>>>, send: vi.fn() }));
 vi.mock("server-only", () => ({}));
@@ -110,6 +110,20 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
   });
 
   afterEach(() => vi.useRealTimers());
+
+  // The webhook reads a column of a candidate that this database may not have yet.
+  const column = sql`extra_location_quantity`;
+  let lent = false;
+  beforeAll(async () => {
+    const { rows } = await db.execute(sql`select 1 from information_schema.columns where table_schema = 'zaltyko'
+      and table_name = 'organization_saas_checkout_operations' and column_name = 'extra_location_quantity'`);
+    if (rows.length > 0) return;
+    await db.execute(sql`alter table zaltyko.organization_saas_checkout_operations add column ${column} integer not null default 0`);
+    lent = true;
+  });
+  afterAll(async () => {
+    if (lent) await db.execute(sql`alter table zaltyko.organization_saas_checkout_operations drop column ${column}`);
+  });
 
   it("says until when, who and how much before anything is pressed", async () => {
     const club = await contract(5);
@@ -239,11 +253,7 @@ describe.skipIf(!disposablePgEnabled)("leaving the contract within 14 days", () 
     expect(mocks.stripe.refunds.create).toHaveBeenCalledTimes(1);
   });
 
-  // Also without a database, in saas-contract-confirmation-webhook.test.ts.
-  it("a payment that Stripe announces late does not give the plan back", async ({ skip }) => {
-    const { rows } = await db.execute(sql`select 1 from information_schema.columns where table_schema = 'zaltyko'
-      and table_name = 'organization_saas_checkout_operations' and column_name = 'extra_location_quantity'`);
-    if (rows.length === 0) skip("the candidate of the club prices is not in this database");
+  it("a payment that Stripe announces late does not give the plan back", async () => {
     const club = await contract(3);
     const price = { id: "price_ciw", currency: "eur", type: "recurring", unit_amount: 2397, livemode: false, active: true, recurring: { interval: "month", interval_count: 1 } };
     const metadata = { zaltyko_saas: "true", environment: "test", provider_account_reference: "acct_ciwithdrawal", organization_id: club.organizationId, organization_saas_checkout_operation_id: club.operationId };
