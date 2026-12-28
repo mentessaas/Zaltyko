@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { getMonthlyInvoiceOptions } from "@/modules/billing/application/monthly-invoice-service";
+import { adultsWithoutPayer } from "@/modules/families/application/family-adults";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
@@ -67,6 +68,11 @@ export async function MonthFeesScreen({
     canSetGroupFees(),
   ]);
   const month = sortMonth(quote);
+  // The page lets in the owner and administrators; saying who pays asks for every site too.
+  const adults =
+    scope.member.locationScopeMode === "all"
+      ? await adultsWithoutPayer(db, organizationId, month.held.flatMap(({ key, payer }) => (payer ? [key] : [])))
+      : undefined;
   return (
     <ClubShell
       member={scope.member}
@@ -89,6 +95,7 @@ export async function MonthFeesScreen({
           )
         )}
         groupFees={groupFees}
+        adults={adults}
       />
     </ClubShell>
   );

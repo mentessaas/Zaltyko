@@ -10,6 +10,7 @@ import { useRecoveryEmail } from "@/components/invitations/useRecoveryEmail";
 import { familyRequest } from "@/components/family-portal/family-access-fetch";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { captureFamilyInvitationFragment, FAMILY_INVITATION_PATH, takeFamilyInvitationToken } from "@/lib/auth/family-invitation-fragment";
+import { keepInvitation, takeKeptInvitation } from "@/lib/auth/kept-invitation";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 
 type Inspection = { academyName: string; grantViewAthletes: boolean; mailboxProofRequired?: boolean };
@@ -35,7 +36,10 @@ export function FamilyInvitationAcceptance() {
 
   useEffect(() => {
     captureFamilyInvitationFragment();
-    if (tokenRef.current === undefined) tokenRef.current = takeFamilyInvitationToken();
+    if (tokenRef.current === undefined) {
+      const kept = takeKeptInvitation(FAMILY_INVITATION_PATH);
+      tokenRef.current = takeFamilyInvitationToken() ?? kept;
+    }
     const token = tokenRef.current;
     if (!token) {
       setPhase("missing");
@@ -101,7 +105,7 @@ export function FamilyInvitationAcceptance() {
           action: "Ver a mi gimnasta",
         }}
         busy={busy}
-        otherTab
+        back={{ path: FAMILY_INVITATION_PATH, keep: () => keepInvitation(FAMILY_INVITATION_PATH, tokenRef.current) }}
         recovery={recovery}
         onRetry={() => setAttempt((current) => current + 1)}
         onAccept={() => void accept()}

@@ -48,6 +48,8 @@ vi.mock("@/db/zaltyko-schema", () => ({
 
 // The menu of the club asks whether a coach may have a space of her own.
 vi.mock("@/modules/coach-account/application/coach-account", () => ({ isCoachAccountAvailable: async () => false }));
+const waitingInvitation = vi.hoisted(() => vi.fn());
+vi.mock("@/modules/staff/application/waiting-invitation", () => ({ waitingInvitation }));
 vi.mock("@/lib/auth/legacy-academy-access", () => ({
   findLegacyAcademyMemberships,
 }));
@@ -72,6 +74,7 @@ import { ClubStep } from "@/components/club/setup/SetupLazy";
 import { SetupScreen } from "@/components/club/setup/SetupScreen";
 import { OwnerSetupForm } from "@/components/owner-dashboard/OwnerSetupForm";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { WaitingInvitation } from "@/components/club/setup/WaitingInvitation";
 import OwnerSetupPage from "@/app/owner/setup/page";
 
 function findSetupForm(page: ReactElement) {
@@ -197,6 +200,27 @@ describe("con la interfaz nueva encendida", () => {
     const page = await OwnerSetupPage({});
     expect(page.type).toBe(ClubStep);
     expect(page.props).toEqual({ consent: { policyVersion: "v2", requiresAcceptance: true }, ownerUserId: "synthetic-user" });
+  });
+
+  it("a quien espera un club no le pregunta cómo se llama el suyo, salvo que lo pida", async () => {
+    getUser.mockResolvedValue({ data: { user: { id: "synthetic-user", email: "noelia@example.test", email_confirmed_at: "2026-12-28T10:00:00Z", user_metadata: {} } }, error: null });
+    waitingInvitation.mockResolvedValue({ club: "Club Marea", to: "team" });
+    const page = await OwnerSetupPage({});
+    expect(page.type).toBe(WaitingInvitation);
+    expect(page.props).toEqual({ club: "Club Marea", to: "team" });
+    expect((await OwnerSetupPage({ searchParams: Promise.resolve({ nuevo: "1" }) })).type).toBe(ClubStep);
+    waitingInvitation.mockResolvedValue(null);
+    expect((await OwnerSetupPage({})).type).toBe(ClubStep);
+    // Solo es una ayuda: si falla, el alta sigue.
+    waitingInvitation.mockRejectedValue(new Error("down"));
+    expect((await OwnerSetupPage({})).type).toBe(ClubStep);
+  });
+
+  it("no lo dice a quien no ha confirmado su correo", async () => {
+    waitingInvitation.mockClear();
+    getUser.mockResolvedValue({ data: { user: { id: "synthetic-user", email: "otra@example.test", user_metadata: {} } }, error: null });
+    expect((await OwnerSetupPage({})).type).toBe(ClubStep);
+    expect(waitingInvitation).not.toHaveBeenCalled();
   });
 
   it("abre los pasos siguientes solo a quien puede, y a nadie más", async () => {

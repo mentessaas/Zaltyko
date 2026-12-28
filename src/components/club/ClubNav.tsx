@@ -7,6 +7,7 @@ import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
 import { useOwnerOperationalPolicy } from "@/components/owner-dashboard/OwnerOperationalPolicy";
 import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { clubSections } from "@/lib/club-ui/sections";
+import { cn } from "@/lib/utils";
 import { COACH_HOME } from "@/modules/coach-account/domain/coach-account";
 import { clubRealPath } from "@/modules/demo/demo-routes";
 
@@ -15,6 +16,11 @@ import { ClubBell } from "./ClubBell";
 import { ClubSearch } from "./ClubSearch";
 import { ClubTabs } from "./ClubTabs";
 import { AddGymnast } from "./gymnasts/AddGymnast";
+
+const intoView = (tab: HTMLAnchorElement | null) => {
+  const row = tab?.closest("nav");
+  if (tab && row) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+};
 
 interface ClubNavProps {
   /** Already checked by the page. Without them only the account is offered. */
@@ -69,8 +75,12 @@ export function ClubNav({
           href={home}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
         >
-          <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
-          <span className="line-clamp-2 break-words text-[15px] leading-tight sm:text-[19px]">
+          {/* On a phone there is room for one of the two, and the name of her club says more. */}
+          <ZaltykoMark
+            title={null}
+            className={cn("h-[34px] w-[34px] shrink-0 text-club-go", organizationName?.trim() && "max-sm:hidden")}
+          />
+          <span className="line-clamp-3 break-words text-[15px] leading-[1.12] sm:line-clamp-2 sm:text-[19px] sm:leading-tight">
             {organizationName?.trim() || "Zaltyko"}
           </span>
         </Link>
@@ -111,11 +121,13 @@ export function ClubNav({
         </div>
       </header>
       {current && current.links.length > 1 && !demo ? (
-        <nav aria-label={`Dentro de ${current.label}`} className="overflow-x-auto px-4 pb-3 lg:px-7">
+        <nav aria-label={`Dentro de ${current.label}`} className="relative overflow-x-auto px-4 pb-3 lg:px-7">
           <ul className="flex w-max gap-1.5 lg:mx-auto">
             {current.links.map((link) => (
               <li key={link.href}>
                 <Link
+                  // On a phone the row is longer than the screen: where she is, is never cut.
+                  ref={link.active ? intoView : undefined}
                   href={link.href}
                   aria-current={link.active ? "page" : undefined}
                   className="inline-flex min-h-11 items-center rounded-[14px] bg-club-fill px-4 text-[15px] font-semibold hover:bg-club-fill-2 aria-[current=page]:shadow-[inset_0_0_0_2px_var(--club-ink)]"

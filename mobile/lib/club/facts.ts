@@ -111,7 +111,8 @@ export const longDay = (iso: string) =>
   new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(new Date(iso));
 
 /** Only with its country prefix: guessing one could write to a stranger. */
-export function whatsappHref(phone: string): string | null {
+/** With `text`, the message is already written and she only has to send it. */
+export function whatsappHref(phone: string, text?: string): string | null {
   const plain = phone.replace(/[^\d+]/g, "").replace(/^00/, "+");
-  return /^\+\d{8,15}$/.test(plain) ? `https://wa.me/${plain.slice(1)}` : null;
+  return /^\+\d{8,15}$/.test(plain) ? `https://wa.me/${plain.slice(1)}${text ? `?text=${encodeURIComponent(text)}` : ""}` : null;
 }

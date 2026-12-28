@@ -143,13 +143,15 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
     await db.execute(sql`insert into zaltyko.admission_links (id, organization_id, location_id, token, enabled, created_by_member_id)
       values (${link}::uuid, ${academy.organizationId}::uuid, null, ${token}, true, ${academy.owner.memberId}::uuid)`);
     for (const [name, status, ago] of [["Nueva", "new", 2], ["Contestada", "contacted", 9], ["Cerrada", "declined", 9]] as const) {
-      await db.execute(sql`insert into zaltyko.admission_requests (organization_id, location_id, link_id, submission_id, contact_name, contact_email, athlete_given_name, athlete_birth_year,
+      await db.execute(sql`insert into zaltyko.admission_requests (organization_id, location_id, link_id, submission_id, contact_name, contact_email, contact_phone, athlete_given_name, athlete_birth_year,
           privacy_consent_version, privacy_consent_at, status, created_at, handled_at, handled_by_member_id)
-        values (${academy.organizationId}::uuid, ${academy.locationIds[0]}::uuid, ${link}::uuid, ${randomUUID()}::uuid, 'Raquel Soler', 'r@example.invalid', ${name}, 2018, '2026-11-10', now(), ${status},
+        values (${academy.organizationId}::uuid, ${academy.locationIds[0]}::uuid, ${link}::uuid, ${randomUUID()}::uuid, 'Raquel Soler', 'r@example.invalid', ${status === "new" ? "655 44 33 22" : "llamar tarde"}, ${name}, 2018, '2026-11-10', now(), ${status},
           ${day(-ago)}::timestamp at time zone 'Europe/Madrid', ${status === "new" ? null : `${day(-ago + 1)}T10:00:00Z`}::timestamptz, ${status === "new" ? null : academy.owner.memberId}::uuid)`);
     }
     const read = await facts();
     expect(read.requests!.map(({ gymnast, on, answered }) => [gymnast, on, answered])).toEqual([["Contestada", day(-9), day(-8)], ["Nueva", day(-2), null]]);
+    // As a family writes it, WhatsApp would not open; what is not a telephone stays as it was written.
+    expect(read.requests!.map(({ phone }) => phone)).toEqual(["llamar tarde", "+34655443322"]);
     expect(read.link).toMatch(new RegExp(`/solicitar-prueba/${token}$`));
     // Another club with the same tables has none of it.
     expect(await facts(other)).toMatchObject({ requests: [], link: null });

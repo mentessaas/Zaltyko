@@ -427,10 +427,12 @@ export function LoginForm({
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
-                  <Label htmlFor="password">Contraseña</Label>
+                  <Label htmlFor="password" className="shrink-0">
+                    Contraseña
+                  </Label>
                   <Link
                     href={`/auth/forgot-password?next=${encodeURIComponent(authFlowNextPath)}`}
-                    className="-my-3 inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-mat underline decoration-1 underline-offset-4 hover:decoration-2"
+                    className="-my-3 inline-flex min-h-11 items-center rounded-sm text-right text-sm font-semibold text-mat underline decoration-1 underline-offset-4 hover:decoration-2"
                   >
                     ¿Olvidaste tu contraseña?
                   </Link>

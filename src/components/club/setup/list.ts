@@ -36,10 +36,13 @@ export interface Left {
   why: string;
 }
 
-/** The groups are created right after, so a group that does not exist yet is not a problem here. */
-const LATER = new Set(["GROUP_NOT_FOUND"]);
+/**
+ * The groups are created right after, so a group that does not exist yet is not a problem here. Nor is one gymnast more than the
+ * plan holds: the whole list stays and the screen offers how to go on with it.
+ */
+const LATER = new Set(["GROUP_NOT_FOUND", "PLAN_LIMIT"]);
 /** Something she wrote that will not be stored: the only warnings the rack does not show by itself. */
-const NOT_STORED = new Set(["CONTACT_NOT_IMPORTED", "TEXT_NOT_IMPORTED", "BIRTH_YEAR_ONLY"]);
+const NOT_STORED = new Set(["CONTACT_NOT_IMPORTED", "TEXT_NOT_IMPORTED", "BIRTH_YEAR_ONLY", "PHONE_NOT_READ", "EMAIL_NOT_READ"]);
 
 /** Two groups with the same key are the same group for the server. */
 export const plain = nameKey;
@@ -83,6 +86,17 @@ export function readList(lines: readonly ReadLine[]): {
     row.group = spelling.get(key)!;
   }
   return { rows, left, notes };
+}
+
+/** What her list has and is not kept, said once and not line by line. */
+export function unusedColumns(headers: readonly string[], mapping: Readonly<Record<string, number | null>>): string | null {
+  const used = new Set(Object.values(mapping));
+  const names = headers.flatMap((title, index) => (title.trim() && !used.has(index) ? [title.trim()] : []));
+  if (!names.length) return null;
+  const said = names.map((name) => `«${name.slice(0, 40)}»`);
+  const list = said.length > 1 ? `${said.slice(0, -1).join(", ")} y ${said.at(-1)}` : said[0];
+  const money = names.some((name) => /cuota|precio|mensualidad|importe|tarifa|€|euros/i.test(name));
+  return `No usamos ${said.length > 1 ? "las columnas" : "la columna"} ${list} de tu lista.${money ? " Lo que paga cada grupo lo pones después, en Cobros." : ""}`;
 }
 
 /** In the order of the list; who has no group goes last. */

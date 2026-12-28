@@ -19,6 +19,7 @@ import {
   plain,
   readList,
   toTable,
+  unusedColumns,
   type Left,
   type ListRow,
   type ReadLine,
@@ -42,13 +43,15 @@ interface ListStepProps {
 
 interface Preview {
   rows: ReadLine[];
-  mapping: object;
+  headers?: string[];
+  mapping: Record<string, number | null>;
   previewToken: string;
   canConfirm: boolean;
   plan: { current: number; limit: number | null };
 }
 
 const API = "/api/v1/owner/athlete-import";
+const TRIAL = "/api/v1/owner/saas/trial/start";
 const NO_LOOK = resolveLeotards([{ id: "none" }]).get("none")!;
 
 /** Her list as she has it. The server reads it, she corrects it on the rack, and only then it is saved. */
@@ -62,7 +65,11 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   const [siteId, setSiteId] = useState(sites.length === 1 ? sites[0]!.id : null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [informed, setInformed] = useState(false);
-  const [busy, setBusy] = useState<"read" | "save" | null>(null);
+  /** Columns of what she pasted that are not kept. */
+  const [unused, setUnused] = useState<string | null>(null);
+  /** The month of the bigger plan started here. */
+  const [trying, setTrying] = useState(false);
+  const [busy, setBusy] = useState<"read" | "save" | "trial" | null>(null);
   const [error, setError] = useState("");
   /** Saved, but some were refused at the last moment: said before going on. */
   const [refused, setRefused] = useState<{ saved: number; rows: Left[] } | null>(null);
@@ -99,6 +106,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
       const next = addToList(list, readList(preview.rows));
       setList(next);
       setPlan(preview.plan);
+      setUnused(unusedColumns(preview.headers ?? [], preview.mapping));
       if (next.rows.length) {
         setText("");
         setPasting(false);
@@ -113,6 +121,22 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
     } finally {
       setBusy(null);
     }
+  }
+
+  /** The month without paying that the sign-up promises, asked for where it is needed: her list stays as it is. */
+  async function startTrial() {
+    if (busy) return;
+    setBusy("trial");
+    setError("");
+    try {
+      const body = JSON.stringify({ organizationId });
+      await clubRequest(TRIAL, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": keyFor(`${TRIAL} ${body}`) }, body });
+      setPlan((now) => ({ ...now, limit: null }));
+      setTrying(true);
+    } catch (cause) {
+      setError(errorText(cause));
+    }
+    setBusy(null);
   }
 
   async function createGroups(locationId: string) {
@@ -279,7 +303,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
                 <b className="font-semibold">{name || "Sin grupo"}</b>{" "}
                 {rows.filter(({ group }) => group === name).length}
               </p>
-              <ul className="flex flex-wrap gap-1">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(74px,1fr))] gap-1">
                 {rows
                   .filter(({ group }) => group === name)
                   .map((row) => (
@@ -288,7 +312,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
                         type="button"
                         disabled={busy !== null}
                         onClick={() => setChosen(row.id)}
-                        className="grid h-full w-[74px] content-start justify-items-center gap-1 rounded-xl px-1 py-1.5 text-center text-sm leading-tight hover:bg-club-fill"
+                        className="grid h-full w-full content-start justify-items-center gap-1 rounded-xl px-1 py-1.5 text-center text-sm leading-tight hover:bg-club-fill"
                       >
                         <Leotard
                           look={lookOf(name) ?? NO_LOOK}
@@ -340,6 +364,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
 
       <Folded title={many(left.length, "línea que no se guardará", "líneas que no se guardarán")} items={left} />
       <Folded title={many(notes.length, "dato que no se guardará", "datos que no se guardarán")} items={notes} />
+      {some && unused ? <p className="mt-4 rounded-2xl bg-club-fill px-4 py-3">{unused}</p> : null}
       {some && !pasting ? (
         <p className="mt-3">
           <ClubButton tone="ghost" disabled={busy !== null} onClick={() => setPasting(true)} className="underline">
@@ -348,8 +373,19 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
         </p>
       ) : null}
       {some && over ? (
+        <div role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
+          <p>
+            <b className="font-semibold">
+              Son {plan.current + rows.length} y tu plan llega a {plan.limit}.
+            </b>{" "}
+            Prueba el plan Club 30 días, sin tarjeta y sin cobro al terminar. No se borra nada; para seguir con más de{" "}
+            {plan.limit}, contratas Club.
+          </p>
+        </div>
+      ) : null}
+      {trying ? (
         <p role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
-          Tu plan llega a {plan.limit} gimnastas. Quita alguna de la lista o cambia de plan después, en Club.
+          <b className="font-semibold">Tienes 30 días de Club.</b> Ya caben todas.
         </p>
       ) : null}
       {some && !pasting ? (
@@ -378,8 +414,12 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
             <ClubButton disabled={busy !== null || !text.trim()} onClick={() => void recognise(text)}>
               {busy === "read" ? "Leyendo…" : some ? "Añadirlas" : "Ver a mis gimnastas"}
             </ClubButton>
+          ) : over ? (
+            <ClubButton disabled={busy !== null} onClick={() => void startTrial()}>
+              {busy === "trial" ? "Un momento…" : "Probar Club 30 días"}
+            </ClubButton>
           ) : (
-            <ClubButton disabled={busy !== null || over} onClick={() => void save()}>
+            <ClubButton disabled={busy !== null} onClick={() => void save()}>
               {busy === "save" ? "Guardando…" : "Son estas"}
             </ClubButton>
           )}
@@ -558,7 +598,7 @@ function Lines({ items, className = "" }: { items: Left[]; className?: string })
   return (
     <ul className={`grid gap-2 ${className}`}>
       {items.map(({ row, name, why }, index) => (
-        <li key={`${row}-${index}`}>
+        <li key={`${row}-${index}`} className="[overflow-wrap:anywhere]">
           <b className="font-semibold">{name}</b>: {why}
         </li>
       ))}

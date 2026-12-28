@@ -15,6 +15,7 @@ import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars, Leotard } from "../Leotard";
 import type { ProgressTools } from "../progress/ProgressDialog";
+import { AddAdult } from "./AddAdult";
 import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
@@ -272,6 +273,7 @@ function Facts({
                     <li key={`${familyId}:${adult.guardianId}`} className="grid gap-2">
                       <p>
                         <b className="font-semibold">{adult.name}</b>
+                        {adult.isPayer ? <span className="block text-club-soft">Paga las cuotas</span> : null}
                         {adult.phone || adult.email ? null : (
                           <span className="block text-club-soft">Sin teléfono ni correo</span>
                         )}
@@ -305,6 +307,16 @@ function Facts({
               )}
             </ul>
           )}
+          {scope.canPlace && record.athlete.isActive ? (
+            <AddAdult
+              key={record.athlete.athleteId}
+              organizationId={scope.organizationId}
+              athleteId={record.athlete.athleteId}
+              girl={record.athlete.givenName}
+              first={!record.family.some(({ guardians }) => guardians.length)}
+              onAdded={onChanged}
+            />
+          ) : null}
         </Section>
       ) : null}
 
@@ -416,7 +428,7 @@ function Facts({
       {scope.coach ? null : !group ? (
         record.athlete.isActive ? (
           <p className="border-t border-club-line px-5 py-4 text-club-soft">
-            Para cambiar su nombre o su familia, primero elige un grupo.
+            Para cambiar su nombre, ponla primero en un grupo.
           </p>
         ) : null
       ) : (

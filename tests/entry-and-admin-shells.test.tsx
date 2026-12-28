@@ -52,7 +52,7 @@ describe("an invitation", () => {
   const team = teamOffer({ organization: { name: "Club Marea" }, role: "coach", locations: [{ name: "Norte" }, { name: "Sur" }] });
   const show = async (phase: InvitationPhase, extra: object = {}) => {
     const calls = { onRetry: vi.fn(), onAccept: vi.fn(), recovery: { state: "idle" as const, send: vi.fn() } };
-    render(<Invitation phase={phase} offer={team} accepted={{ title: "Ya estás en el equipo", detail: "Aparecerán en Hoy.", href: "/owner", action: "Entrar en el club" }} busy={false} {...calls} {...extra} />);
+    render(<Invitation phase={phase} offer={team} accepted={{ title: "Ya estás en el equipo", detail: "Aparecerán en Hoy.", href: "/owner", action: "Entrar en el club" }} busy={false} back={{ path: "/staff/accept", keep: () => {} }} {...calls} {...extra} />);
     return { title: (await screen.findByRole("heading", { level: 1 })).textContent, ...calls };
   };
 

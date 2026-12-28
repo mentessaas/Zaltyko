@@ -45,6 +45,19 @@ describe("cells copied from Excel", () => {
     expect(paste("Apellidos y nombre\nPérez García María José").rows).toEqual([[2, "María José", "Pérez García"]]);
   });
 
+  it("reads the list of a club as it is: mother or father, an ordinary telephone and what they pay", () => {
+    const result = paste("Nombre\tGrupo\tMadre/padre\tTeléfono\tCuota\nVega Moreno Díaz\tPequeñas\tRaquel Díaz\t612 34 56 78\t35 €");
+    expect(result.headers).toEqual(["Nombre", "Apellidos", "Grupo", "Madre/padre", "Teléfono", "Cuota"]);
+    expect(result.rows).toEqual([[2, "Vega", "Moreno Díaz", "Pequeñas", "Raquel Díaz", "612 34 56 78", "35 €"]]);
+    expect(result.codes(2)).toEqual(["NAME_SPLIT"]);
+  });
+
+  it("says how to keep a telephone that comes with nobody's name", () => {
+    expect(paste("Nombre\tTeléfono\nVega Moreno Díaz\t612345678").messages(2)).toContain(
+      "No se guarda «612345678»: falta de quién es. Añade en tu lista una columna «Madre o padre» con su nombre."
+    );
+  });
+
   it("reads cells without titles, deciding the name columns for the whole table", () => {
     const result = paste(
       "Lucía\tPérez García\t15/03/2016\tAlevín\nMaría José\tSanz\t01/02/2015\tAlevín\nVera\tGil\t\tInfantil"

@@ -60,6 +60,26 @@ describe("mapeo de columnas", () => {
     });
   });
 
+  it("entiende las columnas del adulto como las titula un club", () => {
+    for (const adult of ["Madre/padre", "Madre o padre", "Padre / Madre", "MADRE", "Nombre de la madre", "Persona de contacto", "Tutor/a", "Responsable"]) {
+      const mapping = deriveImportMapping(["Nombre", "Grupo", adult, "Teléfono madre", "Correo de contacto", "Cuota"]);
+      expect([mapping.guardianGivenName, mapping.guardianPhone, mapping.guardianEmail], adult).toEqual([2, 3, 4]);
+    }
+    for (const phone of ["Tlf.", "Móvil", "WhatsApp", "Celular", "Tfno"]) expect(deriveImportMapping(["Nombre", phone]).guardianPhone, phone).toBe(1);
+  });
+
+  it("con una columna para cada uno, no mezcla a la madre con el teléfono o el correo del padre", () => {
+    const pick = (...headers: string[]) => {
+      const { guardianGivenName, guardianFamilyName, guardianEmail, guardianPhone } = deriveImportMapping(["Nombre", ...headers]);
+      return [guardianGivenName, guardianFamilyName, guardianEmail, guardianPhone].map((at) => (at ? headers[at - 1] : null));
+    };
+    expect(pick("Madre", "Padre", "Teléfono padre", "Teléfono madre", "Correo padre")).toEqual(["Madre", null, null, "Teléfono madre"]);
+    expect(pick("Padre", "Apellidos madre", "Móvil madre", "Email del padre", "Teléfono")).toEqual(["Padre", null, "Email del padre", "Teléfono"]);
+    // Sin decir de quién es el nombre, el correo y el teléfono son de la misma persona.
+    expect(pick("Tutor", "Correo padre", "Teléfono madre", "Teléfono padre")).toEqual(["Tutor", null, "Correo padre", "Teléfono padre"]);
+    expect(pick("Madre/padre", "Teléfono madre", "Correo padre")).toEqual(["Madre/padre", null, "Correo padre", null]);
+  });
+
   it("explica las columnas obligatorias que faltan y las repetidas", () => {
     const mapping = deriveImportMapping(["Nombre", "Grupo"]);
     // Como en el alta manual, solo el nombre y los apellidos son obligatorios.
@@ -101,12 +121,24 @@ describe("fechas, emails, teléfonos y parentesco", () => {
     expect(parseImportEmail("=cmd@example.invalid")).toBeNull();
   });
 
-  it("aplica exactamente la regla del editor de contactos: E.164 tal cual, sin adivinar ni reescribir", () => {
-    expect(parseImportPhone("+34600000000")).toBe("+34600000000");
-    expect(parseImportPhone(" +34600000000 ")).toBe("+34600000000");
-    expect(parseImportPhone("+34 600 000 000")).toBeNull();
-    expect(parseImportPhone("0034600000000")).toBeNull();
-    expect(parseImportPhone("600000000")).toBeNull();
+  it("lee el teléfono como lo escribe un club, con el país del club, y lo guarda con su prefijo", () => {
+    for (const written of ["612345678", "612 345 678", "612-34-56-78", "612.345.678", "(612) 345 678", "+34 612 345 678", "0034612345678", "34612345678", " +34612345678 "]) {
+      expect(parseImportPhone(written, "ES"), written).toBe("+34612345678");
+    }
+    expect(parseImportPhone("952 12 34 56", "ES")).toBe("+34952123456");
+    expect(parseImportPhone("55 1234 5678", "MX")).toBe("+525512345678");
+    expect(parseImportPhone("+33 6 12 34 56 78", "ES")).toBe("+33612345678");
+    // Dos números en la misma casilla: vale el primero que se entienda.
+    expect(parseImportPhone("612345678 / 623456789", "ES")).toBe("+34612345678");
+  });
+
+  it("no inventa un prefijo cuando no lo puede saber", () => {
+    expect(parseImportPhone("612345678", "AR")).toBeNull();
+    expect(parseImportPhone("612345678", null)).toBeNull();
+    expect(parseImportPhone("600", "ES")).toBeNull();
+    expect(parseImportPhone("123456789", "ES")).toBeNull();
+    expect(parseImportPhone("llamar a la abuela", "ES")).toBeNull();
+    expect(parseImportPhone("+34 12", "ES")).toBeNull();
   });
 
   it("traduce el parentesco escrito en español", () => {
@@ -154,11 +186,19 @@ describe("validación de una fila", () => {
       ["error", "dateOfBirth", "DATE_INVALID"],
       ["error", "guardianGivenName", "REQUIRED"],
       ["error", "guardianFamilyName", "REQUIRED"],
-      ["error", "guardianEmail", "EMAIL_INVALID"],
-      ["error", "guardianPhone", "PHONE_INVALID"],
+      ["warning", "guardianEmail", "EMAIL_NOT_READ"],
+      ["warning", "guardianPhone", "PHONE_NOT_READ"],
       ["warning", "guardianRelationship", "RELATIONSHIP_DEFAULT"],
     ]);
     expect(row.issues[0]!.message).toBe("Falta el nombre.");
+  });
+
+  it("un teléfono o un correo mal escritos no dejan fuera a la gimnasta: se dice cuál no se guarda", () => {
+    const row = validateImportRow(["Ana", "Prueba", "2015-01-20", "", "Marta", "Prueba", "marta@", "61234", "Madre"], mapping, 3, TODAY, "ES");
+    expect(row.guardian).toMatchObject({ givenName: "Marta", familyName: "Prueba", email: null, phone: null });
+    expect(row.issues.map(({ severity, code }) => [severity, code])).toEqual([["warning", "EMAIL_NOT_READ"], ["warning", "PHONE_NOT_READ"]]);
+    expect(row.issues[0]!.message).toBe("El correo «marta@» no está completo: no se guarda. Ponlo después en su ficha.");
+    expect(row.issues[1]!.message).toBe("El teléfono «61234» no está completo: no se guarda. Ponlo después en su ficha.");
   });
 
   it("parte el nombre completo del tutor si no hay columna de apellidos, con aviso", () => {
@@ -214,10 +254,10 @@ describe("validación de una fila", () => {
 });
 
 describe("ficheros que genera la pantalla", () => {
-  it("la plantilla solo trae los títulos, con el formato de fecha y teléfono, BOM y punto y coma", () => {
+  it("la plantilla solo trae los títulos, con el formato de la fecha, BOM y punto y coma", () => {
     expect(athleteImportTemplateCsv()).toBe(
       "\uFEFFNombre;Apellidos;Fecha de nacimiento (DD/MM/AAAA);Grupo;Nombre del tutor;Apellidos del tutor;" +
-        'Email del tutor;"Teléfono del tutor (+34600000000, sin espacios)";Parentesco\r\n'
+        'Email del tutor;Teléfono del tutor;Parentesco\r\n'
     );
   });
 

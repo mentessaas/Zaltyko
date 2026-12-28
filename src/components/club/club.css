@@ -238,6 +238,11 @@ body:has([data-offline-strip]) .club-top {
   font-size: 17px;
 }
 
+/* On a panel that already has the colour of a field, the field is white: otherwise nobody sees where to write. */
+.club .club-old .bg-z-canvas :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) {
+  background-color: var(--club-bg);
+}
+
 /* Room for the arrow, which would touch the edge. */
 .club .club-old select {
   border-right: 14px solid transparent;

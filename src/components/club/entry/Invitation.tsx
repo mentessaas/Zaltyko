@@ -25,8 +25,8 @@ interface InvitationProps {
   busy: boolean;
   /** The club cannot take anybody now. */
   blocked?: boolean;
-  /** Signing in happens in another tab, because this one keeps the invitation. */
-  otherTab?: boolean;
+  /** Where she comes back to when she has an account, and what she takes with her until then. */
+  back: { path: string; keep: () => void };
   /** The email she needs first when her account is older than the invitation. */
   recovery: { state: RecoveryEmailState; send: () => void };
   onRetry: () => void;
@@ -40,12 +40,11 @@ export function Invitation({
   accepted,
   busy,
   blocked = false,
-  otherTab = false,
+  back,
   recovery,
   onRetry,
   onAccept,
 }: InvitationProps) {
-  const tab = otherTab ? ({ target: "_blank", rel: "noopener noreferrer" } as const) : {};
   const said = {
     checking: { title: "Un momento", detail: "Estamos leyendo tu invitación." },
     missing: {
@@ -54,11 +53,7 @@ export function Invitation({
     },
     login: {
       title: "Entra para ver tu invitación",
-      detail: `Usa el correo al que te invitaron. ${
-        otherTab
-          ? "Se abre en otra pestaña: no cierres esta."
-          : "Después vuelve a tocar el enlace que te pasaron. Todavía no se ha aceptado nada."
-      }`,
+      detail: "Usa el correo al que te invitaron. Al terminar vuelves aquí y la aceptas.",
     },
     invalid: {
       title: "No podemos abrir esta invitación",
@@ -81,20 +76,15 @@ export function Invitation({
         {phase === "login" ? (
           <p className="flex flex-wrap gap-2">
             <ClubButton asChild>
-              <Link href="/auth/login" prefetch={false} {...tab}>
+              <Link href={`/auth/login?${new URLSearchParams({ next: back.path })}`} prefetch={false} onClick={back.keep}>
                 Entrar
               </Link>
             </ClubButton>
             <ClubButton asChild tone="soft">
-              <Link href="/auth/register" prefetch={false} {...tab}>
+              <Link href={`/auth/register?${new URLSearchParams({ next: back.path })}`} prefetch={false} onClick={back.keep}>
                 Crear una cuenta con ese correo
               </Link>
             </ClubButton>
-            {otherTab ? (
-              <ClubButton tone="ghost" onClick={onRetry}>
-                Ya he entrado
-              </ClubButton>
-            ) : null}
           </p>
         ) : null}
         {phase === "invalid" ? (

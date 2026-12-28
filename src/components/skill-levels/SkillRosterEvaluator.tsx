@@ -54,11 +54,14 @@ export function SkillRosterEvaluator({
   locationId,
   source,
   initialTemplateId,
+  chooseHref,
 }: {
   organizationId: string;
   locationId: string;
   source: RosterSource;
   initialTemplateId: string | null;
+  /** Where the levels of the club are chosen, for who may do it. */
+  chooseHref?: string | null;
 }) {
   const scope = useMemo<SkillScope>(() => ({ organizationId, locationId }), [organizationId, locationId]);
   const [templates, setTemplates] = useState<SkillTemplateSummary[] | null>(null);
@@ -111,28 +114,29 @@ export function SkillRosterEvaluator({
 
   return (
     <section className="grid gap-5" aria-label="Evaluación de niveles">
-      <div className={`${ownerUi.subtlePanel} grid gap-2`}>
-        <label htmlFor={templateSelectId} className={ownerUi.label}>
-          Plantilla de niveles
-        </label>
-        <select
-          id={templateSelectId}
-          className={ownerUi.field}
-          value={templateId ?? ""}
-          disabled={!templates || templates.length === 0}
-          onChange={(event) => {
-            setNotice("");
-            setTemplateId(event.target.value || null);
-          }}
-        >
-          {templates?.length === 0 ? <option value="">Sin plantillas</option> : null}
-          {(templates ?? []).map((template) => (
-            <option key={template.id} value={template.id}>
-              {template.name} · {skillDisciplineLabels[template.discipline]}
-            </option>
-          ))}
-        </select>
-      </div>
+      {templates?.length === 0 ? null : (
+        <div className={`${ownerUi.subtlePanel} grid gap-2`}>
+          <label htmlFor={templateSelectId} className={ownerUi.label}>
+            Plantilla de niveles
+          </label>
+          <select
+            id={templateSelectId}
+            className={ownerUi.field}
+            value={templateId ?? ""}
+            disabled={!templates || templates.length === 0}
+            onChange={(event) => {
+              setNotice("");
+              setTemplateId(event.target.value || null);
+            }}
+          >
+            {(templates ?? []).map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name} · {skillDisciplineLabels[template.discipline]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div role="status" aria-live="polite">
         {notice ? <p className={ownerUi.noticeInfo}>{notice}</p> : null}
@@ -153,14 +157,30 @@ export function SkillRosterEvaluator({
         </div>
       ) : null}
       {state.status === "ready" && state.data.template.id === "" ? (
-        <p className={ownerUi.muted}>
-          La academia todavía no tiene plantillas de niveles. La dirección puede crear una en Niveles y progresión.
-        </p>
+        <NoLevels chooseHref={chooseHref} />
       ) : null}
       {state.status === "ready" && state.data.template.id !== "" ? (
         <RosterContent key={state.data.template.id} scope={scope} data={state.data} onSaved={afterWrite} />
       ) : null}
     </section>
+  );
+}
+
+/** A club without levels: who can choose them goes there, and a coach knows whom to ask. */
+export function NoLevels({ chooseHref }: { chooseHref?: string | null }) {
+  return (
+    <div className={`${ownerUi.subtlePanel} grid justify-items-start gap-3`}>
+      <p>
+        {chooseHref
+          ? "Tu club todavía no tiene niveles. Se eligen una vez, los de la federación o los tuyos, y valen para todos los grupos."
+          : "El club todavía no ha puesto sus niveles. Díselo a la dirección: se eligen una vez para todos los grupos."}
+      </p>
+      {chooseHref ? (
+        <Link href={chooseHref} className={ownerUi.primaryButton}>
+          Elegir los niveles
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
