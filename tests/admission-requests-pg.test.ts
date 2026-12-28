@@ -21,54 +21,13 @@ import { isAdmissionStorageAvailable } from "@/modules/admissions/application/ad
 import { publicTrialRequestSchema } from "@/modules/admissions/domain/trial-request";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
+import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
+
 /**
- * P2 #15 · Solicitudes de prueba sobre PostgreSQL desechable de GitHub.
+ * P2 #15 · Solicitudes de prueba sobre PostgreSQL desechable (GitHub o un contenedor local de usar y tirar).
  * Instala el candidato SQL solo aquí, después de todos los guardas; nunca en
  * un proyecto enlazado ni con credenciales externas.
  */
-const disposablePgEnabled =
-  process.env.ZALTYKO_PG_INTEGRATION === "1" &&
-  process.env.GITHUB_ACTIONS === "true" &&
-  process.env.RUNNER_OS === "Linux" &&
-  process.env.NODE_ENV === "test";
-
-function assertDisposableTarget() {
-  const connection = process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL;
-  let target: URL;
-  try {
-    target = new URL(connection ?? "");
-  } catch {
-    throw new Error("The disposable PostgreSQL target is invalid");
-  }
-  if (
-    !disposablePgEnabled ||
-    !["postgres:", "postgresql:"].includes(target.protocol) ||
-    !["127.0.0.1", "localhost", "::1"].includes(target.hostname) ||
-    target.username !== "supabase_admin" ||
-    !target.password ||
-    !target.port ||
-    target.pathname !== "/postgres" ||
-    [process.env.DATABASE_URL, process.env.DATABASE_URL_POOL, process.env.DATABASE_URL_DIRECT].some(
-      (value) => value !== connection
-    )
-  ) {
-    throw new Error("Disposable GitHub Linux loopback Postgres is required");
-  }
-  for (const name of [
-    "SUPABASE_ACCESS_TOKEN",
-    "SUPABASE_DB_PASSWORD",
-    "SUPABASE_DB_URL",
-    "SUPABASE_PROJECT_REF",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "E2E_TARGET_SUPABASE_PROJECT_REF",
-    "STRIPE_SAAS_TEST_SECRET_KEY",
-    "STRIPE_SAAS_LIVE_SECRET_KEY",
-    "VERCEL_TOKEN",
-  ]) {
-    if (process.env[name]) throw new Error("External credentials are forbidden");
-  }
-}
-
 const candidate = () =>
   readFileSync(
     resolve(process.cwd(), "docs/deployment/candidates/20261110120000_admission_requests_candidate.sql"),
@@ -184,7 +143,7 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
   }
 
   beforeAll(async () => {
-    assertDisposableTarget();
+    assertDisposablePostgres();
     expect(await isAdmissionStorageAvailable(db)).toBe(false);
     // The preflight refuses an existing partial relation before touching ACLs.
     await expect(
@@ -429,6 +388,20 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
       where a.organization_id = ${a.organizationId}::uuid and a.id = ${converted.convertedAthleteId}::uuid
     `);
     expect(person.rows[0]).toEqual({ given_name: "Lúa", family_name: "Sintética Prueba" });
+    // Quien escribió pasa a la ficha con su contacto, y es quien paga: nadie lo vuelve a escribir.
+    const adults = await db.execute(sql`
+      select p.given_name || ' ' || p.family_name as name, payer.is_primary as pays,
+        (select string_agg(c.kind::text || ':' || c.value, ' ' order by c.kind::text) from zaltyko.guardian_contacts c where c.guardian_id = g.id) as contacts
+      from zaltyko.family_members m
+      join zaltyko.family_guardians link on link.family_id = m.family_id
+      join zaltyko.guardians g on g.id = link.guardian_id
+      join zaltyko.people p on p.id = g.person_id
+      join zaltyko.family_payers payer on payer.family_id = m.family_id and payer.guardian_id = g.id
+      where m.athlete_id = ${converted.convertedAthleteId}::uuid
+    `);
+    expect(adults.rows).toEqual([expect.objectContaining({ name: "Persona Sintética", pays: true, contacts: expect.stringContaining("email:") })]);
+    // El registro de la conversión no lleva ni el nombre ni el contacto (ADR 0006).
+    expect(JSON.stringify((await db.execute(sql`select after, metadata from zaltyko.audit_log where organization_id = ${a.organizationId}::uuid`)).rows)).not.toContain("Sintética");
     // No crea inscripción ni cuota: solo la ficha y la familia.
     expect(await count("enrollments", a.organizationId)).toBe(0);
     await expect(

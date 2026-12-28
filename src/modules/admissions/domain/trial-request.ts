@@ -174,6 +174,8 @@ const ownerTrialRequestConvertBaseSchema = z
     organizationId: z.guid(),
     expectedRevision: z.number().int().positive(),
     familyName: plainLine(1, 100),
+    /** Quien escribió, si la dirección ha corregido o completado su nombre. */
+    contactName: plainLine(2, 200).optional(),
     relationship: relationshipSchema,
     destination: z.enum(["enrollment", "waitlist"]),
     classTemplateId: z.guid().nullable(),

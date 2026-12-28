@@ -192,13 +192,14 @@ export function OwnerTrialRequestsWorkspace({
     const form = new FormData(event.currentTarget);
     const ok = await mutate(item, "convert", {
       familyName: String(form.get("familyName") ?? "").trim(),
+      contactName: String(form.get("contactName") ?? "").trim() || undefined,
       relationship: String(form.get("relationship") ?? "parent"),
       destination: "enrollment",
       classTemplateId: null,
     });
     if (ok) {
       setConvertingId(null);
-      setNotice(`${item.athleteGivenName} ya tiene ficha. Asígnale grupo en Gimnastas para inscribirla.`);
+      setNotice(`${item.athleteGivenName} ya tiene ficha, con ${item.contactName}. Falta ponerla en un grupo: ábrela en «Cerradas».`);
     }
   }
 
@@ -212,7 +213,7 @@ export function OwnerTrialRequestsWorkspace({
     <main className={ownerUi.page}>
       <PageHeader
         title="Solicitudes"
-        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando os pongáis de acuerdo, pásalas a inscripción sin volver a escribir sus datos.`}
+        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando os pongáis de acuerdo, crea su ficha sin volver a escribir sus datos.`}
         className={ownerUi.pageHeader}
       />
 
@@ -438,7 +439,7 @@ export function OwnerTrialRequestsWorkspace({
                             aria-expanded={convertingId === item.id}
                             onClick={() => setConvertingId(convertingId === item.id ? null : item.id)}
                           >
-                            Pasar a inscripción
+                            Crear su ficha
                           </button>
                         ) : null}
                         <button
@@ -480,9 +481,9 @@ export function OwnerTrialRequestsWorkspace({
                     {item.status === "converted" && data.canManage ? (
                       <Link
                         className={ownerUi.secondaryButton}
-                        href={`/owner/athletes?${new URLSearchParams({ organizationId }).toString()}`}
+                        href={`/owner/athletes?${new URLSearchParams({ organizationId, ...(item.convertedAthleteId ? { athleteId: item.convertedAthleteId } : {}) }).toString()}`}
                       >
-                        Asignar grupo en Gimnastas
+                        Ponerla en un grupo
                       </Link>
                     ) : null}
                   </div>
@@ -491,11 +492,15 @@ export function OwnerTrialRequestsWorkspace({
                     <form
                       onSubmit={(event) => void onConvert(event, item)}
                       className={`${ownerUi.subtlePanel} mt-4 grid gap-4`}
-                      aria-label={`Pasar a ${item.athleteGivenName} a inscripción`}
+                      aria-label={`La ficha de ${item.athleteGivenName}`}
                     >
                       <label className="grid gap-1.5">
                         <span className={ownerUi.label}>Apellidos de {item.athleteGivenName}</span>
                         <input name="familyName" required maxLength={100} className={ownerUi.field} disabled={busy} />
+                      </label>
+                      <label className="grid gap-1.5">
+                        <span className={ownerUi.label}>Quién responde por ella, con su apellido</span>
+                        <input name="contactName" required minLength={2} maxLength={200} defaultValue={item.contactName} className={ownerUi.field} disabled={busy} />
                       </label>
                       <label className="grid gap-1.5">
                         <span className={ownerUi.label}>Vínculo de {item.contactName}</span>
@@ -508,9 +513,8 @@ export function OwnerTrialRequestsWorkspace({
                         </select>
                       </label>
                       <p className={ownerUi.help}>
-                        Se crean la ficha y la familia; no se crea ninguna inscripción ni cuota. La gimnasta queda en
-                        Gimnastas para asignarle grupo. Añade a {item.contactName} y su contacto desde la ficha cuando
-                        lo necesites.
+                        {item.athleteGivenName} tendrá su ficha, con {item.contactName} y su contacto. Después la pones en un grupo. No se
+                        cobra nada.
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <button type="submit" className={ownerUi.primaryButton} disabled={busy}>

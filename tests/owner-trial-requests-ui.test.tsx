@@ -102,7 +102,7 @@ describe("bandeja de solicitudes", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ canManage: false }) }));
     renderWorkspace();
     await screen.findByText("Lúa");
-    expect(screen.queryByRole("button", { name: "Pasar a inscripción" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crear su ficha" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Desactivar" })).toBeNull();
     expect(screen.getByRole("button", { name: "Marcar como contactada" })).toBeInTheDocument();
   });
@@ -144,8 +144,8 @@ describe("bandeja de solicitudes", () => {
       .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } }))
       .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Pasar a inscripción" }));
-    const form = screen.getByRole("form", { name: "Pasar a Lúa a inscripción" });
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    const form = screen.getByRole("form", { name: "La ficha de Lúa" });
     expect(within(form).queryByText(/lista de espera/i)).toBeNull();
     fireEvent.change(within(form).getByLabelText("Apellidos de Lúa"), { target: { value: "Pérez" } });
     fireEvent.submit(form);
@@ -154,13 +154,14 @@ describe("bandeja de solicitudes", () => {
     expect(String(url)).toBe(`/api/v1/owner/trial-requests/${REQUEST_ID}/convert`);
     expect(JSON.parse(String(init?.body))).toEqual({
       organizationId: ORG,
+      contactName: "Ana Pérez",
       expectedRevision: 1,
       familyName: "Pérez",
       relationship: "parent",
       destination: "enrollment",
       classTemplateId: null,
     });
-    expect(await screen.findByText("Lúa ya tiene ficha. Asígnale grupo en Gimnastas para inscribirla.")).toBeInTheDocument();
+    expect(await screen.findByText("Lúa ya tiene ficha, con Ana Pérez. Falta ponerla en un grupo: ábrela en «Cerradas».")).toBeInTheDocument();
   });
 
   it("ofrece eliminar datos personales solo en descartadas y pide confirmación", async () => {

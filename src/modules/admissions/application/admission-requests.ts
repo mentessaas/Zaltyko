@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { createOwnerAthleteIntakeInTx } from "@/modules/athletes/application/owner-athlete-intake";
+import { addFamilyAdultInTx } from "@/modules/families/application/family-adults";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { lockOrganizationForSaasMutation } from "@/modules/saas-billing/application/entitlement-service";
@@ -489,6 +490,9 @@ type LockedRequest = {
   status: TrialRequestStatus;
   revision: number | string;
   athlete_given_name: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string | null;
   created_at: unknown;
   anonymized_at: unknown;
 };
@@ -505,7 +509,7 @@ async function lockScopedRequest(
   const member = await assertActiveMember(tx, input);
   const request = await tx.execute(sql`
     select r.id::text as id, r.location_id::text as location_id, r.status, r.revision,
-           r.athlete_given_name, r.created_at, r.anonymized_at
+           r.athlete_given_name, r.contact_name, r.contact_email, r.contact_phone, r.created_at, r.anonymized_at
     from zaltyko.admission_requests r
     where r.organization_id = ${input.scope.organization.id}::uuid
       and r.id = ${input.requestId}::uuid
@@ -587,7 +591,8 @@ function requestDate(value: unknown): string {
  * 1. bloqueo de la academia (`lockOrganizationForSaasMutation`);
  * 2. `FOR UPDATE` de la solicitud dentro del alcance;
  * 3. revisión y estado;
- * 4. alta canónica (`createOwnerAthleteIntakeInTx`): ficha y familia;
+ * 4. alta canónica (`createOwnerAthleteIntakeInTx`): ficha y familia, con quien
+ *    escribió y su contacto (o la familia que el club ya tenga de esa persona);
  * 5. si el destino es la espera, `joinWaitlistInTx`;
  * 6. actualización de la solicitud;
  * 7. auditoría.
@@ -634,6 +639,17 @@ export async function convertTrialRequest(input: {
       userId: input.userId,
       idempotencyKey: trialRequestIntakeKey(locked.id, expectedRevision),
       actor,
+    });
+
+    await addFamilyAdultInTx(tx, {
+      organizationId,
+      athleteId: intake.athleteId,
+      actor,
+      name: input.command.contactName ?? locked.contact_name,
+      phone: locked.contact_phone,
+      email: locked.contact_email,
+      relationship: input.command.relationship,
+      lenient: true,
     });
 
     let waitlistEntryId: string | null = null;
