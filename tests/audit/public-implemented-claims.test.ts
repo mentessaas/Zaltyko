@@ -357,7 +357,8 @@ describe("la portada dice lo mismo que sus datos estructurados", () => {
     const plans = ESSENTIAL_FAQS.find((item) => item.question === "¿Cuánto cuesta? ¿Hay un plan gratis?")!.answer;
     expect(plans).toContain("Gratis cuesta 0 € e incluye hasta 30 gimnastas y dos personas");
     expect(plans).toContain("Club cuesta 29 €/mes o 290 €/año");
-    expect(plans).toContain("24,90 €/mes durante 12 meses");
+    // The same price for everybody (Elvis, 28 December 2026).
+    expect(plans).not.toMatch(/24,90|Málaga|fundador/);
     expect(plans).toContain("En México todavía no publicamos precio");
   });
 });

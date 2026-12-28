@@ -14,7 +14,7 @@ source:
 
 Esta sección reemplaza los importes y nombres antiguos que aparecen en notas históricas de este archivo. Oferta pública: **Gratis** por 0 € (30 gimnastas, equipo de dos incluida la dueña, grupos y clases sin límite) y **Club** por 29 €/mes o 290 €/año. En España peninsular y Baleares, los precios publicados incluyen IVA del 21 %. México no muestra precio y no se publica ningún importe en MXN.
 
-Club incluye una sede; cada sede adicional cuesta 20 €/mes o 200 €/año con IVA incluido y se contrata como cantidad adicional en la suscripción. Dos sedes cuestan 49 €/mes. El alta de otra sede es autoservicio. La prueba de Club dura 30 días sin tarjeta. Los diez primeros clubes de Málaga pueden usar el precio fundador de 24,90 €/mes durante 12 meses; después pagan 29 €/mes. El código de Stripe requiere cupón neto de 3,39 € para que, al aplicar IVA, el precio final baje 4,10 € hasta 24,90 €.
+Club incluye una sede; cada sede adicional cuesta 20 €/mes o 200 €/año con IVA incluido y se contrata como cantidad adicional en la suscripción. Dos sedes cuestan 49 €/mes. El alta de otra sede es autoservicio. La prueba de Club dura 30 días sin tarjeta. El precio es el mismo para todos: no hay descuentos ni códigos (28-12-2026).
 
 Las suscripciones anteriores `pro`/Starter y `premium`/Growth se respetan al precio y con el Price que ya tenían hasta que la dueña cambie de plan; se ocultan de la oferta nueva y reciben los derechos de Club. Network se retira de la oferta y no debe aparecer como destino de una subida de plan. El cobro automático de cuotas se describe solo como incluido en Club cuando se active, sin afirmar que ya está disponible. La factura SaaS sigue emitiéndose por FacturaDirecta; Stripe aplica el Tax Rate exclusivo del 21 %.
 
@@ -96,7 +96,7 @@ Usar en entrevistas, demos manuales y documentos internos; no publicar como prom
 | Pricing oficial histórico | Sustituido por Gratis y Club según la decisión del 24-11-2026; no reutilizar importes Starter/Growth/Network. |
 | Comunicacion | La comunicación interna incluye avisos y notificaciones según los permisos de cada perfil. |
 | Cuentas por rol | Cada persona puede tener su cuenta propia en Zaltyko: academia, entrenador, familia, atleta o proveedor. Las academias se conectan con usuarios por invitacion o solicitud aceptada. |
-| Publico sin cuenta | Visitantes pueden descubrir academias, eventos y marketplace sin crear cuenta; crear cuenta sirve para guardar historial, aceptar vinculos y gestionar solicitudes. |
+| Publico sin cuenta | Quien no tiene cuenta puede probar la demo y pedir una prueba en un club con el enlace que ese club comparte. No hay directorio de academias, ni eventos, ni marketplace abiertos. |
 
 ## No prometer como listo sin validacion
 
@@ -115,13 +115,13 @@ Usar en entrevistas, demos manuales y documentos internos; no publicar como prom
 
 Se incorporan `/gimnasia-artistica`, `/gimnasia-ritmica`, `/espana`, `/mexico` y `/pasar-de-excel` al catálogo público. El copy aprobado de estas páginas vive en `src/app/(site)/landings/landing-copy.ts`; cualquier ajuste posterior debe mantener los hechos, límites y preguntas de ese archivo alineados con el producto. Las rutas antiguas de clúster de artística y rítmica redirigen a sus páginas nuevas.
 
-La biblioteca de 1.301 elementos de artística femenina y masculina se anuncia como disponible en todos los planes, también en Gratis, con grupo, valor y descripción en español. Rítmica permite escribir los elementos del nivel por aparato; no se anuncia una biblioteca de elementos de rítmica. Las páginas de España y México conservan sus precios, moneda, funciones y límites específicos. La página de Excel describe únicamente la importación de gimnastas, tutores y grupos y sus límites visibles; no promete importar pagos ni historial.
+La biblioteca de 1.301 elementos de artística femenina y masculina se anuncia como disponible en todos los planes, también en Gratis, con grupo, valor y descripción en español. Rítmica tiene 139 elementos desde el 26-12-2026, con su símbolo de juez, y también se pueden escribir los del nivel por aparato. Las páginas de España y México conservan sus precios, moneda, funciones y límites específicos. La página de Excel describe únicamente la importación de gimnastas, tutores y grupos y sus límites visibles; no promete importar pagos ni historial.
 
 ## Regla
 
 Todo cambio de copy publico debe revisarse contra [[Inventario de producto]] y [[Pricing]].
 
 
-### Vendedor y precios — declaración humana26oct2026
+### Vendedor y precios
 
-Promotor y futuro titular: Elvis Valdes Inerarte, España; no afirmar alta de autónomo hasta que sea efectiva. Correo oficial hola@zaltyko.com (recepción/respuesta pendiente de comprobación). Precios base sin IVA. Información legal aún en preparación y contratación Live cerrada; nunca publicar NIF/domicilio ficticios ni totales fiscales no confirmados.
+Titular: Elvis Valdes Inerarte, autónomo en España desde el 5-11-2026. Correo oficial hola@zaltyko.com. Precios con IVA incluido para la Península y Baleares. La contratación sigue cerrada; el NIF, el domicilio y el teléfono salen en las condiciones cuando Elvis los ponga. Nunca publicar datos fiscales inventados.

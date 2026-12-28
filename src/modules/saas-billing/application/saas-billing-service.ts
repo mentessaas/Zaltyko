@@ -1188,7 +1188,8 @@ export async function createOwnerSaasCheckout(input: {
         mode: "subscription",
         ...(fixedCurrency ? { adaptive_pricing: { enabled: false } } : {}),
         customer: customerReference,
-        allow_promotion_codes: newClubCheckout && input.billingInterval === "month",
+        // The price is the one on the pages, for everybody.
+        allow_promotion_codes: false,
         line_items: [
           {
             price: reservation.priceReference,
@@ -1699,8 +1700,7 @@ function validateCheckoutSession(
       throw providerUnavailable();
     }
   }
-  const allowedDiscounts = operation.planCode === "starter" && operation.billingInterval === "month" ? [339] : [];
-  if (input.vatQuote && !checkoutSessionMatchesSpanishVat(session, input.vatQuote, allowedDiscounts)) {
+  if (input.vatQuote && !checkoutSessionMatchesSpanishVat(session, input.vatQuote)) {
     throw providerUnavailable();
   }
   return expiresAt;

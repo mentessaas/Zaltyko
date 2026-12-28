@@ -149,7 +149,7 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
         <p className="mt-4 max-w-[56ch] text-club-soft">
           Precios finales, con IVA, para Península y Baleares. La primera sede va incluida; cada sede más cuesta{" "}
           {money(SAAS_LOCATION_ANNOUNCED_EUR_CENTS.month, "EUR")} al mes o {money(SAAS_LOCATION_ANNOUNCED_EUR_CENTS.year, "EUR")} al año.
-          Los 10 primeros clubes de Málaga pagan 24,90 € al mes durante 12 meses. México todavía no publica precio.
+          México todavía no publica precio.
         </p>
       </section>
 

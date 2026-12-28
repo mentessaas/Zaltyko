@@ -20,8 +20,13 @@ const MORE = [
   ],
   ["El guion de la clase", "Qué toca hoy y en qué orden. Al empezar, se marca lo que se va haciendo."],
   ["Notas para el equipo", "«Le cuesta el equilibrio en barra.» Solo la leen las entrenadoras y tú."],
+  ["«Hoy no va»", "La familia avisa con un toque, y la entrenadora lo ve antes de pasar lista."],
+  ["Avisos que se contestan", "Escribes a un grupo y cada familia responde Sí o No. Ves quién falta por contestar."],
+  ["Tu semana", "Una cosa que hacer por tu club, a quién llamar o qué falta, con el mensaje ya escrito."],
+  ["Un ayudante, si lo enciendes", "Le cuentas qué quieres decir y escribe el aviso con inteligencia artificial. Tú lo corriges y lo envías."],
   ["Varias sedes", "Cada una con su hora local, en euros o en pesos mexicanos."],
   ["Nada se apunta dos veces", "Si pulsas dos veces o se corta la conexión, Zaltyko lo reconoce."],
+  ["Tus datos son tuyos", "Los descargas cuando quieras. Si te vas, cierras el club y se borra todo a los 30 días."],
 ] as const;
 
 export function FeaturesPage() {

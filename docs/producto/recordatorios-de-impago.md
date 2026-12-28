@@ -2,7 +2,7 @@
 
 Fecha: 14 de noviembre de 2026. Origen: punto A3 del análisis de competencia (`documentacion/Zaltyko/auditoria-2026-11-14/brechas-competencia.md`): recordatorios de impago dentro del registro manual de pagos. Las remesas SEPA quedan fuera hasta que Elvis decida.
 
-**Estado: dormida.** Va detrás de `ZALTYKO_PAYMENT_REMINDERS_ENABLED` (apagada por defecto) y necesita el candidato `docs/deployment/candidates/20261114120500_payment_reminders_candidate.sql`, **sin aplicar en ningún entorno**. Mientras falte cualquiera de los dos, la sección no aparece y la API responde 503 `FEATURE_NOT_AVAILABLE`.
+**Estado: encendida en producción desde el 15-11-2026**, también los automáticos, pero los correos no salen mientras Brevo rechace la clave de la app. Va detrás de `ZALTYKO_PAYMENT_REMINDERS_ENABLED` y del candidato `docs/deployment/candidates/20261114120500_payment_reminders_candidate.sql`. Si falta cualquiera de los dos, la sección no aparece y la API responde 503 `FEATURE_NOT_AVAILABLE`.
 
 Zaltyko no cobra a las familias: la academia emite cuotas y anota los pagos a mano (`/owner/payments`). Esto añade el aviso amable cuando una cuota sigue abierta; no cobra ni mueve dinero.
 

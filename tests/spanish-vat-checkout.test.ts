@@ -133,8 +133,8 @@ describe("contrato fiscal de Checkout", () => {
     expect(checkoutSessionMatchesSpanishVat(taxed, quote)).toBe(true);
     expect(checkoutSessionMatchesSpanishVat({ ...taxed, amount_total: 2397, total_details: { amount_tax: 0 } }, quote)).toBe(false);
     expect(checkoutSessionMatchesSpanishVat({ ...taxed, amount_total: 2880, total_details: { amount_tax: 483 } }, quote)).toBe(false);
-    expect(checkoutSessionMatchesSpanishVat({ ...taxed, total_details: { amount_tax: 503, amount_discount: 410 } }, quote, [339])).toBe(false);
-    expect(checkoutSessionMatchesSpanishVat({ ...taxed, amount_total: 2490, total_details: { amount_tax: 432, amount_discount: 339 } }, quote, [339])).toBe(true);
+    expect(checkoutSessionMatchesSpanishVat({ ...taxed, total_details: { amount_tax: 503, amount_discount: 410 } }, quote)).toBe(false);
+    expect(checkoutSessionMatchesSpanishVat({ ...taxed, amount_total: 2490, total_details: { amount_tax: 432, amount_discount: 339 } }, quote)).toBe(false);
     expect(checkoutSessionMatchesSpanishVat({}, quote)).toBe(false);
   });
 });

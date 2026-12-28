@@ -350,9 +350,9 @@ describe("Checkout reservation guards with isolated dependencies", () => {
         : Promise.resolve() }) });
     }
     it.each([
-      { billingInterval: "month" as const, extras: 2, discount: 339, subtotal: 5701, tax: 1126, total: 6488, locationAmount: 1652, promotions: true },
-      { billingInterval: "year" as const, extras: 1, discount: 0, subtotal: 40496, tax: 8504, total: 49000, locationAmount: 16529, promotions: false },
-    ])("contrata Club $billingInterval con sedes y valida el código fundador si procede", async (scenario) => {
+      { billingInterval: "month" as const, extras: 2, subtotal: 5701, tax: 1197, total: 6898, locationAmount: 1652 },
+      { billingInterval: "year" as const, extras: 1, subtotal: 40496, tax: 8504, total: 49000, locationAmount: 16529 },
+    ])("contrata Club $billingInterval con sedes, sin códigos de descuento", async (scenario) => {
       const baseAmount = scenario.billingInterval === "month" ? 2397 : 23967;
       const locationPrice = `price_location_${scenario.billingInterval}`;
       const sessionTotal = {
@@ -360,7 +360,7 @@ describe("Checkout reservation guards with isolated dependencies", () => {
         metadata: { ...session.metadata, billing_interval: scenario.billingInterval },
         amount_subtotal: scenario.subtotal,
         amount_total: scenario.total,
-        total_details: { amount_discount: scenario.discount, amount_shipping: 0, amount_tax: scenario.tax },
+        total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: scenario.tax },
         line_items: { data: [
           { quantity: 1, price: { ...price, recurring: { interval: scenario.billingInterval, interval_count: 1 }, unit_amount: baseAmount } },
           { quantity: scenario.extras, price: { id: locationPrice, active: true, livemode: false, currency: "eur", type: "recurring", recurring: { interval: scenario.billingInterval, interval_count: 1 }, unit_amount: scenario.locationAmount } },
@@ -392,7 +392,7 @@ describe("Checkout reservation guards with isolated dependencies", () => {
       await expect(createOwnerSaasCheckout({ ...spanishInput, billingInterval: scenario.billingInterval }))
         .resolves.toMatchObject({ operationId: arranged.id });
       const creation = mocks.provider.mock.calls.find(([arg]) => typeof arg === "object")![0] as Record<string, unknown>;
-      expect(creation).toMatchObject({ allow_promotion_codes: scenario.promotions,
+      expect(creation).toMatchObject({ allow_promotion_codes: false,
         line_items: [
           { price: "price_synthetic", quantity: 1 },
           { price: locationPrice, quantity: scenario.extras },

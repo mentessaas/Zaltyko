@@ -2,7 +2,7 @@
 
 Fecha: 19 de noviembre de 2026. Origen: ADR-0029 (`docs/architecture/adr/0029-biblioteca-de-elementos-y-niveles.md`), §1–§3, §8, §9 y §11, con las decisiones de Elvis del 19-11-2026. Continúa los niveles y la progresión por aparato (`docs/producto/niveles-y-progresion.md`) y la planificación de sesiones (`docs/producto/planificacion-sesiones.md`).
 
-**Estado: apagada y sin aplicar en ningún entorno.** Necesita tres cosas a la vez:
+**Estado: encendida en producción desde el 27-11-2026** (artística, 1.301 elementos) **y el 26-12-2026** (rítmica, 139). Las animaciones siguen apagadas. Necesita tres cosas a la vez:
 
 1. Las candidatas SQL `20261119120000_element_library_candidate.sql` y `20261119120500_element_library_notes_candidate.sql`, y al menos una semilla de tanda, en `docs/deployment/candidates/`. Cada una **requiere autorización de Elvis** por entorno (staging y producción).
 2. La bandera de servidor `ZALTYKO_ELEMENT_LIBRARY_ENABLED=true`, junto con `ZALTYKO_SKILL_LEVELS_ENABLED=true` (las dos, por defecto `false` en `.env.example`).

@@ -4,7 +4,7 @@ Elvis asked on 26 December 2026 for help to make the club grow in marketing, sal
 sample on the 28th with the four areas, their figures and their sources at once, and said «no sé si no se van a abrumar con tanta
 información». The second one opens with **one single thing to do**, and to that he said «sí, llévala». This is it.
 
-**Off by default and off in production.** `ZALTYKO_BUSINESS_WEEK_ENABLED=true` and `ZALTYKO_NEW_UI_ENABLED=true`. No SQL, no AI and no cost.
+**On in production since 2026-12-28**, off by default. `ZALTYKO_BUSINESS_WEEK_ENABLED=true` and `ZALTYKO_NEW_UI_ENABLED=true`. No SQL, no AI and no cost.
 
 ## What she sees
 

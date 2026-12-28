@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — El mismo precio para todos, y la web al día
+
+- Fuera el precio de fundador para clubes de Málaga (Elvis: «esto no lo quiero»): portada, precios, preguntas, España y condiciones. El pago ya no deja escribir códigos y rechaza una sesión con descuento.
+- Repasadas las 49 páginas públicas contra lo que hace el programa. `/features` cuenta lo encendido este mes: «Hoy no va», avisos que se contestan, «Tu semana», el ayudante y cerrar el club.
+- `/llms.txt` y `/llms-full.txt` negaban la IA y describían pantallas antiguas. Dicen lo de hoy y que Club todavía no se puede contratar.
+- México puede probar Club 30 días; la muestra del Excel decía que falta la fecha de nacimiento, que no es obligatoria.
+
 ## 2026-12-28 — Cerrar un club y borrar sus datos
 
 - En «Plan y facturación», debajo de la descarga de datos: «Cerrar el club». Lo pide la dirección escribiendo el nombre del club. Durante 30 días todo sigue igual y se puede echar atrás; después se borra solo, en la ronda diaria.

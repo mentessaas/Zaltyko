@@ -1,6 +1,6 @@
 # ADR-0037 — An invitation asks for the mailbox again
 
-- **Status:** proposed on 2026-12-24, with its code. No SQL and no new variable. One change of settings in Supabase is left as a candidate.
+- **Status:** accepted and live since December 2026. No SQL and no new variable. One change of settings in Supabase is left as a candidate.
 - **Related:** ADR-0036 (it lists this as a condition before opening accounts for coaches), `docs/producto/invitaciones-equipo.md`,
   `docs/producto/familias-acceso-y-avisos.md`, `docs/auth/google-and-password-recovery.md`.
 

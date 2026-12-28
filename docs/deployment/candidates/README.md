@@ -269,12 +269,12 @@ secretos y están en Vercel Production:
 | `STRIPE_SAAS_LIVE_PRICE_LOCATION_YEAR` | `price_1UfQfHDXXopppUpeUfCvbSmI` | 165,29 € + IVA / año |
 | `STRIPE_SAAS_LIVE_TAX_RATE_ES_IVA21` | `txr_1UfQfIDXXopppUpesU7pmtXR` | IVA 21 % exclusivo |
 
-Cupón fundador `pa0OmWjT` (339 céntimos, 12 meses, máximo 10, solo producto Club)
-con el código promocional `FUNDADOR`. El Checkout Live sigue cerrado: faltan
+El precio de fundador se retiró el 28-12-2026 sin haberse usado: el cupón `pa0OmWjT` y el
+código `FUNDADOR` siguen en Stripe, pero la compra ya no admite códigos. El Checkout Live sigue cerrado: faltan
 `STRIPE_SAAS_ENVIRONMENT`, la clave y el webhook Live, y en
 `commercial-launch-profile.ts` siguen en `false` `legalTextsApproved`,
 `invoicingIntegrationReady` y `liveReleaseApproved`.
-No llama a Stripe/Supabase; los cuatro Price IDs y el cupón de fundador se
+No llama a Stripe/Supabase; los cuatro Price IDs se
 configuran en cada entorno después por el agente autorizado. `plans` es
 catálogo público de producto y `extra_location_quantity` es metadato SaaS
 excluido del paquete de datos de academia en `src/modules/data-rights/application/catalog.ts`.
