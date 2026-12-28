@@ -86,7 +86,8 @@ describe('what a list says when it is saved', () => {
       ['Noa', 'absent'],
     ]);
     // Any mark somebody did make wins over "nobody said anything".
-    expect(entries[0]!.markedAt).toEqual(defaultMarkDate(item));
+    // Asked twice, the clock may have moved a millisecond.
+    expect(Math.abs(entries[0]!.markedAt.getTime() - defaultMarkDate(item).getTime())).toBeLessThan(1000);
     expect(entries[0]!.markedAt.getTime()).toBeLessThan(Date.parse(STARTS));
     expect(entries[1]!.markedAt.toISOString()).toBe(at);
   });

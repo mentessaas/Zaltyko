@@ -3,7 +3,7 @@
 Elvis approved events on 24 December 2026 as phase 3 of the community plan, and on the 28th he said «sigue con la fase 3, los eventos entre clubs».
 This is slice A of [ADR-0038](../architecture/adr/0038-events-between-clubs.md): clubs that already have Zaltyko.
 
-**Off everywhere.** `ZALTYKO_CLUB_EVENTS_ENABLED=true` and `ZALTYKO_NEW_UI_ENABLED=true`, plus the SQL of
+**On in staging since 2026-12-28, off in production**, where the code is published and nobody sees it. It takes `ZALTYKO_CLUB_EVENTS_ENABLED=true` and `ZALTYKO_NEW_UI_ENABLED=true`, plus the SQL of
 `docs/deployment/candidates/20261228180000_club_events_candidate.sql`, which needs `club_checks`. Each one with the yes of Elvis.
 
 ## What it does
@@ -52,22 +52,32 @@ looked at again. Going to an event of another club needs no check: who goes sees
 
 1. Done on 2026-12-28: the SQL on staging, and the whole walk there with three invented clubs. The logo of the poster needs its own SQL
    (`20261124120000_organization_logos_candidate.sql`), on staging since the same day: in production both go together.
-2. The paragraph about events in `/contrato-datos`, `/politica-privacidad` and the public questions: today they say that the data of a club are shown to
-   nobody else.
+2. The words about events in the legal texts, published, and 30 days since the clubs that were already there were told (below).
 3. The same SQL in production, the switch, and at least one checked club.
 
-## The legal words, proposed
+## The legal words
 
-Written by an AI on 2026-12-28 and read by no lawyer. They go live with the switch in production, not before, and only with the yes of Elvis: the data contract
-changes its version, and an existing club is told 30 days before.
+Written by an AI on 2026-12-28 and read by no lawyer. They are published before the events are switched on: the data contract promises 30 days' notice of a
+change, and whoever opens a club from that day has accepted them. All of them are conditional («si tu club va a un evento de otro»), so they are true with the switch off.
 
-| Where | Today | Proposed |
-|---|---|---|
-| `/contrato-datos` §11 | «Cada club ve solo lo suyo.» | «Cada club ve solo lo suyo, salvo lo que él mismo manda a un evento de otro club: el nombre, los apellidos, el año de nacimiento, la categoría, el equipo y quién entrena.» |
-| `/contrato-datos`, new point | nothing | «Eventos entre clubes. Tu club decide a qué evento va y a quién apunta, y antes de mandar nada ve los datos exactos y quién los recibe. Debe contar con el permiso de las familias. Desde que los recibe, el club que organiza responde de ellos y solo puede usarlos para ese evento. Los demás clubes no los ven. Treinta días después del evento borramos los nombres y las notas.» |
-| `/politica-privacidad` §9 | «Cada club ve solo lo suyo…» | The same exception, in one line |
-| `/politica-privacidad` §10 | nothing | «Si tu club apunta a tu gimnasta a un evento de otro club, ese club recibe su nombre, sus apellidos, su año de nacimiento, su categoría y quién entrena, y apunta el orden y las notas. Se borra a los 30 días. Pregunta a tu club si no quieres que vaya.» |
-| Public questions | «Cada academia ve solo lo suyo.» | «Cada academia ve solo lo suyo. Si va a un evento de otro club, ella elige qué nombres manda y se borran a los 30 días.» |
+| Where | What it says |
+|---|---|
+| `/contrato-datos` §13, and one mention in §3 and §11 | What is sent, to whom, who answers for it, what the organiser may not do, when it is erased |
+| `/politica-privacidad` §2, §9 and §10 | The same for a family or a coach: who receives what, and whom to ask |
+| `/terminos` §9 | The event and its price belong to the club that organises |
+| Public questions | One sentence, only with the switch on: nobody is told about something that does not exist |
+
+`tests/events-legal-words.test.ts` ties them to the code: the days, and the facts that an entry carries. A new column there has to be told in the texts.
+
+Publishing them is one step with three parts, with the yes of Elvis:
+
+1. `LEGAL_TEXTS_DATE` is the day they are published.
+2. The accepted version in both databases, so that who signs up accepts these words and not the ones before:
+   `update zaltyko.owner_signup_consent_policy set policy_version='v3-<day>', rollout_at=now() where singleton;`
+3. An email to each club that was already there (one, on 2026-12-28). The mail of the texts of 28 December has not gone out yet: one mail can tell both.
+
+Known gap: neither the link nor the screen that sends says in which country the organiser is, so the contract tells the club to ask. Show it before a club
+outside the European Union is checked.
 
 ## Files
 

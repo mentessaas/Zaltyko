@@ -34,16 +34,16 @@ const sections: LegalSection[] = [
   {
     title: "3. Qué hacemos con los datos",
     paragraphs: [
-      "Los recibimos cuando tu club los escribe, los importa o los recoge con un formulario de Zaltyko. Los guardamos, los ordenamos, se los enseñamos a las personas que tu club autoriza, mandamos los avisos que tu club decide, hacemos copias de seguridad, los devolvemos y los borramos.",
+      "Los recibimos cuando tu club los escribe, los importa o los recoge con un formulario de Zaltyko. Los guardamos, los ordenamos, se los enseñamos a las personas que tu club autoriza, mandamos los avisos que tu club decide, hacemos copias de seguridad, los devolvemos y los borramos. Si tu club va a un evento de otro, quien lo organiza ve los datos que dice el apartado 13.",
       "Todo eso es solo para dar el servicio a tu club y ayudarle cuando lo pide. No vendemos los datos, no los usamos para publicidad y no hacemos perfiles de gimnastas por nuestra cuenta.",
       {
         table: {
           caption: "De quién son los datos y cuáles son",
           head: ["De quién", "Qué datos"],
           rows: [
-            ["Gimnastas, muchos menores", "Nombre, apellidos, fecha de nacimiento, grupos, clases, asistencia, niveles, elementos, objetivos, observaciones del equipo y el dibujo de su avatar, si lo hay"],
+            ["Gimnastas, muchos menores", "Nombre, apellidos, fecha de nacimiento, grupos, clases, asistencia, niveles, elementos, objetivos, observaciones del equipo y el dibujo de su avatar, si lo hay. Si va a un evento, también categoría, equipo, orden de salida y notas de los jueces"],
             ["Familias y personas que pagan", "Nombre, correo, teléfono, relación con la gimnasta, cuotas, pagos apuntados, avisos y respuestas, y si entran o no cada semana"],
-            ["Equipo del club", "Nombre, correo, función, sedes, clases, lo que hace en Zaltyko y, si los pone, teléfono, foto y presentación"],
+            ["Equipo del club", "Nombre, correo, función, sedes, clases, lo que hace en Zaltyko y, si los pone, teléfono, foto y presentación. Si el club va a un evento, quién entrena y quién puntúa"],
             ["Quien pide una clase de prueba", "Los datos de contacto y de la gimnasta que escribe en el formulario del club"],
           ],
         },
@@ -123,7 +123,7 @@ const sections: LegalSection[] = [
     paragraphs: [
       {
         list: [
-          "Cada club ve solo lo suyo. Lo comprueba el servidor en cada petición, y la base de datos no está abierta al público.",
+          "Cada club ve solo lo suyo y lo que otro club le manda para un evento (apartado 13). Lo comprueba el servidor en cada petición, y la base de datos no está abierta al público.",
           "Cada persona entra con su cuenta y ve según su función y sus sedes. Una entrenadora no ve las cuotas ni los pagos.",
           "La conexión va cifrada. Las contraseñas se guardan de forma que nadie puede leerlas, tampoco nosotros.",
           "Los archivos privados se abren con enlaces que caducan.",
@@ -155,6 +155,24 @@ const sections: LegalSection[] = [
       "El ayudante recibe lo que la persona del equipo escribe en esa pantalla, con los nombres y los datos que reconocemos cambiados por códigos. Lo cuenta con detalle la política de privacidad.",
       "Si alguien del club o una familia entra con su cuenta de Google, Google sabe que ha entrado en Zaltyko. Lo hace por su cuenta, con sus propias condiciones.",
       "Stripe no está en la lista porque no recibe datos de gimnastas ni de familias: solo gestiona lo que tu club paga a Zaltyko.",
+    ],
+  },
+  {
+    title: "13. Eventos entre clubes",
+    paragraphs: [
+      "Esto vale cuando los eventos entre clubes estén abiertos en Zaltyko. Un club organiza un amistoso, una competición u otro evento y pasa el enlace a otros. Nadie está obligado a organizar ni a ir, y no sale ningún dato que tu club no mande.",
+      {
+        list: [
+          "Si tu club va, elige a quién apunta. Antes de mandar los nombres ve los datos exactos y quién los recibe. La primera vez confirma que las familias lo saben, y eso vale también para quien añada después. Si hace falta permiso, lo pide antes. También avisa a quien entrena y a quien puntúa.",
+          "El club que organiza recibe de cada gimnasta el nombre, los apellidos, el año de nacimiento, la categoría, el equipo o conjunto y quién entrena. Si pide jueces, también el nombre y el nivel de quien lleva tu club para puntuar. No recibe la fecha completa de nacimiento, teléfonos, documentos, observaciones ni nada más de la ficha.",
+          "Los demás clubes no ven esos datos en Zaltyko, ni qué clubes van. Cada uno ve lo de sus gimnastas y, cuando quien organiza lo enseña, su orden de salida, sus notas y su puesto.",
+          "Si tu club organiza, responde de los datos que recibe y de las notas que apunta igual que de los suyos. Los usa solo para ese evento. No publica nombres ni notas sin permiso de la familia, o de la gimnasta si ya tiene 14 años. Cuando acaba, borra o rompe las copias que haya descargado o impreso.",
+          "Si quien organiza está fuera de la Unión Europea, tu club comprueba antes que la ley le deja mandarle los datos. Si no sabe en qué país está, se lo pregunta.",
+          "Si tu club da de baja a una gimnasta dentro del plazo para apuntarse, desaparece de la lista. Después, quien organiza ve su nombre tachado hasta que tu club pulsa «Borrar su nombre», que también sirve cuando el evento ha pasado.",
+          "Los nombres y las notas los borramos 30 días después del último día. Si el evento se cancela, dejan de verse al momento y se borran con la limpieza diaria. De las gimnastas solo queda cuántas apuntó cada club y en qué categoría. Las copias de seguridad desaparecen solas 30 días más tarde. La descarga de los datos de tu club no lleva el orden de salida ni las notas.",
+          "Solo puede organizar eventos un club que hemos comprobado antes.",
+        ],
+      },
     ],
   },
 ];
