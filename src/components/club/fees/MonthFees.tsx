@@ -16,6 +16,7 @@ import { ClubButton } from "../controls";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 import { monthName } from "./amounts";
+import { type FamilyToAsk, WhoPays } from "./WhoPays";
 import { lastDueDate, monthAway, monthKey, usualDueDate, type HeldFamily, type Month, type ReadyFamily } from "./month";
 
 export interface MonthFeesProps {
@@ -31,6 +32,8 @@ export interface MonthFeesProps {
   looks: Record<string, LeotardLook>;
   /** Each group can have its fee: there is a screen for it. */
   groupFees: boolean;
+  /** The adults of each family without who pays. Absent for who cannot say it: she has only some of the sites. */
+  adults?: Record<string, FamilyToAsk["adults"]>;
 }
 
 const ISSUE = "/api/v1/owner/billing/monthly-invoices/issue";
@@ -71,7 +74,7 @@ function totalsOf(families: readonly ReadyFamily[]): string {
 
 /** The fees of a month for every family at once. Preparing charges nobody: it writes down what each one owes. */
 export function MonthFees(props: MonthFeesProps) {
-  const { organizationId, locationId, sites, period, today, month, looks, groupFees } = props;
+  const { organizationId, locationId, sites, period, today, month, looks, groupFees, adults } = props;
   const router = useRouter();
   const id = useId();
   const policy = useOwnerPlanPolicy(organizationId);
@@ -108,6 +111,11 @@ export function MonthFees(props: MonthFeesProps) {
   const ready = month.ready.filter(({ familyId }) => !made.has(familyId));
   const chosen = ready.filter(({ familyId }) => !out.has(familyId));
   const warned = chosen.filter(({ notes }) => notes.length).length;
+  const toAsk = readOnly
+    ? []
+    : month.held.flatMap(({ key, who, payer }): FamilyToAsk[] =>
+        payer && adults?.[key]?.length ? [{ familyId: key, who, adults: adults[key] }] : []
+      );
   const last = lastDueDate(period, today);
   const prepared = month.done.length + made.size > 0;
   const at = new URLSearchParams({ organizationId, locationId });
@@ -324,6 +332,8 @@ export function MonthFees(props: MonthFeesProps) {
             ))}
           </ul>
         </>
+      ) : toAsk.length && !prepared ? (
+        <WhoPays organizationId={organizationId} period={period} families={toAsk} stage />
       ) : (
         <EmptyStage
           of="cobros"
@@ -355,7 +365,15 @@ export function MonthFees(props: MonthFeesProps) {
         </EmptyStage>
       )}
 
-      <Held {...props} at={at} detail={`${to({})}&vista=detalle`} />
+      {toAsk.length && (ready.length || prepared) ? (
+        <WhoPays organizationId={organizationId} period={period} families={toAsk} stage={false} />
+      ) : null}
+      <Held
+        {...props}
+        month={{ ...month, held: month.held.filter(({ key }) => !toAsk.some(({ familyId }) => familyId === key)) }}
+        at={at}
+        detail={`${to({})}&vista=detalle`}
+      />
       {month.done.length && ready.length ? (
         <Names
           title={`Ya preparadas: ${month.done.length} ${month.done.length === 1 ? "familia" : "familias"}`}
@@ -445,7 +463,7 @@ function FamilyRow({
 
 const FIX: Record<HeldFamily["where"], string> = { fee: "Ponérsela", detail: "Arreglarlo" };
 
-function Held({ month, groupFees, at, detail }: MonthFeesProps & { at: URLSearchParams; detail: string }) {
+function Held({ organizationId, month, groupFees, adults, at, detail }: MonthFeesProps & { at: URLSearchParams; detail: string }) {
   const id = useId();
   if (!month.held.length) return null;
   const hrefOf = ({ where }: HeldFamily) => {
@@ -468,6 +486,15 @@ function Held({ month, groupFees, at, detail }: MonthFeesProps & { at: URLSearch
         ]
       : month.held.map(line);
   function line(family: HeldFamily) {
+    // Nobody to choose from: her mother or her father goes in her record.
+    if (family.payer && family.athleteId && adults?.[family.key])
+      return {
+        key: family.key,
+        who: family.who,
+        what: "Falta su madre, su padre o quien pague",
+        href: `/owner/athletes?${new URLSearchParams({ organizationId, athleteId: family.athleteId })}`,
+        fix: "Abrir su ficha",
+      };
     return { key: family.key, who: family.who, what: family.what, href: hrefOf(family), fix: FIX[family.where] };
   }
   return (
