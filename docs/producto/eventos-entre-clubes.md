@@ -25,10 +25,21 @@ club chooses gymnasts from its own list, and the list for the day makes itself.
 - **The price is only written.** It is paid to the club that organises, outside Zaltyko, and there is no commission.
 - **No email or notice is sent in this slice.** Cancelling says so: she tells the clubs herself.
 
+## A competition
+
+Asked for on 2026-12-28 and decided in [ADR-0039](../architecture/adr/0039-competitions-between-clubs.md), after looking at how it is done in some forty countries
+([research](../research/competitions-by-country.md)).
+
+- She says if it is women's artistic, men's artistic or rhythmic, and the apparatus, the order, the teams and the prices follow it.
+- **In Spain she brings the categories of the federation with a press**, with their years of birth and what each one does. Elsewhere she writes them.
+- Each club may have a limit, and may be asked to say who it brings to judge.
+- **Orden de paso**: an hour for each category and a draw. Nobody else sees it until she shows it; then each club reads when its own pass.
+- **Notas y puestos**: one person types them. Each club reads the scores and the places of its own, never the others. The whole list is for her, on paper.
+
 ## What is written of a gymnast
 
-Name, surnames, year of birth, category and who coaches. Never the date of birth, the document, the telephone, health or a photo. Before the first ones
-the direction confirms that the families know. Thirty days after the event the names go away, with the daily run of `/api/cron/lead-retention`; every
+Name, surnames, year of birth, category, team, who coaches, her number and her scores. Never the date of birth, the document, the telephone, health or a photo. Before the first ones
+the direction confirms that the families know. Thirty days after the event the names go away and the scores are deleted, with the daily run of `/api/cron/lead-retention`; every
 page looks at that date too, so a run that fails shows nothing. More in `docs/architecture/adr/0038-events-between-clubs.md` §3.
 
 ## Only a checked club opens an event
@@ -49,6 +60,8 @@ looked at again. Going to an event of another club needs no check: who goes sees
 | What | Where |
 |---|---|
 | Rules without a database | `src/modules/club-events/domain/club-event.ts` |
+| Draw, rotations, scores and places | `src/modules/club-events/domain/competition.ts` |
+| The lists of each federation | `src/modules/club-events/domain/category-presets.ts` |
 | The two sides, apart on purpose | `src/modules/club-events/application/organiser.ts`, `joined.ts` |
 | What both share: who may, the locks, the poster | `src/modules/club-events/application/shared.ts` |
 | Emptying the names | `src/modules/club-events/application/purge.ts` |

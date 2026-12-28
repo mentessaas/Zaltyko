@@ -13,11 +13,19 @@ with a PDF, an Excel by email and a WhatsApp group.
 
 ## Decision
 
+0. **Artistic and rhythmic are not the same, and neither are the countries.** Each event says its discipline (women's artistic, men's artistic, rhythmic, or none
+   for a show). From it come the apparatus, in the words of the country of the club that organises; what a team is; how the day runs; and, in Spain, the
+   categories of the federation of that season to choose with a press, with their years and what each one does. Only lists that have been read in the rules are
+   offered: Mexico has its words and not yet its lists.
+   - *Artistic*: each category rotates in as many groups as she says, each from another apparatus. A team is a sum: the best scores of each apparatus, three
+     unless she says another number.
+   - *Rhythmic*: one at a time, routine by routine. A group is one entry: one number, one score and, if she wants, its own price. A gymnast may go alone and
+     in a group, and counts once for the limit of her club.
 1. **The call.** The event keeps being one page behind a link. Added: what is scored in each category (its programme, up to eight lines: apparatus or
    routines), whether each club brings a judge, and a list of headings to fill in (rules, awards, music, insurance, photos) for what does not need a
    field. It prints as a sheet.
 2. **Judges.** If the event asks for one, each club writes who it brings and her level. The organiser sees which clubs have not said it.
-3. **Teams and groups.** Gymnasts of one club may go as «Conjunto A». They pass and are scored together.
+3. **Teams and groups**, as in point 0, by a name that the club writes: «Conjunto A».
 4. **Order of passing.** The organiser gives each category a day and an hour and draws it. The draw is by chance (`crypto`), by category, and a group is
    one. She may move somebody and draw again until she publishes it. After that a withdrawal leaves its number empty, and who is accepted later goes last.
 5. **Results.** One person types the score of each gymnast in each line of the programme. The total is the sum. Equal totals share the place and the next
@@ -36,5 +44,5 @@ learns which clubs come nor the name of anybody else.
 
 ## Left out
 
-Paying, tablets for judges, panels and averages, calculators of difficulty, music files, rotations by apparatus, finals, live scores, a public calendar and
+Paying, tablets for judges, panels and averages, calculators of difficulty, music files, finals, live scores, a public calendar and
 federation systems. Music comes first if clubs ask for it: rhythmic needs it.

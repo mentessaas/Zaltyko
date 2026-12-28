@@ -130,14 +130,24 @@ export function FoldPiece({
 const Heading = ({
   category,
   detail,
+  onPaper = false,
 }: {
   category: EventCategory;
   detail?: string | null;
+  /** On the screen it is in a field beside it. */ onPaper?: boolean;
 }) => (
   <h3 className="text-lg font-semibold">
     {category.name}
     {detail ? (
-      <span className="font-normal text-club-soft"> {detail}</span>
+      <span
+        className={cn(
+          "font-normal text-club-soft",
+          onPaper && "hidden print:inline"
+        )}
+      >
+        {" "}
+        {detail}
+      </span>
     ) : null}
   </h3>
 );
@@ -219,7 +229,11 @@ export function OrderOfPassing({
         {all.map(({ category, units }) => (
           <section key={category.id} aria-label={category.name}>
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-              <Heading category={category} detail={hourOf(category, days)} />
+              <Heading
+                category={category}
+                detail={hourOf(category, days)}
+                onPaper={mayWrite}
+              />
               {mayWrite ? (
                 <span className="flex flex-wrap items-end gap-2 print:hidden">
                   {days ? (

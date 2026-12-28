@@ -13,6 +13,8 @@ source:
   quien organiza recibe la lista hecha, por categorías, para imprimir o bajar.
 - Un club nunca ve a las gimnastas de otro, ni cuántos van. Solo abre eventos un club comprobado por Zaltyko. Se manda nombre, apellidos, año, categoría
   y quién entrena; a los 30 días del evento se borra.
+- Competiciones (ADR-0039, tras mirar cómo se hace en unos cuarenta países): artística y rítmica cada una a su manera, categorías de la RFEG 2027 con un
+  toque, juez por club, máximo por club, precio por conjunto, sorteo del orden con hora y grupos que rotan, notas y puestos. Cada club lee solo lo suyo.
 - Interruptor `ZALTYKO_CLUB_EVENTS_ENABLED`, apagado en todas partes. SQL candidato `20261228180000_club_events_candidate.sql`, sin aplicar en ningún
   entorno. Antes de encenderlo falta el párrafo de los textos legales. ADR-0038 y `docs/producto/eventos-entre-clubes.md`.
 

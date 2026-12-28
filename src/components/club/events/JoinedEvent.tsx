@@ -398,8 +398,8 @@ function Entry({
           {entry.passes ? (
             <span className="block font-medium">
               {entry.passes.group
-                ? `Grupo ${entry.passes.group}${entry.passes.startsWith ? `, empieza en ${entry.passes.startsWith}` : ""}. Sale en el puesto ${entry.passes.place}`
-                : `Sale en el puesto ${entry.passes.order} de ${entry.passes.of}`}
+                ? `Grupo ${entry.passes.group}${entry.passes.startsWith ? `, empieza en ${entry.passes.startsWith}` : ""}. Orden de salida: ${entry.passes.place}`
+                : `Orden de salida: ${entry.passes.order} de ${entry.passes.of}`}
             </span>
           ) : null}
           {entry.result ? (
