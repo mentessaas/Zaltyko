@@ -192,7 +192,7 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
   const { points, rc, of, bonus } = dScore(plan, app);
   const about = [
     ...spec.gear,
-    ...(spec.vd ? [`Valor máximo ${spec.vd}`] : []),
+    ...(spec.vd && !rhythmic ? [`Valor máximo ${spec.vd}`] : []),
     ...((app === "BB" || app === "FX") && level.time ? [`Máximo ${level.time}`] : []),
     ...(spec.order ? ["En este orden"] : []),
     spec.d,
@@ -242,7 +242,7 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
       {group("Requisitos del nivel", spec.reqs.flatMap((req) => req.skills.map((id, i) => row(by.get(id)!, req.code, i ? "" : noteOf(req)))))}
       {group("Para completar el valor del ejercicio", (spec.comp ?? []).map((id) => row(by.get(id)!, rhythmic ? "R" : "Salida", by.get(id)!.state[plan.main] === "listo" ? "" : rhythmic ? "Si no llega, se compite sin él" : "Mientras no llegue, se compite con la que ya hacen")))}
       {group("Para la bonificación", bonuses.map((track) => row(track, plan.bonuses.has(track.id) ? `+${decimal(bonusOf(level, spec.bonus.find(({ id }) => id === track.id)?.plus))}` : "Previo")))}
-      {group(rhythmic ? "Con el tiempo que queda, hacia la categoría siguiente" : "Con el tiempo que queda, hacia el nivel siguiente", next.map((track) => row(track, rhythmic ? "" : up)))}
+      {group("Con el tiempo que queda, hacia el nivel siguiente", next.map((track) => row(track, up)))}
     </article>
   );
 }

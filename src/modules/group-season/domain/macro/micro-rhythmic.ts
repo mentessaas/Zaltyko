@@ -58,7 +58,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
   const fresh = (app: App) => tracks.filter(({ track, phase }) => track.app === app && (phase === "aprendizaje" || phase === "perfeccionamiento"));
   const held = (app: App) => tracks.filter(({ track, phase }) => track.app === app && phase !== "aprendizaje" && phase !== "perfeccionamiento");
   const codes = new Map(appsOf(level).flatMap((app) => [...(level.spec[app]?.reqs ?? []).flatMap(({ code, skills }) => skills.map((id) => [id, code] as const)), ...(level.spec[app]?.comp ?? []).map((id) => [id, "R"] as const)]));
-  const codeOf = ({ id, kind }: Track) => codes.get(id) ?? (kind === "next" ? "Después" : "Previo");
+  const codeOf = ({ id }: Track) => codes.get(id) ?? "Previo";
   const turn = <T,>(all: readonly T[], many: number, from: number) => Array.from({ length: Math.min(many, all.length) }, (_, k) => all[(k + from) % all.length]!);
   const easy = week.micro === "R" || week.micro === "C";
 

@@ -153,7 +153,7 @@ export function firstAnswers(input: {
   const to = `${year}-06-25`;
   const sports = input.sports ?? ["gaf"];
   const suits = before && sports.includes(competes(before) ? sportOfWho(before.who) : "gaf");
-  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : levelByAge(sports[0]!, input.youngest ?? 9);
+  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : levelByAge(sports[0]!, input.youngest ?? 7);
   const base: SeasonDraft = {
     who,
     from,

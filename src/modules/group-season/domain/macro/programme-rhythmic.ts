@@ -182,7 +182,7 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
   const DB: Spec = {
     gear: [`Hasta ${one.db} dificultades${one.de ? ", con los intercambios" : ""}`, cap, "Mínimo un salto, un equilibrio y una rotación"],
     ...(one.cap ? { vd: one.cap } : {}),
-    d: "La suma de sus valores",
+    d: "La nota suma sus valores",
     bonus: [],
     reqs: [
       req("Salto", "gj-1"),

@@ -61,7 +61,7 @@ export function SessionParts({ session, period, seen = false }: { session: Sessi
             <h5 className="font-club-display text-base font-bold">Preparación física</h5>
             {[...new Set(strength.map(({ side }) => side))].map((side) => (
               <div key={side}>
-                <h6 className="mt-1.5 font-semibold">{SIDE_WORDS[side]}</h6>
+                <h6 className="mt-1.5 font-club-display text-[15px] font-bold">{SIDE_WORDS[side]}</h6>
                 <Doses all={strength.filter((one) => one.side === side)} />
               </div>
             ))}

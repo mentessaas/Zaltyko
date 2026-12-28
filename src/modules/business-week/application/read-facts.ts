@@ -91,7 +91,7 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
           order by session.starts_at limit 1
         ) as local) as next,
         ${withSeasons
-          ? sql`coalesce((select season.answers->>'who' like 'base%' from zaltyko.group_seasons as season
+          ? sql`coalesce((select season.answers->>'who' not in ('peques', 'iniciacion') from zaltyko.group_seasons as season
               where season.organization_id = academy_group.organization_id and season.group_id = academy_group.id), false)`
           : sql`false`} as competes
       from zaltyko.groups as academy_group

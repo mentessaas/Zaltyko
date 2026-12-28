@@ -1,3 +1,4 @@
+import { GROUP_SEASON_ANSWER_FIELDS } from "@/modules/data-rights/application/catalog";
 import { describe, expect, it } from "vitest";
 
 import { buildClass, goalsFor, maxGoals } from "@/modules/class-builder/domain/build-class";
@@ -203,6 +204,13 @@ describe("the answers", () => {
     for (const odd of [null, undefined, 3, "base4", [], { who: 4 }, { who: "constructor" }, { who: "base4" }, { ...beginners, who: "base11" }]) expect(readAnswers(odd)).toBeNull();
     // The Base season that was typed by hand is prepared again, now from the programme.
     expect(readAnswers({ ...beginners, who: "base1", trials: [], started: [] })).toBeNull();
+  });
+
+  it("go whole in the copy that the club takes: every field is classified", () => {
+    const event = "3f1c9a52-6a51-4f6e-9a53-0d2f3a7b8c91";
+    const competing = seasonAnswersSchema.parse({ ...(answersOf({ ...draftOf(beginners), who: "gri3", main: "2027-04-13", exercises: ["aro"] }) as object), mainEvent: event, routines: { who: "base2" } });
+    for (const answers of [beginners, competing]) expect(Object.keys(answers).filter((field) => !(GROUP_SEASON_ANSWER_FIELDS as readonly string[]).includes(field))).toEqual([]);
+    expect(competing).toMatchObject({ exercises: ["aro"], mainEvent: event });
   });
 
   it("go from one kind of season to the other without losing what was written", () => {

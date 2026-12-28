@@ -88,7 +88,7 @@ export const TESTS: Record<Sport, { flexibility: readonly string[]; strength: re
     href: "https://www.gymnastics.sport/site/pages/education/agegroup-mag-manual-e.pdf#page=85",
   },
   gr: {
-    flexibility: ["Spagat a los dos lados", "Spagat frontal", "Pierna arriba delante, a los dos lados", "Pierna arriba al lado, a los dos lados", "Puente, 5 s", "Paloma lenta adelante, a los dos lados", "Paloma lenta atrás, a los dos lados", "Flexión de tronco de pie", "Hombros atrás, tumbada boca abajo"],
+    flexibility: ["Spagat a los dos lados", "Spagat frontal", "Pierna arriba delante, a los dos lados", "Pierna arriba al lado, a los dos lados", "Puente, 5 s", "Paloma lenta adelante, a los dos lados", "Paloma lenta atrás, a los dos lados", "Flexión de tronco de pie", "Hombros atrás, boca abajo"],
     strength: ["Equilibrio en relevé", "Salto de longitud sin carrera", "Carrera de 20 m", "Abdominales, 60 s", "Subir a pino y mantenerlo", "Espalda: tronco arriba, 5 s", "Comba, 30 s"],
     pages: "páginas 40 a 44",
     href: "https://www.gymnastics.sport/site/pages/education/agegroup-rg-manual-e.pdf#page=40",

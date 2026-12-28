@@ -87,12 +87,16 @@ describe("the physical preparation", () => {
     }
   });
 
-  it("says the whole year in one line for each mesocycle", () => {
+  it("says the whole year in five lines", () => {
     const year = physicalYear({ sport: "gam", stage: 4, youngest: 12 }, MESOS.map((one, i) => ({ ...one, weeks: [i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3] })));
-    expect(year.map(({ name }) => name)).toEqual(MESOS.map(({ name }) => name));
-    expect(year[1]).toMatchObject({ from: 4, to: 7, special: 50, general: "3 × 8 a 12", specific: "3 × 8 a 12", fast: "3 × 3", rest: "1 a 2 minutos" });
-    expect(year[5]).toMatchObject({ special: 80, general: "2 × 8", specific: "3 × 8" });
-    expect(new Set(year.map(({ aim }) => aim)).size).toBeGreaterThanOrEqual(7);
+    expect(year.map(({ part, from, to, special, general, specific, fast }) => [part, from, to, special, general, specific, fast])).toEqual([
+      ["vuelta", 0, 3, 30, "2 × 12 a 15", "2 × 12 a 15", "2 × 3"],
+      ["general", 4, 11, 50, "3 × 8 a 12", "3 × 8 a 12", "3 × 3"],
+      ["especial", 12, 19, 70, "2 × 12", "3 × 8 a 10", "3 × 5"],
+      ["competitivo", 20, 27, 80, "2 × 8", "3 × 8", "3 × 5"],
+      ["transitorio", 28, 31, 20, "2 × 12", "2 × 12", "2 × 3"],
+    ]);
+    expect(new Set(year.map(({ aim }) => aim)).size).toBe(5);
   });
 });
 

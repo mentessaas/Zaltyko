@@ -525,7 +525,8 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
       add(id, app, "bonus");
     }
   }
-  const up = levels[rank + 1];
+  // In rhythmic the next category has other apparatus: it waits for its own season.
+  const up = sportOf(level) === "gr" ? undefined : levels[rank + 1];
   /** The vault that the next level proposes, when it is another one. */
   const later = (id: string) => (up?.propose?.[id] && level.propose?.[id] !== up.propose[id] ? up.propose[id] : undefined);
   for (const { id, app } of up ? skillsOf(up) : []) {

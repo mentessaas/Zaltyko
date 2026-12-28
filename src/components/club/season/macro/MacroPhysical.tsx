@@ -1,21 +1,12 @@
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { GROWING, TESTS } from "@/modules/group-season/domain/macro/guide";
-import { gradeOf, physicalYear, type PhysicalBlock } from "@/modules/group-season/domain/macro/physical";
+import { gradeOf, physicalYear } from "@/modules/group-season/domain/macro/physical";
 import { sportOf } from "@/modules/group-season/domain/macro/programme";
+import { PERIOD_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayText } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubIcon } from "../../ClubIcon";
 
-/** Mesocycles that come one after the other with the same work are one line. */
-function joined(blocks: readonly PhysicalBlock[]): PhysicalBlock[] {
-  const out: PhysicalBlock[] = [];
-  for (const block of blocks) {
-    const last = out.at(-1);
-    if (last && last.name === block.name && last.period === block.period && last.general === block.general) last.to = block.to;
-    else out.push({ ...block });
-  }
-  return out;
-}
 const GRADES = ["para quien empieza", "para quien lleva unos años", "para quien entrena mucho"] as const;
 const cell = "py-2.5 pr-3 align-top";
 
@@ -25,7 +16,7 @@ export function MacroPhysical({ season }: { season: MacroSeason }) {
   const { level, youngest } = plan.input;
   const sport = sportOf(level);
   const who = { sport, stage: plan.stage, youngest };
-  const blocks = joined(physicalYear(who, plan.mesos));
+  const blocks = physicalYear(who, plan.mesos);
   const tests = weeks.filter(({ controls }) => controls.includes("Tests físicos"));
   const battery = TESTS[sport];
   const growing = GROWING[sport];
@@ -38,7 +29,7 @@ export function MacroPhysical({ season }: { season: MacroSeason }) {
       <table className="mt-4 w-full border-collapse text-left leading-snug max-md:block">
         <thead className="text-sm text-club-soft max-md:sr-only">
           <tr>
-            <th className="pb-1.5 pr-3 font-semibold">Mesociclo</th>
+            <th className="pb-1.5 pr-3 font-semibold">Período</th>
             <th className="pb-1.5 pr-3 font-semibold">General y especial</th>
             <th className="pb-1.5 pr-3 font-semibold">General</th>
             <th className="pb-1.5 pr-3 font-semibold">Especial</th>
@@ -48,9 +39,9 @@ export function MacroPhysical({ season }: { season: MacroSeason }) {
         </thead>
         <tbody className="max-md:block">
           {blocks.map((one) => (
-            <tr key={one.n} className="border-t border-club-line max-md:grid max-md:grid-cols-3 max-md:gap-x-3 max-md:py-3">
+            <tr key={one.part} className="border-t border-club-line max-md:grid max-md:grid-cols-3 max-md:gap-x-3 max-md:py-3">
               <th scope="row" className={`${cell} font-normal max-md:col-span-3 max-md:p-0`}>
-                <b className="font-semibold">{one.name}</b> <span className="whitespace-nowrap text-sm text-club-soft">semanas {one.from + 1} a {one.to + 1}</span>
+                <b className="font-semibold">{one.part === "vuelta" ? "Vuelta a entrenar" : PERIOD_WORDS[one.part]}</b> <span className="whitespace-nowrap text-sm text-club-soft">{one.from === one.to ? `semana ${one.from + 1}` : `semanas ${one.from + 1} a ${one.to + 1}`}</span>
                 <span className="block text-[15px] text-club-soft">{one.aim}</span>
               </th>
               <td className={`${cell} max-md:col-span-3 max-md:px-0 max-md:py-2 md:w-[190px]`}>

@@ -10,7 +10,7 @@ const DISMOUNT = { family: "acro", impact: true, out: true } as const;
 export const MEN_SKILL: Record<string, Skill> = {
   // Suelo
   "mfx-lanzada": { name: "Voltereta adelante lanzada", family: "acro", g: 1, after: ["f-vad"] },
-  "mfx-pino-sapo": { name: "Pino con impulso y voltear adelante a sapo, 2 s", family: "acro", g: 2, after: ["f-pino", "f-vad"] },
+  "mfx-pino-sapo": { name: "Pino con repulsión (pica-pica) y voltear adelante a sapo, 2 s", family: "acro", g: 2, after: ["f-pino", "f-vad"] },
   "mfx-angulo": { name: "Ángulo, 2 s", family: "base", g: 1 },
   "mfx-planchas": { name: "Plancha dorsal y, con ½ giro, plancha facial", family: "base", g: 1 },
   "mfx-vatras": { name: "Voltereta atrás", family: "acro", g: 2, after: ["f-vad"] },
@@ -23,7 +23,7 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mfx-flic": { name: "Rondada, flic-flac y salto arriba", fig: "III.13", value: "A", family: "acro", g: 3, impact: true, after: ["mfx-rondada", "f-puente"] },
   "mfx-paloma": { name: "Paloma", fig: "II.1", value: "A", family: "acro", g: 3, impact: true, after: ["f-puente", "mfx-paso-pino"] },
   "mfx-leon": { name: "León", fig: "II.7", value: "A", family: "acro", g: 1, after: ["mfx-lanzada"] },
-  "mfx-pino-spagat": { name: "Rueda lateral, pino con impulso y voltear a spagat, 2 s", family: "acro", g: 2, after: ["mfx-rueda", "mfx-pino-sapo"] },
+  "mfx-pino-spagat": { name: "Rueda lateral, pino con repulsión (pica-pica) y voltear a spagat, 2 s", family: "acro", g: 2, after: ["mfx-rueda", "mfx-pino-sapo"] },
   "mfx-medio-molino": { name: "Medio molino, a sentado con las piernas juntas", family: "base", g: 2, after: ["mph-3"] },
   "mfx-subir-pino": { name: "Caderas y piernas a la vertical, y bajar con las piernas juntas", family: "acro", g: 3, after: ["f-pino"] },
   "mfx-balanza": { name: "Balanza, 2 s", fig: "I.61", value: "A", family: "danza", g: 1 },
@@ -33,7 +33,10 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mfx-paloma-mortal": { name: "Paloma y mortal adelante agrupado", fig: "II.1 + II.13", value: "A", family: "acro", g: 3, impact: true, after: ["mfx-paloma", "mfx-mortal-ad"] },
   "mfx-pino2s-spagat": { name: "Rueda lateral, pino 2 s y voltear a spagat o sapo, 2 s", family: "acro", g: 1, after: ["mfx-pino2s", "mfx-pino-spagat"] },
   "mfx-quinta": { name: "Quinta", family: "acro", g: 3, after: ["mfx-vatras", "f-pino"] },
-  "mfx-mortal-at": { name: "Rondada, flic-flac y mortal atrás", fig: "III.1", value: "A", family: "acro", g: 4, impact: true, after: ["mfx-flic"] },
+  // Turning over backwards is learnt where it does not hurt, before it is the way down from a bar or from the rings.
+  "mfx-cama": { name: "Mortal atrás en cama elástica, solo", family: "acro", g: 2, after: ["f-vad", "mfx-vatras"] },
+  "mfx-cama-doble": { name: "Doble mortal atrás en cama elástica, al foso", family: "acro", g: 3, after: ["mfx-cama"] },
+  "mfx-mortal-at": { name: "Rondada, flic-flac y mortal atrás", fig: "III.1", value: "A", family: "acro", g: 3, impact: true, after: ["mfx-flic", "mfx-cama"] },
   "mfx-paloma-plancha": { name: "Paloma y mortal adelante en plancha", family: "acro", g: 4, impact: true, after: ["mfx-paloma-mortal"] },
   "mfx-olimpico": { name: "Olímpico", fig: "I.7", value: "A", family: "acro", g: 4, after: ["mfx-subir-pino", "mfx-angulo"] },
   "mfx-mortal-pl": { name: "Rondada, flic-flac y mortal atrás en plancha", family: "acro", g: 3, impact: true, after: ["mfx-mortal-at"] },
@@ -41,7 +44,8 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mfx-plancha-mortal": { name: "Mortal adelante en plancha y mortal agrupado, seguidos", family: "acro", g: 4, impact: true, land: 2, after: ["mfx-2mortales"] },
   "mfx-spagat-olimpico": { name: "Voltear a spagat, 2 s, y Olímpico, 2 s", family: "acro", g: 2, after: ["mfx-olimpico", "mfx-pino-spagat"] },
   "mfx-quinta-medio": { name: "Quinta con ½ giro", family: "acro", g: 3, after: ["mfx-quinta"] },
-  "mfx-pirueta": { name: "Rondada, flic-flac y pirueta atrás en plancha", family: "acro", g: 3, impact: true, after: ["mfx-mortal-pl"] },
+  "mfx-media-pirueta": { name: "Mortal atrás en plancha con media pirueta", fig: "III.7", value: "A", family: "acro", g: 2, impact: true, after: ["mfx-mortal-pl"] },
+  "mfx-pirueta": { name: "Rondada, flic-flac y pirueta atrás en plancha", family: "acro", g: 2, impact: true, after: ["mfx-media-pirueta"] },
   "mfx-desde-spagat": { name: "Spagat, 2 s, y Olímpico desde el spagat", family: "acro", g: 3, after: ["mfx-spagat-olimpico"] },
   "mfx-pirueta-media": { name: "Pirueta y media, o doble, atrás en plancha", family: "acro", g: 4, impact: true, after: ["mfx-pirueta"] },
   // Seta y caballo con arcos
@@ -83,7 +87,7 @@ export const MEN_SKILL: Record<string, Skill> = {
   "msr-apoyo": { name: "Apoyo con los brazos extendidos, 5 s, y bajar por detrás a vela", family: "base", g: 3, after: ["msr-vela"] },
   "msr-angulo5": { name: "Ángulo en el apoyo, 5 s, y bajar por detrás a vela", fig: "II.1", value: "A", family: "base", g: 2, after: ["msr-apoyo"] },
   "msr-disl-at": { name: "Dislocación atrás", fig: "I.25", value: "A", family: "acro", g: 3, after: ["msr-vuelos4"] },
-  "msr-mortal": { ...DISMOUNT, name: "Salida de mortal atrás agrupado", fig: "IV.25", value: "A", g: 3, after: ["msr-vuelos4"] },
+  "msr-mortal": { ...DISMOUNT, name: "Salida de mortal atrás agrupado", fig: "IV.25", value: "A", g: 2, after: ["msr-vuelos4", "mfx-cama"] },
   "msr-mortal-pl": { ...DISMOUNT, name: "Salida de mortal atrás en plancha", fig: "IV.25", value: "A", g: 2, after: ["msr-mortal"] },
   "msr-subida": { name: "Subida a fuerza al apoyo", family: "base", g: 4, after: ["msr-apoyo"] },
   "msr-pollo": { name: "Del ángulo a pollo, 5 s, y bajar a vela", family: "base", g: 3, after: ["msr-angulo5"] },
@@ -93,7 +97,7 @@ export const MEN_SKILL: Record<string, Skill> = {
   "msr-v": { name: "V en suspensión, 2 s, y seguir a vela", family: "base", g: 3, after: ["msr-90"] },
   "msr-libre": { name: "Libre al apoyo y ángulo, 2 s", family: "acro", g: 4, after: ["msr-disl-ad", "msr-angulo5"] },
   "msr-disl-alta": { name: "Dislocación atrás con los hombros por encima de las anillas", family: "acro", g: 3, after: ["msr-disl-at"] },
-  "msr-doble": { ...DISMOUNT, name: "Salida de doble mortal atrás agrupado", g: 4, after: ["msr-mortal-pl"] },
+  "msr-doble": { ...DISMOUNT, name: "Salida de doble mortal atrás agrupado", g: 3, after: ["msr-mortal-pl", "mfx-cama-doble"] },
   "msr-doble-libre": { ...DISMOUNT, name: "Salida de doble mortal agrupado, sin cogerse", g: 3, after: ["msr-doble"] },
   "msr-delchev": { name: "Dislocación atrás y Delchev", family: "acro", g: 4, after: ["msr-disl-alta"] },
   "msr-libre-stalder": { name: "Libre a Stalder", family: "acro", g: 3, after: ["msr-libre"] },
@@ -102,15 +106,27 @@ export const MEN_SKILL: Record<string, Skill> = {
   "msr-disl-vert": { name: "Dislocación a la vertical, valor B", value: "B", family: "acro", g: 4, after: ["msr-disl-alta"] },
   // Salto
   "mvt-mortal-ag": { name: "Mortal adelante agrupado, a la colchoneta", family: "acro", g: 2, impact: true, after: ["batida", "f-vad"] },
-  "mvt-mortal-ext": { name: "Mortal adelante extendido", family: "acro", g: 3, impact: true, after: ["mvt-mortal-ag"] },
+  "mvt-mortal-carp": { name: "Mortal adelante carpado, a la colchoneta", family: "acro", g: 2, impact: true, after: ["mvt-mortal-ag"] },
+  "mvt-mortal-ext": { name: "Mortal adelante extendido", family: "acro", g: 3, impact: true, after: ["mvt-mortal-carp"] },
   "mvt-paloma": { name: "Paloma", fig: "201", value: "1,20", family: "acro", g: 3, impact: true, after: ["batida", "vt-caer"] },
   "mvt-fig": {
     name: "Salto del Código",
-    fig: "203",
+    fig: "202",
     family: "acro",
     g: 3,
     impact: true,
     after: ["mvt-paloma"],
+    pick: { from: "vault_men", groups: [1, 2, 3, 4, 5], values: [] },
+  },
+  "mvt-lateral": { name: "Entrada con cuarto de giro, a caer de espaldas en colchonetas a la altura de la plataforma", family: "acro", g: 2, impact: true, after: ["mvt-paloma"] },
+  /** From Base 4 on, for the vaults that go in sideways or backwards too. */
+  "mvt-fig2": {
+    name: "Salto del Código",
+    fig: "307",
+    family: "acro",
+    g: 3,
+    impact: true,
+    after: ["mvt-paloma", "mvt-lateral"],
     pick: { from: "vault_men", groups: [1, 2, 3, 4, 5], values: [] },
   },
   // Paralelas
@@ -122,14 +138,14 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mpb-kippe": { name: "Kippe larga", fig: "III.73", value: "A", family: "acro", g: 4, after: ["mpb-balanceos"] },
   "mpb-v": { name: "Ángulo con las piernas en vertical, 2 s", family: "base", g: 3, after: ["mpb-angulo"] },
   "mpb-45": { name: "Balanceo atrás a 45°", family: "base", g: 2, after: ["mpb-balanceos"] },
-  "mpb-vertical": { name: "Balanceo atrás a la vertical", fig: "II.1", value: "A", family: "acro", g: 3, after: ["mpb-45", "f-pino"] },
+  "mpb-vertical": { name: "Balanceo atrás a la vertical", family: "acro", g: 3, after: ["mpb-45", "f-pino"] },
   "mpb-salida-pino": { ...DISMOUNT, name: "Salida lateral por el pino, 2 s", g: 2, after: ["mpb-vertical"] },
   "mpb-pino": { name: "Balanceo atrás a pino, 2 s", family: "acro", g: 2, after: ["mpb-vertical"] },
   "mpb-olimpico": { name: "Olímpico, 2 s, después del ángulo", family: "acro", g: 4, after: ["mpb-angulo", "f-pino"] },
   "mpb-moy-br": { name: "Moy al apoyo braquial", fig: "III.97", value: "A", family: "acro", g: 3, after: ["mpb-balanceos"] },
   "mpb-moy": { name: "Moy al apoyo", family: "acro", g: 3, after: ["mpb-moy-br"] },
   "mpb-libre-br": { name: "Libre por detrás desde el apoyo braquial", family: "acro", g: 3, after: ["mpb-balanceos"] },
-  "mpb-mortal": { ...DISMOUNT, name: "Salida de mortal atrás, agrupado o carpado", fig: "IV.19", value: "A", g: 3, after: ["mpb-45"] },
+  "mpb-mortal": { ...DISMOUNT, name: "Salida de mortal atrás, agrupado o carpado", fig: "IV.19", value: "A", g: 2, after: ["mpb-45", "mfx-cama"] },
   "mpb-mortal-pl": { ...DISMOUNT, name: "Salida de mortal atrás en plancha", g: 2, after: ["mpb-mortal"] },
   "mpb-salon": { name: "Salón al apoyo", family: "acro", g: 3, after: ["mpb-kippe"] },
   "mpb-cambio": { name: "Balanceo atrás a la vertical, con cambio", family: "acro", g: 4, after: ["mpb-pino"] },
@@ -141,7 +157,7 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mhb-bascula": { name: "Pequeño despegue y báscula a vuelo por delante", family: "base", g: 1, after: ["mhb-canaria", "mhb-vuelos"] },
   "mhb-salida-ap": { ...DISMOUNT, name: "Balanceo atrás y salida, con apoyo en la barra", family: "base", g: 1, after: ["mhb-vuelos"] },
   "mhb-vuelta": { name: "Despegue a la horizontal y vuelta atrás al apoyo", family: "acro", g: 2, after: ["mhb-canaria"] },
-  "mhb-mortal": { ...DISMOUNT, name: "Salida de mortal atrás", fig: "IV.25", value: "A", g: 3, after: ["mhb-vuelos"] },
+  "mhb-mortal": { ...DISMOUNT, name: "Salida de mortal atrás", fig: "IV.25", value: "A", g: 2, after: ["mhb-vuelos", "mfx-cama"] },
   "mhb-mortal-pl": { ...DISMOUNT, name: "Salida de mortal atrás en plancha", fig: "IV.25", value: "A", g: 2, after: ["mhb-mortal"] },
   "mhb-kippe": { name: "Kippe", family: "acro", g: 4, after: ["mhb-vuelos"] },
   "mhb-poltron": { name: "Poltrón", family: "acro", g: 2, after: ["mhb-vuelta"] },
@@ -154,7 +170,7 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mhb-cambio": { name: "Cambio con ½ giro, a la horizontal", family: "base", g: 2, after: ["mhb-manos"] },
   "mhb-libre45": { name: "Libre a más de 45°", family: "acro", g: 3, after: ["mhb-libre"] },
   "mhb-cambio-molino": { name: "Cambio desde el molino, por encima de 45°", family: "acro", g: 3, after: ["mhb-molino", "mhb-cambio"] },
-  "mhb-doble": { ...DISMOUNT, name: "Salida de doble mortal atrás, desde molinos", g: 4, after: ["mhb-molino", "mhb-mortal-pl"] },
+  "mhb-doble": { ...DISMOUNT, name: "Salida de doble mortal atrás, desde molinos", g: 4, after: ["mhb-molino", "mhb-mortal-pl", "mfx-cama-doble"] },
   "mhb-dorsal": { name: "Impulso en presa dorsal y libre a la horizontal", family: "acro", g: 2, after: ["mhb-libre"] },
   "mhb-libre-pino": { name: "Libre a pino, ½ giro y molino", fig: "III.13", value: "A", family: "acro", g: 4, after: ["mhb-libre45", "mhb-molino"] },
   "mhb-molino-ad": { name: "Cambio a molino adelante, dos molinos y vuelta a molino atrás", family: "acro", g: 4, after: ["mhb-cambio-molino"] },
@@ -175,6 +191,7 @@ export const FOR_ALL_MEN = [
   "Sección presentada que no sale completa: se pierde su punto, sin ejercicio corto",
   "Bonificación con caída, o con un fallo de 1,00: no se da",
   "Vuelo, balanceo o molino de más: −0,50 cada vez",
+  "Posición de 5 s en la que no se llega a parar: −1,00",
   "No seguir el texto del ejercicio: −0,30",
 ];
 
@@ -416,7 +433,7 @@ export const RFEG_GAM: readonly Level[] = [
     most: 13,
     page: 16,
     kind: "obligatorio",
-    propose: { "mvt-fig": "203" },
+    propose: { "mvt-fig": "202" },
     spec: {
       FX: {
         gear: ["Pista de 12 × 12 m", "Diagonal, lateral y diagonal"],
@@ -524,7 +541,7 @@ export const RFEG_GAM: readonly Level[] = [
     most: 16,
     page: 21,
     kind: "obligatorio",
-    propose: { "mvt-fig": "307" },
+    propose: { "mvt-fig2": "307" },
     spec: {
       FX: {
         gear: ["Pista de 12 × 12 m", "Diagonal, lateral y diagonal"],
@@ -584,7 +601,7 @@ export const RFEG_GAM: readonly Level[] = [
         gear: ["Trampolín sencillo", "Potro a 1,25 m"],
         d: CODE,
         bonus: [{ text: "Salto de 2,00 o más: +0,50; de 2,40, +1,00; de 2,80, +1,50" }, half("Clavar un salto de 2,00 o más")],
-        reqs: [{ code: "Salto", skills: ["mvt-fig"] }],
+        reqs: [{ code: "Salto", skills: ["mvt-fig2"] }],
       },
       PB: {
         gear: ["Bandas a 1,80 m", "Colchoneta de 20 cm", "Trampolín sencillo"],
@@ -632,7 +649,7 @@ export const RFEG_GAM: readonly Level[] = [
     most: 19,
     page: 27,
     kind: "obligatorio",
-    propose: { "mvt-fig": "308" },
+    propose: { "mvt-fig2": "308" },
     spec: {
       FX: {
         gear: ["Pista de 12 × 12 m", "Diagonal, lateral y diagonal"],
@@ -648,7 +665,7 @@ export const RFEG_GAM: readonly Level[] = [
         reqs: [
           { code: "S1", skills: ["mfx-plancha-mortal", "mfx-rueda", "mfx-pino2s"] },
           { code: "S2", skills: ["mfx-olimpico", "mfx-salto-medio"] },
-          { code: "S3", skills: ["mfx-quinta", "mfx-balanza"] },
+          { code: "S3", skills: ["mfx-quinta", "mfx-balanza"], choice: "la quinta, con brazos y piernas estirados" },
           { code: "S4", skills: ["mfx-pirueta"] },
         ],
       },
@@ -689,7 +706,7 @@ export const RFEG_GAM: readonly Level[] = [
         gear: ["Trampolín sencillo", "Potro a 1,35 m"],
         d: CODE,
         bonus: [{ text: "Salto de 2,40 o más: +0,50; de 2,80, +1,00; de 3,20, +1,50" }, half("Clavar un salto de 2,40 o más")],
-        reqs: [{ code: "Salto", skills: ["mvt-fig"] }],
+        reqs: [{ code: "Salto", skills: ["mvt-fig2"] }],
       },
       PB: {
         gear: ["Bandas a 1,80 m", "Colchoneta de 20 cm", "Trampolín, opcional"],

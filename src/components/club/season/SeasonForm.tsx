@@ -243,7 +243,7 @@ export function SeasonForm({
                 })}
               </div>
               <p className="text-club-soft">
-                En 2027, nacidas en {category.born}: {RHYTHMIC_WORDS[category.apparatus].toLowerCase()} en el Nacional Base{category.cup ? ` y ${RHYTHMIC_WORDS[category.cup].toLowerCase()} en la Copa Base` : ""}. Dura {category.time}.
+                En 2027 son las de {category.born}, por año de nacimiento. {RHYTHMIC_WORDS[category.apparatus]} en el Nacional Base{category.cup ? ` y ${RHYTHMIC_WORDS[category.cup].toLowerCase()} en la Copa Base` : ""}. Dura {category.time}.
               </p>
             </div>
           ) : null}

@@ -27,8 +27,13 @@ interface Drill {
   jump?: boolean;
   /** With each arm or leg. */
   sides?: boolean;
-  /** Counted in climbs. */
+  /** Counted in climbs, or in runs of twenty metres. */
   climbs?: boolean;
+  runs?: boolean;
+  /** Always as many. */
+  reps?: number;
+  /** What who starts does in its place. */
+  easier?: string;
   /** From which grade on, and up to which one. */
   from?: 1 | 2;
   until?: 0 | 1;
@@ -44,29 +49,36 @@ const GENERAL: Record<Area, readonly Drill[]> = {
     { name: "Flexiones con las rodillas apoyadas", area: "empuje" },
     { name: "Flexiones de brazos", area: "empuje" },
     { name: "Flexiones con los pies en alto", area: "empuje" },
+    { name: "Flexiones en pino, con los pies en la pared", area: "empuje" },
   ],
   traccion: [
     { name: "Remo tumbado bajo una barra", area: "traccion" },
     { name: "Dominadas con goma", area: "traccion" },
     { name: "Dominadas con goma, bajando en tres segundos", area: "traccion" },
     { name: "Dominadas", area: "traccion" },
+    { name: "Dominadas con algo de peso", area: "traccion" },
   ],
   piernas: [
     { name: "Sentadillas", area: "piernas" },
     { name: "Subidas al banco a una pierna", area: "piernas", sides: true },
     { name: "Zancadas caminando", area: "piernas", sides: true },
+    { name: "Sentadillas con peso", area: "piernas" },
     { name: "Sentadilla a una pierna, con apoyo", area: "piernas", sides: true },
   ],
   tronco: [
     { name: "Plancha frontal", area: "tronco", hold: [15, 30, 40] },
     { name: "Puente de glúteos a una pierna", area: "tronco", sides: true },
     { name: "Plancha lateral", area: "tronco", hold: [10, 20, 30], sides: true },
-    { name: "Elevaciones de tronco boca abajo", area: "tronco" },
+    { name: "Puente de isquios, deslizando los pies", area: "tronco" },
+    { name: "Plancha frontal, llevando los brazos adelante", area: "tronco", hold: [10, 15, 25] },
   ],
 };
+/** Which of them who starts, who has some years and who trains a lot begin with. In rhythmic, nothing hangs with weight. */
+const FIRST = [0, 1, 3] as const;
 
-const SHAPES: Drill = { name: "Hueco y arco", area: "tronco", hold: [15, 25, 35], for: /./, why: "la línea del cuerpo" };
-const LEG_LIFTS = { name: "Elevaciones de piernas en espaldera", area: "tronco" } as const;
+const SHAPES: Drill = { name: "Hueco, y después arco", area: "tronco", hold: [10, 20, 25], for: /./, why: "la línea del cuerpo" };
+const LEG_LIFTS = { name: "Elevaciones de piernas en espaldera", easier: "Rodillas al pecho, en espaldera", area: "tronco" } as const;
+const SPRINTS = { name: "Carreras con salida rápida", area: "piernas", runs: true, fast: true, from: 1, for: /vt-|carrera|batida/, why: "la carrera de salto" } as const;
 const STRAIGHT_PULL = { name: "Tirón con los brazos rectos y goma", area: "traccion" } as const;
 const ROPE = { name: "Trepa de cuerda", area: "traccion", climbs: true, from: 1 } as const;
 const BLOCKING = { name: "Repulsión de hombros en pino, junto a la pared", area: "empuje", fast: true, from: 1 } as const;
@@ -87,16 +99,18 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     { name: "Pierna arriba sin ayuda", area: "piernas", hold: [5, 8, 10], sides: true, for: /serie|pasaje|zancada|lanz|mant|galope/, why: "la danza" },
     { ...ROPE, for: /kippe|subir|vuelo|imp-/, why: "la tracción" },
     { ...PRESS, for: /quinta|vert|molino|acro/, why: "las verticales con control" },
+    SPRINTS,
     SHAPES,
   ],
   gam: [
-    { name: "Molinos con los pies en el cubo", area: "empuje", for: /mph-|molino/, why: "los molinos" },
+    { name: "Molinos con los pies en el cubo", area: "empuje", until: 1, for: /mph-|molino/, why: "los molinos" },
+    { name: "Molinos en la seta, series largas", area: "empuje", from: 2, for: /mph-|molino/, why: "los molinos" },
     { ...HANDSTAND, until: 0, for: /pino|vertical|quinta|mvt-|cambio/, why: "las verticales" },
     { ...HANDSTAND, name: "Pino en paralelas bajas", from: 1, for: /pino|vertical|quinta|mvt-|cambio/, why: "las verticales" },
     { name: "Apoyo en anillas, con los brazos extendidos", area: "empuje", hold: [5, 10, 15], for: /msr-(apoyo|angulo|subida|pollo|pino|libre|dominacion|olimpico)/, why: "el apoyo en anillas" },
     { name: "Ángulo en paralelas", area: "tronco", hold: [5, 8, 12], for: /angulo|-v$|-90|olimpico|sentado/, why: "los ángulos" },
     { ...LEG_LIFTS, for: /kippe|vela|-90|vuelo|canaria|-v$/, why: "la vela y el kippe" },
-    { name: "Fondos en paralelas", area: "empuje", for: /mpb-|msr-(subida|apoyo)/, why: "el apoyo en paralelas" },
+    { name: "Fondos en paralelas", easier: "Fondos en paralelas, con goma", area: "empuje", for: /mpb-|msr-(subida|apoyo)/, why: "el apoyo en paralelas" },
     { ...STRAIGHT_PULL, for: /kippe|libre|disl|moy|molino|salon/, why: "el kippe, el libre y las dislocaciones" },
     { ...ROPE, name: "Trepa de cuerda, sin piernas", for: /subida|kippe|canaria|msr-|mhb-/, why: "la tracción" },
     { ...BOX, for: /batida|rondada|mortal|mvt-|paloma|salida|doble|pirueta/, why: "la batida y las recepciones" },
@@ -104,19 +118,20 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     { ...PRESS, from: 1, for: /olimpico|subir-pino|quinta/, why: "el Olímpico" },
     { name: "Subida a fuerza con goma", area: "traccion", from: 1, for: /subida|dominacion/, why: "la subida a fuerza" },
     { name: "Plancha agrupada en paralelas bajas", area: "empuje", hold: [5, 5, 8], from: 2, for: /dominacion|olimpico|pollo/, why: "la fuerza en anillas" },
+    SPRINTS,
     SHAPES,
   ],
   gr: [
     { name: "Pierna arriba sin ayuda, delante, al lado y atrás", area: "piernas", hold: [5, 8, 10], sides: true, for: /gb-|gr-/, why: "los equilibrios y las rotaciones" },
-    { name: "Relevés a una pierna", area: "piernas", sides: true, for: /gb-|gr-/, why: "los equilibrios y las rotaciones" },
-    { name: "Saltos pequeños seguidos, solo con los tobillos", area: "piernas", for: /gj-/, why: "los saltos" },
+    { name: "Relevés a una pierna", area: "piernas", sides: true, for: /g[bjr]-/, why: "los pies" },
+    { name: "Saltos pequeños seguidos, solo con los tobillos", area: "piernas", reps: 15, for: /gj-/, why: "los saltos" },
     { name: "Zancadas seguidas, con impulso", area: "piernas", fast: true, from: 1, for: /gj-/, why: "los saltos" },
     { name: "Elevaciones de tronco, boca abajo", area: "tronco", for: /gb-|gj-|gr-|gw-/, why: "las flexiones de tronco" },
-    { name: "Abdominales en V", area: "tronco", for: /gj-|gk-/, why: "los saltos y las rotaciones de los riesgos" },
+    { name: "Abdominales en V", easier: "Rodillas al pecho, desde el suelo", area: "tronco", for: /gj-|gk-/, why: "los saltos y las rotaciones de los riesgos" },
     { name: "Equilibrio en relevé, con los ojos cerrados", area: "piernas", hold: [5, 8, 12], sides: true, for: /gb-|gr-/, why: "los equilibrios" },
-    { name: "Lanzamientos de balón ligero, sentada", area: "empuje", fast: true, for: /ga-|gk-|gc-/, why: "los lanzamientos" },
+    { name: "Lanzamientos de balón ligero, desde el suelo", area: "empuje", fast: true, for: /ga-|gk-|gc-/, why: "los lanzamientos" },
     { name: "Pino contra la pared", area: "empuje", hold: [5, 8, 10], for: /gk-/, why: "los elementos preacrobáticos" },
-    { ...SHAPES, why: "la postura" },
+    { name: "Hueco", area: "tronco", hold: [10, 20, 30], for: /./, why: "la postura" },
   ],
 };
 
@@ -135,7 +150,7 @@ const PREVENT: Record<Discipline, ReadonlyArray<readonly [string, string]>> = {
 
 /** SOURCED (NSCA, 2009, tables 2 and 3): sets, repetitions and rest of who starts, of who has been at it for some time and of who trains a lot. */
 const TABLE = [
-  { sets: [1, 2], reps: [10, 15], rest: "1 minuto" },
+  { sets: [1, 2], reps: [10, 15], rest: "1 minuto, o en circuito como un juego" },
   { sets: [2, 3], reps: [8, 12], rest: "1 a 2 minutos" },
   { sets: [3, 4], reps: [6, 10], rest: "2 a 3 minutos" },
 ] as const;
@@ -193,15 +208,19 @@ export function doseOf(at: Moment): { general: [number, number]; special: [numbe
       transitorio: [sets[0], reps[1]] as [number, number],
     }[at.period],
     // SOURCED: from one to three sets of three to six, and not until they are tired (NSCA).
-    fast: [less(Math.min(3, sets[1])), at.period === "general" ? 3 : 5],
+    fast: [less(at.period === "transitorio" ? 2 : Math.min(3, sets[1])), at.period === "general" || at.period === "transitorio" ? 3 : 5],
     rest,
   };
 }
 
-const textOf = (drill: Drill, [sets, reps]: readonly [number, number], fast: readonly [number, number], grade: 0 | 1 | 2) => {
+/** What is held grows with the year. OURS. */
+const HELD = [0.7, 0.85, 1, 1.15] as const;
+const textOf = (drill: Drill, [sets, reps]: readonly [number, number], fast: readonly [number, number], grade: 0 | 1 | 2, meso: number) => {
   if (drill.climbs) return sets === 1 ? "1 subida" : `${sets} subidas`;
+  if (drill.runs) return `${fast[0]} × 20 m`;
   const [many, one] = drill.fast ? fast : [sets, reps];
-  return `${many} × ${drill.hold ? `${drill.hold[grade]} s` : one}${drill.sides ? ", cada lado" : ""}`;
+  const seconds = drill.hold && Math.max(5, Math.round(drill.hold[grade] * HELD[Math.min(meso, HELD.length - 1)]!));
+  return `${many} × ${seconds ? `${seconds} s` : (drill.reps ?? one)}${drill.sides ? ", cada lado" : ""}`;
 };
 
 /** Minutes that a set takes, with its rest and in pairs: one works while the other rests. OURS. */
@@ -221,18 +240,24 @@ export function physicalOf(
     working: readonly string[];
     /** There is room for landings from the box. */
     jumps: boolean;
+    /** They compete in three days or less. */
+    close: boolean;
   }
 ): { strength: Exercise[]; stretch: Exercise[]; stretching: number; jumps: number; rest: string } {
   const { sport, period, minutes, i } = at;
   const grade = gradeOf(at);
   // SOURCED: three times 30 seconds, three days a week (Donti, 2021, gymnasts of 8 to 10), after the class and not just before jumping.
-  const stretching = minutes >= 40 ? 15 : minutes >= 25 ? 10 : minutes >= 20 ? 5 : 0;
+  // SOURCED: in the week of a competition, two short sessions of strength at most (Gymnastics BC). OURS: and none in the three days before. The
+  // other days, what looks after the joints, and more flexibility, as the same manual asks.
+  const resting = at.micro === "C" && (i > 1 || at.close);
+  const stretching = resting ? Math.max(0, minutes - 10) : minutes >= 40 ? 15 : minutes >= 25 ? 10 : minutes >= 20 ? 5 : 0;
   const times = stretching >= 15 ? 3 : 2;
   const poses = STRETCH[sport];
   const stretch: Exercise[] = [
     ...Array.from({ length: stretching >= 10 ? 3 : 2 }, (_, k) => poses[k ? 1 + ((k - 1 + i + at.week) % (poses.length - 1)) : 0]!)
       .filter((one, k, all) => all.indexOf(one) === k)
-      .map((name): Exercise => ({ side: "flexibilidad", name, dose: `${times} × 30 s` })),
+      // A bridge is short and from the shoulders.
+      .map((name): Exercise => ({ side: "flexibilidad", name, dose: /^Puente/.test(name) ? `2 × ${grade ? 15 : 10} s` : `${times} × 30 s` })),
     ...(stretching ? [{ side: "flexibilidad" as const, name: ACTIVE, dose: `2 × ${[5, 8, 10][grade]} s` }] : []),
   ];
   const left = minutes - stretching;
@@ -241,8 +266,7 @@ export function physicalOf(
   const three = ([sets, reps]: [number, number]): [number, number] => [left < 20 ? Math.min(3, sets) : sets, reps];
   const dose = { ...whole, general: three(whole.general), special: three(whole.special) };
 
-  // SOURCED: in the week of a competition, two short sessions of strength at most (Gymnastics BC). The other days, what looks after the joints.
-  if (at.micro === "C" && i > 1) {
+  if (resting) {
     return { strength: PREVENT[sport].map(([name, text]) => ({ side: "prevencion", name, dose: text })), stretch, stretching, jumps: 0, rest: "" };
   }
 
@@ -252,15 +276,18 @@ export function physicalOf(
   const each = Math.max(sets, dose.general[0]) * PER_SET[grade];
   const many = clamp(Math.round((left - planned) / each), 2, 6 + grade);
   // One exercise for each part of the body is enough of the general: what is over goes to the special.
-  const general = clamp(Math.round((many * (100 - specialShare(at))) / 100), 1, Math.min(4, many - 1));
+  const general = clamp(Math.round((many * (100 - specialShare(at))) / 100), 1, Math.min(at.split ? 3 : 4, many - 1));
   const special = many - general;
   const running = planned ? clamp(Math.round(left - many * each), planned, 12) : 0;
 
-  const areas: readonly Area[] = at.split ? (i % 2 ? ["traccion", "tronco"] : ["empuje", "piernas"]) : ["empuje", "piernas", "traccion", "tronco"];
+  const areas: readonly Area[] = at.split ? (i % 2 ? ["traccion", "tronco", "piernas"] : ["empuje", "piernas", "tronco"]) : ["empuje", "piernas", "traccion", "tronco"];
   // The exercises change with each mesocycle, about every four weeks (SOURCED: Pochini; Gymnastics BC), and not in between.
   const drills = Array.from({ length: general }, (_, k) => {
     const at0 = k + (at.split ? 0 : i * general);
-    return GENERAL[areas[at0 % areas.length]!][grade + ((at.meso + Math.floor(k / areas.length)) % 2)]!;
+    const area = areas[at0 % areas.length]!;
+    // Coming back, everybody does the easy ones.
+    const first = at.name === "Introductorio" ? Math.min(1, FIRST[grade]) : sport === "gr" && grade ? 1 : FIRST[grade];
+    return GENERAL[area][first + ((at.meso + Math.floor(k / areas.length)) % 2)]!;
   });
   const able = SPECIAL[sport].filter(({ from = 0, until = 2, jump }) => from <= grade && until >= grade && (!jump || at.jumps));
   const today = able.filter(({ area }) => areas.includes(area));
@@ -275,8 +302,8 @@ export function physicalOf(
   const chosen = Array.from({ length: Math.min(special, pool.length) }, (_, k) => pool[(k + shift * special) % pool.length]!).filter((one, k, all) => all.indexOf(one) === k);
 
   const strength: Exercise[] = [
-    ...drills.map((one): Exercise => ({ side: "general", name: one.name, dose: textOf(one, dose.general, dose.fast, grade) })),
-    ...chosen.map((one): Exercise => ({ side: "especial", name: one.name, dose: textOf(one, dose.special, dose.fast, grade), why: one.why })),
+    ...drills.map((one): Exercise => ({ side: "general", name: one.name, dose: textOf(one, dose.general, dose.fast, grade, at.meso) })),
+    ...chosen.map((one): Exercise => ({ side: "especial", name: (grade ? undefined : one.easier) ?? one.name, dose: textOf(one, dose.special, dose.fast, grade, at.meso), why: one.why })),
     ...(running
       ? [
           {
@@ -290,24 +317,20 @@ export function physicalOf(
   return { strength, stretch, stretching, jumps: chosen.some(({ jump }) => jump) ? dose.fast[0] * dose.fast[1] : 0, rest: dose.rest };
 }
 
-// ---------- The year of the physical preparation, mesocycle by mesocycle
+// ---------- The year of the physical preparation
 
-/** What the physical work is for in each mesocycle. In our words, from Cano and Moreira (2014), Pochini and Gymnastics BC (2020). */
-const AIMS: Record<string, string> = {
-  Introductorio: "Volver poco a poco: todo el cuerpo, sin peso y con buena postura",
-  "Básico desarrollador": "Ganar fuerza: la carga sube cada semana",
-  "Básico estabilizador": "Asentar la fuerza: la carga deja de subir y el cuerpo la asimila",
-  "Preparatorio de control": "Llevar la fuerza a los elementos: gestos parecidos, pocos y rápidos",
-  Precompetitivo: "Mantener: menos series, con la misma dificultad",
-  Competitivo: "Llegar con fuerza y descansados: lo justo para no perderla",
-  Recuperación: "Descansar moviéndose: otros deportes, nadar, jugar",
+/** What the physical work is for. In our words, from Cano and Moreira (2014), Pochini and Gymnastics BC (2020). */
+const AIMS: Record<"vuelta" | Period, string> = {
+  vuelta: "Todo el cuerpo, sin peso y con buena postura",
+  general: "Ganar fuerza: la carga sube cada semana, y una de cada cuatro baja",
+  especial: "Llevar esa fuerza a los elementos: gestos parecidos, pocos y rápidos",
+  competitivo: "Mantener: menos series con la misma dificultad, y llegar descansados",
+  transitorio: "Descansar moviéndose: otros deportes, nadar, jugar",
 };
-export const aimOf = (name: string) => AIMS[name] ?? AIMS["Básico desarrollador"]!;
 
 export interface PhysicalBlock {
-  n: number;
-  name: string;
-  period: Period;
+  /** Coming back is a part of the general period with doses of its own. */
+  part: "vuelta" | Period;
   /** First and last week. */
   from: number;
   to: number;
@@ -319,15 +342,23 @@ export interface PhysicalBlock {
   rest: string;
 }
 const range = (one: number, other: number) => (one === other ? `${one}` : `${Math.min(one, other)} a ${Math.max(one, other)}`);
-/** Each mesocycle, with its doses from its first week to its last. */
+/** The year in five lines: in each one, the doses of its mesocycles from the first week to the last. */
 export function physicalYear(
   who: Pick<Moment, "sport" | "stage" | "youngest">,
   mesos: ReadonlyArray<{ n: number; name: string; period: Period; weeks: readonly number[] }>
 ): PhysicalBlock[] {
-  return mesos.map(({ n, name, period, weeks }) => {
-    const at = (week: number): Moment => ({ ...who, period, micro: "O", meso: n, name, week, weeks: weeks.length });
-    const [first, last] = [doseOf(at(0)), doseOf(at(weeks.length - 1))];
-    const said = (key: "general" | "special" | "fast") => `${range(first[key][0], last[key][0])} × ${range(first[key][1], last[key][1])}`;
-    return { n, name, period, from: weeks[0]!, to: weeks.at(-1)!, aim: aimOf(name), special: specialShare({ stage: who.stage, period, name }), general: said("general"), specific: said("special"), fast: said("fast"), rest: first.rest };
-  });
+  const out: PhysicalBlock[] = [];
+  for (const { n, name, period, weeks } of mesos) {
+    const part = name === "Introductorio" ? "vuelta" : period;
+    const last = out.at(-1);
+    if (last?.part === part) {
+      last.to = weeks.at(-1)!;
+      continue;
+    }
+    const at = (week: number): Moment => ({ ...who, period, micro: "O", meso: n, name, week, weeks: Math.max(2, weeks.length) });
+    const [first, end] = [doseOf(at(0)), doseOf(at(Math.max(2, weeks.length) - 1))];
+    const said = (key: "general" | "special" | "fast") => `${range(first[key][0], end[key][0])} × ${range(first[key][1], end[key][1])}`;
+    out.push({ part, from: weeks[0]!, to: weeks.at(-1)!, aim: AIMS[part], special: specialShare({ stage: who.stage, period, name }), general: said("general"), specific: said("special"), fast: said("fast"), rest: first.rest });
+  }
+  return out;
 }
