@@ -58,6 +58,17 @@ facturación ZA en Live, revisión legal y aprobación final.
 Historial: el 26-10-2026 Elvis declaró que preveía darse de alta; ese día se
 preparó el perfil único y se bloqueó Live.
 
+Estado del 28-12-2026: **sigue cerrado**. La compra entera del plan Club con sede
+extra funciona en staging (pago, plan, borrador ZA, sedes, baja y reactivación).
+En Live están los cuatro precios actuales, el Tax Rate y el webhook de
+zaltyko.com, y lo del cobro es idéntico en las dos bases de datos. Faltan, y los
+pone Elvis: NIF y domicilio, la clave secreta y el secreto de firma Live, y la
+clave restringida de n8n. Con todo eso puesto, la readiness sigue pidiendo
+`legal_texts`, `invoicing_integration` y `live_release`. El portal de Stripe
+queda sin historial de facturas y sin edición de datos, como se decidió el
+13-11. En los correos de Stripe hay que apagar además el PDF adjunto: el recibo
+de un pago lleva pegada la factura de Stripe si está encendido.
+
 ## Fuente y lugar de edición
 
 `src/lib/launch/commercial-launch-profile.ts` contiene el perfil único consumido
