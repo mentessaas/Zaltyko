@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-28 — Al renovar, el club ya no cae a Gratis
+
+- Al acabar el periodo, Stripe tarda cerca de una hora en cobrar el siguiente (61 minutos en el cobro de pruebas del 14 de diciembre). En ese rato el club pasaba a Gratis y, con más de 30 gimnastas, no podía cambiar nada.
+- **Siete días de margen** para la suscripción activa o con un pago pendiente. Quien pidió la baja termina el día que se le dijo, y una suscripción cancelada, pausada o dada por impagada no tiene margen.
+- La regla está una sola vez, en `src/modules/saas-billing/domain/renewal-margin.ts`, y la usan el plan del club y el cobro automático de cuotas. Con un pago pendiente, el cobro automático de cuotas sigue parado, como antes.
+- «Plan y facturación» dice que se está cobrando la renovación o hasta qué día sigue en Club si el cobro ha fallado. Ya no manda a unas facturas que están ocultas.
+- Sin SQL ni interruptores. Los cobros reales siguen cerrados.
+
 ## 2026-12-28 — «Tu semana»: una cosa que hacer por el club (apagada)
 
 - Página nueva dentro de Hoy, para la propiedad y la administración con todas las sedes. Dice una sola cosa que hacer, a quién y con el mensaje escrito; al terminarla ofrece la siguiente. Tres por semana como mucho, una por área: marketing, ventas, servicio y administración.
@@ -14,7 +22,7 @@ source:
 - Un solo mensaje por familia y semana: quien ha dejado de venir recibe una llamada y no el recordatorio de la cuota.
 - El correo del lunes pasa a ser esa cosa y un botón para quien tiene la página, sin nombres de gimnastas.
 - Lo que se marca queda en el registro de acciones del club. Sin SQL ni tabla nueva.
-- Interruptor `ZALTYKO_BUSINESS_WEEK_ENABLED`, apagado en todos los entornos. Sin la lista de espera ni los grupos de septiembre: falta de dónde leerlos. Nadie que dirija un club la ha juzgado aún. `docs/producto/tu-semana-del-negocio.md`.
+- Interruptor `ZALTYKO_BUSINESS_WEEK_ENABLED`, encendido solo en staging. Sin la lista de espera ni los grupos de septiembre: falta de dónde leerlos. Nadie que dirija un club la ha juzgado aún. `docs/producto/tu-semana-del-negocio.md`.
 
 ## 2026-12-27 — Los ejercicios de competición de cada grupo (apagados en producción)
 
