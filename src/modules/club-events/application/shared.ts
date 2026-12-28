@@ -4,7 +4,6 @@ import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { areTablesExact, rows } from "@/modules/coach-account/application/coach-account";
-import { createOrganizationLogoUrlForOrganization } from "@/modules/organizations/infrastructure/organization-logo-storage";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError, type OperationalErrorCode } from "@/modules/shared/domain/operational-error";
 
@@ -292,6 +291,8 @@ export const toPoster = (event: EventRow, categories: EventCategory[], logoUrl: 
 /** The logo of whoever organises. A poster without it is still a poster: a failure of the storage does not stop the page. */
 export async function organiserLogo(event: EventRow): Promise<string | null> {
   try {
+    // Only when there is a poster to draw: the frame of the club reads this file too, and it does not need the storage.
+    const { createOrganizationLogoUrlForOrganization } = await import("@/modules/organizations/infrastructure/organization-logo-storage");
     return await createOrganizationLogoUrlForOrganization(event.organization_id);
   } catch (error) {
     logger.error("club_events.logo_failed", error instanceof Error ? error : undefined);
