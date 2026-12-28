@@ -23,7 +23,7 @@ describe("plantilla Excel de la importación", () => {
       "Nombre del tutor",
       "Apellidos del tutor",
       "Email del tutor",
-      "Teléfono del tutor (+34600000000, sin espacios)",
+      "Teléfono del tutor",
       "Parentesco",
     ]);
     expect((sheet.H2 as XLSX.CellObject | undefined)?.z).toBe("@");

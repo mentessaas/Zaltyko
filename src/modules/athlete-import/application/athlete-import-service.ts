@@ -47,7 +47,7 @@ import {
 } from "../domain/athlete-import-rows";
 import { type ParsedImportFile, parseAthleteImportFile, parsePastedAthletes } from "./athlete-import-file";
 import { classifyImportRows } from "./athlete-import/classify";
-import { authorizeImport, loadAcademyToday, loadImportContext, loadPastedGroupNames } from "./athlete-import/context";
+import { authorizeImport, loadAcademyPlace, loadImportContext, loadPastedGroupNames } from "./athlete-import/context";
 import type { AthleteImportPreview, AthleteImportResult } from "./athlete-import/model";
 import { buildPreview, mappingOnlyPreview } from "./athlete-import/preview";
 import { ATHLETE_IMPORT_EVENT, importResultPayloadSchema, writeImport } from "./athlete-import/write";
@@ -157,9 +157,13 @@ async function withoutPersonalData<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-function validateRows(file: ParsedImportFile, mapping: AthleteImportMapping, today: string): NormalizedImportRow[] {
+function validateRows(
+  file: ParsedImportFile,
+  mapping: AthleteImportMapping,
+  { today, country }: { today: string; country: string | null }
+): NormalizedImportRow[] {
   return file.rows.map((row) => {
-    const validated = validateImportRow(row.cells, mapping, row.row, today);
+    const validated = validateImportRow(row.cells, mapping, row.row, today, country);
     const read = file.issues?.get(row.row);
     return read ? { ...validated, issues: [...read, ...validated.issues] } : validated;
   });
@@ -208,9 +212,9 @@ export async function previewAthleteImport(
       });
       const problems = mappingProblems(mapping, file.headers.length);
       if (problems.length > 0) return mappingOnlyPreview(file, mapping, problems, token);
-      const today = await loadAcademyToday(tx, input.organizationId);
-      const rows = validateRows(file, mapping, today);
-      const context = await loadImportContext(tx, input.organizationId, today, rows, input.pasted?.groupId);
+      const place = await loadAcademyPlace(tx, input.organizationId);
+      const rows = validateRows(file, mapping, place);
+      const context = await loadImportContext(tx, input.organizationId, place.today, rows, input.pasted?.groupId);
       return buildPreview(file, mapping, token, classifyImportRows(rows, context), context);
     });
   });
@@ -237,9 +241,9 @@ export async function confirmAthleteImport(
       if (problems.length > 0) {
         throw new OperationalError("IMPORT_FILE_INVALID", problems.join(" "), 422, { reason: "MAPPING" });
       }
-      const today = await loadAcademyToday(tx, input.organizationId);
-      const rows = validateRows(file, input.mapping, today);
-      const context = await loadImportContext(tx, input.organizationId, today, rows, input.pasted?.groupId);
+      const place = await loadAcademyPlace(tx, input.organizationId);
+      const rows = validateRows(file, input.mapping, place);
+      const context = await loadImportContext(tx, input.organizationId, place.today, rows, input.pasted?.groupId);
       const groupIds = [
         ...new Set(
           classifyImportRows(rows, context).flatMap((item) => (item.plan?.group ? [item.plan.group.groupId] : []))
@@ -297,7 +301,7 @@ export async function confirmAthleteImport(
       for (const groupId of prepared.groupIds) await lockGroupCapacity(tx, input.organizationId, groupId);
 
       // Decide again on the state now visible under the locks.
-      const today = await loadAcademyToday(tx, input.organizationId);
+      const { today } = await loadAcademyPlace(tx, input.organizationId);
       const context = await loadImportContext(tx, input.organizationId, today, prepared.rows, input.pasted?.groupId);
       const classified = classifyImportRows(prepared.rows, context);
       const locked = new Set(prepared.groupIds);

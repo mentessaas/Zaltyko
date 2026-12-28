@@ -57,12 +57,15 @@ export async function authorizeImport(
 
 /**
  * Civil date of the academy: the time zone of its first active site (by
- * creation), or UTC when it has none.
+ * creation), or UTC when it has none. And its country, to read telephones.
  *
  * @internal Uso exclusivo de athlete-import/*; la API pública está en
  * athlete-import-service.ts.
  */
-export async function loadAcademyToday(tx: TransactionClient, organizationId: string): Promise<string> {
+export async function loadAcademyPlace(
+  tx: TransactionClient,
+  organizationId: string
+): Promise<{ today: string; country: string | null }> {
   const result = await tx.execute(sql`
     select coalesce((
       select (current_timestamp at time zone location.timezone)::date::text
@@ -71,13 +74,14 @@ export async function loadAcademyToday(tx: TransactionClient, organizationId: st
         and location.is_active = true
       order by location.created_at, location.id
       limit 1
-    ), current_date::text) as today
+    ), current_date::text) as today,
+    (select academy.country_code from zaltyko.organizations as academy where academy.id = ${organizationId}::uuid) as country
   `);
-  const today = (result.rows[0] as { today?: unknown } | undefined)?.today;
+  const { today, country } = (result.rows[0] ?? {}) as { today?: unknown; country?: unknown };
   if (typeof today !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(today)) {
     throw new OperationalError("FEATURE_NOT_AVAILABLE", "No se pudo comprobar la fecha de la academia", 503);
   }
-  return today;
+  return { today, country: typeof country === "string" ? country : null };
 }
 
 /**

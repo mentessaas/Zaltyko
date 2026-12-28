@@ -32,6 +32,12 @@ const FULL_NAME_HEADERS = new Set([
   "gimnastas",
   "alumna",
   "alumno",
+  "alumnas",
+  "alumnos",
+  "nina",
+  "ninas",
+  "nombre de la alumna",
+  "nombre del alumno",
 ]);
 
 /** «[12/9/26, 17:32] Marta: » or «12/9/26, 17:32 - Marta: », as WhatsApp copies messages. */
@@ -171,7 +177,7 @@ function titledTable(records: PastedRow[]): PastedTable {
 const contactNotice = (contacts: readonly string[]) =>
   warning(
     "CONTACT_NOT_IMPORTED",
-    `No se guarda ${contacts.map((value) => `«${value}»`).join(", ")}: falta de quién es. Añade el tutor desde su ficha.`
+    `No se guarda ${contacts.map((value) => `«${value}»`).join(", ")}: falta de quién es. Añade en tu lista una columna «Madre o padre» con su nombre.`
   );
 const textNotice = (texts: readonly string[]) =>
   warning("TEXT_NOT_IMPORTED", `No se importa ${texts.map((value) => `«${value}»`).join(", ")}.`);
