@@ -250,7 +250,7 @@ describe("her record", () => {
   });
 
   it("asks before two families become one, saying who pays, and sends her answer", async () => {
-    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Rosa Molina", gymnasts: ["Vera Molina"], payer: "Luis Molina" } };
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Rosa Molina", families: [{ familyId: "fam", gymnasts: ["Vera Molina"], payer: "Luis Molina" }] } };
     answers = [[/adults/, (_url, init) => {
       if (JSON.parse(String(init!.body)).sameFamily === undefined) return new Response(JSON.stringify(match), { status: 409 });
       return { familyId: "f", joined: false };
@@ -269,7 +269,7 @@ describe("her record", () => {
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await user.click(await screen.findByRole("button", { name: "No, es otra familia" }));
     expect(await screen.findByText("Rosa Molina ya está en su ficha.")).toBeTruthy();
-    expect(calls(/adults/).map(({ init }) => JSON.parse(String(init!.body)).sameFamily)).toEqual([undefined, undefined, false]);
+    expect(calls(/adults/).map(({ init }) => JSON.parse(String(init!.body)).sameFamily)).toEqual([undefined, undefined, null]);
   });
 
   it("does not offer it to who sees only one site", async () => {

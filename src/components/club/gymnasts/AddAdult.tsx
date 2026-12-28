@@ -7,7 +7,7 @@ import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
 import { ClubButton } from "../controls";
 import { fieldClass } from "../schedule/fields";
-import { familyMatch, familyMeans, familyQuestion, OTHER_FAMILY, SAME_FAMILY } from "./same-family";
+import { familyAnswers, familyMatch, familyMeans, familyQuestion } from "./same-family";
 
 /** Her mother, her father or whoever answers for her: a name and how to reach that person. The first one is who pays. */
 export function AddAdult({ organizationId, athleteId, girl, first, onAdded }: { organizationId: string; athleteId: string; girl: string; first: boolean; onAdded: () => void }) {
@@ -29,7 +29,7 @@ export function AddAdult({ organizationId, athleteId, girl, first, onAdded }: { 
     if (match) question.current?.focus();
   }, [match]);
 
-  async function save(sameFamily?: boolean) {
+  async function save(sameFamily?: string | null) {
     if (asking.current) return;
     asking.current = true;
     setBusy(true);
@@ -74,12 +74,11 @@ export function AddAdult({ organizationId, athleteId, girl, first, onAdded }: { 
           </p>
           <p className="text-club-soft">{familyMeans(match, girl)}</p>
           <p className="flex flex-wrap gap-2">
-            <ClubButton aria-disabled={busy} onClick={() => void save(true)}>
-              {busy ? "Guardando…" : SAME_FAMILY}
-            </ClubButton>
-            <ClubButton tone="soft" aria-disabled={busy} onClick={() => void save(false)}>
-              {OTHER_FAMILY}
-            </ClubButton>
+            {familyAnswers(match).map(({ label, sameFamily }, at, all) => (
+              <ClubButton key={label} tone={all.length === 2 && !at ? "go" : "soft"} aria-disabled={busy} onClick={() => void save(sameFamily)}>
+                {label}
+              </ClubButton>
+            ))}
             <ClubButton tone="ghost" aria-disabled={busy} onClick={() => setMatch(null)}>
               Volver
             </ClubButton>

@@ -11,7 +11,7 @@ import {
 } from "@/modules/admissions/domain/trial-request";
 
 import { whatsappHref } from "@/components/club/gymnasts/facts";
-import { familyMatch, familyMeans, familyQuestion, OTHER_FAMILY, SAME_FAMILY } from "@/components/club/gymnasts/same-family";
+import { familyAnswers, familyMatch, familyMeans, familyQuestion } from "@/components/club/gymnasts/same-family";
 import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
 import { ownerTab, ownerTone, ownerUi } from "./owner-ui";
@@ -520,12 +520,17 @@ export function OwnerTrialRequestsWorkspace({
                       <p role="alert" className="font-semibold text-z-ink">{familyQuestion(match.found)}</p>
                       <p className={ownerUi.help}>{familyMeans(match.found, item.athleteGivenName)}</p>
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" className={ownerUi.primaryButton} disabled={busy} onClick={() => void convert(item, { ...match.body, sameFamily: true })}>
-                          {SAME_FAMILY}
-                        </button>
-                        <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => void convert(item, { ...match.body, sameFamily: false })}>
-                          {OTHER_FAMILY}
-                        </button>
+                        {familyAnswers(match.found).map(({ label, sameFamily }, at, all) => (
+                          <button
+                            key={label}
+                            type="button"
+                            className={all.length === 2 && !at ? ownerUi.primaryButton : ownerUi.secondaryButton}
+                            disabled={busy}
+                            onClick={() => void convert(item, { ...match.body, sameFamily })}
+                          >
+                            {label}
+                          </button>
+                        ))}
                         <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => setMatch(null)}>
                           Volver
                         </button>

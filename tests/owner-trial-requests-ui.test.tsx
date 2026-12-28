@@ -174,7 +174,7 @@ describe("bandeja de solicitudes", () => {
   });
 
   it("si el club ya tiene a quien escribió, pregunta antes de juntar las familias", async () => {
-    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", gymnasts: ["Vega Pérez"], payer: null } };
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", families: [{ familyId: "fam", gymnasts: ["Vega Pérez"], payer: null }] } };
     fetchMock
       .mockResolvedValueOnce(json(200, { ok: true, data: page() }))
       .mockResolvedValueOnce(json(409, match))
@@ -189,7 +189,21 @@ describe("bandeja de solicitudes", () => {
     expect(form.className).toBe("hidden");
     fireEvent.click(screen.getByRole("button", { name: "Sí, es la misma familia" }));
     expect(await screen.findByText(/Lúa ya tiene ficha, con Ana Pérez/)).toBeInTheDocument();
-    expect(JSON.parse(String(fetchMock.mock.calls[2]![1]?.body))).toMatchObject({ familyName: "Pérez", sameFamily: true, expectedRevision: 1 });
+    expect(JSON.parse(String(fetchMock.mock.calls[2]![1]?.body))).toMatchObject({ familyName: "Pérez", sameFamily: "fam", expectedRevision: 1 });
+  });
+
+  it("si esa persona está en varias familias, deja elegir con cuál va", async () => {
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", families: [{ familyId: "una", gymnasts: ["Vega Pérez", "Sol Pérez"], payer: null }, { familyId: "otra", gymnasts: ["Gala Ruiz"], payer: null }] } };
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, data: page() })).mockResolvedValueOnce(json(409, match)).mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } })).mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    fireEvent.submit(screen.getByRole("form", { name: "La ficha de Lúa" }));
+    expect(await screen.findByText("Ana Pérez ya está en 2 familias del club. ¿Con cuál va?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Con ninguna: es otra familia" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Con Vega Pérez y Sol Pérez" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Con Gala Ruiz" }));
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[2]![1]?.body))).toMatchObject({ sameFamily: "otra" });
   });
 
   it("ofrece eliminar datos personales solo en descartadas y pide confirmación", async () => {

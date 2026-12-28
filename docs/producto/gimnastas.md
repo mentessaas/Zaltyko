@@ -39,7 +39,7 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
 - **Familia** says who pays and adds an adult without leaving the record: name, telephone as it is written and e-mail (`AddAdult.tsx`,
   `POST /api/v1/owner/athletes/{id}/adults`). The first one is who pays. Nothing is sent and no account is created.
 - If the club already has somebody with that name and that telephone or e-mail, it asks "¿Es la misma familia?", saying with whom she is and who pays
-  (`FAMILY_MATCH`, `sameFamily`). Without her answer nothing is joined: one family shares its fees and what each parent sees, no screen can part it, and
+  (`FAMILY_MATCH`, `sameFamily`); if that person is in several families, it asks with which one. Without her answer nothing is joined: one family shares its fees and what each parent sees, no screen can part it, and
   anybody can write a name in the public form.
 - A request for a trial becomes a record with whoever asked for it: name, telephone and e-mail go with the gymnast (`convertTrialRequest`), with the same question.
 

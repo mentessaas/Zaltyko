@@ -414,7 +414,7 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
 
   it("quien escribe con los datos de una madre del club no mete a nadie en su familia: lo decide la dirección", async () => {
     const ownerScope = await scopeFor(ownerA.userId, a.organizationId);
-    const convert = (requestId: string, sameFamily?: boolean) =>
+    const convert = (requestId: string, sameFamily?: string | null) =>
       convertTrialRequest({ scope: ownerScope, userId: ownerA.userId, requestId, command: { ...enrollmentCommand(a.organizationId), sameFamily } });
     const familyOf = async (athleteId: string | null) =>
       (await db.execute(sql`select family_id::text as id from zaltyko.family_members where athlete_id = ${athleteId}::uuid and ends_on is null`)).rows as Array<{ id: string }>;
@@ -426,16 +426,16 @@ describe.skipIf(!disposablePgEnabled)("solicitudes de prueba en PostgreSQL desec
     const second = await again();
     const before = await athleteCount(a.organizationId);
     await expect(convert(second.requestId)).rejects.toMatchObject({
-      code: "FAMILY_MATCH", status: 409, details: { adult: "Persona Sintética", gymnasts: ["Lúa Sintética Prueba"], payer: "Persona Sintética" },
+      code: "FAMILY_MATCH", status: 409, details: { adult: "Persona Sintética", families: [{ familyId: family!.id, gymnasts: ["Lúa Sintética Prueba"], payer: "Persona Sintética" }] },
     });
     // Nada a medias: ni la ficha, y la solicitud sigue abierta para responder.
     expect(await athleteCount(a.organizationId)).toBe(before);
-    const sister = await convert(second.requestId, true);
+    const sister = await convert(second.requestId, family!.id);
     expect(await familyOf(sister.convertedAthleteId)).toEqual([family]);
     const [note] = (await db.execute(sql`select after from zaltyko.audit_log where action = 'admission_request.converted' and target_id::text = ${second.requestId}`)).rows as Array<{ after: object }>;
     expect(note!.after).toMatchObject({ joined: true, familyId: family!.id });
 
-    const stranger = await convert((await again()).requestId, false);
+    const stranger = await convert((await again()).requestId, null);
     expect(await familyOf(stranger.convertedAthleteId)).not.toEqual([family]);
     expect(await familyOf(stranger.convertedAthleteId)).toHaveLength(1);
   });
