@@ -1,4 +1,5 @@
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { isClubEventsFlagOn } from "@/modules/club-events/domain/club-event";
 
 import { isSaasCheckoutEnabled } from "./commercial-launch-profile";
 import { ESSENTIAL_FAQS } from "./essential-public-catalog";
@@ -25,8 +26,13 @@ const CLUB_ANSWERS: Record<string, string> = {
     "Sí, por invitación. En el menú, abres «Club», la invitas y le pasas tú el enlace, por WhatsApp por ejemplo. En Gratis cabe una persona además de ti. Con su propia cuenta ve las clases de hoy y pasa lista desde el móvil, sin instalar nada. No ve las cuotas, el plan ni los ajustes del club.",
   "¿Zaltyko cobra a las familias?":
     "No. Preparas las cuotas del mes de cada familia y apuntas tú los pagos que recibes (transferencia, efectivo, tarjeta en el club u otro), así ves quién debe, cuánto y desde cuándo. El plan de tu academia en Zaltyko es aparte y no se mezcla con esas cuotas.",
-  "¿Qué pasa con los datos de los menores?":
-    "Cada academia ve solo lo suyo. Una entrenadora ve las clases de sus sedes, sin las cuotas, y las notas de cada gimnasta solo las lee tu equipo. Los permisos y la información a las familias siguen siendo cosa del club.",
+  "¿Qué pasa con los datos de los menores?": [
+    "Cada academia ve solo lo suyo.",
+    isClubEventsFlagOn() && "Si va a un evento de otro club, elige ella qué nombres manda, y en Zaltyko se borran 30 días después.",
+    "Una entrenadora ve las clases de sus sedes, sin las cuotas, y las observaciones de cada gimnasta solo las lee tu equipo. Los permisos y la información a las familias siguen siendo cosa del club.",
+  ]
+    .filter(Boolean)
+    .join(" "),
   "¿Qué pasa al terminar la prueba o si cancelo?":
     "La prueba de Club dura 30 días, una vez cada 12 meses, y no pide tarjeta. Al terminar vuelves a Gratis y no se borra nada. Si tienes más gimnastas de las que caben en Gratis, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran o contrates Club.",
 };

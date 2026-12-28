@@ -27,7 +27,7 @@ import { JoinedEvent } from "@/components/club/events/JoinedEvent";
 import { OrganisedEvent } from "@/components/club/events/OrganisedEvent";
 import type { JoinedEvent as Joined } from "@/modules/club-events/application/joined";
 import type { OrganisedEvent as Organised } from "@/modules/club-events/application/organiser";
-import type { EventPoster } from "@/modules/club-events/domain/club-event";
+import { DATA_CONFIRM_VERSION, type EventPoster } from "@/modules/club-events/domain/club-event";
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
 const EVENT = "a0000000-0000-4000-8000-000000000002";
@@ -757,7 +757,7 @@ describe("the club that goes", () => {
         {
           organizationId: ORG,
           action: "send",
-          confirm: { version: "2026-12-28", organiser: "Club Marea" },
+          confirm: { version: DATA_CONFIRM_VERSION, organiser: "Club Marea" },
           coachId: "c1",
           team: null,
           gymnasts: [

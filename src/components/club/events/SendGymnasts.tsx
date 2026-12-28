@@ -521,7 +521,7 @@ export function SendGymnasts({
                 {event.own
                   ? "Las familias saben que van a este evento y que su nombre estará en la lista."
                   : `Las familias saben que van a este evento y que ${clubName} da estos datos a ${poster.organiser}, que los usa solo para organizarlo.`}{" "}
-                Se borran {NAMES_DAYS} días después.
+                En Zaltyko se borran {NAMES_DAYS} días después.
               </span>
             </label>
           )}
