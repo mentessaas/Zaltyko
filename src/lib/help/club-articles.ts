@@ -3,6 +3,8 @@
  * new screens with the names of their buttons. They replace articles.ts when
  * the switch stays on.
  */
+import { CLUB_SALE_NOTE } from "@/lib/launch/public-faqs";
+
 import { helpCategories, type HelpArticle, type HelpCategory } from "./articles";
 
 const GUIDES: Record<string, Partial<Pick<HelpArticle, "title" | "summary">> & Pick<HelpArticle, "steps">> = {
@@ -167,6 +169,8 @@ export const clubHelpFaqs = [
   },
   {
     question: "¿Cómo cambio de plan?",
-    answer: "En Club, abre «Ver el plan y las facturas». Las cuotas de tus familias van aparte y no se mezclan.",
+    answer: ["En Club, abre «Ver el plan y las facturas».", CLUB_SALE_NOTE, "Las cuotas de tus familias van aparte y no se mezclan."]
+      .filter(Boolean)
+      .join(" "),
   },
 ];

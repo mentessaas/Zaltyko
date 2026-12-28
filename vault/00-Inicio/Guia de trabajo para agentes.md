@@ -1,7 +1,7 @@
 ---
 status: active
 owner: producto/tech
-last_reviewed: 2026-07-09
+last_reviewed: 2026-12-28
 source:
   - ../../AGENTS.md
   - ./Home.md
@@ -22,11 +22,11 @@ Zaltyko es un SaaS multi-tenant para academias deportivas. El go-to-market inici
 
 La direccion vigente es:
 
-- Portal familias/atletas limitado y seguro: `parent` y `athlete` pueden entrar a `my-dashboard`, `messages` y `notifications`; no deben acceder a rutas administrativas.
-- Comunicacion interna primero: mensajes, avisos, notificaciones e historial dentro de Zaltyko; WhatsApp queda secundario/futuro salvo decision explicita.
-- Pricing v3.0 activo: Free 30, Starter 19 €/mes hasta 75, Growth 49 €/mes hasta 200, Network 99 €/mes multi-sede con onboarding acompanado.
-- Network no es checkout autoservicio mientras no existan codigo, DB y Stripe dedicados.
-- Las entrevistas de pricing validan conversion post-lanzamiento; no bloquean que v3.0 sea el modelo oficial.
+- El panel del club está en `/owner` y el portal de las familias en `/familia`; el `/app` antiguo se retiró el 14-11-2026. Una familia ve solo a su gimnasta y nunca llega al panel.
+- Comunicacion dentro de Zaltyko: avisos del club que la familia contesta con «Sí» o «No», «Hoy no va» y la campana. No hay chat, ni mensajes privados con menores. WhatsApp queda secundario.
+- Precios vigentes ([[Pricing]]): Gratis, 0 €, hasta 30 gimnastas y dos personas en el equipo; Club, 29 €/mes o 290 €/año con IVA; sede extra, 20 €/mes o 200 €/año. El mismo precio para todos, sin descuentos ni códigos. Starter, Growth y Network ya no se ofrecen.
+- La venta de Club sigue cerrada hasta que Elvis termine sus pasos. Se puede probar 30 días sin tarjeta.
+- El plan de trabajo vigente es el del 24-12-2026: avisos, cuenta de entrenadora, eventos entre clubes, cobros, pedidos y empleo, en ese orden ([[Decisiones]]).
 
 ## Orden de lectura antes de tocar
 
@@ -88,9 +88,8 @@ Si una inconsistencia esta en un documento historico de auditoria o competencia,
 
 - No redisenar pantallas o modulos cuando la tarea pide coherencia, seguridad o bugfix.
 - No cambiar pricing sin actualizar `src/lib/plans/catalog.ts`, limites, copy publico, tests, [[Pricing]], [[Mensajes aprobados]] y [[Decisiones]].
-- No prometer academias ilimitadas en Starter o Growth.
 - No abrir rutas administrativas a familias/atletas: `athletes`, `billing`, `settings`, `reports` y modulos staff/admin siguen bloqueados.
-- No usar `/dashboard/*` legacy como destino nuevo si existe ruta moderna `/app/[academyId]/*`.
+- No usar `/dashboard/*` ni `/app/*` como destino: son del sistema antiguo. Lo vigente es `/owner`, `/familia` y `/entrenadora`.
 - No presentar WhatsApp como canal principal v1.
 - No borrar cuentas globales al quitar acceso a una academia; desvincular membership no es destruir usuario.
 - No mezclar refactors grandes con fixes P0 salvo que sean necesarios para resolver el fallo.

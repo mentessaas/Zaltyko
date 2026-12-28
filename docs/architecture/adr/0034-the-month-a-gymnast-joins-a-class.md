@@ -1,6 +1,6 @@
 # ADR-0034 — The month a gymnast joins a class
 
-- Status: accepted; built behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, off in every environment.
+- Status: accepted; built behind `ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED`, on in production since 2026-12-23.
 - Date: 2026-12-23.
 - Amends: ADR-0026, decision 2 (which enrollments stop the invoice).
 - Related: ADR-0002, ADR-0025, ADR-0033 (which fee she gets).

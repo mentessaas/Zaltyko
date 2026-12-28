@@ -8,6 +8,12 @@ source:
 
 # Decisiones
 
+## 2026-12-28 — El mismo precio para todos: se retira el precio de fundador (decisión de Elvis)
+
+- «No voy a dar descuento para los de Málaga». Club cuesta 29 €/mes o 290 €/año para todos los clubes. Se quita de la web, de las condiciones y del pago.
+- El pago ya no deja escribir un código de descuento, y una sesión de Stripe con descuento se rechaza. El código `FUNDADOR` de Stripe se quedó sin usar (0 canjes); archivarlo allí es un clic de Elvis.
+- Anula, en la decisión del 24-11-2026, lo que dice del precio de fundador y de los códigos promocionales. Lo demás de aquella sigue en vigor.
+
 ## 2026-12-27 — La temporada se guarda como respuestas, no como calendario
 
 - Elvis vio la muestra de la temporada de un grupo y pidió llevarla a Zaltyko. Se construye apagada; la tabla y encenderla se piden aparte.
@@ -61,8 +67,8 @@ source:
 
 - Sustituir Free/Starter/Growth/Network en la oferta por Gratis (0 €) y Club (29 €/mes o 290 €/año, IVA incluido en España peninsular y Baleares). Gratis admite 30 gimnastas y dos miembros de equipo contando a la dueña; grupos y clases sin límite. Club no limita gimnastas, equipo, grupos ni clases e incluye una sede.
 - Sede adicional: 20 €/mes o 200 €/año con IVA incluido por cada `location` activa extra dentro de la misma academia. Stripe usa un segundo concepto de suscripción y la cantidad es sedes activas menos una; añadir/desactivar sede aplica prorrateo. Alta autoservicio.
-- Prueba de Club de 30 días sin tarjeta. Precio fundador para los primeros diez clubes de Málaga: 24,90 €/mes durante 12 meses y luego el precio ordinario. Stripe aplica descuento fijo de 3,39 € antes del IVA (equivalente redondeado a 4,10 € de ahorro final con 21 %); configurar 4,10 € antes del IVA no daría 24,90 €.
-- No crear el producto de fundador separado. Permitir códigos promocionales en Club mensual. Los objetos Stripe y sus IDs los crea otro agente autorizado; este cambio no toca Stripe, Supabase ni producción.
+- Prueba de Club de 30 días sin tarjeta. ~~Precio fundador~~ (retirado el 28-12-2026) para los primeros diez clubes de Málaga: 24,90 €/mes durante 12 meses y luego el precio ordinario. Stripe aplica descuento fijo de 3,39 € antes del IVA (equivalente redondeado a 4,10 € de ahorro final con 21 %); configurar 4,10 € antes del IVA no daría 24,90 €.
+- ~~No crear el producto de fundador separado. Permitir códigos promocionales en Club mensual.~~ (retirado el 28-12-2026) Los objetos Stripe y sus IDs los crea otro agente autorizado; este cambio no toca Stripe, Supabase ni producción.
 - `pro`/Starter y `premium`/Growth (y Network si existe) son códigos heredados ocultos: conservar sus suscripciones, Prices e importes vigentes hasta cambio voluntario de la dueña, otorgándoles derechos de Club. No aumentar ni migrar el precio automáticamente.
 - No publicar precio en México ni importes en MXN. Mantener el Tax Rate exclusivo español de Stripe y la emisión fiscal SaaS por FacturaDirecta.
 - Candidata `docs/deployment/candidates/20261124121000_pricing_club_locations_candidate.sql`; queda pendiente de revisión y autorización separada. La aplicación requiere gates de checkout/Stripe completos; la candidata no se aplicó.
@@ -1053,7 +1059,7 @@ Elvis elige opcion y se actualiza esta entrada con el campo `Decision` y `Estado
 | Contexto     | Para abrir acceso real a academias, multi-sede aumenta superficie de QA, billing, soporte y promesas comerciales. La arquitectura multi-tenant sigue siendo necesaria para aislar clientes, roles e invitaciones por academia.                     |
 | Decision     | Starter y Growth quedan limitados a 1 academia en v1 comercial. Network conserva multi-sede solo bajo diagnostico y onboarding acompanado. No se eliminan `tenant_id`, `memberships`, `activeAcademyId`, rutas `/app/[academyId]` ni `withTenant`. |
 | Consecuencia | Growth deja de prometer "academias ilimitadas"; pricing, marketing, limites y tests deben reforzar que multi-sede no es autoservicio en v1.                                                                                                        |
-| Estado       | Activa                                                                                                                                                                                                                                             |
+| Estado | Sustituida el 24-11-2026: las sedes extra son autoservicio y Growth y Network ya no se ofrecen |
 
 ## 2026-06-23 - Go-to-market inicial enfocado en gimnasia
 
@@ -1089,7 +1095,7 @@ Elvis elige opcion y se actualiza esta entrada con el campo `Decision` y `Estado
 | Contexto     | La propuesta v3.0 ya estaba documentada como Free 30, Starter 19 €, Growth 49 € y Network 99 €, pero seguia marcada como hipotesis pendiente de entrevistas. Elvis decide publicarla ahora como fuente oficial.                                    |
 | Decision     | Activar pricing v3.0 sin esperar entrevistas: `free` = Free, `pro` = Starter, `premium` = Growth. Network se publica como CTA comercial multi-sede con onboarding acompanado, sin checkout autoservicio mientras no exista codigo/Stripe dedicado. |
 | Consecuencia | Codigo, landing, limites, tests, mensajes aprobados y Pricing.md deben usar v3.0. Las entrevistas pasan a validacion post-lanzamiento de conversion y no bloquean el pricing publicado.                                                            |
-| Estado       | Activa                                                                                                                                                                                                                                             |
+| Estado | Sustituida el 24-11-2026 por Gratis y Club |
 
 ## 2026-06-24 - Guia canonica de trabajo para agentes
 

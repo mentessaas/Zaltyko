@@ -33,12 +33,12 @@ Success = a dueña runs her academy without opening a spreadsheet. Validated by 
 
 ## Positioning
 
-Vertical de gimnasia (artística + rítmica, masculina + femenina) — built for the domain, not adapted from a generic school SaaS. Domain depth: modality-aware sessions, federation catalogs (`rfeg-2026-v2`), apparatus tracking, level progressions, payment schedules that match seasonal academy cycles. Competes with **no system / Excel**, not with ManageBac or generic SIS — Zaltyko's unfair advantage is that an academy owner doesn't need to leave the product to understand it.
+Vertical de gimnasia (artística + rítmica, masculina + femenina) — built for the domain, not adapted from a generic school SaaS. Domain depth: modality-aware sessions, federation levels (RFEG 2027), apparatus tracking, level progressions, payment schedules that match seasonal academy cycles. Competes with **no system / Excel**, not with ManageBac or generic SIS — Zaltyko's unfair advantage is that an academy owner doesn't need to leave the product to understand it.
 
 ## Operating Context
 
 - Spanish (es_ES) market first. US/UK not in scope.
-- Pricing tiers: Free (€0), Starter (€19/mes — 7-day trial sin tarjeta), Growth (€49/mes), Network (sales-assisted, multi-academy).
+- Plans: Gratis (0 €, up to 30 gymnasts and two people in the team) and Club (29 €/month or 290 €/year, VAT included, no limits; extra site 20 €/month or 200 €/year). 30-day trial without a card. One price for everybody. Club cannot be bought yet.
 - Customer and usage figures are not written here: they change and this repository is public. The current ones are in `/super-admin/uso`.
 - Coach-led data capture: attendance and evaluations are recorded at the floor by coaches, not retroactively by admins. The product must be fast enough on a phone during a 30-second window between sets.
 - Federations and catalog data change per country/region (Spain RFEG baseline, AR, MX, CO patterns in geo clusters).
@@ -51,19 +51,19 @@ Capabilities (deployed and live):
 - Multi-tenant academy management with `withTenant` API auth (272 routes audited, 0 authz/IDOR gaps as of 2026-07-03).
 - Athletes: profiles, tutors, history, import/export.
 - Classes/groups: calendar, sessions, attendance, capacity.
-- Events: CRUD, registration, waitlist, public pages.
+- Families: portal with timetable, attendance, level and fees; they tell the club she is not coming, and answer its notices with yes or no.
 - Evaluations: per-session, tied to session + modality + apparatus + evaluator.
 - Attendance: dedicated page + API + reports + coach-on-floor roll-call.
-- Billing: 7-day Starter trial without card, owner-only Stripe Checkout/Portal, idempotent webhooks, partial receipts, scholarships, discounts.
-- Communication: internal messages, contextual per-session notices, preferences. WhatsApp deliberately secondary.
-- Public marketplace + employment routes (Marketplace + empleo modules).
+- Billing of the plan: 30-day trial without a card, owner-only Stripe Checkout and Portal, withdrawal in 14 days, closing the club. No discounts. Fees of the families are recorded by hand.
+- Communication: notices to a class, a group or the whole club, and a bell. No chat. WhatsApp deliberately secondary.
+- Not live: events between clubs (next phase), shop, jobs, public directory. Their old pages are closed.
 - Growth funnel: first-party event capture, persistent leads, structured commercial-interview storage. Phase 4 baseline 0/10 interviews.
 
 Constraints:
 
 - App connects as `postgres` with `BYPASSRLS` → server-side tenant isolation is **entirely** dependent on auth wrappers. RLS is defense-in-depth, not the safety net.
 - Zod schemas must accept `null` explicitly (`.nullable()`) when client forms send `null`; `.optional()` alone only covers `undefined`. Same for `URLSearchParams.get()` returns.
-- Pricing v3.0 (limited family/athlete portal, no over-promising on unimplemented features). Current copy must not promise what is not built.
+- No over-promising on unimplemented features. Current copy must not promise what is not built.
 - Migrations ledger: every SQL migration has a SHA-256 hash in `zaltyko_schema_migrations`; no remote `drizzle-kit push`.
 - Vercel preview OOMs on 8 GB container for any source-touching commit (structural). Trivial-commit retry does not help.
 - Forbidden claims in copy: do not fabricate customers, conversion rates, or testimonials. Phase 4 baseline is honest 0/10.
@@ -81,7 +81,7 @@ Constraints:
 
 - `/, /pricing, /contact?type=network, /super-admin/growth` all verified 200/307 in production (`dpl_BU9hYAp6KjwSxVkjREL85X5n2ZPJ`).
 - No customer figure in earlier versions of this file was verified. Quote none without checking it in production.
-- Pricing: Free / Starter / Growth / Network (sales-assisted) defined in `src/lib/plans/catalog.ts`.
+- Plans: Gratis and Club, defined in `src/lib/plans/catalog.ts`.
 - The old hero stats ("+120 academias, 18k gimnastas, €3.4M procesado") are **false**. Never use them.
 - Pricing interview validation: 0/10 honest baseline; do not invent testimonials.
 - WCAG 2.2 AA: passes axe on `/`, `/pricing`, `/contact`, `/super-admin/growth`. Mobile 375 px no overflow validated.
@@ -92,7 +92,7 @@ Constraints:
 1. **Vertical depth over breadth.** Domain-specific beats generic. We win by being the product a dueña de gimnasia doesn't need to translate.
 2. **Direction over administration.** The product surfaces today's reality. "Lo que pasa hoy" cockpit > endless admin menus.
 3. **Mobile-first for the floor.** Coach captures attendance and evaluations in a 30-second window between sets. Every interaction has to be fast on a phone with wet hands.
-4. **Honest scale.** Pricing v3.0 promises only what works. Phase 4 funnel captures truth; we don't fabricate customers or conversion rates.
+4. **Honest scale.** The plans promise only what works. Phase 4 funnel captures truth; we don't fabricate customers or conversion rates.
 5. **Server-side as the trust boundary.** Auth wrappers + verified webhooks are the only thing standing between tenants. RLS is defense-in-depth, not the safety net.
 
 ## Accessibility & Inclusion

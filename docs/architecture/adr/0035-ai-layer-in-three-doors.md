@@ -1,7 +1,7 @@
 # ADR-0035 — The AI layer: three doors, and what each one may see
 
-- Status: proposed. Door 1 is built behind `ZALTYKO_ASSISTANT_ENABLED`, off in every environment. Doors 2 and 3 are only
-  designed.
+- Status: accepted. Door 1 is on in production since 2026-12-25, only the question buttons and the notice
+  (`ZALTYKO_ASSISTANT_ENABLED`). Doors 2 and 3 are only designed.
 - Date: 2026-12-24.
 - Related: ADR-0001 (one organization per academy), ADR-0021 (legacy helpers),
   `docs/security/ai-assistant-threat-model.md` (ids A1 to C9), `docs/producto/ayudante.md`.

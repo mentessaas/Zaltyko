@@ -13,7 +13,7 @@ const CLUB_ANSWERS: Record<string, string> = {
   "¿Cuánto cuesta? ¿Hay un plan gratis?": [
     "Sí: Gratis cuesta 0 €, con hasta 30 gimnastas y dos personas en el equipo. Club cuesta 29 € al mes o 290 € al año, con el IVA incluido en la Península y Baleares, y lo pruebas 30 días sin tarjeta.",
     CLUB_SALE_NOTE,
-    "Los diez primeros clubes de Málaga pagan 24,90 € al mes durante 12 meses. En México todavía no publicamos precio; puedes empezar gratis desde cualquier país.",
+    "En México todavía no publicamos precio; puedes empezar gratis desde cualquier país.",
   ]
     .filter(Boolean)
     .join(" "),

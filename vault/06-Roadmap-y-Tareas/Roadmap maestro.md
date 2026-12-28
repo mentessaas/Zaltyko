@@ -1,5 +1,5 @@
 ---
-status: active
+status: historical
 owner: producto
 last_reviewed: 2026-06-26
 source:
@@ -7,6 +7,8 @@ source:
   - ../PRODUCT-ANALYSIS.md
   - ../docs/next-steps-implementation.md
 ---
+
+> **Histórico.** Desde diciembre de 2026 manda [[Changelog interno]] para saber qué hay y [[Decisiones]] para saber qué va después (plan del 24-12-2026). Esta nota se conserva como registro; no se usa para precios, funciones ni prioridades.
 # Roadmap maestro
 
 > **Estado a 2026-06-26**: Fase 1 (hardening) casi cerrada tras los sprints 0-7 + auditoria de seguridad (PR #8) + fix de CI. Fase 2 (producto core) validada en sandbox (QA P1 5/5 PASS), pendiente de QA con usuarios reales. Detalle de ejecucion en [[Decisiones#2026-06-24 - Resumen de sprints 0-7 + auditoria + CI fix]] y [[Changelog interno]].

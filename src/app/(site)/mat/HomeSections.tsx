@@ -238,7 +238,7 @@ export function FirstDay(): JSX.Element {
 export function TryIt(): JSX.Element {
   return (
     <section aria-labelledby="try-title" className="chalk-field">
-      <div className="relative mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] grid min-w-0 items-end gap-12 py-[clamp(64px,6.6vw,96px)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+      <div className="relative mx-auto max-w-[1280px] px-[clamp(20px,4vw,56px)] py-[clamp(64px,6.6vw,96px)]">
         <div className="min-w-0">
           <h2
             id="try-title"
@@ -257,18 +257,6 @@ export function TryIt(): JSX.Element {
           >
             Entrar en la demo
           </Link>
-        </div>
-        <div className="min-w-0 border-t-[3px] border-mat-night pt-[18px]">
-          <p className="floor-label text-[0.8125rem] leading-[1.1rem] text-ramp-600">
-            Clubes de Málaga
-          </p>
-          <p className="mt-3 font-display text-[clamp(3.5rem,6vw,5.5rem)] font-black leading-[0.9] tabular text-mat [font-stretch:64%]">
-            24,90 €<small className="text-[0.28em] text-ramp-600"> /mes</small>
-          </p>
-          <p className="mt-3">
-            Precio de fundador en Club durante 12 meses, para los 10 primeros
-            clubes.
-          </p>
         </div>
       </div>
     </section>

@@ -95,18 +95,16 @@ describe("llms contract", () => {
     expect(content).not.toMatch(/Starter|Growth|Network|contactar para añadir sede/i);
   });
 
-  it("llms-full.txt documenta explícitamente la lista de claims prohibidos", async () => {
+  it("llms-full.txt dice lo que Zaltyko no tiene, y no niega lo que ya está encendido", async () => {
     const fs = await import("node:fs/promises");
     const path = await import("node:path");
     const content = await fs.readFile(
       path.resolve(process.cwd(), "src/app/llms-full.txt/route.ts"),
       "utf8",
     );
-    // El archivo debe llevar la sección "No se publica:" con los claims
-    // prohibidos por Mensajes aprobados. Validamos que están documentados
-    // como prohibidos, no que estén ausentes (porque la sección los
-    // menciona literalmente como ejemplos de lo que no se usa).
-    expect(content).toContain("no forman parte de esta versión");
+    expect(content).toContain("Zaltyko no tiene tienda, bolsa de empleo ni competiciones entre clubes");
+    expect(content).toContain("no está vinculado a ninguna federación");
+    expect(content).not.toContain("no forman parte de esta versión");
     expect(content).not.toMatch(/100% seguro|RGPD Compliant|Federaciones integradas/);
   });
 });

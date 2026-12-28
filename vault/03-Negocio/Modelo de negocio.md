@@ -1,5 +1,5 @@
 ---
-status: active
+status: historical
 owner: negocio
 last_reviewed: 2026-09-13
 source:
@@ -7,6 +7,13 @@ source:
   - ../docs/marketing/zaltyko-pricing.md
 ---
 # Modelo de negocio
+
+> **Histórico (junio de 2026), revisado el 28-12-2026.** Lo vigente está en [[Pricing]] y en [[Decisiones]].
+>
+> - Precios vigentes : Gratis, 0 €, hasta 30 gimnastas y dos personas en el equipo; Club, 29 €/mes o 290 €/año con IVA; sede extra, 20 €/mes o 200 €/año. El mismo precio para todos, sin descuentos ni códigos. Starter, Growth y Network ya no se ofrecen.
+> - Zaltyko no toca el dinero de las familias ni cobra comisión: cada club cobra en su propia cuenta (decisiones del 16-11 y del 24-12-2026). Las líneas 2, 3 y 4 de abajo, con comisiones, anuncios y venta de material, no están en el plan.
+> - Zaltyko y PAWSGRIP no se mezclan: no se vende uno a través del otro.
+> - Nada de lo que sigue se usa para textos, precios ni funciones.
 
 ## Tesis
 

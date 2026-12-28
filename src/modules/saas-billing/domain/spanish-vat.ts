@@ -104,14 +104,10 @@ export function checkoutSessionMatchesSpanishVat(
     amount_total?: number | null;
     total_details?: { amount_tax?: number | null; amount_discount?: number | null } | null;
   },
-  quote: SpanishVatQuote,
-  allowedPreTaxDiscountCents: readonly number[] = []
+  quote: SpanishVatQuote
 ): boolean {
-  const discount = session.total_details?.amount_discount ?? 0;
-  if (!Number.isSafeInteger(discount) || discount > quote.baseCents ||
-      ![0, ...allowedPreTaxDiscountCents].includes(discount)) return false;
-  const discountedQuote = quoteSpanishVat(quote.baseCents - discount);
-  return session.amount_subtotal === quote.baseCents &&
-    session.amount_total === discountedQuote.totalCents &&
-    session.total_details?.amount_tax === discountedQuote.taxCents;
+  return (session.total_details?.amount_discount ?? 0) === 0 &&
+    session.amount_subtotal === quote.baseCents &&
+    session.amount_total === quote.totalCents &&
+    session.total_details?.amount_tax === quote.taxCents;
 }
