@@ -272,7 +272,7 @@ export function OrderOfPassing({
                           },
                         }))
                       }
-                      className={cn(fieldClass, "w-[132px]")}
+                      className={cn(fieldClass, "w-[164px]")}
                     />
                   </label>
                   {rotate &&

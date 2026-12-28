@@ -368,6 +368,19 @@ describe("the club that organises", () => {
       />
     );
 
+  it("whoever may change it is told where the logo of the poster goes, until there is one", () => {
+    const link = () => screen.queryByRole("link", { name: "Ajustes" });
+    show();
+    expect(link()?.getAttribute("href")).toBe(
+      `/owner/settings?organizationId=${ORG}`
+    );
+    cleanup();
+    show({}, false);
+    expect(link()).toBeNull();
+    cleanup();
+    show({ poster: { ...poster, logoUrl: "https://example.invalid/l.png" } });
+    expect(link()).toBeNull();
+  });
   it("all of them are in, she touches the ones that are not, and both answers go with what she saw", async () => {
     show({
       clubs: [

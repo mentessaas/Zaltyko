@@ -281,6 +281,18 @@ export function OrganisedEvent({
 
         <Piece title="Lo que ven los clubes" className="print:hidden">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
+          {may && !poster.logoUrl ? (
+            <p className="mt-4 max-w-[60ch] text-club-soft">
+              Vuestro logo sale en el cartel si lo subís en{" "}
+              <Link
+                href={`/owner/settings?organizationId=${organizationId}`}
+                className="font-semibold underline underline-offset-4"
+              >
+                Ajustes
+              </Link>
+              .
+            </p>
+          ) : null}
         </Piece>
         {may ? (
           <More
