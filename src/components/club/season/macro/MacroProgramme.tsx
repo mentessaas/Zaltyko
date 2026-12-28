@@ -79,7 +79,7 @@ export function MacroProgramme({
     const { id, name, said, fig, value } = track;
     if (SKILL[id]!.open) {
       return (
-        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
+        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:break-inside-avoid print:py-1.5")}>
           <b className="font-club-display text-[17px]">{code}</b>
           <p className="col-span-2 leading-snug lg:col-span-5 print:col-span-5">
             <b className="font-semibold">{name}</b>
@@ -94,7 +94,7 @@ export function MacroProgramme({
     const mark = Math.floor(track.mark[now]! + 0.001);
     const on = markedOn(id);
     return (
-      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
+      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:break-inside-avoid print:py-1.5")}>
         <b className="font-club-display text-[17px]">{code}</b>
         <div className="min-w-0 leading-snug">
           <b className={cn("font-semibold", late && "text-club-due")}>{next ? said : name}</b>
@@ -206,13 +206,13 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
   const group = (title: string, rows: ReactNode[]) =>
     rows.length ? (
       <>
-        <h4 className="mt-4 text-base font-semibold text-club-soft">{title}</h4>
+        <h4 className="mt-4 text-base font-semibold text-club-soft print:break-after-avoid">{title}</h4>
         <ul className="mt-1.5">{rows}</ul>
       </>
     ) : null;
   return (
-    <article className="rounded-[22px] border-[1.5px] border-club-line p-4 sm:p-5 print:break-inside-avoid print:border-0 print:p-0">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <article className="rounded-[22px] border-[1.5px] border-club-line p-4 sm:p-5 print:border-0 print:p-0">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 print:break-after-avoid">
         <h3 className="flex items-center gap-2.5 text-2xl font-bold">
           <PlaceIcon place={PLACE[app]} />
           {app === "AP" && level.handles ? `Aparato: ${level.handles.join(" y ").toLowerCase()}` : APP_WORDS[app]}
@@ -223,14 +223,14 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
           {bonus ? ` y ${decimal(bonus)} de bonificación` : ""}
         </p>
       </header>
-      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug">
+      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug print:break-after-avoid">
         {about.map((one) => (
           <li key={one} className="rounded-[10px] bg-club-fill px-2.5 py-1 print:border print:border-club-line print:text-xs">
             {one}
           </li>
         ))}
       </ul>
-      <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid")}>
+      <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid print:break-after-avoid")}>
         <span>{rhythmic ? "Pide" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
         <span>Elemento</span>
         <span>Código FIG</span>

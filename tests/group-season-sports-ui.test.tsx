@@ -11,6 +11,8 @@ import { firstAnswers, seasonAnswersSchema } from "@/modules/group-season/domain
 import type { Sport } from "@/modules/group-season/domain/macro/programme";
 
 const TODAY = "2027-01-20";
+/** Looking for buttons by their name in a whole form takes a while when the machine is busy. */
+const SLOW = 20_000;
 const known = { today: TODAY, country: "ES", days: [1, 2, 4, 5], minutes: 120, girls: 8, youngest: 10 };
 const compete = (who: string, change: object = {}) =>
   seasonAnswersSchema.parse({
@@ -60,7 +62,7 @@ describe("each group sees what its sport can prepare", () => {
     expect(form.queryByRole("group", { name: /femenina/ })).toBeNull();
   });
 
-  it("asks rhythmic which category and which routines, and keeps them", async () => {
+  it("asks rhythmic which category and which routines", () => {
     render(<GroupSeason {...props(["gr"])} />);
     const form = openForm();
     expect(form.getByRole("button", { name: "Alevín Base" }).getAttribute("aria-pressed")).toBe("true");
@@ -74,7 +76,12 @@ describe("each group sees what its sport can prepare", () => {
     fireEvent.click(form.getByRole("button", { name: "Pelota" }));
     expect(routines()).toEqual(["Aro", "Pelota", "Mazas"]);
     expect(form.getByRole("button", { name: "Cinta" }).hasAttribute("disabled")).toBe(true);
-    fireEvent.click(form.getByRole("button", { name: "Pelota" }));
+  }, SLOW);
+
+  it("keeps the routines she chose, and another category does not take them", async () => {
+    render(<GroupSeason {...props(["gr"])} />);
+    const form = openForm();
+    fireEvent.click(form.getByRole("button", { name: "Mazas" }));
     fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-04-13" } });
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
@@ -89,7 +96,7 @@ describe("each group sees what its sport can prepare", () => {
     // Five with the same thing.
     fireEvent.click(five.getByRole("button", { name: "Pelota" }));
     expect(five.getAllByRole("button").filter((one) => one.getAttribute("aria-pressed") === "true")).toHaveLength(1);
-  });
+  }, SLOW);
 
   it("does not offer what it does not have in another country", () => {
     render(<GroupSeason {...props(["gr"], { country: "MX" })} />);

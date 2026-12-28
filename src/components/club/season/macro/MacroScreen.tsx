@@ -127,7 +127,7 @@ export function MacroScreen({
         </p>
       ))}
 
-      <section className="mt-9 print:mt-4">
+      <section className="mt-9 print:mt-3 print:[zoom:0.93]">
         <h2 className="text-[26px] font-bold lg:text-[32px]">Plan gráfico</h2>
         <p className="mb-4 mt-2 max-w-[76ch] print:hidden">Se cuenta hacia atrás desde la competición principal. Toca un microciclo para ver sus sesiones.</p>
         <MacroChart

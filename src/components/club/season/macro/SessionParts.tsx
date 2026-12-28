@@ -23,8 +23,8 @@ export const PLACE: Record<App, SeasonPlace> = {
 };
 
 const minutes = "font-semibold tabular-nums";
-const line = "grid grid-cols-[30px_minmax(0,1fr)] gap-1.5";
-const ruled = cn(line, "border-t border-club-line pt-2.5");
+const line = "grid grid-cols-[30px_minmax(0,1fr)] gap-1.5 print:break-inside-avoid";
+const ruled = cn(line, "border-t border-club-line pt-2.5 print:pt-1.5");
 
 /** One session, part by part: also in the plan of its class. */
 export function SessionParts({ session, period, seen = false }: { session: Session; period?: Period; /** What she has not marked yet is said somewhere else. */ seen?: boolean }) {
@@ -43,7 +43,7 @@ export function SessionParts({ session, period, seen = false }: { session: Sessi
     </li>
   ) : null;
   return (
-    <ol className="grid gap-2.5 text-[15px] leading-snug">
+    <ol className="grid gap-2.5 text-[15px] leading-snug print:gap-1.5">
       <li className={line}>
         <b className={minutes}>{warm}′</b>
         <div className="text-club-soft">
@@ -81,7 +81,7 @@ export function SessionParts({ session, period, seen = false }: { session: Sessi
                 <Doses all={strength.filter((one) => one.side === side)} />
               </div>
             ))}
-            {rest ? <p className="mt-1.5 text-sm text-club-soft">Descanso entre series: {rest}</p> : null}
+            {rest ? <p className="mt-1.5 text-sm text-club-soft print:hidden">Descanso entre series: {rest}</p> : null}
           </div>
         </li>
       ) : null}
@@ -100,19 +100,23 @@ export function SessionParts({ session, period, seen = false }: { session: Sessi
   );
 }
 
+/** On paper, all in one sentence: a week has to fit in one sheet. */
 function Doses({ all }: { all: readonly Exercise[] }) {
   return (
-    <ul className="mt-1 grid gap-1">
-      {all.map(({ name, dose, why }) => (
-        <li key={name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <span>
-            {name}
-            {why ? <span className="block text-sm text-club-soft print:hidden">Para {why}</span> : null}
-          </span>
-          <b className="max-w-[92px] text-right font-semibold tabular-nums">{dose}</b>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="hidden print:block">{all.map(({ name, dose }) => `${name}, ${dose}`).join(". ")}</p>
+      <ul className="mt-1 grid gap-1 print:hidden">
+        {all.map(({ name, dose, why }) => (
+          <li key={name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <span>
+              {name}
+              {why ? <span className="block text-sm text-club-soft">Para {why}</span> : null}
+            </span>
+            <b className="max-w-[92px] text-right font-semibold tabular-nums">{dose}</b>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -136,7 +140,7 @@ function Apparatus({ block, sport }: { block: Block; sport: Sport }) {
             <span>
               {one.code ? <span className="mr-1.5 inline-block min-w-[28px] rounded-md bg-[--step-1] px-1.5 text-center text-[13px] font-bold">{one.code}</span> : null}
               {one.names.join(" + ")}
-              <span className="block text-sm text-club-soft">
+              <span className={cn("block text-sm text-club-soft", !one.how && "print:hidden")}>
                 {phaseText(one.phase, sport)}
                 {one.how ? `, ${one.how}` : ""}
               </span>

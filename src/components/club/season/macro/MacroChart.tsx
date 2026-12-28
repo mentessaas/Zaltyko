@@ -266,7 +266,7 @@ export function MacroChart({
 const LEGEND: readonly MicroType[] = ["O", "CH", "A", "C", "R"];
 export function MacroLegend({ sport }: { sport: Sport }) {
   return (
-    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-club-soft">
+    <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-club-soft print:mt-2 print:gap-x-3 print:gap-y-1 print:[zoom:0.7]">
       {LEGEND.map((kind) => (
         <li key={kind} className="flex items-center gap-2">
           <span className={cn("grid h-[26px] min-w-[26px] place-items-center rounded-[7px] px-1 text-[13px] font-bold text-club-ink", MICRO_TONE[kind])}>{kind}</span>
