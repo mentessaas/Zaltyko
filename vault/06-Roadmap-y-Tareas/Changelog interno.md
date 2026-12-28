@@ -7,7 +7,6 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
-<<<<<<< HEAD
 ## 2026-12-28 — Eventos entre clubes, primera parte (apagada)
 
 - Un club crea un amistoso, una competición, una exhibición, un campus o un curso y pasa un enlace. Los demás clubes apuntan gimnastas de su lista y
@@ -17,8 +16,6 @@ source:
 - Interruptor `ZALTYKO_CLUB_EVENTS_ENABLED`, apagado en todas partes. SQL candidato `20261228180000_club_events_candidate.sql`, sin aplicar en ningún
   entorno. Antes de encenderlo falta el párrafo de los textos legales. ADR-0038 y `docs/producto/eventos-entre-clubes.md`.
 
-=======
->>>>>>> origin/main
 ## 2026-12-28 — El mismo precio para todos, y la web al día
 
 - Fuera el precio de fundador para clubes de Málaga (Elvis: «esto no lo quiero»): portada, precios, preguntas, España y condiciones. El pago ya no deja escribir códigos y rechaza una sesión con descuento.
