@@ -12,6 +12,7 @@ import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-
 
 import {
   changesOf,
+  DECIDE_MAX,
   ENTRY_WORDS,
   EVENTS_MAX,
   MONTHS_AHEAD,
@@ -78,21 +79,22 @@ const isAlive = (event: EventRow) => {
   if (event.over) throw conflict("INVALID_STATE_TRANSITION", "Este evento ya ha pasado.");
 };
 
-async function assertDates(tx: TransactionClient, input: EventPosterInput, timeZone: string) {
+/** `created`, for one that is there already: moving it again and again does not keep the names of anybody for longer. */
+async function assertDates(tx: TransactionClient, input: EventPosterInput, timeZone: string, created: string | null = null) {
   const [dates] = await rows<{ past: boolean; closed: boolean; far: boolean }>(
     tx,
     sql`select ${input.startsOn}::date < d.today as past, ${input.closesOn}::date < d.today as closed,
-        ${input.endsOn}::date > d.today + make_interval(months => ${MONTHS_AHEAD}) as far
+        ${input.endsOn}::date > coalesce(${created}::date, d.today) + make_interval(months => ${MONTHS_AHEAD}) as far
       from (select (clock_timestamp() at time zone ${timeZone})::date as today) d`
   );
   if (dates.past) throw new OperationalError("INVALID_DATE_RANGE", "Ese día ya ha pasado.", 422);
   if (dates.closed) throw new OperationalError("INVALID_DATE_RANGE", "La fecha límite para apuntarse ya ha pasado.", 422);
-  if (dates.far) throw new OperationalError("INVALID_DATE_RANGE", `Como mucho, dentro de ${MONTHS_AHEAD} meses.`, 422);
+  if (dates.far) throw new OperationalError("INVALID_DATE_RANGE", `Como mucho, ${MONTHS_AHEAD} meses después de ${created ? "crearlo" : "hoy"}.`, 422);
 }
 
 export async function createEvent(actor: EventActor, input: EventPosterInput & { clientRequestId: string }): Promise<string> {
   return db.transaction(async (tx) => {
-    const club = await lockOwnClub(tx, actor.organizationId);
+    const club = await lockOwnClub(tx, actor.organizationId, true);
     const [again] = await rows<{ id: string }>(
       tx,
       sql`select id::text from zaltyko.club_events where organization_id=${actor.organizationId}::uuid and client_request_id=${input.clientRequestId}::uuid`
@@ -122,13 +124,13 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
   });
 }
 
-/** The ones that stay keep their id; the ones that are gone may not have anybody in them. */
+/** The ones that stay keep their id; the ones that are gone may not have anybody she can see in them. Refused ones go with it. */
 async function writeCategories(tx: TransactionClient, organizationId: string, eventId: string, categories: EventPosterInput["categories"]) {
   const before = await readCategories(tx, eventId);
   const kept = new Set(categories.map(({ id }) => id).filter(Boolean));
   if ([...kept].some((id) => !before.some((category) => category.id === id))) throw changedMeanwhile();
   for (const gone of before.filter(({ id }) => !kept.has(id))) {
-    const [used] = await rows(tx, sql`select 1 from zaltyko.club_event_entries where event_id=${eventId}::uuid and category_id=${gone.id}::uuid limit 1`);
+    const [used] = await rows(tx, sql`select 1 from zaltyko.club_event_entries where event_id=${eventId}::uuid and category_id=${gone.id}::uuid and status<>'refused' limit 1`);
     if (used) throw conflict("INVALID_RELATION", `Hay gimnastas en «${gone.name}»: no se puede quitar.`);
     await rows(tx, sql`delete from zaltyko.club_event_categories where event_id=${eventId}::uuid and id=${gone.id}::uuid`);
   }
@@ -163,10 +165,14 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     const event = await lockEvent(tx, actor, eventId);
     isAlive(event);
     if (event.revision !== input.revision) throw changedMeanwhile();
-    // One that has begun keeps its days: only the rest may be corrected.
+    // One that has begun may last longer, but it does not begin another day in the past.
     if (input.startsOn !== event.starts_on || input.endsOn !== event.ends_on || input.closesOn !== event.closes_on) {
-      const [{ time_zone: timeZone }] = await rows<{ time_zone: string }>(tx, sql`select time_zone from zaltyko.club_events where id=${eventId}::uuid`);
-      await assertDates(tx, { ...input, closesOn: input.closesOn === event.closes_on ? input.startsOn : input.closesOn }, timeZone);
+      const [{ time_zone: timeZone, created }] = await rows<{ time_zone: string; created: string }>(
+        tx,
+        sql`select time_zone, (created_at at time zone time_zone)::date::text as created from zaltyko.club_events where id=${eventId}::uuid`
+      );
+      const startsOn = input.startsOn === event.starts_on ? input.endsOn : input.startsOn;
+      await assertDates(tx, { ...input, startsOn, closesOn: input.closesOn === event.closes_on ? startsOn : input.closesOn }, timeZone, created);
     }
     await rows(
       tx,
@@ -214,7 +220,7 @@ export const eventActionSchema = z.discriminatedUnion("action", [
       action: z.enum(["accept", "refuse"]),
       organizationId: z.guid(),
       // Which ones and how they were when she looked: one that arrived later is not among them.
-      entries: z.array(z.object({ id: z.guid(), revision: z.number().int().positive() }).strict()).min(1).max(500),
+      entries: z.array(z.object({ id: z.guid(), revision: z.number().int().positive() }).strict()).min(1).max(DECIDE_MAX),
     })
     .strict(),
   z.object({ action: z.enum(["remove_club", "paid", "not_paid"]), organizationId: z.guid(), clubId: z.guid() }).strict(),
@@ -414,7 +420,7 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
   const [categories, entries, changes, clubs] = await Promise.all([
     readCategories(db, event.id),
     entriesFor(event),
-    readChanges(db, event.id),
+    readChanges(db, event.id, null),
     // unbounded-read-ok: at most CLUBS_MAX in an event.
     rows<{ id: string; name: string; own: boolean; paid: boolean }>(
       db,

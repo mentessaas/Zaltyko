@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { cn } from "@/lib/utils";
 import type { JoinedSummary } from "@/modules/club-events/application/joined";
 import type { OrganisedSummary } from "@/modules/club-events/application/organiser";
 
@@ -89,7 +90,7 @@ export function EventsHome({
             </h1>
             {create}
           </div>
-          <Cards items={next} />
+          <Cards items={next} first />
         </>
       ) : (
         <EmptyStage
@@ -152,7 +153,9 @@ export function EventsHome({
 
 const Cards = ({
   items,
+  first = false,
 }: {
+  /** The next one is large. */ first?: boolean;
   items: {
     href: string;
     event: OrganisedSummary | JoinedSummary;
@@ -161,9 +164,12 @@ const Cards = ({
   }[];
 }) => (
   <ul className="grid gap-3 sm:grid-cols-2 lg:gap-4">
-    {items.map((item) => (
-      <li key={item.href} className="grid min-w-0">
-        <EventCard {...item} />
+    {items.map((item, index) => (
+      <li
+        key={item.href}
+        className={cn("grid min-w-0", first && !index && "sm:col-span-2")}
+      >
+        <EventCard {...item} large={first && !index} />
       </li>
     ))}
   </ul>

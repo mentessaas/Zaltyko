@@ -18,5 +18,5 @@ export const POST = (request: Request, { params }: { params: Promise<{ eventId: 
           headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="lista-del-evento.csv"' },
         })
       ),
-    { limit: 10, window: 60 * 60 }
+    { limit: 10, window: 60 * 60, of: "club-event-list" }
   );

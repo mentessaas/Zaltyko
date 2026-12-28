@@ -329,7 +329,9 @@ export interface JoinedEvent {
   poster: EventPoster;
   status: EventStatus;
   over: boolean;
-  /** Gymnasts may still be sent. */
+  /** The time to send goes on, whoever is looking. */
+  open: boolean;
+  /** Whoever is looking may send now. */
   taking: boolean;
   /** The club that organises is this one. */
   own: boolean;
@@ -352,7 +354,8 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
   const event = participation && (await readEvent(db, sql`e.id=${participation.event_id}::uuid`));
   if (!participation || !event) throw notFound();
   const own = event.organization_id === actor.organizationId;
-  const taking = event.taking && event.checked && actor.mayWrite;
+  const open = event.taking && event.checked;
+  const taking = open && actor.mayWrite;
   const [categories, entries, changes, gymnasts, coaches] = await Promise.all([
     readCategories(db, event.id),
     // unbounded-read-ok: at most CLUB_ENTRIES_MAX of one club in one event.
@@ -377,7 +380,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
         where n.organization_id=${actor.organizationId}::uuid and n.event_club_id=${participation.id}::uuid
         order by n.family_name, n.given_name, n.id`
     ),
-    readChanges(db, event.id),
+    readChanges(db, event.id, participation.id),
     // unbounded-read-ok: the gymnasts of one club, as in its own list, only while they can be sent.
     taking
       ? rows<{ id: string; name: string; birth_year: number | null; groups: GymnastChoice["groups"] }>(
@@ -404,6 +407,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
     poster: toPoster(event, categories),
     status: event.status,
     over: event.over,
+    open,
     taking,
     own,
     ownEventId: own ? event.id : null,
@@ -418,7 +422,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
       coachName: row.coach_name,
       categoryId: row.category_id,
       status: row.status,
-      nowSays: event.checked && !event.over && row.status !== "withdrawn" ? row.now_says : null,
+      nowSays: event.checked && !event.over && ["sent", "accepted"].includes(row.status) ? row.now_says : null,
     })),
     changes,
     gymnasts: gymnasts.map(({ id, name, birth_year, groups }) => ({ id, name, birthYear: birth_year, groups })),

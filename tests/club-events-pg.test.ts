@@ -470,6 +470,64 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     expect(await stored(id)).not.toContain("Vera");
   });
 
+  it("one that has begun may last longer, and a category only waits for whom the organiser can see", async () => {
+    const [organiser, guest] = await Promise.all([club("EV ENMARCHA", true), club("EV VISITA")]);
+    const { id, token } = await opens(organiser);
+    await joins(guest, organiser, token, [await guest.gymnast("Alma")]);
+    await accept(organiser, id, "refuse");
+    const now = await getOrganised(organiser.actor, id);
+    // The only one in it was refused: she does not see her, so she could not know why it stays.
+    await updateEvent(organiser.actor, id, { ...poster(), revision: now.revision, categories: [now.categories[1]!] });
+    expect((await getOrganised(organiser.actor, id)).categories.map(({ name }) => name)).toEqual(["Infantil"]);
+
+    await moves(id, -21);
+    const begun = await getOrganised(organiser.actor, id);
+    expect(begun.over).toBe(true);
+    await moves(id, 1);
+    const today = await getOrganised(organiser.actor, id);
+    const same = { ...poster(), ...today.poster, categories: today.categories, revision: today.revision };
+    const { organiser: _name, currency: _currency, ...said } = same;
+    await updateEvent(organiser.actor, id, { ...said, endsOn: inDays(2) });
+    expect((await getOrganised(organiser.actor, id)).poster.endsOn).toBe(inDays(2));
+    await expect(updateEvent(organiser.actor, id, { ...said, revision: today.revision + 1, startsOn: inDays(-3), endsOn: inDays(2), closesOn: inDays(-4) })).rejects.toEqual(refused("INVALID_DATE_RANGE"));
+  });
+
+  it("a club that arrives later does not read that something had changed for somebody before", async () => {
+    const [organiser, first, second] = await Promise.all([club("EV CAMBIOS", true), club("EV PRIMERO"), club("EV SEGUNDO")]);
+    const { id, token } = await opens(organiser);
+    const early = await joins(first, organiser, token, []);
+    const { revision, categories } = await getOrganised(organiser.actor, id);
+    await updateEvent(organiser.actor, id, { ...poster({ place: "Otro sitio" }), categories, revision });
+    const late = await joins(second, organiser, token, []);
+    expect((await getJoined(first.actor, early)).changes).toHaveLength(1);
+    expect((await getJoined(second.actor, late)).changes).toEqual([]);
+    expect((await getOrganised(organiser.actor, id)).changes).toHaveLength(1);
+  });
+
+  it("the daily run fails out loud when the tables are not the expected ones", async () => {
+    await db.execute(sql`alter table zaltyko.club_event_entries rename column coach_name to coach`);
+    try {
+      expect(await isClubEventsStorageAvailable()).toBe(false);
+      const organiser = await seedAcademy("EV LIMPIEZA");
+      await db.execute(sql`insert into zaltyko.club_events (organization_id, kind, title, starts_on, ends_on, time_zone, place, closes_on, currency, status, client_request_id)
+        values (${organiser.organizationId}::uuid, 'show', 'Vieja', current_date-90, current_date-90, 'Europe/Madrid', 'Casa', current_date-90, 'EUR', 'open', ${randomUUID()}::uuid)`);
+      await expect(eraseEventNames()).rejects.toThrow();
+    } finally {
+      await db.execute(sql`alter table zaltyko.club_event_entries rename column coach to coach_name`);
+    }
+    expect((await eraseEventNames()).events).toBeGreaterThan(0);
+  });
+
+  it("moving an event again and again does not keep the names for longer than was said", async () => {
+    const organiser = await club("EV APLAZA", true);
+    const { id } = await opens(organiser);
+    await db.execute(sql`update zaltyko.club_events set created_at=created_at - interval '17 months' where id=${id}::uuid`);
+    const { revision, categories } = await getOrganised(organiser.actor, id);
+    const later = (days: number) => updateEvent(organiser.actor, id, { ...poster({ startsOn: inDays(days), endsOn: inDays(days) }), categories, revision });
+    await expect(later(60)).rejects.toEqual(refused("INVALID_DATE_RANGE"));
+    await later(25);
+  });
+
   it("refuses dates that do not make sense", async () => {
     const organiser = await club("EV FECHAS", true);
     const create = (extra: Partial<EventPosterInput>) => createEvent(organiser.actor, { ...poster(extra), clientRequestId: randomUUID() });

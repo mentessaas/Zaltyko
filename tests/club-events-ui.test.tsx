@@ -84,6 +84,7 @@ const joined = (more: Partial<Joined> = {}): Joined => ({
   poster,
   status: "open",
   over: false,
+  open: true,
   taking: true,
   own: false,
   ownEventId: null,
@@ -400,6 +401,47 @@ describe("the club that organises", () => {
     ).toBeNull();
     expect(document.body.textContent).not.toContain("null");
   });
+  it("taking one out asks first, and a list of hundreds goes in parts", async () => {
+    show({ clubs });
+    press("Sacar a Vega Ruiz");
+    expect(document.activeElement?.textContent).toBe("¿Sacar a Vega Ruiz?");
+    expect(fetch).not.toHaveBeenCalled();
+    press("Sí, sacar");
+    await waitFor(() =>
+      expect(bodies().map(([, body]) => body.action)).toEqual(["refuse"])
+    );
+    cleanup();
+    vi.mocked(fetch).mockClear();
+    show({
+      clubs: [
+        {
+          ...clubs[0]!,
+          entries: Array.from({ length: 510 }, (_, n) => entry(`G${n}`)),
+        },
+      ],
+    });
+    // By its text: looking for a role among hundreds is slow here.
+    fireEvent.click(screen.getByText("Aceptar 510 gimnastas"));
+    await waitFor(() =>
+      expect(bodies().map(([, body]) => body.entries.length)).toEqual([500, 10])
+    );
+  });
+  it("past the closing day it offers neither the link nor opening it again", () => {
+    render(
+      <OrganisedEvent
+        organizationId={ORG}
+        mayWrite
+        today="2027-03-02"
+        event={organised({ taking: false })}
+      />
+    );
+    expect(
+      screen.queryByRole("button", { name: /Pasar el enlace|inscripción/ })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Cancelar el evento" })
+    ).toBeTruthy();
+  });
   it("cancelling asks first", async () => {
     show();
     press("Cancelar el evento");
@@ -508,6 +550,21 @@ describe("the club that goes", () => {
     );
     expect(screen.getByText("Alma Vidal, 2015")).toBeTruthy();
   });
+  it("whoever only reads is not told that the time is over", () => {
+    show({ taking: false }, false);
+    expect(
+      screen.getByText(
+        "Quien dirige el club, o lleva la administración, puede apuntar gimnastas."
+      )
+    ).toBeTruthy();
+    cleanup();
+    show({ taking: false, open: false });
+    expect(
+      screen.getByText(
+        "Ahora no se puede apuntar a nadie más. Habla con quien lo organiza."
+      )
+    ).toBeTruthy();
+  });
   it("tells what has changed, what each one is and what to send again, and nothing of other clubs", () => {
     show({
       changes: [
@@ -578,7 +635,6 @@ describe("the link of an event", () => {
     arrive("");
     open({ signedIn: true, clubs: [{ id: ORG, name: "Los Olivos" }] });
     await screen.findByText("¿Va Los Olivos?");
-    expect(window.sessionStorage.length).toBe(0);
     answers({ id: "p" });
     press("Apuntar al club");
     await waitFor(() =>
@@ -590,7 +646,44 @@ describe("the link of an event", () => {
       ["/api/v1/owner/joined-events", { organizationId: ORG, token: TOKEN }],
     ]);
   });
+  it("reloading or going back finds the event again, until the server says that it is gone", async () => {
+    answers({ poster, taking: true });
+    arrive();
+    open();
+    await screen.findByText("¿Va tu club?");
+    cleanup();
+    open();
+    await screen.findByText("¿Va tu club?");
+    cleanup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ detail: "No encontramos ese evento." }, { status: 404 })
+      )
+    );
+    open();
+    await screen.findByText("Este enlace no funciona");
+    expect(window.sessionStorage.length).toBe(0);
+  });
+  it("another link pasted over this one opens the other event", async () => {
+    answers({ poster, taking: true });
+    arrive();
+    open();
+    await screen.findByText("¿Va tu club?");
+    arrive(`#${"u".repeat(43)}`);
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() =>
+      expect(bodies().at(-1)).toEqual([
+        "/api/public/event-poster",
+        { token: "u".repeat(43) },
+      ])
+    );
+    expect(window.location.hash).toBe("");
+    await screen.findByText("¿Va tu club?");
+  });
   it("a link that is wrong or does not work says the same, and a cut connection lets her try again", async () => {
+    // This tab had another event open: a link that was cut never shows that one.
+    window.sessionStorage.setItem("zaltyko:event-link", TOKEN);
     arrive("#corto");
     open();
     await screen.findByText("Este enlace no funciona");

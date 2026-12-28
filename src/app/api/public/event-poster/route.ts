@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { noStore, planError, sameOriginProblem } from "@/app/api/v1/owner/session-plan-http";
+import { eventError } from "@/app/api/v1/owner/club-events-http";
+import { noStore, sameOriginProblem } from "@/app/api/v1/owner/session-plan-http";
 import { operationalProblem } from "@/app/api/v1/problem";
 import { apiSuccess } from "@/lib/api-response";
 import { getClientIdentifier, rateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
@@ -20,6 +21,6 @@ export async function POST(request: Request) {
     const found = body.success ? await readPoster(body.data.token) : null;
     return found ? noStore(apiSuccess(found)) : noStore(operationalProblem(notFound()));
   } catch (error) {
-    return planError(error);
+    return eventError(error);
   }
 }

@@ -74,6 +74,12 @@ describe("what is written of an event", () => {
       "Tiene que ser antes del evento, o ese mismo día."
     );
     expect(wrong({ startsOn: "2027-02-31" })).toBe("Pon el día.");
+    expect(
+      createEventSchema.safeParse({ ...good, priceCents: 1_500_000 }).success
+    ).toBe(true);
+    expect(wrong({ priceCents: 10_000_001 })).toBe(
+      "Ese precio es demasiado alto. Míralo."
+    );
     expect(wrong({ categories: [] })).toBe("Pon al menos una categoría.");
     expect(
       wrong({

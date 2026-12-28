@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import {
   captureEventLinkFragment,
-  keepEventLink,
+  forgetEventLink,
   takeEventLink,
 } from "@/lib/auth/event-link-fragment";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,17 @@ export function EventDoor({
   const [error, setError] = useState("");
   const which = useId();
 
+  // Another link pasted over this one does not load the page again.
+  useEffect(() => {
+    const another = () => {
+      if (!window.location.hash) return;
+      link.current = undefined;
+      setAttempt((now) => now + 1);
+    };
+    window.addEventListener("hashchange", another);
+    return () => window.removeEventListener("hashchange", another);
+  }, []);
+
   useEffect(() => {
     captureEventLinkFragment();
     if (link.current === undefined) link.current = takeEventLink();
@@ -67,23 +78,20 @@ export function EventDoor({
       }
     ).then(
       (found) => active && setState({ at: "poster", ...found }),
-      // Only the server saying no means that the link does not work.
-      (cause) =>
-        active &&
-        setState(
-          cause instanceof ClubRequestError && cause.answered
-            ? { at: "gone" }
-            : { at: "failed", why: errorText(cause) }
-        )
+      (cause) => {
+        if (!active) return;
+        // Only the server saying no means that the link does not work.
+        if (!(cause instanceof ClubRequestError && cause.answered))
+          return setState({ at: "failed", why: errorText(cause) });
+        forgetEventLink();
+        setState({ at: "gone" });
+      }
     );
     return () => {
       active = false;
     };
   }, [attempt]);
 
-  const keep = () => {
-    if (link.current) keepEventLink(link.current);
-  };
   const join = async () => {
     if (busy || !link.current) return;
     setBusy(true);
@@ -108,13 +116,19 @@ export function EventDoor({
 
   return (
     <WebFrame
+      footer={false}
       look={
         state.at === "poster"
           ? EVENT_LOOKS[state.poster.kind]
           : webLook("cielo", "band")
       }
     >
-      <div className={cn(webWidth, "min-h-[70vh] pb-14 pt-4 lg:pb-20")}>
+      <div
+        className={cn(
+          webWidth,
+          "min-h-[80vh] pb-14 pt-[84px] lg:pb-20 lg:pt-28"
+        )}
+      >
         {state.at === "looking" ? (
           <p role="status" className="py-24 text-center text-lg">
             Buscando el evento…
@@ -177,16 +191,12 @@ export function EventDoor({
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <ClubButton asChild>
-                          <Link href={LOGIN} prefetch={false} onClick={keep}>
+                          <Link href={LOGIN} prefetch={false}>
                             Entrar
                           </Link>
                         </ClubButton>
                         <ClubButton asChild tone="ghost">
-                          <Link
-                            href="/auth/register"
-                            prefetch={false}
-                            onClick={keep}
-                          >
+                          <Link href="/auth/register" prefetch={false}>
                             Mi club no tiene Zaltyko
                           </Link>
                         </ClubButton>

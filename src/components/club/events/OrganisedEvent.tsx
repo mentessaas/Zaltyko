@@ -12,6 +12,7 @@ import type {
   OrganiserEntry,
 } from "@/modules/club-events/application/organiser";
 import {
+  DECIDE_MAX,
   EVENT_LINK_PATH,
   fits,
   NAMES_DAYS,
@@ -120,12 +121,12 @@ export function OrganisedEvent({
         state={state}
         back={{ href: `/owner/eventos?${query}`, label: "Eventos" }}
       >
-        {may && event.linkToken ? (
+        {may && event.linkToken && event.taking ? (
           <ClubButton tone="onGroup" onClick={() => setOpen("link")}>
             Pasar el enlace
           </ClubButton>
         ) : null}
-        {may && !event.linkToken && event.checked ? (
+        {may && !event.linkToken && event.checked && event.taking ? (
           <ClubButton
             tone="onGroup"
             disabled={command.busy}
@@ -151,9 +152,9 @@ export function OrganisedEvent({
 
       {alive && !event.checked ? (
         <p className="rounded-[24px] bg-club-bg p-5 font-medium sm:p-7 print:hidden">
-          El club ya no se llama como cuando lo comprobamos, así que el enlace
-          no funciona y nadie más puede apuntarse. Escríbenos a hola@zaltyko.com
-          y lo miramos otra vez.
+          Tenemos que volver a comprobar tu club. Hasta entonces el enlace no
+          funciona y nadie más puede apuntarse. Escríbenos a hola@zaltyko.com y
+          lo miramos.
         </p>
       ) : null}
 
@@ -234,7 +235,12 @@ export function OrganisedEvent({
         <Piece title="Lo que ven los clubes" className="print:hidden">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
           {may ? (
-            <More event={event} inside={inside} command={command} />
+            <More
+              event={event}
+              inside={inside}
+              pastDeadline={poster.closesOn < today}
+              command={command}
+            />
           ) : null}
         </Piece>
       </div>
@@ -287,8 +293,17 @@ function Waiting({
   const all = clubs.flatMap(({ entries }) => entries);
   const isIn = all.filter(({ id }) => !out.has(id));
   const isOut = all.filter(({ id }) => out.has(id));
-  const ids = (entries: OrganiserEntry[]) =>
-    entries.map(({ id, revision }) => ({ id, revision }));
+  /** The server takes so many at once. */
+  const inParts = (action: "accept" | "refuse", entries: OrganiserEntry[]) =>
+    Array.from(
+      { length: Math.ceil(entries.length / DECIDE_MAX) },
+      (_, part) => ({
+        action,
+        entries: entries
+          .slice(part * DECIDE_MAX, (part + 1) * DECIDE_MAX)
+          .map(({ id, revision }) => ({ id, revision })),
+      })
+    );
   const label = !isOut.length
     ? `Aceptar ${gymnasts(count)}`
     : !isIn.length
@@ -296,10 +311,7 @@ function Waiting({
       : `Aceptar ${isIn.length} y dejar fuera ${isOut.length}`;
   const save = () =>
     command.send(
-      [
-        ...(isIn.length ? [{ action: "accept", entries: ids(isIn) }] : []),
-        ...(isOut.length ? [{ action: "refuse", entries: ids(isOut) }] : []),
-      ],
+      [...inParts("accept", isIn), ...inParts("refuse", isOut)],
       isIn.length
         ? `${gymnasts(isIn.length)} más dentro.`
         : "Hecho. Sus clubes verán que no entran."
@@ -401,6 +413,7 @@ function Inside({
   command: Command;
 }) {
   const [busy, setBusy] = useState(false);
+  const [takingOut, setTaking] = useState<string | null>(null);
   const inSpanish = new Intl.Collator("es", { sensitivity: "base" });
   const everybody: Row[] = event.clubs
     .flatMap((club) =>
@@ -521,22 +534,43 @@ function Inside({
                         className="px-2 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 print:hidden"
                         disabled={command.busy}
                         aria-label={`Sacar a ${nameOf(entry)}`}
-                        onClick={() =>
-                          void command.send(
-                            [
-                              {
-                                action: "refuse",
-                                entries: [
-                                  { id: entry.id, revision: entry.revision },
-                                ],
-                              },
-                            ],
-                            `${nameOf(entry)} ya no está dentro.`
-                          )
-                        }
+                        onClick={() => setTaking(entry.id)}
                       >
                         Sacar
                       </ClubButton>
+                    ) : null}
+                    {takingOut === entry.id ? (
+                      <div className="col-span-full print:hidden">
+                        <Sure
+                          title={`¿Sacar a ${nameOf(entry)}?`}
+                          yes="Sí, sacar"
+                          no="No, sigue dentro"
+                          busy={command.busy}
+                          onNo={() => setTaking(null)}
+                          onYes={() =>
+                            void command
+                              .send(
+                                [
+                                  {
+                                    action: "refuse",
+                                    entries: [
+                                      {
+                                        id: entry.id,
+                                        revision: entry.revision,
+                                      },
+                                    ],
+                                  },
+                                ],
+                                `${nameOf(entry)} ya no está dentro.`
+                              )
+                              .then(() => setTaking(null))
+                          }
+                        >
+                          Deja de estar en tu lista y su club verá que no entra.
+                          Para volver a entrar, su club tiene que mandar su
+                          nombre otra vez, dentro del plazo.
+                        </Sure>
+                      </div>
                     ) : null}
                   </li>
                 );
@@ -597,7 +631,7 @@ function Clubs({
                       ? `${gymnasts(inside)} dentro`
                       : club.entries.length
                         ? "Nadie dentro todavía"
-                        : "Todavía no ha mandado a nadie"}
+                        : "Nadie en la lista"}
                     {priceCents && inside && !club.own
                       ? `, ${money(priceCents * inside, currency)}`
                       : ""}
@@ -682,10 +716,13 @@ function Clubs({
 function More({
   event,
   inside,
+  pastDeadline,
   command,
 }: {
   event: Organised;
   inside: number;
+  /** Closing or opening it changes nothing any more: for that she moves the date. */
+  pastDeadline: boolean;
   command: Command;
 }) {
   const [asking, setAsking] = useState<
@@ -697,23 +734,27 @@ function More({
   return (
     <details className="mt-6">
       <summary className="inline-flex min-h-12 cursor-pointer items-center font-semibold underline-offset-4 hover:underline">
-        Cerrar la inscripción, cambiar el enlace o cancelar
+        {pastDeadline
+          ? "Cambiar el enlace o cancelar"
+          : "Cerrar la inscripción, cambiar el enlace o cancelar"}
       </summary>
       <div className="mt-2 flex flex-wrap gap-2">
-        <ClubButton
-          tone="soft"
-          disabled={command.busy}
-          onClick={() =>
-            act(
-              closed ? "reopen" : "close",
-              closed
-                ? "La inscripción está abierta otra vez."
-                : "Inscripción cerrada. Nadie más puede apuntar gimnastas."
-            )
-          }
-        >
-          {closed ? "Volver a abrir la inscripción" : "Cerrar la inscripción"}
-        </ClubButton>
+        {pastDeadline ? null : (
+          <ClubButton
+            tone="soft"
+            disabled={command.busy}
+            onClick={() =>
+              act(
+                closed ? "reopen" : "close",
+                closed
+                  ? "La inscripción está abierta otra vez."
+                  : "Inscripción cerrada. Nadie más puede apuntar gimnastas."
+              )
+            }
+          >
+            {closed ? "Volver a abrir la inscripción" : "Cerrar la inscripción"}
+          </ClubButton>
+        )}
         {event.linkToken ? (
           <>
             <ClubButton tone="soft" onClick={() => setAsking("new_link")}>
@@ -804,13 +845,27 @@ export function Sure({
   onNo: () => void;
   children: ReactNode;
 }) {
+  const heading = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const before = document.activeElement;
+    heading.current?.focus();
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
+    };
+  }, []);
   return (
     <div
       role="group"
       aria-label={title}
       className="mt-3 grid gap-3 rounded-[18px] bg-club-fill p-4"
     >
-      <p className="text-lg font-semibold">{title}</p>
+      <p
+        ref={heading}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
+        {title}
+      </p>
       <p className="max-w-[56ch]">{children}</p>
       <div className="flex flex-wrap gap-2">
         <ClubButton

@@ -21,10 +21,13 @@ export function WebFrame({
   children,
   structuredData,
   look,
+  footer = true,
 }: {
   children: ReactNode;
   structuredData?: ReactNode;
   look?: Leotard;
+  /** Without it, the page of a real club: the footer says that what is shown is an example. */
+  footer?: boolean;
 }) {
   return (
     <ClubRoot className="club-web relative">
@@ -34,7 +37,7 @@ export function WebFrame({
         {look ? <PageCloth look={look} /> : null}
         {children}
       </main>
-      <WebFooter />
+      {footer ? <WebFooter /> : null}
       {structuredData}
     </ClubRoot>
   );

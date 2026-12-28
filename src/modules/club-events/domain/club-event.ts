@@ -45,7 +45,11 @@ export const MONTHS_AHEAD = 18;
 export const EVENTS_MAX = 60;
 export const CATEGORIES_MAX = 30;
 export const PLACES_MAX = 2000;
+/** A camp in pesos goes well over what one costs in euros. */
+export const PRICE_MAX_CENTS = 10_000_000;
 export const CLUBS_MAX = 100;
+/** How many entries are accepted or refused in one command. */
+export const DECIDE_MAX = 500;
 /** Of one club in one event. */
 export const CLUB_ENTRIES_MAX = 200;
 /** The text the direction of a club confirms before it sends names of minors. */
@@ -99,7 +103,7 @@ const poster = {
     .nullable(),
   place: line(200, "Di dónde es."),
   closesOn: day("Pon hasta qué día se pueden apuntar."),
-  priceCents: z.number().int().min(1).max(100_000).nullable(),
+  priceCents: z.number().int().min(1).max(PRICE_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable(),
   places: z.number().int().min(1).max(PLACES_MAX).nullable(),
   details: z
     .string()

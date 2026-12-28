@@ -26,12 +26,13 @@ search and no public page of events: who does not have the link does not know th
   has and receives nothing new. Joining needs no check: who joins sees nobody.
 - The link shows what a poster says: kind, title, club that organises, dates, place, categories, price, places in total and closing date. Never who has
   joined, how many, or how many places are left. The title of the page is the same for every event.
-- The secret goes after the `#`, so it never reaches a server in an address. The page is `noindex`, `no-store` and `no-referrer`.
+- The secret goes after the `#`, so it never reaches a server in an address. The page is `noindex`, `no-store` and `no-referrer`. It is taken out of the
+  address before any other script reads it and stays in that tab, so that signing in, reloading and going back find the event again.
 - To join, somebody opens it signed in and chooses her club. A club joins once; from then on it enters by its own participation, not by the link.
 - The organiser can change the link or leave the event without one. It also stops when the event is cancelled and the day after it. A link that does not
   work answers the same whatever the reason.
 - The token is random, of 256 bits. The database keeps it as it is because the organiser has to see it again: with it one reads a poster and may ask to
-  join, never a name.
+  join, never a name. The button for WhatsApp hands it to WhatsApp, as pasting the message there would.
 
 ### 2. What each one sees, and who may do it
 
@@ -76,8 +77,9 @@ The organiser never gets the identifier she has in her club.
 ### 5. The event
 
 Open, closed or cancelled. What clubs have already read (name, dates, hour, place, price, closing date) changes with a line in a log that every club that
-joined can see: what it was and what it is now. The log never says a club, a person or who joined. The last day is at most eighteen months away, and the
-dates of an event that is over do not change.
+joined can see: what it was and what it is now. The log never says a club, a person or who joined. The last day is at most eighteen months away when it is
+created, and moving it never goes past eighteen months from that day: families are told that the names go away. A club only reads the changes since it
+joined, because an older one would tell that somebody was there. The dates of an event that is over do not change.
 
 The price is only written. Nobody pays through Zaltyko in this phase and there is no commission; the organiser marks which club has paid.
 

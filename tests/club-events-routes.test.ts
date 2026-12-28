@@ -48,6 +48,7 @@ import {
 import { POST as create } from "@/app/api/v1/owner/events/route";
 import { POST as asJoined } from "@/app/api/v1/owner/joined-events/[participationId]/route";
 import { POST as join } from "@/app/api/v1/owner/joined-events/route";
+import { logger } from "@/lib/logger";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
@@ -181,7 +182,7 @@ describe.each(doors)("events between clubs: %s", (_, call, work) => {
     expect(work).toHaveBeenCalledTimes(1);
     expect(work.mock.calls[0]![0]).toBe(ACTOR);
     expect(mocks.limit).toHaveBeenCalledWith(
-      expect.objectContaining({ identifier: `org:${ORG}` })
+      expect.objectContaining({ identifier: expect.stringContaining(ORG) })
     );
   });
 
@@ -247,7 +248,7 @@ it("joins by the link or by its own event, not by the identifier of the event of
 it("the list is taken ten times an hour at most, with a name that says nothing", async () => {
   const response = await list(request({ organizationId: ORG }), at("eventId"));
   expect(mocks.limit).toHaveBeenCalledWith({
-    identifier: `org:${ORG}`,
+    identifier: `club-event-list:${ORG}`,
     limit: 10,
     window: 3600,
   });
@@ -255,6 +256,27 @@ it("the list is taken ten times an hour at most, with a name that says nothing",
     'attachment; filename="lista-del-evento.csv"'
   );
   expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+});
+
+it("a failure of ours is told without what was sent, on the screen and in the log", async () => {
+  const log = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+  const broken = Object.assign(
+    new Error(`Failed query: select 1 params: ${TOKEN},Alma`),
+    { cause: { code: "57P01" } }
+  );
+  mocks.poster.mockRejectedValueOnce(broken);
+  mocks.join.mockRejectedValueOnce(broken);
+  for (const response of [
+    await poster(request({ token: TOKEN })),
+    await join(request({ organizationId: ORG, token: TOKEN })),
+  ]) {
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toMatch(/Alma|Failed|aaaa/);
+  }
+  const said = JSON.stringify(log.mock.calls);
+  expect(said).toContain("57P01");
+  expect(said).not.toMatch(/Alma|aaaa/);
+  log.mockRestore();
 });
 
 describe("the poster of a link", () => {

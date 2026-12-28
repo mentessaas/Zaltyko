@@ -4,14 +4,15 @@ import { db } from "@/db";
 import { rows } from "@/modules/coach-account/application/coach-account";
 
 import { NAMES_DAYS } from "../domain/club-event";
-import { isClubEventsStorageAvailable } from "./shared";
 
 /**
  * The daily run: thirty days after an event, or once it is cancelled, the names go away. It looks at the tables and not at
- * the switch: turning the events off does not keep the names of anybody.
+ * the switch: turning the events off does not keep the names of anybody. Only «there are no events here» is a quiet nothing: tables that are
+ * not the expected ones make it fail out loud.
  */
 export async function eraseEventNames(): Promise<{ events: number; entries: number }> {
-  if (!(await isClubEventsStorageAvailable())) return { events: 0, entries: 0 };
+  const [{ installed }] = await rows<{ installed: boolean }>(db, sql`select to_regclass('zaltyko.club_events') is not null as installed`);
+  if (!installed) return { events: 0, entries: 0 };
   return db.transaction(async (tx) => {
     const due = await rows<{ id: string }>(
       tx,

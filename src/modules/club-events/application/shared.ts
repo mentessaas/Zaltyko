@@ -140,12 +140,15 @@ export async function resolveEventActor(input: { userId: string; organizationId:
   };
 }
 
-/** First lock of every command: her own club, never the other one. Closing the club waits, or is waited for. */
-export async function lockOwnClub(tx: TransactionClient, organizationId: string): Promise<{ name: string; timeZone: string; currency: string }> {
+/**
+ * First lock of every command: her own club, never the other one. Closing the club waits, or is waited for. `alone`, nobody else of the club
+ * does the same meanwhile: what counts how many there are needs it.
+ */
+export async function lockOwnClub(tx: TransactionClient, organizationId: string, alone = false): Promise<{ name: string; timeZone: string; currency: string }> {
   const [club] = await rows<{ name: string; time_zone: string; currency: string }>(
     tx,
     sql`select name, default_timezone as time_zone, default_currency as currency from zaltyko.organizations
-      where id=${organizationId}::uuid and status in ('trial','active') for share`
+      where id=${organizationId}::uuid and status in ('trial','active') for ${sql.raw(alone ? "no key update" : "share")}`
   );
   if (!club) throw notFound();
   return { name: club.name, timeZone: club.time_zone, currency: club.currency };
@@ -240,11 +243,14 @@ export interface EventChange {
   changes: { field: ChangedField | "status"; before: string | number | null; after: string | number | null }[];
 }
 
-export async function readChanges(client: DatabaseClient, eventId: string): Promise<EventChange[]> {
+/** For a club that goes, only since it joined: an older one would tell that somebody was there before. */
+export async function readChanges(client: DatabaseClient, eventId: string, participationId: string | null): Promise<EventChange[]> {
   const found = await rows<{ at: string; changes: EventChange["changes"] }>(
     client,
     sql`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, changes from zaltyko.club_event_changes
-      where event_id=${eventId}::uuid order by created_at desc, id desc limit 40`
+      where event_id=${eventId}::uuid
+        and (${participationId}::uuid is null or created_at >= (select c.created_at from zaltyko.club_event_clubs c where c.id=${participationId}::uuid))
+      order by created_at desc, id desc limit 40`
   );
   return found;
 }

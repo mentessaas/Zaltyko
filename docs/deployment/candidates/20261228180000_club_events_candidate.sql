@@ -41,7 +41,7 @@ create table zaltyko.club_events (
   time_zone text not null check (length(time_zone) between 1 and 64),
   place text not null check (place = btrim(place) and length(place) between 1 and 200),
   closes_on date not null,
-  price_cents integer check (price_cents between 1 and 100000),
+  price_cents integer check (price_cents between 1 and 10000000),
   currency text not null check (currency ~ '^[A-Z]{3}$'),
   places integer check (places between 1 and 2000),
   details text check (length(details) between 1 and 1500),

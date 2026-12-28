@@ -200,6 +200,7 @@ export function EventCard({
   event,
   detail,
   state,
+  large = false,
 }: {
   href: string;
   event: {
@@ -214,6 +215,8 @@ export function EventCard({
   /** What is there to know now: «3 gimnastas por mirar». */
   detail: ReactNode;
   state?: ReactNode;
+  /** The next one, across the whole page. */
+  large?: boolean;
 }) {
   const look = EVENT_LOOKS[event.kind];
   const worn = event.over || event.status === "cancelled";
@@ -223,6 +226,8 @@ export function EventCard({
       style={groupVars(look)}
       className={cn(
         "club-edge relative isolate grid content-start gap-1 overflow-clip rounded-[22px] p-5 sm:p-6",
+        large &&
+          "sm:min-h-[260px] sm:content-center lg:rounded-[30px] lg:p-11 lg:text-lg",
         worn
           ? "club-worn"
           : "bg-group text-club-paper [--club-focus-offset:3px]"
@@ -236,7 +241,12 @@ export function EventCard({
           ? `${EVENT_KINDS[event.kind]}. ${event.status === "cancelled" ? "Cancelado" : "Ya ha pasado"}`
           : EVENT_KINDS[event.kind]}
       </span>
-      <b className="break-words font-club-display text-[26px] font-bold leading-[1.08]">
+      <b
+        className={cn(
+          "break-words font-club-display text-[26px] font-bold leading-[1.08]",
+          large && "text-[clamp(28px,4vw,50px)]"
+        )}
+      >
         {event.title}
       </b>
       <span className="mt-1">

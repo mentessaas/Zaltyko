@@ -38,7 +38,7 @@ const text = (value: number | null) => (value === null ? "" : String(value));
 const cents = (value: string) => {
   const plain = value.replace(/\s|€|\$/g, "").replace(",", ".");
   if (!plain) return null;
-  return /^\d{1,4}(\.\d{1,2})?$/.test(plain)
+  return /^\d{1,6}(\.\d{1,2})?$/.test(plain)
     ? Math.round(Number(plain) * 100) || null
     : Number.NaN;
 };
@@ -395,7 +395,8 @@ export function EventForm({
             </ClubButton>
             {event?.clubs ? (
               <p className="min-w-0 flex-1 basis-52 text-[15px] leading-snug text-club-soft">
-                Los clubes apuntados verán qué ha cambiado.
+                Los clubes apuntados verán si cambias el nombre, los días, la
+                hora, el sitio, el plazo o el precio.
               </p>
             ) : null}
           </div>

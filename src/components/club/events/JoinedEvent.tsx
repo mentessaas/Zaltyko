@@ -17,7 +17,7 @@ import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
 import { Sure } from "./OrganisedEvent";
 import { SendGymnasts } from "./SendGymnasts";
 import { useEventCommand } from "./useEventCommand";
-import { changeText, dayText, gymnasts } from "./words";
+import { changeText, gymnasts } from "./words";
 
 /** The event for a club that goes: its own gymnasts, what has changed and the poster. It never says who else goes. */
 export function JoinedEvent({
@@ -33,7 +33,7 @@ export function JoinedEvent({
   event: Joined;
   looks: Record<string, Leotard>;
 }) {
-  const { poster, entries, over, taking } = event;
+  const { poster, entries, over, open, taking } = event;
   const [command, status] = useEventCommand(
     `/api/v1/owner/joined-events/${event.id}`,
     organizationId
@@ -79,9 +79,11 @@ export function JoinedEvent({
                 >
                   <span className="text-club-soft">{longDay(at)}</span>
                   <span className="min-w-0 break-words font-medium">
-                    {changes
-                      .map((one) => changeText(one, poster.currency))
-                      .join(" ")}
+                    {changes.map((one) => (
+                      <span key={one.field} className="block">
+                        {changeText(one, poster.currency)}
+                      </span>
+                    ))}
                   </span>
                 </li>
               ))}
@@ -112,7 +114,7 @@ export function JoinedEvent({
                         key={`${entry.id}${entry.revision}`}
                         entry={entry}
                         organiser={poster.organiser}
-                        taking={event.taking}
+                        open={open}
                         may={may}
                         over={over}
                         own={event.own}
@@ -131,7 +133,9 @@ export function JoinedEvent({
                   ? `Los nombres se borran ${NAMES_DAYS} días después del evento.`
                   : taking
                     ? `Elige a quién lleváis de vuestra lista. ${event.own ? "Van a la misma lista que el resto." : `${poster.organiser} dirá quién entra.`}`
-                    : "El plazo para apuntarse ha terminado. Habla con quien lo organiza."}
+                    : open
+                      ? "Quien dirige el club, o lleva la administración, puede apuntar gimnastas."
+                      : "Ahora no se puede apuntar a nadie más. Habla con quien lo organiza."}
             </p>
           )}
           {emptied && named.length ? (
@@ -154,11 +158,6 @@ export function JoinedEvent({
 
         <Piece title="Lo que hay que saber">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
-          {taking || over || cancelled ? null : (
-            <p className="mt-4 text-club-soft">
-              Se podía apuntar gimnastas hasta el {dayText(poster.closesOn)}.
-            </p>
-          )}
         </Piece>
 
         {event.own ? null : (
@@ -201,7 +200,7 @@ const STATE = {
 function Entry({
   entry,
   organiser,
-  taking,
+  open,
   may,
   over,
   own,
@@ -209,7 +208,7 @@ function Entry({
 }: {
   entry: OwnEntry;
   organiser: string;
-  taking: boolean;
+  open: boolean;
   may: boolean;
   over: boolean;
   own: boolean;
@@ -249,7 +248,7 @@ function Entry({
             {entry.coachName ? `, con ${entry.coachName}` : ""}
           </span>
         </p>
-        {may && !asking ? (
+        {may ? (
           <span className="flex flex-wrap gap-1.5">
             {over || gone ? null : (
               <ClubButton
@@ -311,7 +310,7 @@ function Entry({
           onNo={() => setAsking(null)}
           onYes={() => act("withdraw", `${entry.name} ya no va.`)}
         >
-          {taking
+          {open
             ? "Desaparece de la lista de quien organiza."
             : "Como el plazo ha terminado, quien organiza verá su nombre tachado, por si ya había impreso la lista."}
         </Sure>

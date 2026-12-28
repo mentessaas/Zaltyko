@@ -2,7 +2,8 @@ import { EVENT_LINK_PATH } from "@/modules/club-events/domain/club-event-link";
 
 /**
  * The secret of the link of an event between clubs (ADR-0038): `/evento#<43 letters>`. Like the ones of the invitations it is taken out of
- * the address before anything else reads it. Unlike them it survives signing in, in this tab only: it opens a poster, not an account.
+ * the address before anything else reads it. Unlike them it stays in this tab, so that signing in, reloading and going back still find the
+ * event: it opens a poster, not an account.
  */
 const KEPT = "zaltyko:event-link";
 let pending: string | null = null;
@@ -17,6 +18,8 @@ export function captureEventLinkFragment(): boolean {
   if (fragment || window.location.search) {
     const match = /^#([A-Za-z0-9_-]{43})$/.exec(fragment);
     pending = null;
+    // A link that was cut on the way never opens the event that this tab had before.
+    if (fragment && !match) forgetEventLink();
     try {
       window.history.replaceState(window.history.state, "", EVENT_LINK_PATH);
       pending = match?.[1] ?? null;
@@ -31,23 +34,23 @@ export function discardEventLink(): void {
   pending = null;
 }
 
-/** The page takes it once: the one of the address, or the one she had before she went to sign in. */
+/** The one of the address, or the last one that this tab opened. Without storage she opens the link again. */
 export function takeEventLink(): string | null {
   const link = pending;
   pending = null;
   try {
+    if (link) window.sessionStorage.setItem(KEPT, link);
     const kept = window.sessionStorage.getItem(KEPT);
-    window.sessionStorage.removeItem(KEPT);
-    return link ?? (kept && /^[A-Za-z0-9_-]{43}$/.test(kept) ? kept : null);
+    return kept && /^[A-Za-z0-9_-]{43}$/.test(kept) ? kept : link;
   } catch {
     return link;
   }
 }
 
-/** Right before she goes to sign in. Without storage she opens the link again. */
-export function keepEventLink(link: string): void {
+/** It does not work any more: nothing to come back to. */
+export function forgetEventLink(): void {
   try {
-    window.sessionStorage.setItem(KEPT, link);
+    window.sessionStorage.removeItem(KEPT);
   } catch {
     // Private windows of some browsers have none.
   }
