@@ -7,6 +7,7 @@ import { Invitation, teamOffer } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
 import { MailboxProof } from "@/components/invitations/MailboxProof";
 import { useRecoveryEmail } from "@/components/invitations/useRecoveryEmail";
+import { keepInvitation, takeKeptInvitation } from "@/lib/auth/kept-invitation";
 import { captureTeamInvitationFragment, takeTeamInvitationToken } from "@/lib/auth/team-invitation-fragment";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 import type {
@@ -66,7 +67,10 @@ export function TeamInvitationAcceptance() {
     // Instrumentation also captures before telemetry. No Auth/analytics SDK is
     // imported by this page; the direct request uses the existing session cookie.
     captureTeamInvitationFragment();
-    if (tokenRef.current === undefined) tokenRef.current = takeTeamInvitationToken();
+    if (tokenRef.current === undefined) {
+      const kept = takeKeptInvitation("/staff/accept");
+      tokenRef.current = takeTeamInvitationToken() ?? kept;
+    }
     const token = tokenRef.current;
     if (!token) {
       setPhase("missing");
@@ -170,6 +174,7 @@ export function TeamInvitationAcceptance() {
         busy={busy}
         blocked={inspected?.joinable === false}
         recovery={recovery}
+        back={{ path: "/staff/accept", keep: () => keepInvitation("/staff/accept", tokenRef.current) }}
         onRetry={() => setInspectionAttempt((current) => current + 1)}
         onAccept={() => void accept()}
       />

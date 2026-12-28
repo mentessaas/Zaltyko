@@ -174,7 +174,11 @@ const ownerTrialRequestConvertBaseSchema = z
     organizationId: z.guid(),
     expectedRevision: z.number().int().positive(),
     familyName: plainLine(1, 100),
+    /** Quien escribió, si la dirección ha corregido o completado su nombre. */
+    contactName: plainLine(2, 200).optional(),
     relationship: relationshipSchema,
+    /** Respuesta de la dirección cuando el club ya tiene a esa persona (`FamilyMatch`): con qué familia va, o null si es otra. Sin ella no se junta ninguna. */
+    sameFamily: z.guid().nullable().optional(),
     destination: z.enum(["enrollment", "waitlist"]),
     classTemplateId: z.guid().nullable(),
   })

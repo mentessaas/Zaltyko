@@ -188,6 +188,55 @@ describe("the fees of a month", () => {
     ]);
   });
 
+  it("takes a club that starts at the end of a month to the one that is due, not back to its prices", () => {
+    const later = (name: string) => held(name, ["COUNTING_FROM_NEXT_MONTH"], { countingFromNextMonth: [{ enrollmentId: `e-${name}`, athleteId: "a", athleteName: name, className: "Base", startsOn: "2026-12-10", countsFrom: "2027-01-01" }] });
+    const { rerender } = render(<MonthFees {...props([later("Alma")])} />);
+    expect(screen.getByRole("heading", { name: "Las cuotas empiezan en enero" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ir a las cuotas de enero" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org&locationId=norte&servicePeriod=2027-01");
+    expect(screen.queryByRole("link", { name: /Poner cuánto paga/ })).toBeNull();
+    // With somebody whose price is missing, that comes first.
+    rerender(<MonthFees key="2" {...props([later("Alma"), held("Noa", ["PRICE_ASSIGNMENT_REQUIRED"])])} />);
+    expect(screen.queryByRole("heading", { name: /empiezan en enero/ })).toBeNull();
+  });
+
+  describe("when nobody is written down as who pays", () => {
+    const noPayer = (name: string) => held(name, ["FAMILY_PAYER_REQUIRED"], { payers: [] });
+    const adult = (id: string, name: string) => ({ guardianId: id, name });
+
+    it("asks once for all the families with one adult, with their names, and then the month is there", async () => {
+      answer = () => Response.json({ ok: true, data: { set: 2 } });
+      render(<MonthFees {...props([noPayer("Alma"), noPayer("Zoe")], { adults: { "f-Alma": [adult("g1", "Javier Ruiz")], "f-Zoe": [adult("g2", "Sergio Martín")] } })} />);
+      expect(screen.getByRole("heading", { name: "¿Quién paga?" })).toBeTruthy();
+      expect(screen.queryByText(/Poner cuánto paga/)).toBeNull();
+      expect(screen.queryByRole("heading", { name: /les falta algo/ })).toBeNull();
+      expect(plain(screen.getByText("Ver quién paga en cada una").closest("details")!.textContent)).toContain("Javier Ruizpor Alma");
+      await user.dblClick(screen.getByRole("button", { name: "Sí, en las 2 familias" }));
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.body).toEqual({ organizationId: "org", period: "2026-12", payers: [{ familyId: "f-Alma", guardianId: "g1" }, { familyId: "f-Zoe", guardianId: "g2" }] });
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets her choose where there are two adults, and sends her to the record where there is none", async () => {
+      answer = () => Response.json({ ok: true, data: { set: 1 } });
+      render(<MonthFees {...props([family("Ona"), noPayer("Alma"), noPayer("Zoe")], { adults: { "f-Alma": [adult("g1", "Javier Ruiz"), adult("g3", "Ana Peña")], "f-Zoe": [] } })} />);
+      // The month goes on for the others.
+      expect(screen.getByRole("button", { name: "Preparar 1 cuota" })).toBeTruthy();
+      await user.click(within(screen.getByRole("group", { name: "Quién paga por Alma" })).getByRole("button", { name: "Ana Peña" }));
+      expect(asked[0]!.body).toMatchObject({ payers: [{ familyId: "f-Alma", guardianId: "g3" }] });
+      const waiting = within(screen.getByRole("region", { name: "A una le falta algo" }));
+      expect(waiting.getByText("Falta su madre, su padre o quien pague")).toBeTruthy();
+      expect(waiting.getByRole("link").getAttribute("href")).toBe("/owner/athletes?organizationId=org&athleteId=a-Zoe");
+    });
+
+    it("says why when it could not be saved, and keeps the button", async () => {
+      answer = () => Response.json({ detail: "Una de esas personas ya no está en su familia. Recarga la página." }, { status: 409 });
+      render(<MonthFees {...props([noPayer("Alma")], { adults: { "f-Alma": [adult("g1", "Javier Ruiz")] } })} />);
+      await user.click(screen.getByRole("button", { name: "Sí, paga Javier Ruiz" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("ya no está en su familia");
+      expect(router.refresh).not.toHaveBeenCalled();
+    });
+  });
+
   it("does not let a club on a plan that is full prepare anything", () => {
     publishOwnerPlanUsage("lleno", { readOnly: true } as never);
     render(<MonthFees {...props([family("Alma")], { organizationId: "lleno" })} />);

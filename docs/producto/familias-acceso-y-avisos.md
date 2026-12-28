@@ -58,6 +58,9 @@ espera en la otra pestaña. «Reenviar» cuenta como un enlace nuevo. No se le p
 a quien crea la cuenta después de recibirlo ni a quien entra solo con Google. Es
 la misma comprobación que en el equipo (`invitaciones-equipo.md`, ADR-0037).
 
+**Desde el 28-12-2026** la cuenta se abre en la misma pestaña y vuelve sola a la invitación (`invitaciones-equipo.md`); antes se abría en otra y, en el
+móvil, se perdía.
+
 ### Avisos (`/owner/familias`, «Avisos a familias»)
 
 - **Cancelar o cambiar el horario** de una sesión de los próximos 14 días: se

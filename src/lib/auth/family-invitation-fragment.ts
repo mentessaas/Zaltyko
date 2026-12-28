@@ -4,7 +4,7 @@
  * team-invitation-fragment.ts: se lee del fragmento exacto `#token=…`, se
  * limpia la dirección antes de la telemetría y se entrega una sola vez.
  */
-export const FAMILY_INVITATION_PATH = "/familia/aceptar";
+export const FAMILY_INVITATION_PATH = "/familia/aceptar" as const;
 
 let pendingToken: string | null = null;
 

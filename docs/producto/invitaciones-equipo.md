@@ -46,6 +46,10 @@ Esa fase no vinculaba la ficha, solo dejaba invitar al Owner con todas las sedes
    **Si su cuenta es de antes de este enlace y no es solo de Google**, primero ve «Elige una contraseña nueva»: pulsa «Mándame el correo», lo abre en el mismo móvil u ordenador, escribe otra contraseña y vuelve a esta pantalla con «Ya la he cambiado». La invitación no se gasta mientras tanto. Si el correo no sale, se le dice y la invitación sigue valiendo; no hay otra manera de entrar. A quien crea la cuenta después de recibir el enlace, o entra solo con Google, no se le pide nada más. Quien acaba de usar «He olvidado la contraseña» tampoco tiene que repetirlo. «Reemitir enlace» cuenta como un enlace nuevo.
 4. **Después.** El entrenador o entrenadora entra en `/owner` y llega a «Hoy» y Pasar lista de sus sedes (PR 255). La dirección ve la ficha vinculada en la lista de miembros.
 
+   **Desde el 28-12-2026**, quien no tiene cuenta la abre en la misma pestaña y vuelve sola a la invitación, sin tocar otra vez el enlace. El token sigue
+   viviendo solo en la memoria de ese documento (`kept-invitation.ts`), nunca en almacenamiento: una recarga, otra pestaña o salir a Google lo pierden, y
+   entonces se vuelve a tocar el enlace. El registro no le habla de crear un club ni le pide condiciones de club.
+
 ## Criterio del vínculo con la ficha
 
 - Las fichas del equipo (`staff_profiles` + `people`) **no tienen correo**, así que no se puede enlazar «cuando coincidan email y academia». El vínculo es **explícito**: quien invita elige la ficha existente, o escribe el nombre y la ficha se crea al aceptar.

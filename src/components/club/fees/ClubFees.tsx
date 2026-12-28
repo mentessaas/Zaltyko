@@ -138,11 +138,13 @@ export function ClubFees(props: ClubFeesProps) {
   const nameOf = monthName(month.month);
   const left = pending.totals.map(({ currency, outstandingCents }) => ({ currency, cents: Number(outstandingCents) }));
   const billed = month.totals.filter(({ billedCents }) => Number(billedCents) > 0);
+  const ahead = month.ahead ? monthName(month.ahead) : null;
   const invoices = new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) });
+  const collected = billed.length ? nameOf : ahead;
   const title = left.length
     ? `Faltan ${amounts(left)} por cobrar`
-    : billed.length
-      ? `${nameOf.charAt(0).toUpperCase()}${nameOf.slice(1)} está cobrado`
+    : collected
+      ? `${collected.charAt(0).toUpperCase()}${collected.slice(1)} está cobrado`
       : `Todavía no hay cuotas de ${nameOf}`;
   const tiles = groups
     .map((group) => {
@@ -172,6 +174,8 @@ export function ClubFees(props: ClubFeesProps) {
               )
             )}
           </p>
+        ) : ahead ? (
+          <p className="mt-1.5 text-club-soft">Ya están preparadas las cuotas de {ahead}.</p>
         ) : left.length ? (
           <p className="mt-1.5 text-club-soft">Todavía no hay cuotas de {nameOf}</p>
         ) : null}
@@ -195,7 +199,7 @@ export function ClubFees(props: ClubFeesProps) {
         </nav>
       ) : null}
 
-      {!billed.length && !left.length && !readOnly && !filters.paid ? (
+      {!billed.length && !left.length && !ahead && !readOnly && !filters.paid ? (
         <EmptyStage
           of="cobros"
           title="Prepáralas de una vez"
@@ -208,7 +212,7 @@ export function ClubFees(props: ClubFeesProps) {
         >
           <p>Salen de lo que paga cada grupo y de quién está en sus clases. Aquí verás quién debe y desde cuándo.</p>
         </EmptyStage>
-      ) : !billed.length && !readOnly ? (
+      ) : !billed.length && !ahead && !readOnly ? (
         <p className="mb-5">
           <ClubButton asChild tone={left.length ? "soft" : "go"}>
             <Link href={`/owner/monthly-invoices?${invoices}`}>Preparar las cuotas de {nameOf}</Link>
@@ -246,7 +250,7 @@ export function ClubFees(props: ClubFeesProps) {
         </div>
       ) : null}
 
-      {left.length || billed.length ? (
+      {left.length || billed.length || ahead ? (
         <>
           <Segmented<"owe" | "paid">
             label="Mostrar"
@@ -417,7 +421,7 @@ export function ClubFees(props: ClubFeesProps) {
       ) : null}
 
       <p className="mt-6 flex flex-wrap gap-x-6">
-        {billed.length ? (
+        {billed.length || ahead ? (
           <Link
             href={`/owner/monthly-invoices?${invoices}`}
             className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"

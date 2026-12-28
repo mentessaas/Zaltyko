@@ -133,9 +133,9 @@ describe("what each group pays", () => {
 
   it("asks for an amount, and never sends one that is not", async () => {
     render(<GroupFees {...props()} />);
-    for (const wrong of ["abc", "0"]) {
+    for (const wrong of ["abc", "0", "55,555"]) {
       await typeFee("Poner cuota: Mini", wrong);
-      expect(screen.getByRole("alert").textContent).toBe("Escribe cuánto paga al mes cada gimnasta.");
+      expect(screen.getByRole("alert").textContent).toBe("Eso no es un precio. Escríbelo así: 55 o 55,50.");
       await user.click(screen.getByRole("button", { name: "Cancelar" }));
       expect(document.activeElement?.getAttribute("aria-label")).toBe("Poner cuota: Mini");
     }

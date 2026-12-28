@@ -6,11 +6,14 @@ import { z } from "zod";
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { createOwnerAthleteIntakeInTx } from "@/modules/athletes/application/owner-athlete-intake";
+import { addFamilyAdultInTx } from "@/modules/families/application/family-adults";
+import { readWrittenPhone } from "@/modules/families/domain/guardian-contact-normalization";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { lockOrganizationForSaasMutation } from "@/modules/saas-billing/application/entitlement-service";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
+import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 import { joinWaitlistInTx } from "@/modules/waitlists/application/waitlist-service";
 
 import {
@@ -349,7 +352,7 @@ export async function listOwnerTrialRequests(input: {
   const [itemsResult, countsResult, linksResult] = await Promise.all([
     db.execute(sql`
       select r.id::text as id, r.location_id::text as location_id, l.name as location_name,
-             r.status, r.contact_name, r.contact_email, r.contact_phone,
+             r.status, r.contact_name, r.contact_email, r.contact_phone, club.country_code as country,
              r.athlete_given_name, r.athlete_birth_year, r.message,
              r.created_at, r.handled_at, r.anonymized_at, r.revision,
              r.converted_athlete_id::text as converted_athlete_id,
@@ -359,6 +362,7 @@ export async function listOwnerTrialRequests(input: {
       join zaltyko.locations l
         on l.organization_id = r.organization_id
        and l.id = r.location_id
+      join zaltyko.organizations club on club.id = r.organization_id
       where r.organization_id = ${organizationId}::uuid
         and r.location_id = any(${sqlUuidArray(locationIds)})
         and r.status in (${statusList(statuses)})
@@ -398,6 +402,7 @@ export async function listOwnerTrialRequests(input: {
     contact_name: string;
     contact_email: string;
     contact_phone: string | null;
+    country: string | null;
     athlete_given_name: string;
     athlete_birth_year: number | string | null;
     message: string | null;
@@ -424,7 +429,8 @@ export async function listOwnerTrialRequests(input: {
       status: row.status,
       contactName: row.contact_name,
       contactEmail: row.contact_email,
-      contactPhone: row.contact_phone,
+      // Con su prefijo, para poder escribirle por WhatsApp; si no se entiende, como lo escribió.
+      contactPhone: row.contact_phone && (readWrittenPhone(row.contact_phone, row.country) ?? row.contact_phone),
       athleteGivenName: row.athlete_given_name,
       athleteBirthYear: row.athlete_birth_year === null ? null : Number(row.athlete_birth_year),
       message: row.message,
@@ -489,6 +495,9 @@ type LockedRequest = {
   status: TrialRequestStatus;
   revision: number | string;
   athlete_given_name: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string | null;
   created_at: unknown;
   anonymized_at: unknown;
 };
@@ -505,7 +514,7 @@ async function lockScopedRequest(
   const member = await assertActiveMember(tx, input);
   const request = await tx.execute(sql`
     select r.id::text as id, r.location_id::text as location_id, r.status, r.revision,
-           r.athlete_given_name, r.created_at, r.anonymized_at
+           r.athlete_given_name, r.contact_name, r.contact_email, r.contact_phone, r.created_at, r.anonymized_at
     from zaltyko.admission_requests r
     where r.organization_id = ${input.scope.organization.id}::uuid
       and r.id = ${input.requestId}::uuid
@@ -587,7 +596,8 @@ function requestDate(value: unknown): string {
  * 1. bloqueo de la academia (`lockOrganizationForSaasMutation`);
  * 2. `FOR UPDATE` de la solicitud dentro del alcance;
  * 3. revisión y estado;
- * 4. alta canónica (`createOwnerAthleteIntakeInTx`): ficha y familia;
+ * 4. alta canónica (`createOwnerAthleteIntakeInTx`): ficha y familia, con quien
+ *    escribió y su contacto (o la familia que el club ya tenga de esa persona);
  * 5. si el destino es la espera, `joinWaitlistInTx`;
  * 6. actualización de la solicitud;
  * 7. auditoría.
@@ -605,7 +615,7 @@ export async function convertTrialRequest(input: {
   const actor = { userId: input.userId, memberId: input.scope.member.id };
   const expectedRevision = input.command.expectedRevision;
 
-  return db.transaction(async (tx) => {
+  return withoutPersonalData("Crear la ficha de una solicitud", () => db.transaction(async (tx) => {
     await assertAdmissionStorageAvailable(tx);
     await lockOrganizationForSaasMutation(tx, organizationId);
     const locked = await lockScopedRequest(tx, input);
@@ -634,6 +644,18 @@ export async function convertTrialRequest(input: {
       userId: input.userId,
       idempotencyKey: trialRequestIntakeKey(locked.id, expectedRevision),
       actor,
+    });
+
+    const family = await addFamilyAdultInTx(tx, {
+      organizationId,
+      athleteId: intake.athleteId,
+      actor,
+      name: input.command.contactName ?? locked.contact_name,
+      phone: locked.contact_phone,
+      email: locked.contact_email,
+      relationship: input.command.relationship,
+      lenient: true,
+      sameFamily: input.command.sameFamily,
     });
 
     let waitlistEntryId: string | null = null;
@@ -679,10 +701,10 @@ export async function convertTrialRequest(input: {
       targetId: locked.id,
       idempotencyKey: `admission-request:${locked.id}:r${nextRevision}`,
       before: { status: locked.status, revision: Number(locked.revision) },
-      after: { status, revision: nextRevision, athleteId: intake.athleteId, waitlistEntryId },
+      after: { status, revision: nextRevision, athleteId: intake.athleteId, waitlistEntryId, ...family },
     });
     return { id: locked.id, status, revision: nextRevision, convertedAthleteId: intake.athleteId, waitlistEntryId };
-  });
+  }));
 }
 
 /**

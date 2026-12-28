@@ -102,7 +102,7 @@ describe("bandeja de solicitudes", () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ canManage: false }) }));
     renderWorkspace();
     await screen.findByText("Lúa");
-    expect(screen.queryByRole("button", { name: "Pasar a inscripción" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crear su ficha" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Desactivar" })).toBeNull();
     expect(screen.getByRole("button", { name: "Marcar como contactada" })).toBeInTheDocument();
   });
@@ -144,8 +144,8 @@ describe("bandeja de solicitudes", () => {
       .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } }))
       .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Pasar a inscripción" }));
-    const form = screen.getByRole("form", { name: "Pasar a Lúa a inscripción" });
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    const form = screen.getByRole("form", { name: "La ficha de Lúa" });
     expect(within(form).queryByText(/lista de espera/i)).toBeNull();
     fireEvent.change(within(form).getByLabelText("Apellidos de Lúa"), { target: { value: "Pérez" } });
     fireEvent.submit(form);
@@ -154,13 +154,56 @@ describe("bandeja de solicitudes", () => {
     expect(String(url)).toBe(`/api/v1/owner/trial-requests/${REQUEST_ID}/convert`);
     expect(JSON.parse(String(init?.body))).toEqual({
       organizationId: ORG,
+      contactName: "Ana Pérez",
       expectedRevision: 1,
       familyName: "Pérez",
       relationship: "parent",
       destination: "enrollment",
       classTemplateId: null,
     });
-    expect(await screen.findByText("Lúa ya tiene ficha. Asígnale grupo en Gimnastas para inscribirla.")).toBeInTheDocument();
+    expect(await screen.findByText("Lúa ya tiene ficha, con Ana Pérez. Falta ponerla en un grupo: ábrela en «Cerradas».")).toBeInTheDocument();
+  });
+
+  it("con el teléfono entero se le escribe por WhatsApp, con el mensaje puesto", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ items: [{ ...page().items[0], contactPhone: "+34655443322" }, { ...page().items[0], id: "b", contactPhone: "llamar tarde" }] }) }));
+    renderWorkspace();
+    const links = await screen.findAllByRole("link", { name: "WhatsApp" });
+    expect(links).toHaveLength(1);
+    const href = new URL(links[0]!.getAttribute("href")!);
+    expect([href.origin + href.pathname, href.searchParams.get("text")]).toEqual(["https://wa.me/34655443322", expect.stringMatching(/^Hola, Ana\. Soy de .+\. Nos pediste una clase de prueba para Lúa\./)]);
+  });
+
+  it("si el club ya tiene a quien escribió, pregunta antes de juntar las familias", async () => {
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", families: [{ familyId: "fam", gymnasts: ["Vega Pérez"], payer: null }] } };
+    fetchMock
+      .mockResolvedValueOnce(json(200, { ok: true, data: page() }))
+      .mockResolvedValueOnce(json(409, match))
+      .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } }))
+      .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    const form = screen.getByRole("form", { name: "La ficha de Lúa" });
+    fireEvent.change(within(form).getByLabelText("Apellidos de Lúa"), { target: { value: "Pérez" } });
+    fireEvent.submit(form);
+    expect(await screen.findByText("Ana Pérez ya está en el club, con Vega Pérez. ¿Es la misma familia?")).toBeInTheDocument();
+    expect(form.className).toBe("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Sí, es la misma familia" }));
+    expect(await screen.findByText(/Lúa ya tiene ficha, con Ana Pérez/)).toBeInTheDocument();
+    expect(JSON.parse(String(fetchMock.mock.calls[2]![1]?.body))).toMatchObject({ familyName: "Pérez", sameFamily: "fam", expectedRevision: 1 });
+  });
+
+  it("si esa persona está en varias familias, deja elegir con cuál va", async () => {
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", families: [{ familyId: "una", gymnasts: ["Vega Pérez", "Sol Pérez"], payer: null }, { familyId: "otra", gymnasts: ["Gala Ruiz"], payer: null }] } };
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, data: page() })).mockResolvedValueOnce(json(409, match)).mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } })).mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    fireEvent.submit(screen.getByRole("form", { name: "La ficha de Lúa" }));
+    expect(await screen.findByText("Ana Pérez ya está en 2 familias del club. ¿Con cuál va?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Con ninguna: es otra familia" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Con Vega Pérez y Sol Pérez" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Con Gala Ruiz" }));
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[2]![1]?.body))).toMatchObject({ sameFamily: "otra" });
   });
 
   it("ofrece eliminar datos personales solo en descartadas y pide confirmación", async () => {

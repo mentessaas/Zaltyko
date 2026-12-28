@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Inbox, Mail, Phone } from "lucide-react";
+import { Copy, Inbox, Mail, MessageCircle, Phone } from "lucide-react";
 
 import {
   trialRequestShareUrl,
   trialRequestStatusLabels,
   type TrialRequestStatus,
 } from "@/modules/admissions/domain/trial-request";
+
+import { whatsappHref } from "@/components/club/gymnasts/facts";
+import { familyAnswers, familyMatch, familyMeans, familyQuestion } from "@/components/club/gymnasts/same-family";
+import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
 import { ownerTab, ownerTone, ownerUi } from "./owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
@@ -98,6 +102,8 @@ export function OwnerTrialRequestsWorkspace({
   const [busyId, setBusyId] = useState<string | null>(null);
   const busyRef = useRef<string | null>(null);
   const [convertingId, setConvertingId] = useState<string | null>(null);
+  /** The club already has whoever wrote: what was going to be sent waits for her answer. */
+  const [match, setMatch] = useState<{ id: string; found: FamilyMatch; body: Record<string, unknown> } | null>(null);
   const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
 
   useEffect(() => setOrigin(window.location.origin), []);
@@ -153,6 +159,12 @@ export function OwnerTrialRequestsWorkspace({
         body: JSON.stringify({ organizationId, ...body }),
       });
       if (!response.ok) {
+        const problem = (await response.clone().json().catch(() => null)) as { type?: unknown; errors?: unknown } | null;
+        const found = familyMatch({ kind: String(problem?.type ?? "").split("/").pop()!, errors: problem?.errors });
+        if (found) {
+          setMatch({ id: busyKey, found, body });
+          return false;
+        }
         setActionError({ id: busyKey, message: await problemDetail(response, "No se pudo guardar el cambio.") });
         if (response.status === 409) await load();
         return false;
@@ -190,15 +202,20 @@ export function OwnerTrialRequestsWorkspace({
   async function onConvert(event: FormEvent<HTMLFormElement>, item: RequestItem) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const ok = await mutate(item, "convert", {
+    await convert(item, {
       familyName: String(form.get("familyName") ?? "").trim(),
+      contactName: String(form.get("contactName") ?? "").trim() || undefined,
       relationship: String(form.get("relationship") ?? "parent"),
       destination: "enrollment",
       classTemplateId: null,
     });
-    if (ok) {
+  }
+
+  async function convert(item: RequestItem, body: Record<string, unknown>) {
+    setMatch(null);
+    if (await mutate(item, "convert", body)) {
       setConvertingId(null);
-      setNotice(`${item.athleteGivenName} ya tiene ficha. Asígnale grupo en Gimnastas para inscribirla.`);
+      setNotice(`${item.athleteGivenName} ya tiene ficha, con ${item.contactName}. Falta ponerla en un grupo: ábrela en «Cerradas».`);
     }
   }
 
@@ -212,7 +229,7 @@ export function OwnerTrialRequestsWorkspace({
     <main className={ownerUi.page}>
       <PageHeader
         title="Solicitudes"
-        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando os pongáis de acuerdo, pásalas a inscripción sin volver a escribir sus datos.`}
+        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando os pongáis de acuerdo, crea su ficha sin volver a escribir sus datos.`}
         className={ownerUi.pageHeader}
       />
 
@@ -404,6 +421,17 @@ export function OwnerTrialRequestsWorkspace({
                             {item.contactPhone}
                           </a>
                         ) : null}
+                        {item.contactPhone && whatsappHref(item.contactPhone) ? (
+                          <a
+                            className={`${ownerUi.textLink} inline-flex items-center gap-1.5`}
+                            href={whatsappHref(item.contactPhone, `Hola, ${item.contactName.split(" ")[0]}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día os viene bien?`)!}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <MessageCircle aria-hidden="true" className="h-4 w-4" />
+                            WhatsApp
+                          </a>
+                        ) : null}
                       </p>
                       {item.message ? (
                         <p className={`${ownerUi.subtlePanel} mt-2 whitespace-pre-line break-words`}>{item.message}</p>
@@ -417,7 +445,8 @@ export function OwnerTrialRequestsWorkspace({
                     </p>
                   ) : null}
 
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  {/* While her record is being made, its own buttons are the only ones. */}
+                  <div className={convertingId === item.id ? "hidden" : "mt-4 flex flex-wrap gap-2"}>
                     {item.status === "new" ? (
                       <button
                         type="button"
@@ -435,10 +464,9 @@ export function OwnerTrialRequestsWorkspace({
                             type="button"
                             className={ownerUi.primaryButton}
                             disabled={busy}
-                            aria-expanded={convertingId === item.id}
                             onClick={() => setConvertingId(convertingId === item.id ? null : item.id)}
                           >
-                            Pasar a inscripción
+                            Crear su ficha
                           </button>
                         ) : null}
                         <button
@@ -480,22 +508,48 @@ export function OwnerTrialRequestsWorkspace({
                     {item.status === "converted" && data.canManage ? (
                       <Link
                         className={ownerUi.secondaryButton}
-                        href={`/owner/athletes?${new URLSearchParams({ organizationId }).toString()}`}
+                        href={`/owner/athletes?${new URLSearchParams({ organizationId, ...(item.convertedAthleteId ? { athleteId: item.convertedAthleteId } : {}) }).toString()}`}
                       >
-                        Asignar grupo en Gimnastas
+                        Ponerla en un grupo
                       </Link>
                     ) : null}
                   </div>
 
+                  {match?.id === item.id && data.canManage ? (
+                    <div className="mt-4 grid gap-3 rounded-lg border-2 border-z-line p-3.5 sm:p-4">
+                      <p role="alert" className="font-semibold text-z-ink">{familyQuestion(match.found)}</p>
+                      <p className={ownerUi.help}>{familyMeans(match.found, item.athleteGivenName)}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {familyAnswers(match.found).map(({ label, sameFamily }, at, all) => (
+                          <button
+                            key={label}
+                            type="button"
+                            className={all.length === 2 && !at ? ownerUi.primaryButton : ownerUi.secondaryButton}
+                            disabled={busy}
+                            onClick={() => void convert(item, { ...match.body, sameFamily })}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                        <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => setMatch(null)}>
+                          Volver
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   {convertingId === item.id && data.canManage ? (
                     <form
                       onSubmit={(event) => void onConvert(event, item)}
-                      className={`${ownerUi.subtlePanel} mt-4 grid gap-4`}
-                      aria-label={`Pasar a ${item.athleteGivenName} a inscripción`}
+                      className={match?.id === item.id ? "hidden" : `${ownerUi.subtlePanel} mt-4 grid gap-4`}
+                      aria-label={`La ficha de ${item.athleteGivenName}`}
                     >
                       <label className="grid gap-1.5">
                         <span className={ownerUi.label}>Apellidos de {item.athleteGivenName}</span>
                         <input name="familyName" required maxLength={100} className={ownerUi.field} disabled={busy} />
+                      </label>
+                      <label className="grid gap-1.5">
+                        <span className={ownerUi.label}>Quién responde por ella, con su apellido</span>
+                        <input name="contactName" required minLength={2} maxLength={200} defaultValue={item.contactName} className={ownerUi.field} disabled={busy} />
                       </label>
                       <label className="grid gap-1.5">
                         <span className={ownerUi.label}>Vínculo de {item.contactName}</span>
@@ -508,9 +562,8 @@ export function OwnerTrialRequestsWorkspace({
                         </select>
                       </label>
                       <p className={ownerUi.help}>
-                        Se crean la ficha y la familia; no se crea ninguna inscripción ni cuota. La gimnasta queda en
-                        Gimnastas para asignarle grupo. Añade a {item.contactName} y su contacto desde la ficha cuando
-                        lo necesites.
+                        {item.athleteGivenName} tendrá su ficha, con {item.contactName} y su contacto. Después la pones en un grupo. No se
+                        cobra nada.
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <button type="submit" className={ownerUi.primaryButton} disabled={busy}>

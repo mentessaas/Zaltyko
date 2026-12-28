@@ -28,7 +28,7 @@ const props = (extra: Partial<ClubFeesProps> = {}): ClubFeesProps => ({
   pending: { items: [VIDAL], total: 1, page: 1, pageSize: 100, totals: [{ currency: "EUR", families: 1, overdueFamilies: 1, outstandingCents: 13500, overdueCents: 9000 }] },
   paid: { items: [], total: 4, page: 1, pageSize: 1 },
   month: {
-    month: "2026-12-01", totals: [{ currency: "EUR", billedCents: 27000, collectedCents: 18000 }],
+    month: "2026-12-01", ahead: null, totals: [{ currency: "EUR", billedCents: 27000, collectedCents: 18000 }],
     groups: [{ groupId: "base", currency: "EUR", outstandingCents: 0, charges: 4, paid: 4 }, { groupId: "mini", currency: "EUR", outstandingCents: 4500, charges: 2, paid: 1 }],
   },
   groups: [{ groupId: "base", name: "Base 3", look: looks.get("base")! }, { groupId: "mini", name: "Mini", look: looks.get("mini")! }],
@@ -59,8 +59,10 @@ afterEach(() => {
 
 describe("amounts", () => {
   it("reads what people write, and nothing else", () => {
-    expect(["45", "45,5", "45.50", "1.250", "1.250,75", "1,250.75", " 45 € ", "0"].map(parseAmount)).toEqual([4500, 4550, 4550, 125000, 125075, 125075, 4500, 0]);
-    expect(["", "abc", "-5", "45,", "4,5555", "12a"].map(parseAmount)).toEqual([null, null, null, 4500, null, null]);
+    expect(["45", "45,5", "45.50", "1.250", "1.250,75", "1,250.75", " 45 € ", "0"].map((text) => parseAmount(text))).toEqual([4500, 4550, 4550, 125000, 125075, 125075, 4500, 0]);
+    expect(["", "abc", "-5", "45,", "4,5555", "12a"].map((text) => parseAmount(text))).toEqual([null, null, null, 4500, null, null]);
+    // A finger too many: with euros a comma is for the cents, and 55 € are never 55.555 €.
+    expect([parseAmount("55,555"), parseAmount("55,555", "EUR"), parseAmount("1,250", "MXN"), parseAmount("1.250", "EUR")]).toEqual([null, null, 125000, 125000]);
     expect([amountText(4500), amountText(4505)]).toEqual(["45", "45,05"]);
   });
   it("pays the oldest first and never more than each one owes", () => {
@@ -88,10 +90,21 @@ describe("who owes", () => {
     const nothing = { items: [], total: 0, page: 1, pageSize: 100, totals: [] };
     const view = render(<ClubFees {...props({ pending: nothing })} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Diciembre está cobrado");
-    view.rerender(<ClubFees {...props({ pending: nothing, month: { month: "2026-12-01", totals: [], groups: [] } })} />);
+    view.rerender(<ClubFees {...props({ pending: nothing, month: { month: "2026-12-01", totals: [], groups: [], ahead: null } })} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Todavía no hay cuotas de diciembre");
     expect(screen.getByRole("link", { name: "Preparar las cuotas de diciembre" }).getAttribute("href")).toBe("/owner/monthly-invoices?organizationId=org");
     expect(screen.queryByText("Nadie debe nada.")).toBeNull();
+  });
+
+  it("does not ask for a month that nobody pays when the next one is already there", () => {
+    const nothing = { items: [], total: 0, page: 1, pageSize: 100, totals: [] };
+    const month = { month: "2026-12-01", totals: [], groups: [], ahead: "2027-01-01" };
+    const view = render(<ClubFees {...props({ month })} />);
+    expect(screen.getByText("Ya están preparadas las cuotas de enero.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Preparar las cuotas de diciembre/ })).toBeNull();
+    view.rerender(<ClubFees {...props({ month, pending: nothing, paid: { ...nothing, total: 1 } })} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Enero está cobrado");
+    expect(screen.getByRole("button", { name: "Pagadas (1)" })).toBeTruthy();
   });
 
   it("keeps the filter in the address", async () => {

@@ -8,6 +8,7 @@ import type { WeekTask } from "@/modules/business-week/domain/view";
 
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
+import { whatsappHref } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 
 /** So many names at once; the rest, when she asks for them. */
@@ -33,6 +34,7 @@ export function TaskCard({ task, saving, onDone, onLater, onSay }: TaskCardProps
   const writes = people.some(({ text }) => text);
   const who = writes ? people[person]! : null;
   const text = who?.text ?? message?.text;
+  const whatsapp = who?.phone && text ? whatsappHref(who.phone, text) : null;
   const from = all ? 0 : Math.floor(person / AT_ONCE) * AT_ONCE;
   const names = all ? people : people.slice(from, from + AT_ONCE);
   /** Two adults with the same name are told apart by their gymnast. */
@@ -113,9 +115,16 @@ export function TaskCard({ task, saving, onDone, onLater, onSay }: TaskCardProps
       )}
       {task.mind ? <p className="font-semibold">{task.mind}</p> : null}
       {who?.phone || who?.email ? (
+        <p className="flex flex-wrap gap-x-5">
+        {whatsapp ? (
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => setCopied(new Set([...copied, person]))} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+            Abrirlo en WhatsApp
+          </a>
+        ) : null}
         <a href={who.phone ? `tel:${who.phone.replace(/[^\d+]/g, "")}` : `mailto:${who.email}`} className="inline-flex min-h-11 w-fit max-w-full items-center break-all font-semibold underline underline-offset-4">
           {who.phone ? `Llamar al ${who.phone}` : `Escribir a ${who.email}`}
         </a>
+        </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {step === "open" ? (

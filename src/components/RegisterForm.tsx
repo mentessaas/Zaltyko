@@ -15,6 +15,7 @@ import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
 import { checkPwnedPassword, PWNED_PASSWORD_MESSAGE } from "@/lib/security/pwned-password";
 import { getRegistrationContinuationPath } from "@/lib/auth/registration-paths";
 import { getNextRegistrationRoleIndex } from "@/lib/auth/registration-role-navigation";
+import type { InvitationPath } from "@/lib/auth/kept-invitation";
 import { useHydrated } from "@/lib/auth/use-hydrated";
 
   const ROLE_OPTIONS = [
@@ -53,6 +54,7 @@ export function RegisterForm({
   ownerEntry = false,
   coachEntry = false,
   coachAccounts = false,
+  invitedTo,
   ownerConsentPolicyVersion = null,
   directoryDiscoveryEnabled = false,
   directoryClaimsEnabled = false,
@@ -62,6 +64,8 @@ export function RegisterForm({
   coachEntry?: boolean;
   /** Whether that account can be opened: the other door is shown. */
   coachAccounts?: boolean;
+  /** The invitation she comes from and goes back to: no club, no trial and no terms of a club. */
+  invitedTo?: InvitationPath;
   ownerConsentPolicyVersion?: string | null;
   directoryDiscoveryEnabled?: boolean;
   directoryClaimsEnabled?: boolean;
@@ -73,11 +77,15 @@ export function RegisterForm({
   const directoryNext = isHydrated
     ? new URLSearchParams(window.location.search).get("next")
     : null;
-  const directoryRegistration = !ownerEntry && !coachEntry && Boolean(
+  const directoryRegistration = !ownerEntry && !coachEntry && !invitedTo && Boolean(
     directoryNext && /^\/(academias|events|directorio)\//.test(directoryNext) &&
     !directoryNext.includes('\\')
   );
-  const [role, setRole] = useState<RegisterRole>(coachEntry ? "coach" : "owner");
+  const [role, setRole] = useState<RegisterRole>(
+    coachEntry || invitedTo === "/staff/accept" ? "coach" : invitedTo ? "parent" : "owner"
+  );
+  const loginNext = directoryRegistration ? directoryNext : (invitedTo ?? null);
+  const loginHref = loginNext ? `/auth/login?next=${encodeURIComponent(loginNext)}` : "/auth/login";
   const ownerConsentPolicyUnavailable =
     !directoryRegistration && role === "owner" && !ownerConsentPolicyVersion;
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -89,6 +97,22 @@ export function RegisterForm({
   const router = useRouter();
   const supabase = createClient();
   const toast = useToast();
+
+  /** What is wrong, next to where it is put right. The previous screens say it in a notice. */
+  const [problem, setProblem] = useState<{ field: "fullName" | "email" | "password" | "termsAccepted"; text: string } | null>(null);
+  const refuse = (field: NonNullable<typeof problem>["field"], title: string, text: string) => {
+    if (!newUi) return toast.pushToast({ title, description: text, variant: "error" });
+    setProblem({ field, text });
+    document.querySelector<HTMLInputElement>(`input[name="${field}"]`)?.focus();
+  };
+  const wrong = (field: NonNullable<typeof problem>["field"]) =>
+    problem?.field === field ? { "aria-invalid": true, "aria-describedby": `${field}-problem` } : {};
+  const whatIsWrong = (field: NonNullable<typeof problem>["field"]) =>
+    problem?.field === field ? (
+      <p id={`${field}-problem`} role="alert" className="font-semibold text-club-due">
+        {problem.text}
+      </p>
+    ) : null;
 
   const handleRoleKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -109,6 +133,7 @@ export function RegisterForm({
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    setProblem(null);
 
     if (ownerConsentPolicyUnavailable) {
       toast.pushToast({
@@ -121,48 +146,28 @@ export function RegisterForm({
     }
 
     if (!fullName.trim()) {
-      toast.pushToast({
-        title: "Nombre requerido",
-        description: "Necesitamos tu nombre para crear la cuenta.",
-        variant: "error",
-      });
+      refuse("fullName", "Nombre requerido", "Necesitamos tu nombre para crear la cuenta.");
       return;
     }
 
     if (!isValidEmail(email)) {
-      toast.pushToast({
-        title: "Correo inválido",
-        description: "Usa un correo válido para continuar.",
-        variant: "error",
-      });
+      refuse("email", "Correo inválido", "Usa un correo válido para continuar.");
       return;
     }
 
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail) {
-      toast.pushToast({
-        title: "Correo inválido",
-        description: "No pudimos interpretar ese correo.",
-        variant: "error",
-      });
+      refuse("email", "Correo inválido", "No pudimos interpretar ese correo.");
       return;
     }
 
     if (password.trim().length < 8) {
-      toast.pushToast({
-        title: "Contraseña demasiado corta",
-        description: "Usa al menos 8 caracteres.",
-        variant: "error",
-      });
+      refuse("password", "Contraseña demasiado corta", "Usa al menos 8 caracteres.");
       return;
     }
 
     if (!termsAccepted) {
-      toast.pushToast({
-        title: "Aceptación necesaria",
-        description: "Lee y acepta los términos y la política de privacidad para crear tu cuenta.",
-        variant: "error",
-      });
+      refuse("termsAccepted", "Aceptación necesaria", "Lee y acepta los términos y la política de privacidad para crear tu cuenta.");
       return;
     }
 
@@ -172,11 +177,7 @@ export function RegisterForm({
     try {
       const pwned = await checkPwnedPassword(password);
       if (pwned.pwned) {
-        toast.pushToast({
-          title: "Contraseña comprometida",
-          description: PWNED_PASSWORD_MESSAGE,
-          variant: "error",
-        });
+        refuse("password", "Contraseña comprometida", PWNED_PASSWORD_MESSAGE);
         return;
       }
     } catch {
@@ -191,7 +192,7 @@ export function RegisterForm({
     try {
       const emailRedirectTo =
         typeof window !== "undefined"
-          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(directoryRegistration?directoryNext!:"/auth/redirect")}`
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(loginNext ?? "/auth/redirect")}`
           : undefined;
 
       const { data, error } = await supabase.auth.signUp({
@@ -227,7 +228,8 @@ export function RegisterForm({
       }
       signupPhase = "account_created";
 
-      toast.pushToast({
+      // Signed in, the next screen says what comes now; a notice on top of it covers its button.
+      if (!(newUi && data.session)) toast.pushToast({
         title: directoryRegistration ? "Cuenta del directorio creada" : role === "owner" ? "Cuenta creada; falta tu academia" : "Cuenta creada",
         description: directoryRegistration ? "Puedes consultar tus fichas y solicitar representación; no se ha creado una academia ni una suscripción." : data.session
           ? role === "owner"
@@ -243,6 +245,10 @@ export function RegisterForm({
         signupPhase = "session_confirmed";
         if (directoryRegistration) {
           router.push(directoryNext!);
+          return;
+        }
+        if (invitedTo) {
+          router.push(invitedTo);
           return;
         }
 
@@ -292,7 +298,7 @@ export function RegisterForm({
         }
         router.push(getRegistrationContinuationPath(role));
       } else {
-        router.push(`/auth/login?registered=1${directoryRegistration?`&next=${encodeURIComponent(directoryNext!)}`:""}`);
+        router.push(`/auth/login?registered=1${loginNext ? `&next=${encodeURIComponent(loginNext)}` : ""}`);
       }
     } catch {
       if (signupPhase === "request_pending") {
@@ -312,7 +318,7 @@ export function RegisterForm({
         }
       } else {
         router.push(
-          `/auth/login?registered=1${directoryRegistration ? `&next=${encodeURIComponent(directoryNext!)}` : ""}`
+          `/auth/login?registered=1${loginNext ? `&next=${encodeURIComponent(loginNext)}` : ""}`
         );
       }
     } finally {
@@ -342,8 +348,8 @@ export function RegisterForm({
 
     setGoogleLoading(true);
     try {
-      const next = directoryRegistration
-        ? directoryNext!
+      const next = loginNext
+        ? loginNext
         : `/auth/redirect?initial_role=${encodeURIComponent(role)}`;
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       callbackUrl.searchParams.set("next", next);
@@ -415,11 +421,13 @@ export function RegisterForm({
         : ownerEntry
         ? "Primero crearás tu cuenta personal; después, configurarás tu academia."
         : "Crea tu acceso personal y elige cómo quieres usar Zaltyko."}
-      brief={coachEntry ? "Gratis y tuya, aunque cambies de club." : ownerEntry ? "Primero, tu cuenta. Después, tu club." : undefined}
+      brief={invitedTo
+        ? `Con el correo al que te invitaron. ${invitedTo === "/staff/accept" ? "Al terminar, entras en el equipo de tu club." : "Al terminar, ves a tu gimnasta."}`
+        : coachEntry ? "Gratis y tuya, aunque cambies de club." : ownerEntry ? "Primero, tu cuenta. Después, tu club." : undefined}
       footer={
         <>
           ¿Ya tienes cuenta?{" "}
-          <Link href={directoryRegistration ? `/auth/login?next=${encodeURIComponent(directoryNext!)}` : "/auth/login"} className="font-semibold text-zaltyko-primary hover:underline">
+          <Link href={loginHref} className="font-semibold text-zaltyko-primary hover:underline">
             Inicia sesión
           </Link>
           {coachEntry || coachAccounts ? (
@@ -453,13 +461,13 @@ export function RegisterForm({
     >
       <form onSubmit={handleRegister} className="space-y-4">
         <div className="space-y-2">
-          {!directoryRegistration && !ownerEntry && !coachEntry && <Label>Tipo de cuenta</Label>}
+          {!directoryRegistration && !ownerEntry && !coachEntry && !invitedTo && <Label>Tipo de cuenta</Label>}
           {ownerEntry && !newUi && (
             <p className="rounded-lg border border-zaltyko-teal/30 bg-zaltyko-teal/5 px-3 py-2 text-sm font-semibold text-foreground">
               Cuenta de dirección de academia
             </p>
           )}
-          {!ownerEntry && !coachEntry && <div style={directoryRegistration ? { display: "none" } : undefined} className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de cuenta">
+          {!ownerEntry && !coachEntry && !invitedTo && <div style={directoryRegistration ? { display: "none" } : undefined} className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de cuenta">
             {ROLE_OPTIONS.map((option, index) => (
               <button
                 key={option.value}
@@ -506,11 +514,16 @@ export function RegisterForm({
             name="fullName"
             type="text"
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              setProblem(null);
+            }}
             aria-required="true"
             autoComplete="name"
             placeholder="María García"
+            {...wrong("fullName")}
           />
+          {whatIsWrong("fullName")}
         </div>
         <div className="space-y-2">
           <Label htmlFor="email">Correo electrónico</Label>
@@ -520,11 +533,16 @@ export function RegisterForm({
             name="email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setProblem(null);
+            }}
             aria-required="true"
             autoComplete="email"
             placeholder="tu@email.com"
+            {...wrong("email")}
           />
+          {whatIsWrong("email")}
         </div>
         <div className="space-y-2">
           <Label htmlFor="password">Contraseña</Label>
@@ -534,11 +552,16 @@ export function RegisterForm({
             name="password"
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setProblem(null);
+            }}
             aria-required="true"
             autoComplete="new-password"
             placeholder="Mínimo 8 caracteres"
+            {...wrong("password")}
           />
+          {whatIsWrong("password")}
         </div>
         <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/20 px-3 py-3 text-sm leading-relaxed">
           <input
@@ -546,8 +569,12 @@ export function RegisterForm({
             name="termsAccepted"
             disabled={!isHydrated}
             checked={termsAccepted}
-            onChange={(event) => setTermsAccepted(event.target.checked)}
+            onChange={(event) => {
+              setTermsAccepted(event.target.checked);
+              setProblem(null);
+            }}
             aria-required="true"
+            {...wrong("termsAccepted")}
             className="mt-1 h-4 w-4 shrink-0 rounded border-border accent-zaltyko-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zaltyko-teal focus-visible:ring-offset-2"
           />
           <span>
@@ -573,6 +600,7 @@ export function RegisterForm({
             .
           </span>
         </label>
+        {whatIsWrong("termsAccepted")}
         {ownerConsentPolicyUnavailable && (
           <p
             id="owner-consent-policy-unavailable"

@@ -455,6 +455,7 @@ export function demoClubFees(now = new Date(), { groupId: only }: DemoFeeFilters
   const billed = sum(GYMNASTS.map(({ group }) => group.fee));
   const monthFees: MonthFees = {
     month,
+    ahead: null,
     totals: [{ currency: "EUR", billedCents: billed, collectedCents: billed - left }],
     groups: GROUPS.map((group) => {
       const owing = inGroup(group.n).filter(({ i }) => OWES.has(i)).length;
