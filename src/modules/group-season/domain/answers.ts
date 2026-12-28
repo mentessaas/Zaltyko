@@ -116,8 +116,8 @@ export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
 
 /** Only the answers of the kind of season that she has chosen. To be checked with the schema. */
 export function answersOf(draft: SeasonDraft): unknown {
-  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, routines, ...shared } = draft;
-  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, ...(routines ? { routines } : {}) };
+  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, routines, mainEvent, ...shared } = draft;
+  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, ...(routines ? { routines } : {}), ...(mainEvent ? { mainEvent } : {}) };
   return { ...shared, main: draft.who === "peques" ? null : draft.main, known: has, wish, out, more, since };
 }
 

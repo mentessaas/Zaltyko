@@ -304,6 +304,17 @@ export const PERSONAL_AVATAR_TABLES = [
   },
 ] as const;
 
+/**
+ * Which events between clubs somebody follows (ADR-0041, candidate 20261228210000, not applied): of the account, whatever club it is in. As
+ * above, the bundle of an academy does not name it, and whoever organises the event never reads it.
+ */
+export const PERSONAL_EVENT_SAVES_TABLES = [
+  {
+    table: "club_event_saves",
+    columns: ["user_id", "event_id", "cut_at", "created_at"],
+  },
+] as const;
+
 export const OPTIONAL_SHARED_CATALOG_TABLES = [
   {
     table: "catalog_element_editions",

@@ -5,14 +5,16 @@ import { useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { JoinedSummary } from "@/modules/club-events/application/joined";
+import type { SavedSummary } from "@/modules/club-events/application/follow";
 import type { OrganisedSummary } from "@/modules/club-events/application/organiser";
 
 import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
-import { EventCard, NextEvent } from "./EventHead";
+import { EventCard, NextEvent, type EventCardProps } from "./EventHead";
 import type { EventDiscipline } from "@/modules/club-events/domain/competition";
 
 import { EventForm } from "./EventForm";
+import { savedCard } from "./SavedEvents";
 import { clubs, gymnasts } from "./words";
 
 export interface EventsHomeProps {
@@ -26,6 +28,8 @@ export interface EventsHomeProps {
   disciplines: EventDiscipline[];
   organised: OrganisedSummary[];
   joined: JoinedSummary[];
+  /** What whoever looks at it follows, and the club does not go to. */
+  saved?: SavedSummary[];
 }
 
 const HELLO =
@@ -42,6 +46,7 @@ export function EventsHome({
   disciplines,
   organised,
   joined,
+  saved = [],
 }: EventsHomeProps) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -64,6 +69,17 @@ export function EventsHome({
       state: null,
       detail: `Lo organiza ${event.organiser}. ${event.entries ? `Lleváis ${gymnasts(event.entries)}` : "Todavía no lleváis a nadie"}`,
     })),
+    ...saved.flatMap((event) =>
+      event.poster
+        ? [
+            {
+              event: { ...event, ...event.poster },
+              ...savedCard(event),
+              detail: `Lo has guardado. ${savedCard(event).detail}`,
+            },
+          ]
+        : []
+    ),
   ];
   const isPast = ({ event }: (typeof all)[number]) =>
     event.over || event.status === "cancelled";
@@ -165,7 +181,7 @@ const Cards = ({
 }: {
   items: {
     href: string;
-    event: OrganisedSummary | JoinedSummary;
+    event: EventCardProps["event"];
     state: string | null;
     detail: string;
   }[];

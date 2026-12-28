@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { EventDoor } from "@/components/club/events/EventDoor";
 import { createClient } from "@/lib/supabase/server";
+import { areEventSavesAvailable } from "@/modules/club-events/application/follow";
 import { clubsThatMayJoin } from "@/modules/club-events/application/joined";
 import { areClubEventsAvailable } from "@/modules/club-events/application/shared";
 
@@ -28,6 +29,7 @@ export default async function EventLinkPage() {
     <EventDoor
       signedIn={Boolean(user)}
       clubs={user ? await clubsThatMayJoin(user.id) : []}
+      saves={await areEventSavesAvailable()}
     />
   );
 }

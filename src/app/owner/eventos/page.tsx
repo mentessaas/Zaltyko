@@ -1,4 +1,5 @@
 import { EventsHome } from "@/components/club/events/EventsHome";
+import { listSaved } from "@/modules/club-events/application/follow";
 import { listJoined } from "@/modules/club-events/application/joined";
 import {
   clubDefaults,
@@ -20,11 +21,12 @@ export default function EventsPage({
   return eventPage({
     search: searchParams,
     render: async (actor, scope) => {
-      const [defaults, organised, joined, checked] = await Promise.all([
+      const [defaults, organised, joined, checked, saved] = await Promise.all([
         clubDefaults(actor.organizationId),
         listOrganised(actor),
         listJoined(actor),
         isOrganiserChecked(actor.organizationId),
+        listSaved(actor.userId, actor.organizationId),
       ]);
       return (
         <EventsHome
@@ -36,6 +38,7 @@ export default function EventsPage({
           {...defaults}
           organised={organised}
           joined={joined}
+          saved={saved}
         />
       );
     },

@@ -180,6 +180,8 @@ export type Announcement = UserNoticeText & {
   to: SQL;
   /** Who did it does not need to be told. */
   except?: string | null;
+  /** More people than those of one club: the ones of an event between clubs. */
+  most?: number;
 };
 
 const keyOf = (kind: UserNoticeKind, event: readonly string[]) =>
@@ -215,7 +217,7 @@ export async function announce(
           ${input.href}, ${keyOf(input.kind, input.event)}
         from (select distinct r.user_id from (${input.to}) r
               where r.user_id is not null and r.user_id is distinct from ${input.except ?? null}::uuid
-              limit ${USER_NOTICE_RECIPIENT_LIMIT}) t
+              limit ${input.most ?? USER_NOTICE_RECIPIENT_LIMIT}) t
         on conflict (user_id, dedupe_key) ${conflict}
         returning user_id::text`
       );

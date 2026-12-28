@@ -3,3 +3,5 @@
  * every page reads it.
  */
 export const EVENT_LINK_PATH = "/evento";
+/** Those that a person follows (ADR-0041). */
+export const SAVED_EVENTS_PATH = "/evento/guardados";

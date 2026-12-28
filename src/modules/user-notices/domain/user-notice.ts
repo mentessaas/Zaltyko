@@ -31,7 +31,9 @@ export type UserNoticeKind =
   | "absence_told"
   | "trial_requested"
   | "team_joined"
-  | "job_asked";
+  | "job_asked"
+  | "event_changed"
+  | "event_cancelled";
 
 export type UserNoticeText = { title: string; body: string };
 

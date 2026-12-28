@@ -52,6 +52,7 @@ export function OrganisedEvent({
   mayWrite,
   today,
   event,
+  season,
 }: {
   organizationId: string;
   country: string | null;
@@ -59,6 +60,8 @@ export function OrganisedEvent({
   mayWrite: boolean;
   today: string;
   event: Organised;
+  /** The macrocycles of the club, when there are. */
+  season?: ReactNode;
 }) {
   const { poster, clubs, over, showsNames } = event;
   const router = useRouter();
@@ -278,6 +281,8 @@ export function OrganisedEvent({
             />
           </>
         ) : null}
+
+        {season}
 
         <Piece title="Lo que ven los clubes" className="print:hidden">
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
@@ -921,8 +926,8 @@ function More({
               )
             }
           >
-            El que has pasado deja de funcionar. Los clubes que ya están
-            apuntados siguen dentro.
+            El que has pasado deja de funcionar, también para quien haya
+            guardado el evento. Los clubes que ya están apuntados siguen dentro.
           </Sure>
         ) : null}
         {asking === "stop_link" ? (
@@ -936,8 +941,9 @@ function More({
               act("stop_link", "Hecho. Nadie más puede entrar con el enlace.")
             }
           >
-            No podrá entrar ningún club más. Los que ya están siguen dentro y
-            pueden apuntar gimnastas.
+            No podrá entrar ningún club más, y quien haya guardado el evento
+            dejará de verlo. Los que ya están siguen dentro y pueden apuntar
+            gimnastas.
           </Sure>
         ) : null}
         {asking === "cancel" ? (

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { OwnerSignOutButton } from "@/components/owner-dashboard/OwnerSignOutButton";
 import { useHydrated } from "@/lib/auth/use-hydrated";
+import { SAVED_EVENTS_PATH } from "@/modules/club-events/domain/club-event-link";
 
 import { ClubIcon } from "./ClubIcon";
 import type { HelpFor } from "./help/answers";
@@ -22,12 +23,14 @@ interface AccountMenuProps {
   elsewhere?: { href: string; label: string };
   /** Where she draws herself, when it is on. */
   avatar?: string;
+  /** Events between clubs are on: hers are in her account, whatever she is in a club (ADR-0041). */
+  events?: boolean;
   /** Signing out ends her sessions on every device. */
   everywhere?: boolean;
 }
 
 /** Help, day or night, and leaving. The same for the club and for a family. */
-export function AccountMenu({ email, alwaysNight = false, help, elsewhere, avatar, everywhere = false }: AccountMenuProps) {
+export function AccountMenu({ email, alwaysNight = false, help, elsewhere, avatar, events = false, everywhere = false }: AccountMenuProps) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [helping, setHelping] = useState(false);
   const hydrated = useHydrated();
@@ -82,6 +85,11 @@ export function AccountMenu({ email, alwaysNight = false, help, elsewhere, avata
           {avatar ? (
             <Link href={avatar} className={row}>
               Tu avatar
+            </Link>
+          ) : null}
+          {events ? (
+            <Link href={SAVED_EVENTS_PATH} className={row}>
+              Eventos guardados
             </Link>
           ) : null}
           {elsewhere ? (
