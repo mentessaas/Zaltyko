@@ -125,20 +125,30 @@ export function normalizeHeader(value: string): string {
     .trim();
 }
 
+/** Which of the two parents a header speaks of, when it speaks of only one. */
+function parentOf(header: string): "mother" | "father" | null {
+  const [mother, father] = [/\b(?:madre|mama)\b/u.test(header), /\b(?:padre|papa)\b/u.test(header)];
+  return mother === father ? null : mother ? "mother" : "father";
+}
+
 /**
  * Maps each field to the first header that names it. A header is used at
- * most once; unknown headers are left unmapped.
+ * most once; unknown headers are left unmapped. A list may have a column for
+ * each parent and only one adult is imported: the name of one never goes with
+ * the telephone or the e-mail of the other.
  */
 export function deriveImportMapping(headers: readonly string[]): AthleteImportMapping {
   const used = new Set<number>();
   // "Teléfono del tutor (+34600000000, sin espacios)" matches "teléfono del tutor".
   const normalized = headers.map((header) => normalizeHeader(header.replace(/\([^)]*\)/gu, " ")));
   const mapping = {} as Record<AthleteImportField, number | null>;
+  let parent: "mother" | "father" | null = null;
   for (const field of ATHLETE_IMPORT_FIELDS) {
     const synonyms = new Set([normalizeHeader(ATHLETE_IMPORT_FIELD_LABELS[field]), ...HEADER_SYNONYMS[field]]);
-    const index = normalized.findIndex((header, position) => !used.has(position) && synonyms.has(header));
+    const index = normalized.findIndex((header, position) => !used.has(position) && synonyms.has(header) && !(parent && parentOf(header) && parentOf(header) !== parent));
     mapping[field] = index >= 0 ? index : null;
     if (index >= 0) used.add(index);
+    if (index >= 0) parent ??= parentOf(normalized[index]!);
   }
   return mapping;
 }

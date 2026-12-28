@@ -43,12 +43,13 @@ export function normalizeOwnerGuardianContact(
  * How the telephones of a country are written inside it: its prefix, and what a whole number looks like. Only countries where a
  * number of its own cannot be mistaken for anything else; in the others the prefix has to be written.
  */
-const INSIDE: Readonly<Record<string, readonly [prefix: string, whole: RegExp]>> = {
+const INSIDE: Readonly<Record<string, readonly [prefix: string, whole: RegExp, withPrefix?: RegExp]>> = {
   ES: ["34", /^[6-9]\d{8}$/u],
   MX: ["52", /^[1-9]\d{9}$/u],
   CO: ["57", /^[36]\d{9}$/u],
   CL: ["56", /^[2-9]\d{8}$/u],
-  PE: ["51", /^9\d{8}$/u],
+  // A landline of Peru could be anything without its prefix; with it, it is whole.
+  PE: ["51", /^9\d{8}$/u, /^(?:9\d{8}|[1-8]\d{7})$/u],
 };
 
 /**
@@ -57,7 +58,8 @@ const INSIDE: Readonly<Record<string, readonly [prefix: string, whole: RegExp]>>
  */
 export function readWrittenPhone(written: string, country: string | null): string | null {
   for (const one of written.split(/[/;,|]|\s[yo]\s/u)) {
-    const number = one.replace(/[\s().\-–]/gu, "").replace(/^00/u, "+");
+    // Mexico wrote its mobiles «+52 1 55…» until 2019: that 1 is no longer dialled.
+    const number = one.replace(/[\s().\-–]/gu, "").replace(/^00/u, "+").replace(/^\+521(?=\d{10}$)/u, "+52");
     const inside = country ? INSIDE[country] : undefined;
     const whole = inside?.[1].test(number)
       ? `+${inside[0]}${number}`
@@ -65,7 +67,7 @@ export function readWrittenPhone(written: string, country: string | null): strin
         ? `+${number}`
         : number;
     // With the prefix of this country the rest has to be whole too: «+34 61234567» lacks a figure.
-    const short = inside && whole.startsWith(`+${inside[0]}`) && !inside[1].test(whole.slice(inside[0].length + 1));
+    const short = inside && whole.startsWith(`+${inside[0]}`) && !(inside[2] ?? inside[1]).test(whole.slice(inside[0].length + 1));
     if (!short && normalizeOwnerGuardianContact("phone", whole).success) return whole;
   }
   return null;

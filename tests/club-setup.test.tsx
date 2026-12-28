@@ -84,6 +84,11 @@ describe("the list while it is corrected", () => {
     expect(toTable(rows).split("\r\n").at(-1)).toBe('"Sol";"Gil";"";"Grupo B";"María José";"López";"tutor legal";"";""');
   });
 
+  it("keeps who does not fit in the plan: the screen offers how to go on with the whole list", () => {
+    const { rows, left } = readList([line(1, "Ana", "García", "Base"), line(2, "Luz", "Mar", "", { status: "error", issues: [{ severity: "error", code: "PLAN_LIMIT", message: "No cabe." }] })]);
+    expect([rows.map(({ givenName }) => givenName), left]).toEqual([["Ana", "Luz"], []]);
+  });
+
   it("guesses the sport by the name of the group and otherwise takes the first", () => {
     const programs = [{ id: "a", name: "Gimnasia artística" }, { id: "r", name: "Gimnasia rítmica" }];
     expect(["Ritmica mini", "Base 1", "Gimnasia infantil"].map((name) => guessProgram(name, programs))).toEqual(["r", "a", "a"]);

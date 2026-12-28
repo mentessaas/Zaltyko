@@ -57,11 +57,32 @@ describe.skipIf(!disposablePgEnabled)("the adults of a family, on disposable Pos
     ]);
   });
 
+  it("asks before joining two families, saying with whom and who pays, and writes nothing meanwhile", async () => {
+    const [one, two] = [await club.athlete("Lía", "Campos"), await club.athlete("Noa", "Campos")];
+    const first = await add(one, "Eva Sanz", { phone: "645678901" });
+    const asked = await add(two, "Eva Sanz", { phone: "645678901" }).catch((error: unknown) => error);
+    expect(asked).toMatchObject({ code: "FAMILY_MATCH", status: 409, details: { adult: "Eva Sanz", gymnasts: ["Lía Campos"], payer: "Eva Sanz" } });
+    expect(await familyOf(two)).toEqual([]);
+    // «No, es otra familia»: her own, that shares nothing with the first one.
+    const apart = await add(two, "Eva Sanz", { phone: "645678901", sameFamily: false });
+    expect(apart.joined).toBe(false);
+    expect(apart.familyId).not.toBe(first.familyId);
+    expect(await familyOf(two)).toEqual([expect.objectContaining({ id: apart.familyId, name: "Eva Sanz" })]);
+  });
+
+  it("refuses somebody who is no longer in the club, also when the club has that mother", async () => {
+    const [one, gone] = [await club.athlete("Iris", "Bravo"), await club.athlete("Cloe", "Bravo")];
+    await add(one, "Olga Bravo", { phone: "656789012" });
+    await db.execute(sql`update zaltyko.athletes set is_active = false where id = ${gone}::uuid`);
+    for (const sameFamily of [undefined, true, false]) await expect(add(gone, "Olga Bravo", { phone: "656789012", sameFamily })).rejects.toThrow("Esa gimnasta ya no está en el club.");
+    await expect(add(await other.athlete("Ajena"), "Olga Bravo", { phone: "656789012", sameFamily: true })).rejects.toThrow("Esa gimnasta ya no está en el club.");
+  });
+
   it("puts a sister in the family that already has that mother, and does not write her twice", async () => {
     const [one, two] = [await club.athlete("Vega", "Moreno"), await club.athlete("Martina", "Moreno")];
     await emptyFamily(two);
     const first = await add(one, "Raquel Díaz", { phone: "623456789" });
-    const second = await add(two, "raquel diaz", { phone: "+34 623 456 789" });
+    const second = await add(two, "raquel diaz", { phone: "+34 623 456 789", sameFamily: true });
     expect(second).toEqual({ familyId: first.familyId, joined: true });
     expect(await familyOf(two)).toHaveLength(1);
     await expect(add(two, "Raquel Díaz", { phone: "623456789" })).rejects.toThrow("Esa persona ya está en su familia.");

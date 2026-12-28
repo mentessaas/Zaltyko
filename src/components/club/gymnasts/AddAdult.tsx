@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
+import { ClubRequestError, clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
+import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
 import { ClubButton } from "../controls";
 import { fieldClass } from "../schedule/fields";
+import { familyMatch, familyMeans, familyQuestion, OTHER_FAMILY, SAME_FAMILY } from "./same-family";
 
 /** Her mother, her father or whoever answers for her: a name and how to reach that person. The first one is who pays. */
 export function AddAdult({ organizationId, athleteId, first, onAdded }: { organizationId: string; athleteId: string; first: boolean; onAdded: () => void }) {
@@ -14,20 +16,26 @@ export function AddAdult({ organizationId, athleteId, first, onAdded }: { organi
   const [error, setError] = useState("");
   const [said, setSaid] = useState("");
   const [adult, setAdult] = useState({ name: "", phone: "", email: "" });
+  /** Somebody with that name is already in the club: it is asked before the two families become one. */
+  const [match, setMatch] = useState<FamilyMatch | null>(null);
+  const question = useRef<HTMLParagraphElement>(null);
   const key = useRef<{ body: string; value: string } | null>(null);
   const name = useRef<HTMLInputElement>(null);
   const asking = useRef(false);
   useEffect(() => {
     if (open) name.current?.focus();
   }, [open]);
+  useEffect(() => {
+    if (match) question.current?.focus();
+  }, [match]);
 
-  async function save() {
+  async function save(sameFamily?: boolean) {
     if (asking.current) return;
     asking.current = true;
     setBusy(true);
     setError("");
     try {
-      const body = JSON.stringify({ organizationId, name: adult.name.trim(), phone: adult.phone.trim() || null, email: adult.email.trim() || null });
+      const body = JSON.stringify({ organizationId, name: adult.name.trim(), phone: adult.phone.trim() || null, email: adult.email.trim() || null, sameFamily });
       if (key.current?.body !== body) key.current = { body, value: commandKey("club-adult") };
       const { joined } = await clubRequest<{ joined: boolean }>(`/api/v1/owner/athletes/${encodeURIComponent(athleteId)}/adults`, {
         method: "POST",
@@ -36,10 +44,13 @@ export function AddAdult({ organizationId, athleteId, first, onAdded }: { organi
       });
       setSaid(joined ? `${adult.name.trim()} ya estaba en el club: ahora son la misma familia.` : `${adult.name.trim()} ya está en su ficha.`);
       setAdult({ name: "", phone: "", email: "" });
+      setMatch(null);
       setOpen(false);
       onAdded();
     } catch (cause) {
-      setError(errorText(cause));
+      const found = cause instanceof ClubRequestError ? familyMatch(cause.problem) : null;
+      setMatch(found);
+      if (!found) setError(errorText(cause));
     }
     asking.current = false;
     setBusy(false);
@@ -56,7 +67,25 @@ export function AddAdult({ organizationId, athleteId, first, onAdded }: { organi
       <p role="status" className="rounded-2xl bg-club-fill px-4 py-3 empty:hidden">
         {said}
       </p>
-      {open ? (
+      {open && match ? (
+        <div className="grid gap-3 rounded-2xl bg-club-fill p-4">
+          <p ref={question} tabIndex={-1} className="font-semibold outline-none">
+            {familyQuestion(match)}
+          </p>
+          <p className="text-club-soft">{familyMeans(match)}</p>
+          <p className="flex flex-wrap gap-2">
+            <ClubButton aria-disabled={busy} onClick={() => void save(true)}>
+              {busy ? "Guardando…" : SAME_FAMILY}
+            </ClubButton>
+            <ClubButton tone="soft" aria-disabled={busy} onClick={() => void save(false)}>
+              {OTHER_FAMILY}
+            </ClubButton>
+            <ClubButton tone="ghost" aria-disabled={busy} onClick={() => setMatch(null)}>
+              Volver
+            </ClubButton>
+          </p>
+        </div>
+      ) : open ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();

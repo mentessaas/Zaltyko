@@ -164,6 +164,25 @@ describe("bandeja de solicitudes", () => {
     expect(await screen.findByText("Lúa ya tiene ficha, con Ana Pérez. Falta ponerla en un grupo: ábrela en «Cerradas».")).toBeInTheDocument();
   });
 
+  it("si el club ya tiene a quien escribió, pregunta antes de juntar las familias", async () => {
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", gymnasts: ["Vega Pérez"], payer: null } };
+    fetchMock
+      .mockResolvedValueOnce(json(200, { ok: true, data: page() }))
+      .mockResolvedValueOnce(json(409, match))
+      .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } }))
+      .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    const form = screen.getByRole("form", { name: "La ficha de Lúa" });
+    fireEvent.change(within(form).getByLabelText("Apellidos de Lúa"), { target: { value: "Pérez" } });
+    fireEvent.submit(form);
+    expect(await screen.findByText("Ana Pérez ya está en el club, con Vega Pérez. ¿Es la misma familia?")).toBeInTheDocument();
+    expect(form.className).toBe("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Sí, es la misma familia" }));
+    expect(await screen.findByText(/Lúa ya tiene ficha, con Ana Pérez/)).toBeInTheDocument();
+    expect(JSON.parse(String(fetchMock.mock.calls[2]![1]?.body))).toMatchObject({ familyName: "Pérez", sameFamily: true, expectedRevision: 1 });
+  });
+
   it("ofrece eliminar datos personales solo en descartadas y pide confirmación", async () => {
     const declined = page({ items: [{ ...page().items[0], status: "declined", revision: 2 }] });
     fetchMock

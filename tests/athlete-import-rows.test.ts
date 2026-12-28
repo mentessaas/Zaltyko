@@ -68,6 +68,18 @@ describe("mapeo de columnas", () => {
     for (const phone of ["Tlf.", "Móvil", "WhatsApp", "Celular", "Tfno"]) expect(deriveImportMapping(["Nombre", phone]).guardianPhone, phone).toBe(1);
   });
 
+  it("con una columna para cada uno, no mezcla a la madre con el teléfono o el correo del padre", () => {
+    const pick = (...headers: string[]) => {
+      const { guardianGivenName, guardianFamilyName, guardianEmail, guardianPhone } = deriveImportMapping(["Nombre", ...headers]);
+      return [guardianGivenName, guardianFamilyName, guardianEmail, guardianPhone].map((at) => (at ? headers[at - 1] : null));
+    };
+    expect(pick("Madre", "Padre", "Teléfono padre", "Teléfono madre", "Correo padre")).toEqual(["Madre", null, null, "Teléfono madre"]);
+    expect(pick("Padre", "Apellidos madre", "Móvil madre", "Email del padre", "Teléfono")).toEqual(["Padre", null, "Email del padre", "Teléfono"]);
+    // Sin decir de quién es el nombre, el correo y el teléfono son de la misma persona.
+    expect(pick("Tutor", "Correo padre", "Teléfono madre", "Teléfono padre")).toEqual(["Tutor", null, "Correo padre", "Teléfono padre"]);
+    expect(pick("Madre/padre", "Teléfono madre", "Correo padre")).toEqual(["Madre/padre", null, "Correo padre", null]);
+  });
+
   it("explica las columnas obligatorias que faltan y las repetidas", () => {
     const mapping = deriveImportMapping(["Nombre", "Grupo"]);
     // Como en el alta manual, solo el nombre y los apellidos son obligatorios.

@@ -18,6 +18,8 @@ export interface FamilyToAsk {
 }
 
 const URL = "/api/v1/owner/families/payers";
+/** What the server takes at once. */
+const AT_ONCE = 500;
 
 /**
  * Who pays, for every family that has nobody written down. The list of a club brings one adult with each gymnast: that is who pays, and
@@ -41,8 +43,11 @@ export function WhoPays({ organizationId, period, families, stage }: { organizat
     setBusy(true);
     setError("");
     try {
-      await clubRequest(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ organizationId, period, payers }) });
-      setDone((before) => new Set([...before, ...payers.map(({ familyId }) => familyId)]));
+      for (let from = 0; from < payers.length; from += AT_ONCE) {
+        const some = payers.slice(from, from + AT_ONCE);
+        await clubRequest(URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ organizationId, period, payers: some }) });
+        setDone((before) => new Set([...before, ...some.map(({ familyId }) => familyId)]));
+      }
       router.refresh();
     } catch (cause) {
       setError(errorText(cause));

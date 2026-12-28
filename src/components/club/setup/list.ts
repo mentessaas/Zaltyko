@@ -36,8 +36,11 @@ export interface Left {
   why: string;
 }
 
-/** The groups are created right after, so a group that does not exist yet is not a problem here. */
-const LATER = new Set(["GROUP_NOT_FOUND"]);
+/**
+ * The groups are created right after, so a group that does not exist yet is not a problem here. Nor is one gymnast more than the
+ * plan holds: the whole list stays and the screen offers how to go on with it.
+ */
+const LATER = new Set(["GROUP_NOT_FOUND", "PLAN_LIMIT"]);
 /** Something she wrote that will not be stored: the only warnings the rack does not show by itself. */
 const NOT_STORED = new Set(["CONTACT_NOT_IMPORTED", "TEXT_NOT_IMPORTED", "BIRTH_YEAR_ONLY", "PHONE_NOT_READ", "EMAIL_NOT_READ"]);
 

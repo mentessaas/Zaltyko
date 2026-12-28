@@ -249,6 +249,29 @@ describe("her record", () => {
     expect(screen.getByRole("button", { name: "Añadir a otra persona" })).toBeTruthy();
   });
 
+  it("asks before two families become one, saying who pays, and sends her answer", async () => {
+    const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Rosa Molina", gymnasts: ["Vera Molina"], payer: "Luis Molina" } };
+    answers = [[/adults/, (_url, init) => {
+      if (JSON.parse(String(init!.body)).sameFamily === undefined) return new Response(JSON.stringify(match), { status: 409 });
+      return { familyId: "f", joined: false };
+    }], [/record/, () => record(NOA, { family: [] })]];
+    render(<ClubGymnasts {...props()} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await user.click(await screen.findByRole("button", { name: "Añadir a su madre o su padre" }));
+    await user.type(screen.getByLabelText("Nombre y apellidos"), "Rosa Molina");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    const question = await screen.findByText("Rosa Molina ya está en el club, con Vera Molina. ¿Es la misma familia?");
+    await waitFor(() => expect(document.activeElement).toBe(question));
+    expect(screen.getByText(/sus cuotas irán juntas y las paga Luis Molina, y quien ya ve a Vera Molina/)).toBeTruthy();
+    // Going back keeps what she wrote.
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.getByLabelText("Nombre y apellidos")).toHaveValue("Rosa Molina");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await user.click(await screen.findByRole("button", { name: "No, es otra familia" }));
+    expect(await screen.findByText("Rosa Molina ya está en su ficha.")).toBeTruthy();
+    expect(calls(/adults/).map(({ init }) => JSON.parse(String(init!.body)).sameFamily)).toEqual([undefined, undefined, false]);
+  });
+
   it("does not offer it to who sees only one site", async () => {
     answers = [[/record/, () => record(NOA, { family: [] })]];
     render(<ClubGymnasts {...props({ scope: { ...props().scope, canPlace: false } })} />);

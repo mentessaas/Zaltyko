@@ -12,6 +12,7 @@ import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-arr
 import { lockOrganizationForSaasMutation } from "@/modules/saas-billing/application/entitlement-service";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
+import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 import { joinWaitlistInTx } from "@/modules/waitlists/application/waitlist-service";
 
 import {
@@ -610,7 +611,7 @@ export async function convertTrialRequest(input: {
   const actor = { userId: input.userId, memberId: input.scope.member.id };
   const expectedRevision = input.command.expectedRevision;
 
-  return db.transaction(async (tx) => {
+  return withoutPersonalData("Crear la ficha de una solicitud", () => db.transaction(async (tx) => {
     await assertAdmissionStorageAvailable(tx);
     await lockOrganizationForSaasMutation(tx, organizationId);
     const locked = await lockScopedRequest(tx, input);
@@ -641,7 +642,7 @@ export async function convertTrialRequest(input: {
       actor,
     });
 
-    await addFamilyAdultInTx(tx, {
+    const family = await addFamilyAdultInTx(tx, {
       organizationId,
       athleteId: intake.athleteId,
       actor,
@@ -650,6 +651,7 @@ export async function convertTrialRequest(input: {
       email: locked.contact_email,
       relationship: input.command.relationship,
       lenient: true,
+      sameFamily: input.command.sameFamily,
     });
 
     let waitlistEntryId: string | null = null;
@@ -695,10 +697,10 @@ export async function convertTrialRequest(input: {
       targetId: locked.id,
       idempotencyKey: `admission-request:${locked.id}:r${nextRevision}`,
       before: { status: locked.status, revision: Number(locked.revision) },
-      after: { status, revision: nextRevision, athleteId: intake.athleteId, waitlistEntryId },
+      after: { status, revision: nextRevision, athleteId: intake.athleteId, waitlistEntryId, ...family },
     });
     return { id: locked.id, status, revision: nextRevision, convertedAthleteId: intake.athleteId, waitlistEntryId };
-  });
+  }));
 }
 
 /**

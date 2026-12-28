@@ -19,7 +19,7 @@
 import { createHash } from "node:crypto";
 
 import { sql } from "drizzle-orm";
-import { z, ZodError } from "zod";
+import { z } from "zod";
 
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
@@ -27,14 +27,11 @@ import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/ap
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import {
-  isRetryableDbConflict,
-  retryableDbConflictError,
-} from "@/modules/shared/infrastructure/retryable-db-conflict";
-import {
   findOutboxEvent,
   lockCommand,
   lockGroupCapacity,
 } from "@/modules/shared/infrastructure/transactional-records";
+import { withoutPersonalData as keepPersonalDataOut } from "@/modules/shared/infrastructure/without-personal-data";
 
 import {
   ATHLETE_IMPORT_FIELDS,
@@ -120,42 +117,13 @@ export function athleteImportPreviewToken(
     .digest("hex");
 }
 
-function sqlState(error: unknown): string | null {
-  const seen = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === "string" && /^[0-9A-Z]{5}$/u.test(code)) return code;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return null;
-}
-
-/**
- * Drizzle puts the statement parameters in its error message; here they are
- * names, birth dates and contacts. Anything that is not an OperationalError
- * leaves as a bare error with the SQLSTATE only, so neither logs nor Sentry
- * receive them.
- */
-async function withoutPersonalData<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof OperationalError || error instanceof ZodError) throw error;
-    // Deadlock, serialization failure or lock not available: the whole
-    // transaction rolled back, so the same command with the same
-    // Idempotency-Key can simply be sent again. The import screen keeps its key
-    // per preview, whatever the status, so the shared 409 fits.
-    if (isRetryableDbConflict(error)) {
-      throw retryableDbConflictError(
-        "Otra operación de la academia estaba cambiando a la vez los mismos datos y la importación se ha cancelado sin guardar nada. Vuelve a pulsar «Importar»: se repite la misma operación y no se duplicará nada."
-      );
-    }
-    const code = sqlState(error);
-    throw new Error(`La importación de gimnastas falló${code ? ` (SQLSTATE ${code})` : ""}.`);
-  }
-}
+const withoutPersonalData = <T>(work: () => Promise<T>) =>
+  keepPersonalDataOut(
+    "La importación de gimnastas",
+    work,
+    // The import screen keeps its key per preview, whatever the status, so the shared 409 fits.
+    "Otra operación de la academia estaba cambiando a la vez los mismos datos y la importación se ha cancelado sin guardar nada. Vuelve a pulsar «Importar»: se repite la misma operación y no se duplicará nada."
+  );
 
 function validateRows(
   file: ParsedImportFile,
