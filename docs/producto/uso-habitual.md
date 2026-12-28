@@ -18,6 +18,8 @@ Fecha: 14 de noviembre de 2026. Origen: la bandera de producto de Elvis, «los S
 
 El lunes por la mañana (de 08:00 a 11:59 en la sede) llega un correo con **solo lo que hay que hacer**, cada cosa con su botón a la pantalla de Zaltyko:
 
+> Con «Tu semana» encendida (`tu-semana-del-negocio.md`), a quien tiene esa página le llega en su lugar una sola cosa que hacer y un botón. El horario, la clave de la semana y la forma de desactivarlo no cambian.
+
 | Punto | Aparece cuando | Botón |
 |---|---|---|
 | Sesiones sin lista | Alguna sesión de los últimos 7 días terminó sin lista | Completar listas |

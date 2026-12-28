@@ -11,3 +11,4 @@ export const weekdayOf = (date: string) => WEEKDAYS[weekday(date) - 1]!;
 export const fullDay = (date: string) => `${weekdayOf(date)} ${dayText(date)}`;
 export const spanText = (from: string, to: string) =>
   monthOf(from) === monthOf(to) ? `Del ${dayNumber(from)} al ${dayText(to)}` : `Del ${dayText(from)} al ${dayText(to)}`;
+export const listed = (all: readonly string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(all);

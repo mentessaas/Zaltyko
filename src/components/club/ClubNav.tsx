@@ -26,6 +26,8 @@ interface ClubNavProps {
   directorySite?: string | null;
   /** The assistant is offered to this person. */
   assistant?: boolean;
+  /** «Tu semana» is on for this person. */
+  week?: boolean;
   /** The bell, when it is on. */
   notices?: boolean;
   /** Coaches may have a space of their own, without the club (ADR-0036). */
@@ -43,13 +45,14 @@ export function ClubNav({
   locationId,
   directorySite,
   assistant = false,
+  week = false,
   notices = false,
   coachSpace = false,
   avatar,
   demo = false,
 }: ClubNavProps) {
   const pathname = clubRealPath(usePathname());
-  const sections = clubSections({ capabilities, organizationId, locationId, pathname, assistant });
+  const sections = clubSections({ capabilities, organizationId, locationId, pathname, assistant, week });
   const current = sections.find((section) => section.active);
   const home = sections[0]?.href ?? "/owner";
 
