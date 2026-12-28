@@ -6,12 +6,16 @@ import {
   captureFamilyInvitationFragment,
   discardFamilyInvitationToken,
 } from "./src/lib/auth/family-invitation-fragment";
+import { captureEventLinkFragment, discardEventLink } from "./src/lib/auth/event-link-fragment";
+import { EVENT_LINK_PATH } from "./src/modules/club-events/domain/club-event-link";
 
 // The fragment is never sent in the HTTP request. Remove it before initializing
 // a browser SDK; this acceptance document does not initialize Sentry at all.
 const teamInvitationDocument = captureTeamInvitationFragment();
 // Lo mismo para la invitación al portal de familias.
 const familyInvitationDocument = captureFamilyInvitationFragment();
+// And for the link of an event between clubs.
+const eventLinkDocument = captureEventLinkFragment();
 
 const SENTRY_DSN = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
@@ -27,7 +31,7 @@ function tracesSampler(samplingContext: {
   return 0.1;
 }
 
-if (!teamInvitationDocument && !familyInvitationDocument) Sentry.init({
+if (!teamInvitationDocument && !familyInvitationDocument && !eventLinkDocument) Sentry.init({
   dsn: SENTRY_DSN,
   tracesSampler,
   debug: false,
@@ -63,6 +67,7 @@ export const onRouterTransitionStart: typeof Sentry.captureRouterTransitionStart
   // The document bootstrap-to-page handoff still works without navigation.
   discardTeamInvitationToken();
   discardFamilyInvitationToken();
+  discardEventLink();
   // Next may announce the destination before updating window.location. Never
   // forward an invitation destination (which may include its fragment) to SDKs.
   try {
@@ -75,11 +80,15 @@ export const onRouterTransitionStart: typeof Sentry.captureRouterTransitionStart
       captureFamilyInvitationFragment();
       return;
     }
+    if (destination === EVENT_LINK_PATH) {
+      captureEventLinkFragment();
+      return;
+    }
   } catch {
     return;
   }
   // Never recapture an abandoned source fragment while leaving the page.
-  if (typeof window !== "undefined" && (window.location.pathname === "/staff/accept" || window.location.pathname === FAMILY_INVITATION_PATH)) return;
+  if (typeof window !== "undefined" && (window.location.pathname === "/staff/accept" || window.location.pathname === FAMILY_INVITATION_PATH || window.location.pathname === EVENT_LINK_PATH)) return;
   return Sentry.captureRouterTransitionStart(...args);
 };
 

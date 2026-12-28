@@ -12,7 +12,7 @@ interface Screen {
   label: string;
   /** Works for one site: keeps the site chosen. */
   site?: boolean;
-  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean; week: boolean }) => boolean;
+  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean; week: boolean; events: boolean }) => boolean;
 }
 
 const management = (can: OwnerWorkspaceCapabilities) => !can.coachOperationsOnly;
@@ -51,7 +51,10 @@ const SECTIONS: ReadonlyArray<{
     screens: [
       { path: "/owner/calendar", label: "Semana", site: true, allowed: () => true },
       { path: "/owner/classes", label: "Clases", site: true, allowed: management },
+      // Of the whole club: it keeps no site.
+      { path: "/owner/eventos", label: "Eventos", allowed: (can, on) => management(can) && on.events },
     ],
+    also: ["/owner/eventos"],
   },
   {
     id: "cobros",
@@ -105,13 +108,15 @@ export function clubSections(input: {
   assistant?: boolean;
   /** «Tu semana» is on (modules/business-week/config.ts). */
   week?: boolean;
+  /** Events between clubs are on, for who sees every site (ADR-0038). */
+  events?: boolean;
 }): ClubSection[] {
-  const { capabilities, organizationId, locationId, pathname, assistant = false, week = false } = input;
+  const { capabilities, organizationId, locationId, pathname, assistant = false, week = false, events = false } = input;
   // Without a checked academy and role there is nothing to offer.
   if (!capabilities || !organizationId) return [];
   return SECTIONS.flatMap((section) => {
     const links = section.screens
-      .filter((screen) => screen.allowed(capabilities, { assistant, week }))
+      .filter((screen) => screen.allowed(capabilities, { assistant, week, events }))
       .map((screen) => {
         const query = new URLSearchParams({ organizationId });
         if (screen.site && locationId) query.set("locationId", locationId);

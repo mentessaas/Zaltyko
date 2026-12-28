@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   execute: vi.fn(),
   runCronWithLease: vi.fn(),
   eraseLeads: vi.fn(),
+  eraseNames: vi.fn(async () => ({ events: 0, entries: 0 })),
   loggerInfo: vi.fn(),
   loggerError: vi.fn(),
 }));
@@ -61,6 +62,7 @@ vi.mock("@/modules/element-library/application/notices", () => ({
 vi.mock("@/lib/growth/lead-retention", () => ({
   eraseExpiredContactLeads: mocks.eraseLeads,
 }));
+vi.mock("@/modules/club-events/application/purge", () => ({ eraseEventNames: mocks.eraseNames }));
 vi.mock("@/modules/element-library/application/withdrawals", () => ({
   listCatalogElementsForReview: mocks.listElements,
   withdrawCatalogElement: mocks.withdraw,
@@ -488,6 +490,7 @@ describe("cron de conservación de solicitudes de contacto", () => {
         erasedEmailLogs: 0,
         unlinkedAcademyTrials: 0,
         batches: 0,
+        eventNames: { events: 0, entries: 0 },
       },
     });
     expect(mocks.loggerInfo).toHaveBeenCalledWith(
@@ -518,12 +521,24 @@ describe("cron de conservación de solicitudes de contacto", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, data: counts });
+    expect(await response.json()).toEqual({ ok: true, data: { ...counts, eventNames: { events: 0, entries: 0 } } });
     expect(mocks.loggerInfo).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining(counts)
     );
     expect(JSON.stringify(mocks.loggerInfo.mock.calls)).not.toMatch(/@|nombre|correo|message/i);
+  });
+
+  it("borra también los nombres de los eventos pasados, y un fallo en una parte no deja la otra sin hacer", async () => {
+    const run = () =>
+      leadRetentionCron(new Request("https://zaltyko.com/api/cron/lead-retention", { method: "POST", headers: { authorization: "Bearer cron-secret-de-prueba" } }));
+    mocks.eraseLeads.mockRejectedValueOnce(new Error("leads"));
+    expect((await run()).status).toBe(500);
+    expect(mocks.eraseNames).toHaveBeenCalledTimes(1);
+    mocks.eraseLeads.mockClear();
+    mocks.eraseNames.mockRejectedValueOnce(new Error("names"));
+    expect((await run()).status).toBe(500);
+    expect(mocks.eraseLeads).toHaveBeenCalledTimes(1);
   });
 
   it("no vuelve a borrar si el lease ya está ocupado", async () => {

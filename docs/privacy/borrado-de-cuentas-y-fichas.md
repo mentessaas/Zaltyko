@@ -6,9 +6,8 @@ Estado al 14-11-2026.
 
 - **Supresión de cuentas (sección 1): resuelta en código y preparada como
   candidata SQL** (`docs/deployment/candidates/20261114120000_account_erasure_candidate.sql`,
-  con su paso de validación),
-  **sin aplicar en ningún entorno**. Mientras no se aplique, suprimir una cuenta
-  desde super-admin responde 503 y no borra nada.
+  con su paso de validación), aplicada en staging y en producción el 15-11-2026.
+  Sin ella, suprimir una cuenta desde super-admin responde 503 y no borra nada.
 - **Fichas de gimnasta que vinieron de una solicitud (sección 2): pendiente.**
 
 La política declarada por tabla está en

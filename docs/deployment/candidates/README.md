@@ -1,5 +1,23 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-28 — Events between clubs
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261228180000_club_events_candidate.sql` | `3e13ec6c5e7083f207bbd7fa0e7f7a991b03db2ddc006407a04e52e08ca3e599` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
+
+Six tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038 and 0039):
+`club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs`, `club_event_entries` and `club_event_scores`. No row that exists
+changes. It stops if `club_checks` is not there: it comes with `20261224200000_coach_profile_candidate.sql`, which needs
+`20261224170000_coach_accounts_candidate.sql` before. Both can be applied with the switch of the coach off.
+`tests/club-events-pg.test.ts` applies the three and checks what each side can and cannot see.
+
+Runtime compatibility: without them, or with `ZALTYKO_CLUB_EVENTS_ENABLED` off, the routes answer 404, the timetable does not
+offer «Eventos» and `/api/cron/lead-retention` does nothing about them. With the tables and the switch off, that run still
+empties the names thirty days after each event.
+
+To undo it, with no event open: drop the six tables, the ones of scores and entries first.
+
 ## 2026-12-28 — Closing a club and erasing its data
 
 | Candidata | SHA-256 | Estado |
@@ -212,11 +230,11 @@ removes the column afterwards.
 To undo it: `alter table zaltyko.groups drop column monthly_price_plan_id;`
 (the fee chosen for each group is lost; the fees gymnasts already have stay).
 
-## 2026-11-24 — Private academy logo (not applied)
+## 2026-11-24 — Private academy logo
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261124120000_organization_logos_candidate.sql` | `5069c597bdaa26adc3a52504ef812a9a44d872dc3b4bd754ccd513ff6f53d08a` | No aplicada en ningún entorno |
+| `20261124120000_organization_logos_candidate.sql` | `5069c597bdaa26adc3a52504ef812a9a44d872dc3b4bd754ccd513ff6f53d08a` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
 
 Adds `zaltyko.organizations.logo_path` and the private `organization-logos`
 bucket (PNG, JPEG or WebP, up to 1 MB). Objects use

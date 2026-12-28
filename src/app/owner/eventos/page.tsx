@@ -1,0 +1,43 @@
+import { EventsHome } from "@/components/club/events/EventsHome";
+import { listJoined } from "@/modules/club-events/application/joined";
+import {
+  clubDefaults,
+  isOrganiserChecked,
+  listOrganised,
+} from "@/modules/club-events/application/organiser";
+import { todayIn } from "@/modules/scheduling/domain/calendar";
+
+import { eventPage, EVENTS_METADATA, type EventSearch } from "./event-page";
+
+export const dynamic = "force-dynamic";
+export const metadata = EVENTS_METADATA;
+
+export default function EventsPage({
+  searchParams,
+}: {
+  searchParams: EventSearch;
+}) {
+  return eventPage({
+    search: searchParams,
+    render: async (actor, scope) => {
+      const [defaults, organised, joined, checked] = await Promise.all([
+        clubDefaults(actor.organizationId),
+        listOrganised(actor),
+        listJoined(actor),
+        isOrganiserChecked(actor.organizationId),
+      ]);
+      return (
+        <EventsHome
+          organizationId={actor.organizationId}
+          mayWrite={actor.mayWrite}
+          checked={checked}
+          today={todayIn(scope.locations[0]?.timezone ?? "Europe/Madrid")}
+          currency={scope.organization.defaultCurrency}
+          {...defaults}
+          organised={organised}
+          joined={joined}
+        />
+      );
+    },
+  });
+}

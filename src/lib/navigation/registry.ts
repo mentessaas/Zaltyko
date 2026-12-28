@@ -332,7 +332,7 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
   },
   {
     key: "founder-plans",
-    label: "Fundadores",
+    label: "Clubes comprobados",
     icon: CreditCard,
     href: "/super-admin/fundadores",
     roles: ["super_admin"],

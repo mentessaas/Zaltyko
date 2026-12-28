@@ -9,7 +9,7 @@ import { ownerUi } from "./owner-ui";
 
 const SETTINGS_ENDPOINT = "/api/v1/owner/academy-settings";
 
-type ProblemBody = { detail?: unknown; type?: unknown };
+type ProblemBody = { detail?: unknown; message?: unknown; type?: unknown };
 
 function OwnerAcademyLogoSettings({ organizationId, academyName }: { organizationId: string; academyName: string }) {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -117,7 +117,8 @@ function OwnerAcademyLogoSettings({ organizationId, academyName }: { organizatio
 async function problemOf(response: Response, fallback: string): Promise<{ text: string; versionConflict: boolean }> {
   const body = (await response.json().catch(() => null)) as ProblemBody | null;
   return {
-    text: typeof body?.detail === "string" && body.detail ? body.detail : fallback,
+    // The door of the logo answers with `message`; the others, with `detail`.
+    text: [body?.detail, body?.message].find((text): text is string => typeof text === "string" && text !== "") ?? fallback,
     versionConflict: typeof body?.type === "string" && body.type.endsWith("/version-conflict"),
   };
 }

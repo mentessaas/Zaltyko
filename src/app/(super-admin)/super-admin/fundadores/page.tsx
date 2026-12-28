@@ -61,16 +61,17 @@ export default async function FounderPlansPage() {
     limit 200
   `);
   const organizations = result.rows as OrganizationRow[];
-  // Only with the profile of a coach on: nothing else asks for it.
+  // Two things ask for it: confirming the jobs of a coach and opening an event with other clubs.
   const checked = await listCheckedClubs();
 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-3xl font-bold">Plan Fundadores</h1>
+        <h1 className="font-display text-3xl font-bold">Clubes: plan de regalo y comprobación</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">
           Concede Starter o Growth sin cobro a las academias del piloto, con fecha de fin (máximo un año). Al terminar vuelven a
-          Free; si superan sus límites quedan en solo lectura con los datos conservados. Cada concesión queda auditada.
+          Free; si superan sus límites quedan en solo lectura con los datos conservados. Cada concesión queda auditada. Aquí también dices qué clubes has comprobado:
+          llama al contacto que sale en su web o en la lista de su federación, nunca al que pusieron al darse de alta.
         </p>
       </header>
 
