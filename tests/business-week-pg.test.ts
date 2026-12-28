@@ -22,16 +22,22 @@ import { addDays, seedAcademy } from "./helpers/group-class-fixture";
 
 type Academy = Awaited<ReturnType<typeof seedAcademy>>;
 
-/** Runs a candidate file as it is, with its own begin and commit, if it is not there yet. */
-async function install(file: string, there: string) {
+async function run(statement: string) {
   const client = new Client({ connectionString: process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL });
   await client.connect();
   try {
-    if ((await client.query(there)).rows.length) return;
-    await client.query(readFileSync(resolve(process.cwd(), `docs/deployment/candidates/${file}`), "utf8"));
+    return (await client.query(statement)).rows ?? [];
   } finally {
     await client.end();
   }
+}
+/** What this suite has to take away when it ends: the next ones find the database as it was. */
+const added: string[] = [];
+/** Runs a candidate file as it is, with its own begin and commit, if it is not there yet. */
+async function install(file: string, there: string, away: string) {
+  if ((await run(there)).length) return;
+  await run(readFileSync(resolve(process.cwd(), `docs/deployment/candidates/${file}`), "utf8"));
+  added.push(away);
 }
 
 describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out from, on disposable PostgreSQL", () => {
@@ -92,7 +98,10 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
     const foreign = await other.group("Ajeno");
     await other.existingMembership(foreign, await other.athlete("Ajena"));
   });
-  afterAll(() => vi.unstubAllEnvs());
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    for (const away of added.reverse()) await run(away);
+  });
 
   it("reads the group, who is in it, who left and what the lists say, and nothing of another club", async () => {
     const read = await facts();
@@ -127,7 +136,7 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
     // Another suite may have left the table there.
     const there = (await db.execute(sql`select to_regclass('zaltyko.admission_requests') is not null as there`)).rows[0]!.there;
     if (!there) expect((await facts()).requests).toBeNull();
-    await install("20261110120000_admission_requests_candidate.sql", "select 1 where to_regclass('zaltyko.admission_requests') is not null");
+    await install("20261110120000_admission_requests_candidate.sql", "select 1 where to_regclass('zaltyko.admission_requests') is not null", "drop table zaltyko.admission_requests, zaltyko.admission_links");
     expect(await facts()).toMatchObject({ requests: [], link: null });
     const link = randomUUID();
     const token = newAdmissionLinkToken();
@@ -148,7 +157,7 @@ describe.skipIf(!disposablePgEnabled)("what the week of a club is worked out fro
 
   it("knows the fee of a group and who owes one", async () => {
     vi.stubEnv("ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED", "true");
-    await install("20261223130000_group_monthly_fee_candidate.sql", "select 1 from information_schema.columns where table_schema = 'zaltyko' and table_name = 'groups' and column_name = 'monthly_price_plan_id'");
+    await install("20261223130000_group_monthly_fee_candidate.sql", "select 1 from information_schema.columns where table_schema = 'zaltyko' and table_name = 'groups' and column_name = 'monthly_price_plan_id'", "alter table zaltyko.groups drop column monthly_price_plan_id");
     const money = fees(academy);
     const plan = await money.plan("Iniciación", 4000, [classId]);
     await db.execute(sql`update zaltyko.groups set monthly_price_plan_id = ${plan}::uuid where id = ${group}::uuid`);
