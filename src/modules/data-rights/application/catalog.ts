@@ -196,7 +196,7 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
     table: "club_events",
     category: "events_between_clubs",
     reason: "The events this academy organises for other clubs, with the secret of their link; only this academy's count is included.",
-    columns: ["id", "organization_id", "kind", "discipline", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "currency", "places", "club_places", "details", "contact", "asks_judge", "status", "link_token", "revision", "order_published_at", "results_published_at", "names_erased_at", "client_request_id", "created_at", "updated_at"],
+    columns: ["id", "organization_id", "kind", "discipline", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "team_price_cents", "currency", "places", "club_places", "details", "contact", "asks_judge", "team_counts", "status", "link_token", "revision", "order_published_at", "results_published_at", "names_erased_at", "client_request_id", "created_at", "updated_at"],
   },
   {
     table: "club_event_categories",

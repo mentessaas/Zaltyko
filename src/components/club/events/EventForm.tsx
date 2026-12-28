@@ -130,6 +130,11 @@ export function EventForm({
   const [price, setPrice] = useState(
     before?.priceCents ? String(before.priceCents / 100).replace(".", ",") : ""
   );
+  const [teamPrice, setTeamPrice] = useState(
+    before?.teamPriceCents
+      ? String(before.teamPriceCents / 100).replace(".", ",")
+      : ""
+  );
   const [places, setPlaces] = useState(text(before?.places ?? null));
   const [clubPlaces, setClubPlaces] = useState(
     text(before?.clubPlaces ?? null)
@@ -187,6 +192,8 @@ export function EventForm({
     if (busy) return;
     if (Number.isNaN(cents(price)))
       return fail("El precio va así: 12 o 12,50.", "priceCents");
+    if (discipline === "gr" && Number.isNaN(cents(teamPrice)))
+      return fail("El precio va así: 12 o 12,50.", "teamPriceCents");
     const wrongNumber = [
       ["places", places],
       ["clubPlaces", clubPlaces],
@@ -208,6 +215,7 @@ export function EventForm({
       place,
       closesOn,
       priceCents: cents(price),
+      teamPriceCents: discipline === "gr" ? cents(teamPrice) : null,
       places: whole(places),
       clubPlaces: whole(clubPlaces),
       asksJudge,
@@ -576,6 +584,7 @@ export function EventForm({
               open={Boolean(
                 before &&
                 (before.priceCents ||
+                  before.teamPriceCents ||
                   before.places ||
                   before.clubPlaces ||
                   before.asksJudge ||
@@ -593,6 +602,17 @@ export function EventForm({
                   maxLength={9}
                   hint="Te lo pagan a ti, no por Zaltyko."
                 />
+                {discipline === "gr" ? (
+                  <Field
+                    {...field("teamPriceCents")}
+                    label={`Precio por conjunto (${currency === "MXN" ? "$" : "€"})`}
+                    inputMode="decimal"
+                    value={teamPrice}
+                    onChange={setTeamPrice}
+                    maxLength={9}
+                    hint="Vacío: paga cada gimnasta."
+                  />
+                ) : null}
                 <Field
                   {...field("places")}
                   label="Plazas en total"

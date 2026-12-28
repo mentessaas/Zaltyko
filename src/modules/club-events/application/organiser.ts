@@ -25,7 +25,7 @@ import {
   type EventPosterInput,
   type EventStatus,
 } from "../domain/club-event";
-import { draw, PROGRAMME_MAX, SCORE_MAX, scoreText, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
+import { draw, PROGRAMME_MAX, SCORE_MAX, scoreText, TEAM_COUNTS_MAX, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
 import {
   changedMeanwhile,
   conflict,
@@ -124,10 +124,10 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
     await assertDates(tx, input, club.timeZone);
     const [created] = await rows<{ id: string }>(
       tx,
-      sql`insert into zaltyko.club_events (organization_id, kind, discipline, title, starts_on, ends_on, starts_at, time_zone, place, closes_on, price_cents, currency,
+      sql`insert into zaltyko.club_events (organization_id, kind, discipline, title, starts_on, ends_on, starts_at, time_zone, place, closes_on, price_cents, team_price_cents, currency,
           places, club_places, asks_judge, details, contact, link_token, client_request_id)
         values (${actor.organizationId}::uuid, ${input.kind}, ${input.discipline}, ${input.title}, ${input.startsOn}::date, ${input.endsOn}::date, ${input.startsAt}::time, ${club.timeZone},
-          ${input.place}, ${input.closesOn}::date, ${input.priceCents}, ${club.currency}, ${input.places}, ${input.clubPlaces}, ${input.asksJudge}, ${input.details}, ${input.contact},
+          ${input.place}, ${input.closesOn}::date, ${input.priceCents}, ${input.teamPriceCents}, ${club.currency}, ${input.places}, ${input.clubPlaces}, ${input.asksJudge}, ${input.details}, ${input.contact},
           ${newToken()}, ${input.clientRequestId}::uuid)
         on conflict (organization_id, client_request_id) do update set updated_at=club_events.updated_at
         returning id::text`
@@ -204,7 +204,7 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     await rows(
       tx,
       sql`update zaltyko.club_events set kind=${input.kind}, discipline=${input.discipline}, title=${input.title}, starts_on=${input.startsOn}::date, ends_on=${input.endsOn}::date,
-          starts_at=${input.startsAt}::time, place=${input.place}, closes_on=${input.closesOn}::date, price_cents=${input.priceCents}, places=${input.places},
+          starts_at=${input.startsAt}::time, place=${input.place}, closes_on=${input.closesOn}::date, price_cents=${input.priceCents}, team_price_cents=${input.teamPriceCents}, places=${input.places},
           club_places=${input.clubPlaces}, asks_judge=${input.asksJudge},
           details=${input.details}, contact=${input.contact}, revision=revision+1, updated_at=clock_timestamp()
         where id=${eventId}::uuid`
@@ -223,6 +223,7 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
           place: event.place,
           closesOn: event.closes_on,
           priceCents: event.price_cents,
+          teamPriceCents: event.team_price_cents,
         },
         input
       )
@@ -269,6 +270,7 @@ export const eventActionSchema = z.discriminatedUnion("action", [
         .max(CATEGORIES_MAX),
     })
     .strict(),
+  z.object({ action: z.literal("team_counts"), organizationId: z.guid(), counts: z.number().int().min(1).max(TEAM_COUNTS_MAX) }).strict(),
   /** Null: every category. */
   z.object({ action: z.literal("draw"), organizationId: z.guid(), categoryId: z.guid().nullable() }).strict(),
   z.object({ action: z.literal("move"), organizationId: z.guid(), entryId: z.guid(), to: z.number().int().min(1).max(9999) }).strict(),
@@ -344,7 +346,7 @@ export async function actOnEvent(actor: EventActor, eventId: string, command: Ev
   });
 }
 
-type CompetitionAction = Extract<EventAction, { action: "publish_order" | "hide_order" | "publish_results" | "hide_results" | "schedule" | "draw" | "move" | "score" }>;
+type CompetitionAction = Extract<EventAction, { action: "publish_order" | "hide_order" | "publish_results" | "hide_results" | "schedule" | "team_counts" | "draw" | "move" | "score" }>;
 
 /** Order and results (ADR-0039). Also the days after the event: that is when the scores are typed. */
 async function actOnCompetition(tx: TransactionClient, actor: EventActor, event: EventRow, command: CompetitionAction): Promise<void> {
@@ -367,6 +369,9 @@ async function actOnCompetition(tx: TransactionClient, actor: EventActor, event:
       }
       return;
     }
+    case "team_counts":
+      await rows(tx, sql`update zaltyko.club_events set team_counts=${command.counts}, updated_at=clock_timestamp() where id=${event.id}::uuid`);
+      return;
     case "draw": {
       unpublished();
       const inside = passing.filter(({ categoryId }) => !command.categoryId || categoryId === command.categoryId);
@@ -544,6 +549,8 @@ export interface OrganisedEvent {
   showsNames: boolean;
   orderPublished: boolean;
   resultsPublished: boolean;
+  /** Artistic: how many scores of a team count. */
+  teamCounts: number;
   linkToken: string | null;
   categories: EventCategory[];
   clubs: OrganiserClub[];
@@ -627,6 +634,7 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
     showsNames: event.organiser_shows_names,
     orderPublished: event.order_published,
     resultsPublished: event.results_published,
+    teamCounts: event.team_counts,
     linkToken: actor.mayWrite && event.status !== "cancelled" && !event.over && event.checked ? event.link_token : null,
     categories,
     clubs: clubs.map((club) => ({ ...club, entries: entries.get(club.id) ?? [] })),

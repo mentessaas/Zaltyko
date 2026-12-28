@@ -25,7 +25,10 @@ import { ClubButton } from "../controls";
 import { money } from "../gymnasts/facts";
 import { fieldClass } from "../schedule/fields";
 import { OrderOfPassing, Results } from "./Competition";
-import type { EventDiscipline } from "@/modules/club-events/domain/competition";
+import {
+  amountOf,
+  type EventDiscipline,
+} from "@/modules/club-events/domain/competition";
 
 import { EventForm } from "./EventForm";
 import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
@@ -688,7 +691,8 @@ function Clubs({
   children: ReactNode;
 }) {
   const [removing, setRemoving] = useState<string | null>(null);
-  const { priceCents, currency } = event.poster;
+  const { currency } = event.poster;
+  const costs = Boolean(event.poster.priceCents || event.poster.teamPriceCents);
   return (
     <Piece title={clubsText(event.clubs.length)} className="print:hidden">
       <ul className="mt-2">
@@ -719,8 +723,8 @@ function Clubs({
                         </b>
                       )
                     ) : null}
-                    {priceCents && inside && !club.own
-                      ? `, ${money(priceCents * inside, currency)}${club.paid ? ", pagado" : ""}`
+                    {costs && inside && !club.own
+                      ? `, ${money(amountOf(club.entries.filter(is("accepted")), event.poster), currency)}${club.paid ? ", pagado" : ""}`
                       : ""}
                   </span>
                 </p>
@@ -734,7 +738,7 @@ function Clubs({
                   </ClubButton>
                 ) : mayWrite ? (
                   <span className="flex flex-wrap gap-1.5">
-                    {priceCents && (inside || club.paid) ? (
+                    {costs && (inside || club.paid) ? (
                       <ClubButton
                         tone={club.paid ? "ghost" : "soft"}
                         aria-label={

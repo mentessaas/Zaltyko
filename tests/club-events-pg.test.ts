@@ -81,6 +81,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     place: "Pabellón de prueba",
     closesOn: inDays(10),
     priceCents: 1200,
+    teamPriceCents: null,
     places: null,
     clubPlaces: null,
     asksJudge: false,
@@ -620,9 +621,36 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     // The score of one is only hers.
     await act(organiser, id, { action: "score", scores: [{ entryId: entries[0]!.id, line: 0, score: 9_000 }] });
     expect(await one(sql`select count(*)::int as scores from zaltyko.club_event_scores where event_id=${id}::uuid`)).toEqual({ scores: 1 });
+    // Three count: with the fourth missing there is still a team, and its club reads only its own.
+    await act(organiser, id, { action: "score", scores: entries.slice(0, 3).flatMap(({ id: entryId }) => [0, 1].map((line) => ({ entryId, line, score: 10_000 }))) });
+    expect((await getJoined(guest.actor, participation)).teams).toEqual([]);
+    await act(organiser, id, { action: "publish_results" });
+    expect((await getJoined(guest.actor, participation)).teams).toEqual([{ categoryId: category.id, team: "Equipo A", total: 60_000, place: 1 }]);
+    await act(organiser, id, { action: "team_counts", counts: 4 });
+    expect((await getJoined(guest.actor, participation)).teams).toEqual([]);
     // With numbers given, what a team is does not change any more.
     const { revision, categories } = await getOrganised(organiser.actor, id);
     await expect(updateEvent(organiser.actor, id, { ...poster({ discipline: "gr" }), categories, revision })).rejects.toEqual(refused("INVALID_RELATION"));
+  });
+
+  it("in rhythmic a gymnast goes alone and in a group, and counts once for the limit of the club", async () => {
+    const [organiser, guest] = await Promise.all([club("EV DOBLE", true), club("EV RITMICA")]);
+    const group = { name: "Conjunto alevín", bornFrom: null, bornTo: null, places: null, programme: ["5 pelotas"], ranked: true };
+    const { token } = await opens(organiser, { clubPlaces: 2, categories: [poster().categories[0]!, group] });
+    const participation = await joins(guest, organiser, token, []);
+    const [alma, bruna] = [await guest.gymnast("Alma"), await guest.gymnast("Bruna")];
+    const { categories } = await getJoined(guest.actor, participation);
+    const send = (category: number, athletes: string[], team: string | null) =>
+      actAsJoined(guest.actor, participation, {
+        action: "send", organizationId: guest.organizationId, confirm: confirm(organiser), coachId: null, team,
+        gymnasts: athletes.map((athleteId) => ({ athleteId, categoryId: categories[category]!.id, birthYear: null })),
+      });
+    await send(0, [alma], null);
+    await send(1, [alma, bruna], "Conjunto A");
+    const now = await getJoined(guest.actor, participation);
+    expect([now.entries.length, now.going]).toEqual([3, 2]);
+    expect(now.gymnasts.find(({ id }) => id === alma)!.inside.sort()).toEqual(categories.map(({ id }) => id).sort());
+    await expect(send(0, [await guest.gymnast("Carla")], null)).rejects.toEqual(refused("CAPACITY_FULL"));
   });
 
   it("a club brings as many as the organiser said, whoever sends them", async () => {

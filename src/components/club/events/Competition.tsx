@@ -17,7 +17,8 @@ import {
   readScore,
   rotationOf,
   scoreText,
-  TEAM_RULE,
+  TEAM_COUNTS_MAX,
+  teamRule,
   teamPlaces,
   totalOf,
   unitOf,
@@ -622,7 +623,12 @@ export function Results({
                   );
                 })}
               </ul>
-              <Teams event={event} categoryId={category.id} />
+              <Teams
+                event={event}
+                categoryId={category.id}
+                mayWrite={mayWrite}
+                command={command}
+              />
             </section>
           );
         })}
@@ -685,9 +691,13 @@ export function Results({
 function Teams({
   event,
   categoryId,
+  mayWrite,
+  command,
 }: {
   event: OrganisedEvent;
   categoryId: string;
+  mayWrite: boolean;
+  command: Command;
 }) {
   if (!isArtistic(event.poster.discipline)) return null;
   const teams = teamPlaces(
@@ -698,12 +708,51 @@ function Teams({
             status === "accepted" && hers === categoryId
         )
         .map((entry) => ({ ...entry, clubId: club.id }))
+    ),
+    event.teamCounts
+  );
+  const has = event.clubs.some(({ entries }) =>
+    entries.some(
+      ({ status, categoryId: hers, team }) =>
+        status === "accepted" && hers === categoryId && team
     )
   );
-  if (!teams.length) return null;
+  if (!has) return null;
   return (
     <div className="mt-4 rounded-[18px] bg-club-fill p-4">
-      <h4 className="font-semibold">Equipos</h4>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold">Equipos</h4>
+        {mayWrite ? (
+          <label className="flex items-center gap-2 text-[15px] print:hidden">
+            Notas que cuentan en cada aparato
+            <select
+              value={event.teamCounts}
+              disabled={command.busy}
+              onChange={(changed) =>
+                void command.send(
+                  [
+                    {
+                      action: "team_counts",
+                      counts: Number(changed.target.value),
+                    },
+                  ],
+                  "Hecho: los equipos se han vuelto a sumar."
+                )
+              }
+              className={cn(fieldClass, "w-[72px] bg-club-bg")}
+            >
+              {Array.from({ length: TEAM_COUNTS_MAX }, (_, index) => (
+                <option key={index} value={index + 1}>
+                  {index + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      {teams.length ? null : (
+        <p className="mt-1">Todavía ningún equipo tiene bastantes notas.</p>
+      )}
       <ol className="mt-1">
         {teams.map(({ key, team, clubId, total, place }) => (
           <li key={key} className="flex justify-between gap-4 py-1">
@@ -715,7 +764,9 @@ function Teams({
           </li>
         ))}
       </ol>
-      <p className="mt-1 text-[15px] text-club-soft">{TEAM_RULE}</p>
+      <p className="mt-1 text-[15px] text-club-soft">
+        {teamRule(event.teamCounts)}
+      </p>
     </div>
   );
 }

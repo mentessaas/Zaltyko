@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { presetsFor } from "@/modules/club-events/domain/category-presets";
-import { apparatusOf, CALL_HEADINGS, draw, isWhole, places, readScore, rotationOf, scoreText, teamPlaces, totalOf, withoutEmptyHeadings } from "@/modules/club-events/domain/competition";
+import { amountOf, apparatusOf, CALL_HEADINGS, draw, isWhole, places, readScore, rotationOf, scoreText, teamPlaces, totalOf, withoutEmptyHeadings } from "@/modules/club-events/domain/competition";
 
 const one = (id: string, categoryId = "a", team: string | null = null, clubId = "c1") => ({ id, categoryId, clubId, team });
 
@@ -68,7 +68,21 @@ describe("the teams of artistic", () => {
   it("add the best three of each apparatus, and fewer than three are not ranked", () => {
     const luna = [member("1", "luna", 10_000, 9_000), member("2", "luna", 11_000, 8_000), member("3", "luna", 9_500, 9_500), member("4", "luna", 2_000, 12_000)];
     const mar = [member("5", "mar", 10_000, 9_000), member("6", "mar", 10_000, 9_000), member("7", "mar", 10_000, null)];
+    // Other competitions count other numbers: with two, both are ranked.
+    expect(teamPlaces([...luna, ...mar], 2).map(({ clubId, place }) => [clubId, place])).toEqual([["luna", 1], ["mar", 2]]);
     expect(teamPlaces([...luna, ...mar])).toEqual([expect.objectContaining({ clubId: "luna", total: 10_000 + 11_000 + 9_500 + 9_000 + 9_500 + 12_000, place: 1 })]);
+  });
+});
+
+describe("what a club pays", () => {
+  const alone = (categoryId = "a") => ({ categoryId, team: null });
+  const group = (categoryId = "a", team = "Conjunto A") => ({ categoryId, team });
+  it("in rhythmic each group its own price, once, and in artistic each gymnast", () => {
+    const entries = [alone(), group(), group(), group(), group("b"), group("a", "conjunto a")];
+    expect(amountOf(entries, { discipline: "gr", priceCents: 1500, teamPriceCents: 4000 })).toBe(1500 + 2 * 4000);
+    expect(amountOf(entries, { discipline: "gr", priceCents: 1500, teamPriceCents: null })).toBe(6 * 1500);
+    expect(amountOf(entries, { discipline: "gaf", priceCents: 1500, teamPriceCents: 4000 })).toBe(6 * 1500);
+    expect(amountOf(entries, { discipline: "gr", priceCents: null, teamPriceCents: 4000 })).toBe(2 * 4000);
   });
 });
 
@@ -77,6 +91,7 @@ describe("what each country calls things", () => {
     expect(apparatusOf("gaf", "ES")).toEqual(["Salto", "Paralelas", "Barra", "Suelo"]);
     expect(apparatusOf("gaf", "MX")).not.toEqual(apparatusOf("gaf", "ES"));
     expect(apparatusOf("gam", "MX")).toHaveLength(6);
+    expect(apparatusOf("gr", "MX")).toEqual(apparatusOf("gr", "ES"));
     expect(apparatusOf("gr", "FR")).toEqual(apparatusOf("gr", "ES"));
   });
   it("the lists of Spain bring years and routines, only for the season that was read", () => {

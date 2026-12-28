@@ -9,7 +9,7 @@ import type {
   OwnEntry,
 } from "@/modules/club-events/application/joined";
 import { NAMES_DAYS } from "@/modules/club-events/domain/club-event";
-import { scoreText } from "@/modules/club-events/domain/competition";
+import { amountOf, scoreText } from "@/modules/club-events/domain/competition";
 
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
@@ -161,6 +161,17 @@ export function JoinedEvent({
                       : "Ahora no se puede apuntar a nadie más. Habla con quien lo organiza."}
             </p>
           )}
+          {event.teams.length ? (
+            <ul className="mt-6 rounded-[18px] bg-club-fill p-4">
+              {event.teams.map(({ categoryId, team, total, place }) => (
+                <li key={`${categoryId} ${team}`} className="font-medium">
+                  {team},{" "}
+                  {event.categories.find(({ id }) => id === categoryId)?.name}:
+                  puesto {place}, con {scoreText(total)}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {refused.length ? (
             <div className="mt-6">
               <h3 className="text-lg font-semibold">No entran</h3>
@@ -190,11 +201,13 @@ export function JoinedEvent({
               .
             </p>
           ) : null}
-          {poster.priceCents && !event.own && going.length ? (
+          {(poster.priceCents || poster.teamPriceCents) &&
+          !event.own &&
+          going.length ? (
             <p className="mt-4 font-medium">
               {event.paid
                 ? `${poster.organiser} ha apuntado que ya habéis pagado.`
-                : `Son ${money(poster.priceCents * going.length, poster.currency)}. Se paga a ${poster.organiser}, no por aquí.`}
+                : `Son ${money(amountOf(going, poster), poster.currency)}. Se paga a ${poster.organiser}, no por aquí.`}
             </p>
           ) : null}
         </Piece>

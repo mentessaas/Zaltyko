@@ -109,6 +109,7 @@ const poster = {
   place: line(200, "Di dónde es."),
   closesOn: day("Pon hasta qué día se pueden apuntar."),
   priceCents: z.number().int().min(1).max(PRICE_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable(),
+  teamPriceCents: z.number().int().min(1).max(PRICE_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable().default(null),
   places: z.number().int().min(1).max(PLACES_MAX).nullable(),
   clubPlaces: z.number().int().min(1).max(CLUB_ENTRIES_MAX).nullable().default(null),
   asksJudge: z.boolean().default(false),
@@ -172,6 +173,7 @@ export interface EventPoster {
   place: string;
   closesOn: string;
   priceCents: number | null;
+  teamPriceCents: number | null;
   currency: string;
   places: number | null;
   clubPlaces: number | null;
@@ -208,6 +210,7 @@ export const CHANGE_WORDS = {
   place: "Lugar",
   closesOn: "Hasta cuándo se apuntan",
   priceCents: "Precio",
+  teamPriceCents: "Precio por conjunto",
 } as const;
 export type ChangedField = keyof typeof CHANGE_WORDS;
 

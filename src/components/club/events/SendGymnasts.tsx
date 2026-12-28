@@ -59,7 +59,13 @@ export function SendGymnasts({
   ) => Promise<string | null>;
   onClose: () => void;
 }) {
-  const { gymnasts, categories, coaches, poster } = event;
+  const { categories, coaches, poster } = event;
+  // Whoever is in every category already has nowhere else to go.
+  const gymnasts = event.gymnasts.filter(
+    ({ inside }) => inside.length < categories.length
+  );
+  const free = (one: Joined["gymnasts"][number]) =>
+    categories.filter(({ id }) => !one.inside.includes(id));
   const look = EVENT_LOOKS[poster.kind];
   /** A team of artistic adds scores; a group of rhythmic is one routine. */
   const team_ = teamWords(poster.discipline);
@@ -97,17 +103,15 @@ export function SendGymnasts({
       (!words.trim() || search(one.name).includes(search(words.trim())))
   );
   const chosen = gymnasts.filter(({ id }) => picked.has(id));
-  const going = event.entries.filter(
-    ({ status }) => status === "sent" || status === "accepted"
-  ).length;
   const left = Math.min(
     CLUB_ENTRIES_MAX - event.entries.length,
-    (poster.clubPlaces ?? CLUB_ENTRIES_MAX) - going
+    (poster.clubPlaces ?? CLUB_ENTRIES_MAX) - event.going
   );
-  const startOf = (birthYear: number | null): Pick => {
+  const startOf = (one: Joined["gymnasts"][number]): Pick => {
+    const open = free(one);
     const only =
-      categoryFor(categories, birthYear) ??
-      (categories.length === 1 ? categories[0]!.id : "");
+      categoryFor(open, one.birthYear) ??
+      (open.length === 1 ? open[0]!.id : "");
     return { categoryId: only, year: "", asks: !only };
   };
   const put = (id: string, change: Pick | null) =>
@@ -149,7 +153,7 @@ export function SendGymnasts({
   };
   const next = () => {
     if (!chosen.length) return fail("Toca los nombres de quien va.");
-    if (chosen.length > left)
+    if (chosen.filter(({ inside }) => !inside.length).length > left)
       return fail(
         left > 0
           ? `Podéis llevar ${left} más como mucho: cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
@@ -290,7 +294,7 @@ export function SendGymnasts({
                         aria-pressed={Boolean(pick)}
                         onClick={() => {
                           setError("");
-                          put(one.id, pick ? null : startOf(one.birthYear));
+                          put(one.id, pick ? null : startOf(one));
                         }}
                         className="grid min-h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[18px] px-4 py-2.5 text-left"
                       >
@@ -307,6 +311,19 @@ export function SendGymnasts({
                             {[
                               one.birthYear ?? "Sin fecha de nacimiento",
                               ...one.groups.map(({ name }) => name),
+                              ...(one.inside.length
+                                ? [
+                                    `ya va en ${one.inside
+                                      .map(
+                                        (id) =>
+                                          categories.find(
+                                            (category) => category.id === id
+                                          )?.name
+                                      )
+                                      .filter(Boolean)
+                                      .join(" y ")}`,
+                                  ]
+                                : []),
                             ].join(", ")}
                           </span>
                         </span>
@@ -333,7 +350,7 @@ export function SendGymnasts({
                                   // Her year chooses the category, as the one of her file does.
                                   const only =
                                     written.length === 4
-                                      ? categoryFor(categories, Number(written))
+                                      ? categoryFor(free(one), Number(written))
                                       : null;
                                   put(one.id, {
                                     ...pick,
@@ -380,7 +397,7 @@ export function SendGymnasts({
                                 className={fieldClass}
                               >
                                 <option value="">Elige una</option>
-                                {categories.map((option) => (
+                                {free(one).map((option) => (
                                   <option key={option.id} value={option.id}>
                                     {categoryText(option)}
                                   </option>

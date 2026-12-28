@@ -46,9 +46,15 @@ export function whenText({
 export const dayText = (day: string) => `${dayAndMonth(day)} de ${year(day)}`;
 export const priceText = ({
   priceCents,
+  teamPriceCents,
   currency,
-}: Pick<EventPoster, "priceCents" | "currency">) =>
-  priceCents ? `${money(priceCents, currency)} por gimnasta` : "Gratis";
+}: Pick<EventPoster, "priceCents" | "teamPriceCents" | "currency">) =>
+  [
+    priceCents ? `${money(priceCents, currency)} por gimnasta` : null,
+    teamPriceCents ? `${money(teamPriceCents, currency)} por conjunto` : null,
+  ]
+    .filter(Boolean)
+    .join(" y ") || "Gratis";
 export const categoryText = (category: EventCategory) =>
   `${category.name}, ${bornText(category)}${category.programme.length ? `: ${category.programme.join(", ")}` : ""}`;
 export const gymnasts = (count: number) =>
@@ -69,8 +75,9 @@ export function changeText(
 ): { now: string; before: string | null } {
   if (field === "status") return { now: "Cancelado", before: null };
   const said = (value: string | number | null) => {
+    const isPrice = field === "priceCents" || field === "teamPriceCents";
     if (value === null) return field === "priceCents" ? "gratis" : "sin poner";
-    if (field === "priceCents") return money(Number(value), currency);
+    if (isPrice) return money(Number(value), currency);
     return DAYS.has(field) ? dayText(String(value)) : String(value);
   };
   return { now: said(after), before: said(before) };
@@ -88,6 +95,7 @@ const CHANGED: Record<ChangedField, string> = {
   place: "el lugar",
   closesOn: "el plazo para apuntarse",
   priceCents: "el precio",
+  teamPriceCents: "el precio por conjunto",
 };
 export const changedWord = (field: ChangedField | "status") =>
   field === "status" ? "el evento" : CHANGED[field];

@@ -69,6 +69,7 @@ const poster: EventPoster = {
   place: "Pabellón Marea",
   closesOn: "2027-02-28",
   priceCents: 1250,
+  teamPriceCents: null,
   currency: "EUR",
   places: null,
   clubPlaces: null,
@@ -102,6 +103,7 @@ const organised = (more: Partial<Organised> = {}): Organised => ({
   showsNames: true,
   orderPublished: false,
   resultsPublished: false,
+  teamCounts: 3,
   linkToken: TOKEN,
   categories,
   clubs: [],
@@ -124,14 +126,17 @@ const joined = (more: Partial<Joined> = {}): Joined => ({
   categories,
   entries: [],
   changes: [],
+  going: 0,
+  teams: [],
   gymnasts: [
     {
       id: "g1",
       name: "Alma Vidal",
       birthYear: 2015,
       groups: [{ id: "peques", name: "Peques" }],
+      inside: [],
     },
-    { id: "g2", name: "Carla Ibáñez", birthYear: null, groups: [] },
+    { id: "g2", name: "Carla Ibáñez", birthYear: null, groups: [], inside: [] },
   ],
   coaches: [{ id: "c1", name: "Marta Sanz" }],
   ...more,
@@ -305,6 +310,7 @@ describe("the events of a club", () => {
         expect.objectContaining({
           endsOn: "2027-03-13",
           priceCents: 1250,
+          teamPriceCents: null,
           categories: [
             {
               name: "Categoría única",

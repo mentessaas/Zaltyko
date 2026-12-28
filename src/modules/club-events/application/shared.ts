@@ -86,6 +86,8 @@ export const CLUB_EVENTS_TABLES = {
     "starts_at",
     "starts_on",
     "status",
+    "team_counts",
+    "team_price_cents",
     "time_zone",
     "title",
     "updated_at",
@@ -192,6 +194,8 @@ export interface EventRow {
   place: string;
   closes_on: string;
   price_cents: number | null;
+  team_price_cents: number | null;
+  team_counts: number;
   currency: string;
   places: number | null;
   club_places: number | null;
@@ -217,7 +221,7 @@ export async function readEvent(client: DatabaseClient, where: SQL): Promise<Eve
     client,
     sql`select e.id::text, e.organization_id::text, o.name as organiser, ${isChecked(sql`e.organization_id`)} as checked,
         e.kind, e.discipline, e.title, e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text,
-        e.price_cents, e.currency, e.places, e.club_places, e.asks_judge, e.details, e.contact, e.status, e.link_token, e.revision,
+        e.price_cents, e.team_price_cents, e.team_counts, e.currency, e.places, e.club_places, e.asks_judge, e.details, e.contact, e.status, e.link_token, e.revision,
         e.order_published_at is not null as order_published, e.results_published_at is not null as results_published,
         ${today(sql`e`)} > e.ends_on as over,
         (e.status='open' and ${today(sql`e`)} <= e.closes_on) as taking,
@@ -271,6 +275,7 @@ export const toPoster = (event: EventRow, categories: EventCategory[]): EventPos
   place: event.place,
   closesOn: event.closes_on,
   priceCents: event.price_cents,
+  teamPriceCents: event.team_price_cents,
   currency: event.currency,
   places: event.places,
   clubPlaces: event.club_places,

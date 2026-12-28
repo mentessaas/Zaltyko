@@ -45,6 +45,8 @@ create table zaltyko.club_events (
   place text not null check (place = btrim(place) and length(place) between 1 and 200),
   closes_on date not null,
   price_cents integer check (price_cents between 1 and 10000000),
+  -- Rhythmic: what a group pays, instead of each of its gymnasts.
+  team_price_cents integer check (team_price_cents between 1 and 10000000),
   currency text not null check (currency ~ '^[A-Z]{3}$'),
   places integer check (places between 1 and 2000),
   -- Of each club that goes.
@@ -53,6 +55,8 @@ create table zaltyko.club_events (
   contact text check (length(contact) between 1 and 120),
   -- Each club brings a judge: which ones have not said who is shown to the organiser.
   asks_judge boolean not null default false,
+  -- Artistic: how many scores of a team count in each apparatus.
+  team_counts smallint not null default 3 check (team_counts between 1 and 6),
   status text not null default 'open' check (status in ('open','closed','cancelled')),
   -- The secret of the link, as it is: the organiser has to see it again, and it opens a poster and the door to join,
   -- never a name. Null: the event has no link.

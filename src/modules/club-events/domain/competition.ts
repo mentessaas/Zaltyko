@@ -7,19 +7,21 @@ export const DISCIPLINES = { gaf: "Artística femenina", gam: "Artística mascul
 export type EventDiscipline = keyof typeof DISCIPLINES;
 export const isArtistic = (discipline: EventDiscipline | null) => discipline === "gaf" || discipline === "gam";
 
-/** The apparatus as they are said in each country, in Olympic order. Another country reads the words of Spain. */
+/**
+ * The apparatus as the federation of each country writes them, in Olympic order (docs/research/competitions-by-country.md). Another country reads
+ * the words of Spain, and rhythmic says the same in both.
+ */
 const APPARATUS: Record<EventDiscipline, Record<string, readonly string[]>> = {
   gaf: {
     ES: ["Salto", "Paralelas", "Barra", "Suelo"],
-    MX: ["Salto", "Barras asimétricas", "Viga", "Piso"],
+    MX: ["Salto de caballo", "Barras asimétricas", "Viga de equilibrio", "Manos libres"],
   },
   gam: {
     ES: ["Suelo", "Arcos", "Anillas", "Salto", "Paralelas", "Barra fija"],
-    MX: ["Piso", "Caballo con arzones", "Anillos", "Salto", "Barras paralelas", "Barra fija"],
+    MX: ["Manos libres", "Caballo con arzones", "Anillos", "Salto de caballo", "Barras paralelas", "Barra fija"],
   },
   gr: {
     ES: ["Manos libres", "Cuerda", "Aro", "Pelota", "Mazas", "Cinta"],
-    MX: ["Manos libres", "Cuerda", "Aro", "Pelota", "Clavas", "Listón"],
   },
 };
 export const apparatusOf = (discipline: EventDiscipline, country: string | null): readonly string[] =>
@@ -117,8 +119,9 @@ export function places<Unit extends Scored & { unit: string }>(units: readonly U
   return new Map(totals.map(({ unit, total }) => [unit, 1 + totals.filter((other) => other.total > total).length]));
 }
 
-/** How many scores of a team count in each apparatus. */
+/** How many scores of a team count in each apparatus, unless the organiser says another: it changes from one competition to another. */
 export const TEAM_COUNTS = 3;
+export const TEAM_COUNTS_MAX = 6;
 export interface TeamResult {
   key: string;
   team: string;
@@ -126,8 +129,8 @@ export interface TeamResult {
   total: number;
   place: number;
 }
-/** Artistic teams of one category: the best three scores of each apparatus, added. A team with fewer than three in one is not ranked. */
-export function teamPlaces(entries: readonly (Omit<Passing, "order"> & Scored)[]): TeamResult[] {
+/** Artistic teams of one category: the best scores of each apparatus, added. A team that does not have as many as count in one is not ranked. */
+export function teamPlaces(entries: readonly (Omit<Passing, "order"> & Scored)[], counts: number = TEAM_COUNTS): TeamResult[] {
   const teams = new Map<string, (Omit<Passing, "order"> & Scored)[]>();
   for (const one of entries) {
     if (!one.team) continue;
@@ -136,8 +139,8 @@ export function teamPlaces(entries: readonly (Omit<Passing, "order"> & Scored)[]
   }
   const totals = [...teams].flatMap(([key, members]) => {
     const lines = members[0]!.scores.map((_, line) => members.map(({ scores }) => scores[line]).filter((one): one is number => typeof one === "number").sort((a, b) => b - a));
-    if (!lines.length || lines.some((given) => given.length < TEAM_COUNTS)) return [];
-    return [{ key, team: members[0]!.team!, clubId: members[0]!.clubId, total: lines.reduce((sum, given) => sum + given.slice(0, TEAM_COUNTS).reduce((a, b) => a + b, 0), 0) }];
+    if (!lines.length || lines.some((given) => given.length < counts)) return [];
+    return [{ key, team: members[0]!.team!, clubId: members[0]!.clubId, total: lines.reduce((sum, given) => sum + given.slice(0, counts).reduce((a, b) => a + b, 0), 0) }];
   });
   return totals.map((one) => ({ ...one, place: 1 + totals.filter(({ total }) => total > one.total).length })).sort((a, b) => a.place - b.place);
 }
@@ -155,5 +158,17 @@ export function readScore(written: string): number | null {
   return Number(whole) * 1000 + Number(part.padEnd(3, "0"));
 }
 
-export const TEAM_RULE = `Equipos: las ${TEAM_COUNTS} mejores notas de cada aparato, sumadas.`;
+export const teamRule = (counts: number) =>
+  counts === 1 ? "Equipos: la mejor nota de cada aparato, sumadas." : `Equipos: las ${counts} mejores notas de cada aparato, sumadas.`;
 export const RANKING_RULE = "Suma de las notas. Con la misma suma se comparte el puesto y el siguiente se salta. No es una clasificación oficial.";
+
+/** What a club pays: each gymnast, and in rhythmic each group its own price when it has one. */
+export function amountOf(
+  entries: readonly { categoryId: string; team: string | null }[],
+  { discipline, priceCents, teamPriceCents }: { discipline: EventDiscipline | null; priceCents: number | null; teamPriceCents: number | null }
+): number {
+  const grouped = !isArtistic(discipline) && teamPriceCents !== null;
+  const groups = new Set(grouped ? entries.flatMap(({ categoryId, team }) => (team ? [teamKey({ categoryId, clubId: "", team })] : [])) : []);
+  const alone = grouped ? entries.filter(({ team }) => !team).length : entries.length;
+  return groups.size * (teamPriceCents ?? 0) + alone * (priceCents ?? 0);
+}

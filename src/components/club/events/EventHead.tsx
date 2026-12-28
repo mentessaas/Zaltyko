@@ -139,7 +139,7 @@ export function PosterFacts({
     ["Apuntarse", `Hasta el ${dayText(poster.closesOn)}`],
     [
       "Precio",
-      poster.priceCents
+      poster.priceCents || poster.teamPriceCents
         ? `${priceText(poster)}. Se paga a ${poster.organiser}, no por aquí.`
         : "Gratis",
     ],

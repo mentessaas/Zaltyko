@@ -22,7 +22,7 @@ import {
   type EventPoster,
   type EventStatus,
 } from "../domain/club-event";
-import { isArtistic, places, rotationOf, totalOf, unitOf } from "../domain/competition";
+import { isArtistic, places, rotationOf, teamPlaces, totalOf, unitOf } from "../domain/competition";
 import {
   areClubEventsAvailable,
   changedMeanwhile,
@@ -223,9 +223,10 @@ async function send(
       on conflict (event_id, category_id, athlete_id) where athlete_id is not null do nothing
       returning id`
   );
+  // The limit of the club counts gymnasts: whoever goes alone and in a group is one.
   const [{ total, going }] = await rows<{ total: number; going: number }>(
     tx,
-    sql`select count(*)::int as total, count(*) filter (where status in ('sent','accepted'))::int as going from zaltyko.club_event_entries where event_club_id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid`
+    sql`select count(*)::int as total, count(distinct athlete_id) filter (where status in ('sent','accepted'))::int as going from zaltyko.club_event_entries where event_club_id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid`
   );
   if (total > CLUB_ENTRIES_MAX) throw conflict("CAPACITY_FULL", `Como mucho, ${CLUB_ENTRIES_MAX} gimnastas de un club en un evento.`);
   if (event.club_places && going > event.club_places) {
@@ -300,18 +301,29 @@ function rotates(event: EventRow, order: number, of: number, groups: number, pro
 }
 
 /**
- * The number of each one and how many pass with her; her scores and her place. It counts everybody to know it, and whoever calls it only takes
- * the ones of the club that asks.
+ * The number of each one and how many pass with her; her scores and her place. It counts everybody to know it, and gives back only the ones of the
+ * club that asks.
  */
-async function howTheyPass(event: EventRow, categories: readonly EventCategory[]): Promise<Map<string, Pick<OwnEntry, "passes" | "result">>> {
-  if (!event.shows_names || (!event.order_published && !event.results_published)) return new Map();
+async function howTheyPass(
+  event: EventRow,
+  categories: readonly EventCategory[],
+  participationId: string
+): Promise<{ of: Map<string, Pick<OwnEntry, "passes" | "result">>; teams: JoinedEvent["teams"] }> {
+  const teams: JoinedEvent["teams"] = [];
+  if (!event.shows_names || (!event.order_published && !event.results_published)) return { of: new Map(), teams };
   const passing = await readPassing(db, event.id, categories);
   const found = new Map<string, Pick<OwnEntry, "passes" | "result">>();
   for (const { id, ranked, groups, programme } of categories) {
     const same = passing.filter(({ categoryId }) => categoryId === id);
     const units = [...new Map(same.map((one) => [unitOf(one, event.discipline), { unit: unitOf(one, event.discipline), scores: one.scores }])).values()];
     const place = ranked ? places(units) : new Map<string, number>();
+    if (event.results_published && ranked && isArtistic(event.discipline)) {
+      const hers = teamPlaces(same, event.team_counts).filter(({ clubId }) => clubId === participationId);
+      teams.push(...hers.map(({ team, total, place }) => ({ categoryId: id, team, total, place })));
+    }
     for (const one of same) {
+      // Only what belongs to the club that asks leaves this function.
+      if (one.clubId !== participationId) continue;
       const total = totalOf(one);
       found.set(one.id, {
         passes: event.order_published && one.order ? { order: one.order, of: units.length, ...rotates(event, one.order, units.length, groups, programme) } : null,
@@ -319,7 +331,7 @@ async function howTheyPass(event: EventRow, categories: readonly EventCategory[]
       });
     }
   }
-  return found;
+  return { of: found, teams };
 }
 
 /* ------------------------------------------------------------------------ */
@@ -373,6 +385,8 @@ export interface GymnastChoice {
   name: string;
   birthYear: number | null;
   groups: { id: string; name: string }[];
+  /** The categories where she is already: in rhythmic it is usual to go alone and in a group. */
+  inside: string[];
 }
 export interface JoinedEvent {
   id: string;
@@ -393,6 +407,10 @@ export interface JoinedEvent {
   categories: EventCategory[];
   entries: OwnEntry[];
   changes: EventChange[];
+  /** How many gymnasts of the club go, each one once. */
+  going: number;
+  /** Artistic: how its teams did, once the results are published. */
+  teams: { categoryId: string; team: string; total: number; place: number }[];
   gymnasts: GymnastChoice[];
   coaches: { id: string; name: string }[];
 }
@@ -410,7 +428,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
   const taking = open && actor.mayWrite;
   const categories = await readCategories(db, event.id);
   const [howIs, entries, changes, gymnasts, coaches] = await Promise.all([
-    howTheyPass(event, categories),
+    howTheyPass(event, categories, participation.id),
     // unbounded-read-ok: at most CLUB_ENTRIES_MAX of one club in one event.
     rows<{
       id: string;
@@ -437,13 +455,13 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
     readChanges(db, event.id, participation.id),
     // unbounded-read-ok: the gymnasts of one club, as in its own list, only while they can be sent.
     taking
-      ? rows<{ id: string; name: string; birth_year: number | null; groups: GymnastChoice["groups"] }>(
+      ? rows<{ id: string; name: string; birth_year: number | null; groups: GymnastChoice["groups"]; inside: string[] }>(
           db,
           sql`select f.id::text, f.given_name || ' ' || f.family_name as name, f.birth_year,
               coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name) order by g.name, g.id) from zaltyko.group_memberships m join zaltyko.groups g on g.organization_id=m.organization_id and g.id=m.group_id
-                where m.organization_id=${actor.organizationId}::uuid and m.athlete_id=f.id and m.status='active'), '[]'::jsonb) as groups
+                where m.organization_id=${actor.organizationId}::uuid and m.athlete_id=f.id and m.status='active'), '[]'::jsonb) as groups,
+              coalesce((select jsonb_agg(n.category_id) from zaltyko.club_event_entries n where n.event_club_id=${participation.id}::uuid and n.athlete_id=f.id), '[]'::jsonb) as inside
             from ${files(actor.organizationId)} f where f.is_active
-              and not exists (select 1 from zaltyko.club_event_entries n where n.event_club_id=${participation.id}::uuid and n.athlete_id=f.id)
             order by f.family_name, f.given_name, f.id`
         )
       : [],
@@ -456,6 +474,11 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
         )
       : [],
   ]);
+  const [{ going: goingNow }] = await rows<{ going: number }>(
+    db,
+    sql`select count(distinct athlete_id)::int as going from zaltyko.club_event_entries
+      where event_club_id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid and status in ('sent','accepted')`
+  );
   return {
     id: participation.id,
     poster: toPoster(event, categories),
@@ -478,11 +501,13 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
       categoryId: row.category_id,
       team: row.team,
       status: row.status,
-      ...(howIs.get(row.id) ?? { passes: null, result: null }),
+      ...(howIs.of.get(row.id) ?? { passes: null, result: null }),
       nowSays: event.checked && !event.over && ["sent", "accepted"].includes(row.status) ? row.now_says : null,
     })),
     changes,
-    gymnasts: gymnasts.map(({ id, name, birth_year, groups }) => ({ id, name, birthYear: birth_year, groups })),
+    going: goingNow,
+    teams: howIs.teams,
+    gymnasts: gymnasts.map(({ id, name, birth_year, groups, inside }) => ({ id, name, birthYear: birth_year, groups, inside })),
     coaches,
   };
 }
