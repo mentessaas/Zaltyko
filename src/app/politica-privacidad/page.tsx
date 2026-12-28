@@ -24,6 +24,7 @@ const sections: LegalSection[] = [
     paragraphs: [
       "Si eres gimnasta, familia o entrenadora de un club que usa Zaltyko, el responsable de tus datos es tu club. Él decide qué guarda y para qué. Nosotros los tratamos por encargo suyo, solo para darle el servicio. Pregúntale a tu club por su política de privacidad y dirígete a él para ejercer tus derechos.",
       { link: { href: "/contrato-datos", label: "Ver el contrato de datos entre los clubes y Zaltyko" } },
+      "Si tu club va a un evento de otro club, el que organiza recibe de cada gimnasta que va el nombre, los apellidos, el año de nacimiento, la categoría y el equipo, quién entrena y, si pide jueces, el nombre y el nivel de quien puntúa. Ese club también responde de esos datos y solo puede usarlos para el evento. En Zaltyko, los nombres y las notas se borran 30 días después; las copias que haya hecho ese club las tiene que borrar él.",
       "Nosotros respondemos de los datos que usamos para lo nuestro: los de quien crea y lleva la cuenta de un club, los de quien nos escribe o visita la web, y los que hacen falta para que el servicio sea seguro. Lo que sigue habla de esos datos.",
     ],
   },
@@ -121,7 +122,7 @@ const sections: LegalSection[] = [
   {
     title: "9. Seguridad",
     paragraphs: [
-      "Cada club ve solo lo suyo y cada persona, lo que le toca por su función. La conexión va cifrada y nadie puede leer las contraseñas. Hacemos una copia de seguridad diaria. El contrato de datos lo cuenta con más detalle, también lo que todavía no tenemos.",
+      "Cada club ve solo lo suyo y lo que otro club le manda para un evento, y cada persona, lo que le toca por su función. La conexión va cifrada y nadie puede leer las contraseñas. Hacemos una copia de seguridad diaria. El contrato de datos lo cuenta con más detalle, también lo que todavía no tenemos.",
       "No compartas tu cuenta, y quita el acceso a quien deje el club.",
     ],
   },
@@ -129,6 +130,7 @@ const sections: LegalSection[] = [
     title: "10. Menores",
     paragraphs: [
       "En Zaltyko hay datos de gimnastas menores. Los guarda su club, que tiene que contar con el permiso de su familia cuando haga falta. No hacemos perfiles de menores ni les mandamos publicidad.",
+      "Si tu club quiere llevar a tu gimnasta a un evento de otro club, te lo tiene que decir antes. Si no quieres que vaya, o quieres que se borre su nombre, díselo a tu club.",
       "Las cuentas de Zaltyko son para personas adultas.",
     ],
   },

@@ -122,6 +122,7 @@ const sections: LegalSection[] = [
       "No uses Zaltyko para nada ilegal, para mandar publicidad no pedida, para copiar datos de forma masiva ni para poner en riesgo la seguridad del servicio o de otros clubes.",
       "Zaltyko no está hecho para datos de salud. No escribas lesiones, enfermedades ni diagnósticos de nadie en las notas, los avisos ni en ningún otro sitio.",
       "Podemos revisar los registros técnicos para detectar abusos y proteger el servicio.",
+      "Los eventos entre clubes los organiza el club que los publica, no Zaltyko. El precio lo pone él, se le paga a él y nosotros no cobramos nada por eso.",
     ],
   },
   {

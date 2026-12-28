@@ -55,7 +55,7 @@ export const DECIDE_MAX = 500;
 /** Of one club in one event. */
 export const CLUB_ENTRIES_MAX = 200;
 /** The text the direction of a club confirms before it sends names of minors. */
-export const DATA_CONFIRM_VERSION = "2026-12-28";
+export const DATA_CONFIRM_VERSION = "2026-12-29";
 
 const ISO_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const day = (words: string) =>
