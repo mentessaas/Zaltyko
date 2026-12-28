@@ -544,12 +544,12 @@ describe("cron de conservación de solicitudes de contacto", () => {
     expect(mocks.eraseLeads).not.toHaveBeenCalled();
   });
 
-  it("deja la candidata sin aplicar y documenta su programación", () => {
+  it("dice desde cuándo está aplicada y documenta su programación", () => {
     const candidate = readFileSync(
       join(process.cwd(), "docs/deployment/scheduler/candidates/lead-retention.sql"),
       "utf8"
     );
-    expect(candidate).toContain("NO APLICADO en producción");
+    expect(candidate).toContain("Aplicado en producción el 28-12-2026");
     expect(candidate).toContain(
       "select cron.schedule('zaltyko-lead-retention', '15 3 * * *', $$select zaltyko_scheduler.call_cron('lead-retention')$$);"
     );

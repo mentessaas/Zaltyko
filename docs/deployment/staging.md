@@ -118,19 +118,19 @@ psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -c "select current_database(), v
 3. **Semillas de referencia** (sin ellas el registro y el alta fallan; ver
    `docs/qa/owner-signup-reference-seeds-incident-2026-11-12.md`):
    - `zaltyko.owner_signup_consent_policy`: una fila con la versión vigente de
-     los términos. Hoy es `v1-2026-10-26`, la fecha de `/terminos` y
+     los términos. Hoy es `v2-2026-12-28`, la fecha de `/terminos` y
      `/politica-privacidad`.
 
      ```sql
      insert into zaltyko.owner_signup_consent_policy (singleton, policy_version)
-     values (true, 'v1-2026-10-26')
+     values (true, 'v2-2026-12-28')
      on conflict (singleton) do update
        set policy_version = excluded.policy_version,
            rollout_at = clock_timestamp();
      ```
 
-     Cambiar la versión en una base con cuentas obliga a aceptar de nuevo los
-     términos. Solo se cambia al publicar términos nuevos.
+     Cambiar la versión pide aceptar de nuevo los términos a quien tiene cuenta y
+     aún no ha creado su club. Solo se cambia al publicar términos nuevos.
    - `zaltyko.sport_profiles`: España (artística y rítmica) llega con la
      migración `20261024223700` del paso 2. México llega con la candidata
      `20261104121000_mx_general_identity_candidate.sql`.

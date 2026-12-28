@@ -274,8 +274,8 @@ ruta.
 ## Conservación de solicitudes de contacto (aplicado solo en staging)
 
 `candidates/lead-retention.sql` programa el trabajo
-`zaltyko-lead-retention`, que llama a `/api/cron/lead-retention`. **No está
-aplicado en producción**; aplicarlo allí necesita autorización expresa de Elvis.
+`zaltyko-lead-retention`, que llama a `/api/cron/lead-retention`. **Aplicado en
+producción el 28-12-2026**, con el sí de Elvis.
 
 **Staging, 25-11-2026 (autorizado por Elvis):** en la base de staging se
 activaron `pg_cron` y `pg_net`, se creó `zaltyko_scheduler.call_cron_staging`
