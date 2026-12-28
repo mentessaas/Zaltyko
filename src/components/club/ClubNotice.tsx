@@ -11,7 +11,7 @@ import { ClubIcon } from "./ClubIcon";
 export const ClubNotice = forwardRef<HTMLParagraphElement, { children: ReactNode; onClose: () => void }>(
   function ClubNotice({ children, onClose }, ref) {
     return (
-      <div className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--club-tabs-height,0px)+12px)] z-30 flex justify-center lg:bottom-6">
+      <div className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--club-tabs-height,0px)+12px)] z-30 flex justify-center lg:bottom-6 print:hidden">
         <div className="pointer-events-auto flex max-w-[560px] items-center gap-2 rounded-2xl bg-club-ink py-2 pl-5 pr-2 text-club-bg shadow-[0_10px_30px_#0b0d2050] [--club-focus:currentColor] [&:not(:has(p:not(:empty)))]:hidden">
           <p ref={ref} role="status" tabIndex={-1} className="font-semibold outline-none">
             {children}

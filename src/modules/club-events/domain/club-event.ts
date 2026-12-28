@@ -14,8 +14,7 @@ export function isClubEventsFlagOn(env: NodeJS.ProcessEnv = process.env): boolea
   return env[CLUB_EVENTS_FLAG] === "true" && env.ZALTYKO_NEW_UI_ENABLED === "true";
 }
 
-/** Where clubs open the link. The secret goes after the «#», which no server receives. */
-export const EVENT_LINK_PATH = "/evento";
+export { EVENT_LINK_PATH } from "./club-event-link";
 
 export const EVENT_KINDS = {
   friendly: "Amistoso",
@@ -54,7 +53,12 @@ export const DATA_CONFIRM_VERSION = "2026-12-28";
 
 const ISO_DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const day = (words: string) =>
-  z.string().refine((value) => ISO_DAY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), words);
+  z.string().refine((value) => {
+    if (!ISO_DAY.test(value)) return false;
+    // The 31st of February would be read as the 3rd of March: only a day that comes back the same exists.
+    const [year, month, date] = value.split("-").map(Number) as [number, number, number];
+    return new Date(Date.UTC(year, month - 1, date)).getUTCDate() === date;
+  }, words);
 const year = z.number().int().min(1930).max(2100);
 
 /** One line, without double spaces nor what cannot be seen. */
@@ -157,10 +161,10 @@ export interface EventPoster {
 
 /** «2015 a 2016», «2015 o antes», «cualquier año». */
 export function bornText({ bornFrom, bornTo }: Pick<EventCategory, "bornFrom" | "bornTo">): string {
-  if (bornFrom && bornTo) return bornFrom === bornTo ? `nacidas en ${bornFrom}` : `nacidas de ${bornFrom} a ${bornTo}`;
-  if (bornFrom) return `nacidas en ${bornFrom} o después`;
-  if (bornTo) return `nacidas en ${bornTo} o antes`;
-  return "de cualquier año";
+  if (bornFrom && bornTo) return bornFrom === bornTo ? `año ${bornFrom}` : `años ${bornFrom} a ${bornTo}`;
+  if (bornFrom) return `año ${bornFrom} o después`;
+  if (bornTo) return `año ${bornTo} o antes`;
+  return "cualquier año";
 }
 
 export const fits = ({ bornFrom, bornTo }: Pick<EventCategory, "bornFrom" | "bornTo">, birthYear: number): boolean =>

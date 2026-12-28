@@ -9,7 +9,8 @@ import { ClubRoot } from "./ClubRoot";
 export function ClubFrame({ nav, children }: { nav: ReactNode; children: ReactNode }) {
   return (
     <ClubRoot className="[--club-tabs-height:calc(66px+max(10px,env(safe-area-inset-bottom)))] lg:[--club-tabs-height:0px]">
-      {nav}
+      {/* On paper, only the page. */}
+      <div className="contents print:hidden">{nav}</div>
       <main
         id="owner-workspace-content"
         tabIndex={-1}

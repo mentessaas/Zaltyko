@@ -169,6 +169,16 @@ describe("the five sections", () => {
     for (const [role, mode, on] of [["owner", "all", false], ["manager", "all", true], ["admin", "selected", true], ["coach", "all", true]] as const) expect(links(role, mode, on)).toHaveLength(1);
   });
 
+  it("shows the events inside Horario when they are on, never to a coach, and its pages belong there anyway", () => {
+    const horario = (role: string, events: boolean) =>
+      clubSections({ capabilities: ownerWorkspaceCapabilitiesFor({ role, locationScopeMode: "all" }), organizationId: "org", locationId: "site", pathname: "/owner/eventos/x", events })
+        .find(({ label }) => label === "Horario")!;
+    expect(horario("owner", true).links.at(-1)).toEqual({ label: "Eventos", href: "/owner/eventos?organizationId=org", active: true });
+    expect(horario("manager", true).links.map(({ label }) => label)).toContain("Eventos");
+    for (const [role, on] of [["owner", false], ["coach", true]] as const) expect(horario(role, on).links.map(({ label }) => label)).not.toContain("Eventos");
+    expect(horario("owner", false).active).toBe(true);
+  });
+
   it("offers nothing without a checked academy and role", () => {
     expect(clubSections({ capabilities: undefined, organizationId: "org", locationId: null, pathname: "/owner" })).toEqual([]);
     expect(

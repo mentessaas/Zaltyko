@@ -12,7 +12,7 @@ interface ClubCheckProps {
   checkedName: string | null;
 }
 
-/** Zaltyko has looked at who runs this club: from then on it may confirm the jobs of its coaches (ADR-0036). */
+/** Zaltyko has looked at who runs this club: from then on it may confirm the jobs of its coaches (ADR-0036) and open events with other clubs (ADR-0038). */
 export function ClubCheck({ organizationId, name, checkedName }: ClubCheckProps) {
   const router = useRouter();
   /** What is being asked about: to mark it, or to take the mark away. */
@@ -48,15 +48,15 @@ export function ClubCheck({ organizationId, name, checkedName }: ClubCheckProps)
     <div className="mt-4 border-t border-white/10 pt-4 text-sm">
       <p className="text-white/70">
         {checkedName === null
-          ? "Sin comprobar: su dirección todavía no puede confirmar trabajos de entrenadoras."
+          ? "Sin comprobar: todavía no puede confirmar trabajos de entrenadoras ni abrir eventos con otros clubes."
           : renamed
-            ? `Ha cambiado de nombre: lo comprobaste como «${checkedName}». Hasta que lo vuelvas a mirar no puede confirmar trabajos.`
-            : "Club comprobado: su dirección puede confirmar los trabajos de sus entrenadoras."}
+            ? `Ha cambiado de nombre: lo comprobaste como «${checkedName}». Hasta que lo vuelvas a mirar no puede confirmar trabajos ni recibir gimnastas en un evento.`
+            : "Club comprobado: puede confirmar los trabajos de sus entrenadoras y abrir eventos con otros clubes."}
       </p>
       {asking ? (
         <p className="mt-2 text-white">
           {asking === "withdraw"
-            ? "¿Quitar la comprobación? Los trabajos que este club confirmó dejan de salir como confirmados, y volver a comprobarlo no los devuelve."
+            ? "¿Quitar la comprobación? Los trabajos que este club confirmó dejan de salir como confirmados, y volver a comprobarlo no los devuelve. En sus eventos deja de ver los nombres y el enlace deja de funcionar."
             : `¿Has comprobado que «${name}» existe y que quien lo dirige es quien dice ser?`}
         </p>
       ) : null}

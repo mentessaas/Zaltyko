@@ -165,6 +165,14 @@
 }
 
 @media print {
+  /* Paper is white, also when it is printed at night. */
+  .dark .club {
+    --club-bg: #ffffff;
+    --club-ink: #161a3a;
+    --club-soft: #5a5f80;
+    --club-line: #e2e2ed;
+  }
+
   .club-scale {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

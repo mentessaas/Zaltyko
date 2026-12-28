@@ -1,0 +1,58 @@
+# Events between clubs
+
+Elvis approved events on 24 December 2026 as phase 3 of the community plan, and on the 28th he said «sigue con la fase 3, los eventos entre clubs».
+This is slice A of [ADR-0038](../architecture/adr/0038-events-between-clubs.md): clubs that already have Zaltyko.
+
+**Off everywhere.** `ZALTYKO_CLUB_EVENTS_ENABLED=true` and `ZALTYKO_NEW_UI_ENABLED=true`, plus the SQL of
+`docs/deployment/candidates/20261228180000_club_events_candidate.sql`, which needs `club_checks`. Each one with the yes of Elvis.
+
+## What it does
+
+Today it is a WhatsApp group, an Excel that each club fills in and somebody who joins them by hand. Here the club that organises passes one link, each
+club chooses gymnasts from its own list, and the list for the day makes itself.
+
+| Who | Where | What |
+|---|---|---|
+| Direction and office of the club that organises | Horario → Eventos | Creates it, passes the link, looks at who arrives, prints the list, marks who has paid |
+| Whoever has the link | `/evento#…` | Reads the poster: what, when, where, categories, price. Nothing about who goes |
+| Direction and office of the club that goes | The link, and then Horario → Eventos | Chooses gymnasts, reads the exact lines that will be sent, sends them, withdraws them |
+| Coordination with every site | Horario → Eventos | Reads, and changes nothing |
+| Coaches and families | Nowhere yet | Slice C |
+
+- **Looking at who arrives works as the roll call**: all of them are in, and she touches the ones that are not. Nobody is told until she saves.
+- **The year of birth gives the category.** It is only asked when her year fits in none or in several.
+- **What has changed is told** at the top of the page of each club that goes: what it was and what it is now.
+- **The price is only written.** It is paid to the club that organises, outside Zaltyko, and there is no commission.
+- **No email or notice is sent in this slice.** Cancelling says so: she tells the clubs herself.
+
+## What is written of a gymnast
+
+Name, surnames, year of birth, category and who coaches. Never the date of birth, the document, the telephone, health or a photo. Before the first ones
+the direction confirms that the families know. Thirty days after the event the names go away, with the daily run of `/api/cron/lead-retention`; every
+page looks at that date too, so a run that fails shows nothing. More in `docs/architecture/adr/0038-events-between-clubs.md` §3.
+
+## Only a checked club opens an event
+
+A false club with a good name could collect names of minors. Elvis marks each one in `/super-admin/fundadores`, after calling the contact on the public
+website of the club or on the list of its federation, never the one given when signing up. If the club changes its name, the link stops until it is
+looked at again. Going to an event of another club needs no check: who goes sees nobody.
+
+## Before switching it on
+
+1. The SQL on staging, and the whole walk there with three invented clubs.
+2. The paragraph about events in `/contrato-datos`, `/politica-privacidad` and the public questions: today they say that the data of a club are shown to
+   nobody else.
+3. The same SQL in production, the switch, and at least one checked club.
+
+## Files
+
+| What | Where |
+|---|---|
+| Rules without a database | `src/modules/club-events/domain/club-event.ts` |
+| The two sides, apart on purpose | `src/modules/club-events/application/organiser.ts`, `joined.ts` |
+| What both share: who may, the locks, the poster | `src/modules/club-events/application/shared.ts` |
+| Emptying the names | `src/modules/club-events/application/purge.ts` |
+| Screens | `src/components/club/events/` |
+| Routes | `/api/v1/owner/events…`, `/api/v1/owner/joined-events…`, `/api/public/event-poster` |
+| The secret of the link in the browser | `src/lib/auth/event-link-fragment.ts` |
+| What each side cannot see | `tests/club-events-pg.test.ts` |

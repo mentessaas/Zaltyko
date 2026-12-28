@@ -42,7 +42,7 @@ import {
  * the only file that reads entries of other clubs, and it never says who a gymnast is in hers.
  */
 
-const NOT_CHECKED = "Antes de abrir un evento tenemos que comprobar tu club, porque otros te van a mandar nombres de niñas. Escríbenos a hola@zaltyko.com y lo miramos.";
+const NOT_CHECKED = "Antes de abrir un evento tenemos que comprobar tu club, porque otros te van a mandar nombres de menores. Escríbenos a hola@zaltyko.com y lo miramos.";
 
 export async function isOrganiserChecked(organizationId: string): Promise<boolean> {
   const [row] = await rows<{ checked: boolean }>(db, sql`select ${isChecked(sql`${organizationId}::uuid`)} as checked`);
@@ -369,7 +369,7 @@ export interface OrganisedEvent {
  * Refused ones and those withdrawn in time are not in it: they are of no use to the organiser any more. Past the date,
  * cancelled or without the check of Zaltyko, there are counts and no names.
  */
-async function entriesFor(event: EventRow): Promise<(OrganiserEntry & { clubId: string })[]> {
+async function entriesFor(event: EventRow): Promise<Map<string, OrganiserEntry[]>> {
   // unbounded-read-ok: at most CLUBS_MAX clubs of CLUB_ENTRIES_MAX entries in one event.
   const found = await rows<{
     id: string;
@@ -391,17 +391,21 @@ async function entriesFor(event: EventRow): Promise<(OrganiserEntry & { clubId: 
       from zaltyko.club_event_entries n where n.event_id=${event.id}::uuid and n.status<>'refused'
       order by n.family_name, n.given_name, n.id`
   );
-  return found.map((row) => ({
-    id: row.id,
-    clubId: row.club_id,
-    revision: row.revision,
-    givenName: row.given_name,
-    familyName: row.family_name,
-    birthYear: row.birth_year,
-    coachName: row.coach_name,
-    categoryId: row.category_id,
-    status: row.status,
-  }));
+  const byClub = new Map<string, OrganiserEntry[]>();
+  for (const row of found) {
+    const entry = {
+      id: row.id,
+      revision: row.revision,
+      givenName: row.given_name,
+      familyName: row.family_name,
+      birthYear: row.birth_year,
+      coachName: row.coach_name,
+      categoryId: row.category_id,
+      status: row.status,
+    };
+    byClub.set(row.club_id, [...(byClub.get(row.club_id) ?? []), entry]);
+  }
+  return byClub;
 }
 
 export async function getOrganised(actor: EventActor, eventId: string): Promise<OrganisedEvent> {
@@ -429,7 +433,7 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
     showsNames: event.organiser_shows_names,
     linkToken: actor.mayWrite && event.status !== "cancelled" && !event.over && event.checked ? event.link_token : null,
     categories,
-    clubs: clubs.map((club) => ({ ...club, entries: entries.filter(({ clubId }) => clubId === club.id).map(({ clubId: _club, ...entry }) => entry) })),
+    clubs: clubs.map((club) => ({ ...club, entries: entries.get(club.id) ?? [] })),
     changes,
     ownParticipationId: clubs.find(({ own }) => own)?.id ?? null,
   };
@@ -456,6 +460,6 @@ export async function downloadList(actor: EventActor, eventId: string): Promise<
   const inSpanish = new Intl.Collator("es", { sensitivity: "base", numeric: true });
   lines.sort((a, b) => inSpanish.compare(a[0], b[0]) || inSpanish.compare(a[1], b[1]) || inSpanish.compare(a[2], b[2]));
   await db.transaction((tx) => audit(tx, actor, "club_event.list_downloaded", eventId, { entries: lines.length }));
-  const head = ["Categoría", "Apellidos", "Nombre", "Año", "Club", "Entrenadora", "Estado"];
+  const head = ["Categoría", "Apellidos", "Nombre", "Año", "Club", "Quién entrena", "Estado"];
   return `\uFEFF${[head, ...lines].map((cells) => cells.map(escapeCsvCell).join(";")).join("\r\n")}\r\n`;
 }

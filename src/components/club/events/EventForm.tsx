@@ -1,0 +1,490 @@
+"use client";
+
+import {
+  useId,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
+
+import { clubRequest, errorText } from "@/lib/club-ui/request";
+import {
+  CATEGORIES_MAX,
+  createEventSchema,
+  EVENT_KINDS,
+  updateEventSchema,
+  type EventKind,
+  type EventPoster,
+} from "@/modules/club-events/domain/club-event";
+
+import { ClubDialog } from "../ClubDialog";
+import { ClubButton } from "../controls";
+import { Cloth, groupVars } from "../Leotard";
+import { fieldClass } from "../schedule/fields";
+import { EVENT_LOOKS } from "./words";
+
+interface CategoryDraft {
+  key: string;
+  id?: string;
+  name: string;
+  from: string;
+  to: string;
+  places: string;
+}
+
+const text = (value: number | null) => (value === null ? "" : String(value));
+/** «12», «12,50»: what she writes, in cents. Something else is not a price. */
+const cents = (value: string) => {
+  const plain = value.replace(/\s|€|\$/g, "").replace(",", ".");
+  if (!plain) return null;
+  return /^\d{1,4}(\.\d{1,2})?$/.test(plain)
+    ? Math.round(Number(plain) * 100) || null
+    : Number.NaN;
+};
+const whole = (value: string) =>
+  value.trim()
+    ? /^\d{1,4}$/.test(value.trim())
+      ? Number(value)
+      : Number.NaN
+    : null;
+/** The first one is there already: a friendly may have no categories at all. */
+const newCategory = (name = ""): CategoryDraft => ({
+  key: crypto.randomUUID(),
+  name,
+  from: "",
+  to: "",
+  places: "",
+});
+
+/** Creating an event or changing it. Only what a poster says; the gymnasts come later, from each club. */
+export function EventForm({
+  organizationId,
+  currency,
+  today,
+  event,
+  onClose,
+  onSaved,
+}: {
+  organizationId: string;
+  currency: string;
+  today: string;
+  /** The one that is being changed; null, a new one. */
+  event: {
+    id: string;
+    revision: number;
+    poster: EventPoster;
+    clubs: number;
+  } | null;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const before = event?.poster;
+  const request = useRef(crypto.randomUUID());
+  const [kind, setKind] = useState<EventKind>(before?.kind ?? "friendly");
+  const [title, setTitle] = useState(before?.title ?? "");
+  const [startsOn, setStartsOn] = useState(before?.startsOn ?? "");
+  const [endsOn, setEndsOn] = useState(before?.endsOn ?? "");
+  const [startsAt, setStartsAt] = useState(before?.startsAt ?? "");
+  const [place, setPlace] = useState(before?.place ?? "");
+  const [closesOn, setClosesOn] = useState(before?.closesOn ?? "");
+  const [price, setPrice] = useState(
+    before?.priceCents ? String(before.priceCents / 100).replace(".", ",") : ""
+  );
+  const [places, setPlaces] = useState(text(before?.places ?? null));
+  const [details, setDetails] = useState(before?.details ?? "");
+  const [contact, setContact] = useState(before?.contact ?? "");
+  const [categories, setCategories] = useState<CategoryDraft[]>(
+    () =>
+      before?.categories.map((one) => ({
+        key: one.id,
+        id: one.id,
+        name: one.name,
+        from: text(one.bornFrom),
+        to: text(one.bornTo),
+        places: text(one.places),
+      })) ?? [newCategory("Categoría única")]
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const alert = useRef<HTMLParagraphElement>(null);
+  const look = EVENT_LOOKS[kind];
+  const heading = event ? "Cambiar el evento" : "Un evento nuevo";
+
+  const fail = (words: string) => {
+    setError(words);
+    setBusy(false);
+    requestAnimationFrame(() => alert.current?.focus());
+  };
+  const put = (key: string, change: Partial<CategoryDraft>) =>
+    setCategories((now) =>
+      now.map((one) => (one.key === key ? { ...one, ...change } : one))
+    );
+
+  const save = async () => {
+    if (busy) return;
+    const numbers = [
+      cents(price),
+      whole(places),
+      ...categories.flatMap((one) => [
+        whole(one.from),
+        whole(one.to),
+        whole(one.places),
+      ]),
+    ];
+    if (Number.isNaN(numbers[0])) return fail("El precio va así: 12 o 12,50.");
+    if (numbers.some((value) => Number.isNaN(value)))
+      return fail("Los años y las plazas van solo con números.");
+    const poster = {
+      organizationId,
+      kind,
+      title,
+      startsOn,
+      endsOn: endsOn || startsOn,
+      startsAt: startsAt || null,
+      place,
+      closesOn,
+      priceCents: cents(price),
+      places: whole(places),
+      details: details || null,
+      contact: contact || null,
+      categories: categories.map((one) => ({
+        ...(one.id ? { id: one.id } : {}),
+        name: one.name,
+        bornFrom: whole(one.from),
+        bornTo: whole(one.to),
+        places: whole(one.places),
+      })),
+    };
+    const read = event
+      ? updateEventSchema.safeParse({ ...poster, revision: event.revision })
+      : createEventSchema.safeParse({
+          ...poster,
+          clientRequestId: request.current,
+        });
+    if (!read.success) {
+      const said = read.error.issues.find(
+        ({ message }) => !/^(Invalid|Too |Unrecognized|Expected)/.test(message)
+      );
+      return fail(
+        said?.message ?? "Algún año o número de plazas no puede ser. Míralos."
+      );
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const done = await clubRequest<{ id?: string }>(
+        event ? `/api/v1/owner/events/${event.id}` : "/api/v1/owner/events",
+        {
+          method: event ? "PUT" : "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(read.data),
+        }
+      );
+      onSaved(event?.id ?? done.id!);
+    } catch (cause) {
+      fail(errorText(cause));
+    }
+  };
+
+  return (
+    <ClubDialog
+      open
+      keep
+      label={heading}
+      onClose={onClose}
+      className="w-[min(760px,calc(100%-24px))]"
+    >
+      <form
+        noValidate
+        onChange={() => setError("")}
+        onSubmit={(submitted) => {
+          submitted.preventDefault();
+          void save();
+        }}
+      >
+        <div
+          style={groupVars(look)}
+          className="relative isolate flex items-start justify-between gap-3 overflow-clip bg-group p-5 text-club-paper [--club-focus:#ffffff] sm:p-7"
+        >
+          <Cloth look={look} />
+          <h2 className="relative text-[28px] font-bold leading-tight lg:text-[34px]">
+            {heading}
+          </h2>
+          <ClubButton tone="onGroup" className="relative" onClick={onClose}>
+            Cerrar
+          </ClubButton>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 p-5 sm:p-7">
+          <Part title="¿Qué es?">
+            <div
+              role="group"
+              aria-label="¿Qué es?"
+              className="flex flex-wrap gap-1.5"
+            >
+              {(Object.keys(EVENT_KINDS) as EventKind[]).map((one) => (
+                <button
+                  key={one}
+                  type="button"
+                  aria-pressed={one === kind}
+                  onClick={() => setKind(one)}
+                  className="min-h-12 rounded-[14px] bg-club-fill px-4 font-semibold hover:bg-club-fill-2 aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+                >
+                  {EVENT_KINDS[one]}
+                </button>
+              ))}
+            </div>
+            <Field
+              label="Cómo se llama"
+              value={title}
+              onChange={setTitle}
+              maxLength={120}
+            />
+          </Part>
+          <Part title="¿Cuándo y dónde?">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+              <Field
+                label="Día"
+                type="date"
+                min={event ? undefined : today}
+                value={startsOn}
+                onChange={(value) => {
+                  setStartsOn(value);
+                  if (!endsOn || endsOn < value || endsOn === startsOn)
+                    setEndsOn(value);
+                }}
+              />
+              <Field
+                label="Último día, si dura más"
+                type="date"
+                min={startsOn || undefined}
+                value={endsOn}
+                onChange={setEndsOn}
+              />
+              <Field
+                label="Hora, si la sabes"
+                type="time"
+                value={startsAt}
+                onChange={setStartsAt}
+              />
+              <Field
+                label="Se apuntan hasta el"
+                type="date"
+                max={startsOn || undefined}
+                value={closesOn}
+                onChange={setClosesOn}
+              />
+            </div>
+            <Field
+              label="Dónde es"
+              value={place}
+              onChange={setPlace}
+              maxLength={200}
+              hint="El pabellón y la calle, para que lleguen."
+            />
+          </Part>
+          <Part
+            title="¿En qué categorías?"
+            hint="Con los años de nacimiento, Zaltyko pone a cada gimnasta en la suya. Si da igual la edad, déjalos vacíos."
+          >
+            <ul className="grid gap-4">
+              {categories.map((one, index) => (
+                <li key={one.key} className="rounded-[18px] bg-club-fill p-4">
+                  <div className="grid gap-2 [--club-fill:var(--club-bg)]">
+                    <Field
+                      label="Nombre"
+                      value={one.name}
+                      onChange={(name) => put(one.key, { name })}
+                      maxLength={80}
+                    />
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+                      <Field
+                        label="Año, desde"
+                        inputMode="numeric"
+                        value={one.from}
+                        onChange={(from) => put(one.key, { from })}
+                        maxLength={4}
+                      />
+                      <Field
+                        label="Hasta"
+                        inputMode="numeric"
+                        value={one.to}
+                        onChange={(to) => put(one.key, { to })}
+                        maxLength={4}
+                      />
+                      <Field
+                        label="Plazas"
+                        inputMode="numeric"
+                        value={one.places}
+                        onChange={(value) => put(one.key, { places: value })}
+                        maxLength={4}
+                      />
+                      {categories.length > 1 ? (
+                        <ClubButton
+                          tone="soft"
+                          className="self-end"
+                          aria-label={`Quitar ${one.name || `la categoría ${index + 1}`}`}
+                          onClick={() =>
+                            setCategories((now) =>
+                              now.filter(({ key }) => key !== one.key)
+                            )
+                          }
+                        >
+                          Quitar
+                        </ClubButton>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {categories.length < CATEGORIES_MAX ? (
+              <ClubButton
+                tone="soft"
+                className="justify-self-start"
+                onClick={() => setCategories((now) => [...now, newCategory()])}
+              >
+                Añadir otra categoría
+              </ClubButton>
+            ) : null}
+          </Part>
+          <Part title="Si quieres, cuenta más">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+              <Field
+                label={`Precio por gimnasta (${currency === "MXN" ? "$" : "€"})`}
+                inputMode="decimal"
+                value={price}
+                onChange={setPrice}
+                maxLength={8}
+                hint="Te lo pagan a ti, no por Zaltyko."
+              />
+              <Field
+                label="Plazas en total"
+                inputMode="numeric"
+                value={places}
+                onChange={setPlaces}
+                maxLength={4}
+              />
+            </div>
+            <Field
+              label="Con quién hablar"
+              value={contact}
+              onChange={setContact}
+              maxLength={120}
+              hint="Un nombre y un teléfono o un correo. Lo ve quien tenga el enlace."
+            />
+            <Details value={details} onChange={setDetails} />
+          </Part>
+        </div>
+        <div className="sticky bottom-0 grid gap-2 border-t border-club-line bg-club-bg px-5 py-3 sm:px-7">
+          <p
+            ref={alert}
+            role="alert"
+            tabIndex={-1}
+            className="font-semibold text-club-due outline-none empty:hidden"
+          >
+            {error}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <ClubButton type="submit" disabled={busy}>
+              {busy
+                ? "Guardando…"
+                : event
+                  ? "Guardar los cambios"
+                  : "Crear el evento"}
+            </ClubButton>
+            {event?.clubs ? (
+              <p className="min-w-0 flex-1 basis-52 text-[15px] leading-snug text-club-soft">
+                Los clubes apuntados verán qué ha cambiado.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </form>
+    </ClubDialog>
+  );
+}
+
+function Part({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div>
+        <h3 className="text-xl font-semibold">{title}</h3>
+        {hint ? <p className="mt-1 text-club-soft">{hint}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  value,
+  onChange,
+  ...input
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const id = useId();
+  return (
+    <div className="grid min-w-0 content-start gap-1">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className={fieldClass}
+        {...input}
+      />
+      {hint ? (
+        <p
+          id={`${id}-hint`}
+          className="text-[15px] leading-snug text-club-soft"
+        >
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Details({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id} className="font-semibold">
+        Más cosas que tengan que saber
+      </label>
+      <textarea
+        id={id}
+        rows={4}
+        maxLength={1500}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${fieldClass} py-3`}
+      />
+    </div>
+  );
+}

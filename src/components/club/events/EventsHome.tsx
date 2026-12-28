@@ -1,0 +1,170 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import type { JoinedSummary } from "@/modules/club-events/application/joined";
+import type { OrganisedSummary } from "@/modules/club-events/application/organiser";
+
+import { ClubButton } from "../controls";
+import { EmptyStage } from "../EmptyStage";
+import { EventCard } from "./EventHead";
+import { EventForm } from "./EventForm";
+import { clubs, gymnasts } from "./words";
+
+export interface EventsHomeProps {
+  organizationId: string;
+  mayWrite: boolean;
+  /** Zaltyko has looked at who runs this club: only then it may open an event. */
+  checked: boolean;
+  today: string;
+  currency: string;
+  organised: OrganisedSummary[];
+  joined: JoinedSummary[];
+}
+
+const HELLO =
+  "mailto:hola@zaltyko.com?subject=Queremos%20organizar%20un%20evento";
+
+/** Events of the club: the ones it organises and the ones it goes to. The next ones first, and what is over apart. */
+export function EventsHome({
+  organizationId,
+  mayWrite,
+  checked,
+  today,
+  currency,
+  organised,
+  joined,
+}: EventsHomeProps) {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
+  const query = new URLSearchParams({ organizationId });
+  const all = [
+    ...organised.map((event) => ({
+      event,
+      href: `/owner/eventos/${event.id}?${query}`,
+      state:
+        event.waiting && !event.over && event.status !== "cancelled"
+          ? `${gymnasts(event.waiting)} por mirar`
+          : null,
+      detail: event.clubs
+        ? `Lo organizáis. ${clubs(event.clubs)}, ${event.inside ? `${gymnasts(event.inside)} dentro` : "nadie dentro todavía"}`
+        : "Lo organizáis. Todavía no se ha apuntado nadie",
+    })),
+    ...joined.map((event) => ({
+      event,
+      href: `/owner/eventos/apuntado/${event.id}?${query}`,
+      state: null,
+      detail: `Lo organiza ${event.organiser}. ${event.entries ? `Lleváis ${gymnasts(event.entries)}` : "Todavía no lleváis a nadie"}`,
+    })),
+  ];
+  const isPast = ({ event }: (typeof all)[number]) =>
+    event.over || event.status === "cancelled";
+  const next = all
+    .filter((one) => !isPast(one))
+    .sort((a, b) => (a.event.startsOn < b.event.startsOn ? -1 : 1));
+  const past = all
+    .filter(isPast)
+    .sort((a, b) => (a.event.startsOn > b.event.startsOn ? -1 : 1));
+  const create =
+    mayWrite && checked ? (
+      <ClubButton onClick={() => setCreating(true)}>Crear un evento</ClubButton>
+    ) : null;
+  const ask =
+    mayWrite && !checked ? (
+      <ClubButton asChild tone={all.length ? "soft" : "go"}>
+        <a href={HELLO}>Escribir a Zaltyko</a>
+      </ClubButton>
+    ) : null;
+
+  return (
+    <>
+      {next.length ? (
+        <>
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:mb-7">
+            <h1 className="text-[31px] font-bold lg:text-[40px]">
+              {next.length === 1
+                ? "Un evento por delante"
+                : `${next.length} eventos por delante`}
+            </h1>
+            {create}
+          </div>
+          <Cards items={next} />
+        </>
+      ) : (
+        <EmptyStage
+          of="horario"
+          as="h1"
+          title={
+            past.length ? "Sin eventos por delante" : "Invita a otros clubes"
+          }
+          actions={create ?? ask}
+        >
+          {create ? (
+            <p>
+              Crea un amistoso, una exhibición o un campus y pasa un enlace.
+              Cada club apunta a sus gimnastas y a ti te llega la lista hecha.
+            </p>
+          ) : mayWrite ? (
+            <p>
+              Para organizar uno, primero comprobamos tu club: otros te van a
+              mandar nombres de menores. Escríbenos y lo miramos. Para ir al de
+              otro club, abre el enlace que te pasen.
+            </p>
+          ) : (
+            <p>
+              Cuando la dirección cree uno, o apunte al club al de otro, lo
+              verás aquí.
+            </p>
+          )}
+        </EmptyStage>
+      )}
+      {next.length && ask ? (
+        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] bg-club-fill p-5">
+          <p className="min-w-0 flex-1 basis-72">
+            Para organizar un evento vuestro, primero comprobamos el club: otros
+            os van a mandar nombres de menores.
+          </p>
+          {ask}
+        </div>
+      ) : null}
+      {past.length ? (
+        <section aria-labelledby="events-past" className="mt-12">
+          <h2 id="events-past" className="mb-4 text-2xl font-bold">
+            Los que ya han pasado
+          </h2>
+          <Cards items={past} />
+        </section>
+      ) : null}
+      {creating ? (
+        <EventForm
+          organizationId={organizationId}
+          currency={currency}
+          today={today}
+          event={null}
+          onClose={() => setCreating(false)}
+          onSaved={(id) => router.push(`/owner/eventos/${id}?${query}`)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const Cards = ({
+  items,
+}: {
+  items: {
+    href: string;
+    event: OrganisedSummary | JoinedSummary;
+    state: string | null;
+    detail: string;
+  }[];
+}) => (
+  <ul className="grid gap-3 sm:grid-cols-2 lg:gap-4">
+    {items.map((item) => (
+      <li key={item.href} className="grid min-w-0">
+        <EventCard {...item} />
+      </li>
+    ))}
+  </ul>
+);

@@ -1,0 +1,629 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/evento",
+}));
+// The frame of the public pages has its own tests.
+vi.mock("@/components/club/web/WebFrame", () => ({
+  WebFrame: ({ children }: { children: React.ReactNode }) => children,
+  Sheet: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  webWidth: "",
+}));
+
+import { EventDoor } from "@/components/club/events/EventDoor";
+import { EventsHome } from "@/components/club/events/EventsHome";
+import { JoinedEvent } from "@/components/club/events/JoinedEvent";
+import { OrganisedEvent } from "@/components/club/events/OrganisedEvent";
+import type { JoinedEvent as Joined } from "@/modules/club-events/application/joined";
+import type { OrganisedEvent as Organised } from "@/modules/club-events/application/organiser";
+import type { EventPoster } from "@/modules/club-events/domain/club-event";
+
+const ORG = "a0000000-0000-4000-8000-000000000001";
+const EVENT = "a0000000-0000-4000-8000-000000000002";
+const TOKEN = "t".repeat(43);
+const categories = [
+  { id: "ale", name: "Alevín", bornFrom: 2015, bornTo: 2016, places: null },
+  { id: "inf", name: "Infantil", bornFrom: 2012, bornTo: 2014, places: 2 },
+];
+const poster: EventPoster = {
+  kind: "friendly",
+  title: "Amistoso de primavera",
+  organiser: "Club Marea",
+  startsOn: "2027-03-13",
+  endsOn: "2027-03-13",
+  startsAt: "10:00",
+  place: "Pabellón Marea",
+  closesOn: "2027-02-28",
+  priceCents: 1250,
+  currency: "EUR",
+  places: null,
+  details: null,
+  contact: null,
+  categories,
+};
+const entry = (id: string, more: object = {}) => ({
+  id,
+  revision: 1,
+  givenName: id,
+  familyName: "Ruiz",
+  birthYear: 2015,
+  coachName: null,
+  categoryId: "ale",
+  status: "sent" as const,
+  ...more,
+});
+const organised = (more: Partial<Organised> = {}): Organised => ({
+  id: EVENT,
+  revision: 1,
+  poster,
+  status: "open",
+  over: false,
+  taking: true,
+  checked: true,
+  showsNames: true,
+  linkToken: TOKEN,
+  categories,
+  clubs: [],
+  changes: [],
+  ownParticipationId: null,
+  ...more,
+});
+const joined = (more: Partial<Joined> = {}): Joined => ({
+  id: "p",
+  poster,
+  status: "open",
+  over: false,
+  taking: true,
+  own: false,
+  ownEventId: null,
+  confirmed: false,
+  paid: false,
+  categories,
+  entries: [],
+  changes: [],
+  gymnasts: [
+    {
+      id: "g1",
+      name: "Alma Vidal",
+      birthYear: 2015,
+      groups: [{ id: "peques", name: "Peques" }],
+    },
+    { id: "g2", name: "Carla Ibáñez", birthYear: null, groups: [] },
+  ],
+  coaches: [{ id: "c1", name: "Marta Sanz" }],
+  ...more,
+});
+const bodies = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([url, init]) => [
+      String(url),
+      JSON.parse(String(init!.body)),
+    ]);
+const press = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+const answers = (data: unknown = { saved: true }) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ ok: true, data }))
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  answers();
+  // jsdom has no window of its own for a dialog.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
+});
+
+describe("the events of a club", () => {
+  const home = (more: Partial<Parameters<typeof EventsHome>[0]> = {}) =>
+    render(
+      <EventsHome
+        organizationId={ORG}
+        mayWrite
+        checked
+        today="2026-12-28"
+        currency="EUR"
+        organised={[]}
+        joined={[]}
+        {...more}
+      />
+    );
+  const one = {
+    id: EVENT,
+    kind: "friendly" as const,
+    title: "Amistoso",
+    startsOn: "2027-03-13",
+    endsOn: "2027-03-13",
+    place: "Casa",
+    status: "open" as const,
+    over: false,
+  };
+
+  it("only a checked club is offered to create one; the rest are told what to do", () => {
+    home();
+    expect(
+      screen.getByRole("button", { name: "Crear un evento" })
+    ).toBeTruthy();
+    cleanup();
+    home({ checked: false });
+    expect(
+      screen.queryByRole("button", { name: "Crear un evento" })
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Escribir a Zaltyko" })
+        .getAttribute("href")
+    ).toMatch(/^mailto:hola@zaltyko\.com/);
+    cleanup();
+    home({ mayWrite: false });
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+  it("puts the next ones first and what is over apart, with what waits for her", () => {
+    home({
+      organised: [
+        {
+          ...one,
+          id: "late",
+          title: "Verano",
+          startsOn: "2027-07-01",
+          endsOn: "2027-07-01",
+          clubs: 0,
+          waiting: 0,
+          inside: 0,
+        },
+        { ...one, clubs: 2, waiting: 3, inside: 1 },
+        {
+          ...one,
+          id: "old",
+          title: "Viejo",
+          over: true,
+          clubs: 1,
+          waiting: 0,
+          inside: 4,
+        },
+      ],
+      joined: [
+        {
+          ...one,
+          id: "p",
+          title: "Fuera",
+          startsOn: "2027-05-01",
+          endsOn: "2027-05-01",
+          organiser: "Otro club",
+          entries: 0,
+        },
+      ],
+    });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "3 eventos por delante"
+    );
+    const links = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")!.split("?")[0]);
+    expect(links).toEqual([
+      `/owner/eventos/${EVENT}`,
+      "/owner/eventos/apuntado/p",
+      "/owner/eventos/late",
+      "/owner/eventos/old",
+    ]);
+    expect(screen.getByText("3 gimnastas por mirar")).toBeTruthy();
+  });
+  it("the form says what is missing, and sends the price in cents and the last day when she leaves it", async () => {
+    answers({ id: EVENT });
+    home();
+    press("Crear un evento");
+    press("Crear el evento");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Ponle nombre al evento."
+    );
+    const write = (label: string | RegExp, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    write("Cómo se llama", "Amistoso");
+    expect(screen.getByRole("alert").textContent).toBe("");
+    write("Día", "2027-03-13");
+    write("Se apuntan hasta el", "2027-03-01");
+    write("Dónde es", "Casa");
+    write(/Precio por gimnasta/, "doce");
+    press("Crear el evento");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "El precio va así: 12 o 12,50."
+    );
+    write(/Precio por gimnasta/, "12,50");
+    press("Crear el evento");
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(
+        `/owner/eventos/${EVENT}?organizationId=${ORG}`
+      )
+    );
+    expect(bodies()).toEqual([
+      [
+        "/api/v1/owner/events",
+        expect.objectContaining({
+          endsOn: "2027-03-13",
+          priceCents: 1250,
+          categories: [
+            {
+              name: "Categoría única",
+              bornFrom: null,
+              bornTo: null,
+              places: null,
+            },
+          ],
+        }),
+      ],
+    ]);
+  });
+});
+
+describe("the club that organises", () => {
+  const clubs = [
+    {
+      id: "c1",
+      name: "Los Olivos",
+      own: false,
+      paid: false,
+      entries: [entry("Alma"), entry("June", { birthYear: 2017 })],
+    },
+    {
+      id: "c2",
+      name: "El Puerto",
+      own: false,
+      paid: false,
+      entries: [
+        entry("Vega", {
+          status: "accepted",
+          categoryId: "inf",
+          birthYear: 2013,
+        }),
+        entry("Noa", { status: "withdrawn" }),
+      ],
+    },
+  ];
+  const show = (more: Partial<Organised> = {}, mayWrite = true) =>
+    render(
+      <OrganisedEvent
+        organizationId={ORG}
+        mayWrite={mayWrite}
+        today="2026-12-28"
+        event={organised(more)}
+      />
+    );
+
+  it("all of them are in, she touches the ones that are not, and both answers go with what she saw", async () => {
+    show({ clubs });
+    expect(
+      screen.getByText("Por su año, esta no es su categoría")
+    ).toBeTruthy();
+    press(/June/);
+    press("Aceptar 1 y dejar fuera 1");
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    const url = `/api/v1/owner/events/${EVENT}`;
+    expect(bodies()).toEqual([
+      [
+        url,
+        {
+          organizationId: ORG,
+          action: "accept",
+          entries: [{ id: "Alma", revision: 1 }],
+        },
+      ],
+      [
+        url,
+        {
+          organizationId: ORG,
+          action: "refuse",
+          entries: [{ id: "June", revision: 1 }],
+        },
+      ],
+    ]);
+  });
+  it("when accepting is refused, nobody is told that she is out, and the reason is said", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ detail: "No caben." }, { status: 409 }))
+    );
+    show({ clubs });
+    press(/June/);
+    press("Aceptar 1 y dejar fuera 1");
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("No caben.")
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("the list has who is in, and crossed out who withdrew", () => {
+    show({ clubs });
+    const list = screen.getByRole("region", { name: "1 gimnasta dentro" });
+    expect(within(list).getByText("Noa Ruiz").tagName).toBe("S");
+    expect(within(list).queryByText("Alma Ruiz")).toBeNull();
+    expect(within(list).getByText("Infantil, 1 de 2")).toBeTruthy();
+  });
+  it("whoever coordinates reads and changes nothing", () => {
+    show({ clubs, linkToken: null }, false);
+    expect(
+      screen.queryByRole("button", {
+        name: /Aceptar|Sacar|Quitar|pagado|enlace|Cambiar|Cancelar|Bajar/,
+      })
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Imprimir" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Alma/ })).toHaveProperty(
+      "disabled",
+      true
+    );
+  });
+  it("cancelled or past the date there are no names and nothing to press", () => {
+    const empty = clubs.map((club) => ({
+      ...club,
+      entries: club.entries.map((one) => ({
+        ...one,
+        givenName: null,
+        familyName: null,
+        birthYear: null,
+      })),
+    }));
+    show({
+      clubs: empty,
+      showsNames: false,
+      over: true,
+      taking: false,
+      linkToken: null,
+    });
+    expect(
+      screen.getByRole("region", { name: "Vino 1 club" }).textContent
+    ).toContain("30 días después");
+    expect(
+      screen.queryByRole("button", {
+        name: /Pasar el enlace|Cambiar algo|Quitar|Imprimir/,
+      })
+    ).toBeNull();
+    expect(document.body.textContent).not.toContain("null");
+  });
+  it("cancelling asks first", async () => {
+    show();
+    press("Cancelar el evento");
+    expect(fetch).not.toHaveBeenCalled();
+    press("Sí, cancelarlo");
+    await waitFor(() =>
+      expect(bodies()).toEqual([
+        [
+          `/api/v1/owner/events/${EVENT}`,
+          { organizationId: ORG, action: "cancel" },
+        ],
+      ])
+    );
+  });
+  it("the link goes in the message, after the «#»", () => {
+    show();
+    press("Pasar el enlace");
+    expect(
+      (screen.getByLabelText("El mensaje") as HTMLTextAreaElement).value
+    ).toContain(`/evento#${TOKEN}`);
+    expect(
+      screen
+        .getByRole("link", { name: "Mandar por WhatsApp" })
+        .getAttribute("href")
+    ).toContain(encodeURIComponent(`/evento#${TOKEN}`));
+  });
+});
+
+describe("the club that goes", () => {
+  const show = (more: Partial<Joined> = {}, mayWrite = true) =>
+    render(
+      <JoinedEvent
+        organizationId={ORG}
+        clubName="Los Olivos"
+        mayWrite={mayWrite}
+        event={joined(more)}
+        looks={{}}
+      />
+    );
+
+  it("reads the exact lines and says that the families know before a name leaves", async () => {
+    show();
+    press("Apuntar gimnastas");
+    press(/Alma Vidal/);
+    press(/Carla Ibáñez/);
+    press("Seguir con 2 gimnastas");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Falta el año de nacimiento de Carla Ibáñez."
+    );
+    fireEvent.change(screen.getByLabelText("Año en que nació"), {
+      target: { value: "2013" },
+    });
+    press("Seguir con 2 gimnastas");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Elige la categoría de Carla Ibáñez."
+    );
+    fireEvent.change(screen.getByLabelText("Categoría"), {
+      target: { value: "inf" },
+    });
+    press("Seguir con 2 gimnastas");
+    expect(screen.getByText("Alma Vidal, 2015")).toBeTruthy();
+    expect(screen.getByText("Carla Ibáñez, 2013")).toBeTruthy();
+    press("Mandar 2 nombres");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Marca la casilla para poder mandarlo."
+    );
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("¿Quién va con el grupo?"), {
+      target: { value: "c1" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    press("Mandar 2 nombres");
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(bodies()).toEqual([
+      [
+        "/api/v1/owner/joined-events/p",
+        {
+          organizationId: ORG,
+          action: "send",
+          confirm: { version: "2026-12-28", organiser: "Club Marea" },
+          coachId: "c1",
+          gymnasts: [
+            { athleteId: "g1", categoryId: "ale", birthYear: null },
+            { athleteId: "g2", categoryId: "inf", birthYear: 2013 },
+          ],
+        },
+      ],
+    ]);
+  });
+  it("a refusal of the server stays in the window with what she had chosen", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ detail: "Ya ha pasado el plazo." }, { status: 409 })
+      )
+    );
+    show({ confirmed: true });
+    press("Apuntar gimnastas");
+    press(/Alma Vidal/);
+    press("Seguir con 1 gimnasta");
+    press("Mandar 1 nombre");
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Ya ha pasado el plazo."
+      )
+    );
+    expect(screen.getByText("Alma Vidal, 2015")).toBeTruthy();
+  });
+  it("tells what has changed, what each one is and what to send again, and nothing of other clubs", () => {
+    show({
+      changes: [
+        {
+          at: "2026-12-28T10:00:00Z",
+          changes: [{ field: "place", before: "Uno", after: "Dos" }],
+        },
+      ],
+      entries: [
+        {
+          id: "e1",
+          revision: 1,
+          name: "Alma Vidal",
+          birthYear: 2015,
+          coachName: null,
+          categoryId: "ale",
+          status: "accepted",
+          nowSays: "Alma Vidal Ortega, 2015",
+        },
+        {
+          id: "e2",
+          revision: 1,
+          name: "Vega Luque",
+          birthYear: 2013,
+          coachName: null,
+          categoryId: "inf",
+          status: "refused",
+          nowSays: null,
+        },
+      ],
+    });
+    expect(screen.getByText("El lugar: antes, Uno; ahora, Dos.")).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: "Lleváis 1 gimnasta" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Mandar lo de ahora" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Quitar de la lista a Vega Luque" })
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\d+ clubes|plazas libres/);
+  });
+});
+
+describe("the link of an event", () => {
+  const arrive = (hash = `#${TOKEN}`) =>
+    window.history.replaceState(null, "", `/evento${hash}`);
+  const open = (more: Partial<Parameters<typeof EventDoor>[0]> = {}) =>
+    render(<EventDoor signedIn={false} clubs={[]} {...more} />);
+
+  it("takes the secret out of the address, reads the poster and keeps the link while she signs in", async () => {
+    answers({ poster, taking: true });
+    arrive();
+    open();
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Amistoso de primavera",
+    });
+    expect(window.location.hash).toBe("");
+    expect(bodies()).toEqual([["/api/public/event-poster", { token: TOKEN }]]);
+    const enter = screen.getByRole("link", { name: "Entrar" });
+    expect(enter.getAttribute("href")).toBe("/auth/login?next=%2Fevento");
+    enter.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(enter);
+    cleanup();
+    // Back from signing in, without the secret in the address.
+    arrive("");
+    open({ signedIn: true, clubs: [{ id: ORG, name: "Los Olivos" }] });
+    await screen.findByText("¿Va Los Olivos?");
+    expect(window.sessionStorage.length).toBe(0);
+    answers({ id: "p" });
+    press("Apuntar al club");
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(
+        `/owner/eventos/apuntado/p?organizationId=${ORG}`
+      )
+    );
+    expect(bodies()).toEqual([
+      ["/api/v1/owner/joined-events", { organizationId: ORG, token: TOKEN }],
+    ]);
+  });
+  it("a link that is wrong or does not work says the same, and a cut connection lets her try again", async () => {
+    arrive("#corto");
+    open();
+    await screen.findByText("Este enlace no funciona");
+    expect(fetch).not.toHaveBeenCalled();
+    cleanup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ detail: "No encontramos ese evento." }, { status: 404 })
+      )
+    );
+    arrive();
+    open();
+    await screen.findByText("Este enlace no funciona");
+    cleanup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("fetch")))
+    );
+    arrive();
+    open();
+    await screen.findByText("No hemos podido abrirlo");
+    answers({ poster, taking: false });
+    press("Probar otra vez");
+    await screen.findByText("Ya no se puede apuntar nadie");
+  });
+  it("whoever does not run a club is told who can", async () => {
+    answers({ poster, taking: true });
+    arrive();
+    open({ signedIn: true });
+    await screen.findByText("Lo apunta la dirección");
+    expect(
+      screen.queryByRole("button", { name: "Apuntar al club" })
+    ).toBeNull();
+  });
+});

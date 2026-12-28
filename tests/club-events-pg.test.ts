@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
-import { actAsJoined, getJoined, joinEvent, listJoined, readPoster } from "@/modules/club-events/application/joined";
+import { actAsJoined, clubsThatMayJoin, getJoined, joinEvent, listJoined, readPoster } from "@/modules/club-events/application/joined";
 import { actOnEvent, createEvent, downloadList, getOrganised, listOrganised, updateEvent } from "@/modules/club-events/application/organiser";
 import { eraseEventNames } from "@/modules/club-events/application/purge";
 import { isClubEventsStorageAvailable, resolveEventActor } from "@/modules/club-events/application/shared";
@@ -209,6 +209,19 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     await expect(resolveEventActor({ userId: gone.userId, organizationId })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
     await db.execute(sql`update zaltyko.organizations set status='suspended' where id=${organizationId}::uuid`);
     await expect(resolveEventActor({ userId: organiser.owner.userId, organizationId })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
+  });
+
+  it("the link offers only the clubs that she may enter, by name and nothing else", async () => {
+    const home = await club("EV PUERTA");
+    const mine = async (role: "owner" | "admin" | "manager" | "coach") => clubsThatMayJoin((await home.member(role)).userId);
+    const offered = [{ id: home.organizationId, name: home.name }];
+    expect(await clubsThatMayJoin(home.owner.userId)).toEqual(offered);
+    expect(await mine("admin")).toEqual(offered);
+    expect(await mine("manager")).toEqual([]);
+    expect(await mine("coach")).toEqual([]);
+    expect(await clubsThatMayJoin(randomUUID())).toEqual([]);
+    await db.execute(sql`update zaltyko.organization_members set location_scope_mode='selected' where organization_id=${home.organizationId}::uuid and user_id=${home.owner.userId}::uuid`);
+    expect(await clubsThatMayJoin(home.owner.userId)).toEqual([]);
   });
 
   it("an old link, a cancelled event and the day after answer the same; who had joined still enters", async () => {

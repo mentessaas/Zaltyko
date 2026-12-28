@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
+import { organizationMembers } from "@/db/zaltyko-schema";
+import { notSuspended } from "@/lib/authz/not-suspended";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { rows } from "@/modules/coach-account/application/coach-account";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -51,6 +53,16 @@ export async function readPoster(token: string): Promise<{ poster: EventPoster; 
   if (!(await areClubEventsAvailable())) return null;
   const event = await eventByLink(db, token);
   return event ? { poster: toPoster(event, await readCategories(db, event.id)), taking: event.taking } : null;
+}
+
+/** The clubs that this person may enter: what `resolveEventActor` asks for, looked at again when she does it. */
+export async function clubsThatMayJoin(userId: string): Promise<{ id: string; name: string }[]> {
+  return rows<{ id: string; name: string }>(
+    db,
+    sql`select o.id::text, o.name from ${organizationMembers} join zaltyko.organizations o on o.id=${organizationMembers.organizationId} and o.status in ('trial','active')
+      where ${organizationMembers.userId}=${userId}::uuid and ${organizationMembers.status}='active' and ${organizationMembers.role} in ('owner','admin')
+        and ${organizationMembers.locationScopeMode}='all' and ${notSuspended(organizationMembers.userId)} order by o.name, o.id limit 100`
+  );
 }
 
 function audit(tx: TransactionClient, actor: EventActor, action: string, participationId: string, metadata: Record<string, unknown>) {
@@ -310,7 +322,7 @@ export interface GymnastChoice {
   id: string;
   name: string;
   birthYear: number | null;
-  groups: string[];
+  groups: { id: string; name: string }[];
 }
 export interface JoinedEvent {
   id: string;
@@ -368,11 +380,11 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
     readChanges(db, event.id),
     // unbounded-read-ok: the gymnasts of one club, as in its own list, only while they can be sent.
     taking
-      ? rows<{ id: string; name: string; birth_year: number | null; groups: string[] }>(
+      ? rows<{ id: string; name: string; birth_year: number | null; groups: GymnastChoice["groups"] }>(
           db,
           sql`select f.id::text, f.given_name || ' ' || f.family_name as name, f.birth_year,
-              coalesce((select array_agg(g.name order by g.name) from zaltyko.group_memberships m join zaltyko.groups g on g.organization_id=m.organization_id and g.id=m.group_id
-                where m.organization_id=${actor.organizationId}::uuid and m.athlete_id=f.id and m.status='active'), '{}') as groups
+              coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name) order by g.name, g.id) from zaltyko.group_memberships m join zaltyko.groups g on g.organization_id=m.organization_id and g.id=m.group_id
+                where m.organization_id=${actor.organizationId}::uuid and m.athlete_id=f.id and m.status='active'), '[]'::jsonb) as groups
             from ${files(actor.organizationId)} f where f.is_active
               and not exists (select 1 from zaltyko.club_event_entries n where n.event_club_id=${participation.id}::uuid and n.athlete_id=f.id)
             order by f.family_name, f.given_name, f.id`

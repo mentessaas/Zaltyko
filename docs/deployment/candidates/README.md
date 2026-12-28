@@ -1,5 +1,23 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-28 — Events between clubs
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261228180000_club_events_candidate.sql` | `89f38b0cfcc64bce890a32fe0effac584322ee9733bc05b99eb97b3d0d76b4f7` | No aplicada en ningún entorno |
+
+Five tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038):
+`club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs` and `club_event_entries`. No row that exists
+changes. It stops if `club_checks` is not there: it comes with `20261224200000_coach_profile_candidate.sql`, which needs
+`20261224170000_coach_accounts_candidate.sql` before. Both can be applied with the switch of the coach off.
+`tests/club-events-pg.test.ts` applies the three and checks what each side can and cannot see.
+
+Runtime compatibility: without them, or with `ZALTYKO_CLUB_EVENTS_ENABLED` off, the routes answer 404, the timetable does not
+offer «Eventos» and `/api/cron/lead-retention` does nothing about them. With the tables and the switch off, that run still
+empties the names thirty days after each event.
+
+To undo it, with no event open: drop the five tables, the ones of entries first.
+
 ## 2026-12-28 — Closing a club and erasing its data
 
 | Candidata | SHA-256 | Estado |

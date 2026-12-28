@@ -1,0 +1,89 @@
+import type { Leotard } from "@/lib/club-ui/design";
+import {
+  bornText,
+  EVENT_KINDS,
+  type ChangedField,
+  type EventCategory,
+  type EventKind,
+  type EventPoster,
+} from "@/modules/club-events/domain/club-event";
+import type { EventChange } from "@/modules/club-events/application/shared";
+
+import { money } from "../gymnasts/facts";
+import { dayAndMonth, dayNumber, fullDay } from "../schedule/week";
+import { webLook } from "../web/looks";
+
+/** Each kind of event has its leotard, as each group of a club. */
+export const EVENT_LOOKS: Record<EventKind, Leotard> = {
+  friendly: webLook("esmeralda", "diag"),
+  competition: webLook("frambuesa", "v"),
+  show: webLook("violeta", "wave"),
+  camp: webLook("mandarina", "sun"),
+  course: webLook("cielo", "band"),
+};
+
+const year = (day: string) => day.slice(0, 4);
+
+/** «Sábado 14 de marzo de 2027, a las 10:00», «Del 14 al 16 de marzo de 2027». */
+export function whenText({
+  startsOn,
+  endsOn,
+  startsAt,
+}: Pick<EventPoster, "startsOn" | "endsOn"> & {
+  startsAt?: string | null;
+}): string {
+  const hour = startsAt ? `, a las ${startsAt}` : "";
+  if (startsOn === endsOn)
+    return `${fullDay(startsOn)} de ${year(startsOn)}${hour}`;
+  const from =
+    startsOn.slice(0, 7) === endsOn.slice(0, 7)
+      ? dayNumber(startsOn)
+      : `${dayAndMonth(startsOn)}${year(startsOn) === year(endsOn) ? "" : ` de ${year(startsOn)}`}`;
+  return `Del ${from} al ${dayAndMonth(endsOn)} de ${year(endsOn)}${hour}`;
+}
+
+export const dayText = (day: string) => `${dayAndMonth(day)} de ${year(day)}`;
+export const priceText = ({
+  priceCents,
+  currency,
+}: Pick<EventPoster, "priceCents" | "currency">) =>
+  priceCents ? `${money(priceCents, currency)} por gimnasta` : "Gratis";
+export const categoryText = (category: EventCategory) =>
+  `${category.name}, ${bornText(category)}`;
+export const gymnasts = (count: number) =>
+  `${count} ${count === 1 ? "gimnasta" : "gimnastas"}`;
+export const clubs = (count: number) =>
+  `${count} ${count === 1 ? "club" : "clubes"}`;
+
+const DAYS: ReadonlySet<string> = new Set<ChangedField>([
+  "startsOn",
+  "endsOn",
+  "closesOn",
+]);
+
+/** «El lugar era «Pabellón A» y ahora es «Pabellón B»». What was read before, and what it says now. */
+export function changeText(
+  { field, before, after }: EventChange["changes"][number],
+  currency: string
+): string {
+  if (field === "status") return "Se ha cancelado.";
+  const said = (value: string | number | null) => {
+    if (value === null) return field === "priceCents" ? "gratis" : "sin poner";
+    if (field === "priceCents") return money(Number(value), currency);
+    return DAYS.has(field) ? dayText(String(value)) : String(value);
+  };
+  const what: Record<ChangedField, string> = {
+    title: "El nombre",
+    startsOn: "El día",
+    endsOn: "El último día",
+    startsAt: "La hora",
+    place: "El lugar",
+    closesOn: "El último día para apuntarse",
+    priceCents: "El precio",
+  };
+  return `${what[field]}: antes, ${said(before)}; ahora, ${said(after)}.`;
+}
+
+/** What she sends to the group of WhatsApp of the clubs. The link goes on a line of its own. */
+export const inviteText = (poster: EventPoster, link: string) =>
+  `${EVENT_KINDS[poster.kind]}: ${poster.title}\n${whenText(poster)}\n${poster.place}\n\nPodéis apuntar a vuestras gimnastas hasta el ${dayAndMonth(poster.closesOn)} desde aquí:\n${link}`;
