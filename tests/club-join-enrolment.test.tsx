@@ -12,7 +12,7 @@ import { resolveLeotards } from "@/lib/club-ui/design";
 import { GYMNASTS_CHANGED } from "@/lib/club-ui/request";
 import type { JoinQuestion } from "@/modules/extra-charges/domain/extra-charge";
 
-const question = (extra: Partial<JoinQuestion> = {}): JoinQuestion => ({ name: "Matrícula 2026-27", cents: 3000, currency: "EUR", today: "2026-12-28", payer: null, families: [], ...extra });
+const question = (extra: Partial<JoinQuestion> = {}): JoinQuestion => ({ name: "Matrícula 2026-27", cents: 3000, currency: "EUR", today: "2026-12-28", payer: null, adults: [], families: [], ...extra });
 const SISTERS = [{ familyId: "f-moreno", payer: "Raquel Díaz", gymnasts: ["Vega", "Martina"] }];
 const charged = { chargeId: "c1", cents: 3000, currency: "EUR", payer: "Marta Lara", sees: false };
 const problem = (status: number, type: string, detail: string, errors?: unknown) => Response.json({ type: `https://zaltyko.com/problems/${type}`, detail, errors }, { status });
@@ -127,6 +127,17 @@ describe("«¿Le cobras la matrícula?»", () => {
     expect(asked[0]!.body.payer).toEqual({ name: "Marta Lara", phone: null });
   });
 
+  it("offers the adults of her own family when nobody was written down as who pays", async () => {
+    open({}, { adults: [{ guardianId: "g1", name: "Lourdes Gil" }, { guardianId: "g2", name: "Pablo Prieto" }] });
+    await tap("Sí, apuntar 30 €");
+    expect(screen.getByRole("alert").textContent).toBe("Toca quién la paga.");
+    await tap("Pablo Prieto");
+    expect(page()).not.toContain("no se pueden separar");
+    await tap("Sí, apuntar 30 €");
+    await screen.findByRole("heading", { name: "Matrícula apuntada" });
+    expect(asked[0]!.body.payer).toEqual({ guardianId: "g2" });
+  });
+
   it("only says who pays when it is already written", async () => {
     open({ joined: undefined }, { payer: "Carmen Vidal" });
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("La matrícula de Noelia");
@@ -179,7 +190,7 @@ describe("«¿Le cobras la matrícula?»", () => {
     expect(screen.getByRole("alert").textContent).toContain("Algo ha cambiado");
     now = null;
     await tap("Sí, apuntar 30 €");
-    expect(await screen.findByRole("heading", { name: "Ya la tiene apuntada" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Ya no hay nada que apuntar" })).toBeTruthy();
   });
 
   it("says a telephone is not complete without losing the choice", async () => {

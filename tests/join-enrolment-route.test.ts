@@ -57,11 +57,11 @@ describe("the route of the enrolment of a girl who joins", () => {
   it("hands over what was asked with who asks, whose sites never come from the browser", async () => {
     expect((await charge()).status).toBe(200);
     expect(mocks.charge).toHaveBeenCalledWith({ ...wanted, sites: null, idempotencyKey: "club-join:1", actor: { userId: "u", memberId: "m" } });
-    for (const payer of [null, { familyId: id(4) }, { name: "Marta Lara", phone: "600", sameFamily: null }]) expect((await charge({ ...wanted, payer })).status).toBe(200);
+    for (const payer of [null, { familyId: id(4) }, { guardianId: id(5) }, { name: "Marta Lara", phone: "600", sameFamily: null }]) expect((await charge({ ...wanted, payer })).status).toBe(200);
     for (const wrong of [{}, { ...wanted, cents: 0 }, { ...wanted, sites: null }, { ...wanted, payer: {} }, { ...wanted, payer: { name: " ", phone: null } }, { ...wanted, payer: { familyId: id(4), name: "x", phone: null } }, { ...wanted, payer: undefined }])
       expect((await charge(wrong)).status).toBe(400);
     expect((await charge(wanted, { "idempotency-key": "x" })).status).toBe(400);
-    expect(mocks.charge).toHaveBeenCalledTimes(4);
+    expect(mocks.charge).toHaveBeenCalledTimes(5);
   });
 
   it("says what the club needs to answer when that person already pays for others", async () => {

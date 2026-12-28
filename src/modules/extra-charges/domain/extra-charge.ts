@@ -67,6 +67,8 @@ export interface JoinQuestion {
   today: string;
   /** Who pays for her already. */
   payer: string | null;
+  /** The adults of her family when nobody is written down as who pays: it is said here. */
+  adults: Array<{ guardianId: string; name: string }>;
   /** Whoever pays for girls with her same two surnames: offered, never chosen. */
   families: Array<{ familyId: string; payer: string; gymnasts: string[] }>;
 }

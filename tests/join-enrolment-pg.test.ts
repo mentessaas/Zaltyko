@@ -10,7 +10,7 @@ vi.mock("server-only", () => ({}));
 import { db } from "@/db";
 import { recordManualPaymentForCharge } from "@/modules/billing/application/ledger-service";
 import { forgetExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
-import { prepareExtraCharges } from "@/modules/extra-charges/application/extra-charges";
+import { getExtraOptions, prepareExtraCharges } from "@/modules/extra-charges/application/extra-charges";
 import { chargeJoining, getJoinQuestion, listJoinedWithout } from "@/modules/extra-charges/application/joining";
 import { EXTRA_CHARGES_FLAG } from "@/modules/extra-charges/config";
 import { proposedName, seasonStart } from "@/modules/extra-charges/domain/extra-charge";
@@ -94,7 +94,7 @@ describe.skipIf(!disposablePgEnabled)("the enrolment of a girl who joins, on dis
     await enrol([vega], { cents: 3000 });
     await enrol([await withFamily("Berta", "Antes", "Blanca")], { cents: 2500, expectedCents: 2500 });
     const noelia = await joins("Noelia", "Lara Prieto");
-    expect(await question(noelia)).toEqual({ name, cents: 3000, currency: "EUR", today: club.today, payer: null, families: [] });
+    expect(await question(noelia)).toEqual({ name, cents: 3000, currency: "EUR", today: club.today, payer: null, adults: [], families: [] });
   });
 
   it("offers, without choosing, whoever pays for girls with her same two surnames", async () => {
@@ -150,6 +150,29 @@ describe.skipIf(!disposablePgEnabled)("the enrolment of a girl who joins, on dis
     await expect(chargeJoining(ask(cloe, { name: "Otra Persona", phone: null }))).rejects.toMatchObject({ status: 409 });
     expect(await homes(cloe)).toEqual([home]);
     expect(await chargeJoining(ask(cloe, null))).toMatchObject({ payer: "Carmen Tutora" });
+  });
+
+  it("offers the adults of her own family when nobody was written down as who pays, as a list brings them", async () => {
+    const leire = await withFamily("Leire", "Moreno Díaz", "Lourdes");
+    const [home] = await homes(leire);
+    await db.execute(sql`delete from zaltyko.family_payers where family_id = ${home}::uuid`);
+    const said = (await question(leire))!;
+    // Hers, not whoever pays for others with her surnames.
+    expect([said.payer, said.families, said.adults.map(({ name: who }) => who)]).toEqual([null, [], ["Lourdes Tutora"]]);
+    const theirs = String((await db.execute(sql`select guardian_id::text as id from zaltyko.family_payers where family_id = ${moreno.familyId}::uuid`)).rows[0]!.id);
+    await expect(chargeJoining(ask(leire, { guardianId: theirs }))).rejects.toMatchObject({ code: "QUOTE_STALE" });
+    expect(await chargeJoining(ask(leire, { guardianId: said.adults[0]!.guardianId }))).toMatchObject({ payer: "Lourdes Tutora" });
+    expect([await homes(leire), (await written(leire)).length]).toEqual([[home], 1]);
+    // Two pay and none is the main one: there is nothing to ask, and no button that leads nowhere.
+    const inma = await withFamily("Inma", "Dos Pagan", "Isabel");
+    await db.execute(sql`update zaltyko.family_payers set is_primary = false where family_id = ${(await homes(inma))[0]!}::uuid`);
+    expect((await listJoinedWithout(await scope())).map(({ athleteId }) => athleteId)).toContain(inma);
+    await db.execute(sql`insert into zaltyko.family_guardians (organization_id, family_id, guardian_id, relationship)
+      select organization_id, ${(await homes(inma))[0]!}::uuid, guardian_id, 'parent' from zaltyko.family_payers where family_id = ${moreno.familyId}::uuid`);
+    await db.execute(sql`insert into zaltyko.family_payers (organization_id, family_id, guardian_id, is_primary, starts_on)
+      select organization_id, ${(await homes(inma))[0]!}::uuid, guardian_id, false, starts_on from zaltyko.family_payers where family_id = ${moreno.familyId}::uuid`);
+    expect(await question(inma)).toBeNull();
+    expect((await listJoinedWithout(await scope())).map(({ athleteId }) => athleteId)).not.toContain(inma);
   });
 
   it("all or nothing: without who pays, twice, or with a wrong day nothing is written, not even the family", async () => {
@@ -215,8 +238,19 @@ describe.skipIf(!disposablePgEnabled)("the enrolment of a girl who joins, on dis
     const girl = await joins("Nueva", "Temporada Hoy");
     await only(`${seasonStart(club.today)}-07-02`, "Inscripción del curso");
     expect(await question(girl)).toMatchObject({ name: "Inscripción del curso" });
+    // «Cobrar otra cosa» begins with that name too: with another, everybody would be charged again.
+    expect((await getExtraOptions(await scope()))!.enrolmentName).toBe("Inscripción del curso");
+    // Who has another one of this season is not asked for a second.
+    const team = await withFamily("Equipo", "Dos Matrículas", "Elsa");
+    await enrol([team], { name: "Matrícula de escuela" });
+    await aged("extra_charges", sql`athlete_id = ${team}::uuid`, 1);
+    await enrol([await withFamily("Otra", "Una Matrícula", "Olga")], { name: "Matrícula de competición" });
+    expect(await question(team)).toBeNull();
+    expect((await listJoinedWithout(await scope())).map(({ athleteId }) => athleteId)).not.toContain(team);
+    await db.execute(sql`delete from zaltyko.extra_charges where organization_id = ${club.organizationId}::uuid and athlete_id <> ${vega}::uuid`);
     await only(march, "Inscripción vieja");
     expect(await question(girl)).toMatchObject({ name });
     expect(await listJoinedWithout(await scope())).toEqual([]);
+    expect((await getExtraOptions(await scope()))!.enrolmentName).toBeUndefined();
   });
 });

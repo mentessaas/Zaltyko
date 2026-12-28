@@ -27,6 +27,8 @@ matrícula?», with the last price, who pays and the day (fifteen from today). E
   server in five seconds nothing is asked: she is in all the same.
 - **Which one:** the enrolment first charged since June of the season that runs, with the name the club gave it; otherwise the name we propose. The price is
   the highest of the last hour in which it was charged: what whoever was new paid.
+  Another one of the same season counts too: a club may have one for the school and one for who competes. «Cobrar otra cosa» begins with that same name.
+- **Her own adults first:** a list brings them without saying who pays. Then one of them is chosen, and nobody else is looked for.
 - **Sisters:** whoever pays for girls with her same two surnames is offered, never chosen, because two families cannot be separated from a screen. One
   surname alone says nothing. A name typed by hand that is already in the club is asked about, whatever the telephone.
 - **All or nothing:** who pays and what she owes are written in one transaction, with one key. Without an answer the form is locked and the same is sent.

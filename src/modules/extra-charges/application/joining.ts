@@ -10,7 +10,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { nameKey } from "@/modules/athlete-import/domain/athlete-import-rows";
-import { addFamilyAdultInTx, assertRunsTheClub, familyAdultSchema, joinFamilyInTx, noteAdultAdded } from "@/modules/families/application/family-adults";
+import { addFamilyAdultInTx, adultsWithoutPayer, assertRunsTheClub, familyAdultSchema, joinFamilyInTx, noteAdultAdded, setPayerInTx } from "@/modules/families/application/family-adults";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { directoryAccess, inSites } from "@/modules/owner-directory/application/access";
@@ -19,7 +19,8 @@ import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { findOutboxEvent, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 
-import { type JoinCharged, type JoinedWithout, type JoinQuestion, MAX_CENTS, proposedName, sameThing, seasonStart } from "../domain/extra-charge";
+import { type JoinCharged, type JoinedWithout, type JoinQuestion, MAX_CENTS } from "../domain/extra-charge";
+import { enrolmentSince, readEnrolment } from "./enrolment";
 import { isExtraChargesOffered } from "./extra-charge-storage";
 import { at, changed, currencyOf, EVENT, extraNameSchema, offered, prepareInTx, readGymnasts } from "./extra-charges";
 
@@ -28,39 +29,10 @@ const KIND = "enrolment";
 /** After so many days nobody insists. */
 const INSIST_DAYS = 30;
 
-interface Enrolment {
-  name: string;
-  cents: number;
-  /** When it was first charged. Null when the one of this season has not been yet. */
-  firstAt: string | null;
-}
-
-/**
- * The enrolment of the season that runs, as the club calls it, and its last price for whoever was new. What was first charged in June
- * or July is already of the season to come: clubs renew before the summer. Null for a club that has never charged one.
- */
-async function readEnrolment(executor: Executor, organizationId: string, today: string): Promise<Enrolment | null> {
-  const result = await executor.execute(sql`
-    with one as (
-      select lower(extra.name) as key, extra.name, extra.created_at, line.unit_amount_cents as cents, max(extra.created_at) over (partition by lower(extra.name)) as last_at
-      from zaltyko.extra_charges as extra
-      join zaltyko.invoice_lines as line on line.organization_id = extra.organization_id and line.id = extra.invoice_line_id
-      where extra.organization_id = ${organizationId}::uuid and extra.kind = ${KIND}
-    )
-    -- A big club is written in parts a few seconds apart, and whoever was already here may pay less: the highest of the last hour.
-    select (array_agg(name order by created_at desc))[1] as name, max(cents) filter (where created_at > last_at - interval '1 hour')::float8 as cents,
-      min(created_at)::text as "firstAt", min(created_at) >= ${`${seasonStart(today)}-06-01`}::date as "thisSeason"
-    from one group by key order by max(created_at) desc, key limit 50
-  `);
-  const all = result.rows as unknown as Array<Enrolment & { firstAt: string; thisSeason: boolean }>;
-  if (!all[0]) return null;
-  const name = proposedName(KIND, today);
-  const now = all.find(({ thisSeason }) => thisSeason) ?? all.find((one) => sameThing(one.name, name));
-  return now ? { name: now.name, cents: now.cents, firstAt: now.firstAt } : { name, cents: all[0].cents, firstAt: null };
-}
-
-const has = (organizationId: string, name: string) => sql`exists (select 1 from zaltyko.extra_charges as extra
-  where extra.organization_id = ${organizationId}::uuid and extra.kind = ${KIND} and lower(extra.name) = lower(${name}) and extra.athlete_id = athlete.id)`;
+/** She has this one, or another of this season: a club may have one for the school and one for who competes. */
+const has = (organizationId: string, name: string, today: string) => sql`exists (select 1 from zaltyko.extra_charges as extra
+  where extra.organization_id = ${organizationId}::uuid and extra.kind = ${KIND} and extra.athlete_id = athlete.id
+    and (lower(extra.name) = lower(${name}) or extra.created_at >= ${enrolmentSince(today)}::date))`;
 
 /** Whoever pays for girls who train here with her same two surnames. One surname alone is too common to say anything. */
 async function sameSurnames(executor: Executor, organizationId: string, athleteId: string): Promise<JoinQuestion["families"]> {
@@ -98,10 +70,14 @@ export async function getJoinQuestion(scope: OwnerScope, athleteId: string): Pro
   const today = todayOf(scope, her.locationId);
   const enrolment = await readEnrolment(db, organizationId, today);
   if (!enrolment) return null;
-  const already = await db.execute(sql`select 1 from zaltyko.athletes as athlete where athlete.organization_id = ${organizationId}::uuid and athlete.id = ${athleteId}::uuid and ${has(organizationId, enrolment.name)}`);
+  const already = await db.execute(sql`select 1 from zaltyko.athletes as athlete where athlete.organization_id = ${organizationId}::uuid and athlete.id = ${athleteId}::uuid and ${has(organizationId, enrolment.name, today)}`);
   if (already.rows.length) return null;
-  const [currency, families] = await Promise.all([currencyOf(db, organizationId), her.payerName ? [] : sameSurnames(db, organizationId, athleteId)]);
-  return { name: enrolment.name, cents: enrolment.cents, currency, today, payer: her.payerName, families };
+  // The list of a club brings her adults without saying who pays: it is one of them, and there is no other family to look for.
+  const adults = her.familyId && !her.payerName ? (await adultsWithoutPayer(db, organizationId, [her.familyId]))[her.familyId] : [];
+  // Several pay and none is the main one: that is put right in her family, not here.
+  if (!adults) return null;
+  const [currency, families] = await Promise.all([currencyOf(db, organizationId), her.familyId ? [] : sameSurnames(db, organizationId, athleteId)]);
+  return { name: enrolment.name, cents: enrolment.cents, currency, today, payer: her.payerName, adults, families };
 }
 
 /**
@@ -112,20 +88,24 @@ export async function listJoinedWithout(scope: OwnerScope): Promise<JoinedWithou
   const access = directoryAccess(scope);
   if (!access.canSeeMoney || !(await isExtraChargesOffered())) return [];
   const { organizationId } = access;
-  const enrolment = await readEnrolment(db, organizationId, todayOf(scope));
+  const today = todayOf(scope);
+  const enrolment = await readEnrolment(db, organizationId, today);
   if (!enrolment?.firstAt) return [];
   const { rows } = await db.execute(sql`
     select athlete.id::text as id, coalesce(nullif(btrim(person.preferred_name), ''), person.given_name) as given from zaltyko.athletes as athlete
     join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
     where athlete.organization_id = ${organizationId}::uuid and athlete.is_active
-      and athlete.created_at > greatest(${enrolment.firstAt}::timestamptz, now() - make_interval(days => ${INSIST_DAYS})) and not ${has(organizationId, enrolment.name)}
+      and athlete.created_at > greatest(${enrolment.firstAt}::timestamptz, now() - make_interval(days => ${INSIST_DAYS})) and not ${has(organizationId, enrolment.name, today)}
     limit 500
   `);
   const given = new Map((rows as Array<{ id: string; given: string }>).map((one) => [one.id, one.given]));
   if (!given.size) return [];
   const found = await readGymnasts(db, organizationId, { athletes: sqlUuidArray([...given.keys()]), site: (column) => inSites(access, column) });
+  const nobody = found.flatMap((one) => (one.payerName || !one.familyId ? [] : [one.familyId]));
+  const free = access.canSeeFamily ? await adultsWithoutPayer(db, organizationId, nobody) : {};
+  // Only whom `getJoinQuestion` has something to ask about: no button leads nowhere.
   return found
-    .filter((one) => !one.twoFamilies && (one.payerName || access.canSeeFamily))
+    .filter((one) => !one.twoFamilies && (one.payerName || (access.canSeeFamily && (!one.familyId || free[one.familyId]))))
     .map(({ athleteId, name, groupIds }) => ({ athleteId, name, givenName: given.get(athleteId)!, groupIds }));
 }
 
@@ -139,8 +119,8 @@ export const chargeJoiningSchema = z
     name: extraNameSchema,
     cents: z.number().int().min(1).max(MAX_CENTS),
     dueDate: z.iso.date(),
-    /** Null: who pays is already written down. Otherwise, the family of her sisters or somebody new. */
-    payer: z.union([z.object({ familyId: z.guid() }).strict(), z.object({ name: adultName, phone, sameFamily }).strict()]).nullable(),
+    /** Null: who pays is already written down. Otherwise, an adult of her family, the family of her sisters or somebody new. */
+    payer: z.union([z.object({ guardianId: z.guid() }).strict(), z.object({ familyId: z.guid() }).strict(), z.object({ name: adultName, phone, sameFamily }).strict()]).nullable(),
   })
   .strict();
 const chargeCommand = chargeJoiningSchema.extend({ actor: operationalActorSchema.strict(), sites: z.array(z.guid()).max(500).nullable(), idempotencyKey: z.string().trim().min(8).max(120) }).strict();
@@ -159,11 +139,16 @@ export async function chargeJoining(command: z.input<typeof chargeCommand>): Pro
         const now = await her();
         // Somebody wrote who pays meanwhile: what she has on the screen is no longer true.
         if (!now || now.twoFamilies || now.familyPayerId) throw changed();
-        const done =
-          "familyId" in payer
-            ? await joinFamilyInTx(tx, { organizationId, athleteId, familyId: payer.familyId })
-            : await addFamilyAdultInTx(tx, { organizationId, athleteId, actor, ...payer, email: null, relationship: "parent", byName: true });
-        await noteAdultAdded(tx, { organizationId, athleteId, actor, idempotencyKey: `${idempotencyKey}:adult` }, done);
+        if ("guardianId" in payer) {
+          if (!now.familyId) throw changed();
+          await setPayerInTx(tx, { organizationId, actor, familyId: now.familyId, guardianId: payer.guardianId });
+        } else {
+          const done =
+            "familyId" in payer
+              ? await joinFamilyInTx(tx, { organizationId, athleteId, familyId: payer.familyId })
+              : await addFamilyAdultInTx(tx, { organizationId, athleteId, actor, ...payer, email: null, relationship: "parent", byName: true });
+          await noteAdultAdded(tx, { organizationId, athleteId, actor, idempotencyKey: `${idempotencyKey}:adult` }, done);
+        }
       }
       await prepareInTx(tx, { ...input, kind: KIND, cents, returningCents: null, federationCents: null, athleteIds: [athleteId], expectedCents: cents });
       const now = await her();

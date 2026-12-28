@@ -110,7 +110,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const words = KINDS[kind];
   const { currency } = options;
   const last = options.last[kind];
-  const [name, setName] = useState(() => proposedName(kind, today));
+  const [name, setName] = useState(() => (kind === "enrolment" ? options.enrolmentName : undefined) ?? proposedName(kind, today));
   const [naming, setNaming] = useState(Boolean(words.ask));
   const [price, setPrice] = useState(last ? amountText(last.cents) : "");
   const [returning, setReturning] = useState<string | null>(null);

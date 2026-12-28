@@ -99,6 +99,14 @@ export async function setFamilyPayers(command: z.input<typeof setPayersCommand>)
   });
 }
 
+/** Says that one of the adults of a family that has nobody written down is who pays. After the checks of the caller. */
+export async function setPayerInTx(tx: TransactionClient, input: { organizationId: string; actor: { userId: string }; familyId: string; guardianId: string }): Promise<void> {
+  const { organizationId, familyId, guardianId } = input;
+  const adults = (await adultsWithoutPayer(tx, organizationId, [familyId]))[familyId];
+  if (!adults?.some((adult) => adult.guardianId === guardianId.toLowerCase())) throw new OperationalError("QUOTE_STALE", "Su familia ha cambiado mientras tanto. Míralo otra vez.", 409);
+  await writePayers(tx, { organizationId, actor: input.actor, startsOn: await firstDay(tx, organizationId, null), payers: [{ familyId, guardianId }] });
+}
+
 async function writePayers(
   tx: TransactionClient,
   input: { organizationId: string; actor: { userId: string }; startsOn: string; payers: ReadonlyArray<{ familyId: string; guardianId: string }> }

@@ -42,11 +42,16 @@ const field = cn(fieldClass, "bg-club-bg", bad);
 export function JoinEnrolment({ organizationId, locationId, girl, question: first, joined, onAnswered, onAnother, onClose }: JoinEnrolmentProps) {
   const id = useId();
   const [question, setQuestion] = useState(first);
-  const { name, currency, today, payer, families } = question;
+  const { name, currency, today, payer, adults, families } = question;
+  /** Whoever it can be: the adults of her own family or, without any, those of girls with her surnames. */
+  const choices = [
+    ...adults.map((one) => ({ id: one.guardianId, name: one.name, why: null })),
+    ...families.map((one) => ({ id: one.familyId, name: one.payer, why: `Ya paga por ${joinNames(one.gymnasts)}, con los mismos apellidos` })),
+  ];
   const [step, setStep] = useState<Step>("ask");
   const [price, setPrice] = useState(() => amountText(first.cents));
-  /** The family of her sisters; «other» for somebody else; null while it is not said. */
-  const [family, setFamily] = useState<string | null>(null);
+  /** One of the choices; «other» for somebody else; null while it is not said. */
+  const [chosen, setChosen] = useState<string | null>(null);
   const [adult, setAdult] = useState({ name: "", phone: "" });
   const [due, setDue] = useState(() => later(first.today, DAYS_TO_PAY));
   const [dating, setDating] = useState(false);
@@ -70,13 +75,13 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   }, [step]);
 
   const cents = parseAmount(price, currency);
-  const somebody = !payer && (!families.length || family === "other");
+  const somebody = !payer && (!choices.length || chosen === "other");
   const held = busy || again;
 
   function problem(): { at: Field; say: string } | null {
     const no = priceProblem(price, cents, currency);
     if (no) return { at: "price", say: no };
-    if (!payer && families.length && !family) return { at: "who", say: "Toca quién la paga." };
+    if (!payer && choices.length && !chosen) return { at: "who", say: "Toca quién la paga." };
     if (somebody && !adult.name.trim()) return { at: "name", say: "Escribe quién la paga." };
     if (somebody && !/\s/u.test(adult.name.trim())) return { at: "name", say: "Escribe también su apellido." };
     if (!due || due < today) return { at: "due", say: "Esa fecha ya ha pasado." };
@@ -114,7 +119,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
       JOINING,
       {
         organizationId, locationId, athleteId: girl.athleteId, name, cents, dueDate: due,
-        payer: payer ? null : somebody ? { name: adult.name.trim(), phone: adult.phone.trim() || null, sameFamily } : { familyId: family },
+        payer: payer ? null : somebody ? { name: adult.name.trim(), phone: adult.phone.trim() || null, sameFamily } : adults.length ? { guardianId: chosen } : { familyId: chosen },
       },
       "club-join",
       (answer) => {
@@ -136,7 +141,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
         const now = await readJoinQuestion({ organizationId, locationId, athleteId: girl.athleteId }).catch(() => question);
         if (now) {
           setQuestion(now);
-          setFamily(null);
+          setChosen(null);
           return;
         }
         setError("");
@@ -206,7 +211,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   );
   const end = (text: string, more: string) => (
     <div
-      className="grid gap-4 p-6"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 p-6"
       onClickCapture={(event) => {
         if (Date.now() - left.current < 350) event.stopPropagation();
       }}
@@ -218,13 +223,13 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   );
 
   if (step === "no") return end(`${girl.givenName} queda sin matrícula`, "Entrena igual. Si la cobras más adelante, la tienes en Cobros.");
-  if (step === "had") return end("Ya la tiene apuntada", `La matrícula de ${girl.givenName} ya está en Cobros.`);
+  if (step === "had") return end("Ya no hay nada que apuntar", `Algo ha cambiado en la ficha de ${girl.givenName} mientras tanto. Míralo en Cobros.`);
   if (step === "paid" && charged)
     return end("Matrícula pagada", `${money(charged.cents, charged.currency)} de ${charged.payer} por ${girl.givenName}, ${waysToPay(charged.currency).find(({ value }) => value === way)?.said}.`);
 
   if (step === "done" && charged)
     return (
-      <div className="grid gap-4 p-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-6">
         {heading("Matrícula apuntada")}
         <p className="text-lg">
           {charged.payer} debe {money(charged.cents, charged.currency)} por {girl.givenName}. Puede pagarlo hasta el {day(due)}.{charged.sees ? " Ya lo ve en su móvil." : ""}
@@ -263,7 +268,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
 
   if (step === "same" && match)
     return (
-      <div className="grid gap-4 p-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-6">
         {heading(familyQuestion(match))}
         <p>{familyMeans(match, girl.givenName)}</p>
         {trouble}
@@ -294,14 +299,14 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
   return (
     <form ref={form} onSubmit={submit} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-4 p-6 [&_[data-block]_:is(input,button)]:scroll-mb-32">
       {joined ? (
-        <div className="grid gap-1.5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
           {heading(joined.title)}
           <p>{joined.text}</p>
         </div>
       ) : (
         heading(`La matrícula de ${girl.givenName}`)
       )}
-      <div className="grid gap-4 rounded-[20px] bg-club-fill p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-[20px] bg-club-fill p-4">
         {joined ? <h3 className="text-[21px] font-bold">¿Le cobras la matrícula?</h3> : null}
         <div data-block className="grid gap-1.5">
           <label htmlFor={`${id}-cents`} className="break-words font-semibold">
@@ -337,36 +342,36 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
             La paga <b className="font-semibold">{payer}</b>.
           </p>
         ) : null}
-        {!payer && families.length ? (
+        {!payer && choices.length ? (
           <div data-block className="grid gap-1.5">
             <p id={`${id}-who-label`} className="font-semibold">
               Quién la paga
             </p>
             <div role="group" aria-labelledby={`${id}-who-label`} className="grid gap-1.5">
-              {families.map((one, index) => (
+              {choices.map((one, index) => (
                 <button
-                  key={one.familyId}
+                  key={one.id}
                   type="button"
                   {...(index ? {} : about("who"))}
                   aria-invalid={undefined}
                   disabled={held}
-                  aria-pressed={family === one.familyId}
+                  aria-pressed={chosen === one.id}
                   onClick={() => {
-                    setFamily(one.familyId);
+                    setChosen(one.id);
                     setWrong(null);
                   }}
-                  className={cn(pick, "min-h-[58px] px-4 py-2.5")}
+                  className={cn(pick, "min-h-[50px] px-4 py-2.5")}
                 >
-                  <span className="block break-words">{one.payer}</span>
-                  <span className="block text-[15px] font-normal leading-snug text-club-soft">Ya paga por {joinNames(one.gymnasts)}, con los mismos apellidos</span>
+                  <span className="block break-words">{one.name}</span>
+                  {one.why ? <span className="block text-[15px] font-normal leading-snug text-club-soft">{one.why}</span> : null}
                 </button>
               ))}
               <button
                 type="button"
                 disabled={held}
-                aria-pressed={family === "other"}
+                aria-pressed={chosen === "other"}
                 onClick={() => {
-                  setFamily("other");
+                  setChosen("other");
                   setWrong(null);
                   requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[data-field="name"]')?.focus());
                 }}
@@ -376,7 +381,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
               </button>
             </div>
             {said("who")}
-            {family && family !== "other" ? (
+            {families.some(({ familyId }) => familyId === chosen) ? (
               <p className="text-[15px] text-club-soft">
                 Será la misma familia: sus cuotas irán juntas, y quien ya entra en Zaltyko por ella verá también a {girl.givenName}. Después no se pueden separar desde aquí.
               </p>
@@ -387,14 +392,14 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
           <div className="grid gap-3.5 sm:grid-cols-2">
             <div data-block className="grid content-start gap-1.5">
               <label htmlFor={`${id}-adult`} className="font-semibold">
-                {families.length ? "Nombre y apellidos" : "Quién la paga"}
+                {choices.length ? "Nombre y apellidos" : "Quién la paga"}
               </label>
               <input
                 id={`${id}-adult`}
                 {...about("name")}
                 autoComplete="off"
                 maxLength={200}
-                placeholder={families.length ? undefined : "Nombre y apellidos"}
+                placeholder={choices.length ? undefined : "Nombre y apellidos"}
                 value={adult.name}
                 readOnly={held}
                 onChange={(event) => {

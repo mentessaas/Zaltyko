@@ -24,6 +24,7 @@ import { appendAuditEntry, appendOutboxEvent, assertIdempotencyPayload, findOutb
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 
 import { AT_ONCE, cleanName, EXTRA_KINDS, EXTRA_LINE_TYPE, type ExtraGymnast, type ExtraKind, linesOf, MAX_CENTS, NAME_MAX } from "../domain/extra-charge";
+import { readEnrolment } from "./enrolment";
 import { isExtraChargesOffered } from "./extra-charge-storage";
 
 type Executor = Pick<TransactionClient, "execute">;
@@ -47,6 +48,8 @@ export interface ExtraOptions {
   gymnasts: ExtraGymnast[];
   /** Who has each thing already, by its name in small letters. */
   has: Array<{ kind: ExtraKind; name: string; athleteIds: string[] }>;
+  /** What the club calls the enrolment of this season, when it has already charged it: another name would charge everybody again. */
+  enrolmentName?: string;
   /** The last price of each kind, to begin with. */
   last: Partial<Record<ExtraKind, { cents: number; federationCents: number | null }>>;
   currency: string;
@@ -117,7 +120,7 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
   const access = directoryAccess(scope);
   if (!access.canSeeMoney || !(await isExtraChargesOffered())) return null;
   const org = sql`${access.organizationId}::uuid`;
-  const [gymnasts, has, last, currency] = await Promise.all([
+  const [gymnasts, has, last, currency, enrolment] = await Promise.all([
     readGymnasts(db, access.organizationId, { site: (column) => inSites(access, column) }),
     db.execute(sql`
       select kind, lower(name) as name, jsonb_agg(athlete_id) as "athleteIds" from zaltyko.extra_charges
@@ -131,10 +134,12 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
       order by extra.kind, extra.created_at desc, line.unit_amount_cents desc
     `),
     currencyOf(db, access.organizationId),
+    readEnrolment(db, access.organizationId, todayIn(scope.locations[0]?.timezone ?? "Europe/Madrid")),
   ]);
   const here = new Set(gymnasts.map(({ athleteId }) => athleteId));
   return {
     gymnasts,
+    ...(enrolment?.firstAt ? { enrolmentName: enrolment.name } : {}),
     has: (has.rows as unknown as ExtraOptions["has"]).map((thing) => ({ ...thing, athleteIds: thing.athleteIds.filter((id) => here.has(id)) })).filter(({ athleteIds }) => athleteIds.length),
     last: Object.fromEntries((last.rows as unknown as Array<{ kind: ExtraKind; cents: number; federationCents: number | null }>).map(({ kind, ...price }) => [kind, price])),
     currency,
