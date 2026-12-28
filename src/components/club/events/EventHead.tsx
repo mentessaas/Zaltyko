@@ -227,7 +227,7 @@ export function EventCard({
       className={cn(
         "club-edge relative isolate grid content-start gap-1 overflow-clip rounded-[22px] p-5 sm:p-6",
         large &&
-          "sm:min-h-[260px] sm:content-center lg:rounded-[30px] lg:p-11 lg:text-lg",
+          "sm:min-h-[260px] sm:content-center sm:gap-2.5 lg:rounded-[30px] lg:p-11 lg:text-lg",
         worn
           ? "club-worn"
           : "bg-group text-club-paper [--club-focus-offset:3px]"

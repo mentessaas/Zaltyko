@@ -126,7 +126,7 @@ export function EventDoor({
       <div
         className={cn(
           webWidth,
-          "min-h-[80vh] pb-14 pt-[84px] lg:pb-20 lg:pt-28"
+          "min-h-dvh pb-14 pt-[84px] lg:pb-20 lg:pt-28"
         )}
       >
         {state.at === "looking" ? (
