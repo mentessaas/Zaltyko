@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import type { PersonCatalogResult, PersonElementSummary } from "@/modules/element-library/application/person-reads";
 import type { CatalogApparatus, CatalogDiscipline } from "@/modules/element-library/domain/element-library";
+import { writtenApps } from "@/modules/group-season/domain/macro/own";
 import type { App, Sport } from "@/modules/group-season/domain/macro/programme";
 
 import { ClubDialog } from "../ClubDialog";
@@ -79,7 +80,9 @@ export function SeasonLibrary({ club, animations, arriving, children }: { club: 
     if (offered) arriving?.onSeen();
     setOffered(false);
   };
-  const came = arriving && placeOfApparatus(arriving.apparatus);
+  const place = arriving && placeOfApparatus(arriving.apparatus);
+  /** One of another sport has nothing to do here. */
+  const came = place && writtenApps(arriving.sport).includes(place) ? place : undefined;
   const { sport: ofSport, fig: ofFig } = arriving ?? {};
   useEffect(() => {
     if (!came || !ofSport || !ofFig) return;
