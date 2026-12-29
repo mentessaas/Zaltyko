@@ -3,6 +3,8 @@ import type { OwnerWorkspaceCapabilities } from "@/components/owner-dashboard/ow
 /**
  * The five sections of the club. Each one gathers the screens that used to be
  * entries of their own; the ones not rebuilt yet stay reachable as its links.
+ * Grupos, Inscripciones and Clases repeat what the record, Horario and Club do: they are no longer here, and Club keeps a link to each for
+ * what is only there (docs/producto/pantallas-antiguas.md).
  * This only decides what is shown: every page checks its own access.
  */
 export type ClubSectionId = "hoy" | "gimnastas" | "horario" | "cobros" | "club";
@@ -39,26 +41,23 @@ const SECTIONS: ReadonlyArray<{
     label: "Gimnastas",
     screens: [
       { path: "/owner/athletes", label: "Gimnastas", site: true, allowed: () => true },
-      { path: "/owner/groups", label: "Grupos", site: true, allowed: management },
-      { path: "/owner/enrollments", label: "Inscripciones", site: true, allowed: management },
       { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },
       // Of the whole club: it keeps no site.
       { path: "/owner/licencias", label: "Licencias", allowed: (can, on) => can.canManageFinancials && on.licences },
       // What the federation publishes: for everybody.
       { path: "/owner/documentos", label: "Documentos", allowed: () => true },
     ],
-    also: ["/owner/skills"],
+    also: ["/owner/skills", "/owner/groups", "/owner/enrollments"],
   },
   {
     id: "horario",
     label: "Horario",
     screens: [
       { path: "/owner/calendar", label: "Semana", site: true, allowed: () => true },
-      { path: "/owner/classes", label: "Clases", site: true, allowed: management },
       // Of the whole club: it keeps no site.
       { path: "/owner/eventos", label: "Eventos", allowed: (can, on) => management(can) && on.events },
     ],
-    also: ["/owner/eventos"],
+    also: ["/owner/eventos", "/owner/classes"],
   },
   {
     id: "cobros",

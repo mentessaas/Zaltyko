@@ -12,6 +12,7 @@
  *   when another group she is in has it.
  * - Only who is active in the old group moves: moving a paused or pending one
  *   would activate her. Both groups have to be of the same site.
+ * - She may also just leave (`leaveOneGroup`): the same, with no group to join.
  * - The preview moves her, reads her family's invoices and undoes it, so it
  *   says what will happen to them. Money is for owner and admin only.
  */
@@ -33,16 +34,18 @@ import {
   appendOutboxEvent,
   assertIdempotencyPayload,
   findOutboxEvent,
+  lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 
-import type { GroupMovePreview, GroupMoveResult } from "../domain/group-move";
-import { groupMoveSchema } from "../domain/group-move";
+import type { GroupLeaveResult, GroupMovePreview, GroupMoveResult } from "../domain/group-move";
+import { groupLeaveSchema, groupMoveSchema } from "../domain/group-move";
 import type { JoinFee } from "../domain/join-fee";
 import { derivedKey, joinAndEnroll, loadGroupClasses } from "./group-class-enrollment-service";
 import { firstInvoicedMonth, resolveJoinFees } from "./group-fee-service";
 import { addGroupMembership, assertGroupAccess, transitionGroupMembership } from "./group-membership-service";
 
 const EVENT = "group.member_moved";
+const LEFT = "group.member_left";
 
 const guid = z.guid().transform((value) => value.toLowerCase());
 const previewSchema = groupMoveSchema.extend({
@@ -54,6 +57,8 @@ const previewSchema = groupMoveSchema.extend({
 });
 const commandSchema = previewSchema.extend({ idempotencyKey: z.string().trim().min(8).max(150) });
 type Scope = z.infer<typeof previewSchema>;
+const leavePreviewSchema = groupLeaveSchema.extend({ organizationId: guid, athleteId: guid, groupId: guid, actor: operationalActorSchema });
+const leaveSchema = leavePreviewSchema.extend({ idempotencyKey: z.string().trim().min(8).max(150) });
 
 function assertEnabled(): void {
   if (!isGroupClassEnrollmentEnabled()) {
@@ -78,17 +83,18 @@ type Planned = {
   preview: GroupMovePreview & { fee: JoinFee | null; feeFrom: string | null };
   locationId: string;
   membershipId: string;
+  status: "pending" | "active" | "paused";
   leaving: OldClassRow[];
 };
 
-/** Checks both groups and reads what the move would do. Writes nothing. */
-async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "write"): Promise<Planned> {
+/** Checks both groups and reads what the move would do; with no new group, what leaving the old one would. Writes nothing. */
+async function planMove(tx: TransactionClient, input: Omit<Scope, "groupId"> & { groupId: string | null }, intent: "read" | "write"): Promise<Planned> {
   const { organizationId, athleteId, fromGroupId, groupId, actor } = input;
   if (fromGroupId === groupId) {
     throw new OperationalError("INVALID_RELATION", "Elige un grupo distinto del que ya tiene.", 422);
   }
   const from = await assertGroupAccess(tx, { organizationId, groupId: fromGroupId, actor, requireActive: false, intent });
-  const to = await assertGroupAccess(tx, { organizationId, groupId, actor, intent });
+  const to = groupId === null ? from : await assertGroupAccess(tx, { organizationId, groupId, actor, intent });
   if (from.locationId !== to.locationId) {
     throw new OperationalError("INVALID_RELATION", "Los dos grupos tienen que ser de la misma sede.", 409, {
       reason: "different_site",
@@ -102,7 +108,7 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
       select btrim(concat_ws(' ', person.given_name, person.family_name)) as "athleteName",
              (select (current_timestamp at time zone timezone)::date::text from zaltyko.locations
               where organization_id = ${org} and id = ${to.locationId}::uuid) as "movesOn",
-             current.id::text as "membershipId", current.starts_on::text as "inSince",
+             current.id::text as "membershipId", current.status::text as status, current.starts_on::text as "inSince",
              exists (
                select 1 from zaltyko.group_memberships as membership
                where membership.organization_id = ${org} and membership.group_id = ${groupId}::uuid
@@ -110,16 +116,23 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
              ) as "alreadyThere",
              (select count(*)::int from zaltyko.group_memberships as membership
               where membership.organization_id = ${org} and membership.group_id = ${groupId}::uuid
-                and membership.status in ('pending', 'active', 'paused')) as occupied
+                and membership.status in ('pending', 'active', 'paused')) as occupied,
+             exists (
+               select 1 from zaltyko.group_memberships as membership
+               join zaltyko.groups as other on other.organization_id = membership.organization_id and other.id = membership.group_id
+               where membership.organization_id = ${org} and membership.athlete_id = ${athlete} and membership.group_id <> ${fromGroupId}::uuid
+                 and other.location_id = ${to.locationId}::uuid and membership.status in ('pending', 'active', 'paused')
+             ) as "otherGroup"
       from zaltyko.athletes as athlete
       join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
       join zaltyko.group_memberships as current
         on current.organization_id = athlete.organization_id and current.athlete_id = athlete.id
-       and current.group_id = ${fromGroupId}::uuid and current.status = 'active'
+       and current.group_id = ${fromGroupId}::uuid
+       and (current.status = 'active' or (${groupId === null} and current.status in ('pending', 'paused')))
       where athlete.organization_id = ${org} and athlete.id = ${athlete} and athlete.is_active
     `)
   ).rows[0] as
-    | { athleteName: string; movesOn: string; membershipId: string; inSince: string; alreadyThere: boolean; occupied: number }
+    | { athleteName: string; movesOn: string; membershipId: string; status: Planned["status"]; inSince: string; alreadyThere: boolean; occupied: number; otherGroup: boolean }
     | undefined;
   if (!found) {
     throw new OperationalError("NOT_FOUND", "Esta gimnasta no está activa en el grupo del que quieres sacarla.", 404);
@@ -174,7 +187,14 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
       and id not in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(leaving.map((item) => item.enrollmentId))}::jsonb))
   `);
   const stillIn = new Set(here.rows.map((row) => String(row.id)));
-  const classes = await loadGroupClasses(tx, { organizationId, groupId, locationId: to.locationId, linkedOnly: true });
+  if (groupId === null && !found.otherGroup && stillIn.size === 0) {
+    // With nothing left at the site she is of none, and only who has them all would see her again.
+    const { locationScopeMode } = await assertOperationalAccess(tx, { organizationId, locationId: to.locationId, actor, allowedRoles: ["owner", "admin", "manager"] });
+    if (locationScopeMode !== "all") {
+      throw new OperationalError("LOCATION_SCOPE_DENIED", "Es su único grupo: sin él dejarías de ver su ficha. Pásala a otro, o pídeselo a la dirección.", 403);
+    }
+  }
+  const classes = groupId === null ? [] : await loadGroupClasses(tx, { organizationId, groupId, locationId: to.locationId, linkedOnly: true });
   const joins = classes
     .map((item) => ({
       classTemplateId: item.classTemplateId,
@@ -186,7 +206,7 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
     .filter((item) => !stillIn.has(item.classTemplateId) && (item.effectiveTo === null || item.effectiveTo > item.startsOn))
     .map(({ effectiveTo: _effectiveTo, ...item }) => item);
   const fee =
-    (
+    groupId === null ? null : (
       await resolveJoinFees(tx, {
         organizationId,
         groupId,
@@ -200,7 +220,7 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
   const amounts = new Set(
     leaving.filter((item) => item.status === "active" && item.startsOn <= found.movesOn).map((item) => item.amountCents)
   );
-  const groupFull = to.capacity !== null && found.occupied >= to.capacity;
+  const groupFull = groupId !== null && to.capacity !== null && found.occupied >= to.capacity;
   const named = ({ classTemplateId, name }: { classTemplateId: string; name: string }) => ({ classTemplateId, name });
   return {
     preview: {
@@ -221,6 +241,7 @@ async function planMove(tx: TransactionClient, input: Scope, intent: "read" | "w
     },
     locationId: to.locationId,
     membershipId: found.membershipId,
+    status: found.status,
     leaving,
   };
 }
@@ -255,7 +276,7 @@ export async function previewGroupMove(command: z.input<typeof previewSchema>): 
   });
 }
 
-async function seesMoney(tx: TransactionClient, input: Scope, locationId: string): Promise<boolean> {
+async function seesMoney(tx: TransactionClient, input: Pick<Scope, "organizationId" | "actor">, locationId: string): Promise<boolean> {
   const { role } = await assertOperationalAccess(tx, {
     organizationId: input.organizationId,
     locationId,
@@ -273,7 +294,7 @@ function withoutMoney<T extends { fee?: unknown; feeFrom?: unknown; currentAmoun
 }
 
 /** Takes her out of the old group and of the classes only it gave her. */
-async function leaveGroup(tx: TransactionClient, input: z.infer<typeof commandSchema>, planned: Planned): Promise<void> {
+async function leaveGroup(tx: TransactionClient, input: Omit<z.infer<typeof commandSchema>, "groupId" | "athleteId">, planned: Planned): Promise<void> {
   const { organizationId, idempotencyKey, actor } = input;
   const { movesOn } = planned.preview;
   await transitionGroupMembership(
@@ -281,7 +302,7 @@ async function leaveGroup(tx: TransactionClient, input: z.infer<typeof commandSc
       organizationId,
       membershipId: planned.membershipId,
       groupId: input.fromGroupId,
-      expectedStatus: "active",
+      expectedStatus: planned.status,
       toStatus: "ended",
       effectiveOn: movesOn,
       idempotencyKey: derivedKey("group-move", idempotencyKey, planned.membershipId),
@@ -306,6 +327,56 @@ async function leaveGroup(tx: TransactionClient, input: z.infer<typeof commandSc
       { beforeItStarts: true }
     );
   }
+}
+
+export async function previewGroupLeave(command: z.input<typeof leavePreviewSchema>): Promise<GroupMovePreview> {
+  assertEnabled();
+  const input = leavePreviewSchema.parse(command);
+  return db.transaction(async (tx) => {
+    const { preview, locationId } = await planMove(tx, { ...input, fromGroupId: input.groupId, groupId: null }, "read");
+    if (!(await seesMoney(tx, input, locationId))) return withoutMoney(preview);
+    const invoices = await foreseeInvoices(
+      tx,
+      { organizationId: input.organizationId, locationId, actor: input.actor, months: monthsAround(preview.movesOn), athleteIds: [input.athleteId] },
+      (savepoint) => runLeave({ ...input, idempotencyKey: randomUUID() }, savepoint)
+    );
+    return { ...preview, invoices: invoices.get(input.athleteId) };
+  });
+}
+
+/** She leaves one group, with the classes only it gave her, and joins none. */
+export async function leaveOneGroup(command: z.input<typeof leaveSchema>): Promise<GroupLeaveResult> {
+  assertEnabled();
+  return db.transaction((tx) => runLeave(leaveSchema.parse(command), tx));
+}
+
+async function runLeave(input: z.infer<typeof leaveSchema>, tx: TransactionClient): Promise<GroupLeaveResult> {
+  const { organizationId, athleteId, groupId, idempotencyKey, actor } = input;
+  await lockCommand(tx, organizationId, idempotencyKey);
+  const prior = await findOutboxEvent(tx, { organizationId, eventName: LEFT, idempotencyKey });
+  if (prior) {
+    assertIdempotencyPayload(prior.payload, { athleteId, fromGroupId: groupId });
+    await assertGroupAccess(tx, { organizationId, groupId, actor, requireActive: false, intent: "read" });
+    return { athleteId, fromGroupId: groupId, movesOn: String((prior.payload as { movesOn: string }).movesOn), replayed: true };
+  }
+  const move = { ...input, fromGroupId: groupId, groupId: null };
+  const planned = await planMove(tx, move, "write");
+  const { preview, locationId, membershipId } = planned;
+  await leaveGroup(tx, move, planned);
+  const record = { athleteId, fromGroupId: groupId, movesOn: preview.movesOn, leaves: preview.leaves.map((item) => item.classTemplateId), membershipId };
+  await appendOutboxEvent(tx, { organizationId, locationId, eventName: LEFT, aggregateType: "group_membership", aggregateId: membershipId, idempotencyKey, payload: record });
+  await appendAuditEntry(tx, {
+    organizationId,
+    locationId,
+    actorUserId: actor.userId,
+    action: LEFT,
+    targetType: "group_membership",
+    targetId: membershipId,
+    idempotencyKey: `${idempotencyKey}:group-leave`,
+    before: { groupId, status: planned.status },
+    after: record,
+  });
+  return { athleteId, fromGroupId: groupId, movesOn: preview.movesOn, replayed: false };
 }
 
 type Receipt = Pick<GroupMovePreview, "athleteId" | "fromGroupId" | "toGroupId" | "movesOn" | "leftWithoutClass"> & {

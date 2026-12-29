@@ -71,6 +71,13 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, c
     ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Fichas del equipo" }] : []),
     ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y más ajustes" }] : []),
     ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso y avisos de las familias" }]),
+    ...(role === "coach"
+      ? []
+      : [
+          { href: `/owner/groups?${query}`, label: "Grupos, uno a uno" },
+          { href: `/owner/enrollments?${query}`, label: "Inscripciones, una a una" },
+          { href: `/owner/classes?${query}`, label: "Todas las clases" },
+        ]),
     ...(role === "owner"
       ? [
           {

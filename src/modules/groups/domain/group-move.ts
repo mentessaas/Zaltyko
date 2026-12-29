@@ -10,13 +10,17 @@ export const groupMoveSchema = z
   .strict();
 export type GroupMoveRequest = z.infer<typeof groupMoveSchema>;
 
+/** Query of `GET` and body of `POST /groups/{groupId}/leave`; `groupId` is the group she leaves. */
+export const groupLeaveSchema = groupMoveSchema.omit({ fromGroupId: true });
+
 type MoveClass = { classTemplateId: string; name: string };
 
 export type GroupMovePreview = {
   athleteId: string;
   athleteName: string;
   fromGroupId: string;
-  toGroupId: string;
+  /** Null: she only leaves. */
+  toGroupId: string | null;
   /** Today at the site: last day in the old group and first in the new one. */
   movesOn: string;
   /** Classes of the old group she leaves. */
@@ -46,6 +50,8 @@ export type GroupMovePreview = {
   /** The new group has no free place. */
   groupFull: boolean;
 };
+
+export type GroupLeaveResult = Pick<GroupMovePreview, "athleteId" | "fromGroupId" | "movesOn"> & { replayed: boolean };
 
 export type GroupMoveResult = Omit<GroupMovePreview, "canMove" | "groupFull" | "invoices" | "currentAmountCents"> & {
   membershipId: string;

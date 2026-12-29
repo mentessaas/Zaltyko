@@ -21,6 +21,7 @@ import { EditGymnast } from "./EditGymnast";
 import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
+import { LeaveClub } from "./LeaveClub";
 import { MoveGroup } from "./MoveGroup";
 
 const HerGymnast = dynamic(() => import("../gymnast/HerGymnast").then((module) => module.HerGymnast));
@@ -439,21 +440,16 @@ function Facts({
           <EditGymnast key={record.athlete.athleteId} organizationId={scope.organizationId} locationId={site} athlete={record.athlete} onSaved={onChanged} />
         </Section>
       ) : null}
-      {scope.coach || !group ? null : (
-        <p className="border-t border-club-line px-5 py-3">
-          <Link
-            href={`/owner/groups?${edit}`}
-            className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
-          >
-            Quitarla de un grupo o archivar su ficha
-          </Link>
-        </p>
-      )}
+      {scope.edit && scope.canPlace && site && !(readOnly && !record.athlete.isActive) ? (
+        <div className="border-t border-club-line px-5 py-3">
+          <LeaveClub key={`${record.athlete.athleteId}:${record.athlete.isActive}`} organizationId={scope.organizationId} locationId={site} record={record} onBusy={onMoving} onChanged={onChanged} />
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/** Puts her in one more group. Leaving one without joining another is still done in Grupos. */
+/** Puts her in one more group. */
 function JoinGroup({
   record,
   scope,
