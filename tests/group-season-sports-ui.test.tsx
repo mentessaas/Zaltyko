@@ -144,6 +144,8 @@ describe("the macrocycle of each sport", () => {
     render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers, revision: 4 }, showing: "routines" })} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Nivel 7.*vuestra lista/);
     expect(screen.queryByRole("link", { name: "Los ejercicios" })).toBeNull();
+    expect(screen.getByText("elementos, en los cuatro aparatos")).toBeTruthy();
+    expect(screen.queryByText("Nota D que se prepara")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Lo que pide su nivel" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object|RFEG/);
   });

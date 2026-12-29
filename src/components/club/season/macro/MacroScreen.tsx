@@ -72,7 +72,9 @@ export function MacroScreen({
     ["Competición principal", dayText(main.date), main.name === MAIN_NAME ? weekdayOf(main.date) : main.name],
     sport === "gr"
       ? ["Dificultad corporal", decimal(dScore(plan, "DB").points!), "en cada ejercicio, con lo que llega a tiempo"]
-      : [
+      : level.own
+        ? ["Vuestra lista", String(judged(plan).length), `elementos, en ${allApps(plan).replace(/^de /, "")}`]
+        : [
           "Nota D que se prepara",
           fixed ? decimal(scores.reduce((sum, one) => sum + one.points!, 0)) : sport === "gam" ? `${decimal(scores.reduce((sum, one) => sum + (one.points ?? 0), 0))} + salto` : "RC + VD",
           fixed || sport === "gam" ? (bonus ? `y hasta ${decimal(bonus)} de bonificación` : `suma ${allApps(plan)}`) : "según los elementos que elijas",
