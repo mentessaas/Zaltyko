@@ -23,7 +23,7 @@ import { READ_PAGE_SIZE } from "./paging";
 
 /**
  * Takes the site and family locks, resolves the due date in the site's
- * timezone and locks the family's athletes. Returns the due instant.
+ * timezone and locks the family's athletes. Returns the due instant and those athletes.
  *
  * @internal Solo para issueMonthlyInvoice. El orden de bloqueos de la emisión
  * (periodo, sede, familia, gimnastas y filas cotizadas) solo se garantiza a
@@ -35,7 +35,7 @@ export async function lockIssuanceScope(
   tx: TransactionClient,
   input: IssueMonthlyInvoiceInput,
   bounds: PeriodBounds
-): Promise<{ dueAt: string }> {
+): Promise<{ dueAt: string; familyAthleteIds: string[] }> {
   await lockCommand(
     tx,
     input.organizationId,
@@ -106,7 +106,7 @@ export async function lockIssuanceScope(
         order by id for update
       `);
   }
-  return { dueAt };
+  return { dueAt, familyAthleteIds };
 }
 
 /**
