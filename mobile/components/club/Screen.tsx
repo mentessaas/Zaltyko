@@ -13,6 +13,15 @@ import { TAB_BAR } from './TabBar';
 
 /** Whose club it is, and the account. The same on every main screen. */
 export function TopBar() {
+  return (
+    <View>
+      <Bar />
+      <SampleNotice />
+    </View>
+  );
+}
+
+function Bar() {
   const club = useClub();
   const router = useRouter();
   const { club: seat, view, state } = useSession();
@@ -54,7 +63,7 @@ function SampleNotice() {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        marginTop: -16,
+        marginTop: 10,
         borderRadius: 18,
         borderCurve: 'continuous',
         paddingLeft: 16,
@@ -145,7 +154,6 @@ export function Screen({ children, onRefresh, refreshing = false, footer, inner 
         }
       >
         {inner ? null : <TopBar />}
-        {inner ? null : <SampleNotice />}
         {children}
       </ScrollView>
       <Edges inner={inner} />

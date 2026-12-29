@@ -30,7 +30,8 @@ export default function AccountScreen() {
     // What was under it may have gone: the club she is no longer in.
     if (router.canGoBack()) router.back();
     else router.replace('/');
-    choose(choice);
+    // After it has closed: changing what there is under it in the same moment leaves it open.
+    setTimeout(() => choose(choice), 60);
   };
   const leave = async () => {
     const go = () => {
@@ -150,9 +151,8 @@ export default function AccountScreen() {
       </Part>
 
       <View style={{ gap: 8 }}>
-        <Button tone="soft" wide title="Salir de la cuenta" busy={leaving} onPress={() => void leave()} />
         <Button
-          tone="ghost"
+          tone="soft"
           wide
           title={sample ? 'Salir del club de ejemplo' : 'Salir de la cuenta'}
           busy={leaving}
