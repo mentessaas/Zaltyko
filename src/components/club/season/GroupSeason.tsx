@@ -29,6 +29,7 @@ import { SeasonLibrary } from "./SeasonLibrary";
 import { SeasonSources, type Source } from "./SeasonSources";
 import { WeekDays, WeekPanel } from "./SeasonWeek";
 import { SeasonYear } from "./SeasonYear";
+import { SeasonCountry } from "./words-of-country";
 
 export interface GroupSeasonProps {
   organizationId: string;
@@ -373,7 +374,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
       ) : null}
     </>
   );
-  return library ? (
+  const whole = library ? (
     <SeasonLibrary
       club={club}
       animations={library.animations}
@@ -395,6 +396,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   ) : (
     page
   );
+  return <SeasonCountry.Provider value={country}>{whole}</SeasonCountry.Provider>;
 }
 
 const SOURCES: readonly Source[] = [

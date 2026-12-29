@@ -254,6 +254,54 @@ describe("the macrocycle of a rhythmic group", () => {
     }
   });
 
+  /** At eight years old it came to eighty-four in a day: more than twice what artistic lets. */
+  it.each(ALL)("counts the leaps of %s, to both sides, and never goes over four for each year of age", (who) => {
+    for (const change of [{ days: [2, 4], minutes: 90 }, {}, { days: [1, 2, 4, 5, 6], minutes: 180 }]) {
+      const answers = group(who, change);
+      const { plan } = buildMacroSeason(answers);
+      const inWhole = specOf(plan.input.level, "DB").reqs.filter(({ code }) => code === "Salto").length;
+      const days = plan.weeks.flatMap(({ n }) => sessionsOf(plan, n));
+      for (const { date, blocks, barre = [], strength, landings, limit } of days) {
+        expect(limit, date).toBeLessThanOrEqual(answers.youngest * 4);
+        expect(landings, date).toBeLessThanOrEqual(limit);
+        // By hand, and not with the function that trims them.
+        let leaps = 0;
+        for (const { work, full, half, parts = 0, clean = 0, note = "" } of blocks) {
+          if (!note.endsWith("marcados y sin altura")) leaps += full * inWhole + (half * inWhole) / 2 + parts;
+          expect(clean, date).toBeLessThanOrEqual(full);
+          for (const { ids, sets, reps, how } of work) if (!how.startsWith("marcado") && /^gj-/.test(SKILL[ids[0]!]!.like ?? ids[0]!)) leaps += sets * reps * (/lado/.test(how) ? 2 : 1);
+        }
+        for (const { name, dose } of barre) if (name === "Saltos de danza por la diagonal") leaps += Number(dose[0]) * 4;
+        expect(landings, date).toBeGreaterThanOrEqual(Math.floor(leaps));
+        // With no room for them there is no bounding either.
+        if (strength.some(({ name }) => name.startsWith("Zancadas seguidas"))) expect(landings, date).toBeGreaterThan(leaps);
+      }
+      // And they do leap: what is being learnt is not taken away.
+      expect(days.filter(({ landings }) => landings > 0).length / days.length, who).toBeGreaterThan(0.5);
+      for (const track of plan.tracks.filter(({ id, kind, state }) => /^gj-/.test(id) && kind === "own" && state.includes("aprendizaje"))) {
+        const [first, last] = [track.state.indexOf("aprendizaje"), track.state.lastIndexOf("aprendizaje")];
+        const worked = plan.weeks.slice(first, last + 1).some(({ n }) => sessionsOf(plan, n).some(({ blocks }) => blocks.some(({ work }) => work.some(({ ids }) => ids.includes(track.id)))));
+        expect(worked, `${who} ${track.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("takes from what they already do before what is being learnt, and stands a list with more leaps than a routine holds", () => {
+    const many = Object.entries(rhythmic).flatMap(([, rows]) => (rows as Array<[string, number, string, string]>).filter(([, kind]) => kind === 1).slice(0, 12).map(([fig]) => `gr:DB:${fig}`));
+    expect(many).toHaveLength(12);
+    const answers = group("own-gr" as MacroLevel, { youngest: 6, days: [1, 2, 4, 5], own: { name: "Liga", stage: 3, five: false }, asks: [...many, "gr:DB:2.101", "gr:DB:3.101"], exercises: ["aro", "pelota"] });
+    const { plan } = buildMacroSeason(answers);
+    for (const { n } of plan.weeks) {
+      for (const { date, landings, limit, blocks } of sessionsOf(plan, n)) {
+        expect(landings, date).toBeLessThanOrEqual(limit);
+        const leaps = blocks.flatMap(({ work }) => work).filter(({ ids }) => /^gj-/.test(SKILL[ids[0]!]!.like ?? ids[0]!));
+        const isNew = ({ phase }: (typeof leaps)[number]) => phase === "aprendizaje" || phase === "perfeccionamiento";
+        // One that is being learnt goes under its usual dose only when the others are already at the least.
+        if (leaps.some((one) => isNew(one) && one.sets === 2 && one.reps < 4 && !one.how.startsWith("de vuelta") && !one.how.startsWith("vuelta"))) expect(leaps.filter((one) => !isNew(one)).every(({ sets, reps }) => sets <= 2 && reps <= 2), date).toBe(true);
+      }
+    }
+  });
+
   it("writes the barre with its exercises, always from the floor up", () => {
     const { plan } = buildMacroSeason(group("gri5"));
     const order = ["Pliés", "Battements tendus", "Relevés", "Ondas", "Ronds", "Port de bras", "Développés", "Grands", "Sautés"];

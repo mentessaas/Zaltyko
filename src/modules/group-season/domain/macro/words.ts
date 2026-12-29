@@ -9,6 +9,11 @@ import { appsOf, sportOf, type App, type Sport } from "./programme";
 
 /** The words of the plan: the ones that a coach with a federation title uses. */
 export const APP_WORDS: Record<App, string> = { VT: "Salto", UB: "Paralelas", BB: "Barra", FX: "Suelo", PH: "Caballo con arcos", SR: "Anillas", PB: "Paralelas", HB: "Barra fija", DB: "Dificultades corporales", AP: "Aparato", CJ: "Conjunto", EJ: "Ejercicio" };
+/** As the federation of that country writes them, the same words as in the events between clubs (`competition.ts`). What is not here, as in Spain. */
+const APP_WORDS_OF: Readonly<Record<string, Partial<Record<App, string>>>> = {
+  MX: { VT: "Salto de caballo", UB: "Barras asimétricas", BB: "Viga de equilibrio", FX: "Manos libres", PH: "Caballo con arzones", SR: "Anillos", PB: "Barras paralelas" },
+};
+export const appWord = (app: App, country?: string | null): string => APP_WORDS_OF[country?.toUpperCase() ?? ""]?.[app] ?? APP_WORDS[app];
 export const PERIOD_WORDS: Record<Period, string> = {
   general: "Preparatorio general",
   especial: "Preparatorio especial",
@@ -66,12 +71,12 @@ export const someNames = (names: readonly string[], most = 4) => (names.length >
 export const judged = (plan: Macro) => plan.reqs.filter(({ code }) => code !== "Entrada" && code !== "Salida" && code !== "Base");
 
 /** What is asked for and will not be there yet on the day of a competition before the main one. */
-export function notYetAt(plan: Macro, n: number): string | null {
+export function notYetAt(plan: Macro, n: number, country?: string | null): string | null {
   const sport = sportOf(plan.input.level);
   const ready = new Map(plan.tracks.map(({ id, state }) => [id, state[n] === "listo"]));
   const lines = appsOf(plan.input.level).flatMap((app) => {
     const codes = [...new Set(judged(plan).filter((one) => one.app === app && !one.open && one.skills.some((id) => ready.get(id) === false)).map(({ code }) => code))];
-    return codes.length ? [`${APP_WORDS[app]}, ${codes.join(" y ")}`] : [];
+    return codes.length ? [`${appWord(app, country)}, ${codes.join(" y ")}`] : [];
   });
   if (!lines.length) return null;
   const what = {

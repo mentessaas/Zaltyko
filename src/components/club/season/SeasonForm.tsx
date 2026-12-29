@@ -32,6 +32,7 @@ import {
   MEXICO_ALONE,
   MEXICO_GROUP,
   rhythmicOf,
+  sameList,
   sportOfWho,
   usualExercises,
   type MacroLevel,
@@ -151,7 +152,7 @@ export function SeasonForm({
   const had = (of: Sport, own: OwnLevel) =>
     answers.who === `own-${of}` && answers.own?.name === own.name && answers.own.stage === own.stage && answers.own.five === own.five ? answers.asks : null;
   /** The list is still the one that we put, or the one of another group of the club. */
-  const untouched = !draft.own || draft.asks.join() === given(sport, draft.own).join();
+  const untouched = !draft.own || sameList(draft.asks, given(sport, draft.own));
   const from = draft.own && untouched ? writtenFor(sport, draft.own, lists) : undefined;
   /** Each level has its own list. With another point of the scale and the same name it is still hers, when she had changed it. */
   const write = (of: Sport, own: OwnLevel) => {
@@ -319,7 +320,11 @@ export function SeasonForm({
                     className={fieldClass}
                     value={draft.own.name}
                     maxLength={OWN_NAME_MOST}
-                    onChange={(event) => change({ own: { ...draft.own!, name: event.target.value } })}
+                    onChange={(event) => {
+                      const own = { ...draft.own!, name: event.target.value };
+                      // The name of a level that another group already has brings its list, unless she has changed hers.
+                      change({ own, ...(untouched ? { asks: [...given(sport, own)] } : {}) });
+                    }}
                   />
                 </label>
                 <label className="grid gap-1.5 font-semibold">

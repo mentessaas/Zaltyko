@@ -134,6 +134,9 @@ describe("each group sees what its sport can prepare", () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(calls()[0].answers).toMatchObject({ who: "own-gam", own: { name: "Nivel 4", stage: 1, five: false } });
     await waitFor(() => expect(screen.getByText(/Con la lista de Zaltyko, sin cambiar todavía/)).toBeTruthy());
+    // The apparatus, as its federation writes them: in the list and in every class.
+    for (const name of ["Manos libres", "Caballo con arzones", "Anillos", "Salto de caballo", "Barras paralelas", "Barra fija"]) expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Caballo con arcos|^Anillas$|^Suelo$/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/RFEG|undefined|NaN/);
   }, SLOW);
 });
@@ -176,6 +179,24 @@ describe("the list of a level", () => {
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(calls()[0].answers).toMatchObject({ who: "own-gaf", own, asks: hers });
+  }, SLOW);
+
+  it("comes too when she types the name of that level, and goes with it", async () => {
+    const league = { name: "Liga X", stage: 2, five: false };
+    render(<GroupSeason {...props(["gaf"], { country: "US", written: [{ group: "Las de la tarde", sport: "gaf", own: league, asks: hers }] })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.click(within(form.getByRole("group", { name: "Otro nivel" })).getByRole("button", { name: "En femenina" }));
+    const type = (value: string) => fireEvent.change(form.getByLabelText("Cómo se llama"), { target: { value } });
+    type("Liga X");
+    expect(form.getByText(/La lista es la de Las de la tarde/)).toBeTruthy();
+    type("Liga XY");
+    expect(form.getByText(/La lista de cada aparato ya viene puesta/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Cuánto llevan compitiendo"), { target: { value: "6" } });
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-05-15" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ own: { name: "Liga XY", stage: 6 }, asks: startingAsks("gaf", 6) });
   }, SLOW);
 });
 

@@ -71,7 +71,11 @@ export interface Session {
 const SHORT = 1.6;
 type Item = Omit<Work, "sets" | "reps" | "how"> & { weight: number };
 
-/** Landings from the air that a girl does in a day, box jumps and routines included: four for each year of age. */
+/**
+ * Landings from the air that a girl does in a day, box jumps and routines included: four for each year of age. In rhythmic, the leaps, to both sides.
+ * OURS: no document gives a safe number. Under what has been measured in women's artistic of about 16 years, 105 jumps in a class on average, from
+ * 60 to 150 (Zhou and Yang, 2025, https://doi.org/10.3389/fphys.2025.1645514).
+ */
 export const landingsOf = (age: number) => age * 4;
 /** Of the landings of a day, the part that an easier week takes. */
 const EASY: Record<MicroType, number> = { O: 1, CH: 1, A: 0.8, C: 0.6, R: 0.6 };
@@ -108,6 +112,13 @@ const elementsIn = (level: Level, app: App) =>
 const isFlight = (id: string) => SKILL[id]!.impact === true && SKILL[id]!.family === "acro";
 const landingsIn = (id: string) => (SKILL[id]!.impact ? (SKILL[id]!.land ?? 1) : 0);
 const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} y ${all.at(-1)}` : (all[0] ?? ""));
+
+/** How many landings, or leaps in rhythmic, there can be that day: fewer in an easier week and in the ones after a holiday. */
+function limitOn(macro: Macro, n: number, date: string): number {
+  const { days, long } = backAt(macro, date);
+  const ramp = RAMP[long ? "long" : "short"][Math.floor(days / 7)] ?? 1;
+  return Math.round(landingsOf(macro.input.youngest) * Math.min(EASY[macro.weeks[n]!.micro!], ramp));
+}
 
 /** What opens the class: only what they already do, and nothing that lands when they have just come back or are about to compete. */
 const WARM_LANDINGS = 3;
@@ -160,9 +171,8 @@ function deal(macro: Macro, n: number): Session[] {
   const sessions = week.dates.map((date, i): Session => {
     const eve = isEve(date);
     const rehearsal = date === judged;
-    const { days, long } = backAt(macro, date);
-    const ramp = RAMP[long ? "long" : "short"][Math.floor(days / 7)] ?? 1;
-    const limit = Math.round(landingsOf(input.youngest) * Math.min(EASY[week.micro!], ramp));
+    const { days } = backAt(macro, date);
+    const limit = limitOn(macro, n, date);
     const { text, landings } = basicsOf(macro, n, eve || days < 14);
     const some = { sport: sportOf(level), date, eve, rehearsal, landings, limit, basics: text, care: careOf(sportOf(level), i, eve), checks: [], warm: WARM, calm: CALM, strength: [], rest: "", stretch: [] };
     // Short: every apparatus, once and without tiring. With two days or more until then, one routine in each.
@@ -224,7 +234,7 @@ export function sessionsOf(macro: Macro, n: number): readonly Session[] {
   if (!made.has(macro)) made.set(macro, new Map());
   const weeks = made.get(macro)!;
   if (!weeks.has(n)) {
-    const sessions = sportOf(macro.input.level) === "gr" ? rhythmicWeek(macro, n) : makeWeek(macro, n);
+    const sessions = sportOf(macro.input.level) === "gr" ? rhythmicWeek(macro, n, (date) => limitOn(macro, n, date)) : makeWeek(macro, n);
     const { controls } = macro.weeks[n]!;
     if (controls.includes("Tests físicos")) sessions.find(isTested)?.checks.push("Tests físicos, en lugar de la fuerza");
     if (controls.includes("Control técnico")) [...sessions].reverse().find(({ eve }) => !eve)?.checks.push("Control técnico: mira cada elemento y márcalo de 0 a 4");

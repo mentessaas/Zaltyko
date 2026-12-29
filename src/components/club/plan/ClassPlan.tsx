@@ -30,6 +30,7 @@ import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { SessionParts } from "../season/macro/SessionParts";
 import { DayThings } from "../season/SeasonWeek";
+import { SeasonCountry } from "../season/words-of-country";
 import { PlanForm, type BuilderStart, type PlanContent, type PlanDraft } from "./PlanForm";
 import { PlanParts } from "./PlanParts";
 
@@ -48,7 +49,7 @@ export interface ClassPlanProps {
   /** «Prepárame la clase» is on, with what is known of this class. */
   builder?: BuilderStart;
   /** The season of its group: what it has for this day, or the way to prepare one. */
-  season?: { groupName: string; href: string; ready: boolean; day: ClassDay | null } | null;
+  season?: { groupName: string; href: string; ready: boolean; day: ClassDay | null; country?: string | null } | null;
   /** The plans of whoever is looking, from her own account. Empty without one. */
   mine: readonly CoachPlanSummary[];
   /** The one of hers that this class starts with: a copy, not saved yet. */
@@ -376,7 +377,9 @@ export function ClassPlan(props: ClassPlanProps) {
                   <p className="font-semibold">La sesión es de {props.season.day.other} minutos y esta clase no dura lo mismo: ajústala al ponerla.</p>
                 ) : null}
                 <div className="max-w-[640px]">
-                  <SessionParts session={props.season.day.session} period={props.season.day.period} />
+                  <SeasonCountry.Provider value={props.season.country ?? null}>
+                    <SessionParts session={props.season.day.session} period={props.season.day.period} />
+                  </SeasonCountry.Provider>
                 </div>
               </>
             ) : (

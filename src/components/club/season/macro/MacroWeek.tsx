@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
@@ -13,6 +13,7 @@ import { dayNumber, fullDay, spanText, weekdayOf } from "@/modules/group-season/
 
 import { ClubIcon } from "../../ClubIcon";
 import { ClubButton } from "../../controls";
+import { SeasonCountry } from "../words-of-country";
 import { isLive, MICRO_TONE } from "./MacroChart";
 import { SessionParts } from "./SessionParts";
 
@@ -32,6 +33,7 @@ export function MacroWeek({
   onWeek: (week: number) => void;
 }) {
   const { weeks } = season;
+  const country = useContext(SeasonCountry);
   const one = weeks[week]!;
   const { plan } = one;
   const sport = sportOf(plan.input.level);
@@ -56,18 +58,19 @@ export function MacroWeek({
       <ClubIcon name="anterior" className={by === 1 ? "rotate-90" : "-rotate-90"} />
     </button>
   );
+  /** The day with most of them, and what that day has as its most. */
+  const hardest = [...sessions].sort((a, b) => b.landings - a.landings)[0];
+  const clean = sessions.reduce((sum, { blocks }) => sum + blocks.reduce((all, one) => all + (one.clean ?? 0), 0), 0);
   const facts: ReadonlyArray<readonly [string, string | number, string]> = [
     ["Volumen", elements, "elementos por gimnasta"],
     ["Intensidad", one.dates.length ? `${one.intensity} %` : "0 %", "según el período"],
     ["½ ejercicios", half, "por gimnasta"],
-    ["Completos", full, "por gimnasta"],
-    sport === "gr"
-      ? ["Limpios", sessions.reduce((sum, { blocks }) => sum + blocks.reduce((all, { clean = 0 }) => all + clean, 0), 0), "ejercicios que valgan"]
-      : ["Recepciones", Math.max(0, ...sessions.map(({ landings }) => landings)), `el día que más, de ${sessions[0]?.limit ?? 0}`],
+    ["Completos", full, clean ? `por gimnasta, ${clean} limpios` : "por gimnasta"],
+    [sport === "gr" ? "Saltos" : "Recepciones", hardest?.landings ?? 0, `el día que más, de ${hardest?.limit ?? 0}`],
     ["Horas", hoursText(Math.round(sessions.reduce((sum, session) => sum + lengthOf(session), 0) / 15) / 4), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
   ];
   const unseen = [...new Set(sessions.flatMap(({ blocks }) => blocks.flatMap((block) => block.unseen)))];
-  const short = one.meets.length && one.n !== plan.main ? notYetAt(plan, one.n) : null;
+  const short = one.meets.length && one.n !== plan.main ? notYetAt(plan, one.n, country) : null;
   const what = [...one.meets.map(({ name, date }) => `${name}, el ${fullDay(date)}`), ...one.controls];
   return (
     <section className="mt-9 print:mt-0 print:break-before-page">

@@ -174,8 +174,10 @@ export function writtenOf(group: string, answers: unknown): WrittenList | null {
   const asks = read.data.asks.filter((id) => placeOf(id, sport) !== null).slice(0, ASKS_MOST);
   return !asks.length || isOurs(sport, read.data.own, asks) ? null : { group, sport, own: read.data.own, asks };
 }
+/** The same elements, in whatever order. */
+export const sameList = (one: readonly string[], other: readonly string[]) => [...one].sort().join() === [...other].sort().join();
 /** The list is still the one that we put. */
-export const isOurs = (sport: Sport, own: OwnLevel, asks: readonly string[]) => [...asks].sort().join() === [...startingAsks(sport, own.stage, own.five)].sort().join();
+export const isOurs = (sport: Sport, own: OwnLevel, asks: readonly string[]) => sameList(asks, startingAsks(sport, own.stage, own.five));
 
 /** Routines are of one level: with another one there is nothing to keep. */
 function withClean(routines: SavedRoutines | undefined, who: string): { routines?: SavedRoutines } {

@@ -289,13 +289,16 @@ export async function getSeasonOfClass(input: Scope & { sessionId: string }): Pr
   groupName: string;
   date: string;
   answers: SeasonAnswers | null;
+  /** Where the club is, to call the apparatus as there. */
+  country: string | null;
 } | null> {
   if (!(await isSeasonOffered())) return null;
   try {
     const result = await db.execute(sql`
       select academy_group.id::text as "groupId", academy_group.name as "groupName",
         (session.starts_at at time zone coalesce(location.timezone, 'Europe/Madrid'))::date::text as date,
-        season.answers, season.rules, season.revision
+        season.answers, season.rules, season.revision,
+        (select academy.country_code from zaltyko.organizations academy where academy.id = session.organization_id) as country
       from zaltyko.sessions session
       join zaltyko.locations location on location.organization_id = session.organization_id and location.id = session.location_id
       join zaltyko.class_template_groups link
@@ -315,10 +318,10 @@ export async function getSeasonOfClass(input: Scope & { sessionId: string }): Pr
       order by (season.group_id is null), academy_group.name, academy_group.id
       limit 1
     `);
-    const row = result.rows[0] as ({ groupId: string; groupName: string; date: string } & Partial<Row>) | undefined;
+    const row = result.rows[0] as ({ groupId: string; groupName: string; date: string; country: string | null } & Partial<Row>) | undefined;
     if (!row) return null;
-    const { groupId, groupName, date } = row;
-    return { groupId, groupName, date, answers: row.revision ? answersOf(row as Row) : null };
+    const { groupId, groupName, date, country } = row;
+    return { groupId, groupName, date, country, answers: row.revision ? answersOf(row as Row) : null };
   } catch (error) {
     logger.error("group_season.read_failed", error instanceof Error ? new Error(error.name) : undefined);
     return null;

@@ -130,7 +130,7 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     { name: "Pierna arriba sin ayuda, delante, al lado y atrás", area: "control", hold: [5, 8, 10], sides: true, for: /gb-|gr-/, why: "los equilibrios y las rotaciones" },
     { name: "Saltos pequeños seguidos, solo con los tobillos", area: "piernas", reps: 15, for: /gj-/, why: "los saltos" },
     { name: "Relevés a una pierna", area: "piernas", sides: true, for: /g[bjr]-/, why: "los pies" },
-    { name: "Zancadas seguidas, con impulso", area: "piernas", fast: true, from: 1, for: /gj-/, why: "los saltos" },
+    { name: "Zancadas seguidas, con impulso", area: "piernas", fast: true, jump: true, from: 1, for: /gj-/, why: "los saltos" },
     { name: "Elevaciones de tronco, boca abajo", area: "tronco", for: /gb-|gj-|gr-|gw-/, why: "las flexiones de tronco" },
     { name: "Abdominales en V", easier: "Rodillas al pecho, desde el suelo", few: 8, area: "tronco", for: /gj-|gk-/, why: "los saltos y las rotaciones de los riesgos" },
     { name: "Equilibrio en relevé, con los ojos cerrados", area: "control", hold: [5, 8, 12], sides: true, for: /gb-|gr-/, why: "los equilibrios" },

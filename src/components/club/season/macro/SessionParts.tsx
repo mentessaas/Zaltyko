@@ -1,11 +1,14 @@
+"use client";
+
 import { cn } from "@/lib/utils";
 import type { Period } from "@/modules/group-season/domain/macro/macro";
 import type { Block, Session } from "@/modules/group-season/domain/macro/micro";
 import type { Exercise } from "@/modules/group-season/domain/macro/physical";
 import type { App, Sport } from "@/modules/group-season/domain/macro/programme";
-import { APP_WORDS, artText, doseOf, eveText, phaseText, rehearsalText, routineText, SIDE_WORDS, someNames } from "@/modules/group-season/domain/macro/words";
+import { artText, doseOf, eveText, phaseText, rehearsalText, routineText, SIDE_WORDS, someNames } from "@/modules/group-season/domain/macro/words";
 
 import { PlaceIcon, type SeasonPlace } from "../PlaceIcon";
+import { useAppWord } from "../words-of-country";
 
 export const PLACE: Record<App, SeasonPlace> = {
   VT: "salto",
@@ -121,13 +124,14 @@ function Doses({ all }: { all: readonly Exercise[] }) {
 }
 
 function Apparatus({ block, sport }: { block: Block; sport: Sport }) {
+  const appWord = useAppWord();
   const { app, label, note, work, without, unseen, pending } = block;
   const routine = routineText(block);
   return (
     <div>
       <h5 className="flex items-center gap-2 font-club-display text-base font-bold">
         <PlaceIcon place={PLACE[app]} className="h-[22px] w-[22px]" />
-        {label ?? APP_WORDS[app]}
+        {label ?? appWord(app)}
       </h5>
       {routine ? <p className="mt-1 font-semibold">{routine}</p> : null}
       {note ? <p className="mt-1 text-sm text-club-soft">{note}</p> : null}

@@ -257,6 +257,7 @@ function Ours({ rate, sport, own }: { rate: number; sport: Sport; own: boolean }
       <ul className="mt-2 grid gap-2">
         <li>Los elementos que propone: son un punto de partida para que elijas los de tu grupo.</li>
         <li>Cuánto se tarda en cada uno: 4 semanas si vale 0,10; 8, si vale 0,20; 13, hasta 0,40; y 20, de ahí para arriba.</li>
+        <li>Los saltos: al día, cuatro por cada año de quien menos tiene, a los dos lados y contando ejercicios y diagonales. No hay un número oficial; los saltitos de tobillo no cuentan.</li>
         <li>Cuántos ejercicios enteros en cada clase, y los minutos de cada parte: lo publicado es de equipos nacionales, y aquí va mucho más suave.</li>
         {shared}
       </ul>
