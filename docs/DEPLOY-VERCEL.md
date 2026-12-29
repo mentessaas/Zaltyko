@@ -35,8 +35,6 @@ DATABASE_URL=postgresql://...
 NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 SUPABASE_SERVICE_ROLE_KEY=eyJ...
-NEXTAUTH_URL=https://zaltyko.com
-NEXTAUTH_SECRET=genera-con-openssl-rand-base64-32
 CRON_SECRET=genera-con-openssl-rand-base64-32
 NEXT_PUBLIC_APP_URL=https://zaltyko.com
 ```
@@ -51,9 +49,8 @@ STRIPE_SECRET_KEY=sk_...
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_...
 ```
 
-**Generar secretos:**
+**Generar secreto:**
 ```bash
-openssl rand -base64 32  # Para NEXTAUTH_SECRET
 openssl rand -base64 32  # Para CRON_SECRET
 ```
 
@@ -102,8 +99,6 @@ vercel env add DATABASE_URL production
 vercel env add NEXT_PUBLIC_SUPABASE_URL production
 vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
 vercel env add SUPABASE_SERVICE_ROLE_KEY production
-vercel env add NEXTAUTH_URL production
-vercel env add NEXTAUTH_SECRET production
 vercel env add CRON_SECRET production
 vercel env add NEXT_PUBLIC_APP_URL production
 

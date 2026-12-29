@@ -102,7 +102,7 @@ Las pruebas autenticadas usan cuentas existentes y aisladas. El aprovisionamient
 Consultar `.env.example`. Como mínimo:
 
 - Supabase y URLs de base de datos.
-- `NEXTAUTH_SECRET`, `INTERNAL_AUTH_SECRET` y `CRON_SECRET`.
+- `INTERNAL_AUTH_SECRET` y `CRON_SECRET`.
 - Vercel KV.
 - Stripe de plataforma y Stripe Connect.
 - Brevo con remitente verificado.
