@@ -76,7 +76,7 @@ export type NoticeCreated = {
  * permiso no recibe avisos sobre la gimnasta: es el mismo permiso que el
  * portal exige para mostrar horario y asistencia.
  */
-function recipientGuardians(input: { organizationId: string; athleteSet: SQL; onDate: SQL }) {
+export function recipientGuardians(input: { organizationId: string; athleteSet: SQL; onDate: SQL }) {
   return sql`
     select distinct g.id as guardian_id, g.auth_user_id
     from (${input.athleteSet}) as target(athlete_id)
@@ -122,7 +122,7 @@ function siteAthletes(organizationId: string, locationId: string, onDate: SQL) {
  * El estado del correo se decide aquí: sin cuenta vinculada no hay a quién
  * escribir (la academia lo ve), y una preferencia desactivada se respeta.
  */
-async function createNotice(tx: Tx, input: {
+export async function createNotice(tx: Tx, input: {
   organizationId: string;
   locationId: string;
   kind: FamilyNoticeKind;
@@ -352,7 +352,7 @@ export async function deliverNoticeEmails(
  * El cambio y el aviso ya están guardados: un fallo al enviar no puede
  * contestar que no se hizo. Lo pendiente lo recoge el cron.
  */
-async function deliverAfterCommit(scope: { organizationId: string; noticeId: string }): Promise<NoticeDelivery | null> {
+export async function deliverAfterCommit(scope: { organizationId: string; noticeId: string }): Promise<NoticeDelivery | null> {
   try {
     return await deliverNoticeEmails(scope);
   } catch (error) {

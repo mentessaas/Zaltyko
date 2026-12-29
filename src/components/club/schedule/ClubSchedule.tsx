@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { cn } from "@/lib/utils";
 import type { getClassChoices, WeekClass } from "@/modules/scheduling/application/club-week";
+import type { DaysOff } from "@/modules/family-access/domain/days-off";
 import { addDays, isoWeekday, localDateOf } from "@/modules/scheduling/domain/calendar";
 
 import { ClassBlock } from "../ClassBlock";
@@ -17,6 +18,7 @@ import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { clock, minutesOfDay } from "../today/day";
 import { ClassDetails } from "./ClassDetails";
+import { CloseDays } from "./CloseDays";
 import { NewClass, type NewClassSlot } from "./NewClass";
 import {
   capital,
@@ -52,6 +54,8 @@ export interface ClubScheduleProps {
   hasPlans?: boolean;
   /** Changing one day tells the families: only where that is on. */
   tellsFamilies: boolean;
+  /** Closing the club some days, with the holidays ahead. Without it there is no such button. */
+  holidays?: DaysOff[] | null;
   /** The demo: the clock stands still at `readAt`. */
   still?: boolean;
 }
@@ -82,6 +86,7 @@ export function ClubSchedule(props: ClubScheduleProps) {
   }
   const [openId, setOpenId] = useState<string | null>(null);
   const [slot, setSlot] = useState<NewClassSlot | null>(null);
+  const [closing, setClosing] = useState(false);
   const [said, setSaid] = useState("");
   const status = useRef<HTMLParagraphElement>(null);
   const open = classes.find(({ id }) => id === openId);
@@ -91,11 +96,13 @@ export function ClubSchedule(props: ClubScheduleProps) {
     if (onLeave.current) return onLeave.current();
     setOpenId(null);
     setSlot(null);
+    setClosing(false);
   };
   /** Something may have been saved: what is shown is read again. */
   const leaveAndRead = () => {
     setOpenId(null);
     setSlot(null);
+    setClosing(false);
     router.refresh();
   };
 
@@ -110,6 +117,7 @@ export function ClubSchedule(props: ClubScheduleProps) {
   const changed = (text: string) => {
     setOpenId(null);
     setSlot(null);
+    setClosing(false);
     setSaid(text);
     router.refresh();
     requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
@@ -392,7 +400,12 @@ export function ClubSchedule(props: ClubScheduleProps) {
       </div>
 
       {coach ? null : (
-        <p className="mt-6">
+        <p className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+          {props.holidays && !readOnly ? (
+            <ClubButton tone="soft" onClick={() => setClosing(true)}>
+              Cerrar unos días
+            </ClubButton>
+          ) : null}
           <Link
             href={`${href({})}&vista=month`}
             className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
@@ -424,6 +437,21 @@ export function ClubSchedule(props: ClubScheduleProps) {
             onLeave={onLeave}
             onLeaveAndRead={leaveAndRead}
             onChanged={changed}
+          />
+        ) : null}
+      </ClubDialog>
+      <ClubDialog open={closing} onClose={leave} label="Cerrar unos días" className="m-auto max-h-[calc(100dvh-24px)]">
+        {closing ? (
+          <CloseDays
+            organizationId={organizationId}
+            sites={locationId ? sites.filter(({ id }) => id === locationId) : sites}
+            severalSites={sites.length > 1}
+            today={today}
+            holidays={props.holidays ?? []}
+            onClose={leave}
+            onLeave={onLeave}
+            onLeaveAndRead={leaveAndRead}
+            onDone={changed}
           />
         ) : null}
       </ClubDialog>

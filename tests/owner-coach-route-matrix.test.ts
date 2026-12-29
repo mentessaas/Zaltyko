@@ -676,6 +676,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "PUT owner/assistant/route.ts": { guard: "resolveOwnerScope" },
   "DELETE owner/assistant/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/sessions/[sessionId]/change/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
+  "POST owner/days-off/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/family-access-route-helpers.ts" },
   "PATCH owner/athletes/[athleteId]/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/billing/monthly-invoices/issue/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/billing/price-plans/route.ts": { guard: "resolveOwnerScope" },
