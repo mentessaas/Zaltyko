@@ -8,6 +8,7 @@ const SECTIONS: Array<{ title: string; links: Array<{ label: string; href: strin
   {
     title: "Zaltyko",
     links: [
+      { label: "Qué es y quién lo hace", href: "/conoce" },
       { label: "Producto", href: "/features" },
       { label: "Precios", href: "/pricing" },
       { label: "Probar la demo", href: "/demo?origen=pie" },
