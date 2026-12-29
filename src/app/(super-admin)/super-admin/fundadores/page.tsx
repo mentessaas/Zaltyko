@@ -2,9 +2,11 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { listCheckedClubs } from "@/modules/coach-account/application/coach-profile";
+import { listWaitingClubs } from "@/modules/saas-billing/application/first-clubs";
 
 import { ClubCheck } from "./ClubCheck";
 import { FounderPlanForm } from "./FounderPlanForm";
+import { WaitingClubs } from "./WaitingClubs";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +21,16 @@ type OrganizationRow = {
 };
 
 const PLAN_LABELS: Record<string, string> = {
-  free: "Free",
-  starter: "Starter",
-  growth: "Growth",
-  network: "Network",
+  free: "Gratis",
+  starter: "Club",
+  growth: "Club",
+  network: "Varias sedes",
 };
 
 const SOURCE_LABELS: Record<string, string> = {
   bootstrap: "Inicial",
   stripe_subscription: "Suscripción",
-  contract: "Fundador / contrato",
+  contract: "De regalo o por acuerdo",
   trial: "Prueba",
   trial_expired: "Prueba terminada",
 };
@@ -62,18 +64,20 @@ export default async function FounderPlansPage() {
   `);
   const organizations = result.rows as OrganizationRow[];
   // Two things ask for it: confirming the jobs of a coach and opening an event with other clubs.
-  const checked = await listCheckedClubs();
+  const [checked, waiting] = await Promise.all([listCheckedClubs(), listWaitingClubs()]);
 
   return (
     <div className="space-y-6">
       <header>
         <h1 className="font-display text-3xl font-bold">Clubes: plan de regalo y comprobación</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-white/70">
-          Concede Starter o Growth sin cobro a las academias del piloto, con fecha de fin (máximo un año). Al terminar vuelven a
-          Free; si superan sus límites quedan en solo lectura con los datos conservados. Cada concesión queda auditada. Aquí también dices qué clubes has comprobado:
+          Da el plan Club sin cobro, con fecha de fin (máximo un año). Al terminar el club vuelve a Gratis; si tiene más de 30
+          gimnastas, conserva los datos y solo puede consultarlos. Cada regalo queda apuntado. Aquí también dices qué clubes has comprobado:
           llama al contacto que sale en su web o en la lista de su federación, nunca al que pusieron al darse de alta.
         </p>
       </header>
+
+      {waiting ? <WaitingClubs {...waiting} /> : null}
 
       {organizations.length === 0 ? (
         <p className="rounded-xl border border-white/10 bg-white/5 p-5 text-sm text-white/70">

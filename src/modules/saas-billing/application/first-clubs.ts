@@ -103,6 +103,33 @@ export async function hasFirstClubsPlace(input: { organizationId: string; userId
   }
 }
 
+export interface WaitingClub {
+  id: string;
+  club: string;
+  email: string;
+  sports: string[];
+  country: string | null;
+  gymnasts: string | null;
+  need: string | null;
+  joinedAt: string;
+  started: boolean;
+}
+
+/** For the super admin only. Null where there is no list. */
+export async function listWaitingClubs(): Promise<{ given: number; clubs: WaitingClub[] } | null> {
+  const list = await db.execute(sql`select to_regclass('public.club_waitlist') is not null as found`);
+  if (!list.rows[0]?.found) return null;
+  const given = await db.execute(sql`
+    select count(distinct organization_id)::int as n from zaltyko.organization_entitlement_changes where source_reference like ${`${REFERENCE}%`}
+  `);
+  const clubs = await db.execute(sql`
+    select w.id::text as id, w.club, w.email, w.sports, w.country, w.gymnasts, w.need, w.created_at as "joinedAt",
+      exists (select 1 from zaltyko.organization_entitlement_changes c where c.source_reference = ${REFERENCE}::text || w.id::text) as started
+    from public.club_waitlist w order by w.created_at limit 500
+  `);
+  return { given: Number(given.rows[0]!.n), clubs: clubs.rows as unknown as WaitingClub[] };
+}
+
 /** Six months, as the privacy page says. The list also does it by itself, but only when somebody joins. */
 export async function eraseExpiredClubWaitlist(): Promise<number> {
   const list = await db.execute(sql`select to_regclass('public.club_waitlist') is not null as found`);

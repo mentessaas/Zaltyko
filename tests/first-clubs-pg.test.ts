@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
-import { eraseExpiredClubWaitlist, FIRST_CLUBS_PLACES, firstClubsReference, hasFirstClubsPlace } from "@/modules/saas-billing/application/first-clubs";
+import { eraseExpiredClubWaitlist, FIRST_CLUBS_PLACES, firstClubsReference, hasFirstClubsPlace, listWaitingClubs } from "@/modules/saas-billing/application/first-clubs";
 import { getOwnerSaasBillingSnapshot, startOwnerSaasTrial } from "@/modules/saas-billing/application/saas-billing-service";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
@@ -89,6 +89,17 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
     expect(over.entitlement.planCode).toBe("free");
     expect(over.trial).toMatchObject({ eligible: false, months: null });
     await expect(one.start(after)).rejects.toMatchObject({ status: 409, details: { code: "TRIAL_NOT_ELIGIBLE" } });
+  });
+
+  it("tells the super admin who waits and who has started", async () => {
+    const [one, two] = [await club(), await club()];
+    await one.start();
+    const { given, clubs } = (await listWaitingClubs())!;
+    expect(given).toBeGreaterThanOrEqual(1);
+    expect(clubs.filter(({ id }) => [one.waitlistId, two.waitlistId].includes(id)).map(({ id, started }) => [id, started])).toEqual([
+      [one.waitlistId, true],
+      [two.waitlistId, false],
+    ]);
   });
 
   it("leaves a trace of who started it", async () => {
