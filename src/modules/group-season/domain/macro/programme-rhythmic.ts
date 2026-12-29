@@ -4,6 +4,7 @@
  * SOURCED: numbers, years, apparatus, times and names of the apparatus groups. OURS: the element that is proposed in each place, `g` and `after`.
  */
 import type { Level, Skill, Spec } from "./programme";
+import { FOR_ALL_MEXICO, MEXICO } from "./programme-mexico";
 
 export const RHYTHMIC_APPARATUS = ["libres", "cuerda", "aro", "pelota", "mazas", "cinta"] as const;
 export type RhythmicApparatus = (typeof RHYTHMIC_APPARATUS)[number];
@@ -15,9 +16,11 @@ export const RHYTHMIC_WORDS: Record<RhythmicApparatus, string> = {
   mazas: "Mazas",
   cinta: "Cinta",
 };
-type Kind = "individual" | "conjunto";
+export type Kind = "individual" | "conjunto";
+/** Whose categories they are: the RFEG, or the Mexican federation (programme-mexico.ts). */
+export type Rhythmic = "ES" | "MX";
 
-interface Category {
+export interface Category {
   name: string;
   /** Years of birth in 2027, as they are said. */
   born: string;
@@ -36,13 +39,21 @@ interface Category {
   de?: number;
   dc?: readonly [number, number];
   throws?: number;
+  /** How far apart they are in an exchange. */
+  metres?: number;
+  /** Where one rotation is enough for a risk, and what else it says of them. */
+  risk?: string;
   /** What they compete with in 2027: in the national championship and in the Copa Base. */
   apparatus: RhythmicApparatus;
   cup?: RhythmicApparatus;
+  /** With what they begin, when it is more than one. */
+  usual?: readonly RhythmicApparatus[];
+  /** With free hands, where it is another count: difficulties and risks at most. */
+  free?: { db: number; r: number };
   stage: number;
-  jumps: readonly [string, string];
-  balances: readonly [string, string];
-  turns: readonly [string, string];
+  jumps: readonly string[];
+  balances: readonly string[];
+  turns: readonly string[];
 }
 
 /** Requirements, pages 2 to 4; rules, pages 27, 28, 36 and 37; apparatus, page 6. */
@@ -64,6 +75,7 @@ const GROUP: readonly Category[] = [
   { ...INDIVIDUAL[5]!, born: "2012 y antes", page: 10, time: "de 2:15 a 2:30", seconds: 150, da: 0, r: 1, de: 3, dc: [6, 10], throws: 2, apparatus: "aro", cup: undefined },
 ];
 export const CATEGORIES: Record<Kind, readonly Category[]> = { individual: INDIVIDUAL, conjunto: GROUP };
+export const categoriesOf = (of: Rhythmic): Record<Kind, readonly Category[]> => (of === "MX" ? MEXICO : CATEGORIES);
 
 const db = (group: 1 | 2 | 3, after: string, more: Partial<Skill>): Skill => ({ name: "", family: "base", g: 2, after: [after], pick: { from: "rhythmic", groups: [group], values: [] }, ...more });
 
@@ -118,8 +130,10 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   "gr-base": { name: "Medio giro en passé, en relevé", family: "base", g: 1 },
   "gj-1": db(1, "gj-base", { name: "Primer salto" }),
   "gj-2": db(1, "gj-base", { name: "Segundo salto" }),
+  "gj-3": db(1, "gj-base", { name: "Tercer salto" }),
   "gb-1": db(2, "gb-base", { name: "Primer equilibrio" }),
   "gb-2": db(2, "gb-base", { name: "Segundo equilibrio" }),
+  "gb-3": db(2, "gb-base", { name: "Tercer equilibrio" }),
   "gr-1": db(3, "gr-base", { name: "Primera rotación" }),
   "gr-2": db(3, "gr-base", { name: "Segunda rotación" }),
   // Code, page 107: eight seconds with the apparatus always moving.
@@ -139,6 +153,8 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   // Code, page 42: a high throw, two whole rotations under it and the catch.
   ...Object.fromEntries(
     HANDLED.flatMap(([app]): Array<[string, Skill]> => [
+      // Mexico, page 1: in Clase V, one rotation.
+      [`gk-${app}-0`, { name: `Riesgo con ${withThe(app)}: lanzamiento alto, una rotación y recogida`, value: "0,20", family: "acro", g: 2, after: [`ga-${app}-5`] }],
       [`gk-${app}-1`, { name: `Riesgo con ${withThe(app)}: lanzamiento alto, dos rotaciones y recogida`, value: "0,20", family: "acro", g: 2, after: ["gk-rot", `ga-${app}-5`] }],
       [`gk-${app}-2`, { name: `Segundo riesgo con ${withThe(app)}, con otra rotación`, value: "0,20", family: "acro", g: 2, after: [`gk-${app}-1`] }],
     ])
@@ -147,20 +163,24 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   "gc-forma": { name: "Seis formaciones distintas, sin perder las distancias", family: "base", g: 2 },
   "gc-cc-1": { name: "Colaboración sin rotación, con las cinco", family: "base", g: 2 },
   "gc-cc-2": { name: "Segunda colaboración sin rotación", family: "base", g: 1 },
+  "gc-cc-3": { name: "Tercera colaboración sin rotación", family: "base", g: 2, after: ["gc-cc-1"] },
   "gc-cr-1": { name: "Colaboración con rotación del cuerpo", family: "base", g: 2, after: ["gk-rot"] },
   "gc-cr-2": { name: "Segunda colaboración con rotación", family: "base", g: 2, after: ["gk-rot"] },
+  "gc-cr-3": { name: "Tercera colaboración con rotación", family: "base", g: 2, after: ["gc-cr-1"] },
   "gc-la-1": { name: "Colaboración con lanzamiento o recogida múltiple", family: "base", g: 2, after: ["gc-de-1"] },
   "gc-la-2": { name: "Segunda colaboración con lanzamiento o recogida múltiple", family: "base", g: 2, after: ["gc-de-1"] },
+  "gc-la-3": { name: "Tercera colaboración con lanzamiento o recogida múltiple", family: "base", g: 2, after: ["gc-la-1"] },
   "gc-de-1": { name: "Primer intercambio, de las cinco", family: "base", g: 1 },
   "gc-de-2": { name: "Segundo intercambio, a más distancia", family: "base", g: 2, after: ["gc-de-1"] },
   "gc-de-3": { name: "Tercer intercambio, con una dificultad", family: "base", g: 2, after: ["gc-de-1"] },
+  "gc-de-4": { name: "Cuarto intercambio, con otra dificultad", family: "base", g: 2, after: ["gc-de-2"] },
 };
 function withThe(app: RhythmicApparatus): string {
   return { libres: "", cuerda: "la cuerda", aro: "el aro", pelota: "la pelota", mazas: "las mazas", cinta: "la cinta" }[app];
 }
 
 /** Requirements, page 7 and 11; Code, pages 107 and 109, and for juniors, pages 126 and 227. */
-export const FOR_ALL_RHYTHMIC: Record<Kind, readonly string[]> = {
+const FOR_ALL_SPAIN: Record<Kind, readonly string[]> = {
   individual: [
     "Menos de 3 dificultades corporales: −0,30",
     "Sin salto, sin equilibrio o sin rotación: −0,30 por cada grupo que falte",
@@ -177,30 +197,40 @@ export const FOR_ALL_RHYTHMIC: Record<Kind, readonly string[]> = {
     "Dos combinaciones de pasos de danza de 8 s, y dos cambios de ritmo o efectos con la música, por el Código júnior: −0,30 por cada uno que falte",
   ],
 };
+export const FOR_ALL_RHYTHMIC: Record<Rhythmic, Record<Kind, readonly string[]>> = { ES: FOR_ALL_SPAIN, MX: FOR_ALL_MEXICO };
 
 const req = (code: string, id: string, choice?: string) => ({ code, skills: [id], ...(choice ? { choice } : {}) });
 
 /** One category with the exercises that this group prepares. */
-export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly RhythmicApparatus[]): Level {
-  const one = CATEGORIES[kind][n]!;
-  const mine = exercises?.length ? exercises : [one.apparatus];
+export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly RhythmicApparatus[], of: Rhythmic = "ES"): Level {
+  const one = categoriesOf(of)[kind][n]!;
+  const mexico = of === "MX";
+  const mine = exercises?.length ? exercises : (one.usual ?? [one.apparatus]);
   const held = mine.filter((app): app is Exclude<RhythmicApparatus, "libres"> => app !== "libres");
   const group = kind === "conjunto";
   /** Who competes with free hands handles something every day too: what the Copa Base asks for, or what comes in the next category. Not judged. */
   const practice: ReadonlyArray<Exclude<RhythmicApparatus, "libres">> = held.length ? held : ["cuerda", "pelota"];
   /** With exchanges there is less room for difficulties without them: one of each group. */
-  const alone = one.de ? one.db - one.de : one.db;
+  const free = one.free && mine.includes("libres") ? one.free : undefined;
+  const alone = one.de ? Math.min(4, one.db - one.de) : Math.max(held.length || !free ? one.db : 0, free?.db ?? 0);
   const cap = one.cap ? `Cada una, hasta ${one.cap}` : "Cada una, sin límite de valor";
   const DB: Spec = {
-    gear: [`Hasta ${one.db} dificultades${one.de ? ", con los intercambios" : ""}`, cap, "Mínimo un salto, un equilibrio y una rotación"],
+    gear: [
+      free && !held.length ? `Hasta ${free.db} dificultades` : `Hasta ${one.db} dificultades${one.de ? ", con los intercambios" : ""}`,
+      ...(free && held.length && free.db !== one.db ? [`A manos libres, hasta ${free.db}`] : []),
+      cap,
+      "Mínimo un salto, un equilibrio y una rotación",
+    ],
     ...(one.cap ? { vd: one.cap } : {}),
     d: "La nota suma sus valores",
     bonus: [],
     reqs: [
       req("Salto", "gj-1"),
       ...(alone > 3 ? [req("Salto", "gj-2")] : []),
+      ...(alone > 6 ? [req("Salto", "gj-3")] : []),
       req("Equilibrio", "gb-1"),
       ...(alone > 4 ? [req("Equilibrio", "gb-2")] : []),
+      ...(alone > 7 ? [req("Equilibrio", "gb-3")] : []),
       req("Rotación", "gr-1"),
       ...(alone > 5 ? [req("Rotación", "gr-2")] : []),
     ],
@@ -210,19 +240,21 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
       ? ["No se juzga: se compite a manos libres", one.cup && !group ? "Para la Copa Base y para el año que viene" : "Para el año que viene"]
       : group
         ? [`${mine.map((app) => RHYTHMIC_WORDS[app]).join(" y ")}, cinco iguales`]
-        : [`De 1 a ${one.da} dificultades de aparato`, `Hasta ${one.r} riesgos`],
+        : [`De 1 a ${one.da} dificultades de aparato`, `Hasta ${one.r} riesgos${free && free.r !== one.r ? `, y a manos libres, hasta ${free.r}` : ""}`, ...(one.risk ? [one.risk] : [])],
     d: held.length && !group ? "Los elementos de aparato, y con ellos las dificultades" : "Los elementos de aparato",
     bonus: [],
     reqs: held.length
       ? held.flatMap((app) => [
           ...HANDLING[app].map((_, i) => req("Base", `ga-${app}-${i}`)),
-          ...(group ? [] : [req("DA", `ga-${app}-6`), req("DA", `ga-${app}-7`), req("R", `gk-${app}-1`, one.r > 2 ? "no es obligatorio: suma, y con uno se empieza" : "no es obligatorio: suma")]),
+          // Of the Mexican programme, a risk too in the routine with free hands: two rotations in a row.
+          ...(free && app === held[0] ? [req("R", "gk-rot", "a manos libres")] : []),
+          ...(group ? [] : [req("DA", `ga-${app}-6`), req("DA", `ga-${app}-7`), req("R", `gk-${app}-${one.risk ? 0 : 1}`, one.r > 2 ? "no es obligatorio: suma, y con uno se empieza" : "no es obligatorio: suma")]),
         ])
       : practice.flatMap((app) => HANDLING[app].flatMap(([, g], i) => (g <= (one.stage ? 2 : 1) && i < 3 ? [req("Base", `ga-${app}-${i}`)] : []))),
     comp: group || !held.length || one.r < 3 ? [] : held.map((app) => `gk-${app}-2`),
   };
   const CJ: Spec = {
-    gear: [`De ${one.dc?.[0]} a ${one.dc?.[1]} colaboraciones`, ...(one.de ? [`Mínimo ${one.de} intercambios`] : ["Sin intercambios"])],
+    gear: [`De ${one.dc?.[0]} a ${one.dc?.[1]} colaboraciones`, ...(one.de ? [`${mexico ? "" : "Mínimo "}${one.de} intercambios${one.metres ? `, a ${one.metres} metros` : ""}`] : ["Sin intercambios"])],
     d: "Lo que hacen juntas",
     bonus: [],
     reqs: [
@@ -231,9 +263,11 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
       ...Array.from({ length: one.de ?? 0 }, (_, i) => req("DE", `gc-de-${i + 1}`)),
       req("CC", "gc-cc-1"),
       req("CC", "gc-cc-2"),
+      ...(one.throws === 3 ? [req("CC", "gc-cc-3")] : []),
       req("CR", "gc-cr-1"),
       req("CR", "gc-cr-2"),
-      ...(one.throws ? [req("Lanz.", "gc-la-1"), req("Lanz.", "gc-la-2")] : []),
+      ...(one.throws === 3 ? [req("CR", "gc-cr-3")] : []),
+      ...Array.from({ length: one.throws ?? 0 }, (_, i) => req("Lanz.", `gc-la-${i + 1}`)),
     ],
   };
   const EJ: Spec = {
@@ -243,8 +277,9 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
     reqs: [req("S", "gs-1"), req("S", "gs-2"), req("Música", "gs-dinamica", "o efectos con la música")],
   };
   return {
-    id: `${group ? "Conj." : "Ind."} ${one.name}`,
-    name: `${one.name} Base${group ? ", conjunto" : ""}`,
+    id: mexico ? one.name : `${group ? "Conj." : "Ind."} ${one.name}`,
+    name: mexico ? one.name : `${one.name} Base${group ? ", conjunto" : ""}`,
+    ...(mexico ? { by: "fmg" as const } : {}),
     sport: "gr",
     stage: one.stage,
     page: one.page,
@@ -255,10 +290,12 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
     handles: practice.map((app) => RHYTHMIC_WORDS[app]),
     seconds: one.seconds,
     group,
-    propose: { "gj-1": one.jumps[0], "gj-2": one.jumps[1], "gb-1": one.balances[0], "gb-2": one.balances[1], "gr-1": one.turns[0], "gr-2": one.turns[1] },
+    propose: Object.fromEntries(
+      ([["gj", one.jumps], ["gb", one.balances], ["gr", one.turns]] as const).flatMap(([id, figs]) => figs.map((fig, i) => [`${id}-${i + 1}`, fig]))
+    ),
     spec: { DB, AP, CJ, EJ },
   };
 }
 /** The categories of one kind, each one with what it competes with; the one of this group, with its own exercises. */
-export const rhythmicLevels = (kind: Kind, n: number, exercises?: readonly RhythmicApparatus[]): readonly Level[] =>
-  CATEGORIES[kind].map((_, i) => rhythmicLevel(kind, i, i === n ? exercises : undefined));
+export const rhythmicLevels = (kind: Kind, n: number, exercises?: readonly RhythmicApparatus[], of: Rhythmic = "ES"): readonly Level[] =>
+  categoriesOf(of)[kind].map((_, i) => rhythmicLevel(kind, i, i === n ? exercises : undefined, of));

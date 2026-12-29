@@ -7,7 +7,8 @@ import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { MAIN_NAME, weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { dScore, rateOf, type Track } from "@/modules/group-season/domain/macro/macro";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
-import { appsOf, sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
+import { appsOf, sportOf, type Level, type Sport } from "@/modules/group-season/domain/macro/programme";
+import { MEXICO_DOCUMENT } from "@/modules/group-season/domain/macro/programme-mexico";
 import { allApps, decimal, hoursText, judged, macroHeadline, macroNotes, SPORT_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
 
@@ -32,6 +33,8 @@ export function MacroScreen({
   changeLabel,
   onMark,
   onPick,
+  onAsk,
+  docsHref,
 }: {
   season: MacroSeason;
   look: LeotardLook;
@@ -47,6 +50,9 @@ export function MacroScreen({
   changeLabel: string;
   onMark?: (track: Track, mark: number) => void;
   onPick?: (track: Track, fig: string) => void;
+  onAsk?: (id: string, on: boolean, name: string) => void;
+  /** What the federation of the club publishes. */
+  docsHref?: string;
 }) {
   const { plan, weeks } = season;
   const { level, meets } = plan.input;
@@ -66,7 +72,9 @@ export function MacroScreen({
     ["Competición principal", dayText(main.date), main.name === MAIN_NAME ? weekdayOf(main.date) : main.name],
     sport === "gr"
       ? ["Dificultad corporal", decimal(dScore(plan, "DB").points!), "en cada ejercicio, con lo que llega a tiempo"]
-      : [
+      : level.own
+        ? ["Vuestra lista", String(judged(plan).length), `elementos, en ${allApps(plan).replace(/^de /, "")}`]
+        : [
           "Nota D que se prepara",
           fixed ? decimal(scores.reduce((sum, one) => sum + one.points!, 0)) : sport === "gam" ? `${decimal(scores.reduce((sum, one) => sum + (one.points ?? 0), 0))} + salto` : "RC + VD",
           fixed || sport === "gam" ? (bonus ? `y hasta ${decimal(bonus)} de bonificación` : `suma ${allApps(plan)}`) : "según los elementos que elijas",
@@ -92,7 +100,7 @@ export function MacroScreen({
         </h1>
         <p className="relative mt-3 text-lg print:text-sm">{about}</p>
         <p className="relative print:text-sm">
-          {DOCUMENT[sport]}, página {level.page}.
+          {level.own ? "Nivel escrito por tu club." : `${level.by === "fmg" ? MEXICO_DOCUMENT.text : DOCUMENT[sport]}, página ${level.page}.`}
         </p>
         <dl className="relative mt-6 grid gap-x-7 gap-y-4 sm:grid-cols-3 print:mt-3 print:grid-cols-3">
           {facts.map(([name, value, unit]) => (
@@ -122,12 +130,12 @@ export function MacroScreen({
         </div>
       </section>
       {notes.map((note) => (
-        <p key={note} className="mt-3 max-w-[90ch] rounded-[18px] bg-club-fill p-4 font-medium">
+        <p key={note} className="mt-3 max-w-[90ch] rounded-[18px] bg-club-fill p-4 font-medium print:mt-1.5 print:max-w-none print:rounded-lg print:p-2 print:text-xs">
           {note}
         </p>
       ))}
 
-      <section className="mt-9 print:mt-3 print:[zoom:0.93]">
+      <section className="mt-9 print:mt-3 print:[zoom:0.87]">
         <h2 className="text-[26px] font-bold lg:text-[32px]">Plan gráfico</h2>
         <p className="mb-4 mt-2 max-w-[76ch] print:hidden">Se cuenta hacia atrás desde la competición principal. Toca un microciclo para ver sus sesiones.</p>
         <MacroChart
@@ -145,7 +153,7 @@ export function MacroScreen({
 
       <MacroWeek season={season} week={week} today={today} planOf={planOf} onWeek={setChosen} />
       <MacroPhysical season={season} />
-      <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} />
+      <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} onAsk={onAsk} docsHref={docsHref} />
 
       <section className="mt-9 print:break-inside-avoid print:[zoom:0.8]">
         <h2 className="text-[26px] font-bold lg:text-[32px]">Controles y competiciones</h2>
@@ -165,7 +173,7 @@ export function MacroScreen({
         </ol>
       </section>
 
-      <SeasonSources ours={<Ours rate={rateOf(plan.stage)} sport={sport} />} sources={[...SOURCES[sport], ...PHYSICAL_SOURCES]} />
+      <SeasonSources ours={<Ours rate={rateOf(plan.stage)} sport={sport} />} sources={[...sourcesOf(level), ...PHYSICAL_SOURCES]} />
     </div>
   );
 }
@@ -222,6 +230,13 @@ const SOURCES: Record<Sport, readonly Source[]> = {
     ["Escala de 0 a 4, no pasar de elemento sin un 3, la barra y las pruebas físicas.", "", "FIG, programa por edades, páginas 40 a 72", "https://www.gymnastics.sport/site/pages/education/agegroup-rg-manual-e.pdf#page=47"],
     ["Grupos técnicos de cada aparato, riesgos y pasos de danza.", "", "FIG, Código de Puntuación 2025–2028", "https://www.gymnastics.sport/publicdir/rules/files/en_1.1%20-%20RG%20Code%20of%20Points%202025-2028%20-%20valid%20from%201st%20April%202025.pdf#page=29"],
   ],
+};
+
+/** The first one of each sport is the programme of its level: the Spanish one, the Mexican one, or none, when the club has written it. */
+const sourcesOf = (level: Level): readonly Source[] => {
+  const [programme, ...rest] = SOURCES[sportOf(level)];
+  if (level.own) return rest;
+  return [level.by === "fmg" ? ([programme![0], "La copia es de la asociación de Ciudad de México.", MEXICO_DOCUMENT.text, MEXICO_DOCUMENT.href] as const) : programme!, ...rest];
 };
 
 /** What no document gives. It is said first, because it is where her eye is needed. */

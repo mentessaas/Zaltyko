@@ -28,7 +28,7 @@ const answers: PlayAnswers = {
 /** They compete Base 4. */
 const competing: MacroAnswers = {
   who: "base4", programme: "rfeg-2027", from: "2026-09-07", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [{ date: "2027-02-20", name: "Control de club" }],
-  off: OFF, days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 10, picks: {}, exercises: [], controls: [], past: [],
+  off: OFF, days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 10, picks: {}, exercises: [], own: null, asks: [], controls: [], past: [],
 };
 const start = firstAnswers({ today: TODAY, country: "ES", days: [1, 3, 5], minutes: 60, girls: 10, youngest: 7 });
 const props = (change: Partial<GroupSeasonProps> = {}): GroupSeasonProps => ({
@@ -271,7 +271,10 @@ describe("the macrocycle of a group that competes", () => {
     unmount();
     render(<GroupSeason {...props({ saved: null, country: "MX" })} />);
     fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
-    expect(screen.getByText(/Los niveles de México son de USA Gymnastics/)).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Compiten en femenil, por niveles" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("group", { name: "Compiten en femenil, por niveles" })).getByRole("button", { name: "Nivel 6" }));
+    expect(screen.getByText("Desde 8 años. Puntos mínimos: 32,00 en la suma y 7,60 en cada aparato.")).toBeTruthy();
+    expect(screen.getByText(/En México los niveles son de USA Gymnastics, que no deja copiar ni resumir/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Base 2" })).toBeNull();
   });
 

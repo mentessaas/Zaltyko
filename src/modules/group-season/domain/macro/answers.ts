@@ -5,9 +5,10 @@ import { cleanRoutines, routinesSchema, type SavedRoutines } from "../routines/s
 import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from "../shared";
 import { choicesFor } from "./code";
 import { buildMacro, isForeseen, marksAt, READY, type Control, type Macro, type Week } from "./macro";
-import { RFEG_BASE, SKILL, type Level, type Sport } from "./programme";
+import { RFEG_BASE, SKILL, type App, type Level, type Sport } from "./programme";
+import { ASKS_MOST, broughtBy, knownAs, OWN_NAME_MOST, ownLevel, placeOf, writtenApps, type OwnLevel } from "./own";
 import { RFEG_GAM } from "./programme-men";
-import { CATEGORIES, RHYTHMIC_APPARATUS, rhythmicLevel, rhythmicLevels, type RhythmicApparatus } from "./programme-rhythmic";
+import { categoriesOf, RHYTHMIC_APPARATUS, rhythmicLevel, rhythmicLevels, type Category, type Kind, type Rhythmic, type RhythmicApparatus } from "./programme-rhythmic";
 
 /**
  * What is kept of the season of a group that competes: the answers of who coaches it, never the plan, which is made again
@@ -18,27 +19,58 @@ export const BASE_LEVELS = ["base1", "base2", "base3", "base4", "base5", "base6"
 export const MEN_LEVELS = ["gam1", "gam2", "gam3", "gam4", "gam5"] as const;
 export const ALONE_LEVELS = ["gri1", "gri2", "gri3", "gri4", "gri5", "gri6"] as const;
 export const GROUP_LEVELS = ["grc1", "grc2", "grc3", "grc4", "grc5", "grc6"] as const;
-export const MACRO_LEVELS = [...BASE_LEVELS, ...MEN_LEVELS, ...ALONE_LEVELS, ...GROUP_LEVELS] as const;
+/** Of Mexico: its classes, alone and in a group. */
+export const MEXICO_ALONE = ["mxi1", "mxi2", "mxi3", "mxi4", "mxi5", "mxi6", "mxi7"] as const;
+export const MEXICO_GROUP = ["mxc1", "mxc2", "mxc3", "mxc4"] as const;
+/** The ones that a club writes itself, one for each sport. */
+export const OWN_LEVELS = ["own-gaf", "own-gam", "own-gr"] as const;
+export const MACRO_LEVELS = [...BASE_LEVELS, ...MEN_LEVELS, ...ALONE_LEVELS, ...GROUP_LEVELS, ...MEXICO_ALONE, ...MEXICO_GROUP, ...OWN_LEVELS] as const;
 export type MacroLevel = (typeof MACRO_LEVELS)[number];
 /** Whether that level competes: it has a macrocycle. */
 export const isBase = (who: string): who is MacroLevel => (MACRO_LEVELS as readonly string[]).includes(who);
-export const sportOfWho = (who: MacroLevel): Sport => (who.startsWith("base") ? "gaf" : who.startsWith("gam") ? "gam" : "gr");
+export const isOwn = (who: string): who is (typeof OWN_LEVELS)[number] => (OWN_LEVELS as readonly string[]).includes(who);
+export const sportOfWho = (who: MacroLevel): Sport => (isOwn(who) ? (who.slice(4) as Sport) : who.startsWith("base") ? "gaf" : who.startsWith("gam") ? "gam" : "gr");
+/** Which category of rhythmic of a federation it is. */
+export function rhythmicOf(who: string): { of: Rhythmic; kind: Kind; n: number; category: Category } | null {
+  const read = /^(gr|mx)([ic])(\d)$/.exec(who);
+  if (!read) return null;
+  const of = read[1] === "mx" ? "MX" : "ES";
+  const kind = read[2] === "i" ? "individual" : "conjunto";
+  const n = Number(read[3]) - 1;
+  const category = categoriesOf(of)[kind][n];
+  return category ? { of, kind, n, category } : null;
+}
 /** What a rhythmic group prepares when she has not said it: what its category competes with this year. */
-export const usualExercises = (who: MacroLevel): RhythmicApparatus[] =>
-  sportOfWho(who) === "gr" ? [CATEGORIES[who.startsWith("gri") ? "individual" : "conjunto"][Number(who.slice(3)) - 1]!.apparatus] : [];
-export function levelsOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[]): readonly Level[] {
+export const usualExercises = (who: MacroLevel): RhythmicApparatus[] => {
+  if (who === "own-gr") return ["aro"];
+  const category = rhythmicOf(who)?.category;
+  return category ? [...(category.usual ?? [category.apparatus])] : [];
+};
+/** What a level is made of, besides its name. */
+interface Written {
+  exercises?: readonly RhythmicApparatus[];
+  own?: OwnLevel | null;
+  asks?: readonly string[];
+}
+const UNWRITTEN: OwnLevel = { name: "Nivel propio", stage: 3, five: false };
+export function levelsOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[], written: Written = {}): readonly Level[] {
+  if (isOwn(who)) return [levelOf(who, exercises, written)];
   if (sportOfWho(who) === "gam") return RFEG_GAM;
-  if (sportOfWho(who) === "gr") return rhythmicLevels(who.startsWith("gri") ? "individual" : "conjunto", Number(who.slice(3)) - 1, exercises);
+  const rhythmic = rhythmicOf(who);
+  if (rhythmic) return rhythmicLevels(rhythmic.kind, rhythmic.n, exercises, rhythmic.of);
   return RFEG_BASE;
 }
-export function levelOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[]): Level {
+export function levelOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[], { own, asks = [] }: Written = {}): Level {
+  if (isOwn(who)) return ownLevel(sportOfWho(who), own ?? UNWRITTEN, asks, exercises);
   if (sportOfWho(who) === "gam") return RFEG_GAM[MEN_LEVELS.indexOf(who as (typeof MEN_LEVELS)[number])]!;
-  if (sportOfWho(who) === "gr") return rhythmicLevel(who.startsWith("gri") ? "individual" : "conjunto", Number(who.slice(3)) - 1, exercises);
+  const rhythmic = rhythmicOf(who);
+  if (rhythmic) return rhythmicLevel(rhythmic.kind, rhythmic.n, exercises, rhythmic.of);
   return RFEG_BASE[BASE_LEVELS.indexOf(who as (typeof BASE_LEVELS)[number])]!;
 }
-/** Routines that one gymnast, or one group of five, prepares at once. */
-export const EXERCISES_MOST = 3;
+/** Routines that one gymnast, or one group of five, prepares at once: the four of the all-around. */
+export const EXERCISES_MOST = 4;
 
+const APP_NAMES: Partial<Record<App, string>> = { VT: "salto", UB: "paralelas", BB: "barra", FX: "suelo", PH: "caballo con arcos", SR: "anillas", PB: "paralelas", HB: "barra fija", DB: "dificultades corporales" };
 /** With less than an hour there is no room for two apparatus and the strength. */
 export const TRAINING_MINUTES = { min: 60, max: 240 } as const;
 export const MEETS_MOST = 6;
@@ -69,6 +101,13 @@ const planShape = {
   picks: z.record(z.string().max(20), z.string().max(8)),
   /** Of rhythmic: the routines they prepare. Empty in artistic. */
   exercises: z.array(z.enum(RHYTHMIC_APPARATUS)).max(EXERCISES_MOST, `Hasta ${EXERCISES_MOST} ejercicios a la vez.`).transform((all) => [...new Set(all)]),
+  /** Of a level that the club writes: its name and how far on they are. */
+  own: z
+    .object({ name: z.string().trim().min(1, "Pon el nombre del nivel.").max(OWN_NAME_MOST), stage: z.number().int().min(0).max(9), five: z.boolean() })
+    .strict()
+    .nullable(),
+  /** Of that level, what it asks for; of the ones of a federation, what she adds. From the library, or by the name that the season knows. */
+  asks: z.array(z.string().max(24)).max(ASKS_MOST, `Hasta ${ASKS_MOST} elementos.`).transform((all) => [...new Set(all.map(knownAs))]),
 };
 const planSchema = z.object(planShape);
 export type PlanAnswers = z.output<typeof planSchema>;
@@ -79,6 +118,8 @@ export const macroAnswersSchema = z
     ...planShape,
     // Missing in what was saved before there was rhythmic.
     exercises: planShape.exercises.default([]),
+    own: planShape.own.default(null),
+    asks: planShape.asks.default([]),
     from: datesShape.from,
     to: datesShape.to,
     programme: z.literal("rfeg-2027"),
@@ -100,12 +141,20 @@ export const macroAnswersSchema = z
     if (meets.some(({ date }) => date >= main)) wrong("meets", "Las demás competiciones van antes de la principal.");
     if (meets.some(({ date }) => date < from)) wrong("meets", "Una competición queda fuera de la temporada.");
     if (new Set(meets.map(({ date }) => date)).size !== meets.length) wrong("meets", "Hay dos competiciones el mismo día.");
+    if (isOwn(answers.who)) {
+      const sport = sportOfWho(answers.who);
+      if (!answers.own) wrong("own", "Pon el nombre del nivel.");
+      const [empty] = writtenApps(sport).filter((app) => !answers.asks.some((id) => placeOf(id, sport) === app));
+      if (empty) wrong("asks", `Falta qué pide el nivel en ${APP_NAMES[empty]}.`);
+    }
     if (bytesOf(answers) > ANSWERS_BYTES_MOST) wrong("controls", "Son demasiados cambios para una sola temporada.");
   })
   // An element that is no longer in the programme is dropped, and does not close the season of the group.
   .transform(({ routines, ...answers }) => ({
     ...answers,
     ...withClean(routines, answers.who),
+    own: isOwn(answers.who) ? answers.own : null,
+    asks: answers.asks.filter((id) => placeOf(id, sportOfWho(answers.who)) !== null),
     exercises: sportOfWho(answers.who) !== "gr" ? [] : answers.exercises.length ? answers.exercises : usualExercises(answers.who),
     picks: Object.fromEntries(
       Object.entries(answers.picks).filter(([id, fig]) => choicesFor(id, levelOf(answers.who)).some((one) => one.fig === fig))
@@ -158,10 +207,13 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
   for (const { data, until } of plans) {
     // The season began later than that, or its competition was before: it has nothing to say.
     if (until && (until <= mondayOf(from) || data.main < from)) continue;
-    const levels = levelsOf(data.who, data.exercises);
+    const levels = levelsOf(data.who, data.exercises, data);
+    const sport = sportOfWho(data.who);
+    const written = isOwn(data.who);
     const plan = buildMacro({
       levels,
-      level: levels.find(({ id }) => id === levelOf(data.who).id)!,
+      level: written ? levels[0]! : levels.find(({ id }) => id === levelOf(data.who).id)!,
+      ...(written ? { brought: broughtBy(sport, data.own?.stage ?? 0, data.own?.five) } : { extras: data.asks.flatMap((id) => { const app = placeOf(id, sport); return app ? [{ id, app }] : []; }) }),
       from,
       to: answers.to > data.main ? answers.to : data.main,
       meets: [
@@ -253,6 +305,13 @@ export function withEvent(answers: MacroAnswers, event: { id: string; name: stri
     answers,
     today
   );
+}
+
+/** She puts an element in the season, or takes it out of it: from this week on. */
+export function withAsk(answers: MacroAnswers, id: string, on: boolean, today: string): MacroAnswers {
+  const known = knownAs(id);
+  const asks = on ? [...answers.asks.filter((one) => one !== known), known] : answers.asks.filter((one) => one !== known);
+  return macroAnswersFrom({ ...answers, asks }, answers, today);
 }
 
 /** She marks one element, today. */

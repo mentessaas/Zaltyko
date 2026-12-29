@@ -64,7 +64,7 @@ describe("the event in a macrocycle", () => {
   const OTHER = "a0000000-0000-4000-8000-000000000003";
   const answers: MacroAnswers = {
     who: "base3", programme: "rfeg-2027", from: "2026-09-14", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [{ date: "2027-05-08", name: "Autonómico" }],
-    off: [], days: [2, 4], minutes: 90, girls: 9, youngest: 8, picks: {}, exercises: [], controls: [], past: [],
+    off: [], days: [2, 4], minutes: 90, girls: 9, youngest: 8, picks: {}, exercises: [], own: null, asks: [], controls: [], past: [],
   };
   const event = { id: ID, name: "Trofeo Marea", date: "2027-02-27" };
   const TODAY = "2026-12-28";

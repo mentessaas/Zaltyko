@@ -1,0 +1,55 @@
+name: Official documents
+
+# Looks at the documents of the federations that Zaltyko links to, and opens an issue when one of them has changed. It changes nothing by itself:
+# docs/producto/documentos-oficiales.md says what to do with it.
+on:
+  schedule:
+    # Twice a week: what is kept from one look to the next is deleted after seven days without being used.
+    - cron: "20 6 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: official-docs
+  cancel-in-progress: false
+
+env:
+  ISSUE_TITLE: "[docs] Official documents to review"
+
+jobs:
+  look:
+    name: Look at the official documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: What was there the last time
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: seen.json
+          key: official-docs-${{ github.run_id }}
+          restore-keys: official-docs-
+      - id: check
+        name: Look at each one
+        # With this one a failure of the first part is a failure of the step.
+        shell: bash
+        run: node scripts/official-docs/check.mjs --state seen.json --out report.md | tee /dev/stderr | awk '/^news=/' >> "$GITHUB_OUTPUT"
+      - name: Say what has changed
+        if: steps.check.outputs.news == 'true'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const body = require("fs").readFileSync("report.md", "utf8").slice(0, 60000);
+            const { owner, repo } = context.repo;
+            const { data } = await github.rest.search.issuesAndPullRequests({
+              q: `repo:${owner}/${repo} is:issue is:open author:app/github-actions in:title "${process.env.ISSUE_TITLE}"`,
+            });
+            // What was said before and nobody has looked at stays where it is.
+            if (data.items.length) await github.rest.issues.createComment({ owner, repo, issue_number: data.items[0].number, body });
+            else await github.rest.issues.create({ owner, repo, title: process.env.ISSUE_TITLE, body });

@@ -2,8 +2,8 @@ import type { Sport } from "./programme";
 
 /**
  * Whose programme the clubs of each country compete with, in women's artistic (docs/documentacion/Zaltyko/paises, checked on
- * 19 November 2026). Only the RFEG is in Zaltyko. What is of USA Gymnastics cannot be copied nor summarised without its
- * written permission (ADR-0029).
+ * 19 November 2026). In Zaltyko there are the one of the RFEG, for the three, and the one of rhythmic of the Mexican federation. What is of USA
+ * Gymnastics cannot be copied nor summarised without its written permission (ADR-0029).
  */
 const PROGRAMMES: Readonly<Record<string, "ready" | "usag" | "own">> = {
   ES: "ready",
@@ -20,19 +20,25 @@ const PROGRAMMES: Readonly<Record<string, "ready" | "usag" | "own">> = {
   UY: "own",
 };
 
-/** Null when its levels can be chosen: also in a club that has not said where it is, with the name of the federation in sight. */
+/**
+ * Null when what each level asks for is in Zaltyko: also in a club that has not said where it is, with the name of the federation in sight.
+ * Where it is not, the club writes it, and here is why.
+ */
 export function whyNoProgramme(country: string | null, sports: readonly Sport[] = ["gaf"]): string | null {
   const code = country?.toUpperCase() ?? "ES";
   const kind = Object.hasOwn(PROGRAMMES, code) ? PROGRAMMES[code] : undefined;
-  if (kind === "ready") return null;
+  // Of one that has several, it is enough that one of them can be chosen.
+  if (kind === "ready" || (code === "MX" && sports.includes("gr"))) return null;
   const name = nameOf(code);
-  // What is written here of each country is of women's artistic.
-  if (!sports.includes("gaf")) return `Todavía no tenemos el programa de ${name} para esta modalidad. Por ahora solo está el de España.`;
-  if (kind === "usag") {
-    return `Los niveles de ${name} son de USA Gymnastics, que no deja copiarlos ni resumirlos sin permiso escrito. Por eso todavía no podemos hacer aquí el macrociclo de un grupo que compite.`;
+  if (code === "MX" && !sports.includes("gaf")) {
+    return "La Federación Mexicana no tiene publicado su programa varonil 2025–2028, y parte de él es de USA Gymnastics, que no deja copiarlo. Por eso lo escribes tú, con tu documento delante.";
   }
-  if (kind === "own") return `La federación de ${name} publica su propio programa, y todavía no está en Zaltyko. Por ahora solo está el de España.`;
-  return `Todavía no tenemos el programa de niveles de ${name}. Por ahora solo está el de España.`;
+  // What is written here of each country is of women's artistic; in the United States, of the three.
+  if (kind === "usag" && (code === "US" || sports.includes("gaf"))) {
+    return `En ${name} los niveles son de USA Gymnastics, que no deja copiar ni resumir lo que piden sin permiso escrito. Por eso lo escribes tú, con tu documento delante.`;
+  }
+  if (kind === "own" && sports.includes("gaf")) return `La federación de ${name} publica su propio programa, y todavía no está en Zaltyko. Mientras, lo escribes tú, con su documento delante.`;
+  return `Todavía no tenemos el programa de ${name}. Mientras, lo escribes tú, con el documento de tu federación delante.`;
 }
 function nameOf(code: string): string {
   try {

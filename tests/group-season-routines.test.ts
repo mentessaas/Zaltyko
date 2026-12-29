@@ -253,7 +253,7 @@ describe("any routine at all", () => {
 const OFF = [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }];
 const answers = (level: string, change: Partial<MacroAnswers> = {}): MacroAnswers => ({
   who: whoOf(level), programme: "rfeg-2027", from: "2026-09-07", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [],
-  off: OFF, days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 12, picks: {}, exercises: [], controls: [], past: [], ...change,
+  off: OFF, days: [1, 2, 4, 5], minutes: 150, girls: 6, youngest: 12, picks: {}, exercises: [], own: null, asks: [], controls: [], past: [], ...change,
 });
 const again = (one: MacroAnswers) => macroAnswersSchema.parse(JSON.parse(JSON.stringify(one)));
 

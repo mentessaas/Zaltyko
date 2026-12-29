@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -7,12 +8,15 @@ import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { choicesFor } from "@/modules/group-season/domain/macro/code";
 import { bonusOf, dScore, phaseOf, type Macro, type Phase, type Track } from "@/modules/group-season/domain/macro/macro";
 import { appsOf, FOR_ALL, SKILL, specOf, sportOf, type App, type Level, type Req } from "@/modules/group-season/domain/macro/programme";
+import { writtenApps } from "@/modules/group-season/domain/macro/own";
 import { FOR_ALL_MEN } from "@/modules/group-season/domain/macro/programme-men";
 import { FOR_ALL_RHYTHMIC } from "@/modules/group-season/domain/macro/programme-rhythmic";
 import { APP_WORDS, decimal, PHASE_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayNumber, monthOf } from "@/modules/group-season/domain/words-of-days";
 
+import { ClubButton } from "../../controls";
 import { PlaceIcon } from "../PlaceIcon";
+import { FigCodes, useSeasonLibrary } from "../SeasonLibrary";
 import { PLACE } from "./SessionParts";
 
 const PHASE_TONE: Record<Phase, string> = {
@@ -44,6 +48,8 @@ export function MacroProgramme({
   now,
   onMark,
   onPick,
+  onAsk,
+  docsHref,
 }: {
   season: MacroSeason;
   /** The week that the marks are of. */
@@ -51,6 +57,9 @@ export function MacroProgramme({
   /** Missing for who cannot change it now. */
   onMark?: (track: Track, mark: number) => void;
   onPick?: (track: Track, fig: string) => void;
+  /** She puts an element of the library in the season, or takes out one of hers. */
+  onAsk?: (id: string, on: boolean, name: string) => void;
+  docsHref?: string;
 }) {
   const { plan, weeks, answers } = season;
   const { level, levels } = plan.input;
@@ -99,6 +108,16 @@ export function MacroProgramme({
         <div className="min-w-0 leading-snug">
           <b className={cn("font-semibold", late && "text-club-due")}>{next ? said : name}</b>
           {note ? <span className="block text-sm text-club-soft">{note}</span> : null}
+          {onAsk && answers.asks.includes(id) ? (
+            <button
+              type="button"
+              aria-label={`Quitar ${said} de la temporada`}
+              onClick={() => onAsk(id, false, said)}
+              className="-mb-2 flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 print:hidden"
+            >
+              Quitar
+            </button>
+          ) : null}
           {choices.length ? (
             <select
               aria-label={`Elemento para ${name}`}
@@ -117,7 +136,11 @@ export function MacroProgramme({
           ) : null}
         </div>
         <p className="col-start-2 row-start-2 text-[15px] tabular-nums text-club-soft empty:hidden lg:col-start-3 lg:row-start-1 lg:text-club-ink print:col-start-3 print:row-start-1">
-          {fig ? <>{fig} </> : null}
+          {fig ? (
+            <>
+              <FigCodes sport={sport} app={track.app} fig={fig} />{" "}
+            </>
+          ) : null}
           {value ? <b className="font-semibold">{value}</b> : null}
         </p>
         <div className="col-start-3 row-start-1 lg:col-start-4 print:col-start-4">
@@ -143,14 +166,26 @@ export function MacroProgramme({
     );
   };
 
-  const common = commonOf(level);
+  const common = level.own ? null : commonOf(level);
   return (
     <section className="mt-9 print:mt-0 print:break-before-page print:[zoom:0.74]">
-      <h2 className="text-[26px] font-bold lg:text-[32px]">{sport === "gr" ? "Lo que pide su categoría" : "Requisitos del programa, por aparato"}</h2>
+      <h2 className="text-[26px] font-bold lg:text-[32px]">{level.own ? "Lo que pide su nivel" : sport === "gr" ? "Lo que pide su categoría" : "Requisitos del programa, por aparato"}</h2>
+      {level.own ? (
+        <p className="mt-2 max-w-[76ch] font-semibold print:hidden">
+          Esta lista es vuestra. Compárala con el programa de tu federación, con el documento delante: quita lo que no pida y añade lo que falte.
+        </p>
+      ) : null}
       <p className="mt-2 max-w-[76ch] print:hidden">
         El dominio va de 0 a 4, en la escala de la FIG: con 3, el elemento está listo para competir en el país; con 4, a nivel internacional. Es
         el que prevé el plan hasta que lo marcas tú. Cámbialo cuando lo veas y el plan se rehace desde esta semana.
       </p>
+      {docsHref ? (
+        <p className="mt-1 print:hidden">
+          <Link href={docsHref} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+            Documentos oficiales de tu federación
+          </Link>
+        </p>
+      ) : null}
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-club-soft">
         {PHASE_LEGEND.map(([phase, text]) => (
           <li key={phase} className="flex items-center gap-2">
@@ -161,17 +196,19 @@ export function MacroProgramme({
       </ul>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">
         {appsOf(level).map((app) => (
-          <Sheet key={app} plan={plan} app={app} up={levels[plan.rank + 1]?.id ?? ""} span={`De ${monthOf(weeks[0]!.sunday)} a ${monthOf(weeks[plan.main]!.sunday)}`} row={row} />
+          <Sheet key={app} plan={plan} app={app} up={levels[plan.rank + 1]?.id ?? ""} span={`De ${monthOf(weeks[0]!.sunday)} a ${monthOf(weeks[plan.main]!.sunday)}`} row={row} onAsk={onAsk} />
         ))}
       </div>
-      <div className="mt-3 rounded-[22px] bg-club-fill p-4 sm:p-5 print:break-inside-avoid">
-        <h3 className="text-xl font-bold">{common.title}</h3>
-        <ul className="mt-2 grid gap-1.5">
-          {common.rules.map((one) => (
-            <li key={one}>{one}</li>
-          ))}
-        </ul>
-      </div>
+      {common ? (
+        <div className="mt-3 rounded-[22px] bg-club-fill p-4 sm:p-5 print:break-inside-avoid">
+          <h3 className="text-xl font-bold">{common.title}</h3>
+          <ul className="mt-2 grid gap-1.5">
+            {common.rules.map((one) => (
+              <li key={one}>{one}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -179,11 +216,27 @@ export function MacroProgramme({
 /** What is asked of every level alike. */
 function commonOf(level: Level): { title: string; rules: readonly string[] } {
   if (sportOf(level) === "gam") return { title: "En los cinco niveles Base", rules: FOR_ALL_MEN };
-  if (sportOf(level) === "gr") return { title: level.group ? "En todos los conjuntos Base" : "En todas las categorías Base", rules: FOR_ALL_RHYTHMIC[level.group ? "conjunto" : "individual"] };
+  if (level.by === "fmg") return { title: level.group ? "En todos los conjuntos" : "En todas las clases", rules: FOR_ALL_RHYTHMIC.MX[level.group ? "conjunto" : "individual"] };
+  if (sportOf(level) === "gr") return { title: level.group ? "En todos los conjuntos Base" : "En todas las categorías Base", rules: FOR_ALL_RHYTHMIC.ES[level.group ? "conjunto" : "individual"] };
   return { title: "En los diez niveles Base", rules: FOR_ALL };
 }
 
-function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string; span: string; row: (track: Track, code: string, note?: string) => ReactNode }) {
+function Sheet({
+  plan,
+  app,
+  up,
+  span,
+  row,
+  onAsk,
+}: {
+  plan: Macro;
+  app: App;
+  up: string;
+  span: string;
+  row: (track: Track, code: string, note?: string) => ReactNode;
+  onAsk?: (id: string, on: boolean, name: string) => void;
+}) {
+  const library = useSeasonLibrary();
   const { level } = plan.input;
   const spec = specOf(level, app);
   const rhythmic = sportOf(level) === "gr";
@@ -201,6 +254,7 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
   ];
   const steps = mine.filter(({ kind, id }) => kind === "step" || (kind === "option" && !plan.shown.has(id)));
   const bonuses = mine.filter(({ kind }) => kind === "bonus");
+  const added = mine.filter(({ kind }) => kind === "extra");
   const next = mine.filter(({ kind, state }) => kind === "next" && state.some((one) => one !== "espera"));
   const noteOf = ({ choice, limit }: Req) => [choice, limit].filter(Boolean).join(". ");
   const group = (title: string, rows: ReactNode[]) =>
@@ -231,7 +285,7 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
         ))}
       </ul>
       <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid print:break-after-avoid")}>
-        <span>{rhythmic ? "Pide" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
+        <span>{rhythmic ? "Pide" : level.own ? "Nº" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
         <span>Elemento</span>
         <span>Código FIG</span>
         <span>Dominio</span>
@@ -242,7 +296,17 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
       {group("Requisitos del nivel", spec.reqs.flatMap((req) => req.skills.map((id, i) => row(by.get(id)!, req.code, i ? "" : noteOf(req)))))}
       {group("Para completar el valor del ejercicio", (spec.comp ?? []).map((id) => row(by.get(id)!, rhythmic ? "R" : "Salida", by.get(id)!.state[plan.main] === "listo" ? "" : rhythmic ? "Si no llega, se compite sin él" : "Mientras no llegue, se compite con la que ya hacen")))}
       {group("Para la bonificación", bonuses.map((track) => row(track, plan.bonuses.has(track.id) ? `+${decimal(bonusOf(level, spec.bonus.find(({ id }) => id === track.id)?.plus))}` : "Previo")))}
+      {group("Lo que añades tú", added.map((track) => row(track, "Tuyo")))}
       {group("Con el tiempo que queda, hacia el nivel siguiente", next.map((track) => row(track, up)))}
+      {library && onAsk && writtenApps(sportOf(level)).includes(app) ? (
+        <ClubButton
+          tone="soft"
+          className="mt-4 print:hidden"
+          onClick={() => library.choose({ sport: sportOf(level), app }, mine.flatMap(({ fig }) => fig?.split(/ [+/] /) ?? []), (id, name) => onAsk(id, true, name))}
+        >
+          Añadir de la biblioteca <span className="sr-only">en {APP_WORDS[app].toLowerCase()}</span>
+        </ClubButton>
+      ) : null}
     </article>
   );
 }

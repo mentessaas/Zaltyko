@@ -274,6 +274,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
     const labelOf = ({ id, kind }: Track) => {
       if (kind === "bonus") return macro.bonuses.has(id) ? bonusCode : "Previo";
       if (kind === "next") return input.levels[rank + 1]?.id ?? "";
+      if (kind === "extra") return "Tuyo";
       return kind === "step" ? "Previo" : (codeOf(id) ?? "Previo");
     };
     const fresh = learning.map(
@@ -299,8 +300,8 @@ function makeWeek(macro: Macro, n: number): Session[] {
         ids: skills.filter((id) => !SKILL[id]!.open && !inside.has(id) && phaseIn(id)),
       })),
       ...tracks
-        .filter(({ track, phase }) => track.kind === "bonus" && phase && !inside.has(track.id))
-        .map(({ track }) => ({ code: bonusCode, kind: "bonus" as const, ids: [track.id] })),
+        .filter(({ track, phase }) => (track.kind === "bonus" || track.kind === "extra") && phase && !inside.has(track.id))
+        .map(({ track }) => ({ code: track.kind === "extra" ? "Tuyo" : bonusCode, kind: track.kind, ids: [track.id] })),
     ]
       .filter(({ ids }) => ids.length)
       .map((one): Item => {
@@ -308,6 +309,8 @@ function makeWeek(macro: Macro, n: number): Session[] {
         const joined = phase === "consolidacion" && one.ids.length > 1 && week.period !== "transitorio";
         return { ...one, names: one.ids.map(say), phase: joined ? "enlace" : phase, weight: 1 };
       });
+    /** Of a level written by the club, its vault has a number and not a name. */
+    const theVault = (code: string) => code === "Salto" || (app === "VT" && Boolean(level.own));
     // Until the new dismount or vault is there, the best of the ones before that they already do.
     const [oldVault] = Object.entries(input.levels[rank - 1]?.propose ?? {});
     /** The new vault is there by the plan and not by her mark: the one before stays beside it. */
@@ -316,12 +319,14 @@ function makeWeek(macro: Macro, n: number): Session[] {
       const [first] = spec.reqs[0]!.skills;
       held.unshift({ code: "a", ids: [first!], names: [say(first!)], kind: "own", phase: routines ? (stage as Phase) : "consolidacion", weight: 1 });
     }
-    for (const { code, skills: whole } of routines ? all.filter((one) => one.code === "Salto" || (men && one.code === "a" && vault === "a") || isOut(one.code, one.skills)) : []) {
+    for (const { code, skills: whole } of routines ? all.filter((one) => theVault(one.code) || (men && one.code === "a" && vault === "a") || isOut(one.code, one.skills)) : []) {
       const skills = app === "VT" || code === "Salida" ? whole : whole.filter((id) => SKILL[id]!.out);
-      if (skills.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!)) && !(newVault && code === "Salto")) continue;
+      if (skills.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!)) && !(newVault && theVault(code))) continue;
       const ladder = men && app === "VT" ? VAULTS_MEN : (DISMOUNTS[app] ?? []);
-      const before = ladder.slice(0, Math.max(0, ladder.indexOf(skills[0]!)));
-      const usual = before.reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, at) : macro.past.has(id)));
+      const at0 = ladder.indexOf(skills[0]!);
+      // One of the library is not in the ladder: any of ours that they already do is before it, but not one that is left open.
+      const before = at0 < 0 && level.own ? ladder.filter((id) => !SKILL[id]!.pick) : ladder.slice(0, Math.max(0, at0));
+      const usual = [...before].reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, at) : macro.past.has(id)));
       const name = app === "VT" && oldVault ? skillAs(oldVault[0], level, oldVault[1]).said : usual && SKILL[usual]!.name;
       if (name) held.unshift({ code, ids: [usual ?? "vt-paloma"], names: [name], kind: "own", phase: stage as Phase, weight: 1 });
     }
@@ -563,7 +568,7 @@ function prepare(macro: Macro, n: number, sessions: Session[], cap: number): voi
   const working = tracks
     .filter((track) => phaseOf(macro, track, first))
     .sort((a, b) => Number(learnt(a)) - Number(learnt(b)) || b.g - a.g)
-    .map(({ id }) => id);
+    .map(({ id }) => SKILL[id]!.like ?? id);
   const live = meso.weeks.filter((k) => macro.weeks[k]!.dates.length);
   const own = sessions.filter(({ physical }) => physical);
   const split = input.days.length > 3;

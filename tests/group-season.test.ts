@@ -242,7 +242,15 @@ describe("the answers", () => {
   it("know when Easter is, and which holidays fall inside", () => {
     expect([2026, 2027, 2028, 2030].map(easter)).toEqual(["2026-04-05", "2027-03-28", "2028-04-16", "2030-04-21"]);
     expect(usualHolidays("2026-09-14", "2027-06-25", "ES").map(({ name }) => name)).toEqual(["Fiesta del 12 de octubre", "Puente de diciembre", "Navidad", "Semana Santa"]);
-    expect(usualHolidays("2027-01-04", "2027-06-25", "MX").map(({ name }) => name)).toEqual(["Navidad", "Semana Santa"]);
+    expect(usualHolidays("2027-01-04", "2027-06-25", "MX")).toEqual([
+      { name: "Vacaciones de invierno", from: "2026-12-21", to: "2027-01-06" },
+      { name: "Semana Santa", from: "2027-03-22", to: "2027-04-03" },
+    ]);
+    expect(usualHolidays("2026-09-14", "2027-05-25", "US")).toEqual([
+      { name: "Thanksgiving", from: "2026-11-26", to: "2026-11-29" },
+      { name: "Vacaciones de invierno", from: "2026-12-24", to: "2027-01-01" },
+    ]);
+    expect(usualHolidays("2027-01-04", "2027-06-25", "AR").map(({ name }) => name)).toEqual(["Navidad", "Semana Santa"]);
   });
 
   it("start from what the club knows of the group, inside what is allowed", () => {

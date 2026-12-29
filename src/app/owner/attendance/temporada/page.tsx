@@ -5,7 +5,10 @@ import { z } from "zod";
 
 import { ClubShell } from "@/components/club/ClubShell";
 import { GroupSeason } from "@/components/club/season/GroupSeason";
+import { db } from "@/db";
 import { createClient } from "@/lib/supabase/server";
+import { ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG } from "@/modules/element-library/animation/config";
+import { isElementLibraryAvailableForPage } from "@/modules/element-library/application/element-library-service";
 import { getGroupSeason, isSeasonOffered, startingAnswers } from "@/modules/group-season/application/season-service";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
@@ -26,6 +29,8 @@ const querySchema = z.object({
   sessionId: z.guid().optional(),
   /** Its other page: what they take to the competition. */
   ver: z.literal("ejercicios").optional(),
+  /** An element that she brings from the library: its apparatus and its number in the Code. */
+  elemento: z.string().max(40).regex(/^[a-z_]+:[0-9IVX.]+$/).optional().catch(undefined),
 });
 
 /** The season of a group: for the direction and for the coaches of its site, as the plans of its classes. */
@@ -34,8 +39,8 @@ export default async function GroupSeasonPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { organizationId, locationId, groupId, sessionId, ver } = await searchParams;
-  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId, ver });
+  const { organizationId, locationId, groupId, sessionId, ver, elemento } = await searchParams;
+  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId, ver, elemento });
   if (!query.success || !(await isSeasonOffered())) notFound();
   const at = { organizationId: query.data.organizationId, locationId: query.data.locationId };
   const address = new URLSearchParams({ ...at, groupId: query.data.groupId, ...(query.data.sessionId ? { sessionId: query.data.sessionId } : {}) });
@@ -52,7 +57,9 @@ export default async function GroupSeasonPage({
   const found = await readSeason(user.id, query.data.groupId, at);
   if (!found) notFound();
   const { scope, view, look } = found;
+  const library = await isElementLibraryAvailableForPage(db);
   const club = scope.member.role !== "coach";
+  const [apparatus, fig] = query.data.elemento?.split(":") ?? [];
   return (
     <ClubShell member={scope.member} organizationId={scope.organization.id} organizationName={scope.organization.name} locationId={at.locationId}>
       <GroupSeason
@@ -68,6 +75,8 @@ export default async function GroupSeasonPage({
         sessions={view.sessions}
         showing={showing}
         pages={pages}
+        element={apparatus && fig ? { apparatus, fig } : undefined}
+        library={library ? { animations: process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true" } : undefined}
         back={
           query.data.sessionId
             ? { href: `/owner/attendance/plan?${new URLSearchParams({ ...at, sessionId: query.data.sessionId })}`, label: "Volver al plan de la clase" }

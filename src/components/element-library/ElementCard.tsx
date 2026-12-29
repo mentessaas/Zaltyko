@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
@@ -19,6 +20,12 @@ const ElementAnimation = dynamic(
   { ssr: false },
 );
 
+/** Un grupo que prepara una competición, y la dirección de su temporada. */
+export interface ElementSeason {
+  name: string;
+  href: string;
+}
+
 /**
  * Ficha de un elemento (ADR-0029 §1.8 y §2): aparato, grupo, valor, referencia
  * del Código (solo como referencia), descripción si la API la trae, nota de la
@@ -29,6 +36,7 @@ export function ElementCard({
   card,
   animationsEnabled,
   groupLabel,
+  seasons = [],
   onNoteSaved,
   onReload,
 }: {
@@ -36,6 +44,7 @@ export function ElementCard({
   card: CatalogElementCard;
   animationsEnabled: boolean;
   groupLabel?: string | null;
+  seasons?: readonly ElementSeason[];
   onNoteSaved: (note: ElementNoteView | null) => void;
   onReload: () => void;
 }) {
@@ -147,6 +156,23 @@ export function ElementCard({
               </div>
             ))}
           </dl>
+        </section>
+      ) : null}
+
+      {seasons.length && card.figReference ? (
+        <section className="grid gap-2" aria-labelledby={`${noteId}-seasons`}>
+          <h3 id={`${noteId}-seasons`} className={ownerUi.label}>
+            Llevarlo a la temporada de un grupo
+          </h3>
+          <ul className="flex flex-wrap gap-2">
+            {seasons.map(({ href, name }) => (
+              <li key={href}>
+                <Link href={`${href}&${new URLSearchParams({ elemento: `${card.apparatus}:${card.figReference}` })}`} className={ownerUi.secondaryButton}>
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

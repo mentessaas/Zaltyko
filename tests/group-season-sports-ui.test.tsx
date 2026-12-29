@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { startingAsks } from "@/modules/group-season/domain/macro/own";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -69,12 +70,13 @@ describe("each group sees what its sport can prepare", () => {
     const routines = () => within(form.getByRole("group", { name: "¿Qué ejercicios preparan?" })).getAllByRole("button").filter((one) => one.getAttribute("aria-pressed") === "true").map(({ textContent }) => textContent);
     expect(routines()).toEqual(["Aro"]);
     expect(form.getByText(/Aro en el Nacional Base y mazas en la Copa Base\. Dura de 1:10 a 1:20/)).toBeTruthy();
-    // Three at most, and never none.
+    // Four at most, which are the ones of the all-around, and never none.
     fireEvent.click(form.getByRole("button", { name: "Aro" }));
     expect(routines()).toEqual(["Aro"]);
     fireEvent.click(form.getByRole("button", { name: "Mazas" }));
     fireEvent.click(form.getByRole("button", { name: "Pelota" }));
-    expect(routines()).toEqual(["Aro", "Pelota", "Mazas"]);
+    fireEvent.click(form.getByRole("button", { name: "Cuerda" }));
+    expect(routines()).toEqual(["Cuerda", "Aro", "Pelota", "Mazas"]);
     expect(form.getByRole("button", { name: "Cinta" }).hasAttribute("disabled")).toBe(true);
   }, SLOW);
 
@@ -98,14 +100,56 @@ describe("each group sees what its sport can prepare", () => {
     expect(five.getAllByRole("button").filter((one) => one.getAttribute("aria-pressed") === "true")).toHaveLength(1);
   }, SLOW);
 
-  it("does not offer what it does not have in another country", () => {
+  it("has the classes of Mexico in Mexico, and only there", async () => {
     render(<GroupSeason {...props(["gr"], { country: "MX" })} />);
-    expect(screen.getByText(/Todavía no tenemos el programa de México para esta modalidad/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Preparar la temporada" })).toBeNull();
-  });
+    fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
+    const form = within(screen.getByRole("dialog"));
+    expect(form.queryByRole("button", { name: "Alevín Base" })).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Clase IV" }));
+    const routines = within(form.getByRole("group", { name: "¿Qué ejercicios preparan?" }));
+    const on = () => routines.getAllByRole("button").filter((one) => one.getAttribute("aria-pressed") === "true").map((one) => one.textContent);
+    expect(on()).toEqual(["Manos libres", "Cuerda"]);
+    expect(form.getByText(/de 8 y 9 años en el grupo A, de 10 a 12 en el B/)).toBeTruthy();
+    expect(form.getByText(/La final de la Olimpiada Nacional CONADE 2027 es entre abril y junio/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-05-15" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ who: "mxi2", exercises: ["libres", "cuerda"], main: "2027-05-15" });
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Clase IV/));
+    expect(screen.getByText(/Programa competitivo nacional de rítmica 2025–2028, de la Federación Mexicana, página 1/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 3, name: "En todas las clases" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Documentos oficiales de tu federación" }).getAttribute("href")).toMatch(/^\/owner\/documentos\?organizationId=/);
+    expect(document.body.textContent).not.toMatch(/RFEG|undefined|NaN/);
+  }, SLOW);
+
+  it("lets the club write its level where the programme cannot be copied", async () => {
+    render(<GroupSeason {...props(["gam"], { country: "MX" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.click(within(form.getByRole("group", { name: "Compiten en varonil, por niveles" })).getByRole("button", { name: "Nivel 4" }));
+    expect(form.getByText("Desde 7 años.")).toBeTruthy();
+    expect(form.getByText(/no tiene publicado su programa varonil/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-05-15" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ who: "own-gam", own: { name: "Nivel 4", stage: 1, five: false } });
+    await waitFor(() => expect(screen.getByText(/Nivel escrito por tu club/)).toBeTruthy());
+    expect(document.body.textContent).not.toMatch(/RFEG|undefined|NaN/);
+  }, SLOW);
 });
 
 describe("the macrocycle of each sport", () => {
+  it("of a women's level that the club writes: it has no competition routines, and their address opens the year", () => {
+    const answers = compete("own-gaf" as never, { own: { name: "Nivel 7", stage: 5, five: false }, asks: startingAsks("gaf", 5) });
+    render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers, revision: 4 }, showing: "routines" })} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Nivel 7.*vuestra lista/);
+    expect(screen.queryByRole("link", { name: "Los ejercicios" })).toBeNull();
+    expect(screen.getByText("elementos, en los cuatro aparatos")).toBeTruthy();
+    expect(screen.queryByText("Nota D que se prepara")).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Lo que pide su nivel" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object|RFEG/);
+  });
+
   it("of men's: six apparatus, no dance, and no competition routines", () => {
     render(<GroupSeason {...props(["gam"], { saved: { answers: compete("gam2"), revision: 4 }, showing: "routines" })} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Base 2 masculina, con sus 21 requisitos a tiempo");
