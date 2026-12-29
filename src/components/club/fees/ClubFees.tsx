@@ -392,7 +392,7 @@ export function ClubFees(props: ClubFeesProps) {
                         : null}
                       <span className="block text-[15px] text-club-soft lg:hidden">{when}</span>
                       {note ? <span className="block text-[15px] text-club-soft">{note}</span> : null}
-                      {props.canUndo && owes && Number(owes.paidCents) > 0 ? (
+                      {props.canUndo && owes ? (
                         <button
                           type="button"
                           disabled={saving}

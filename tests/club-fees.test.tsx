@@ -156,7 +156,7 @@ describe("saving a payment", () => {
     await start();
     expect(within(screen.getByRole("list", { name: "Qué cuotas paga" })).getAllByRole("listitem").map((item) => item.textContent!.replace(/\s/g, " "))).toEqual(["Alma Vidal, diciembre: 45 €", "Noa Vidal, diciembre: 45 €"]);
     await user.click(screen.getByRole("button", { name: "Efectivo" }));
-    expect(screen.getByText("Si te equivocas, luego puedes quitarlo en «Ver pagos».")).toBeTruthy();
+    expect(screen.getByText("Si te equivocas, luego puedes quitarlo.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Guardar 90\s€ en efectivo$/ }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Pago de Pilar Vidal guardado: 90\s€\. Quedan 45\s€\.$/));
     expect(paid().map(({ body }) => [body.chargeId, body.amountCents, body.method, body.expectedOutstandingCents])).toEqual([["c1", 4500, "cash", 4500], ["c2", 4500, "cash", 4500]]);
@@ -290,6 +290,14 @@ describe("a payment written by mistake", () => {
     await user.click(screen.getByRole("button", { name: "Sí, quitarlo" }));
     expect(await screen.findByRole("button", { name: "Volver a intentarlo" })).toBeTruthy();
     expect((screen.getByRole("button", { name: "No, dejarlo" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("is also reached from who still owes something else", async () => {
+    // Two sisters, one paid by mistake: what is settled is not in what she owes.
+    answer = () => ({ payments: [written] });
+    render(<ClubFees {...props({ canUndo: true })} />);
+    await user.click(screen.getByRole("button", { name: "Ver los pagos de Pilar Vidal" }));
+    expect(await screen.findByRole("button", { name: /Me he equivocado con el pago/ })).toBeTruthy();
   });
 
   it("is not in the demo", () => {

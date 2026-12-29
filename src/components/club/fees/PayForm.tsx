@@ -176,7 +176,7 @@ export function PayForm({ organizationId, family, today, timezone, onCancel, onP
           {error}
         </p>
       ) : null}
-      {plan ? null : <p className="text-club-soft">Si te equivocas, luego puedes quitarlo en «Ver pagos».</p>}
+      {plan ? null : <p className="text-club-soft">Si te equivocas, luego puedes quitarlo.</p>}
       <p className="flex flex-wrap gap-2">
         <ClubButton type="submit" disabled={busy}>
           {busy

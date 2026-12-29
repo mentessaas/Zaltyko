@@ -9,7 +9,7 @@ import { db } from "@/db";
 import { recordManualPaymentForCharge } from "@/modules/billing/application/ledger-service";
 import { listWrittenPayments, undoWrittenPayment } from "@/modules/billing/application/written-payments";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
-import { getMonthFees } from "@/modules/owner-directory/application/club-fees";
+import { getMonthFees, listPaidFees } from "@/modules/owner-directory/application/club-fees";
 import { listPendingFees } from "@/modules/owner-directory/application/pending-fees";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
@@ -50,6 +50,17 @@ describe.skipIf(!disposablePgEnabled)("taking back a payment written by mistake,
     // And it can be written again, well this time.
     await pay(4000);
     expect(await state()).toEqual({ charge: "partially_paid", invoice: "partially_paid" });
+  });
+
+  it("is still found the next month, until there are new fees", async () => {
+    await pay(4500);
+    await db.execute(sql`update zaltyko.charges set service_period_start = service_period_start - interval '1 month', service_period_end = service_period_start - interval '1 day' where organization_id = ${club.organizationId}::uuid`);
+    const paid = async () => (await listPaidFees(await scope(), { page: 1, pageSize: 10 })).items.map(({ paidCents }) => paidCents);
+    expect(await paid()).toEqual([4500]);
+    const noa = await club.athlete("Noa");
+    const other = await family(club, [noa], { name: "Eva", email: `ci-undo-${randomUUID()}@example.invalid`, phone: "+34600000001" });
+    await charge(club, { family: other, athleteId: noa, reference: `V-${randomUUID().slice(0, 6)}`, cents: 3000, paidCents: 3000, dueOn: addDays(club.today, 5), period: `${club.today.slice(0, 7)}-01` });
+    expect(await paid()).toEqual([3000]);
   });
 
   it("takes back one of two and leaves the other", async () => {
