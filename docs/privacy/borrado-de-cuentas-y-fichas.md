@@ -8,6 +8,10 @@ Estado al 14-11-2026.
   candidata SQL** (`docs/deployment/candidates/20261114120000_account_erasure_candidate.sql`,
   con su paso de validación), aplicada en staging y en producción el 15-11-2026.
   Sin ella, suprimir una cuenta desde super-admin responde 503 y no borra nada.
+- **Cada persona borra la suya (29-12-2026):** `/borrar-cuenta` y `DELETE /api/v1/account`
+  (`src/modules/data-rights/application/own-account.ts`), con el mismo motor que super-admin.
+  Pide haber entrado hace menos de diez minutos y escribir el correo. Quien dirige sola un
+  club lo cierra antes. Sin SQL nueva.
 - **Fichas de gimnasta que vinieron de una solicitud (sección 2): pendiente.**
 
 La política declarada por tabla está en
