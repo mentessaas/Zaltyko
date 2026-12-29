@@ -96,6 +96,8 @@ export function macroHeadline({ plan }: MacroSeason, today: string): string {
 
 /** How many weeks there are after the main competition. SOURCED: from four to six (Laffranchi, 2005). */
 const REST_MOST = 6;
+/** Names in the warning: the rest are in red in their place, and fifteen in a row are read by nobody. */
+const LATE_MOST = 5;
 
 /** What she should know before trusting it. */
 export function macroNotes({ plan }: MacroSeason): string[] {
@@ -119,7 +121,7 @@ export function macroNotes({ plan }: MacroSeason): string[] {
   const old = level.most && youngest > level.most ? levels.find(({ most }) => (most ?? 0) >= youngest) : undefined;
   return [
     ...(lost * 2 > reqs.length && sport !== "gr" ? [`Más de la mitad de ${level.name} no llega. Es mejor competir en un nivel más bajo, o dejar este para la temporada que viene.`] : []),
-    ...(late.length ? [`No llegan a 3 sobre 4: ${namesText(late)}. ${what}${plan.input.controls.length ? "" : " Si alguno ya les sale, márcalo más abajo: el plan se rehace con él."}`] : []),
+    ...(late.length ? [`No llegan a 3 sobre 4: ${someNames(late, LATE_MOST)}. ${what}${plan.input.controls.length ? "" : " Si alguno ya les sale, márcalo más abajo: el plan se rehace con él."}`] : []),
     ...(level.most && youngest > level.most
       ? [`En ${level.name} se compite hasta los ${level.most} años que se cumplen ese año, y el más pequeño tiene ${youngest}.${old ? ` Por edad les toca ${old.name}.` : ""}`]
       : []),

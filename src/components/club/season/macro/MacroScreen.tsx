@@ -130,7 +130,7 @@ export function MacroScreen({
         </div>
       </section>
       {notes.map((note) => (
-        <p key={note} className="mt-3 max-w-[90ch] rounded-[18px] bg-club-fill p-4 font-medium">
+        <p key={note} className="mt-3 max-w-[90ch] rounded-[18px] bg-club-fill p-4 font-medium print:mt-1.5 print:max-w-none print:rounded-lg print:p-2 print:text-xs">
           {note}
         </p>
       ))}
