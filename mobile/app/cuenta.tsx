@@ -163,9 +163,8 @@ export default function AccountScreen() {
             tone="ghost"
             wide
             title="Borrar mi cuenta"
-            onPress={() =>
-              void Linking.openURL(`mailto:hola@zaltyko.com?subject=${encodeURIComponent('Quiero borrar mi cuenta')}`)
-            }
+            // The browser asks who she is again before erasing anything.
+            onPress={() => open('/borrar-cuenta')}
           />
         )}
       </View>

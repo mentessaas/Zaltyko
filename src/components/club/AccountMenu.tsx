@@ -107,6 +107,9 @@ export function AccountMenu({ email, alwaysNight = false, help, elsewhere, avata
               {night ? "Modo día" : "Modo noche"}
             </button>
           )}
+          <Link href="/borrar-cuenta" className={row}>
+            Borrar mi cuenta
+          </Link>
           <OwnerSignOutButton className={row} everywhere={everywhere} />
         </div>
       </details>

@@ -6,13 +6,12 @@ import { db } from "@/db";
 import { profiles, memberships, academies, subscriptions, plans, athletes, coaches, classes } from "@/db/schema";
 import { withSuperAdmin } from "@/lib/authz";
 import { logAdminAction } from "@/lib/admin-logs";
-import { getAuthUserEmail, updateAuthUserEmail, deleteAuthUserIfPresent } from "@/lib/supabase/admin-operations";
-import { withTransaction } from "@/lib/db-transactions";
+import { getAuthUserEmail, updateAuthUserEmail } from "@/lib/supabase/admin-operations";
 import {
   AccountErasureError,
-  eraseUserAccount,
   type AccountErasurePreparation,
 } from "@/modules/data-rights/application/account-erasure";
+import { eraseAccount } from "@/modules/data-rights/application/own-account";
 import { getAppUrl } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { config } from "@/config";
@@ -438,20 +437,7 @@ export const DELETE = withSuperAdmin(async (request, context) => {
   let erasureSummary: AccountErasurePreparation | undefined;
 
   try {
-    const erase = () =>
-      eraseUserAccount(
-        {
-          transaction: withTransaction,
-          deleteAuthAccount: deleteAuthUserIfPresent,
-          deleteLegacyProfile: async (deletedProfileId) => {
-            await db.delete(profiles).where(eq(profiles.id, deletedProfileId));
-          },
-        },
-        { profileId, userId: target.userId ?? null, actorUserId: context.userId }
-      );
-    // If she had asked a club to confirm a job, that question goes with her.
-    const { withoutQuestions } = await import("@/modules/coach-account/application/coach-profile");
-    erasureSummary = target.userId ? await withoutQuestions(target.userId, erase) : await erase();
+    erasureSummary = await eraseAccount({ profileId, userId: target.userId ?? null, actorUserId: context.userId });
   } catch (error) {
     if (error instanceof AccountErasureError) {
       if (error.code === "ACCOUNT_ERASURE_AUTH_FAILED") {

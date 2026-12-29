@@ -70,7 +70,7 @@ const sections: LegalSection[] = [
   {
     title: "5. Cuándo los borramos",
     paragraphs: [
-      "Si nos pides cerrar tu cuenta, borramos tus datos en 30 días como máximo. Los del club siguen los plazos del contrato de datos. Lo que la ley obliga a guardar, como las facturas, queda bloqueado hasta que pase su plazo. Las copias de seguridad desaparecen solas a los 30 días.",
+      "Puedes borrar tu cuenta tú mismo en zaltyko.com/borrar-cuenta. Si nos lo pides por correo, borramos tus datos en 30 días como máximo. Los del club siguen los plazos del contrato de datos. Lo que la ley obliga a guardar, como las facturas, queda bloqueado hasta que pase su plazo. Las copias de seguridad desaparecen solas a los 30 días.",
     ],
   },
   {
