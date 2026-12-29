@@ -132,6 +132,53 @@ export async function announceSessionChange(input: {
   });
 }
 
+/** Days without class, or open again: one notice for each site to everybody who gave a class on them. */
+export async function announceDaysOff(input: {
+  organizationId: string;
+  actorUserId: string;
+  familyNoticeIds: readonly string[];
+  sessionIds: readonly string[];
+}): Promise<void> {
+  if (!input.familyNoticeIds.length || !input.sessionIds.length) return;
+  await quietly("days_off", async () => {
+    const uuids = (ids: readonly string[]) =>
+      sql.join(
+        ids.map((id) => sql`${id}::uuid`),
+        sql`,`
+      );
+    const notices = (
+      await db.execute(sql`select id::text, kind, title, body, location_id::text
+        from zaltyko.family_notices
+        where organization_id=${input.organizationId}::uuid and id in (${uuids(input.familyNoticeIds)})`)
+    ).rows as Array<{
+      id: string;
+      kind: "session_cancelled" | "session_rescheduled";
+      title: string;
+      body: string;
+      location_id: string;
+    }>;
+    for (const notice of notices) {
+      await announce({
+        organizationId: input.organizationId,
+        kind: notice.kind,
+        title: notice.title,
+        body: notice.body.split("\nMotivo: ")[0]!,
+        locationId: notice.location_id,
+        href: clubHref("/owner/attendance", input.organizationId, notice.location_id),
+        event: [notice.id],
+        to: accountsOf(
+          input.organizationId,
+          sql`select ss.staff_profile_id from zaltyko.session_staff ss
+            join zaltyko.sessions s on s.organization_id=ss.organization_id and s.id=ss.session_id
+            where ss.organization_id=${input.organizationId}::uuid and s.location_id=${notice.location_id}::uuid
+              and ss.session_id in (${uuids(input.sessionIds)})`
+        ),
+        except: input.actorUserId,
+      });
+    }
+  });
+}
+
 /** Someone else gives a class: whoever comes in and whoever goes out hear about it. */
 export async function announceSessionCoaches(input: {
   organizationId: string;

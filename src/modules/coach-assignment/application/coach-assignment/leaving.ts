@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
+import { isToCome } from "@/modules/scheduling/application/days-off-sessions";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 
 import { isCoachAssignmentStorageAvailable } from "./storage";
@@ -88,9 +89,9 @@ export async function leaveFutureClasses(
   for (const id of templateIds) await lockTemplateSessions(tx, organizationId, id);
   // Every day to come of those classes: one she is not in can also stop being an exception.
   const locked = await tx.execute(sql`
-    select id::text from zaltyko.sessions
-    where organization_id = ${organizationId}::uuid and class_template_id = any(${sqlUuidArray(templateIds)})
-      and status = 'scheduled' and starts_at > now()
+    select session.id::text from zaltyko.sessions session
+    where session.organization_id = ${organizationId}::uuid and session.class_template_id = any(${sqlUuidArray(templateIds)})
+      and ${isToCome} and session.starts_at > now()
     order by id for update
   `);
   const days = sqlUuidArray(locked.rows.map((row) => String(row.id)));

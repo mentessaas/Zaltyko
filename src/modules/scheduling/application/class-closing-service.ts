@@ -40,6 +40,7 @@ import {
 import type { ClassClosingPreview, ClassClosingRefusal, ClassClosingResult } from "../domain/class-closing";
 import { classClosingSchema } from "../domain/class-closing";
 import { SLOT_CHANGED } from "./class-slot-service";
+import { isToCome } from "./days-off-sessions";
 
 const EVENT = "class_template.closed";
 
@@ -275,7 +276,7 @@ async function applyClosing(
     set status = 'cancelled', cancellation_reason = ${SLOT_CHANGED}, updated_at = clock_timestamp()
     from zaltyko.locations as location
     where session.organization_id = ${org} and session.class_template_id = ${classTemplateId}::uuid
-      and session.status = 'scheduled'
+      and ${isToCome}
       and location.organization_id = session.organization_id and location.id = session.location_id
       and (session.starts_at at time zone location.timezone)::date > ${lastDay}::date
   `);
