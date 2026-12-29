@@ -26,7 +26,7 @@ export const DEMO_GUIDES = {
     href: "/demo/gimnastas",
     seconds: 25,
     steps: [
-      "Aquí están todas las gimnastas del club, cada una con el maillot de su grupo.",
+      "Aquí están todas las gimnastas del club, cada una con los colores de su grupo.",
       "Busco a Lola. Escribo su nombre, y aparece.",
       "La toco y se abre su ficha: lo que debe, quién es su familia y si está viniendo.",
       "Y más abajo, cuándo entrena y por qué nivel va.",
