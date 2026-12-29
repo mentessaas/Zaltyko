@@ -69,6 +69,8 @@ export const MEN_SKILL: Record<string, Skill> = {
   "mph-una-subida": { name: "Ocho rusos y ocho klimenkos en una sola subida", family: "base", g: 3, after: ["mph-ruso8", "mph-klim8"] },
   "mph-magyar": { name: "Desplazamiento Magyar o Sivado en la misma subida", family: "base", g: 4, after: ["mph-una-subida"] },
   "mph-tijeras": { name: "Dos tijeras adelante seguidas", fig: "I.1", value: "A", family: "base", g: 3 },
+  // Of no programme here, as the ones of women's: the two circles on one pommel of the high performance classes of the FIG.
+  "mph-un-arco": { name: "Dos molinos seguidos en un arco", family: "base", g: 3, after: ["mph-arcos"] },
   "mph-arcos": { name: "Dos molinos seguidos en los arcos", fig: "II.1", value: "A", family: "base", g: 3, after: ["mph-6"] },
   "mph-g3": {
     name: "Elemento del grupo 3, valor A",

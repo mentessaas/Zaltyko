@@ -52,7 +52,7 @@ const KINDS: Record<string, Readonly<Record<number, Kind>>> = {
   "gaf VT": {
     1: { family: "acro", impact: true, after: ["paloma-esp"], hard: ["vt-paloma"], like: "vt-paloma" },
     2: { family: "acro", impact: true, after: ["vt-paloma", "fx-mortal"], like: "vt-paloma" },
-    3: { family: "acro", impact: true, after: ["vt-medio", "fx-mortal"], like: "vt-medio" },
+    3: { family: "acro", impact: true, after: ["vt-lateral", "fx-mortal"], like: "vt-medio" },
     4: { family: "acro", impact: true, after: ["vt-paloma", "fx-mortal"], like: "vt-paloma" },
     5: { family: "acro", impact: true, after: ["vt-paloma", "fx-mortal"], like: "vt-paloma" },
   },
@@ -70,7 +70,7 @@ const KINDS: Record<string, Readonly<Record<number, Kind>>> = {
     3: { family: "danza", after: ["bb-giro180"], like: "bb-giro180" },
     4: { family: "acro", after: ["bb-vert10"], like: "bb-vert10" },
     5: { family: "acro", impact: true, after: ["bb-vert10", "fx-flic2p"], hard: ["fx-mortal"], like: "fx-flic" },
-    6: { family: "acro", impact: true, out: true, after: ["bb-rondada"], hard: ["fx-mortal"], like: "fx-mortal" },
+    6: { family: "acro", impact: true, out: true, after: ["bb-rondada", "fx-mortal"], like: "fx-mortal" },
   },
   "gaf FX": {
     1: { family: "danza", after: ["fx-zancada"], hard: ["fx-pasaje-ab"], like: "fx-zancada" },
@@ -123,10 +123,29 @@ const KINDS: Record<string, Readonly<Record<number, Kind>>> = {
   },
 };
 
-/** What comes in from a round-off needs its flic-flac before anything else: the group of the Code does not say it. */
+/**
+ * Where the group of the Code does not say all that has to come before: in women's, a vault from a round-off needs its flic-flac before anything else,
+ * the ones with half a turn on, that entry; and a salto that twists, the one with the body straight.
+ */
 const FROM_ROUND_OFF = new Set(["1.40", "1.50", "1.51", "1.52", "1.53", "1.60", "1.61", "1.62"]);
-const roundOff = ({ sport, app, fig, group }: LibraryElement): readonly string[] | undefined =>
-  sport !== "gaf" || app !== "VT" ? undefined : FROM_ROUND_OFF.has(fig) ? ["vt-paloma", "fx-flic"] : group === 4 || group === 5 ? ["gaf:VT:1.40", "fx-mortal"] : undefined;
+function stepsBefore({ sport, app, fig, group, value, name }: LibraryElement): readonly string[] | undefined {
+  if (sport !== "gaf") return undefined;
+  if (app === "VT" && /^1\.2[1-9]$/.test(fig)) return ["vt-medio"];
+  if (app === "VT") return FROM_ROUND_OFF.has(fig) ? ["vt-paloma", "fx-flic"] : group === 4 || group === 5 ? ["gaf:VT:1.40", "fx-mortal"] : undefined;
+  // One leap by itself goes before two in a row.
+  if (app === "BB" && group === 2 && value === "A") return ["bb-ext"];
+  if (!/pirueta/i.test(name)) return undefined;
+  if (app === "FX" && group === 5) return ["fx-plancha"];
+  return app === "BB" && group === 6 && /^Mortal atrás/.test(name) ? ["bb-rondada", "fx-plancha"] : undefined;
+}
+/** How the gym says some that the library calls by the name of who did them first, or in English: these are in the lists of every level. */
+const SAID: Readonly<Record<string, string>> = {
+  "gaf:VT:3.10": "Tsukahara agrupado",
+  "gaf:UB:6.104": "Salida de mortal atrás",
+  "gaf:UB:6.204": "Salida de mortal atrás con media pirueta",
+  "gaf:BB:5.202": "Flic-flac",
+  "gaf:BB:5.204": "Flic-flac pierna a pierna",
+};
 const pointsOf = (value: string) => Number(value.replace(",", "."));
 const isHard = ({ app, value }: LibraryElement) => (app === "VT" ? pointsOf(value) >= 3.6 : /^[C-J]$/.test(value));
 /** OURS. How long it takes from zero, by its value. */
@@ -144,7 +163,7 @@ export const LIBRARY_SKILL: Record<string, Skill> = Object.fromEntries(
     return [
       one.id,
       {
-        name: one.name,
+        name: SAID[one.id] ?? one.name,
         fig: one.fig,
         value: one.value,
         family: kind.family,
@@ -152,7 +171,7 @@ export const LIBRARY_SKILL: Record<string, Skill> = Object.fromEntries(
         ...(kind.impact ? { impact: true } : {}),
         ...(kind.out ? { out: true } : {}),
         ...(kind.impact && isTwice(one) ? { land: 2 } : {}),
-        after: roundOff(one) ?? (isHard(one) ? (kind.hard ?? kind.after) : kind.after),
+        after: stepsBefore(one) ?? (isHard(one) ? (kind.hard ?? kind.after) : kind.after),
         like: kind.like,
       },
     ];

@@ -459,8 +459,7 @@ function learn(input: MacroInput, { rank: place, stage, weeks, lead, main, full,
   const extra = new Map<string, App>(apps.flatMap((app) => (specOf(level, app).comp ?? []).map((id) => [id, app] as const)));
   const secondsOf = (of: Level) => (of.spec.VT?.reqs ?? []).filter(({ code }) => code === "b").flatMap(({ skills }) => skills);
   /** The vault worth more was to choose: whoever comes from below may not have it. */
-  const written = new Set(lower.filter((one) => one.own).flatMap((one) => skillsOf(one).map(({ id }) => id)));
-  const optional = new Set(lower.flatMap(secondsOf).filter((id) => !written.has(id)));
+  const optional = new Set(lower.flatMap(secondsOf));
   const past = closureOf(
     lower
       .flatMap((one) => [...skillsOf(one).map(({ id }) => id), ...appsOf(one).flatMap((app) => specOf(one, app).comp ?? [])])

@@ -23,12 +23,19 @@ describe("the classes of the International Federation", () => {
     for (const sport of ["gaf", "gam", "gr"] as const) {
       for (const five of sport === "gr" ? [false, true] : [false]) {
         for (let stage = 0; stage < 10; stage += 1) {
-          const { id, asks } = figClassAt(sport, stage, five);
-          const level = ownLevel(sport, { name: "Nivel 7", stage, five }, startingAsks(sport, stage), ["aro"]);
-          for (const app of writtenApps(sport)) expect(specOf(level, app).guide, `${sport} ${stage} ${app}`).toBe(`En su clase ${id}, la FIG pide ${asks[app]}.`);
+          const { id, asks, both } = figClassAt(sport, stage, five);
+          const level = ownLevel(sport, { name: "Nivel 7", stage, five }, startingAsks(sport, stage, five), ["aro"]);
+          for (const app of writtenApps(sport)) expect(specOf(level, app).guide, `${sport} ${stage} ${app}`).toBe(`En su clase ${id}, la FIG pide ${asks[app]}.${both ? " Hay, además, un ejercicio obligatorio." : ""}`);
+          expect(Boolean(both), `${sport} ${id}`).toBe(sport !== "gr" && id.startsWith("HP"));
+          if (sport === "gr") expect(specOf(level, "EJ").guide).toMatch(/pasos de danza/);
           if (five) expect(specOf(level, "CJ").guide).toMatch(/colaboraciones/);
         }
       }
+    }
+    // Alone, two of each group; the five at once, one of each, and four in the last class.
+    for (let stage = 0; stage < 10; stage += 1) {
+      const groups = (five: boolean) => startingAsks("gr", stage, five).map((id) => id.split(":")[2]![0]).join("");
+      expect([groups(false), groups(true)]).toEqual(["112233", stage < 6 ? "123" : "1123"]);
     }
     expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((stage) => figClassAt("gaf", stage).id)).toEqual(["P1", "P1", "P2", "P2", "P3", "P3", "P4", "P4", "HP3", "HP4"]);
   });
@@ -48,19 +55,24 @@ describe("the classes of the International Federation", () => {
     has("gam", 3, "VT", /paloma/i); has("gam", 3, "HB", /kippe/i); has("gam", 3, "HB", /½ giro/); has("gam", 3, "SR", /dislocación adelante/i); has("gam", 3, "FX", /balanza/i); has("gam", 3, "FX", /flic/i);
     for (const stage of [4, 5, 6, 7, 8, 9]) {
       has("gaf", stage, "UB", /banda|balanceo y vuelo a la alta|ray/i); has("gaf", stage, "UB", DOWN);
-      has("gaf", stage, "BB", DANCE, 2); has("gaf", stage, "BB", /giro/i); has("gaf", stage, "BB", /rueda|arco|flik/i); has("gaf", stage, "BB", DOWN);
+      has("gaf", stage, "BB", DANCE, 2); has("gaf", stage, "BB", /giro/i); has("gaf", stage, "BB", /rueda|arco|flic/i); has("gaf", stage, "BB", DOWN);
       has("gaf", stage, "FX", DANCE, 2); has("gaf", stage, "FX", /mortal/i);
-      has("gam", stage, "FX", /mortal adelante|paloma/i); has("gam", stage, "FX", /mortal atrás|pirueta/i); has("gam", stage, "FX", /molino|quinta|balanza|pino|olímpico/i);
+      has("gam", stage, "FX", /mortal(es)? adelante|paloma/i); has("gam", stage, "FX", /mortal atrás|pirueta/i); has("gam", stage, "FX", /molino|quinta|balanza|pino|olímpico/i);
       has("gam", stage, "PH", /molino/i); has("gam", stage, "PH", /tijera/i); has("gam", stage, "PH", DOWN);
       has("gam", stage, "SR", /ángulo|plancha|pino/i); has("gam", stage, "SR", /dislocación|subida|vuelo/i); has("gam", stage, "SR", DOWN);
       has("gam", stage, "PB", DOWN); has("gam", stage, "PB", /kippe larga|moy|felga/i); has("gam", stage, "PB", /balanceo atrás|pino/i);
       has("gam", stage, "HB", /kippe|molino/i); has("gam", stage, "HB", DOWN);
     }
     for (const stage of [4, 5]) has("gaf", stage, "UB", /kippe/i);
-    for (const stage of [6, 7]) has("gaf", stage, "UB", /quinta/i);
     has("gam", 7, "PB", /pino, 2 s/i);
     has("gaf", 8, "UB", /stalder|quinta/i); has("gaf", 8, "FX", /mortal adelante/i); has("gaf", 8, "FX", /mortal atrás/i);
-    has("gaf", 8, "BB", /flik/i); has("gaf", 9, "BB", /flik/i, 2);
+    has("gaf", 8, "BB", /flic/i); has("gaf", 9, "BB", /flic/i, 2);
+    // The half turn of the long swing, a circle on the same bar, and two circles on one pommel.
+    for (const stage of [6, 7, 8, 9]) has("gaf", stage, "UB", /medio giro/i);
+    for (const stage of [4, 5]) has("gaf", stage, "UB", /vuelos amplios|vuelo adelante/i);
+    for (const stage of [6, 7, 8]) has("gaf", stage, "UB", /quinta/i);
+    has("gaf", 9, "UB", /vuelta libre/i);
+    for (const stage of [8, 9]) has("gam", stage, "PH", /en un arco/i);
     for (const stage of [6, 7, 8, 9]) has("gam", stage, "SR", /plancha/i);
     for (const stage of [8, 9]) has("gam", stage, "SR", /fuerza al pino/i);
   });

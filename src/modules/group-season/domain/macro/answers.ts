@@ -175,7 +175,7 @@ export function writtenOf(group: string, answers: unknown): WrittenList | null {
   return !asks.length || isOurs(sport, read.data.own, asks) ? null : { group, sport, own: read.data.own, asks };
 }
 /** The list is still the one that we put. */
-export const isOurs = (sport: Sport, own: OwnLevel, asks: readonly string[]) => [...asks].sort().join() === [...startingAsks(sport, own.stage)].sort().join();
+export const isOurs = (sport: Sport, own: OwnLevel, asks: readonly string[]) => [...asks].sort().join() === [...startingAsks(sport, own.stage, own.five)].sort().join();
 
 /** Routines are of one level: with another one there is nothing to keep. */
 function withClean(routines: SavedRoutines | undefined, who: string): { routines?: SavedRoutines } {

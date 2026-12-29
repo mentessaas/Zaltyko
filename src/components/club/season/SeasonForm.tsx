@@ -146,24 +146,27 @@ export function SeasonForm({
     // Each category has its own apparatus this year: hers do not go with it.
     change({ who, minutes: Math.min(max, Math.max(min, draft.minutes)), wish: who === "iniciacion" ? draft.wish : [], exercises: [], own: null, asks: [] });
   };
-  const listOf = (of: Sport, own: OwnLevel) => writtenFor(of, own, lists)?.asks ?? startingAsks(of, own.stage);
-  /** A level that the club writes begins with the list of another of its groups, or with one of ours; the one that was hers goes on while it is the same sport. */
+  const given = (of: Sport, own: OwnLevel) => writtenFor(of, own, lists)?.asks ?? startingAsks(of, own.stage, own.five);
+  /** The one that this group had for that same level: going to another level and back does not lose it. */
+  const had = (of: Sport, own: OwnLevel) =>
+    answers.who === `own-${of}` && answers.own?.name === own.name && answers.own.stage === own.stage && answers.own.five === own.five ? answers.asks : null;
+  /** The list is still the one that we put, or the one of another group of the club. */
+  const untouched = !draft.own || draft.asks.join() === given(sport, draft.own).join();
+  const from = draft.own && untouched ? writtenFor(sport, draft.own, lists) : undefined;
+  /** Each level has its own list. With another point of the scale and the same name it is still hers, when she had changed it. */
   const write = (of: Sport, own: OwnLevel) => {
     const who = `own-${of}` as const;
     const { min, max } = minutesFor(who);
-    const same = draft.who === who && draft.own?.stage === own.stage && draft.own.five === own.five;
+    const goesOn = draft.who === who && !untouched && draft.own?.name === own.name && draft.own.five === own.five;
     change({
       who,
       own,
-      asks: same || (draft.who === who && !untouched) ? draft.asks : [...listOf(of, own)],
+      asks: goesOn ? draft.asks : [...(had(of, own) ?? given(of, own))],
       minutes: Math.min(max, Math.max(min, draft.minutes)),
       wish: [],
       exercises: draft.who === who ? draft.exercises : [],
     });
   };
-  /** The list is still the one that we put. */
-  const untouched = !draft.own || draft.asks.join() === listOf(sport, draft.own).join();
-  const from = draft.own && untouched ? writtenFor(sport, draft.own, lists) : undefined;
   /** A season that starts before, or ends after, brings the holidays there are in between: the ones that she took out stay out. */
   const move = (dates: Partial<Pick<SeasonDraft, "from" | "to">>) => {
     const { from, to } = { from: draft.from, to: draft.to, ...dates };
@@ -336,7 +339,7 @@ export function SeasonForm({
             <p className="rounded-[18px] bg-club-fill p-4">
               {from
                 ? `La lista es la de ${from.group}, que ya tenéis hecha para este nivel. Lo que cambies aquí no toca la de ese grupo.`
-                : `${untouched ? "La lista de cada aparato ya viene puesta. Es de Zaltyko, hecha con la guía por edades de la Federación Internacional. " : ""}${without ? `${without} ` : ""}${untouched ? "Después de guardar, compárala con tu reglamento y cambia lo que no coincida. Vale para los demás grupos del mismo nivel." : ""}`}
+                : `${untouched ? "La lista de cada aparato ya viene puesta. Es de Zaltyko, hecha con la guía por edades de la Federación Internacional. " : ""}${without ? `${without} ` : ""}${untouched ? "Después de guardar, compárala con tu reglamento y cambia lo que no coincida. Vale para los demás grupos del mismo nivel." : "La lista es la que este grupo ya tiene."}`}
             </p>
           ) : null}
           {category || (written && sport === "gr") ? (
