@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { countryName, docsFor, DOC_COUNTRIES, DOC_KINDS, isPast, lastLooked, OFFICIAL_DOCS } from "@/modules/official-docs/links";
 
-import { byHand, compare, fileOf, fingerprint, isOld, report } from "../scripts/official-docs/check.mjs";
+import { byHand, compare, fileOf, fingerprint, isOld, look, report } from "../scripts/official-docs/check.mjs";
 
 const link = (url: string, more: object = {}) => ({ country: "ES", publisher: "RFEG", title: url, url, edition: null, ...more });
 
@@ -71,6 +71,20 @@ describe("the weekly look at them", () => {
     expect(compare(links, { ...before, [two]: { ok: false, why: "404", fails: 2 } }, now, "2026-12-29").gone).toEqual([]);
     // The first time there is nothing to compare with.
     expect(compare(links, {}, now, "2026-12-29")).toMatchObject({ changed: [], gone: [] });
+  });
+
+  it("does not call broken what only refuses programs", async () => {
+    const answering = (status: number) => vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status })));
+    try {
+      for (const status of [401, 403, 429]) {
+        answering(status);
+        expect(await look(link("https://a.es/x.pdf", { type: "pdf" }))).toEqual({ ok: true, mark: null });
+      }
+      answering(404);
+      expect(await look(link("https://a.es/x.pdf", { type: "pdf" }))).toEqual({ ok: false, why: "404" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("counts the years as the page of the club does", () => {
