@@ -27,19 +27,21 @@ export const BY_HAND = ["usagym.org"];
 export const byHand = (url) => BY_HAND.some((host) => new URL(url).hostname === host || new URL(url).hostname.endsWith(`.${host}`));
 
 const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 24);
+/** The words of a page are only worth looking at where they say how to compete: the rest have news every day. */
+const WORDED = new Set(["programme", "rules", "code", "calendar"]);
 /** Shorter than this, the page draws itself in the browser: there is nothing in it to compare. */
 const WORDS_LEAST = 200;
 
 /**
  * What tells one version from another. Of a document, the whole of it. Of a page, the documents it links to, or its words when it links to none: never its
- * scripts or its counters. Null when nothing can be told but that it opens: a front page, whose news are not ours to follow, or an empty page.
+ * scripts or its counters. Null when nothing can be told but that it opens: a page of news, or an empty one.
  */
 export function fingerprint(type, body, kind) {
   if (type === "pdf") return hash(body);
   const html = body.toString("utf8");
   const documents = [...html.matchAll(/href\s*=\s*["']([^"']+\.(?:pdf|docx?|xlsx?)(?:[?#][^"']*)?)["']/gi)].map(([, href]) => href.split(/[?#]/)[0]);
   if (documents.length) return hash([...new Set(documents)].sort().join("\n"));
-  if (kind === "home") return null;
+  if (!WORDED.has(kind)) return null;
   const words = html
     .replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ")
@@ -85,7 +87,7 @@ export function report({ gone, changed, old, hand, blind }, today) {
     ...part("Do not open", "Twice in a row.", list(gone, ({ why }) => ` (${why})`)),
     ...part("Of a past year", "There may already be a new edition.", list(old, ({ edition }) => ` (${edition})`)),
     ...part("To look at by hand", "Their terms do not let a program do it.", list(hand)),
-    ...part("Only known to open", "A front page, one with nothing in it for a program to compare, or a site that refuses programs.", list(blind)),
+    ...part("Only known to open", "A page of news, one with nothing in it for a program to compare, or a site that refuses programs.", list(blind)),
   ].join("\n");
 }
 
