@@ -1,7 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { profiles } from "@/db/schema";
 import { withTransaction } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { deleteAuthUserIfPresent } from "@/lib/supabase/admin-operations";
@@ -30,7 +29,7 @@ export async function eraseAccount(input: {
           await deleteAuthUserIfPresent(userId);
         },
         deleteLegacyProfile: async (profileId) => {
-          await db.delete(profiles).where(eq(profiles.id, profileId));
+          await db.execute(sql`delete from public.profiles where id = ${profileId}::uuid`);
         },
       },
       input
@@ -90,11 +89,9 @@ export async function eraseOwnAccount(input: {
   }
   if (account.clubs.length) throw lastOwner();
 
-  const [profile] = await db
-    .select({ id: profiles.id, role: profiles.role })
-    .from(profiles)
-    .where(eq(profiles.userId, input.userId))
-    .limit(1);
+  const [profile] = (
+    await db.execute(sql`select id::text as id, role::text as role from public.profiles where user_id = ${input.userId}::uuid limit 1`)
+  ).rows as Array<{ id: string; role: string | null }>;
   if (profile?.role === "super_admin") {
     throw new OperationalError("FORBIDDEN", "La cuenta de administración de Zaltyko no se borra desde aquí.", 403);
   }
