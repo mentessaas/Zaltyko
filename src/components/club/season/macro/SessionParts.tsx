@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@/lib/utils";
 import type { Period } from "@/modules/group-season/domain/macro/macro";
 import type { Block, Session } from "@/modules/group-season/domain/macro/micro";
