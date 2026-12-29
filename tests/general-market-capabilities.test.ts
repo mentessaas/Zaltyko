@@ -140,7 +140,7 @@ describe("copy honesto del nivel general", () => {
     expect(commercialMarketCheckoutNotice("FR", "Francia")).toContain(
       "academias de Francia todavía no está disponible"
     );
-    expect(commercialMarketCheckoutNotice("FR", "Francia")).toContain("plan Free");
+    expect(commercialMarketCheckoutNotice("FR", "Francia")).toContain("plan Gratis");
     expect(commercialMarketCheckoutNotice("MX", "México")).not.toBeNull();
   });
 });

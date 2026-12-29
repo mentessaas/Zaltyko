@@ -48,7 +48,7 @@ export function commercialMarketCheckoutNotice(
   countryName: string
 ): string | null {
   if (isCommercialMarketLiveCheckoutEnabled(countryCode)) return null;
-  return `La contratación de planes de pago para academias de ${countryName} todavía no está disponible; llegará más adelante. Mientras tanto, tu academia puede seguir usando Zaltyko con el plan Free y sus límites. Si necesitas más capacidad, escríbenos desde Contacto.`;
+  return `La contratación de planes de pago para academias de ${countryName} todavía no está disponible; llegará más adelante. Mientras tanto, tu academia puede seguir usando Zaltyko con el plan Gratis y sus límites. Si necesitas más capacidad, escríbenos desde Contacto.`;
 }
 
 /**
@@ -94,5 +94,5 @@ export function spanishTaxTerritoryCheckoutNotice(
   territory: SpanishTaxTerritory
 ): string | null {
   if (isSpanishTaxTerritoryCheckoutCovered(territory)) return null;
-  return `La contratación de planes de pago para academias con sede fiscal en ${SPANISH_TAX_TERRITORY_LABELS[territory]} todavía no está disponible: allí no se aplica el IVA y su fiscalidad aún no está preparada. Mientras tanto, tu academia puede seguir usando Zaltyko con el plan Free y sus límites. Si necesitas más capacidad, escríbenos desde Contacto.`;
+  return `La contratación de planes de pago para academias con sede fiscal en ${SPANISH_TAX_TERRITORY_LABELS[territory]} todavía no está disponible: allí no se aplica el IVA y su fiscalidad aún no está preparada. Mientras tanto, tu academia puede seguir usando Zaltyko con el plan Gratis y sus límites. Si necesitas más capacidad, escríbenos desde Contacto.`;
 }

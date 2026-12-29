@@ -234,6 +234,17 @@ export function OwnerPlanUsage({ organizationId, compact = false }: { organizati
     </aside>
   ) : error ? <div className="px-5 py-2 text-sm"><p role="status">{error}</p><button type="button" className="min-h-11 px-4 font-semibold underline" onClick={() => setRefresh(value => value + 1)}>Volver a consultar el uso</button></div> : null;
 
+  // Nothing left over and nothing half done: a line is enough.
+  if (usage && !usage.readOnly && !resourcesWithExcess.length && !pendingArchive && !archiveSelection && !error && archiveRecoveryReady) {
+    const count = (name: Resource) => usage.resources.find(item => item.resource === name)?.current ?? 0;
+    const of = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const full = usage.resources.filter(item => resourceCapacityLabel(item.current, item.limit, item.excess)).map(item => labels[item.resource].toLowerCase());
+    return <p id="regularizar" className="mt-3 text-sm text-z-soft" role="status">
+      {notice ? `${notice} ` : ""}Ahora tienes {of(count("athletes"), "gimnasta", "gimnastas")}, {of(count("groups"), "grupo", "grupos")} y {of(count("classes"), "clase", "clases")}. Tu club cabe en el plan.
+      {full.length ? <strong className="block">Límite alcanzado: {full.join(", ")}. Para añadir más, pasa a Club o archiva.</strong> : null}
+    </p>;
+  }
+
   return <section id="regularizar" className="rounded-[12px] mt-6 border border-z-line bg-white p-5 sm:p-6" aria-label="Uso del plan">
     <h2 className="font-display text-xl font-bold">Uso del plan</h2>
       {usage ? <>
