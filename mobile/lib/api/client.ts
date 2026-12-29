@@ -1,6 +1,7 @@
 import type { AuthError, Session } from '@supabase/supabase-js';
 
 import { API_BASE, supabase } from '@/lib/auth/supabase';
+import { inSample, sampleAnswer } from '@/lib/demo';
 
 /** `offline`: it never arrived. `signed-out`: she has to come in again. */
 export type ApiProblem = 'offline' | 'signed-out' | 'refused' | 'busy';
@@ -83,6 +84,11 @@ async function token(renew = false): Promise<string> {
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  if (inSample()) {
+    const answer = sampleAnswer(method, path.replace('/api/v1/', ''), body);
+    if (answer === undefined) throw new ApiError('refused', 'Esto no está en el club de ejemplo.', 400);
+    return answer as T;
+  }
   let response = await send(method, path, body, await token());
   if (response.status === 401) response = await send(method, path, body, await token(true));
   const answer: unknown = await response.json().catch(() => null);
@@ -117,4 +123,5 @@ export const apiGet = <T>(path: string, query: Record<string, string | null | un
 export const apiPost = <T>(path: string, body: unknown) => request<T>('POST', `/api/v1/${path}`, body);
 
 /** What is still done on the web opens there. */
-export const webUrl = (path: string) => `${API_BASE.replace(/\/$/, '')}${path}`;
+export const webUrl = (path: string) =>
+  `${API_BASE.replace(/\/$/, '')}${inSample() && /^\/(?:owner|familia)/.test(path) ? '/demo' : path}`;

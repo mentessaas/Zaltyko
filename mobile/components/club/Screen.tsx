@@ -13,6 +13,15 @@ import { TAB_BAR } from './TabBar';
 
 /** Whose club it is, and the account. The same on every main screen. */
 export function TopBar() {
+  return (
+    <View>
+      <Bar />
+      <SampleNotice />
+    </View>
+  );
+}
+
+function Bar() {
   const club = useClub();
   const router = useRouter();
   const { club: seat, view, state } = useSession();
@@ -38,6 +47,44 @@ export function TopBar() {
         })}
       >
         <Icon name="cuenta" color={club.ink} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Whoever is trying the app knows it at every moment, and how to leave. */
+function SampleNotice() {
+  const club = useClub();
+  const { sample, signOut } = useSession();
+  if (!sample) return null;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        marginTop: 10,
+        borderRadius: 18,
+        borderCurve: 'continuous',
+        paddingLeft: 16,
+        paddingRight: 6,
+        paddingVertical: 6,
+        backgroundColor: club.fill,
+      }}
+    >
+      <Words style={{ flex: 1 }}>Club de ejemplo. Toca lo que quieras: no se guarda nada.</Words>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Salir del club de ejemplo"
+        onPress={() => void signOut()}
+        style={({ pressed }) => ({
+          minHeight: 48,
+          justifyContent: 'center',
+          paddingHorizontal: 12,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Words weight="semi">Salir</Words>
       </Pressable>
     </View>
   );

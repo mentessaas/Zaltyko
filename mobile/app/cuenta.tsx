@@ -17,7 +17,7 @@ export default function AccountScreen() {
   const club = useClub();
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
-  const { choose, view, signOut, waitingMarks } = useSession();
+  const { choose, view, signOut, waitingMarks, sample } = useSession();
   const { email, session, club: seat } = useWho();
   const [lock, setLock] = useState<boolean | null>(null);
   const [reminders, setReminders] = useState(false);
@@ -30,7 +30,8 @@ export default function AccountScreen() {
     // What was under it may have gone: the club she is no longer in.
     if (router.canGoBack()) router.back();
     else router.replace('/');
-    choose(choice);
+    // After it has closed: changing what there is under it in the same moment leaves it open.
+    setTimeout(() => choose(choice), 60);
   };
   const leave = async () => {
     const go = () => {
@@ -56,7 +57,7 @@ export default function AccountScreen() {
       contentContainerStyle={{ gap: 30, padding: 18, paddingBottom: bottom + 30 }}
     >
       <Words selectable tone="soft">
-        {email ?? 'Tu cuenta de Zaltyko'}
+        {sample ? 'Estás en el club de ejemplo. No se guarda nada.' : (email ?? 'Tu cuenta de Zaltyko')}
       </Words>
 
       {session.clubs.length > 1 || (session.clubs.length && session.family) ? (
@@ -87,7 +88,7 @@ export default function AccountScreen() {
       ) : null}
 
       <Part title="Este móvil">
-        {lock === null ? null : (
+        {lock === null || sample ? null : (
           <Choice
             title="Pedir la cara, la huella o el código"
             detail="Al volver después de medio minuto fuera."
@@ -100,7 +101,7 @@ export default function AccountScreen() {
             }}
           />
         )}
-        {seat ? (
+        {seat && !sample ? (
           <Choice
             title="Avisarme si falta una lista"
             detail="A los diez minutos de empezar la clase, si nadie la ha pasado."
@@ -133,7 +134,7 @@ export default function AccountScreen() {
             }}
           />
         ) : null}
-        {lock === null && !seat ? <Words tone="soft">No hay nada que ajustar.</Words> : null}
+        {sample || (lock === null && !seat) ? <Words tone="soft">No hay nada que ajustar.</Words> : null}
       </Part>
 
       <Part title="Ayuda">
@@ -150,15 +151,23 @@ export default function AccountScreen() {
       </Part>
 
       <View style={{ gap: 8 }}>
-        <Button tone="soft" wide title="Salir de la cuenta" busy={leaving} onPress={() => void leave()} />
         <Button
-          tone="ghost"
+          tone="soft"
           wide
-          title="Borrar mi cuenta"
-          onPress={() =>
-            void Linking.openURL(`mailto:hola@zaltyko.com?subject=${encodeURIComponent('Quiero borrar mi cuenta')}`)
-          }
+          title={sample ? 'Salir del club de ejemplo' : 'Salir de la cuenta'}
+          busy={leaving}
+          onPress={() => void leave()}
         />
+        {sample ? null : (
+          <Button
+            tone="ghost"
+            wide
+            title="Borrar mi cuenta"
+            onPress={() =>
+              void Linking.openURL(`mailto:hola@zaltyko.com?subject=${encodeURIComponent('Quiero borrar mi cuenta')}`)
+            }
+          />
+        )}
       </View>
     </ScrollView>
   );

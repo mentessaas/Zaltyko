@@ -7,6 +7,7 @@ import { KeptNotice, Loading, Quiet, Screen, Title, Trouble } from '@/components
 import { apiPost } from '@/lib/api/client';
 import { queryClient, useFamilyNotices } from '@/lib/api/queries';
 import { useWho } from '@/lib/auth/SessionProvider';
+import { appNow } from '@/lib/demo';
 import { agoName, hourOf } from '@/lib/club/family-words';
 import { useClub } from '@/lib/ui/theme';
 
@@ -45,7 +46,7 @@ export default function NoticesScreen() {
       <Screen onRefresh={retry}>{read.isError ? <Trouble error={read.error} onRetry={retry} /> : <Loading />}</Screen>
     );
   }
-  const now = new Date();
+  const now = appNow();
   const any = data.academies.some(({ notices }) => notices.length);
   return (
     <Screen onRefresh={retry} refreshing={read.isRefetching}>

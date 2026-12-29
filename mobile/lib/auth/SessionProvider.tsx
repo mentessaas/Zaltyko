@@ -8,6 +8,7 @@ import { countPending, purgeExpiredQueue } from '@/lib/attendance/queue';
 import { sendWaiting } from '@/lib/attendance/send';
 import { markStore } from '@/lib/attendance/store';
 import type { AppSession, ClubSeat } from '@/lib/club/contracts';
+import { inSample, SAMPLE, setSample } from '@/lib/demo';
 import { recordActiveNow } from '@/lib/biometrics';
 import { cancelReminders } from '@/lib/reminders';
 
@@ -48,6 +49,9 @@ interface SessionValue {
   siteId: string | null;
   choose: (choice: Choice) => void;
   retry: () => void;
+  /** The sample club: with no account, and nothing leaves the phone. */
+  sample: boolean;
+  trySample: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<string | null>;
   /** Marks that would be lost by signing out now. */
   waitingMarks: () => Promise<number>;
@@ -79,6 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   /** Nothing of hers stays on the phone but the marks that wait to be sent (seven days at most). */
   const leave = useCallback(async () => {
+    setSample(false);
     setChoice({});
     setState({ status: 'out' });
     queryClient.clear();
@@ -182,11 +187,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       choose: (next) => {
         const all = { ...choice, ...next };
         setChoice(all);
-        void AsyncStorage.setItem(CHOICE, JSON.stringify(all)).catch(() => undefined);
+        if (!inSample()) void AsyncStorage.setItem(CHOICE, JSON.stringify(all)).catch(() => undefined);
       },
       retry: () => {
         setState({ status: 'loading' });
         void start();
+      },
+      sample: state.status === 'in' && state.who.id === SAMPLE.id,
+      trySample: async () => {
+        setSample(true);
+        await enter(SAMPLE);
       },
       signIn: async (email, password) => {
         const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -207,7 +217,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       waitingMarks: () => (state.status === 'in' ? countPending(markStore, state.who.id) : Promise.resolve(0)),
       signOut: async () => {
         // Only this phone: she may be working on another one. With no signal the server is not told.
-        await within(supabase.auth.signOut({ scope: 'local' }), 4_000).catch(() => undefined);
+        if (!inSample()) await within(supabase.auth.signOut({ scope: 'local' }), 4_000).catch(() => undefined);
         await leave();
       },
     };

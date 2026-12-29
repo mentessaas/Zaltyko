@@ -10,6 +10,7 @@ import { webUrl } from '@/lib/api/client';
 import { useFamilyHome } from '@/lib/api/queries';
 import type { Read } from '@/lib/api/kept';
 import { useWho } from '@/lib/auth/SessionProvider';
+import { appNow } from '@/lib/demo';
 import type { FamilyHome, FamilyLevel } from '@/lib/club/contracts';
 import { joinNames, money, scheduleText } from '@/lib/club/facts';
 import {
@@ -71,7 +72,7 @@ function Kid({ userId, athleteId, onChoose }: { userId: string; athleteId: strin
 function Home({ home, onChoose }: { home: Read<FamilyHome>; onChoose: (id: string) => void }) {
   const club = useClub();
   const router = useRouter();
-  const now = new Date();
+  const now = appNow();
   const { kids, overview, look, groupName, fees, feeOwners, notices, skills, timezone, missing } = home;
   const { athlete, classes, upcomingSessions } = overview;
   // A coach can write down a notice for a class still to come: that is not attendance yet.
