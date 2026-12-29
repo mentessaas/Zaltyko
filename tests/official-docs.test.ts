@@ -51,7 +51,9 @@ describe("the weekly look at them", () => {
     const words = (text: string) => page([], `<script>${Math.random()}</script><p>${text.repeat(60)}</p>`);
     expect(fingerprint("page", words("Nivel 1. "), "rules")).toBe(fingerprint("page", words("Nivel 1. "), "rules"));
     expect(fingerprint("page", words("Nivel 1. "), "rules")).not.toBe(fingerprint("page", words("Nivel 2. "), "rules"));
-    expect(fingerprint("page", words("Noticias. "), "home")).toBeNull();
+    for (const kind of ["home", "games", "licence"]) expect(fingerprint("page", words("Noticias. "), kind), kind).toBeNull();
+    // Documents are looked at wherever they are.
+    expect(fingerprint("page", page(["/a.pdf"], ""), "home")).toBeTruthy();
     expect(fingerprint("page", page([], "<script>1</script>"), "rules")).toBeNull();
     expect(fileOf("https://drive.google.com/file/d/1ab-C_/view?usp=x")).toBe("https://drive.google.com/uc?export=download&id=1ab-C_");
     expect(fileOf("https://a.es/x.pdf")).toBe("https://a.es/x.pdf");

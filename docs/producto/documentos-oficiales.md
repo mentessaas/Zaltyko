@@ -21,8 +21,8 @@ go to the sections of its site and not to each file, and nothing of ours looks a
 
 1. **It looks by itself, on Mondays and Thursdays.** `.github/workflows/official-docs.yml` runs `scripts/official-docs/check.mjs`: it opens every
    link, one at a time in each site, and compares it with the last time. Of a PDF, also in Drive, it compares the file; of a page, the documents that it
-   links to, or its words when there are none. A page that is not the same twice in a minute changes by itself, and is not news; of front pages it
-   only says whether they open. A site that refuses programs is left alone and is not called broken. What does not open is said once, the second time in a row.
+   links to; and when there are none, its words, but only of programmes, rules, codes and calendars. A page that is not the same twice in a minute
+   changes by itself, and is not news; of the rest, which have news every day, it only says whether they open. A site that refuses programs is left alone and is not called broken. What does not open is said once, the second time in a row.
 2. **When something has changed, it opens an issue** (`[docs] Official documents to review`), or adds to the one that is open. With no news it says
    nothing. It cannot write in the code nor in Zaltyko.
 3. **An agent reads the issue and prepares the change**, and a review lets it in. What it has to do, in this order:
