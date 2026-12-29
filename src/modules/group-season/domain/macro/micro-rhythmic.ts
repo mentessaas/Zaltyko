@@ -307,21 +307,23 @@ const BOUNDS = 15;
 function leapsOf({ blocks, barre = [] }: Session, inWhole: number): number {
   const drilled = blocks.flatMap(({ work }) => work).reduce((sum, { ids, sets, reps, how }) => sum + (isLeap(ids[0]!) && how !== SOFT ? sets * reps * (/otro lado|dos lados/.test(how) ? 2 : 1) : 0), 0);
   const diagonals = barre.reduce((sum, { name, dose }) => sum + (name === DIAGONAL ? Number.parseInt(dose, 10) * 4 : 0), 0);
-  return Math.ceil(drilled + diagonals + blocks.reduce((sum, { full, half, parts = 0 }) => sum + (full + half / 2) * inWhole + parts, 0));
+  return Math.ceil(drilled + diagonals + blocks.reduce((sum, { full, half, parts = 0, note = "" }) => sum + (note.endsWith(LOW) ? 0 : (full + half / 2) * inWhole + parts), 0));
 }
 /** As in artistic: there is no room to land it, and it is not left either. */
 const SOFT = "marcado, sin buscar la altura";
+const LOW = "Los saltos, marcados y sin altura";
 const isLeap = (id: string) => /^gj-/.test(keyOf(id));
 /** OURS. The leaps of a day have the same budget as the landings of artistic: what they already do gives way first, and what is being learnt last. */
 function spareLeaps(session: Session, level: Level): void {
-  const inWhole = (level.spec.DB?.reqs ?? []).filter(({ skills }) => skills.some(isLeap)).length;
+  // A list of the club may have many more than a routine holds.
+  const inWhole = Math.min(4, (level.spec.DB?.reqs ?? []).filter(({ skills }) => skills.some(isLeap)).length);
   for (let guard = 0; guard < 60 && leapsOf(session, inWhole) > session.limit; guard += 1) {
     const at = (session.barre ?? []).findIndex(({ name }) => name === DIAGONAL);
     const work = session.blocks
       .flatMap((block) => block.work.map((one) => ({ block, one, isNew: one.phase === "aprendizaje" || one.phase === "perfeccionamiento" })))
       .filter(({ one }) => isLeap(one.ids[0]!) && one.how !== SOFT)
       .sort((a, b) => Number(a.isNew) - Number(b.isNew) || b.one.sets * b.one.reps - a.one.sets * a.one.reps);
-    const more = work.find(({ one }) => one.sets > 2) ?? work.find(({ one }) => one.reps > 2);
+    const more = work.find(({ one }) => one.sets > 2 || one.reps > 2);
     const spared = work.find(({ block }) => block.work.length > 1);
     const linked = session.blocks.find(({ parts = 0 }) => parts > 2);
     const whole = session.eve || session.rehearsal ? undefined : session.blocks.find(({ full }) => full > 1);
@@ -332,7 +334,12 @@ function spareLeaps(session: Session, level: Level): void {
     else if (linked) linked.parts! -= 1;
     else if (work[0]) work[0].one.how = SOFT;
     else if (whole) Object.assign(whole, { full: whole.full - 1, clean: Math.min(whole.clean ?? 0, whole.full - 1) });
-    else break;
+    else {
+      // The first days back, or very little ones: the routine goes on, and its leaps stay on the floor.
+      const routine = session.blocks.find(({ full, half, parts = 0, note = "" }) => full + half + parts > 0 && !note.endsWith(LOW));
+      if (!routine) break;
+      routine.note = [routine.note, LOW].filter(Boolean).join(". ");
+    }
   }
   session.landings = leapsOf(session, inWhole);
 }

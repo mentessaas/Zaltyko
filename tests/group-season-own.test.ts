@@ -243,6 +243,9 @@ describe("a level that the club writes", () => {
   it("brings from before what is below on the scale, and not what she asks for", () => {
     expect(broughtBy("gaf", 0)).toEqual([]);
     for (const sport of ["gaf", "gam"] as const) expect(broughtBy(sport, 5).map(({ id }) => id)).toEqual(["Antes 0", "Antes 1", "Antes 2", "Antes 3", "Antes 4"]);
+    // In rhythmic a year counts once: what a group brings to the risks is what the categories of ours below it say.
+    const risk = (stage: number) => buildMacroSeason(season("gr", stage)).plan.tracks.find(({ id }) => id.startsWith("gk-aro"))!.mark[0];
+    expect([0, 1, 2, 4, 6].map(risk)).toEqual([1, 1, 1.5, 1.5, 2]);
     // What the points before begin with, and of no federation: nothing that was asked for in one has to be learnt again in the next one.
     for (const sport of SPORTS) {
       for (const stage of STAGES.slice(1)) {

@@ -266,8 +266,8 @@ describe("the macrocycle of a rhythmic group", () => {
         expect(landings, date).toBeLessThanOrEqual(limit);
         // By hand, and not with the function that trims them.
         let leaps = 0;
-        for (const { work, full, half, parts = 0, clean = 0 } of blocks) {
-          leaps += full * inWhole + (half * inWhole) / 2 + parts;
+        for (const { work, full, half, parts = 0, clean = 0, note = "" } of blocks) {
+          if (!note.endsWith("marcados y sin altura")) leaps += full * inWhole + (half * inWhole) / 2 + parts;
           expect(clean, date).toBeLessThanOrEqual(full);
           for (const { ids, sets, reps, how } of work) if (!how.startsWith("marcado") && /^gj-/.test(SKILL[ids[0]!]!.like ?? ids[0]!)) leaps += sets * reps * (/lado/.test(how) ? 2 : 1);
         }
@@ -282,6 +282,22 @@ describe("the macrocycle of a rhythmic group", () => {
         const [first, last] = [track.state.indexOf("aprendizaje"), track.state.lastIndexOf("aprendizaje")];
         const worked = plan.weeks.slice(first, last + 1).some(({ n }) => sessionsOf(plan, n).some(({ blocks }) => blocks.some(({ work }) => work.some(({ ids }) => ids.includes(track.id)))));
         expect(worked, `${who} ${track.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("takes from what they already do before what is being learnt, and stands a list with more leaps than a routine holds", () => {
+    const many = Object.entries(rhythmic).flatMap(([, rows]) => (rows as Array<[string, number, string, string]>).filter(([, kind]) => kind === 1).slice(0, 12).map(([fig]) => `gr:DB:${fig}`));
+    expect(many).toHaveLength(12);
+    const answers = group("own-gr" as MacroLevel, { youngest: 6, days: [1, 2, 4, 5], own: { name: "Liga", stage: 3, five: false }, asks: [...many, "gr:DB:2.101", "gr:DB:3.101"], exercises: ["aro", "pelota"] });
+    const { plan } = buildMacroSeason(answers);
+    for (const { n } of plan.weeks) {
+      for (const { date, landings, limit, blocks } of sessionsOf(plan, n)) {
+        expect(landings, date).toBeLessThanOrEqual(limit);
+        const leaps = blocks.flatMap(({ work }) => work).filter(({ ids }) => /^gj-/.test(SKILL[ids[0]!]!.like ?? ids[0]!));
+        const isNew = ({ phase }: (typeof leaps)[number]) => phase === "aprendizaje" || phase === "perfeccionamiento";
+        // One that is being learnt goes under its usual dose only when the others are already at the least.
+        if (leaps.some((one) => isNew(one) && one.sets === 2 && one.reps < 4 && !one.how.startsWith("de vuelta") && !one.how.startsWith("vuelta"))) expect(leaps.filter((one) => !isNew(one)).every(({ sets, reps }) => sets <= 2 && reps <= 2), date).toBe(true);
       }
     }
   });

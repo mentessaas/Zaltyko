@@ -448,7 +448,8 @@ const isVault = (id: string) => /^m?vt-|:VT:/.test(id);
 function learn(input: MacroInput, { rank: place, stage, weeks, lead, main, full, closing, returns }: Year): Pick<Macro, "tracks" | "past" | "shown" | "bonuses"> {
   const { level, levels } = input;
   const lower = input.brought ?? levels.slice(0, place);
-  const rank = lower.length;
+  // In rhythmic the lists of a level of the club come on top of the categories of ours: each year is counted once.
+  const rank = sportOf(level) === "gr" ? lower.filter((one) => !one.own).length : lower.length;
   const apps = appsOf(level);
   const start = Math.max(0, input.since ? weeks.findIndex(({ sunday }) => sunday >= input.since!) : 0);
   const dated = input.controls.filter(({ on }) => !input.since || on >= input.since).sort((a, b) => (a.on < b.on ? -1 : 1));
