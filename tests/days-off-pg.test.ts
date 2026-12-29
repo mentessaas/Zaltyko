@@ -81,7 +81,16 @@ describe.skipIf(!disposablePgEnabled)("closing the club some days, on disposable
     }
     if ((await db.execute(sql`select to_regclass('zaltyko.class_template_staff') is null as missing`)).rows[0]!.missing) {
       await db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261111180000_coach_assignment_candidate.sql"), "utf8")));
-      undo.push(() => db.execute(sql`drop table zaltyko.session_staff_overrides, zaltyko.class_template_staff`));
+      // As it was, for the suites that share this database (coach-assignment-pg.test.ts).
+      undo.push(() =>
+        db.transaction(async (tx) => {
+          await tx.execute(sql`drop table zaltyko.session_staff_overrides, zaltyko.class_template_staff`);
+          await tx.execute(sql`grant select on table zaltyko.session_staff to authenticated`);
+          await tx.execute(sql`alter table zaltyko.session_staff drop constraint session_staff_profile_fk`);
+          await tx.execute(sql`alter table zaltyko.session_staff add constraint session_staff_profile_fk
+            foreign key (organization_id, staff_profile_id) references zaltyko.staff_profiles (organization_id, id) on delete restrict`);
+        })
+      );
     }
   });
   beforeEach(async () => {
