@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { choicesFor } from "@/modules/group-season/domain/macro/code";
-import { dScore, phaseOf, type Macro, type Phase, type Track } from "@/modules/group-season/domain/macro/macro";
-import { APPS, FOR_ALL, SKILL, type App, type Req } from "@/modules/group-season/domain/macro/programme";
+import { bonusOf, dScore, phaseOf, type Macro, type Phase, type Track } from "@/modules/group-season/domain/macro/macro";
+import { appsOf, FOR_ALL, SKILL, specOf, sportOf, type App, type Level, type Req } from "@/modules/group-season/domain/macro/programme";
+import { FOR_ALL_MEN } from "@/modules/group-season/domain/macro/programme-men";
+import { FOR_ALL_RHYTHMIC } from "@/modules/group-season/domain/macro/programme-rhythmic";
 import { APP_WORDS, decimal, PHASE_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayNumber, monthOf } from "@/modules/group-season/domain/words-of-days";
 
@@ -34,7 +36,7 @@ const short = (date: string) => `${dayNumber(date)} ${monthOf(date).slice(0, 3)}
 const field = "min-h-11 min-w-0 rounded-[12px] bg-club-fill px-2 font-semibold disabled:opacity-100 print:min-h-0 print:appearance-none print:bg-transparent print:p-0";
 /** Code, element, number, mark, weeks and date. On a phone, the weeks go under the rest. */
 const ROW =
-  "grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[58px_minmax(0,1.25fr)_104px_64px_minmax(0,1.5fr)_84px] print:grid-cols-[58px_minmax(0,1.25fr)_104px_64px_minmax(0,1.5fr)_84px]";
+  "grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[74px_minmax(0,1.25fr)_104px_64px_minmax(0,1.5fr)_84px] print:grid-cols-[74px_minmax(0,1.25fr)_104px_64px_minmax(0,1.5fr)_84px]";
 
 /** What the programme asks for, apparatus by apparatus: how each element is, and when it is worked on. */
 export function MacroProgramme({
@@ -52,6 +54,7 @@ export function MacroProgramme({
 }) {
   const { plan, weeks, answers } = season;
   const { level, levels } = plan.input;
+  const sport = sportOf(level);
   /** What each element is worked for, week by week, with the plan there was in each one. */
   const phasesOf = (id: string): Array<Phase | null> =>
     weeks.map(({ n, plan: then }) => {
@@ -76,7 +79,7 @@ export function MacroProgramme({
     const { id, name, said, fig, value } = track;
     if (SKILL[id]!.open) {
       return (
-        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
+        <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:break-inside-avoid print:py-1.5")}>
           <b className="font-club-display text-[17px]">{code}</b>
           <p className="col-span-2 leading-snug lg:col-span-5 print:col-span-5">
             <b className="font-semibold">{name}</b>
@@ -91,7 +94,7 @@ export function MacroProgramme({
     const mark = Math.floor(track.mark[now]! + 0.001);
     const on = markedOn(id);
     return (
-      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:py-1.5")}>
+      <li key={`${code} ${id}`} className={cn(ROW, "border-t border-club-line py-2.5 print:break-inside-avoid print:py-1.5")}>
         <b className="font-club-display text-[17px]">{code}</b>
         <div className="min-w-0 leading-snug">
           <b className={cn("font-semibold", late && "text-club-due")}>{next ? said : name}</b>
@@ -140,9 +143,10 @@ export function MacroProgramme({
     );
   };
 
+  const common = commonOf(level);
   return (
     <section className="mt-9 print:mt-0 print:break-before-page print:[zoom:0.74]">
-      <h2 className="text-[26px] font-bold lg:text-[32px]">Requisitos del programa, por aparato</h2>
+      <h2 className="text-[26px] font-bold lg:text-[32px]">{sport === "gr" ? "Lo que pide su categoría" : "Requisitos del programa, por aparato"}</h2>
       <p className="mt-2 max-w-[76ch] print:hidden">
         El dominio va de 0 a 4, en la escala de la FIG: con 3, el elemento está listo para competir en el país; con 4, a nivel internacional. Es
         el que prevé el plan hasta que lo marcas tú. Cámbialo cuando lo veas y el plan se rehace desde esta semana.
@@ -156,14 +160,14 @@ export function MacroProgramme({
         ))}
       </ul>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">
-        {APPS.map((app) => (
+        {appsOf(level).map((app) => (
           <Sheet key={app} plan={plan} app={app} up={levels[plan.rank + 1]?.id ?? ""} span={`De ${monthOf(weeks[0]!.sunday)} a ${monthOf(weeks[plan.main]!.sunday)}`} row={row} />
         ))}
       </div>
       <div className="mt-3 rounded-[22px] bg-club-fill p-4 sm:p-5 print:break-inside-avoid">
-        <h3 className="text-xl font-bold">En los diez niveles Base</h3>
+        <h3 className="text-xl font-bold">{common.title}</h3>
         <ul className="mt-2 grid gap-1.5">
-          {FOR_ALL.map((one) => (
+          {common.rules.map((one) => (
             <li key={one}>{one}</li>
           ))}
         </ul>
@@ -172,15 +176,23 @@ export function MacroProgramme({
   );
 }
 
+/** What is asked of every level alike. */
+function commonOf(level: Level): { title: string; rules: readonly string[] } {
+  if (sportOf(level) === "gam") return { title: "En los cinco niveles Base", rules: FOR_ALL_MEN };
+  if (sportOf(level) === "gr") return { title: level.group ? "En todos los conjuntos Base" : "En todas las categorías Base", rules: FOR_ALL_RHYTHMIC[level.group ? "conjunto" : "individual"] };
+  return { title: "En los diez niveles Base", rules: FOR_ALL };
+}
+
 function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string; span: string; row: (track: Track, code: string, note?: string) => ReactNode }) {
   const { level } = plan.input;
-  const spec = level.spec[app];
+  const spec = specOf(level, app);
+  const rhythmic = sportOf(level) === "gr";
   const mine = plan.tracks.filter((track) => track.app === app);
   const by = new Map(plan.tracks.map((track) => [track.id, track]));
   const { points, rc, of, bonus } = dScore(plan, app);
   const about = [
     ...spec.gear,
-    ...(spec.vd ? [`Valor máximo ${spec.vd}`] : []),
+    ...(spec.vd && !rhythmic ? [`Valor máximo ${spec.vd}`] : []),
     ...((app === "BB" || app === "FX") && level.time ? [`Máximo ${level.time}`] : []),
     ...(spec.order ? ["En este orden"] : []),
     spec.d,
@@ -194,32 +206,32 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
   const group = (title: string, rows: ReactNode[]) =>
     rows.length ? (
       <>
-        <h4 className="mt-4 text-base font-semibold text-club-soft">{title}</h4>
+        <h4 className="mt-4 text-base font-semibold text-club-soft print:break-after-avoid">{title}</h4>
         <ul className="mt-1.5">{rows}</ul>
       </>
     ) : null;
   return (
-    <article className="rounded-[22px] border-[1.5px] border-club-line p-4 sm:p-5 print:break-inside-avoid print:border-0 print:p-0">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <article className="rounded-[22px] border-[1.5px] border-club-line p-4 sm:p-5 print:border-0 print:p-0">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 print:break-after-avoid">
         <h3 className="flex items-center gap-2.5 text-2xl font-bold">
           <PlaceIcon place={PLACE[app]} />
-          {APP_WORDS[app]}
+          {app === "AP" && level.handles ? `Aparato: ${level.handles.join(" y ").toLowerCase()}` : APP_WORDS[app]}
         </h3>
         <p>
-          {points === null ? "Requisitos a tiempo" : "Nota D que se prepara"}{" "}
+          {points === null ? "Requisitos a tiempo" : rhythmic ? "Suman" : "Nota D que se prepara"}{" "}
           <b className="font-club-display text-2xl font-bold tabular-nums">{points === null ? `${rc} de ${of}` : decimal(points)}</b>
           {bonus ? ` y ${decimal(bonus)} de bonificación` : ""}
         </p>
       </header>
-      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug">
+      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug print:break-after-avoid">
         {about.map((one) => (
           <li key={one} className="rounded-[10px] bg-club-fill px-2.5 py-1 print:border print:border-club-line print:text-xs">
             {one}
           </li>
         ))}
       </ul>
-      <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid")}>
-        <span>RC</span>
+      <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid print:break-after-avoid")}>
+        <span>{rhythmic ? "Pide" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
         <span>Elemento</span>
         <span>Código FIG</span>
         <span>Dominio</span>
@@ -228,8 +240,8 @@ function Sheet({ plan, app, up, span, row }: { plan: Macro; app: App; up: string
       </div>
       {group("Pasos previos que faltan", steps.map((track) => row(track, "Previo")))}
       {group("Requisitos del nivel", spec.reqs.flatMap((req) => req.skills.map((id, i) => row(by.get(id)!, req.code, i ? "" : noteOf(req)))))}
-      {group("Para completar el valor del ejercicio", (spec.comp ?? []).map((id) => row(by.get(id)!, "Salida", by.get(id)!.state[plan.main] === "listo" ? "" : "Mientras no llegue, se compite con la que ya hacen")))}
-      {group("Para la bonificación", bonuses.map((track) => row(track, "+0,30")))}
+      {group("Para completar el valor del ejercicio", (spec.comp ?? []).map((id) => row(by.get(id)!, rhythmic ? "R" : "Salida", by.get(id)!.state[plan.main] === "listo" ? "" : rhythmic ? "Si no llega, se compite sin él" : "Mientras no llegue, se compite con la que ya hacen")))}
+      {group("Para la bonificación", bonuses.map((track) => row(track, plan.bonuses.has(track.id) ? `+${decimal(bonusOf(level, spec.bonus.find(({ id }) => id === track.id)?.plus))}` : "Previo")))}
       {group("Con el tiempo que queda, hacia el nivel siguiente", next.map((track) => row(track, up)))}
     </article>
   );

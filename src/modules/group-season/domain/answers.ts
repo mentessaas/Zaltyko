@@ -4,7 +4,8 @@ import { CLASS_GIRLS, CLASS_MINUTES } from "@/modules/class-builder/domain/build
 import { EXERCISES } from "@/modules/class-builder/domain/exercises";
 
 import { mondayOf, plus } from "./dates";
-import { BASE_LEVELS, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MAIN_NAME, TRAINING_MINUTES, type MacroAnswers } from "./macro/answers";
+import { ALONE_LEVELS, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MACRO_LEVELS, MAIN_NAME, MEN_LEVELS, sportOfWho, TRAINING_MINUTES, type MacroAnswers, type MacroLevel } from "./macro/answers";
+import type { Sport } from "./macro/programme";
 import { buildSeason, LEVEL, reached, type SeasonRequest, type Who } from "./season";
 import { datesProblems, datesShape, daySchema, groupShape, SEASON_AGES } from "./shared";
 
@@ -14,7 +15,7 @@ import { datesProblems, datesShape, daySchema, groupShape, SEASON_AGES } from ".
  * Who does not compete has one kind of season, by exercises of the library; who competes, the macrocycle of its programme.
  */
 export const PLAY_LEVELS = ["peques", "iniciacion"] as const satisfies readonly Who[];
-export const SEASON_LEVELS = [...PLAY_LEVELS, ...BASE_LEVELS] as const;
+export const SEASON_LEVELS = [...PLAY_LEVELS, ...MACRO_LEVELS] as const;
 /** The version of these answers. Raise it only if the old ones can no longer be read: that season is prepared again. */
 export const SEASON_RULES = 2;
 export const SEASON_WISH_MOST = 3;
@@ -83,6 +84,7 @@ export function usualHolidays(from: string, to: string, country: string | null):
         ? [
             { name: "Fiesta del 12 de octubre", from: `${year}-10-12`, to: `${year}-10-12` },
             { name: "Puente de diciembre", from: `${year}-12-06`, to: `${year}-12-08` },
+            { name: "Verano", from: `${year}-08-01`, to: `${year}-08-21` },
           ]
         : []),
       { name: "Navidad", from: `${year}-12-23`, to: `${year + 1}-01-07` },
@@ -101,13 +103,14 @@ const USUAL_KNOWN = ["sal-saltos", "sal-cajon", "rod-balancin", "rod-cuna", "pin
  */
 export type SeasonDraft = Omit<PlayAnswers, "who"> & Omit<MacroAnswers, "who" | "main"> & { who: SeasonAnswers["who"] };
 
-const noMacro = (): Pick<SeasonDraft, "programme" | "name" | "meets" | "picks" | "controls" | "past"> => ({
+const noMacro = (): Pick<SeasonDraft, "programme" | "name" | "meets" | "picks" | "controls" | "past" | "exercises"> => ({
   programme: "rfeg-2027",
   name: MAIN_NAME,
   meets: [],
   picks: {},
   controls: [],
   past: [],
+  exercises: [],
 });
 export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
   competes(answers)
@@ -116,14 +119,20 @@ export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
 
 /** Only the answers of the kind of season that she has chosen. To be checked with the schema. */
 export function answersOf(draft: SeasonDraft): unknown {
-  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, routines, mainEvent, ...shared } = draft;
-  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, ...(routines ? { routines } : {}), ...(mainEvent ? { mainEvent } : {}) };
+  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, exercises, routines, mainEvent, ...shared } = draft;
+  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, exercises, ...(routines ? { routines } : {}), ...(mainEvent ? { mainEvent } : {}) };
   return { ...shared, main: draft.who === "peques" ? null : draft.main, known: has, wish, out, more, since };
 }
 
 const within = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, value));
 /** How long a class can be for each kind of season. */
 export const minutesFor = (who: SeasonAnswers["who"]) => (isBase(who) ? TRAINING_MINUTES : CLASS_MINUTES);
+
+/** OURS. The level that whoever is that old usually competes in, to start with: she changes it. */
+function levelByAge(sport: Sport, age: number): MacroLevel {
+  if (sport === "gam") return MEN_LEVELS[[9, 11, 13, 16].filter((most) => age > most).length]!;
+  return ALONE_LEVELS[[8, 9, 11, 13, 15].filter((most) => age > most).length]!;
+}
 
 /** The answers that the form starts with, from what the club already knows of the group. */
 export function firstAnswers(input: {
@@ -133,6 +142,8 @@ export function firstAnswers(input: {
   minutes: number | null;
   girls: number;
   youngest: number | null;
+  /** What the group can prepare. */
+  sports?: readonly Sport[];
   /** The season before, once it is over: this one goes on from there. */
   before?: SeasonAnswers | null;
 }): SeasonDraft {
@@ -141,7 +152,9 @@ export function firstAnswers(input: {
   // Until the summer; from May on, until the next one.
   const year = Number(today.slice(0, 4)) + (today.slice(5) >= "05-01" ? 1 : 0);
   const to = `${year}-06-25`;
-  const who = before?.who ?? "iniciacion";
+  const sports = input.sports ?? ["gaf"];
+  const suits = before && sports.includes(competes(before) ? sportOfWho(before.who) : "gaf");
+  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : levelByAge(sports[0]!, input.youngest ?? 7);
   const base: SeasonDraft = {
     who,
     from,
@@ -159,11 +172,11 @@ export function firstAnswers(input: {
     since: null,
     ...noMacro(),
   };
-  if (!before) return base;
+  if (!before || !suits) return base;
   if (!competes(before)) return { ...base, known: reached(before, buildSeason(before), plus(before.to, 7)) };
   const marked = endingMarks(before);
   const controls = Object.keys(marked).length ? [{ on: from, marks: marked }] : [];
-  return { ...base, name: before.name, picks: before.picks, controls, ...(before.routines ? { routines: before.routines } : {}) };
+  return { ...base, name: before.name, picks: before.picks, exercises: before.exercises, controls, ...(before.routines ? { routines: before.routines } : {}) };
 }
 
 /** What the form shows of a season already going: what comes out by today, and not only what came out in September. */

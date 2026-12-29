@@ -6,7 +6,7 @@ import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { vaultAt, type Track } from "@/modules/group-season/domain/macro/macro";
-import { APPS, type App } from "@/modules/group-season/domain/macro/programme";
+import { APPS, type WomensApp } from "@/modules/group-season/domain/macro/programme";
 import { APP_WORDS, decimal } from "@/modules/group-season/domain/macro/words";
 import { givenRoutine } from "@/modules/group-season/domain/routines/compulsory";
 import type { Free } from "@/modules/group-season/domain/routines/elements";
@@ -54,7 +54,7 @@ export function RoutineScreen({
   const { answers, plan } = season;
   const { level } = plan.input;
   const week = weekAt(season, today);
-  const [app, setApp] = useState<App>("BB");
+  const [app, setApp] = useState<WomensApp>("BB");
   /** Each change of this visit, to undo it. */
   const [changes, setChanges] = useState<Array<{ was: SavedRoutines | undefined; is: SavedRoutines | undefined }>>([]);
   // Only while what is on the screen is hers: if it was not saved, or somebody else has changed it, there is nothing of hers to undo.
@@ -73,7 +73,7 @@ export function RoutineScreen({
   const vaultId = free ? vaultFig(answers) : vaults.length > 1 ? (answers.routines?.vault ?? vaultAt(plan, plan.main) ?? "a") : vaults[0]!.id;
   const vault = vaults.find(({ id }) => id === vaultId) ?? vaults[0]!;
   const given = (one: Free) => givenRoutine(answers, one, markOf);
-  const dOf = (one: App) => (one === "VT" ? vault.d : free ? score(level.id, one, linesOf(answers, one)).d : given(one).d);
+  const dOf = (one: WomensApp) => (one === "VT" ? vault.d : free ? score(level.id, one, linesOf(answers, one)).d : given(one).d);
   const whole = round(APPS.reduce((sum, one) => sum + dOf(one), 0));
 
   const save = onRoutines

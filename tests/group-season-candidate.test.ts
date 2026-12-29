@@ -46,8 +46,8 @@ describe("where the season of each group is kept", () => {
     expect([...SEASON_COLUMNS].sort()).toEqual([...columns].sort());
     expect([...table.expectedColumns].sort()).toEqual([...columns].sort());
     const answers = firstAnswers({ today: "2026-12-27", country: "ES", days: [], minutes: null, girls: 0, youngest: null });
-    // The routines are there only when somebody has changed one.
-    expect([...GROUP_SEASON_ANSWER_FIELDS].sort()).toEqual([...Object.keys(answers), "routines"].sort());
+    // These two are there only when somebody has changed a routine, or has put an event between clubs as the main one.
+    expect([...GROUP_SEASON_ANSWER_FIELDS].sort()).toEqual([...Object.keys(answers), "routines", "mainEvent"].sort());
   });
 
   it("is off unless it is switched on, with the class builder and the new look", () => {

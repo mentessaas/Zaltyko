@@ -344,13 +344,14 @@ describe.skipIf(!disposablePgEnabled)("Following an event between clubs on dispo
       expect(await offered(coach.userId)).toEqual([]);
     });
 
-    it("rhythmic, men's and a camp have no macrocycle to go to", async () => {
+    it("a camp has no macrocycle to go to, and one of another sport only the groups of that sport", async () => {
       const [organiser, home] = [await club("SV RITMICA", true), await club("SV SIN PLAN")];
       const { groupId, at } = await prepared(home);
       for (const extra of [{ discipline: "gr" }, { discipline: "gam" }, { kind: "camp", discipline: null }] as Partial<EventPosterInput>[]) {
         const { id, token } = await opens(organiser, extra);
         await saveEvent(home.owner.userId, token);
-        expect(await seasonChoices(home.owner.userId, await facts(home.owner.userId, id))).toBeNull();
+        // Women's is the only one prepared here.
+        expect(await seasonChoices(home.owner.userId, await facts(home.owner.userId, id))).toEqual(extra.kind ? null : []);
         await expect(putInSeason({ actor: home.owner, groupId, ...at, eventId: id, main: false })).rejects.toEqual(refused("NOT_FOUND"));
       }
     });

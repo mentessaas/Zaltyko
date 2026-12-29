@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("@/components/owner-dashboard/owner-plan-usage-store", () => ({ useOwnerPlanPolicy: () => ({ status: "ready", readOnly: false }) }));
+
+import { GroupSeason, type GroupSeasonProps } from "@/components/club/season/GroupSeason";
+import { resolveLeotards } from "@/lib/club-ui/design";
+import { firstAnswers, seasonAnswersSchema } from "@/modules/group-season/domain/answers";
+import type { Sport } from "@/modules/group-season/domain/macro/programme";
+
+const TODAY = "2027-01-20";
+/** Looking for buttons by their name in a whole form takes a while when the machine is busy. */
+const SLOW = 20_000;
+const known = { today: TODAY, country: "ES", days: [1, 2, 4, 5], minutes: 120, girls: 8, youngest: 10 };
+const compete = (who: string, change: object = {}) =>
+  seasonAnswersSchema.parse({
+    who, programme: "rfeg-2027", from: "2026-09-14", to: "2027-07-31", main: "2027-07-15", name: "Nacional Base", meets: [], off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }],
+    days: [1, 2, 4, 5], minutes: 120, girls: 8, youngest: 10, picks: {}, controls: [], past: [], ...change,
+  });
+const props = (sports: readonly Sport[], change: Partial<GroupSeasonProps> = {}): GroupSeasonProps => ({
+  organizationId: "o", locationId: "l", group: { id: "g", name: "Tarde" }, look: resolveLeotards([{ id: "g" }]).get("g")!, today: TODAY, saved: null, start: firstAnswers({ ...known, sports }),
+  country: "ES", sports, sessions: [], back: { href: "/owner/club", label: "Volver a Club" }, pages: { year: "/season", routines: "/season?ver=ejercicios" }, ...change,
+});
+const calls = () => vi.mocked(fetch).mock.calls.map(([, init]) => JSON.parse(String(init!.body)));
+const openForm = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
+  return within(screen.getByRole("dialog", { name: "La temporada de Tarde" }));
+};
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, data: { revision: 5 } })));
+  vi.stubGlobal("scrollTo", vi.fn());
+  HTMLDialogElement.prototype.showModal = function open() { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("each group sees what its sport can prepare", () => {
+  it("offers men's and women's to an artistic group that has not said which", () => {
+    render(<GroupSeason {...props(["gaf", "gam"])} />);
+    const form = openForm();
+    expect(form.getByRole("button", { name: /^Iniciación/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(form.getByRole("group", { name: "Compiten en femenina, nivel Base de la RFEG" })).getAllByRole("button")).toHaveLength(10);
+    const men = within(form.getByRole("group", { name: "Compiten en masculina, nivel Base de la RFEG" }));
+    expect(men.getAllByRole("button")).toHaveLength(5);
+    fireEvent.click(men.getByRole("button", { name: "Base 2 masculina" }));
+    expect(form.getByRole("group", { name: /^Años del más pequeño/ })).toBeTruthy();
+    expect(form.getByText(/El Nacional Base masculino de 2027 es del 15 al 19 de julio/)).toBeTruthy();
+    expect(form.queryByText("¿Qué ejercicios preparan?")).toBeNull();
+  });
+
+  it("starts a men's group in the level of its age, with nothing of who does not compete", () => {
+    render(<GroupSeason {...props(["gam"])} />);
+    const form = openForm();
+    expect(form.getByRole("button", { name: "Base 2 masculina" }).getAttribute("aria-pressed")).toBe("true");
+    expect(form.queryByRole("button", { name: /^Peques/ })).toBeNull();
+    expect(form.queryByRole("group", { name: /femenina/ })).toBeNull();
+  });
+
+  it("asks rhythmic which category and which routines", () => {
+    render(<GroupSeason {...props(["gr"])} />);
+    const form = openForm();
+    expect(form.getByRole("button", { name: "Alevín Base" }).getAttribute("aria-pressed")).toBe("true");
+    const routines = () => within(form.getByRole("group", { name: "¿Qué ejercicios preparan?" })).getAllByRole("button").filter((one) => one.getAttribute("aria-pressed") === "true").map(({ textContent }) => textContent);
+    expect(routines()).toEqual(["Aro"]);
+    expect(form.getByText(/Aro en el Nacional Base y mazas en la Copa Base\. Dura de 1:10 a 1:20/)).toBeTruthy();
+    // Three at most, and never none.
+    fireEvent.click(form.getByRole("button", { name: "Aro" }));
+    expect(routines()).toEqual(["Aro"]);
+    fireEvent.click(form.getByRole("button", { name: "Mazas" }));
+    fireEvent.click(form.getByRole("button", { name: "Pelota" }));
+    expect(routines()).toEqual(["Aro", "Pelota", "Mazas"]);
+    expect(form.getByRole("button", { name: "Cinta" }).hasAttribute("disabled")).toBe(true);
+  }, SLOW);
+
+  it("keeps the routines she chose, and another category does not take them", async () => {
+    render(<GroupSeason {...props(["gr"])} />);
+    const form = openForm();
+    fireEvent.click(form.getByRole("button", { name: "Mazas" }));
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-04-13" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ who: "gri3", exercises: ["aro", "mazas"], main: "2027-04-13" });
+    // Another category has its own: hers do not go with it.
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Plan gráfico" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar los datos" }));
+    const again = within(screen.getByRole("dialog"));
+    fireEvent.click(again.getByRole("button", { name: "Infantil Base, conjunto" }));
+    const five = within(again.getByRole("group", { name: "¿Con qué compiten?" }));
+    expect(five.getByRole("button", { name: "Cuerda" }).getAttribute("aria-pressed")).toBe("true");
+    // Five with the same thing.
+    fireEvent.click(five.getByRole("button", { name: "Pelota" }));
+    expect(five.getAllByRole("button").filter((one) => one.getAttribute("aria-pressed") === "true")).toHaveLength(1);
+  }, SLOW);
+
+  it("does not offer what it does not have in another country", () => {
+    render(<GroupSeason {...props(["gr"], { country: "MX" })} />);
+    expect(screen.getByText(/Todavía no tenemos el programa de México para esta modalidad/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Preparar la temporada" })).toBeNull();
+  });
+});
+
+describe("the macrocycle of each sport", () => {
+  it("of men's: six apparatus, no dance, and no competition routines", () => {
+    render(<GroupSeason {...props(["gam"], { saved: { answers: compete("gam2"), revision: 4 }, showing: "routines" })} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Base 2 masculina, con sus 21 requisitos a tiempo");
+    expect(screen.getByText(/Programa técnico de artística masculina de la RFEG 2027, página 10/)).toBeTruthy();
+    // Its address of the routines opens the year.
+    expect(screen.queryByRole("link", { name: "Los ejercicios" })).toBeNull();
+    for (const name of ["Suelo", "Caballo con arcos", "Anillas", "Salto", "Paralelas", "Barra fija"]) expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 3, name: "En los cinco niveles Base" })).toBeTruthy();
+    expect(screen.queryByText(/Preparación artística/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object/);
+  });
+
+  it("of rhythmic: the barre, the body, the apparatus and the routine", () => {
+    const saved = { answers: compete("gri3", { main: "2027-04-13", to: "2027-05-08", exercises: ["aro"] }), revision: 4 };
+    render(<GroupSeason {...props(["gr"], { saved })} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Alevín Base, con sus \d+ requisitos a tiempo$/);
+    expect(screen.getByText(/Exigencias técnicas de rítmica de la RFEG 2027, página 4/)).toBeTruthy();
+    for (const name of ["Dificultades corporales", "Aparato: aro", "Ejercicio"]) expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy();
+    const [monday] = within(screen.getByRole("list", { name: "Sesiones" })).getAllByRole("listitem");
+    const parts = [...monday!.querySelectorAll("ol > li")].map(({ textContent }) => textContent!);
+    expect(parts[0]).toContain("Calentamiento");
+    expect(parts[1]).toMatch(/^\d+′Barra corta y centro.*Barra corta: pliés, tendus y relevés8 de cada/);
+    expect(parts.some((text) => text.includes("Ejercicio de aro"))).toBe(true);
+    // She changes a jump for another one of the Code, of the value that her category admits.
+    const pick = screen.getByRole("combobox", { name: "Elemento para Segundo salto" }) as HTMLSelectElement;
+    expect([...pick.options].every(({ text }) => Number(text.split(", ").at(-1)!.replace(",", ".")) <= 0.6)).toBe(true);
+    fireEvent.change(pick, { target: { value: "1.2702" } });
+    expect(screen.getByRole("status").textContent).toMatch(/^Corza, en su sitio\./);
+    expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object/);
+  });
+
+  it("made in the middle of the year, says that what already comes out can be marked, and does not say the same twice", () => {
+    const answers = compete("gri2", { from: TODAY, main: "2027-04-13", to: "2027-05-08", days: [2, 4], minutes: 60, youngest: 8, name: "Competición principal", exercises: ["libres"] });
+    render(<GroupSeason {...props(["gr"], { saved: { answers, revision: 1 } })} />);
+    expect(screen.getByText(/No llegan a 3 sobre 4: .* Si alguno ya les sale, márcalo más abajo/)).toBeTruthy();
+    expect(screen.getAllByText("Competición principal", { selector: "dt" })).toHaveLength(1);
+    expect(screen.getByText("martes")).toBeTruthy();
+    // With free hands they handle rope and ball, and it is said that nobody judges it.
+    expect(screen.getByRole("heading", { level: 3, name: "Aparato: cuerda y pelota" })).toBeTruthy();
+    expect(screen.getByText(/No se juzga: se compite a manos libres/)).toBeTruthy();
+  });
+
+  it("says the physical preparation of the year, general and special, and how the FIG measures it", () => {
+    render(<GroupSeason {...props(["gam"], { saved: { answers: compete("gam2"), revision: 4 } })} />);
+    const section = within(screen.getByRole("heading", { level: 2, name: "Preparación física del año" }).closest("section")!);
+    expect(section.getAllByRole("rowheader").map(({ textContent }) => textContent!.replace(/ semana.*/, ""))).toEqual(["Vuelta a entrenar", "Preparatorio general", "Preparatorio especial", "Competitivo", "Transición"]);
+    expect(section.getAllByRole("img").map((one) => one.getAttribute("aria-label"))[1]).toBe("55 % general y 45 % especial");
+    expect(section.getByText("Molinos seguidos")).toBeTruthy();
+    expect(section.getByText(/se para y se consulta al médico/)).toBeTruthy();
+    // And what is prepared besides it, in the period of that week.
+    const period = within(screen.getByText("Qué se prepara en este período").closest("details")!);
+    expect(period.getAllByRole("term").map(({ textContent }) => textContent)).toEqual(["Física", "Técnica", "Táctica", "Psicológica", "Teórica", "Prevención"]);
+  });
+});

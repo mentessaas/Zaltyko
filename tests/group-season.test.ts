@@ -1,3 +1,4 @@
+import { GROUP_SEASON_ANSWER_FIELDS } from "@/modules/data-rights/application/catalog";
 import { describe, expect, it } from "vitest";
 
 import { buildClass, goalsFor, maxGoals } from "@/modules/class-builder/domain/build-class";
@@ -205,6 +206,13 @@ describe("the answers", () => {
     expect(readAnswers({ ...beginners, who: "base1", trials: [], started: [] })).toBeNull();
   });
 
+  it("go whole in the copy that the club takes: every field is classified", () => {
+    const event = "3f1c9a52-6a51-4f6e-9a53-0d2f3a7b8c91";
+    const competing = seasonAnswersSchema.parse({ ...(answersOf({ ...draftOf(beginners), who: "gri3", main: "2027-04-13", exercises: ["aro"] }) as object), mainEvent: event, routines: { who: "base2" } });
+    for (const answers of [beginners, competing]) expect(Object.keys(answers).filter((field) => !(GROUP_SEASON_ANSWER_FIELDS as readonly string[]).includes(field))).toEqual([]);
+    expect(competing).toMatchObject({ exercises: ["aro"], mainEvent: event });
+  });
+
   it("go from one kind of season to the other without losing what was written", () => {
     const draft = draftOf(beginners);
     expect(answersOf(draft)).toEqual(beginners);
@@ -215,7 +223,7 @@ describe("the answers", () => {
     expect(savedFrom(competing, beginners, "2027-01-20")).toMatchObject({ past: [] });
     // Without a day to count backwards from there is no plan.
     expect(seasonAnswersSchema.safeParse(answersOf({ ...draft, who: "base2", main: null })).error!.issues[0]!.path).toEqual(["main"]);
-    expect(SEASON_LEVELS.map((who) => WHO_WORDS[who])).toEqual(["Peques", "Iniciación", ...Array.from({ length: 10 }, (_, i) => `Base ${i + 1}`)]);
+    expect(SEASON_LEVELS.slice(0, 12).map((who) => WHO_WORDS[who])).toEqual(["Peques", "Iniciación", ...Array.from({ length: 10 }, (_, i) => `Base ${i + 1}`)]);
   });
 
   it.each([

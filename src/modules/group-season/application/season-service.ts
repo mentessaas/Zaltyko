@@ -9,7 +9,8 @@ import { notSuspended } from "@/lib/authz/not-suspended";
 import { logger } from "@/lib/logger";
 import { isGroupSeasonEnabled } from "@/modules/group-season/config";
 import { competes, firstAnswers, readAnswers, SEASON_RULES, seasonAnswersSchema, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
-import type { MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import { sportOfWho, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import type { Sport } from "@/modules/group-season/domain/macro/programme";
 import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { SESSION_PLAN_ROLES } from "@/modules/session-plans/domain/session-plan";
 import type { OperationalActor } from "@/modules/shared/application/actor";
@@ -104,11 +105,20 @@ async function authorize(tx: TransactionClient, { actor, groupId, organizationId
   `);
   const group = found.rows[0] as { id: string; name: string; timezone: string | null; country: string | null; discipline: string | null } | undefined;
   if (!group) throw notFound();
-  // The library only knows women's artistic.
-  if (!WOMENS_ARTISTIC.has(group.discipline ?? "artistic")) throw notFound();
-  return { member, group };
+  const sports = SPORTS_OF[group.discipline ?? "artistic"];
+  if (!sports) throw notFound();
+  return { member, group, sports };
 }
-const WOMENS_ARTISTIC = new Set(["artistic", "artistic_female"]);
+/** What the groups of each discipline can prepare. An artistic group that has not said which one may be of either. */
+const SPORTS_OF: Readonly<Record<string, readonly Sport[]>> = {
+  artistic: ["gaf", "gam"],
+  artistic_female: ["gaf"],
+  artistic_male: ["gam"],
+  rhythmic: ["gr"],
+};
+const WITH_SEASON = sql.raw(`(${Object.keys(SPORTS_OF).map((one) => `'${one}'`).join(", ")})`);
+/** The library of who does not compete is of women's artistic. */
+const sportOfAnswers = (answers: SeasonAnswers): Sport => (competes(answers) ? sportOfWho(answers.who) : "gaf");
 
 type Row = { answers: unknown; rules: number; revision: number };
 async function readRow(client: DatabaseClient, organizationId: string, groupId: string, lock = false): Promise<Row | null> {
@@ -127,7 +137,7 @@ export interface GroupSeasonView {
   /** What is saved. `answers` is null when it is no longer understood: it is prepared again. */
   saved: { answers: SeasonAnswers | null; revision: number } | null;
   /** What the club already knows of the group, to start with. */
-  known: { days: number[]; minutes: number | null; girls: number; youngest: number | null; country: string | null };
+  known: { days: number[]; minutes: number | null; girls: number; youngest: number | null; country: string | null; sports: readonly Sport[] };
   /** The next classes of the group, to open their plan. */
   sessions: Array<{ id: string; date: string }>;
 }
@@ -136,7 +146,7 @@ export interface GroupSeasonView {
 export async function getGroupSeason({ actor, groupId, query }: Actor & { query: Scope }): Promise<GroupSeasonView> {
   const { organizationId, locationId } = query;
   return db.transaction(async (tx) => {
-    const { group } = await authorize(tx, { actor, groupId, organizationId, locationId });
+    const { group, sports } = await authorize(tx, { actor, groupId, organizationId, locationId });
     const timezone = group.timezone ?? "Europe/Madrid";
     const row = await readRow(tx, organizationId, groupId);
     // The age of the youngest and nothing else: no date of birth leaves the database.
@@ -184,7 +194,7 @@ export async function getGroupSeason({ actor, groupId, query }: Actor & { query:
       group: { id: group.id, name: group.name },
       today: fact.today,
       saved: row ? { answers: answersOf(row), revision: row.revision } : null,
-      known: { days: fact.days, minutes: fact.minutes, girls: fact.girls, youngest: fact.youngest, country: group.country },
+      known: { days: fact.days, minutes: fact.minutes, girls: fact.girls, youngest: fact.youngest, country: group.country, sports },
       sessions: fact.sessions,
     };
   });
@@ -193,7 +203,8 @@ export async function getGroupSeason({ actor, groupId, query }: Actor & { query:
 export async function saveGroupSeason({ actor, groupId, command }: Actor & { command: unknown }): Promise<{ revision: number; replayed: boolean }> {
   const { organizationId, locationId, expectedRevision, answers } = saveSeasonSchema.parse(command);
   return db.transaction(async (tx) => {
-    const { member } = await authorize(tx, { actor, groupId, organizationId, locationId });
+    const { member, sports } = await authorize(tx, { actor, groupId, organizationId, locationId });
+    if (!sports.includes(sportOfAnswers(answers))) throw new OperationalError("INVALID_RELATION", "Ese nivel no es de la modalidad de este grupo.", 422);
     await lockCommand(tx, organizationId, `group-season:${groupId}`);
     const row = await readRow(tx, organizationId, groupId, true);
     const stored = answersOf(row);
@@ -285,7 +296,7 @@ export async function getSeasonOfClass(input: Scope & { sessionId: string }): Pr
       left join zaltyko.group_seasons season
         on season.organization_id = academy_group.organization_id and season.group_id = academy_group.id
       where session.organization_id = ${input.organizationId}::uuid and session.location_id = ${input.locationId}::uuid
-        and session.id = ${input.sessionId}::uuid and coalesce(profile.discipline_key, 'artistic') in ('artistic', 'artistic_female')
+        and session.id = ${input.sessionId}::uuid and coalesce(profile.discipline_key, 'artistic') in ${WITH_SEASON}
       order by (season.group_id is null), academy_group.name, academy_group.id
       limit 1
     `);
@@ -314,7 +325,7 @@ export async function listSeasonGroups(organizationId: string): Promise<Map<stri
       left join zaltyko.group_seasons season
         on season.organization_id = academy_group.organization_id and season.group_id = academy_group.id
       where academy_group.organization_id = ${organizationId}::uuid and academy_group.status = 'active'
-        and coalesce(profile.discipline_key, 'artistic') in ('artistic', 'artistic_female')
+        and coalesce(profile.discipline_key, 'artistic') in ${WITH_SEASON}
       limit 500
     `);
     return new Map((result.rows as Array<{ id: string; has: boolean }>).map(({ id, has }) => [id, has]));

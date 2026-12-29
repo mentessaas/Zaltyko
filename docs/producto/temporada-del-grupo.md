@@ -9,7 +9,11 @@ There are two kinds of season, by the level that she says:
 | Who | What she gets | From |
 |---|---|---|
 | Little ones and beginners, who do not compete | A year by exercises, in plain words, as in the first version | The library of «Prepárame la clase» (`preparar-la-clase.md`) |
-| Base 1 to 10 | A macrocycle: periods, mesocycles, kinds of week, volume, intensity, doses, controls | The women's artistic technical programme of the RFEG for 2027 |
+| Women's artistic, Base 1 to 10 | A macrocycle: periods, mesocycles, kinds of week, volume, intensity, doses, controls | The women's artistic technical programme of the RFEG for 2027 |
+| Men's artistic, Base 1 to 5 | The same, with six apparatus and no dance | The men's artistic technical programme of the RFEG for 2027 |
+| Rhythmic, six Base categories, alone and in a group | The same, by barre, body, apparatus, what the five do together and the routine | The technical requirements, rules and apparatus of rhythmic of the RFEG for 2027, and the FIG Code for juniors |
+
+On 28 December Elvis asked for the last two, and for the general and the special physical preparation to be looked at again.
 
 It needs `ZALTYKO_GROUP_SEASON_ENABLED=true`, `ZALTYKO_CLASS_BUILDER_ENABLED=true`, `ZALTYKO_NEW_UI_ENABLED=true` and the table of
 `docs/deployment/candidates/20261227160000_group_seasons_candidate.sql`, applied only in staging. Without any of the four nothing
@@ -19,10 +23,14 @@ of this is seen. **Off in production.** No AI and no cost.
 
 - **`/owner/attendance/temporada`**, from Club and from the plan of a class. The heading says whether the requirements of the level
   arrive by the main competition; under it, the D score that is being prepared and the hours.
+- In the week of another competition, what will not be there yet that day, and what to do about it.
 - **Plan gráfico**: a column for each week with its month, period, mesocycle, content, competitions, kind of week, volume in
   elements, intensity and share of physical, technical and artistic work. With the arrows of the keyboard too.
 - **The week, by sessions**: warm-up, two or three apparatus with their elements, phase, sets and repetitions, whole and half
   routines, artistic work, strength, and the landings of the day against their limit. On a phone, one day at a time.
+- **Physical preparation of the year**: a line for coming back, general, special, competition and rest, with how much of the strength
+  is general and how much special, the sets and repetitions of each, and the physical tests of the FIG.
+- **What is prepared in that period**, folded: physical, technical, artistic, tactical, psychological, theoretical and prevention.
 - **The requirements by apparatus**, as the programme numbers them (R1 to R4), with the number and value in the FIG Code, heights,
   bonuses and penalties. Each element has its mark from 0 to 4 (FIG scale) and its weeks. The mark is what the plan foresees until
   she marks it. Where the programme leaves the element open she picks it from the Code.
@@ -33,7 +41,7 @@ of this is seen. **Off in production.** No AI and no cost.
 
 ## The competition routines
 
-«Los ejercicios», in the season of every group from Base 1 to 10 (`?ver=ejercicios`). Elvis saw a private sample first and said «sí,
+«Los ejercicios», in the season of every women's group from Base 1 to 10 (`?ver=ejercicios`); men's and rhythmic do not have it yet. Elvis saw a private sample first and said «sí,
 llévalos» on 27 December. One page for each apparatus, with its D and the sum of the four:
 
 - **Drawn as it is done**: passes on beam, both bars, lines on the floor. **Judged at once**: each requirement with the lines that
@@ -69,6 +77,7 @@ it is opened, so a better rule reaches every group without a migration. `rules` 
 No gymnast is in it: how many they are, the age of the youngest and what nearly all of them do, never who.
 
 - `controls`: what she marked and the day. It counts from that week on, and the weeks behind do not change.
+- `exercises`: in rhythmic, the apparatus of the routines that they prepare, three at most. Always empty in artistic.
 - `past`: when the data change with the season going, what was different until that Monday. The weeks behind are drawn with the
   data there was then, holidays included, and the plan goes on from what they did by then. `buildMacroSeason` joins them. Only moving
   the day the season starts makes it all again, and the form says so. What they were
@@ -79,7 +88,8 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
 - `event` in a competition, and `mainEvent` for the main one: which event between clubs it is (ADR-0041), so that its page can say that the day has moved. The
   plan keeps its own copy of the name and the day, and nothing changes it by itself. As with `routines`, a version from before does not know them.
 - They always fit in the 16,000 bytes of the table. After months of marking everything, the two oldest controls become one.
-- Same access as the plan of a class: the direction, and the coach in her site. Only groups with a class of women's artistic.
+- Same access as the plan of a class: the direction, and the coach in her site. A group sees the levels of its sport: rhythmic the
+  categories, and artistic women's and men's, because a club does not say which one a group is. A level of another sport is refused.
 - `PUT` and `DELETE /api/v1/owner/groups/{groupId}/season`, both with `expectedRevision`: two people at once, the second is told.
 - The table has forced RLS and no grants: only the server reads it. It goes in the export of the club and is erased with it.
 
@@ -110,6 +120,53 @@ the club and the elements against the library. Six cold readings with the eye of
 not by a coach, shaped the rules: each finding is a rule and a line of that test. **Nobody who coaches has reviewed it yet:** how long each element takes, the doses, the limit of
 landings and the order of the elements are ours.
 
+## Men's artistic
+
+`programme-men.ts`, `code-elements-men.json`. Five levels, four sections of one point on each apparatus, one vault, and the bonuses.
+
+- With six apparatus, two or three each day, and never two alike (falling, holding, hanging) on the same day when it can be helped.
+- The levels go up by ladders, all OURS: tuck, pike and layout before the vault of the level; the round-off before the handspring; a
+  quarter turn onto high mats before the Tsukahara; the salto on the trampoline before getting down with it from a bar or from the rings;
+  the double into the pit before the double; the half twist before the whole one.
+- **The first level has no salto dismount in the plan**, although the programme gives a bonus for it: that day is for the coach to say.
+- A bonus is started only if it can be there with everything that goes before it. The longest run of circles has the short ones inside.
+- What turns over twice counts two landings, and is done six times a day at most.
+
+## Rhythmic
+
+`programme-rhythmic.ts`, `micro-rhythmic.ts`, `code-elements-rhythmic.json`.
+
+- SOURCED, Laffranchi (2005) and Monteiro (2000): the barre opens the class; the routine is made first, then come its parts, its halves
+  and the whole one; a whole one with too many mistakes does not count, five and then three.
+- The elements of the apparatus are «Base». «DA» is only what the Code calls an apparatus difficulty (page 56): one element with two
+  criteria, or a catch from a high throw with another element and one criterion. A group has none of its own.
+- Whole routines go up: one of each in the first week, two in the second, and then a hard day and an easy one. After a holiday, parts,
+  then halves, then whole ones.
+- In a group, the exchanges begin in pairs and are there before the first whole routine; together at least twenty minutes of a class of
+  two hours. The reserves learn two places.
+- Who competes with free hands handles rope and ball every day, and nobody judges it.
+- One group has one season at a time: alone until April and in a group until November are two, one after the other.
+
+## The physical preparation
+
+`physical.ts` and `guide.ts`. In every class: three exercises of prevention in the warm-up, strength and flexibility after it.
+
+- **General**, the whole body; **special**, what the elements of those weeks ask for, each with its reason. SOURCED: half and half out of
+  season, 70 % special once it begins and 80 % when they compete (Tilley), and more general the less they have been training (Russian
+  standard for artistic, order 1136 of 2025). OURS: how the two are put together.
+- SOURCED: sets, repetitions and rest of the NSCA (2009) for who starts, for who has some years and for who trains a lot. In rhythmic
+  nobody goes past the second. OURS: which line is theirs.
+- SOURCED: the exercises change with each mesocycle; an easy week has the same ones with a set less; in the week of a competition, two
+  short sessions at most (Gymnastics BC, 2020). OURS: none in the three days before, and that class is shorter and says so.
+- Arms, legs and trunk in every class of strength, and the back not every day. At eight nobody does what hangs or holds the whole body
+  more than six or eight times, and with help.
+- SOURCED: stretching after the class, three times thirty seconds (Donti, 2021); before what jumps, moving (Di Cagno, 2010).
+- The day of the tests they take the place of the strength.
+
+`tests/group-season-men.test.ts`, `-rhythmic`, `-physical` and `-sports-ui` hold all this. Two cold readings with the eye of a head coach
+of each sport, done by Claude and not by a coach. What was read is in the notes of the research, with its pages. **Nobody who coaches
+men's or rhythmic has reviewed it yet.**
+
 ## The rules of who does not compete
 
 `buildSeason` in `src/modules/group-season/domain/season.ts`: steps before each element (`before` in the library), at most three new
@@ -119,4 +176,5 @@ back in turns, and the little ones by blocks of about eight weeks. `tests/group-
 ## Not here yet
 
 Vía Olímpica 1 to 10 (pages 17 to 26 of the same document), the requirements written by the club for the other countries, each
-gymnast on her own (also her routine), music and choreography, a season for the whole club, men's artistic, rhythmic and gymnasts of four.
+gymnast on her own (also her routine), music and choreography, a season for the whole club and gymnasts of four. Of men's: Vía Olímpica and
+the routines. Of rhythmic: Absoluto and 1ª categoría, the routines, two seasons at once for the same group, and beginners.

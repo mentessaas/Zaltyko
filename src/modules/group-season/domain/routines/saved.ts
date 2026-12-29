@@ -36,7 +36,8 @@ export type RoutineAnswers = LevelAnswers & { routines?: SavedRoutines };
 const empty = (one: object) => !Object.keys(one).length;
 /** Only what is still understood, and of the level that they are now. */
 export function cleanRoutines(saved: SavedRoutines | undefined, who: string): SavedRoutines | undefined {
-  if (!saved || saved.who !== who) return undefined;
+  // Only women's has its routines here.
+  if (!saved || saved.who !== who || !who.startsWith("base")) return undefined;
   const level = levelOf({ who });
   const { vault } = saved;
   const free: SavedRoutines["free"] = {};

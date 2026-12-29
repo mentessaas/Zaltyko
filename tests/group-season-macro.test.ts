@@ -20,7 +20,8 @@ import {
 import { lengthOf, macroDay } from "@/modules/group-season/domain/macro/day";
 import { buildMacro, dScore, partsOf, phaseOf, type Macro, type MacroInput, type Period } from "@/modules/group-season/domain/macro/macro";
 import { FLIES, landingsOf, sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
-import { APPS, RFEG_BASE, SKILL, skillsOf } from "@/modules/group-season/domain/macro/programme";
+import { APPS, appsOf, RFEG_BASE, SKILL, skillsOf, specOf, type Level } from "@/modules/group-season/domain/macro/programme";
+import { RFEG_GAM } from "@/modules/group-season/domain/macro/programme-men";
 import { BLOCK_CONTENT_MAX, BLOCKS_MAX } from "@/modules/session-plans/domain/session-plan";
 
 const OFF = [
@@ -64,6 +65,7 @@ const base4: MacroAnswers = {
   girls: 6,
   youngest: 10,
   picks: {},
+  exercises: [],
   controls: [],
   past: [],
 };
@@ -90,7 +92,7 @@ describe("the programme of the RFEG", () => {
     expect(RFEG_BASE.map(({ name, page }) => [name, page])).toEqual(Array.from({ length: 10 }, (_, i) => [`Base ${i + 1}`, i + 5]));
     for (const level of RFEG_BASE) {
       for (const app of APPS) {
-        const { reqs, comp = [], bonus } = level.spec[app];
+        const { reqs, comp = [], bonus } = specOf(level, app);
         for (const id of [...reqs.flatMap(({ skills }) => skills), ...comp, ...bonus.flatMap((one) => one.id ?? [])]) {
           ok(SKILL[id], `${level.id}: ${id} does not exist`);
           ok(!loop(id), `${id} needs itself`);
@@ -153,8 +155,11 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
   const load: Record<string, number[]> = {};
   for (const week of macro.weeks.filter(({ dates }) => dates.length)) {
     const sessions = sessionsOf(macro, week.n);
-    const parts = partsOf(macro.rank, week.period as Period);
+    const parts = partsOf(macro, week.period as Period);
     const working = sessions.filter(({ eve }) => !eve);
+    const apps = appsOf(input.level);
+    /** The last class: ten minutes on each apparatus, or five when there is no time. */
+    const short = 20 + apps.length * (input.minutes >= 20 + apps.length * 10 ? 10 : 5);
     (load[week.period!] ??= []).push(sumsOf(input.level, sessions).elements / week.dates.length);
     ok(parts.F + parts.T + parts.A === 100, "the parts do not add up");
     ok(!macro.tracks.some((track) => track.kind === "next" && ["medio", "completo"].includes(phaseOf(macro, track, week.n) ?? "")), `${tag}: the next level inside the routine`);
@@ -167,10 +172,14 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
       ok(limit <= landingsOf(input.youngest) * (away < 7 ? 0.31 : away < 14 ? 0.46 : away < 21 ? 0.61 : 1) + 1, `${at} a limit of ${limit} after ${away} days`);
       ok(landings <= limit + 1, `${at} ${landings} landings of ${limit}`);
       ok(!eve || !input.meets.some(({ date }) => date === plus(session.date, 1)) || !blocks.some(({ full, half }) => full || half), `${at} routines the day before`);
-      ok(lengthOf(session) === (eve ? 60 : input.minutes), `${at} lasts ${lengthOf(session)}`);
+      // In the week of a competition, the third class and the ones near the day are shorter: and it is said.
+      const brief = lengthOf(session) < input.minutes;
+      ok(eve ? lengthOf(session) === short : lengthOf(session) === input.minutes || (brief && week.micro === "C" && session.physical <= 10), `${at} lasts ${lengthOf(session)}`);
+      ok(brief === session.checks.some((one) => one.startsWith("Clase corta")), `${at} is ${brief ? "" : "not "}short and does not say so`);
+      ok(session.care.length === (eve ? 2 : 3), `${at} without its prevention`);
       ok(blocks.every(({ minutes }) => minutes >= 5), `${at} an apparatus without time`);
       ok(new Set(blocks.map(({ app }) => app)).size === blocks.length, `${at} the same apparatus twice`);
-      ok(eve || rehearsal ? blocks.length === 4 && !strength.length : blocks.length >= 2 && physical >= 10 && strength.length >= 2, `${at} apparatus or strength missing`);
+      ok(eve || rehearsal ? blocks.length === apps.length && !strength.length : blocks.length >= 2 && physical >= 10 && strength.length >= 2, `${at} apparatus or strength missing`);
       for (const { work } of blocks) for (const { ids, how } of work) if (how !== "progresión, sin recepción") ids.forEach((id) => drilled.set(id, session.date));
       for (const { app, without, full, half } of blocks) {
         if (app === "VT" || !(full || half)) continue;
@@ -194,23 +203,35 @@ function check(input: MacroInput, tag: string, ok: (fine: unknown, what: string)
     const landed = sessions.reduce((sum, { landings }) => sum + landings, 0);
     ok(landed <= Math.max(landingsOf(input.youngest), 1.35 * Math.max(0, ...totals.slice(-3))) + sessions.length * 6 + 1, `${tag}: ${week.monday} ${landed} landings after ${totals.slice(-3)}`);
     totals.push(landed);
-    if (working.length >= 2) ok(APPS.every((app) => sessions.some(({ blocks }) => blocks.some((one) => one.app === app))), `${tag}: ${week.monday} an apparatus missing`);
+    // SOURCED: none the day before, and near the day two of strength at most.
+    ok(week.micro !== "C" || sessions.filter(({ strength }) => strength.some(({ side }) => side === "general" || side === "especial")).length <= 2, `${tag}: ${week.monday} too much strength near the day`);
+    for (const { date, strength, stretch, physical } of sessions) {
+      if (!strength.some(({ side }) => side === "especial")) continue;
+      const many = (side: string) => strength.filter((one) => one.side === side).length;
+      ok(many("general") >= 1 && many("general") <= 4, `${tag}: ${date} ${many("general")} general exercises`);
+      ok(new Set(strength.map(({ name }) => name)).size === strength.length, `${tag}: ${date} the same exercise twice`);
+      ok(strength.every(({ dose }) => /^\d+ × \d+( s| m)?(, cada lado)?$|^\d+ subidas?$|^\d+ min$/.test(dose)), `${tag}: ${date} a dose that is not one: ${strength.map(({ dose }) => dose)}`);
+      ok(physical < 15 || strength.length >= 3, `${tag}: ${date} ${strength.length} exercises in ${physical} minutes`);
+      ok(stretch.every(({ dose }) => /^[23] × (30|15|5|8|10) s$/.test(dose)), `${tag}: ${date} stretches ${stretch.map(({ dose }) => dose)}`);
+    }
+    if (working.length >= 2 && sessions.reduce((sum, { blocks }) => sum + blocks.length, 0) >= apps.length) ok(apps.every((app) => sessions.some(({ blocks }) => blocks.some((one) => one.app === app))), `${tag}: ${week.monday} an apparatus missing`);
     if (working.length >= 4) ok(sessions.filter(({ blocks }) => blocks.some(({ app }) => app === "VT")).length >= 2, `${tag}: ${week.monday} one day of vault`);
   }
   return { macro, load };
 }
 
 describe("the macrocycle of any group, counted from outside", () => {
-  it.each([1, 2, 3, 4, 5, 6])("keeps every rule, whatever the group (%i)", (seed) => {
+  it.each([1, 2, 3, 4, 5, 6].flatMap((seed) => (["femenina", "masculina"] as const).map((sport) => [seed, sport] as const)))("keeps every rule, whatever the group (%i, %s)", (seed, sport) => {
     const roll = dice(seed);
     const { bad, ok } = rules();
+    const levels: readonly Level[] = sport === "femenina" ? RFEG_BASE : RFEG_GAM;
     for (let k = 0; k < 70; k += 1) {
-      const level = RFEG_BASE[roll(10)]!;
+      const level = levels[roll(levels.length)]!;
       const from = plus("2026-09-01", roll(130));
       // From a competition in a few days to one in ten months.
       const main = plus(from, k % 5 ? 60 + roll(240) : roll(40));
       const input: MacroInput = {
-        levels: RFEG_BASE,
+        levels,
         level,
         from,
         to: plus(main, roll(40)),
@@ -548,6 +569,6 @@ describe("the session of a day in the plan of its class", () => {
     const day = macroDay(base4, "2027-01-14", 120)!;
     expect(day).toMatchObject({ kind: "macro", level: "Base 4", title: "Microciclo 19, ordinario", other: 150 });
     expect(day.plan.focus).toBe("Macrociclo. Microciclo 19, ordinario. Preparatorio general");
-    expect(day.plan.blocks.map(({ kind }) => kind)).toEqual(expect.arrayContaining(["warmup", "technique", "choreography", "conditioning", "cooldown"]));
+    expect(day.plan.blocks.map(({ kind }) => kind)).toEqual(expect.arrayContaining(["warmup", "technique", "choreography", "conditioning", "flexibility"]));
   });
 });

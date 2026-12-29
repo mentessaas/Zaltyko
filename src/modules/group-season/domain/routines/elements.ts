@@ -3,7 +3,7 @@
  * artistic 2025–2028 (cover of 14 October 2026), or the RFEG programme when there is no number. Names in our words (ADR-0029).
  * tests/group-season-routines.test.ts compares them with the library.
  */
-import type { App } from "../macro/programme";
+import type { WomensApp } from "../macro/programme";
 
 export type Kind = "acro" | "danza" | "otro";
 export type Value = "A" | "B" | "C" | "D";
@@ -23,7 +23,7 @@ export type Cls =
   | "mortal adelante"
   | "rueda";
 /** The apparatus with a routine: a vault is only one element. */
-export type Free = Exclude<App, "VT">;
+export type Free = Exclude<WomensApp, "VT">;
 export const FREE_APPS = ["UB", "BB", "FX"] as const satisfies readonly Free[];
 export interface El {
   id: string;

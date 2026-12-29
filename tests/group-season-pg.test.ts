@@ -40,7 +40,7 @@ const candidate = () => readFileSync(resolve(process.cwd(), "docs/deployment/can
 
 const answers: SeasonAnswers = {
   who: "base1", programme: "rfeg-2027", from: "2026-09-14", to: "2027-07-16", main: "2027-06-21", name: "Nacional Base", meets: [{ date: "2027-05-08", name: "Autonómico" }],
-  off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }], days: [2, 4], minutes: 90, girls: 9, youngest: 8, picks: {},
+  off: [{ from: "2026-12-23", to: "2027-01-07", name: "Navidad" }], days: [2, 4], minutes: 90, girls: 9, youngest: 8, picks: {}, exercises: [],
   controls: [{ on: "2026-10-20", marks: { "f-pino": 2, subir: 1 } }], past: [{ until: "2026-11-02", was: { days: [2] } }],
   routines: { who: "base1", given: { BB: { order: [0, 2, 1, 3, 4, 5] } } },
 };
@@ -129,6 +129,47 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     const audit = await db.execute(sql`select action, after from zaltyko.audit_log where organization_id = ${academy.organizationId}::uuid and target_type = 'group_season' order by created_at`);
     expect(audit.rows.map(({ action }) => action)).toEqual(["group_season.created", "group_season.updated"]);
     expect(JSON.stringify(audit.rows)).not.toMatch(/f-pino|Autonómico/);
+  });
+
+  it("prepares the levels of its own sport, and refuses the ones of another", async () => {
+    const as = async (discipline: string | null) => {
+      if (!discipline) return db.execute(sql`update zaltyko.groups set program_id = null where id = ${group}::uuid`);
+      const [profile, sport, program] = [randomUUID(), randomUUID(), randomUUID()];
+      await db.execute(sql`insert into zaltyko.sport_profiles (id, country_code, discipline_key, profile_version) values (${profile}::uuid, 'ES', ${discipline}, ${`season-${profile.slice(0, 8)}`})`);
+      await db.execute(sql`insert into zaltyko.organization_sports (id, organization_id, country_code, sport_profile_id, role) values (${sport}::uuid, ${academy.organizationId}::uuid, 'ES', ${profile}::uuid, 'additional')`);
+      await db.execute(sql`insert into zaltyko.programs (id, organization_id, name, status, kind, organization_sport_id)
+        values (${program}::uuid, ${academy.organizationId}::uuid, ${discipline}, 'active', 'gymnastics_sport', ${sport}::uuid)`);
+      return db.execute(sql`update zaltyko.groups set program_id = ${program}::uuid where id = ${group}::uuid`);
+    };
+    const of = (who: string) => ({ ...answers, who, picks: {}, controls: [], past: [], routines: undefined });
+    try {
+      for (const [discipline, sports, mine, others] of [
+        [null, ["gaf", "gam"], ["base1", "gam2"], ["gri3"]],
+        ["artistic_male", ["gam"], ["gam2"], ["base1", "grc3", "iniciacion"]],
+        ["rhythmic", ["gr"], ["gri3", "grc3"], ["base1", "gam2", "iniciacion"]],
+      ] as const) {
+        await as(discipline);
+        expect((await open(coach)).known.sports).toEqual(sports);
+        expect(startingAnswers(await open(coach)).who).toBe({ gaf: "iniciacion", gam: "gam1", gr: "gri1" }[sports[0]]);
+        expect((await listSeasonGroups(academy.organizationId))?.has(group)).toBe(true);
+        for (const who of mine) {
+          await db.execute(sql`delete from zaltyko.group_seasons`);
+          await save(coach, { answers: of(who) });
+          expect((await open(coach)).saved?.answers?.who).toBe(who);
+          // The plan of its class finds it too.
+          expect((await getSeasonOfClass({ ...at(), sessionId: session }))?.answers?.who).toBe(who);
+        }
+        await db.execute(sql`delete from zaltyko.group_seasons`);
+        for (const who of others) await expect(save(coach, { answers: who === "iniciacion" ? playing : of(who) })).rejects.toMatchObject({ code: "INVALID_RELATION", status: 422 });
+        expect(await rows()).toBe(0);
+      }
+      // A sport that has no season.
+      await as("trampoline");
+      await expect(open(coach)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect((await listSeasonGroups(academy.organizationId))?.has(group)).toBe(false);
+    } finally {
+      await as(null);
+    }
   });
 
   it("does not cover what somebody else changed", async () => {
