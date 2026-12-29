@@ -952,6 +952,8 @@ describe("inventario de /api/v1", () => {
       // The assistant: today's classes and the note of a gymnast. Each tool says its surface (tests/assistant-pg.test.ts).
       "src/modules/assistant/application/tools.ts",
       "src/app/owner/ayudante/page.tsx",
+      // Lo que publica la federación de cada país: del club solo lee el país.
+      "src/app/owner/documentos/page.tsx",
     ]);
     const sourceFiles = (directory: string): string[] =>
       readdirSync(directory).flatMap((entry) => {
