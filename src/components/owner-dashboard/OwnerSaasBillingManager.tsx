@@ -774,16 +774,23 @@ export function OwnerSaasBillingManager({
   const currentLoadError =
     currentLoadState.status === "error" ? currentLoadState.message : "";
 
+  const loaded = currentSnapshot !== null;
+  useEffect(() => {
+    // The plan is drawn above it after the page: the link of the read-only notice would land elsewhere.
+    if (loaded && window.location.hash === "#regularizar") document.getElementById("regularizar")?.scrollIntoView?.();
+  }, [loaded]);
+
   return (
     <main className={ownerUi.page}>
       <div className="mx-auto max-w-5xl">
         <PageHeader
-          title="Tu plan"
+          title="Plan y facturación"
           description="Lo que tu club paga por Zaltyko. Las cuotas de las familias están en Cobros."
         />
         {currentLoadState.status === "loading" && !currentSnapshot ? (
           <section className="mt-6 bg-white p-6" aria-live="polite">
-            <p className="font-semibold">Mirando tu plan…</p>
+            <p className="font-semibold">{organizationName}</p>
+            <p>Mirando tu plan…</p>
           </section>
         ) : null}
 
@@ -795,6 +802,7 @@ export function OwnerSaasBillingManager({
             <h2 className="font-display text-xl font-bold">
               No hemos podido actualizar el plan
             </h2>
+            {currentSnapshot ? null : <p className="mt-2 font-semibold">{organizationName}</p>}
             <p className="mt-2 text-sm leading-6 text-z-soft">
               {currentLoadError}
               {currentSnapshot
@@ -952,9 +960,6 @@ export function OwnerSaasBillingManager({
           </>
         ) : null}
 
-        {/* Aunque el plan no se pueda leer: lo que sobra se archiva igual. */}
-        <OwnerPlanUsage organizationId={organizationId} />
-
         {notice ? (
           <div
             className="mt-4 rounded-md border border-z-line border-t-[3px] border-t-z-ink bg-white p-4 text-sm leading-6 text-z-ink"
@@ -1026,6 +1031,9 @@ export function OwnerSaasBillingManager({
           </section>
         ) : null}
 
+        {/* Aunque el plan no se pueda leer: lo que sobra se archiva igual. */}
+        <OwnerPlanUsage organizationId={organizationId} />
+
         {currentSnapshot && !hasContract ? (
           <section className="mt-8" aria-labelledby="available-plans-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1095,7 +1103,7 @@ export function OwnerSaasBillingManager({
             ) : null}
 
             <div className="mt-5 grid gap-4">
-              {(marketNotice ? [] : (["starter"] as const)).map((code) => {
+              {(["starter"] as const).map((code) => {
                 const product = PRODUCT_PLAN_BY_CODE.club;
                 const available =
                   code === "starter" ? canCheckoutStarter : canCheckoutGrowth;
@@ -1142,7 +1150,7 @@ export function OwnerSaasBillingManager({
                         </p>
                       </div>
                     </div>
-                    {formatPriceWithVat(code, interval) ? (
+                    {marketNotice ? null : formatPriceWithVat(code, interval) ? (
                       <>
                         {/* Precio final para consumidores (art. 20 TRLGDCU): IVA incluido. */}
                         <p className="mt-5 font-display text-3xl font-bold">
@@ -1166,7 +1174,7 @@ export function OwnerSaasBillingManager({
                         <p className="mt-1 text-sm text-z-soft">Precio antes del IVA.</p>
                       </>
                     )}
-                    {interval === "year" ? (
+                    {interval === "year" && !marketNotice ? (
                       <p className="mt-1 text-sm text-z-soft">
                         Pago anual por adelantado.
                       </p>
@@ -1185,7 +1193,7 @@ export function OwnerSaasBillingManager({
                     </ul>
                     </details>
                     {/* Con la facturación parada no se pide rellenar nada. */}
-                    {taxTerritoryRequired && syncIsReady ? (
+                    {marketNotice ? null : taxTerritoryRequired && syncIsReady ? (
                       <details className="mt-1 border-t border-z-line">
                         <summary className="min-h-11 cursor-pointer py-3 font-semibold">Rellenar los datos y contratar</summary>
             {taxTerritoryRequired && !marketNotice ? (

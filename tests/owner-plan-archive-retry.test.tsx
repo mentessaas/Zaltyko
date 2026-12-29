@@ -108,7 +108,7 @@ describe("archivo explícito con resultado incierto, solo solicitudes simuladas"
 
     const notice = await screen.findByText("La ficha o lo que te sobra ya cambió. Mira de nuevo el uso y la lista antes de elegir otra ficha.");
     expect(notice).toHaveAttribute("role", "status");
-    expect(await screen.findByText(/No te sobra nada en esta academia/)).toBeVisible();
+    expect(await screen.findByText(/Tu club cabe en el plan/)).toBeVisible();
     expect(screen.queryByRole("button", { name: /Elegir para archivar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Confirmar archivo de Ficha A" })).not.toBeInTheDocument();
     expect(posts()).toHaveLength(1);
@@ -124,7 +124,7 @@ describe("archivo explícito con resultado incierto, solo solicitudes simuladas"
     render(<OwnerPlanUsage organizationId={organizationId} />);
     await selectAndConfirm();
     await waitFor(() => expect(screen.queryByRole("group", { name: "Confirmar archivo de Ficha A" })).not.toBeInTheDocument());
-    expect(await screen.findByText(/No te sobra nada en esta academia/)).toBeVisible();
+    expect(await screen.findByText(/Tu club cabe en el plan/)).toBeVisible();
     expect(screen.queryByRole("button", { name: /Elegir para archivar/ })).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Qué quieres archivar" })).toBeDisabled();
     expect(posts()).toHaveLength(1);
@@ -281,7 +281,7 @@ describe("archivo explícito con resultado incierto, solo solicitudes simuladas"
     firstView.unmount();
     render(<OwnerPlanUsage organizationId={organizationId} />);
     expect(await screen.findByRole("group", { name: "Confirmar archivo de Gimnasta seleccionada antes de recargar" })).toBeVisible();
-    expect(await screen.findByText(/No te sobra nada en esta academia/)).toBeVisible();
+    expect(await screen.findByText(/Tu club cabe en el plan/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar el mismo archivo" }));
     await waitFor(() => expect(screen.queryByRole("group")).not.toBeInTheDocument());
     expect(posts()).toHaveLength(2);

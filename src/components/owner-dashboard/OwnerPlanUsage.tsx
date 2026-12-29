@@ -241,7 +241,7 @@ export function OwnerPlanUsage({ organizationId, compact = false }: { organizati
     const full = usage.resources.filter(item => resourceCapacityLabel(item.current, item.limit, item.excess)).map(item => labels[item.resource].toLowerCase());
     return <p id="regularizar" className="mt-3 text-sm text-z-soft" role="status">
       {notice ? `${notice} ` : ""}Ahora tienes {of(count("athletes"), "gimnasta", "gimnastas")}, {of(count("groups"), "grupo", "grupos")} y {of(count("classes"), "clase", "clases")}. Tu club cabe en el plan.
-      {full.length ? <strong className="block">Límite alcanzado: {full.join(", ")}. Para añadir más, pasa a Club o archiva.</strong> : null}
+      {full.length ? <strong className="block">Límite alcanzado: {full.join(", ")}. Para añadir más hay que archivar alguna ficha o tener el plan Club.</strong> : null}
     </p>;
   }
 
