@@ -49,9 +49,9 @@ export function placeOf(id: string, sport: Sport): App | null {
   return sport === "gam" && /^(f-|carrera|batida|vt-pino|vt-caer)/.test(id) ? app : null;
 }
 
-/** The same thing by the name that the season knows it: with its steps, and not twice. */
+/** The same thing by the name that the season knows it: with its steps, and not twice. Of two with the same number, the first one to be learnt. */
 const KNOWN = new Map(
-  Object.entries(SKILL).flatMap(([id, skill]): Array<[string, string]> => {
+  Object.entries(SKILL).reverse().flatMap(([id, skill]): Array<[string, string]> => {
     if (isLibrary(id) || !skill.fig || skill.pick || / [+/] /.test(skill.fig)) return [];
     const sport: Sport = id.startsWith("m") && /^m(fx|ph|sr|vt|pb|hb)-/.test(id) ? "gam" : id.startsWith("g") && /^g[jbr]-/.test(id) ? "gr" : "gaf";
     const app = placeOf(id, sport);
