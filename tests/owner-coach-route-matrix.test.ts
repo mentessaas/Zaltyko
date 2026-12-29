@@ -778,6 +778,7 @@ const outsideOwnerSurface: Record<string, string> = {
   "POST family/notices/answer/route.ts": "la familia contesta por sus gimnastas (el SQL comprueba el vínculo)",
   "POST family/absences/route.ts": "la familia avisa de que su gimnasta no va (el SQL comprueba el vínculo)",
   // A coach's own space (ADR-0036): every handler goes through withCoach (tests/coach-account.test.tsx).
+  "DELETE account/route.ts": "cada persona borra su propia cuenta",
   "PUT coach/account/route.ts": "la entrenadora abre o cambia su propia ficha",
   "DELETE coach/account/route.ts": "la entrenadora borra su propio espacio",
   "GET coach/plans/route.ts": "la entrenadora lee sus propios planes",

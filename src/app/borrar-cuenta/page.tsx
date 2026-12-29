@@ -22,7 +22,7 @@ export default async function EraseAccountPage() {
   const supabase = await createClient(await cookies());
   const { data } = await supabase.auth.getUser();
   const account = data.user ? await getOwnAccount(data.user.id) : null;
-  const recent = account !== null && isRecentSignIn(await readSessionStart(supabase, data.user!.id));
+  const recent = account !== null && isRecentSignIn(await readSessionStart(data.user!.id));
 
   return (
     <EntryShell
