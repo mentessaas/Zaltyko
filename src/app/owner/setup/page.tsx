@@ -54,7 +54,7 @@ export default async function OwnerSetupPage({
       throw error;
     }
     if (!canSetUp(scope)) redirect(`/owner?${new URLSearchParams({ organizationId })}`);
-    return <SetupScreen scope={scope} step={paso} />;
+    return <SetupScreen scope={scope} step={paso} userId={user.id} />;
   }
 
   const legacyMemberships = await findLegacyAcademyMemberships(user.id);

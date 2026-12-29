@@ -39,6 +39,8 @@ interface ListStepProps {
   already: number;
   /** Leotards can be stored in this environment. */
   canDress: boolean;
+  /** One of the first clubs of the waiting list: six months of Club instead of thirty days. */
+  firstClub?: boolean;
 }
 
 interface Preview {
@@ -55,7 +57,7 @@ const TRIAL = "/api/v1/owner/saas/trial/start";
 const NO_LOOK = resolveLeotards([{ id: "none" }]).get("none")!;
 
 /** Her list as she has it. The server reads it, she corrects it on the rack, and only then it is saved. */
-export function ListStep({ organizationId, clubName, sites, programs, hasGroups, already, canDress }: ListStepProps) {
+export function ListStep({ organizationId, clubName, sites, programs, hasGroups, already, canDress, firstClub = false }: ListStepProps) {
   const router = useRouter();
   const [text, setText] = useState("");
   /** The box is open: at first, and when she wants to paste more. */
@@ -87,6 +89,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   const kid = rows.find(({ id }) => id === chosen) ?? null;
   const loose = rows.filter(({ group }) => !group).length;
   const over = plan.limit !== null && plan.current + rows.length > plan.limit;
+  const freeTime = firstClub ? "6 meses" : "30 días";
   const query = new URLSearchParams({ organizationId });
   const goToWeek = () => router.push(`/owner/setup?${query}&paso=horario`);
   const setRows = (next: (rows: ListRow[]) => ListRow[]) => setList((all) => ({ ...all, rows: next(all.rows) }));
@@ -372,20 +375,31 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
           </ClubButton>
         </p>
       ) : null}
+      {firstClub && !trying && !over ? (
+        <div className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
+          <p>
+            <b className="font-semibold">Tienes el plan Club gratis 6 meses</b> por ser de los primeros clubes de la lista. Sin
+            tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses.
+          </p>
+          <ClubButton tone="ghost" disabled={busy !== null} onClick={() => void startTrial()} className="mt-2 underline">
+            {busy === "trial" ? "Un momento…" : "Empezar mis 6 meses"}
+          </ClubButton>
+        </div>
+      ) : null}
       {some && over ? (
         <div role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
           <p>
             <b className="font-semibold">
               Son {plan.current + rows.length} y tu plan llega a {plan.limit}.
             </b>{" "}
-            Prueba el plan Club 30 días, sin tarjeta y sin cobro al terminar. No se borra nada; para seguir con más de{" "}
+            {firstClub ? "Tienes el plan Club gratis 6 meses" : "Prueba el plan Club 30 días"}, sin tarjeta y sin cobro al terminar. No se borra nada; para seguir con más de{" "}
             {plan.limit}, contratas Club.
           </p>
         </div>
       ) : null}
       {trying ? (
         <p role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
-          <b className="font-semibold">Tienes 30 días de Club.</b> Ya caben todas.
+          <b className="font-semibold">Tienes {freeTime} de Club.</b> Ya caben todas.
         </p>
       ) : null}
       {some && !pasting ? (
@@ -416,7 +430,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
             </ClubButton>
           ) : over ? (
             <ClubButton disabled={busy !== null} onClick={() => void startTrial()}>
-              {busy === "trial" ? "Un momento…" : "Probar Club 30 días"}
+              {busy === "trial" ? "Un momento…" : firstClub ? "Empezar mis 6 meses" : "Probar Club 30 días"}
             </ClubButton>
           ) : (
             <ClubButton disabled={busy !== null} onClick={() => void save()}>

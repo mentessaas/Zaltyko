@@ -70,6 +70,8 @@ vi.mock("@/modules/saas-billing/application/owner-access", () => ({
   resolveSaasOwnerScope: mocks.scope,
 }));
 
+vi.mock("@/modules/saas-billing/application/first-clubs", () => ({ readFirstClubs: async () => ({ state: "none" }) }));
+
 vi.mock("@/modules/saas-billing/application/entitlement-service", () => ({
   resolveEffectiveOrganizationEntitlement: mocks.effective,
   lockOrganizationForSaasMutation: vi.fn(),

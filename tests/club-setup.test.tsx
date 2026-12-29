@@ -209,6 +209,25 @@ describe("the gymnasts", () => {
     expect(screen.getByRole("button", { name: /Ana García/ })).toBeTruthy();
   });
 
+  it("offers its six months to one of the first clubs, also when all of them fit", async () => {
+    const before = answer;
+    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ ok: true, data: { trialId: "w" } }, { status: 201 }) : before(call));
+    start({ firstClub: true });
+    expect(screen.getByText(/Tienes el plan Club gratis 6 meses/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Empezar mis 6 meses" }));
+    expect(await screen.findByText(/Tienes 6 meses de Club/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Empezar mis 6 meses" })).toBeNull();
+    expect(asked.filter(({ url }) => url.includes("trial"))).toHaveLength(1);
+  });
+
+  it("says six months, and never thirty days, when one of the first clubs does not fit", async () => {
+    plan = { current: 0, limit: 2 };
+    start({ firstClub: true });
+    await paste();
+    expect(screen.getAllByRole("button", { name: "Empezar mis 6 meses" })).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("30 días");
+  });
+
   it("says why when the free month is not for this club, and she can still take some out", async () => {
     plan = { current: 0, limit: 2 };
     const before = answer;

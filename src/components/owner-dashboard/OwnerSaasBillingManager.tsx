@@ -174,7 +174,7 @@ function sourceLabel(source: string): string {
     trial: "Prueba de Club",
     stripe_subscription: "Suscripción",
     bootstrap: "Plan inicial",
-    contract: "Acuerdo vigente",
+    contract: "Meses gratis",
   };
   return labels[source] ?? "Acceso vigente";
 }
@@ -909,6 +909,12 @@ export function OwnerSaasBillingManager({
                   </button>
                 </div>
               ) : null}
+              {currentSnapshot.entitlement.source === "contract" && currentSnapshot.entitlement.effectiveUntil ? (
+                <p className="border-t border-z-line pt-4 text-sm text-z-soft sm:col-span-2">
+                  Club es gratis hasta ese día. Después vuelves a Gratis y no se cobra nada. Si contratas antes, empiezas a
+                  pagar desde ese momento.
+                </p>
+              ) : null}
               {isTrialActive ? (
                 <div className="border-t border-z-line pt-4 sm:col-span-2">
                   <p className="text-sm font-bold">Prueba Club activa</p>
@@ -1192,11 +1198,12 @@ export function OwnerSaasBillingManager({
               <div className="mt-5 flex flex-col gap-4 rounded-md border border-z-line border-t-[3px] border-t-z-ink bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <div>
                   <h3 className="font-display text-xl font-bold">
-                    Prueba Club durante 30 días
+                    {trial.months ? `Tienes Club gratis ${trial.months} meses` : "Prueba Club durante 30 días"}
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-z-soft">
-                    Sin tarjeta y sin cobro automático al terminar. La prueba
-                    solo se activa cuando tú la solicitas.
+                    {trial.months
+                      ? "Por ser de los primeros clubes de la lista. Sin tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses."
+                      : "Sin tarjeta y sin cobro automático al terminar. La prueba solo se activa cuando tú la solicitas."}
                   </p>
                 </div>
                 <button
@@ -1209,9 +1216,9 @@ export function OwnerSaasBillingManager({
                     trialConfirmed === organizationId
                   }
                 >
-                  {displayedBusyAction === "trial" ? "Activando prueba…" : "Activar prueba"}
+                  {displayedBusyAction === "trial" ? "Un momento…" : trial.months ? `Empezar mis ${trial.months} meses` : "Activar prueba"}
                 </button>
-                {trial.nextEligibleAt ? (
+                {trial.nextEligibleAt && !trial.months ? (
                   <p className="text-xs text-z-soft">
                     Disponible de nuevo desde {formatDate(trial.nextEligibleAt) ?? "fecha por confirmar"}.
                   </p>

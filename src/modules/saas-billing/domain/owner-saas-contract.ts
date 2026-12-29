@@ -22,6 +22,8 @@ export interface OwnerSaasBillingSnapshot {
     startsAt: string | null;
     endsAt: string | null;
     nextEligibleAt: string | null;
+    /** What it lasts when it is not the thirty days of everybody: the first clubs of the waiting list. */
+    months: number | null;
   };
   subscription: {
     status: string;
