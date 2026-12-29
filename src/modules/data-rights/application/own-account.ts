@@ -1,0 +1,111 @@
+import { eq, sql } from "drizzle-orm";
+
+import { db } from "@/db";
+import { profiles } from "@/db/schema";
+import { withTransaction } from "@/lib/db-transactions";
+import { logger } from "@/lib/logger";
+import { deleteAuthUserIfPresent } from "@/lib/supabase/admin-operations";
+import { withoutQuestions } from "@/modules/coach-account/application/coach-profile";
+import { OperationalError } from "@/modules/shared/domain/operational-error";
+
+import { AccountErasureError, eraseUserAccount, type AccountErasurePreparation } from "./account-erasure";
+
+/** Somebody who finds an open computer cannot erase the account of its owner: signing in has to be this recent. */
+export const RECENT_SIGN_IN_MINUTES = 10;
+
+/** Takes a person out of every club, and then deletes the account and the profile. Who may ask for it is decided by the caller. */
+export async function eraseAccount(input: {
+  userId: string | null;
+  profileId: string | null;
+  actorUserId: string | null;
+}): Promise<AccountErasurePreparation> {
+  const erase = () =>
+    eraseUserAccount(
+      {
+        transaction: withTransaction,
+        deleteAuthAccount: deleteAuthUserIfPresent,
+        deleteLegacyProfile: async (profileId) => {
+          await db.delete(profiles).where(eq(profiles.id, profileId));
+        },
+      },
+      input
+    );
+  // If she had asked a club to confirm a job, that question goes with her.
+  return input.userId ? withoutQuestions(input.userId, erase) : erase();
+}
+
+export interface OwnAccount {
+  email: string;
+  signedInRecently: boolean;
+  /** Clubs that would be left without anybody in charge. They are closed first, or given to somebody else. */
+  clubs: Array<{ id: string; name: string }>;
+}
+
+export async function getOwnAccount(userId: string): Promise<OwnAccount | null> {
+  const [account] = (
+    await db.execute(sql`
+      select btrim(email) as email, coalesce(last_sign_in_at > now() - make_interval(mins => ${RECENT_SIGN_IN_MINUTES}::int), false) as recent
+      from auth.users where id = ${userId}::uuid
+    `)
+  ).rows as Array<{ email: string | null; recent: boolean }>;
+  if (!account?.email) return null;
+  const clubs = (
+    await db.execute(sql`
+      select o.id::text as id, o.name
+      from zaltyko.organization_members m
+      join zaltyko.organizations o on o.id = m.organization_id
+      where m.user_id = ${userId}::uuid and m.role = 'owner' and m.status = 'active'
+        and not exists (
+          select 1 from zaltyko.organization_members other
+          where other.organization_id = m.organization_id and other.role = 'owner' and other.status = 'active'
+            and other.user_id is not null and other.user_id <> m.user_id
+        )
+      order by o.name
+    `)
+  ).rows as OwnAccount["clubs"];
+  return { email: account.email, signedInRecently: account.recent, clubs };
+}
+
+/** The person erases her own account, with a recent sign-in and her address written by her. */
+export async function eraseOwnAccount(input: { userId: string; email: string }): Promise<{ erased: true }> {
+  const account = await getOwnAccount(input.userId);
+  if (!account) throw new OperationalError("NOT_FOUND", "No encontramos tu cuenta. Puede que ya esté borrada.", 404);
+  if (input.email.trim().toLowerCase() !== account.email.toLowerCase()) {
+    throw new OperationalError("INVALID_RELATION", "Ese no es el correo de esta cuenta.", 422);
+  }
+  if (!account.signedInRecently) {
+    throw new OperationalError("FORBIDDEN", "Ha pasado un rato desde que entraste. Entra otra vez para confirmar que eres tú.", 403);
+  }
+  if (account.clubs.length) throw lastOwner();
+
+  const [profile] = await db
+    .select({ id: profiles.id, role: profiles.role })
+    .from(profiles)
+    .where(eq(profiles.userId, input.userId))
+    .limit(1);
+  if (profile?.role === "super_admin") {
+    throw new OperationalError("FORBIDDEN", "La cuenta de administración de Zaltyko no se borra desde aquí.", 403);
+  }
+
+  try {
+    await eraseAccount({ userId: input.userId, profileId: profile?.id ?? null, actorUserId: input.userId });
+  } catch (error) {
+    if (!(error instanceof AccountErasureError)) throw error;
+    logger.error("own_account.not_erased", undefined, { code: error.code });
+    if (error.code === "ACCOUNT_ERASURE_LAST_OWNER") throw lastOwner();
+    // The account is gone and only the old profile stays behind: for her it is done, and the log says it for us.
+    if (error.code === "ACCOUNT_ERASURE_PROFILE_BLOCKED") return { erased: true };
+    if (error.code === "ACCOUNT_ERASURE_CONCURRENT" || error.code === "ACCOUNT_ERASURE_AUTH_FAILED") {
+      throw new OperationalError("INVALID_STATE_TRANSITION", "No hemos podido terminar. Espera unos segundos y vuelve a intentarlo.", 409);
+    }
+    throw new OperationalError(
+      "INVALID_STATE_TRANSITION",
+      "Tu cuenta tiene algo que no podemos borrar solos. Escríbenos a hola@zaltyko.com y lo hacemos nosotros.",
+      409
+    );
+  }
+  return { erased: true };
+}
+
+const lastOwner = () =>
+  new OperationalError("INVALID_STATE_TRANSITION", "Eres la única persona que dirige tu club. Ciérralo primero, o pon a otra persona al mando.", 409);
