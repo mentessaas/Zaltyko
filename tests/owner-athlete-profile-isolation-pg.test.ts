@@ -270,26 +270,16 @@ describeDisposablePg("Owner athlete profile site isolation on disposable Postgre
     expect(String(deniedUnanchoredTarget)).not.toContain("Unanchored target");
     expect(await snapshot(fixture.organizationId)).toEqual(beforeRejectedReads);
 
-    const beforeWrongAllSiteContext = await snapshot(fixture.organizationId);
-    const allSiteWrongContext = await getOwnerAthleteProfile({
-      organizationId: fixture.organizationId,
-      locationId: fixture.locationAId,
-      athleteId: fixture.athleteBId,
-      actor: fixture.owner,
-    }).then(
-      () => null,
-      (error: unknown) => error
-    );
-    expect(allSiteWrongContext).toMatchObject({ code: "NOT_FOUND", status: 404 });
-    expect(await snapshot(fixture.organizationId)).toEqual(beforeWrongAllSiteContext);
-    await expect(
-      getOwnerAthleteProfile({
-        organizationId: fixture.organizationId,
-        locationId: fixture.locationBId,
-        athleteId: fixture.athleteBId,
-        actor: fixture.owner,
-      })
-    ).resolves.toMatchObject({ athleteId: fixture.athleteBId, givenName: "Target B" });
+    // Who has every site reads her from any of them, also when she has none yet.
+    for (const [locationId, athleteId, givenName] of [
+      [fixture.locationAId, fixture.athleteBId, "Target B"],
+      [fixture.locationBId, fixture.athleteBId, "Target B"],
+      [fixture.locationAId, fixture.unanchoredAthleteId, "Unanchored target"],
+    ] as const) {
+      await expect(
+        getOwnerAthleteProfile({ organizationId: fixture.organizationId, locationId, athleteId, actor: fixture.owner })
+      ).resolves.toMatchObject({ athleteId, givenName });
+    }
 
     const beforeDeniedSharedWrite = await snapshot(fixture.organizationId);
     const deniedSharedPersonWrite = await updateOwnerAthleteProfile({

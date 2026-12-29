@@ -224,7 +224,7 @@ describe("actualización del perfil canónico de gimnasta", () => {
     expect(mocks.state.writes).toHaveLength(0);
   });
 
-  it("no revela una ficha que carece de ancla propia en la sede solicitada", async () => {
+  it("no revela una ficha sin sede propia a quien solo lleva algunas sedes", async () => {
     mocks.state.targetLocationIds = [];
     mocks.state.affectedLocationIds = [locationA];
     makeTransaction();
@@ -238,7 +238,6 @@ describe("actualización del perfil canónico de gimnasta", () => {
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
 
-    expect(mocks.state.accesses).toHaveLength(0);
     expect(mocks.state.writes).toHaveLength(0);
   });
 
@@ -256,11 +255,10 @@ describe("actualización del perfil canónico de gimnasta", () => {
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
 
-    expect(mocks.state.accesses).toHaveLength(0);
     expect(mocks.state.writes).toHaveLength(0);
   });
 
-  it("exige el contexto de sede propio incluso para acceso de todas las sedes", async () => {
+  it("quien lleva todas las sedes la cambia desde cualquiera", async () => {
     mocks.state.targetLocationIds = [locationB];
     mocks.state.affectedLocationIds = [locationA, locationB];
     mocks.assertAccess.mockImplementation(async (_tx, request) => {
@@ -269,25 +267,17 @@ describe("actualización del perfil canónico de gimnasta", () => {
     });
     makeTransaction();
 
-    await expect(
-      getOwnerAthleteProfile({
-        organizationId,
-        locationId: locationA,
-        athleteId,
-        actor: originalActor,
-      })
-    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
-    expect(mocks.state.accesses).toHaveLength(0);
-
-    await expect(
-      getOwnerAthleteProfile({
-        organizationId,
-        locationId: locationB,
-        athleteId,
-        actor: originalActor,
-      })
-    ).resolves.toMatchObject({ athleteId, givenName: "Ana", familyName: "López" });
-    expect(mocks.state.accesses).toEqual([{ locationId: locationB }]);
+    for (const locationId of [locationA, locationB]) {
+      await expect(
+        getOwnerAthleteProfile({
+          organizationId,
+          locationId,
+          athleteId,
+          actor: originalActor,
+        })
+      ).resolves.toMatchObject({ athleteId, givenName: "Ana", familyName: "López" });
+    }
+    expect(mocks.state.accesses).toEqual([{ locationId: locationA }, { locationId: locationB }]);
   });
 
   it("autoriza todas las sedes afectadas y mantiene PII fuera de auditoría/outbox", async () => {

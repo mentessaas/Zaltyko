@@ -5,8 +5,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { athletes, people } from "@/db/zaltyko-schema";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { birthDateSchema } from "@/modules/athletes/domain/birth-date";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 import {
   appendAuditEntry,
@@ -49,6 +51,11 @@ const updateProfileSchema = profileScopeSchema
     expectedFamilyName: expectedPersonNameSchema,
     givenName: personNameSchema,
     familyName: personNameSchema,
+    /** Left out, the birth date is not touched. */
+    birth: z
+      .object({ expected: z.iso.date().nullable(), next: birthDateSchema.nullable() })
+      .strict()
+      .optional(),
     idempotencyKey: commandKeySchema,
   })
   .strict();
@@ -76,6 +83,7 @@ type ParsedProfileUpdate = z.infer<typeof updateProfileSchema>;
 type ProfileRow = OwnerAthleteProfile & {
   personId: string;
   isActive: boolean;
+  dateOfBirth: string | null;
 };
 
 type AffectedProfileScope = {
@@ -97,6 +105,7 @@ function commandFingerprint(input: ParsedProfileUpdate): string {
         expectedFamilyName: input.expectedFamilyName,
         givenName: input.givenName,
         familyName: input.familyName,
+        ...(input.birth ? { birth: input.birth } : {}),
       })
     )
     .digest("hex");
@@ -132,6 +141,7 @@ async function loadAthleteProfile(
       isActive: athletes.isActive,
       givenName: people.givenName,
       familyName: people.familyName,
+      dateOfBirth: people.dateOfBirth,
     })
     .from(athletes)
     .innerJoin(
@@ -308,6 +318,18 @@ async function assertProfileScopeAccess(
   scope: AffectedProfileScope,
   intent?: "write"
 ): Promise<void> {
+  // Not of this site, or of none yet: only who has every site, who may change her from any.
+  if (!scope.targetLocationIds.includes(input.locationId)) {
+    const member = await assertOperationalAccess(tx, {
+      organizationId: input.organizationId,
+      locationId: input.locationId,
+      actor: input.actor,
+      allowedRoles: privilegedRoles,
+      ...(intent ? { intent } : {}),
+    });
+    if (member.locationScopeMode === "all") return;
+  }
+
   // A family sibling can broaden the write scope of a shared person, but it
   // must never become the site anchor for this athlete's own profile.
   if (!scope.targetLocationIds.includes(input.locationId)) {
@@ -381,7 +403,7 @@ export async function updateOwnerAthleteProfile(
   const input = updateProfileSchema.parse(command);
   const fingerprint = commandFingerprint(input);
 
-  return db.transaction(async (tx) => {
+  return withoutPersonalData("Cambiar los datos de una gimnasta", () => db.transaction(async (tx) => {
     await lockCommand(tx, input.organizationId, input.idempotencyKey);
     await lockAthleteProfile(tx, input);
 
@@ -424,7 +446,8 @@ export async function updateOwnerAthleteProfile(
 
     if (
       current.givenName !== input.expectedGivenName ||
-      current.familyName !== input.expectedFamilyName
+      current.familyName !== input.expectedFamilyName ||
+      (input.birth && current.dateOfBirth !== input.birth.expected)
     ) {
       throw new OperationalError(
         "VERSION_CONFLICT",
@@ -436,11 +459,12 @@ export async function updateOwnerAthleteProfile(
     const changedFields = [
       ...(current.givenName === input.givenName ? [] : ["givenName"]),
       ...(current.familyName === input.familyName ? [] : ["familyName"]),
+      ...(!input.birth || current.dateOfBirth === input.birth.next ? [] : ["dateOfBirth"]),
     ];
     if (!changedFields.length) {
       throw new OperationalError(
         "INVALID_RELATION",
-        "Indica un cambio en el nombre o los apellidos",
+        "No has cambiado ningún dato.",
         422
       );
     }
@@ -453,6 +477,7 @@ export async function updateOwnerAthleteProfile(
       .set({
         givenName: input.givenName,
         familyName: input.familyName,
+        ...(input.birth ? { dateOfBirth: input.birth.next } : {}),
         updatedAt,
       })
       .where(
@@ -525,5 +550,5 @@ export async function updateOwnerAthleteProfile(
       familyName: input.familyName,
       replayed: false,
     };
-  });
+  }));
 }

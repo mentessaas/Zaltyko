@@ -385,7 +385,7 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
     const scopeC = { organizationId: c.organizationId, locationId: c.locationId };
     const row = async () => (await listOwnerFamilyAccess({ ...scopeC, actor: ownerC })).guardians.find((item) => item.guardianId === lia.guardianId);
 
-    // Sin grupo ni clase en ninguna sede, la API de contactos no lo aceptaría.
+    // Sin grupo ni clase en ninguna sede no hay sede que proponer.
     expect(await row()).toMatchObject({ email: null, contactLocationId: null });
 
     // Inscrita solo en la otra sede: esa es la sede desde la que se edita.
@@ -396,8 +396,6 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
     const email = `ci-fam-lia-${randomUUID()}@example.invalid`;
     const contact = { guardianId: lia.guardianId, actor: ownerC, kind: "email" as const,
       expectedContactId: null, expectedValue: null, expectedUpdatedAt: null, value: email };
-    await expect(updateOwnerGuardianContact({ ...contact, ...scopeC, idempotencyKey: key() }))
-      .rejects.toMatchObject({ code: "NOT_FOUND" });
     await updateOwnerGuardianContact({ ...contact, organizationId: c.organizationId, locationId: otherLocationId, idempotencyKey: key() });
     expect(await row()).toMatchObject({ email, contactLocationId: null, status: "not_invited", actions: { invite: true } });
   });

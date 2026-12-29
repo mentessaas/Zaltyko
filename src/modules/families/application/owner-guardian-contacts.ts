@@ -132,6 +132,10 @@ function notFound(): OperationalError {
   );
 }
 
+/**
+ * Of an active gymnast of the club, whether or not she trains now: the club has to reach the mother of one who has just signed up.
+ * The site only says whose clock it is, because this needs every site (assertOwnerGuardianContactAccess).
+ */
 function activeAnchorGuardianQuery(input: ParsedContactScope) {
   return sql`
     select guardian.id as guardian_id, guardian.organization_id
@@ -162,38 +166,6 @@ function activeAnchorGuardianQuery(input: ParsedContactScope) {
       and (
         family_member.ends_on is null
         or family_member.ends_on >= (now() at time zone anchor.timezone)::date
-      )
-      and (
-        exists (
-          select 1
-          from zaltyko.enrollments as enrollment
-          where enrollment.organization_id = guardian.organization_id
-            and enrollment.athlete_id = athlete.id
-            and enrollment.location_id = anchor.id
-            and enrollment.status in ('pending', 'active')
-            and enrollment.starts_on <= (now() at time zone anchor.timezone)::date
-            and (
-              enrollment.ends_on is null
-              or enrollment.ends_on >= (now() at time zone anchor.timezone)::date
-            )
-        )
-        or exists (
-          select 1
-          from zaltyko.group_memberships as membership
-          join zaltyko.groups as academy_group
-            on academy_group.organization_id = membership.organization_id
-           and academy_group.id = membership.group_id
-           and academy_group.location_id = anchor.id
-           and academy_group.status = 'active'
-          where membership.organization_id = guardian.organization_id
-            and membership.athlete_id = athlete.id
-            and membership.status = 'active'
-            and membership.starts_on <= (now() at time zone anchor.timezone)::date
-            and (
-              membership.ends_on is null
-              or membership.ends_on >= (now() at time zone anchor.timezone)::date
-            )
-        )
       )
     limit 1
   `;
