@@ -963,20 +963,18 @@ export function assertFirstAssignmentStartsOnLocalDate(
   }
 }
 
-async function hasAnyLocationAnchor(
+/** What she had before does not count: who left her group, or the club, can be given one again. */
+async function trainsSomewhere(
   tx: TransactionClient,
   input: { organizationId: string; athleteId: string }
 ): Promise<boolean> {
   const result = await tx.execute(sql`
     select (
-      exists (select 1 from zaltyko.group_memberships where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid)
-      or exists (select 1 from zaltyko.enrollments where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid)
-      or exists (select 1 from zaltyko.attendance_records where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid)
-      or exists (select 1 from zaltyko.trials where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid)
-      or exists (select 1 from zaltyko.waitlist_entries where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid)
-    ) as has_anchor
+      exists (select 1 from zaltyko.group_memberships where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid and status in ('pending', 'active', 'paused'))
+      or exists (select 1 from zaltyko.enrollments where organization_id = ${input.organizationId}::uuid and athlete_id = ${input.athleteId}::uuid and status in ('pending', 'trial', 'active', 'paused'))
+    ) as trains
   `);
-  const value = result.rows[0]?.has_anchor;
+  const value = result.rows[0]?.trains;
   if (typeof value !== "boolean") {
     throw new OperationalError(
       "FEATURE_NOT_AVAILABLE",
@@ -1089,10 +1087,10 @@ export async function assignOwnerAthleteToFirstGroup(
     assertFirstAssignmentStartsOnLocalDate(input.startsOn, group.localDate);
 
     await assertOrganizationOperationalWritable(tx, input.organizationId);
-    if (await hasAnyLocationAnchor(tx, input)) {
+    if (await trainsSomewhere(tx, input)) {
       throw new OperationalError(
         "INVALID_RELATION",
-        "La ficha ya tiene una asignación o actividad en una sede",
+        "Ya está en un grupo o en una clase.",
         409
       );
     }

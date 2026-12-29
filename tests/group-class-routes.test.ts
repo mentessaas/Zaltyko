@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   setGroupMonthlyFee: vi.fn(),
   previewGroupMove: vi.fn(),
   moveToGroup: vi.fn(),
+  previewGroupLeave: vi.fn(),
+  leaveOneGroup: vi.fn(),
   previewClassClosing: vi.fn(),
   closeClass: vi.fn(),
 }));
@@ -48,6 +50,8 @@ vi.mock("@/modules/groups/application/group-monthly-fee-service", () => ({
 vi.mock("@/modules/groups/application/group-move-service", () => ({
   previewGroupMove: mocks.previewGroupMove,
   moveToGroup: mocks.moveToGroup,
+  previewGroupLeave: mocks.previewGroupLeave,
+  leaveOneGroup: mocks.leaveOneGroup,
 }));
 vi.mock("@/modules/scheduling/application/class-closing-service", () => ({
   previewClassClosing: mocks.previewClassClosing,
@@ -64,6 +68,7 @@ import { GET as preview, POST as confirm } from "@/app/api/v1/owner/groups/[grou
 import { GET as readClasses, PUT as writeClasses } from "@/app/api/v1/owner/groups/[groupId]/classes/route";
 import { GET as readFee, PUT as writeFee } from "@/app/api/v1/owner/groups/[groupId]/fee/route";
 import { GET as previewAmount, PUT as writeAmount } from "@/app/api/v1/owner/groups/[groupId]/monthly-fee/route";
+import { GET as previewLeave, POST as leaveOne } from "@/app/api/v1/owner/groups/[groupId]/leave/route";
 import { GET as previewMove, POST as moveOne } from "@/app/api/v1/owner/groups/[groupId]/moves/route";
 import { POST as join } from "@/app/api/v1/owner/groups/[groupId]/memberships/route";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG, isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
@@ -217,6 +222,7 @@ describe("the director's one-step commands", () => {
   const steps = [
     { path: "monthly-fee", method: "PUT", ask: { amountCents: "4500" }, body: { organizationId, amountCents: 4500 }, read: previewAmount, write: writeAmount, readMock: mocks.previewGroupMonthlyFee, writeMock: mocks.setGroupMonthlyFee, sent: { ...scope, amountCents: 4500 }, context },
     { path: "moves", method: "POST", ask: { athleteId, fromGroupId }, body: move, read: previewMove, write: moveOne, readMock: mocks.previewGroupMove, writeMock: mocks.moveToGroup, sent: { ...scope, athleteId, fromGroupId }, context },
+    { path: "leave", method: "POST", ask: { athleteId }, body: { organizationId, athleteId }, read: previewLeave, write: leaveOne, readMock: mocks.previewGroupLeave, writeMock: mocks.leaveOneGroup, sent: { ...scope, athleteId }, context },
     { path: "close", method: "POST", ask: { lastDay: "2026-12-23" }, body: { organizationId, lastDay: "2026-12-23" }, read: previewClose, write: closeOne, readMock: mocks.previewClassClosing, writeMock: mocks.closeClass, sent: { organizationId, classTemplateId, lastDay: "2026-12-23", actor }, context: classContext },
   ];
 

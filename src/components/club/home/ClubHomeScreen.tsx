@@ -13,10 +13,12 @@ export async function ClubHomeScreen({
   scope,
   userId,
   inviting = false,
+  newGroup = false,
 }: {
   scope: OwnerScope;
   userId: string;
   inviting?: boolean;
+  newGroup?: boolean;
 }) {
   const [home, canWrite, questions, seasons] = await Promise.all([
     getClubHome(scope, userId),
@@ -41,6 +43,7 @@ export async function ClubHomeScreen({
         role={scope.member.role}
         home={home}
         inviting={inviting}
+        newGroup={newGroup}
         canWrite={canWrite}
         questions={questions}
         seasons={seasons}

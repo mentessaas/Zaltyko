@@ -19,8 +19,8 @@ export const metadata: Metadata = {
 
 const querySchema = z.object({
   organizationId: z.guid().optional(),
-  /** What to open on arrival: the next step of Hoy brings her to the invitation. */
-  abrir: z.enum(["equipo"]).optional().catch(undefined),
+  /** What to open on arrival: the next step of Hoy brings her to the invitation; without groups, to create the first. */
+  abrir: z.enum(["equipo", "grupo"]).optional().catch(undefined),
 });
 
 /** New with the redesign: it does not exist while the switch is off. Management only. */
@@ -48,5 +48,5 @@ export default async function OwnerClubPage({
     }
     throw error;
   }
-  return <ClubHomeScreen scope={scope} userId={user.id} inviting={query.data.abrir === "equipo"} />;
+  return <ClubHomeScreen scope={scope} userId={user.id} inviting={query.data.abrir === "equipo"} newGroup={query.data.abrir === "grupo"} />;
 }

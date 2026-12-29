@@ -11,6 +11,7 @@ import {
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
 import { archiveOwnerAthlete } from "@/modules/athletes/application/owner-athlete-archive";
+import { returnOwnerAthlete } from "@/modules/athletes/application/owner-athlete-return";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -29,11 +30,21 @@ function noStore(response: NextResponse): NextResponse {
   return response;
 }
 
+type Context = { params: Promise<{ athleteId: string }> };
+type Command = Omit<Parameters<typeof archiveOwnerAthlete>[0], "userId">;
+
 // @auth-flexible route-guard-reason: same-origin authenticated cookie mutation; the route resolves the canonical organization and the transaction rechecks active Owner/Admin membership, full-organization scope, site, athlete identity, and the idempotent archive receipt.
-export async function POST(
-  request: Request,
-  context: { params: Promise<{ athleteId: string }> }
-) {
+export async function POST(request: Request, context: Context) {
+  return change(request, context, (command) => archiveOwnerAthlete({ ...command, userId: command.actor.userId }));
+}
+
+/** She comes back: her record is open again. */
+// @auth-flexible route-guard-reason: the same door as archiving; the transaction rechecks active Owner/Admin membership, every site, the plan and its limit.
+export async function DELETE(request: Request, context: Context) {
+  return change(request, context, returnOwnerAthlete);
+}
+
+async function change(request: Request, context: Context, work: (command: Command) => Promise<unknown>) {
   const user = await getCurrentUser(request);
   if (!user) {
     return noStore(
@@ -94,8 +105,7 @@ export async function POST(
     });
     if (!limit.success) return noStore(rateLimitExceededResponse(limit));
 
-    const archived = await archiveOwnerAthlete({
-      userId: user.id,
+    const archived = await work({
       organizationId: scope.organization.id,
       locationId: parsedBody.data.locationId,
       athleteId: params.data.athleteId,

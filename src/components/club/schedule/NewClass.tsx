@@ -91,7 +91,7 @@ export function NewClass({
     await joinGroupToClass({ organizationId, groupId: group!.groupId, classId, keyFor, joined });
     const unpriced = [...joined.values()].filter(Boolean).length;
     return `${joined.size ? ` En su lista: ${people(joined.size)}.` : ""}${
-      unpriced ? ` A ${people(unpriced)} hay que poner la cuota de esta clase en Inscripciones.` : ""
+      unpriced ? ` A ${people(unpriced)} hay que poner la cuota de esta clase: en Club, «Inscripciones, una a una».` : ""
     }`;
   }
 
@@ -169,7 +169,7 @@ export function NewClass({
         <p className="text-lg">Las clases son de un grupo. Crea el primero y vuelve aquí.</p>
         <p className="flex flex-wrap gap-2">
           <ClubButton asChild>
-            <Link href={`/owner/groups?${new URLSearchParams({ organizationId })}`}>Crear un grupo</Link>
+            <Link href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "grupo" })}`}>Crear un grupo</Link>
           </ClubButton>
           <ClubButton tone="ghost" onClick={onClose}>
             Cancelar

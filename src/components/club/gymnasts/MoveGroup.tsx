@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { clubRequest, ClubRequestError, commandKey, errorText, GYMNASTS_CHANGED } from "@/lib/club-ui/request";
-import type { GroupMovePreview, GroupMoveResult } from "@/modules/groups/domain/group-move";
+import type { GroupLeaveResult, GroupMovePreview, GroupMoveResult } from "@/modules/groups/domain/group-move";
 import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
 import type { AthleteList } from "@/modules/owner-directory/application/list-athletes";
 
@@ -24,11 +24,11 @@ interface MoveGroupProps {
   onBusy: (busy: boolean) => void;
 }
 
-/** From one group to another, all at once: she sees what happens and then says yes. */
+/** From one group to another, or out of one, all at once: she sees what happens and then says yes. */
 export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }: MoveGroupProps) {
   const policy = useOwnerPlanPolicy(organizationId);
   const id = useId();
-  const mine = record.groups.filter(({ status }) => status === "active");
+  const mine = record.groups;
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
   const [preview, setPreview] = useState<GroupMovePreview | null>(null);
@@ -36,6 +36,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
   const [error, setError] = useState("");
   const [said, setSaid] = useState("");
   const key = useRef("");
+  const opener = useRef<HTMLButtonElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
   const choice = useRef<HTMLParagraphElement>(null);
@@ -45,9 +46,9 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
     groups.filter(
       (group) => group.locationId === locationId && !record.groups.some(({ groupId }) => groupId === group.groupId)
     );
-  const others = from ? placesFor(from.locationId) : [];
-  const offered =
-    mine.some(({ locationId }) => placesFor(locationId).length > 0) && !(policy.status === "ready" && policy.readOnly);
+  // Who is not active in it yet, or is paused, can only leave it.
+  const others = from?.status === "active" ? placesFor(from.locationId) : [];
+  const offered = mine.length > 0 && !(policy.status === "ready" && policy.readOnly);
   // What opens is below the button, and a record is long: it is brought into view.
   useEffect(() => {
     if (preview) summary.current?.focus({ preventScroll: true });
@@ -60,16 +61,16 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
     requestAnimationFrame(() => choice.current?.focus({ preventScroll: true }));
   };
 
-  const nameOf = (groupId: string) => groups.find((group) => group.groupId === groupId)?.name ?? "su grupo nuevo";
+  const nameOf = (groupId: string | null) => groups.find((group) => group.groupId === groupId)?.name ?? "su grupo nuevo";
   const { givenName, athleteId } = record.athlete;
 
-  async function look(toGroupId: string) {
+  async function look(toGroupId: string | null) {
     if (busy || !from) return;
     setBusy(true);
     setError("");
     try {
-      const query = new URLSearchParams({ organizationId, athleteId, fromGroupId: from.groupId });
-      setPreview(await clubRequest<GroupMovePreview>(`/api/v1/owner/groups/${toGroupId}/moves?${query}`));
+      const query = new URLSearchParams({ organizationId, athleteId, ...(toGroupId ? { fromGroupId: from.groupId } : {}) });
+      setPreview(await clubRequest<GroupMovePreview>(`/api/v1/owner/groups/${toGroupId ? `${toGroupId}/moves` : `${from.groupId}/leave`}?${query}`));
       key.current = commandKey("club-move");
     } catch (cause) {
       setError(errorText(cause));
@@ -84,20 +85,25 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
     onBusy(true);
     setError("");
     try {
-      const done = await clubRequest<GroupMoveResult>(`/api/v1/owner/groups/${toGroupId}/moves`, {
+      const [url, body] = toGroupId
+        ? [`${toGroupId}/moves`, { organizationId, athleteId, fromGroupId }]
+        : [`${fromGroupId}/leave`, { organizationId, athleteId }];
+      const done = await clubRequest<GroupMoveResult | GroupLeaveResult>(`/api/v1/owner/groups/${url}`, {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": key.current },
-        body: JSON.stringify({ organizationId, athleteId, fromGroupId }),
+        body: JSON.stringify(body),
       });
       const group = nameOf(toGroupId);
       setSaid(
-        [
-          `${givenName} ya está en ${group}.`,
-          done.leftWithoutClass ? "Ese grupo todavía no tiene clases." : "",
-          done.fee ? feeText(done.fee, group, done.feeFrom, currentAmountCents) : "",
-        ]
-          .filter(Boolean)
-          .join(" ")
+        "toGroupId" in done
+          ? [
+              `${givenName} ya está en ${group}.`,
+              done.leftWithoutClass ? "Ese grupo todavía no tiene clases." : "",
+              done.fee ? feeText(done.fee, group, done.feeFrom, currentAmountCents) : "",
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : `${givenName} ya no está en ${from?.name}.`
       );
       setOpen(false);
       setPreview(null);
@@ -127,6 +133,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
       </p>
       {offered ? (
         <ClubButton
+          ref={opener}
           tone="soft"
           aria-expanded={open}
           disabled={busy}
@@ -138,7 +145,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
             setSaid("");
           }}
         >
-          Cambiar de grupo
+          Cambiar o dejar el grupo
         </ClubButton>
       ) : null}
       {open && offered && preview ? (
@@ -148,7 +155,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
           className="grid w-full scroll-mb-4 scroll-mt-20 gap-3 rounded-[20px] bg-club-fill p-4"
         >
           <h4 id={id} ref={summary} tabIndex={-1} className="text-xl font-bold outline-none">
-            De {from?.name} a {nameOf(preview.toGroupId)}
+            {preview.toGroupId ? `De ${from?.name} a ${nameOf(preview.toGroupId)}` : `Deja ${from?.name}`}
           </h4>
           <MoveFacts
             preview={preview}
@@ -161,7 +168,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
           <p className="flex flex-wrap gap-2">
             {preview.canMove ? (
               <ClubButton disabled={busy} onClick={() => void move(preview)}>
-                {busy ? "Guardando…" : `Pasar a ${nameOf(preview.toGroupId)}`}
+                {busy ? "Guardando…" : preview.toGroupId ? `Pasar a ${nameOf(preview.toGroupId)}` : "Sí, lo deja"}
               </ClubButton>
             ) : null}
             <ClubButton
@@ -170,10 +177,15 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
               disabled={busy}
               onClick={() => {
                 setError("");
-                chooseAgain();
+                if (others.length) return chooseAgain();
+                // Nothing else to choose: the answer was no.
+                setPreview(null);
+                setLeaving(null);
+                setOpen(false);
+                opener.current?.focus();
               }}
             >
-              Elegir otro grupo
+              {others.length ? "Elegir otro grupo" : "No, sigue"}
             </ClubButton>
           </p>
         </section>
@@ -185,7 +197,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
                 ¿Qué grupo deja?
               </p>
               <GroupPicker
-                groups={mine.filter(({ locationId }) => placesFor(locationId).length > 0)}
+                groups={mine}
                 value={null}
                 onChange={setLeaving}
                 labelledBy={id}
@@ -194,9 +206,12 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
           ) : (
             <>
               <p id={id} ref={choice} tabIndex={-1} className="font-semibold outline-none">
-                {busy ? "Mirando…" : `Deja ${from?.name}. ¿A cuál pasa?`}
+                {busy ? "Mirando…" : `Deja ${from?.name}.${others.length ? " ¿A cuál pasa?" : ""}`}
               </p>
-              <GroupPicker groups={others} value={null} onChange={(groupId) => void look(groupId)} labelledBy={id} />
+              {others.length ? <GroupPicker groups={others} value={null} onChange={(groupId) => void look(groupId)} labelledBy={id} /> : null}
+              <ClubButton tone="soft" className="justify-self-start" disabled={busy} onClick={() => void look(null)}>
+                {others.length ? "A ninguno, solo lo deja" : "Ver qué pasa si lo deja"}
+              </ClubButton>
             </>
           )}
           {error ? <Alert>{error}</Alert> : null}
@@ -225,7 +240,7 @@ function MoveFacts({
   organizationId: string;
   locationId: string;
 }) {
-  const { leaves, keeps, joins, movesOn, fee, feeFrom, canMove, groupFull, leftWithoutClass } = preview;
+  const { toGroupId, leaves, keeps, joins, movesOn, fee, feeFrom, canMove, groupFull, leftWithoutClass } = preview;
   if (!canMove) {
     const full = joins.filter((item) => item.full).map((item) => item.name);
     return (
@@ -236,6 +251,7 @@ function MoveFacts({
       </p>
     );
   }
+  const before = toGroupId ? "cambiarla de grupo" : "que lo deje";
   const later = joins.filter(({ startsOn }) => startsOn > movesOn);
   return (
     <ul className="grid gap-1.5">
@@ -256,8 +272,8 @@ function MoveFacts({
       ))}
       {leftWithoutClass ? (
         <li className="font-semibold">
-          {group} todavía no tiene clases: {name} no estará en ninguna lista
-          {fee !== undefined ? " ni tendrá cuota" : ""}.
+          {toGroupId ? `${group} todavía no tiene clases: ` : ""}
+          {name} no estará en ninguna lista{fee !== undefined ? " ni tendrá cuota" : ""}.
         </li>
       ) : null}
       {fee ? <li className="font-semibold">{feeText(fee, group, feeFrom, preview.currentAmountCents)}</li> : null}
@@ -273,8 +289,8 @@ function MoveFacts({
               </b>
               {isNow
                 ? alreadyWaited(one)
-                  ? "Ya estaba parada: revísala antes de cambiarla de grupo."
-                  : "Prepárala antes de cambiarla de grupo y no se pierde."
+                  ? `Ya estaba parada: revísala antes de ${before}.`
+                  : `Prepárala antes de ${before} y no se pierde.`
                 : loss === "stuck"
                   ? "No saldrá, ni la de su familia, hasta que revises su cuota."
                   : ""}

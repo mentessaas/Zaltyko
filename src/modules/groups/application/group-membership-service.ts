@@ -765,6 +765,8 @@ async function assertEffectiveDate(
     membershipId: string;
     effectiveOn: string;
     startsOn: string;
+    /** Ended before it starts: it ends on the day it was going to start. */
+    ending?: boolean;
   }
 ): Promise<string> {
   const result = await tx
@@ -804,7 +806,7 @@ async function assertEffectiveDate(
       )
     );
   if (
-    input.effectiveOn > localDate ||
+    (input.effectiveOn > localDate && !(input.ending && input.effectiveOn === input.startsOn)) ||
     input.effectiveOn < input.startsOn ||
     (latestHistory?.effectiveOn &&
       input.effectiveOn < latestHistory.effectiveOn)
@@ -897,6 +899,7 @@ export async function transitionGroupMembership(
       membershipId: current.id,
       effectiveOn: input.effectiveOn,
       startsOn: current.startsOn,
+      ending: input.toStatus === "ended",
     });
 
     const [updated] = await tx

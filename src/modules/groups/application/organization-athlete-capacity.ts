@@ -59,7 +59,7 @@ export async function assertOrganizationAthleteCapacity(
   if (count >= limit) {
     throw new OperationalError(
       "CAPACITY_FULL",
-      "Has alcanzado el límite de gimnastas de tu plan. Revisa tu suscripción antes de crear otra ficha.",
+      "Has alcanzado el límite de gimnastas de tu plan. Mira tu plan antes de añadir a otra.",
       409,
       { resource: "organization_athletes", current: count, limit }
     );

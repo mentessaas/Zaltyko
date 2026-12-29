@@ -21,6 +21,7 @@ import { EditGymnast } from "./EditGymnast";
 import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
+import { LeaveClub } from "./LeaveClub";
 import { MoveGroup } from "./MoveGroup";
 
 const HerGymnast = dynamic(() => import("../gymnast/HerGymnast").then((module) => module.HerGymnast));
@@ -38,7 +39,7 @@ export interface RecordScope {
   seesMoney?: boolean;
   /** Her data and those of her family can be changed here, with the country of the club to read a telephone. Not in the demo. */
   edit?: { country: string | null };
-  /** Time zone of each site: a group starts on the day it is there. */
+  /** Time zone of each site, the open ones first: a group starts on the day it is there. */
   timezones: Record<string, string>;
   /** What can be written down about her. */
   tools?: ProgressTools;
@@ -213,8 +214,6 @@ function Facts({
   const readOnly = policy.status === "ready" && policy.readOnly;
   const at = new URLSearchParams(search);
   if (site) at.set("locationId", site);
-  const edit = new URLSearchParams(at);
-  if (group) edit.set("groupId", group.groupId);
   const line = "flex flex-wrap items-center gap-x-3.5 gap-y-2";
   const { tools } = scope;
   const [writing, setWriting] = useState(false);
@@ -439,21 +438,16 @@ function Facts({
           <EditGymnast key={record.athlete.athleteId} organizationId={scope.organizationId} locationId={site} athlete={record.athlete} onSaved={onChanged} />
         </Section>
       ) : null}
-      {scope.coach || !group ? null : (
-        <p className="border-t border-club-line px-5 py-3">
-          <Link
-            href={`/owner/groups?${edit}`}
-            className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
-          >
-            Quitarla de un grupo o archivar su ficha
-          </Link>
-        </p>
-      )}
+      {scope.edit && scope.canPlace && site && !(readOnly && !record.athlete.isActive) ? (
+        <div className="border-t border-club-line px-5 py-3">
+          <LeaveClub key={record.athlete.athleteId} organizationId={scope.organizationId} locationId={Object.keys(scope.timezones)[0] ?? site} record={record} onBusy={onMoving} onChanged={onChanged} />
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/** Puts her in one more group. Leaving one without joining another is still done in Grupos. */
+/** Puts her in one more group. */
 function JoinGroup({
   record,
   scope,
