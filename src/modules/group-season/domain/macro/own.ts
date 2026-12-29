@@ -4,9 +4,9 @@
  * macrocycle without Zaltyko copying a programme that its owner does not let anybody copy (ADR-0029).
  */
 import { isLibrary } from "./library";
-import { RFEG_BASE, SKILL, specOf, type App, type Level, type Skill, type Spec, type Sport } from "./programme";
-import { RFEG_GAM } from "./programme-men";
-import { bandOf, startOf } from "./starts";
+import { SKILL, specOf, type App, type Level, type Skill, type Spec, type Sport } from "./programme";
+import { figClassAt } from "./fig-classes";
+import { SLOW, startOf } from "./starts";
 import { CATEGORIES, rhythmicLevel, rhythmicLevels, type RhythmicApparatus } from "./programme-rhythmic";
 
 export interface OwnLevel {
@@ -60,15 +60,34 @@ const KNOWN = new Map(
 );
 export const knownAs = (id: string) => KNOWN.get(id) ?? id;
 
-/** What there is of ours before that point of the scale, by the same steps of two as the starting lists: it stands for what they already bring. */
+/** The lists of the points of the scale before that one: they stand for what they already bring. Nothing that no list has named is taken for done. */
 export function broughtBy(sport: Sport, stage: number, five = false): readonly Level[] {
-  const scale = sport === "gam" ? RFEG_GAM : sport === "gr" ? rhythmicLevels(five ? "conjunto" : "individual", 0) : RFEG_BASE.map((level, i) => ({ ...level, stage: i }));
-  const before = scale.filter((level) => bandOf(level.stage ?? 0) < bandOf(stage));
-  if (sport === "gr" || !bandOf(stage)) return before;
-  // And what the lists of the steps before begin with.
-  const earlier = (app: App) => Array.from({ length: bandOf(stage) }, (_, band) => startOf(sport, app, band * 2)).flat().map(knownAs);
-  const spec = Object.fromEntries(writtenApps(sport).map((app) => [app, { gear: [], d: "", bonus: [], reqs: earlier(app).map((id) => ({ code: "", skills: [id] })) }]));
-  return [...before, { id: "Antes", name: "Antes", page: 0, kind: "obligatorio", stage: stage - 1, own: true, ...(sport === "gam" ? { sport } : {}), spec }];
+  /** Begun the year before, and still on its way. */
+  const onItsWay = (app: App, below: number, id: string) =>
+    below === stage - 1 && SLOW.has(id) && !Array.from({ length: below }, (_, older) => startOf(sport, app, older)).flat().includes(id);
+  const specAt = (app: App, below: number): Spec => {
+    const all = startOf(sport, app, below);
+    return {
+      gear: [],
+      d: "",
+      bonus: [],
+      reqs: all.filter((id) => !onItsWay(app, below, id)).map((id) => ({ code: "", skills: [knownAs(id)] })),
+      comp: all.filter((id) => onItsWay(app, below, id)).map(knownAs),
+    };
+  };
+  const lists = Array.from({ length: stage }, (_, below): Level => ({
+    id: `Antes ${below}`,
+    name: "Antes",
+    page: 0,
+    kind: "obligatorio",
+    stage: below,
+    own: true,
+    ...(sport === "gaf" ? {} : { sport }),
+    ...(sport === "gr" ? { apps: writtenApps(sport) } : {}),
+    spec: Object.fromEntries(writtenApps(sport).map((app) => [app, specAt(app, below)])),
+  }));
+  // In rhythmic, the hours with the apparatus too: those are of the categories of ours.
+  return sport === "gr" ? [...rhythmicLevels(five ? "conjunto" : "individual", 0).filter((level) => (level.stage ?? 0) < stage), ...lists] : lists;
 }
 /** The category of ours that is nearest: from it come the time, the apparatus and how many things the five do together. */
 const nearest = (five: boolean, stage: number) => {
@@ -81,9 +100,12 @@ const codeOf = (skill: Skill, i: number, sport: Sport) => (sport === "gr" ? GROU
 
 /** The level as the season reads the ones of a federation. */
 export function ownLevel(sport: Sport, own: OwnLevel, asks: readonly string[], exercises?: readonly RhythmicApparatus[]): Level {
+  const fig = figClassAt(sport, own.stage, own.five);
+  const guideOf = (app: App) => (fig.asks[app] ? { guide: `En su clase ${fig.id}, la FIG pide ${fig.asks[app]}.${fig.both ? " Hay, además, un ejercicio obligatorio." : ""}` } : {});
   const written = (app: App): Spec => ({
     gear: [],
-    d: "Escrito por tu club",
+    d: "",
+    ...guideOf(app),
     bonus: [],
     reqs: asks.filter((id) => placeOf(id, sport) === app).map((id, i) => ({ code: codeOf(SKILL[id]!, i, sport), skills: [id] })),
   });
@@ -98,15 +120,24 @@ export function ownLevel(sport: Sport, own: OwnLevel, asks: readonly string[], e
     ...level,
     propose: undefined,
     time: undefined,
-    spec: { DB: written("DB"), AP: bare("AP"), ...(own.five ? { CJ: bare("CJ") } : {}), EJ: { ...bare("EJ"), gear: base.exercises ?? [] } },
+    spec: { DB: written("DB"), AP: { ...bare("AP"), ...guideOf("AP") }, ...(own.five ? { CJ: { ...bare("CJ"), ...guideOf("CJ") } } : {}), EJ: { ...bare("EJ"), ...guideOf("EJ"), gear: base.exercises ?? [] } },
   };
 }
 
+/** The list of a level that another group of the club has already made its own: written once, it is there for the next group. */
+export interface WrittenList {
+  /** The name of that group. */
+  group: string;
+  sport: Sport;
+  own: OwnLevel;
+  asks: readonly string[];
+}
+export const writtenFor = (sport: Sport, own: OwnLevel, all: readonly WrittenList[]): WrittenList | undefined =>
+  all.find((one) => one.sport === sport && one.own.name === own.name && one.own.stage === own.stage && one.own.five === own.five);
+
 /** What a level written by the club begins with: ours, for her to compare with her own programme and change. Never what a federation asks for. */
-export function startingAsks(sport: Sport, stage: number): string[] {
-  if (sport === "gr") {
-    const one = CATEGORIES.individual[nearest(false, stage)]!;
-    return [...one.jumps, ...one.balances, ...one.turns].map((fig) => `gr:DB:${fig}`);
-  }
+export function startingAsks(sport: Sport, stage: number, five = false): string[] {
+  // Five at once do fewer: one difficulty of each group, and one more in the last class of the FIG.
+  if (five) return startOf("gr", "DB", stage).filter((_, i) => i % 2 === 0 || (i === 1 && stage >= 6));
   return [...new Set(writtenApps(sport).flatMap((app) => startOf(sport, app, stage)).map(knownAs))];
 }

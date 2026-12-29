@@ -1,3 +1,4 @@
+import { FIG_MANUAL, figClasses } from "./fig-classes";
 import type { OwnLevel } from "./own";
 import type { Sport } from "./programme";
 
@@ -9,7 +10,7 @@ import type { Sport } from "./programme";
 export interface NamedLevel {
   name: string;
   stage: number;
-  /** As it is said there: «8 y 9 años», «desde 9 años». */
+  /** As it is said there: «8 y 9 años», «Desde 9 años». */
   ages?: string;
   /** To go up from it. */
   up?: string;
@@ -167,9 +168,25 @@ const FMG: readonly NamedProgramme[] = [
     ],
   },
 ];
-export const COUNTRY_LEVELS: Readonly<Record<string, readonly NamedProgramme[]>> = { US: USAG, MX: FMG };
+/** For whoever does not have its programme here: the one of the International Federation, that is for any country. */
+const FIG: readonly NamedProgramme[] = (
+  [
+    ["gaf", false, "Compiten en femenina, por clases de la FIG"],
+    ["gam", false, "Compiten en masculina, por clases de la FIG"],
+    ["gr", false, "Compiten en individual, por clases de la FIG"],
+    ["gr", true, "Compiten en conjunto, por clases de la FIG"],
+  ] as const
+).map(([sport, five, title]) => ({
+  sport,
+  five,
+  title,
+  about: "Es el programa por edades de la Federación Internacional, gratis y para cualquier país. Las HP son de alto rendimiento.",
+  source: { text: "Programa por edades de la FIG, en inglés", href: FIG_MANUAL[sport] },
+  levels: figClasses(sport, five).map(({ id, stage, from: years }) => ({ name: `Clase ${id}`, stage, ages: from(years) })),
+}));
+export const COUNTRY_LEVELS: Readonly<Record<string, readonly NamedProgramme[]>> = { ES: [], US: USAG, MX: FMG };
 export const programmesOf = (country: string | null, sports: readonly Sport[]): readonly NamedProgramme[] =>
-  (COUNTRY_LEVELS[country?.toUpperCase() ?? ""] ?? []).filter(({ sport }) => sports.includes(sport));
+  (COUNTRY_LEVELS[country?.toUpperCase() ?? "ES"] ?? FIG).filter(({ sport }) => sports.includes(sport));
 
 /** For a league that is not in the list: how long they have been at it, in the words of the gym. */
 export const EXPERIENCE: ReadonlyArray<readonly [stage: number, text: string]> = [

@@ -20,6 +20,7 @@ import {
   startingAnswers,
 } from "@/modules/group-season/application/season-service";
 import type { SeasonAnswers } from "@/modules/group-season/domain/answers";
+import { startingAsks } from "@/modules/group-season/domain/macro/own";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
 import { seedAcademy, type Actor } from "./helpers/group-class-fixture";
@@ -172,6 +173,23 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     }
   });
 
+  it("offers the list that another group of the same site has made its own, and no other", async () => {
+    const own = { name: "Nivel 7", stage: 5, five: false };
+    const asks = [...startingAsks("gaf", 5), "gaf:BB:3.201"];
+    const level = (list: string[], sport = "gaf") => ({ ...answers, who: `own-${sport}`, own: { ...own }, asks: list, picks: {}, controls: [], past: [], routines: undefined });
+    const second = await academy.group("Nivel 7 tarde");
+    // The one of the other site, one that is not changed, and one of another club.
+    const plain = await academy.group("Nivel 7 noche");
+    const theirs = await other.group("De otro club");
+    await save(coach, { answers: level(asks) }, second);
+    await save(coach, { answers: level(startingAsks("gaf", 5)) }, plain);
+    await saveGroupSeason({ actor: away, groupId: far, command: { ...at(academy.locationIds[1]), expectedRevision: null, answers: level([...asks, "gaf:FX:2.201"]) } });
+    await saveGroupSeason({ actor: other.owner, groupId: theirs, command: { organizationId: other.organizationId, locationId: other.locationIds[0]!, expectedRevision: null, answers: level([...asks, "gaf:FX:2.202"]) } });
+    expect((await open(coach)).written).toEqual([{ group: "Nivel 7 tarde", sport: "gaf", own, asks }]);
+    expect((await open(coach, second)).written).toEqual([]);
+    expect((await open(away, far, at(academy.locationIds[1]))).written).toEqual([]);
+  });
+
   it("does not cover what somebody else changed", async () => {
     const { revision } = await save(coach);
     await save(academy.owner, { expectedRevision: revision, answers: { ...answers, minutes: 120 } });
@@ -199,7 +217,7 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
     expect(await getSeasonOfClass(asked)).toMatchObject({ groupId: group, answers });
     expect(await getSeasonOfClass({ ...asked, organizationId: other.organizationId })).toBeNull();
     expect((await listSeasonGroups(academy.organizationId))!.get(group)).toBe(true);
-    expect((await listSeasonGroups(other.organizationId))!.size).toBe(0);
+    expect((await listSeasonGroups(other.organizationId))!.has(group)).toBe(false);
   });
 
   it("is prepared again when what is stored is no longer understood", async () => {

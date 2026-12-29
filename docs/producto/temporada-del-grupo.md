@@ -70,19 +70,35 @@ every change that the page can propose. **No coach and no judge has reviewed it 
 | Country | Women's artistic | Men's artistic | Rhythmic |
 |---|---|---|---|
 | Spain | Base 1 to 10, from the RFEG | Base 1 to 5, from the RFEG | Six categories, alone and in a group, from the RFEG |
-| Mexico | Levels 1 to 10, FIG and Xcel by name, written by the club | Levels 1 to 10 by name, written by the club | Seven classes and four groups, from the programme of the FMG; N1 to N4 by name, written by the club |
-| United States | Levels 1 to 10 and Xcel by name, written by the club | Levels 3 to 10 by name, written by the club | Levels 3 to 8 and three groups by name, written by the club |
-| The rest | A level written by the club | The same | The same |
+| Mexico | Levels 1 to 10, FIG and Xcel by name, with our list | Levels 1 to 10 by name, with our list | Seven classes and four groups, from the programme of the FMG; N1 to N4 by name, with our list |
+| United States | Levels 1 to 10 and Xcel by name, with our list | Levels 3 to 10 by name, with our list | Levels 3 to 8 and three groups by name, with our list |
+| The rest | The classes of the FIG, P1 to HP4, with our list | The same | The same, alone and in a group |
 
-**Why the club writes it.** What the levels of USA Gymnastics ask for (also used by Mexico, Colombia, Canada, Peru, Venezuela, Chile and Costa
-Rica) cannot be copied nor summarised without its written permission (ADR-0029). Names, ages, the score to go up and dates are facts: those are in
+**Why the list is ours.** What the levels of USA Gymnastics ask for (also used by Mexico, Colombia, Canada, Peru, Venezuela, Chile and Costa
+Rica) cannot be copied nor summarised without its written permission (ADR-0029). Elvis decided on 29 December 2026 that no permission is asked for, and
+that the levels had to come filled in all the same. Names, ages, the score to go up and dates are facts: those are in
 `country-levels.ts`, with the page of who publishes them, and `tests/group-season-countries.test.ts` does not let anything else in. Planning a club
 in Mexico with the Spanish levels was one of the faults of the first version.
 
-**A level written by the club** (`own.ts`): its name, how far on they are (0 to 9, on the scale of ours) and, one by one, the elements that it asks
-for, taken from the library. It begins with a list of ours (`starts.ts`), one for each two points of the scale and with something of every family that a
-routine has, and the screen says that it is not the programme of any federation and that she has to compare it with hers. It has no page of
+**The list of each level** (`starts.ts`): ten steps for each sport, one for each point of our scale, all of them different and each one going on from the
+one before. They are made with two things of the age group programme of the International Federation (edition 1, 2021), which is free and says of itself that it can be
+recommended to every coach and federation: what each class asks for on each apparatus (`fig-classes.ts`, SOURCED, in our words and with its page) and
+the order in which things are learnt (its skill acquisition profiles). Which elements exactly, and which class each level is like, is OURS. Whoever writes or
+changes a list never looks at a level of USA Gymnastics to do it. Each apparatus shows under its name what the FIG asks for in the class that is nearest, so
+that the coach has something official to compare with besides her own rules, and `tests/group-season-fig-classes.test.ts` holds that the list has it.
+
+What a group brings to a point of the scale is what the lists before it have asked for, and nothing else. A few things take more than a season with the
+hours that a group like that trains (`SLOW`): the plan says so, there is another one beside them to compete with, and the next year goes on from where they were.
+What turns over in the air is learnt on the floor or on the trampoline before it is a dismount; a vault asks for its way in, and a twist for the
+straight salto (`stepsBefore` in `library.ts`). These came out of a head coach's eye reading the thirty lists cold on 29 December 2026: three faults of safety and
+fourteen of order, each now a rule and a line of `tests/group-season-own.test.ts`. Another reader checked every sentence of `fig-classes.ts`
+against the three manuals: nineteen of seventy-one were corrected. **Still open:** no real coach has read them.
+
+**The club makes it its own** (`own.ts`): she takes out what her rules do not ask for and puts in what is missing, from the library. It is done once: the
+next group of that level, in the same site, begins with the list that the first one has already changed (`written` in `season-service.ts`, read
+from the seasons of the other groups; nothing new is stored). The screen says whose list it is: «de Zaltyko, sin cambiar todavía» or «de vuestro club». It has no page of
 competition routines: those are judged by what the RFEG asks for. Everything else is as in the other levels: steps before, weeks, doses, limits.
+Under the age at which the FIG recommends competing (7 in women's and rhythmic, 8 in men's), the season says so.
 
 **The rhythmic programme of Mexico** (`programme-mexico.ts`) is the federation's own, not of USA Gymnastics: how many difficulties, up to what value,
 risks, apparatus difficulties, exchanges and collaborations of each class and group, and with free hands on their own count. The apparatus are those
@@ -114,7 +130,7 @@ No gymnast is in it: how many they are, the age of the youngest and what nearly 
 
 - `controls`: what she marked and the day. It counts from that week on, and the weeks behind do not change.
 - `exercises`: in rhythmic, the apparatus of the routines that they prepare, four at most, which are those of the all-around. Always empty in artistic.
-- `own` and `asks`: of a level written by the club, its name and point of the scale, and its elements; in the levels of a federation, `asks` is what she adds.
+- `own` and `asks`: of a level with a list of ours or of the club, its name and point of the scale, and its elements; in the levels of a federation, `asks` is what she adds.
 - `past`: when the data change with the season going, what was different until that Monday. The weeks behind are drawn with the
   data there was then, holidays included, and the plan goes on from what they did by then. `buildMacroSeason` joins them. Only moving
   the day the season starts makes it all again, and the form says so. What they were

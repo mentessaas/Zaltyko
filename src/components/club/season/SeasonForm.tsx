@@ -38,7 +38,7 @@ import {
 } from "@/modules/group-season/domain/macro/answers";
 import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import { EXPERIENCE, isNamed, MEXICO_WHEN, programmesOf } from "@/modules/group-season/domain/macro/country-levels";
-import { OWN_NAME_MOST, startingAsks, type OwnLevel } from "@/modules/group-season/domain/macro/own";
+import { OWN_NAME_MOST, startingAsks, writtenFor, type OwnLevel, type WrittenList } from "@/modules/group-season/domain/macro/own";
 import type { Sport } from "@/modules/group-season/domain/macro/programme";
 import { RHYTHMIC_APPARATUS, RHYTHMIC_WORDS, type Rhythmic, type RhythmicApparatus } from "@/modules/group-season/domain/macro/programme-rhythmic";
 import { macroHeadline } from "@/modules/group-season/domain/macro/words";
@@ -82,6 +82,7 @@ export function SeasonForm({
   kept,
   country,
   sports,
+  written: lists = [],
   today,
   fresh,
   onSave,
@@ -96,6 +97,8 @@ export function SeasonForm({
   kept: SeasonAnswers | null;
   country: string | null;
   sports: readonly Sport[];
+  /** The levels that other groups of the club have already made theirs. */
+  written?: readonly WrittenList[];
   today: string;
   /** There is no season yet: what comes out is only what a group like this usually brings. */
   fresh: boolean;
@@ -143,22 +146,27 @@ export function SeasonForm({
     // Each category has its own apparatus this year: hers do not go with it.
     change({ who, minutes: Math.min(max, Math.max(min, draft.minutes)), wish: who === "iniciacion" ? draft.wish : [], exercises: [], own: null, asks: [] });
   };
-  /** A level that the club writes begins with a list of ours; the one that was hers goes on while it is the same sport. */
+  const given = (of: Sport, own: OwnLevel) => writtenFor(of, own, lists)?.asks ?? startingAsks(of, own.stage, own.five);
+  /** The one that this group had for that same level: going to another level and back does not lose it. */
+  const had = (of: Sport, own: OwnLevel) =>
+    answers.who === `own-${of}` && answers.own?.name === own.name && answers.own.stage === own.stage && answers.own.five === own.five ? answers.asks : null;
+  /** The list is still the one that we put, or the one of another group of the club. */
+  const untouched = !draft.own || draft.asks.join() === given(sport, draft.own).join();
+  const from = draft.own && untouched ? writtenFor(sport, draft.own, lists) : undefined;
+  /** Each level has its own list. With another point of the scale and the same name it is still hers, when she had changed it. */
   const write = (of: Sport, own: OwnLevel) => {
     const who = `own-${of}` as const;
     const { min, max } = minutesFor(who);
-    const same = draft.who === who && draft.own?.stage === own.stage && draft.own.five === own.five;
+    const goesOn = draft.who === who && !untouched && draft.own?.name === own.name && draft.own.five === own.five;
     change({
       who,
       own,
-      asks: same || (draft.who === who && !untouched) ? draft.asks : startingAsks(of, own.stage),
+      asks: goesOn ? draft.asks : [...(had(of, own) ?? given(of, own))],
       minutes: Math.min(max, Math.max(min, draft.minutes)),
       wish: [],
       exercises: draft.who === who ? draft.exercises : [],
     });
   };
-  /** The list is still the one that we put. */
-  const untouched = !draft.own || draft.asks.join() === startingAsks(sport, draft.own.stage).join();
   /** A season that starts before, or ends after, brings the holidays there are in between: the ones that she took out stay out. */
   const move = (dates: Partial<Pick<SeasonDraft, "from" | "to">>) => {
     const { from, to } = { from: draft.from, to: draft.to, ...dates };
@@ -288,7 +296,7 @@ export function SeasonForm({
           ))}
           <div role="group" aria-label="Otro nivel" className="rounded-[18px] bg-club-fill p-4">
             <p className="font-semibold">{programmes.length || ready.length ? "Otro nivel u otra liga" : "Compiten"}</p>
-            <p className="mt-0.5 text-[15px] text-club-soft">Le pones el nombre, y escribes con la biblioteca lo que pide en cada aparato.</p>
+            <p className="mt-0.5 text-[15px] text-club-soft">Le pones el nombre y dices cuánto llevan. La lista de elementos ya viene puesta.</p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {(["gaf", "gam", "gr"] as const).filter((one) => sports.includes(one)).flatMap((of) =>
                 (of === "gr" ? [false, true] : [false]).map((together) => (
@@ -329,8 +337,9 @@ export function SeasonForm({
           </div>
           {written ? (
             <p className="rounded-[18px] bg-club-fill p-4">
-              {without ? `${without} ` : ""}
-              Empiezas con una lista nuestra, de lo que suelen trabajar los grupos así. No es el programa de ninguna federación: al guardar, compárala con el vuestro y cámbiala.
+              {from
+                ? `La lista es la de ${from.group}, que ya tenéis hecha para este nivel. Lo que cambies aquí no toca la de ese grupo.`
+                : `${untouched ? "La lista de cada aparato ya viene puesta. Es de Zaltyko, hecha con la guía por edades de la Federación Internacional. " : ""}${without ? `${without} ` : ""}${untouched ? "Después de guardar, compárala con tu reglamento y cambia lo que no coincida. Vale para los demás grupos del mismo nivel." : "La lista es la que este grupo ya tiene."}`}
             </p>
           ) : null}
           {category || (written && sport === "gr") ? (

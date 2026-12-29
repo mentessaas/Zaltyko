@@ -53,7 +53,9 @@ export const SKILL: Record<string, Skill> = {
   "medio-rod": { name: "Medio con repulsión a caer de rodillas", family: "acro", g: 2, impact: true, after: ["paloma-esp"] },
   "medio-pie": { name: "Medio con repulsión a caer de pie", family: "acro", g: 2, impact: true, after: ["medio-rod"] },
   "vt-paloma": { name: "Paloma", fig: "1.00", family: "acro", g: 3, impact: true, after: ["paloma-esp"] },
-  "vt-medio": { name: "Medio", fig: "1.20", family: "acro", g: 2, impact: true, after: ["medio-pie", "vt-paloma"] },
+  "vt-medio": { name: "Medio giro en la entrada (medio)", fig: "1.20", family: "acro", g: 2, impact: true, after: ["medio-pie", "vt-paloma"] },
+  // Of no programme here: steps that the lists of the levels without one need.
+  "vt-lateral": { name: "Entrada con cuarto de giro, a caer de espaldas en colchonetas a la altura de la mesa", family: "acro", g: 1, impact: true, after: ["vt-paloma"] },
   "vt-g1": {
     name: "Salto del grupo 1",
     fig: "1.01",
@@ -94,6 +96,8 @@ export const SKILL: Record<string, Skill> = {
   /** RFEG 8, 11 and 19: the giant that does not reach handstand, on the upper bar. Not a circle of the leg. */
   "molino-pierna": { name: "Vuelta de molino", value: "A", family: "acro", g: 3, after: ["ub-vuelo-bs", "imp-45"] },
   molino: { name: "Molino atrás", fig: "3.201", value: "B", family: "acro", g: 4, after: ["imp-vert", "kippe-bs", "ub-vuelo-bs"] },
+  "ub-medio": { name: "Vuelo adelante con medio giro, a la altura de la banda", value: "A", family: "acro", g: 2, after: ["ub-vuelo-bs"] },
+  "ub-molino-medio": { name: "Molino atrás con medio giro en la vertical", fig: "3.201", value: "B", family: "acro", g: 2, after: ["molino", "ub-medio"] },
   "cambio-cop": {
     name: "Cambio de banda del Código",
     family: "acro",
@@ -223,6 +227,7 @@ export const SKILL: Record<string, Skill> = {
   "fx-pasaje-b": { name: "Pasaje de danza FIG, uno de valor B", value: "B", family: "danza", g: 3, after: ["fx-pasaje-ab"] },
   "fx-pasaje-sb": { name: "Pasaje de danza FIG y salto libre, uno de valor B", value: "B", family: "danza", g: 2, after: ["fx-pasaje-b"] },
   "fx-mortal": { name: "Rondada, flic-flac y mortal atrás", fig: "5.101", value: "A", family: "acro", g: 4, impact: true, after: ["fx-flic"] },
+  "fx-plancha": { name: "Rondada, flic-flac y mortal atrás en plancha", fig: "5.101", value: "A", family: "acro", g: 2, impact: true, after: ["fx-mortal"] },
   "fx-flic-ad": { name: "Paloma de dos piernas y flic-flac adelante", value: "A", family: "acro", g: 3, impact: true, after: ["fx-paloma2"] },
   "fx-giro540": { name: "Giro y medio en passé", value: "B", family: "danza", g: 3, after: ["fx-giro360"] },
   "fx-giro-b": {
@@ -279,6 +284,8 @@ export interface Spec {
   bonus: ReadonlyArray<{ text: string; id?: string; plus?: number }>;
   order?: boolean;
   notes?: readonly string[];
+  /** Of a level written by the club: what the International Federation asks for in the class that is nearest. */
+  guide?: string;
   reqs: readonly Req[];
   comp?: readonly string[];
 }

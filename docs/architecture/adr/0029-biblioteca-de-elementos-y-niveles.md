@@ -514,3 +514,12 @@ Tomadas también el 19-11-2026, sobre las preguntas de este ADR:
     decide con el recuento en la mano.
 14. **Avisos de retirada:** el nombre y el correo de quien avisa se guardan 2
     años desde el cierre y después se borran.
+
+Tomada el 29-12-2026:
+
+15. **USA Gymnastics:** no se le pide permiso. Lo que piden sus niveles sigue sin
+    copiarse ni resumirse. Sus niveles salen con una lista nuestra, hecha con el
+    programa por edades de la FIG (gratuito y dirigido a cualquier federación,
+    usado solo como hechos, con su página) y con la biblioteca; el club la
+    compara con su reglamento y la adapta. Ver
+    `docs/producto/temporada-del-grupo.md`, «Countries».

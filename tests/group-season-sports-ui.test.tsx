@@ -133,8 +133,49 @@ describe("each group sees what its sport can prepare", () => {
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(calls()[0].answers).toMatchObject({ who: "own-gam", own: { name: "Nivel 4", stage: 1, five: false } });
-    await waitFor(() => expect(screen.getByText(/Nivel escrito por tu club/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Con la lista de Zaltyko, sin cambiar todavía/)).toBeTruthy());
     expect(document.body.textContent).not.toMatch(/RFEG|undefined|NaN/);
+  }, SLOW);
+});
+
+describe("the list of a level", () => {
+  const own = { name: "Nivel 7", stage: 5, five: false };
+  const hers = [...startingAsks("gaf", 5), "gaf:BB:3.201"];
+  const levels = (form: ReturnType<typeof within>) => within(form.getByRole("group", { name: "Compiten en femenina, por niveles" }));
+
+  it("is another one in another level, and hers again when she comes back", async () => {
+    render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers: compete("own-gaf" as never, { own, asks: hers }), revision: 4 } })} />);
+    expect(screen.getByText("Con la lista de vuestro club.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar los datos" }));
+    const form = within(screen.getByRole("dialog"));
+    expect(form.getByText(/La lista es la que este grupo ya tiene/)).toBeTruthy();
+    fireEvent.click(levels(form).getByRole("button", { name: "Nivel 8" }));
+    expect(form.getByText(/La lista de cada aparato ya viene puesta/)).toBeTruthy();
+    fireEvent.click(form.getByRole("button", { name: /^Guardar/ }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ own: { name: "Nivel 8", stage: 6 }, asks: startingAsks("gaf", 6) });
+  }, SLOW);
+
+  it("goes back to hers without saving", async () => {
+    render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers: compete("own-gaf" as never, { own, asks: hers }), revision: 4 } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar los datos" }));
+    const form = within(screen.getByRole("dialog"));
+    for (const name of ["Nivel 8", "Nivel 7"]) fireEvent.click(levels(form).getByRole("button", { name }));
+    fireEvent.click(form.getByRole("button", { name: /^Guardar/ }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ own, asks: hers });
+  }, SLOW);
+
+  it("is the one that another group of the club has already made", async () => {
+    render(<GroupSeason {...props(["gaf"], { country: "US", written: [{ group: "Nivel 7 tarde", sport: "gaf", own, asks: hers }] })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
+    const form = within(screen.getByRole("dialog"));
+    fireEvent.click(levels(form).getByRole("button", { name: "Nivel 7" }));
+    expect(form.getByText(/La lista es la de Nivel 7 tarde, que ya tenéis hecha para este nivel/)).toBeTruthy();
+    fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-05-15" } });
+    fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(calls()[0].answers).toMatchObject({ who: "own-gaf", own, asks: hers });
   }, SLOW);
 });
 

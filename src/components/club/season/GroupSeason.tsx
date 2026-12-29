@@ -11,7 +11,7 @@ import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type Se
 import { buildMacroSeason, withAsk, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { elementOf } from "@/modules/group-season/domain/macro/code";
 import type { Track } from "@/modules/group-season/domain/macro/macro";
-import { knownAs } from "@/modules/group-season/domain/macro/own";
+import { knownAs, type WrittenList } from "@/modules/group-season/domain/macro/own";
 import { sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
 import { buildSeason } from "@/modules/group-season/domain/season";
 import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, whoText } from "@/modules/group-season/domain/words";
@@ -46,6 +46,8 @@ export interface GroupSeasonProps {
   sports: readonly Sport[];
   /** The next classes of the group that are in the timetable. */
   sessions: ReadonlyArray<{ id: string; date: string }>;
+  /** The levels that other groups of the club have already made theirs. */
+  written?: readonly WrittenList[];
   back: { href: string; label: string };
   /** The same season seen in its two pages: the plan of the year, and what they take to the competition. */
   showing?: "year" | "routines";
@@ -59,7 +61,7 @@ export interface GroupSeasonProps {
 const json = { "content-type": "application/json" };
 
 /** The year of a group: what is worked on each week, and what of it arrives in time. */
-export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, back, showing = "year", pages, library, element }: GroupSeasonProps) {
+export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, written, back, showing = "year", pages, library, element }: GroupSeasonProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
@@ -357,6 +359,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           answers={form === "now" && answers ? draftOf(competes(answers) ? answers : answersToday(answers, today)) : start}
           country={country}
           sports={sports}
+          written={written}
           kept={form === "now" ? answers : null}
           today={today}
           fresh={form === "next"}
