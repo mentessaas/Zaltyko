@@ -696,8 +696,13 @@ describe("leaving the club and coming back", () => {
     await user.click(screen.getByRole("button", { name: "Deja el club" }));
     expect(screen.getByText("¿Noa deja el club?")).toBe(document.activeElement);
     expect(asked.filter(({ url }) => url.includes("archive"))).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "No, sigue" }));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Deja el club"));
+    await user.click(screen.getByRole("button", { name: "Deja el club" }));
     await user.dblClick(screen.getByRole("button", { name: "Sí, deja el club" }));
     await waitFor(() => expect(asked.filter(({ url }) => url.includes("archive")).map(({ init }) => init!.method)).toEqual(["POST"]));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Noa ya no está en el club."));
+    expect(screen.queryByRole("button", { name: "Deja el club" })).toBeNull();
   });
 
   it("brings her back from her record", async () => {

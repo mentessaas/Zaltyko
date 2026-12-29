@@ -33,6 +33,10 @@ export async function returnOwnerAthlete(command: z.input<typeof commandSchema>)
     if (member.locationScopeMode !== "all") {
       throw new OperationalError("LOCATION_SCOPE_DENIED", "Para que una gimnasta vuelva necesitas acceso a todas las sedes.", 403);
     }
+    const site = await tx.execute(sql`
+      select 1 from zaltyko.locations where organization_id = ${organizationId}::uuid and id = ${locationId}::uuid and is_active
+    `);
+    if (!site.rows[0]) throw new OperationalError("LOCATION_SCOPE_DENIED", "Esa sede no está abierta en el club.", 403);
     const found = await tx.execute(sql`
       select is_active from zaltyko.athletes where organization_id = ${organizationId}::uuid and id = ${athleteId}::uuid for update
     `);

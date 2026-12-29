@@ -772,6 +772,32 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         expect(await open(academy)).toEqual([monday]);
       });
 
+      it("also before she starts, with the classes she was going to have", async () => {
+        const { academy, groupA, lucia } = await twoGroups("leave before");
+        const from = addDays(academy.today, 10);
+        await db.execute(sql`update zaltyko.group_memberships set starts_on = ${from} where athlete_id = ${lucia}::uuid`);
+        await db.execute(sql`update zaltyko.enrollment_price_assignments set starts_on = ${from} where organization_id = ${academy.organizationId}::uuid`);
+        await db.execute(sql`update zaltyko.enrollments set starts_on = ${from} where athlete_id = ${lucia}::uuid`);
+        expect(await look(leave(academy, lucia, groupA))).toMatchObject({ movesOn: academy.today, leftWithoutClass: true });
+        await leaveOneGroup(leave(academy, lucia, groupA));
+        const { rows } = await db.execute(sql`select status::text, ends_on::text as "endsOn" from zaltyko.group_memberships where athlete_id = ${lucia}::uuid`);
+        expect(rows).toEqual([{ status: "ended", endsOn: from }]);
+        expect((await academy.enrollments()).map(({ status }) => status)).toEqual(["cancelled"]);
+      });
+
+      it("does not say she has no class when she trains in another site, whose manager still sees her", async () => {
+        const academy = await seedAcademy("leave two sites", 2);
+        const [here, there, lucia] = [await academy.group("Aquí"), await academy.group("Allí", { locationId: academy.locationIds[1] }), await academy.athlete("Lucía")];
+        for (const id of [here, there]) await academy.existingMembership(id, lucia);
+        const monday = await academy.classTemplate("Lunes", { locationId: academy.locationIds[1] });
+        await fees(academy, academy.locationIds[1]).enroll(lucia, monday);
+        expect(await look(leave(academy, lucia, here))).toMatchObject({ leftWithoutClass: false });
+        const actor = await academy.member("manager", academy.locationIds[0]);
+        await expect(look(leave(academy, lucia, here, { actor }))).rejects.toMatchObject({ code: "LOCATION_SCOPE_DENIED" });
+        await db.execute(sql`insert into zaltyko.member_location_scopes (organization_id, member_id, location_id) values (${academy.organizationId}::uuid, ${actor.memberId}::uuid, ${academy.locationIds[1]}::uuid)`);
+        await expect(leaveOneGroup(leave(academy, lucia, here, { actor }))).resolves.toMatchObject({ replayed: false });
+      });
+
       it("refuses a stranger, a coach, another site, and a manager who would lose sight of her", async () => {
         const academy = await seedAcademy("leave sites", 2);
         const [here, near, lucia] = [await academy.group("Aquí"), await academy.group("Cerca"), await academy.athlete("Lucía")];
@@ -802,6 +828,7 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
         for (const [who, actor] of Object.entries({ ...(await outsiders(academy)), manager: await academy.member("manager"), "admin of one site": await academy.member("admin", locationId) })) {
           await expect(returnOwnerAthlete({ ...command(), actor }), who).rejects.toMatchObject({ status: expect.toSatisfy((status: number) => status === 403 || status === 404) });
         }
+        await expect(returnOwnerAthlete({ ...command(), locationId: (await seedAcademy("elsewhere")).locationIds[0]! })).rejects.toMatchObject({ status: 403 });
         const back = command();
         const both = await Promise.all([returnOwnerAthlete(back), returnOwnerAthlete(command())]);
         expect(both.map(({ replayed }) => replayed).sort()).toEqual([false, true]);

@@ -26,10 +26,17 @@ export function LeaveClub({
   const { athleteId, givenName, isActive } = record.athlete;
   const [asking, setAsking] = useState(false);
   const { busy, again, held, error, setError, send } = useSend();
+  /** What she is now, from the answer until the record is read again. */
+  const [done, setDone] = useState<boolean | null>(null);
   const question = useRef<HTMLParagraphElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const answer = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (asking) question.current?.focus();
   }, [asking]);
+  useEffect(() => {
+    if (done !== null) answer.current?.focus({ preventScroll: true });
+  }, [done]);
   useEffect(() => {
     onBusy(held);
     return () => onBusy(false);
@@ -40,6 +47,7 @@ export function LeaveClub({
       { url: `/api/v1/owner/athletes/${encodeURIComponent(athleteId)}/archive`, method: isActive ? "POST" : "DELETE", body: { organizationId, locationId }, name: "club-gymnast-leave" },
       () => {
         setAsking(false);
+        setDone(!isActive);
         window.dispatchEvent(new Event(GYMNASTS_CHANGED));
         onChanged();
       }
@@ -50,10 +58,17 @@ export function LeaveClub({
     </p>
   ) : null;
 
+  const said = (
+    <p ref={answer} role="status" tabIndex={-1} className="rounded-2xl bg-club-fill px-4 py-3 outline-none empty:hidden">
+      {done === null ? "" : done ? record.groups.length ? "" : `${givenName} ha vuelto. Elige su grupo en «Entrena».` : `${givenName} ya no está en el club.`}
+    </p>
+  );
+  if (done !== null && done !== isActive) return said;
   if (!isActive) {
     return (
       <div className="grid justify-items-start gap-2.5">
-        <p>{givenName} dejó el club. Si vuelve, recuperas su ficha con todo su historial, y después la pones en su grupo.</p>
+        {said}
+        <p>{done === null ? `${givenName} dejó el club. ` : ""}Si vuelve, recuperas su ficha con todo su historial, y después eliges su grupo.</p>
         {problem}
         <ClubButton aria-disabled={busy} onClick={() => void change()}>
           {busy ? "Un momento…" : again ? "Volver a intentarlo" : "Vuelve al club"}
@@ -63,9 +78,13 @@ export function LeaveClub({
   }
   if (!asking) {
     return (
-      <button
+      <div className="grid justify-items-start gap-2.5">
+        {said}
+        <button
+        ref={opener}
         type="button"
         onClick={() => {
+          setDone(null);
           setError("");
           setAsking(true);
         }}
@@ -73,6 +92,7 @@ export function LeaveClub({
       >
         Deja el club
       </button>
+      </div>
     );
   }
   const leaves = [...new Set([...record.groups, ...record.classes].map(({ name }) => name))];
@@ -92,7 +112,10 @@ export function LeaveClub({
         <ClubButton tone="danger" aria-disabled={busy} onClick={() => void change()}>
           {busy ? "Un momento…" : again ? "Volver a intentarlo" : "Sí, deja el club"}
         </ClubButton>
-        <ClubButton tone="soft" disabled={held} onClick={() => setAsking(false)}>
+        <ClubButton tone="soft" disabled={held} onClick={() => {
+          setAsking(false);
+          requestAnimationFrame(() => opener.current?.focus());
+        }}>
           No, sigue
         </ClubButton>
       </p>

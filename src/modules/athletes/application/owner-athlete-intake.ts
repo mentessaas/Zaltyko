@@ -1090,7 +1090,7 @@ export async function assignOwnerAthleteToFirstGroup(
     if (await trainsSomewhere(tx, input)) {
       throw new OperationalError(
         "INVALID_RELATION",
-        "Ya está en un grupo o en una clase. Añádela desde ahí.",
+        "Ya está en un grupo o en una clase.",
         409
       );
     }

@@ -36,6 +36,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
   const [error, setError] = useState("");
   const [said, setSaid] = useState("");
   const key = useRef("");
+  const opener = useRef<HTMLButtonElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
   const choice = useRef<HTMLParagraphElement>(null);
@@ -132,6 +133,7 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
       </p>
       {offered ? (
         <ClubButton
+          ref={opener}
           tone="soft"
           aria-expanded={open}
           disabled={busy}
@@ -175,7 +177,12 @@ export function MoveGroup({ record, organizationId, groups, onChanged, onBusy }:
               disabled={busy}
               onClick={() => {
                 setError("");
-                chooseAgain();
+                if (others.length) return chooseAgain();
+                // Nothing else to choose: the answer was no.
+                setPreview(null);
+                setLeaving(null);
+                setOpen(false);
+                opener.current?.focus();
               }}
             >
               {others.length ? "Elegir otro grupo" : "No, sigue"}

@@ -84,6 +84,8 @@ type Planned = {
   locationId: string;
   membershipId: string;
   status: "pending" | "active" | "paused";
+  /** Today, or the day she was going to start when that is later. */
+  endsOn: string;
   leaving: OldClassRow[];
 };
 
@@ -116,13 +118,7 @@ async function planMove(tx: TransactionClient, input: Omit<Scope, "groupId"> & {
              ) as "alreadyThere",
              (select count(*)::int from zaltyko.group_memberships as membership
               where membership.organization_id = ${org} and membership.group_id = ${groupId}::uuid
-                and membership.status in ('pending', 'active', 'paused')) as occupied,
-             exists (
-               select 1 from zaltyko.group_memberships as membership
-               join zaltyko.groups as other on other.organization_id = membership.organization_id and other.id = membership.group_id
-               where membership.organization_id = ${org} and membership.athlete_id = ${athlete} and membership.group_id <> ${fromGroupId}::uuid
-                 and other.location_id = ${to.locationId}::uuid and membership.status in ('pending', 'active', 'paused')
-             ) as "otherGroup"
+                and membership.status in ('pending', 'active', 'paused')) as occupied
       from zaltyko.athletes as athlete
       join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
       join zaltyko.group_memberships as current
@@ -132,7 +128,7 @@ async function planMove(tx: TransactionClient, input: Omit<Scope, "groupId"> & {
       where athlete.organization_id = ${org} and athlete.id = ${athlete} and athlete.is_active
     `)
   ).rows[0] as
-    | { athleteName: string; movesOn: string; membershipId: string; status: Planned["status"]; inSince: string; alreadyThere: boolean; occupied: number; otherGroup: boolean }
+    | { athleteName: string; movesOn: string; membershipId: string; status: Planned["status"]; inSince: string; alreadyThere: boolean; occupied: number }
     | undefined;
   if (!found) {
     throw new OperationalError("NOT_FOUND", "Esta gimnasta no está activa en el grupo del que quieres sacarla.", 404);
@@ -141,7 +137,7 @@ async function planMove(tx: TransactionClient, input: Omit<Scope, "groupId"> & {
     throw new OperationalError("DUPLICATE_OPEN_GROUP_MEMBERSHIP", "La gimnasta ya pertenece a este grupo", 409);
   }
 
-  if (found.inSince > found.movesOn) {
+  if (groupId !== null && found.inSince > found.movesOn) {
     throw new OperationalError("INVALID_DATE_RANGE", "Todavía no ha empezado en el grupo que deja. Podrás cambiarla desde ese día.", 409, {
       reason: "not_started",
     });
@@ -180,17 +176,42 @@ async function planMove(tx: TransactionClient, input: Omit<Scope, "groupId"> & {
   const oldClasses = old.rows as unknown as OldClassRow[];
   const leaving = oldClasses.filter((item) => !item.stays);
 
+  // Of every site: she may train in another one too.
   const here = await tx.execute(sql`
     select class_template_id::text as id from zaltyko.enrollments
-    where organization_id = ${org} and athlete_id = ${athlete} and location_id = ${to.locationId}::uuid
+    where organization_id = ${org} and athlete_id = ${athlete}
       and status in ('pending', 'trial', 'active', 'paused')
       and id not in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(leaving.map((item) => item.enrollmentId))}::jsonb))
   `);
   const stillIn = new Set(here.rows.map((row) => String(row.id)));
-  if (groupId === null && !found.otherGroup && stillIn.size === 0) {
-    // With nothing left at the site she is of none, and only who has them all would see her again.
-    const { locationScopeMode } = await assertOperationalAccess(tx, { organizationId, locationId: to.locationId, actor, allowedRoles: ["owner", "admin", "manager"] });
-    if (locationScopeMode !== "all") {
+  if (groupId === null) {
+    // Who does not have every site sees her only while she trains in one of theirs.
+    const member = await assertOperationalAccess(tx, { organizationId, locationId: to.locationId, actor, allowedRoles: ["owner", "admin", "manager"] });
+    const seen =
+      member.locationScopeMode === "all" ||
+      (
+        await tx.execute(sql`
+          select exists (
+            select 1 from zaltyko.member_location_scopes as site
+            where site.organization_id = ${org} and site.member_id = ${actor.memberId}::uuid
+              and (
+                exists (
+                  select 1 from zaltyko.group_memberships as membership
+                  join zaltyko.groups as other on other.organization_id = membership.organization_id and other.id = membership.group_id
+                  where membership.organization_id = ${org} and membership.athlete_id = ${athlete} and membership.group_id <> ${fromGroupId}::uuid
+                    and other.location_id = site.location_id and membership.status in ('pending', 'active', 'paused')
+                )
+                or exists (
+                  select 1 from zaltyko.enrollments as enrollment
+                  where enrollment.organization_id = ${org} and enrollment.athlete_id = ${athlete} and enrollment.location_id = site.location_id
+                    and enrollment.status in ('pending', 'trial', 'active', 'paused')
+                    and enrollment.class_template_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify([...stillIn])}::jsonb))
+                )
+              )
+          ) as seen
+        `)
+      ).rows[0]?.seen === true;
+    if (!seen) {
       throw new OperationalError("LOCATION_SCOPE_DENIED", "Es su único grupo: sin él dejarías de ver su ficha. Pásala a otro, o pídeselo a la dirección.", 403);
     }
   }
@@ -242,6 +263,7 @@ async function planMove(tx: TransactionClient, input: Omit<Scope, "groupId"> & {
     locationId: to.locationId,
     membershipId: found.membershipId,
     status: found.status,
+    endsOn: found.inSince > found.movesOn ? found.inSince : found.movesOn,
     leaving,
   };
 }
@@ -304,7 +326,7 @@ async function leaveGroup(tx: TransactionClient, input: Omit<z.infer<typeof comm
       groupId: input.fromGroupId,
       expectedStatus: planned.status,
       toStatus: "ended",
-      effectiveOn: movesOn,
+      effectiveOn: planned.endsOn,
       idempotencyKey: derivedKey("group-move", idempotencyKey, planned.membershipId),
       actor,
     },

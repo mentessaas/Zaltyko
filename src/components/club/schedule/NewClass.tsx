@@ -91,7 +91,7 @@ export function NewClass({
     await joinGroupToClass({ organizationId, groupId: group!.groupId, classId, keyFor, joined });
     const unpriced = [...joined.values()].filter(Boolean).length;
     return `${joined.size ? ` En su lista: ${people(joined.size)}.` : ""}${
-      unpriced ? ` A ${people(unpriced)} hay que poner la cuota de esta clase en Inscripciones.` : ""
+      unpriced ? ` A ${people(unpriced)} hay que poner la cuota de esta clase: en Club, «Inscripciones, una a una».` : ""
     }`;
   }
 

@@ -32,7 +32,7 @@ export interface Joined {
 /** What joining a group did, without promising a list she is not in. The fee is only for who sees money. */
 export function joinedText(name: string, group: string, joined: Joined, isNew: boolean, money = false): string {
   if (!joined.enrollments)
-    return `${name} ya está en ${group}. Para que salga en la lista, falta apuntar su clase en Inscripciones.`;
+    return `${name} ya está en ${group}. Para que salga en la lista, falta apuntar su clase: en Club, «Inscripciones, una a una».`;
   if (joined.enrollments.length === 0) {
     // Somebody who already trained may have been in those classes before.
     return `${name} ya está en ${group}. ${isNew ? "Ese grupo todavía no tiene clases." : "No ha hecho falta añadir más clases."}`;
@@ -43,7 +43,7 @@ export function joinedText(name: string, group: string, joined: Joined, isNew: b
 
 /** The same of a girl who has just come in, for below a title that already says where she is. */
 function joinedRest(group: string, joined: Joined, money = false): string {
-  if (!joined.enrollments) return "Para que salga en la lista, falta apuntar su clase en Inscripciones.";
+  if (!joined.enrollments) return "Para que salga en la lista, falta apuntar su clase: en Club, «Inscripciones, una a una».";
   if (joined.enrollments.length === 0) return "Ese grupo todavía no tiene clases.";
   return `Sale en sus listas.${money && joined.fee ? ` ${feeText(joined.fee, group)}` : ""}`;
 }

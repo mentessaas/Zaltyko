@@ -164,7 +164,7 @@ describe("creating a class", () => {
     expect(within(form).getByText("Base 3 entrena los miércoles y los viernes de 17:00 a 18:00. Entran sus 12 gimnastas.")).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Crear la clase" }));
     expect((await screen.findByRole("status")).textContent).toBe(
-      "Base 3 entrena los miércoles y los viernes de 17:00 a 18:00. En su lista: 2 gimnastas. A 1 gimnasta hay que poner la cuota de esta clase en Inscripciones."
+      "Base 3 entrena los miércoles y los viernes de 17:00 a 18:00. En su lista: 2 gimnastas. A 1 gimnasta hay que poner la cuota de esta clase: en Club, «Inscripciones, una a una»."
     );
     expect(calls("POST", /classes$/)[0]!.body).toEqual({
       organizationId: "org", locationId: "l", programId: null, groupId: "base", name: "Base 3", capacity: 14, effectiveFrom: "2027-01-13", effectiveTo: null,

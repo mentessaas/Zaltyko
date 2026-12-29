@@ -29,7 +29,7 @@ export type GroupMovePreview = {
   keeps: MoveClass[];
   /** Classes of the new group she joins. `startsOn` is later when the class has not started yet. */
   joins: Array<MoveClass & { startsOn: string; full: boolean }>;
-  /** True when she ends in no class of the new group's site, so no invoice is made for her there. */
+  /** True when she ends in no class of any site, so no invoice is made for her. */
   leftWithoutClass: boolean;
   /**
    * Money: these four are left out of the answer for who does not see it (a manager).

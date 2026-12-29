@@ -24,7 +24,11 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
   const oneSite = !scope.canViewOrganizationAggregate;
   const seen: OwnerScope = oneSite ? scope : { ...scope, selectedLocationId: null };
   const [club, notes, levels, initial] = await Promise.all([
-    db.execute(sql`select country_code as country from zaltyko.organizations where id = ${scope.organization.id}::uuid`),
+    db.execute(sql`
+      select country_code as country,
+        array(select id::text from zaltyko.locations where organization_id = ${scope.organization.id}::uuid and is_active) as open
+      from zaltyko.organizations where id = ${scope.organization.id}::uuid
+    `),
     isAthleteProgressAvailableForPage(db),
     isSkillLevelsAvailableForPage(db),
     listAthletes(seen, {
@@ -35,6 +39,9 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
       pageSize: GYMNASTS_PAGE,
     }),
   ]);
+  // The open ones first: the record works from the first when she is in no group.
+  const open = new Set((club.rows[0]?.open as string[] | undefined) ?? []);
+  const sites = [...scope.locations].sort((a, b) => Number(open.has(b.id)) - Number(open.has(a.id)));
   return (
     <ClubShell
       member={scope.member}
@@ -50,7 +57,7 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
           canPlace: ["owner", "admin"].includes(scope.member.role) && scope.member.locationScopeMode === "all",
           seesMoney: scope.member.role === "owner" || scope.member.role === "admin",
           canMove: scope.member.role !== "coach" && isGroupClassEnrollmentEnabled(),
-          timezones: Object.fromEntries(scope.locations.map(({ id, timezone }) => [id, timezone ?? "Europe/Madrid"])),
+          timezones: Object.fromEntries(sites.map(({ id, timezone }) => [id, timezone ?? "Europe/Madrid"])),
           tools: { notes, levels },
           edit: { country: (club.rows[0]?.country as string | undefined) ?? null },
         }}
