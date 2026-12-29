@@ -304,6 +304,8 @@ export interface Level {
   group?: boolean;
   /** Written by the club, and by no federation. */
   own?: boolean;
+  /** Of the Mexican federation; of the Spanish one when it is not said. */
+  by?: "fmg";
   spec: Readonly<Partial<Record<App, Spec>>>;
 }
 export const sportOf = ({ sport }: Pick<Level, "sport">): Sport => sport ?? "gaf";

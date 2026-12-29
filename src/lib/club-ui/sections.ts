@@ -44,6 +44,8 @@ const SECTIONS: ReadonlyArray<{
       { path: "/owner/requests", label: "Solicitudes", site: true, allowed: management },
       // Of the whole club: it keeps no site.
       { path: "/owner/licencias", label: "Licencias", allowed: (can, on) => can.canManageFinancials && on.licences },
+      // What the federation publishes: for everybody.
+      { path: "/owner/documentos", label: "Documentos", allowed: () => true },
     ],
     also: ["/owner/skills"],
   },

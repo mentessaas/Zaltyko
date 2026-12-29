@@ -4,7 +4,7 @@ import { CLASS_GIRLS, CLASS_MINUTES } from "@/modules/class-builder/domain/build
 import { EXERCISES } from "@/modules/class-builder/domain/exercises";
 
 import { mondayOf, plus, weekday } from "./dates";
-import { ALONE_LEVELS, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MACRO_LEVELS, MAIN_NAME, MEN_LEVELS, sportOfWho, TRAINING_MINUTES, type MacroAnswers, type MacroLevel } from "./macro/answers";
+import { ALONE_LEVELS, MEXICO_ALONE, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MACRO_LEVELS, MAIN_NAME, MEN_LEVELS, sportOfWho, TRAINING_MINUTES, type MacroAnswers, type MacroLevel } from "./macro/answers";
 import { whyNoProgramme } from "./macro/countries";
 import { programmesOf } from "./macro/country-levels";
 import { startingAsks } from "./macro/own";
@@ -102,6 +102,12 @@ export function usualHolidays(from: string, to: string, country: string | null):
             { name: "Thanksgiving", from: thanksgiving(year), to: plus(thanksgiving(year), 3) },
             { name: "Vacaciones de invierno", from: `${year}-12-24`, to: `${year + 1}-01-01` },
           ]
+        : country === "MX"
+          ? [
+            // SEP, school calendar 2026-2027 (bulletin 235, 15 July 2026): two weeks each, from Monday of Holy Week.
+            { name: "Vacaciones de invierno", from: `${year}-12-21`, to: `${year + 1}-01-06` },
+            { name: "Semana Santa", from: plus(easter(year), -6), to: plus(easter(year), 6) },
+          ]
         : [
             { name: "Navidad", from: `${year}-12-23`, to: `${year + 1}-01-07` },
             { name: "Semana Santa", from: plus(easter(year), -6), to: plus(easter(year), 1) },
@@ -148,7 +154,8 @@ const within = (value: number, { min, max }: { min: number; max: number }) => Ma
 export const minutesFor = (who: SeasonAnswers["who"]) => (isBase(who) ? TRAINING_MINUTES : CLASS_MINUTES);
 
 /** OURS. The level that whoever is that old usually competes in, to start with: she changes it. */
-function levelByAge(sport: Sport, age: number): MacroLevel {
+function levelByAge(sport: Sport, age: number, country: string | null): MacroLevel {
+  if (sport === "gr" && country === "MX") return MEXICO_ALONE[[12, 14].filter((most) => age > most).length]!;
   if (sport === "gam") return MEN_LEVELS[[9, 11, 13, 16].filter((most) => age > most).length]!;
   return ALONE_LEVELS[[8, 9, 11, 13, 15].filter((most) => age > most).length]!;
 }
@@ -175,7 +182,7 @@ export function firstAnswers(input: {
   const suits = before && sports.includes(competes(before) ? sportOfWho(before.who) : "gaf");
   /** Where what each level asks for is not here, the club writes it: beginning with the first one of the list of its country. */
   const listed = sports.includes("gaf") || !whyNoProgramme(country, sports) ? undefined : (programmesOf(country, sports)[0]?.levels[0] ?? { name: "Nuestro nivel", stage: 2 });
-  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : listed ? (`own-${sports[0]!}` as const) : levelByAge(sports[0]!, input.youngest ?? 7);
+  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : listed ? (`own-${sports[0]!}` as const) : levelByAge(sports[0]!, input.youngest ?? 7, country);
   const base: SeasonDraft = {
     who,
     from,

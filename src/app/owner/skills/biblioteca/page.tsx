@@ -14,6 +14,8 @@ import {
   listPublishedCatalogDisciplines,
 } from "@/modules/element-library/application/element-library-service";
 
+import { listMacrosOf } from "@/modules/group-season/application/season-service";
+import { sportOfWho } from "@/modules/group-season/domain/macro/answers";
 import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
 import { fromSessionPlanDiscipline } from "@/modules/shared/domain/discipline-keys";
 
@@ -32,7 +34,7 @@ export default async function OwnerElementLibraryPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { scope, locationId } = await requireSkillsScope({
+  const { userId, scope, locationId } = await requireSkillsScope({
     path: "/owner/skills/biblioteca",
     searchParams: await searchParams,
   });
@@ -44,6 +46,12 @@ export default async function OwnerElementLibraryPage({
   const trained = new Set<string | null>(own.map(fromSessionPlanDiscipline));
   const disciplines = [...published].sort((left, right) => Number(trained.has(right)) - Number(trained.has(left)));
   const context = new URLSearchParams({ organizationId, locationId }).toString();
+  // The groups that prepare a competition, to take an element to the plan of one of them.
+  const seasons = ((await listMacrosOf(userId, organizationId)) ?? []).map(({ groupId, group, locationId: site, answers }) => ({
+    name: group,
+    discipline: { gaf: "artistic_female", gam: "artistic_male", gr: "rhythmic" }[sportOfWho(answers.who)],
+    href: `/owner/attendance/temporada?${new URLSearchParams({ organizationId, locationId: site, groupId })}`,
+  }));
 
   return (
     <OwnerWorkspacePageShell
@@ -65,6 +73,7 @@ export default async function OwnerElementLibraryPage({
           organizationId={organizationId}
           locationId={locationId}
           disciplines={disciplines}
+          seasons={seasons}
           groupLabels={getEditionGroupLabels()}
           animationsEnabled={process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true"}
         />

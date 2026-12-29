@@ -11,6 +11,7 @@ import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type Se
 import { buildMacroSeason, withAsk, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { elementOf } from "@/modules/group-season/domain/macro/code";
 import type { Track } from "@/modules/group-season/domain/macro/macro";
+import { knownAs } from "@/modules/group-season/domain/macro/own";
 import { sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
 import { buildSeason } from "@/modules/group-season/domain/season";
 import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, whoText } from "@/modules/group-season/domain/words";
@@ -51,12 +52,14 @@ export interface GroupSeasonProps {
   pages: { year: string; routines: string };
   /** Missing where the club does not have the library of elements. */
   library?: { animations: boolean };
+  /** An element that she brings from the library to this season. */
+  element?: { apparatus: string; fig: string };
 }
 
 const json = { "content-type": "application/json" };
 
 /** The year of a group: what is worked on each week, and what of it arrives in time. */
-export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, back, showing = "year", pages, library }: GroupSeasonProps) {
+export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, back, showing = "year", pages, library, element }: GroupSeasonProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
@@ -168,11 +171,13 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     if (!macro) return;
     const lateIn = ({ plan }: typeof macro) => new Map(plan.tracks.filter(({ late }) => late).map(({ id, said: own }) => [id, lower(id === called?.id ? called.name : own)]));
     const [was, is] = [lateIn(macro), lateIn(buildMacroSeason(next))];
-    const lost = [...is].filter(([id]) => !was.has(id)).map(([, name]) => name);
+    /** What she has just added is told by itself, and not with what stops arriving because of it. */
+    const added = pressed === "ask" ? called?.id : undefined;
+    const lost = [...is].filter(([id]) => !was.has(id) && id !== added).map(([, name]) => name);
     const won = [...was].filter(([id]) => !is.has(id)).map(([, name]) => name);
     marked.current = pressed;
     setAnswers(next);
-    setNotice([said, lost.length ? `Ahora no llega ${listed(lost)}.` : "", won.length ? `Ahora sí llega ${listed(won)}.` : ""].filter(Boolean).join(" "));
+    setNotice([added && is.has(added) ? `${said.slice(0, -1)}, pero con el tiempo que queda no llega.` : said, lost.length ? `Ahora no llega ${listed(lost)}.` : "", won.length ? `Ahora sí llega ${listed(won)}.` : ""].filter(Boolean).join(" "));
     send(next, pressed);
   };
 
@@ -240,7 +245,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
 
   const onAsk =
     macro && !closed && !over
-      ? (id: string, on: boolean, name: string) => remake(withAsk(macro.answers, id, on, today), "ask", on ? `${name}, en la temporada.` : `${name}, fuera de la temporada.`)
+      ? (id: string, on: boolean, name: string) => remake(withAsk(macro.answers, id, on, today), "ask", on ? `${name}, en la temporada.` : `${name}, fuera de la temporada.`, { id: on ? knownAs(id) : "", name })
       : undefined;
   const club = useMemo(() => ({ organizationId, locationId }), [organizationId, locationId]);
 
@@ -365,7 +370,21 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     </>
   );
   return library ? (
-    <SeasonLibrary club={club} animations={library.animations}>
+    <SeasonLibrary
+      club={club}
+      animations={library.animations}
+      arriving={
+        element && macro && onAsk
+          ? {
+              ...element,
+              sport: sportOf(macro.plan.input.level),
+              taken: macro.plan.tracks.filter(({ kind }) => kind !== "next").flatMap(({ fig }) => fig?.split(/ [+/] /) ?? []),
+              onTake: (id, name) => onAsk(id, true, name),
+              onSeen: () => router.replace(pages.year, { scroll: false }),
+            }
+          : undefined
+      }
+    >
       {page}
     </SeasonLibrary>
   ) : (

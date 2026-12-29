@@ -8,7 +8,7 @@ import { buildMacro, isForeseen, marksAt, READY, type Control, type Macro, type 
 import { RFEG_BASE, SKILL, type App, type Level, type Sport } from "./programme";
 import { ASKS_MOST, broughtBy, knownAs, OWN_NAME_MOST, ownLevel, placeOf, writtenApps, type OwnLevel } from "./own";
 import { RFEG_GAM } from "./programme-men";
-import { CATEGORIES, RHYTHMIC_APPARATUS, rhythmicLevel, rhythmicLevels, type RhythmicApparatus } from "./programme-rhythmic";
+import { categoriesOf, RHYTHMIC_APPARATUS, rhythmicLevel, rhythmicLevels, type Category, type Kind, type Rhythmic, type RhythmicApparatus } from "./programme-rhythmic";
 
 /**
  * What is kept of the season of a group that competes: the answers of who coaches it, never the plan, which is made again
@@ -19,17 +19,33 @@ export const BASE_LEVELS = ["base1", "base2", "base3", "base4", "base5", "base6"
 export const MEN_LEVELS = ["gam1", "gam2", "gam3", "gam4", "gam5"] as const;
 export const ALONE_LEVELS = ["gri1", "gri2", "gri3", "gri4", "gri5", "gri6"] as const;
 export const GROUP_LEVELS = ["grc1", "grc2", "grc3", "grc4", "grc5", "grc6"] as const;
+/** Of Mexico: its classes, alone and in a group. */
+export const MEXICO_ALONE = ["mxi1", "mxi2", "mxi3", "mxi4", "mxi5", "mxi6", "mxi7"] as const;
+export const MEXICO_GROUP = ["mxc1", "mxc2", "mxc3", "mxc4"] as const;
 /** The ones that a club writes itself, one for each sport. */
 export const OWN_LEVELS = ["own-gaf", "own-gam", "own-gr"] as const;
-export const MACRO_LEVELS = [...BASE_LEVELS, ...MEN_LEVELS, ...ALONE_LEVELS, ...GROUP_LEVELS, ...OWN_LEVELS] as const;
+export const MACRO_LEVELS = [...BASE_LEVELS, ...MEN_LEVELS, ...ALONE_LEVELS, ...GROUP_LEVELS, ...MEXICO_ALONE, ...MEXICO_GROUP, ...OWN_LEVELS] as const;
 export type MacroLevel = (typeof MACRO_LEVELS)[number];
 /** Whether that level competes: it has a macrocycle. */
 export const isBase = (who: string): who is MacroLevel => (MACRO_LEVELS as readonly string[]).includes(who);
 export const isOwn = (who: string): who is (typeof OWN_LEVELS)[number] => (OWN_LEVELS as readonly string[]).includes(who);
 export const sportOfWho = (who: MacroLevel): Sport => (isOwn(who) ? (who.slice(4) as Sport) : who.startsWith("base") ? "gaf" : who.startsWith("gam") ? "gam" : "gr");
+/** Which category of rhythmic of a federation it is. */
+export function rhythmicOf(who: string): { of: Rhythmic; kind: Kind; n: number; category: Category } | null {
+  const read = /^(gr|mx)([ic])(\d)$/.exec(who);
+  if (!read) return null;
+  const of = read[1] === "mx" ? "MX" : "ES";
+  const kind = read[2] === "i" ? "individual" : "conjunto";
+  const n = Number(read[3]) - 1;
+  const category = categoriesOf(of)[kind][n];
+  return category ? { of, kind, n, category } : null;
+}
 /** What a rhythmic group prepares when she has not said it: what its category competes with this year. */
-export const usualExercises = (who: MacroLevel): RhythmicApparatus[] =>
-  isOwn(who) ? (who === "own-gr" ? ["aro"] : []) : sportOfWho(who) === "gr" ? [CATEGORIES[who.startsWith("gri") ? "individual" : "conjunto"][Number(who.slice(3)) - 1]!.apparatus] : [];
+export const usualExercises = (who: MacroLevel): RhythmicApparatus[] => {
+  if (who === "own-gr") return ["aro"];
+  const category = rhythmicOf(who)?.category;
+  return category ? [...(category.usual ?? [category.apparatus])] : [];
+};
 /** What a level is made of, besides its name. */
 interface Written {
   exercises?: readonly RhythmicApparatus[];
@@ -40,17 +56,19 @@ const UNWRITTEN: OwnLevel = { name: "Nivel propio", stage: 3, five: false };
 export function levelsOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[], written: Written = {}): readonly Level[] {
   if (isOwn(who)) return [levelOf(who, exercises, written)];
   if (sportOfWho(who) === "gam") return RFEG_GAM;
-  if (sportOfWho(who) === "gr") return rhythmicLevels(who.startsWith("gri") ? "individual" : "conjunto", Number(who.slice(3)) - 1, exercises);
+  const rhythmic = rhythmicOf(who);
+  if (rhythmic) return rhythmicLevels(rhythmic.kind, rhythmic.n, exercises, rhythmic.of);
   return RFEG_BASE;
 }
 export function levelOf(who: MacroLevel, exercises?: readonly RhythmicApparatus[], { own, asks = [] }: Written = {}): Level {
   if (isOwn(who)) return ownLevel(sportOfWho(who), own ?? UNWRITTEN, asks, exercises);
   if (sportOfWho(who) === "gam") return RFEG_GAM[MEN_LEVELS.indexOf(who as (typeof MEN_LEVELS)[number])]!;
-  if (sportOfWho(who) === "gr") return rhythmicLevel(who.startsWith("gri") ? "individual" : "conjunto", Number(who.slice(3)) - 1, exercises);
+  const rhythmic = rhythmicOf(who);
+  if (rhythmic) return rhythmicLevel(rhythmic.kind, rhythmic.n, exercises, rhythmic.of);
   return RFEG_BASE[BASE_LEVELS.indexOf(who as (typeof BASE_LEVELS)[number])]!;
 }
-/** Routines that one gymnast, or one group of five, prepares at once. */
-export const EXERCISES_MOST = 3;
+/** Routines that one gymnast, or one group of five, prepares at once: the four of the all-around. */
+export const EXERCISES_MOST = 4;
 
 const APP_NAMES: Partial<Record<App, string>> = { VT: "salto", UB: "paralelas", BB: "barra", FX: "suelo", PH: "caballo con arcos", SR: "anillas", PB: "paralelas", HB: "barra fija", DB: "dificultades corporales" };
 /** With less than an hour there is no room for two apparatus and the strength. */

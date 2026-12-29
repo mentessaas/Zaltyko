@@ -7,7 +7,8 @@ import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { MAIN_NAME, weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { dScore, rateOf, type Track } from "@/modules/group-season/domain/macro/macro";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
-import { appsOf, sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
+import { appsOf, sportOf, type Level, type Sport } from "@/modules/group-season/domain/macro/programme";
+import { MEXICO_DOCUMENT } from "@/modules/group-season/domain/macro/programme-mexico";
 import { allApps, decimal, hoursText, judged, macroHeadline, macroNotes, SPORT_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayText, weekdayOf } from "@/modules/group-season/domain/words-of-days";
 
@@ -94,7 +95,7 @@ export function MacroScreen({
         </h1>
         <p className="relative mt-3 text-lg print:text-sm">{about}</p>
         <p className="relative print:text-sm">
-          {level.own ? "Nivel escrito por tu club." : `${DOCUMENT[sport]}, página ${level.page}.`}
+          {level.own ? "Nivel escrito por tu club." : `${level.by === "fmg" ? MEXICO_DOCUMENT.text : DOCUMENT[sport]}, página ${level.page}.`}
         </p>
         <dl className="relative mt-6 grid gap-x-7 gap-y-4 sm:grid-cols-3 print:mt-3 print:grid-cols-3">
           {facts.map(([name, value, unit]) => (
@@ -167,7 +168,7 @@ export function MacroScreen({
         </ol>
       </section>
 
-      <SeasonSources ours={<Ours rate={rateOf(plan.stage)} sport={sport} />} sources={[...SOURCES[sport], ...PHYSICAL_SOURCES]} />
+      <SeasonSources ours={<Ours rate={rateOf(plan.stage)} sport={sport} />} sources={[...sourcesOf(level), ...PHYSICAL_SOURCES]} />
     </div>
   );
 }
@@ -224,6 +225,13 @@ const SOURCES: Record<Sport, readonly Source[]> = {
     ["Escala de 0 a 4, no pasar de elemento sin un 3, la barra y las pruebas físicas.", "", "FIG, programa por edades, páginas 40 a 72", "https://www.gymnastics.sport/site/pages/education/agegroup-rg-manual-e.pdf#page=47"],
     ["Grupos técnicos de cada aparato, riesgos y pasos de danza.", "", "FIG, Código de Puntuación 2025–2028", "https://www.gymnastics.sport/publicdir/rules/files/en_1.1%20-%20RG%20Code%20of%20Points%202025-2028%20-%20valid%20from%201st%20April%202025.pdf#page=29"],
   ],
+};
+
+/** The first one of each sport is the programme of its level: the Spanish one, the Mexican one, or none, when the club has written it. */
+const sourcesOf = (level: Level): readonly Source[] => {
+  const [programme, ...rest] = SOURCES[sportOf(level)];
+  if (level.own) return rest;
+  return [level.by === "fmg" ? ([programme![0], "La copia es de la asociación de Ciudad de México.", MEXICO_DOCUMENT.text, MEXICO_DOCUMENT.href] as const) : programme!, ...rest];
 };
 
 /** What no document gives. It is said first, because it is where her eye is needed. */

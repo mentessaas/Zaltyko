@@ -29,6 +29,8 @@ const querySchema = z.object({
   sessionId: z.guid().optional(),
   /** Its other page: what they take to the competition. */
   ver: z.literal("ejercicios").optional(),
+  /** An element that she brings from the library: its apparatus and its number in the Code. */
+  elemento: z.string().max(40).regex(/^[a-z_]+:[0-9IVX.]+$/).optional().catch(undefined),
 });
 
 /** The season of a group: for the direction and for the coaches of its site, as the plans of its classes. */
@@ -37,8 +39,8 @@ export default async function GroupSeasonPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { organizationId, locationId, groupId, sessionId, ver } = await searchParams;
-  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId, ver });
+  const { organizationId, locationId, groupId, sessionId, ver, elemento } = await searchParams;
+  const query = querySchema.safeParse({ organizationId, locationId, groupId, sessionId, ver, elemento });
   if (!query.success || !(await isSeasonOffered())) notFound();
   const at = { organizationId: query.data.organizationId, locationId: query.data.locationId };
   const address = new URLSearchParams({ ...at, groupId: query.data.groupId, ...(query.data.sessionId ? { sessionId: query.data.sessionId } : {}) });
@@ -57,6 +59,7 @@ export default async function GroupSeasonPage({
   const { scope, view, look } = found;
   const library = await isElementLibraryAvailableForPage(db);
   const club = scope.member.role !== "coach";
+  const [apparatus, fig] = query.data.elemento?.split(":") ?? [];
   return (
     <ClubShell member={scope.member} organizationId={scope.organization.id} organizationName={scope.organization.name} locationId={at.locationId}>
       <GroupSeason
@@ -72,6 +75,7 @@ export default async function GroupSeasonPage({
         sessions={view.sessions}
         showing={showing}
         pages={pages}
+        element={apparatus && fig ? { apparatus, fig } : undefined}
         library={library ? { animations: process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true" } : undefined}
         back={
           query.data.sessionId

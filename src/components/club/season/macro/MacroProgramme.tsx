@@ -206,7 +206,8 @@ export function MacroProgramme({
 /** What is asked of every level alike. */
 function commonOf(level: Level): { title: string; rules: readonly string[] } {
   if (sportOf(level) === "gam") return { title: "En los cinco niveles Base", rules: FOR_ALL_MEN };
-  if (sportOf(level) === "gr") return { title: level.group ? "En todos los conjuntos Base" : "En todas las categorías Base", rules: FOR_ALL_RHYTHMIC[level.group ? "conjunto" : "individual"] };
+  if (level.by === "fmg") return { title: level.group ? "En todos los conjuntos" : "En todas las clases", rules: FOR_ALL_RHYTHMIC.MX[level.group ? "conjunto" : "individual"] };
+  if (sportOf(level) === "gr") return { title: level.group ? "En todos los conjuntos Base" : "En todas las categorías Base", rules: FOR_ALL_RHYTHMIC.ES[level.group ? "conjunto" : "individual"] };
   return { title: "En los diez niveles Base", rules: FOR_ALL };
 }
 
@@ -274,7 +275,7 @@ function Sheet({
         ))}
       </ul>
       <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid print:break-after-avoid")}>
-        <span>{rhythmic ? "Pide" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
+        <span>{rhythmic ? "Pide" : level.own ? "Nº" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
         <span>Elemento</span>
         <span>Código FIG</span>
         <span>Dominio</span>

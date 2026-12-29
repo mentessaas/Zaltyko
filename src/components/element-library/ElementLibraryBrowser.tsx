@@ -23,7 +23,7 @@ import {
 } from "@/modules/skill-levels/domain/skill-levels";
 
 import { ElementAttribution } from "./ElementAttribution";
-import { ElementCard } from "./ElementCard";
+import { ElementCard, type ElementSeason } from "./ElementCard";
 import {
   fetchCatalogElement,
   LIBRARY_UNAVAILABLE_MESSAGE,
@@ -67,6 +67,7 @@ export function ElementLibraryBrowser({
   disciplines,
   groupLabels,
   animationsEnabled = false,
+  seasons = [],
 }: {
   organizationId: string;
   locationId: string;
@@ -74,6 +75,8 @@ export function ElementLibraryBrowser({
   disciplines: CatalogDiscipline[];
   groupLabels: ElementLibraryGroupLabels;
   animationsEnabled: boolean;
+  /** Los grupos que preparan una competición, para llevar el elemento a su temporada. */
+  seasons?: ReadonlyArray<ElementSeason & { discipline: string }>;
 }) {
   const scope: LibraryScope = { organizationId, locationId };
   const ids = {
@@ -472,6 +475,7 @@ export function ElementLibraryBrowser({
                   (entry) => entry.key === openCardData.group
                 )?.label ?? null
               }
+              seasons={seasons.filter((one) => one.discipline === discipline)}
               onNoteSaved={noteSaved}
               onReload={() => setCardReload((count) => count + 1)}
             />
