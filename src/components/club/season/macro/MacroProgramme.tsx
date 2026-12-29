@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
-import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { isOurs, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
 import { choicesFor } from "@/modules/group-season/domain/macro/code";
 import { bonusOf, dScore, phaseOf, type Macro, type Phase, type Track } from "@/modules/group-season/domain/macro/macro";
 import { appsOf, FOR_ALL, SKILL, specOf, sportOf, type App, type Level, type Req } from "@/modules/group-season/domain/macro/programme";
@@ -172,7 +172,8 @@ export function MacroProgramme({
       <h2 className="text-[26px] font-bold lg:text-[32px]">{level.own ? "Lo que pide su nivel" : sport === "gr" ? "Lo que pide su categoría" : "Requisitos del programa, por aparato"}</h2>
       {level.own ? (
         <p className="mt-2 max-w-[76ch] font-semibold print:hidden">
-          Esta lista es vuestra. Compárala con el programa de tu federación, con el documento delante: quita lo que no pida y añade lo que falte.
+          {isOurs(sport, answers.own!, answers.asks) ? "Esta lista es de Zaltyko, para que no empieces de cero. " : "Esta lista es la de vuestro club. "}
+          Con tu reglamento delante, quita lo que no pida y añade lo que falte. La hacéis una vez: sirve para los demás grupos del mismo nivel.
         </p>
       ) : null}
       <p className="mt-2 max-w-[76ch] print:hidden">
@@ -248,7 +249,7 @@ function Sheet({
     ...(spec.vd && !rhythmic ? [`Valor máximo ${spec.vd}`] : []),
     ...((app === "BB" || app === "FX") && level.time ? [`Máximo ${level.time}`] : []),
     ...(spec.order ? ["En este orden"] : []),
-    spec.d,
+    ...(spec.d ? [spec.d] : []),
     ...(spec.notes ?? []),
     ...spec.bonus.map(({ text }) => text),
   ];
@@ -277,13 +278,14 @@ function Sheet({
           {bonus ? ` y ${decimal(bonus)} de bonificación` : ""}
         </p>
       </header>
-      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug print:break-after-avoid">
+      <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[15px] leading-snug empty:hidden print:break-after-avoid">
         {about.map((one) => (
           <li key={one} className="rounded-[10px] bg-club-fill px-2.5 py-1 print:border print:border-club-line print:text-xs">
             {one}
           </li>
         ))}
       </ul>
+      {spec.guide ? <p className="mt-2.5 max-w-[76ch] text-[15px] leading-snug text-club-soft print:text-xs">{spec.guide}</p> : null}
       <div aria-hidden="true" className={cn(ROW, "mt-4 hidden text-sm font-semibold text-club-soft lg:grid print:grid print:break-after-avoid")}>
         <span>{rhythmic ? "Pide" : level.own ? "Nº" : sportOf(level) === "gam" ? "Sección" : "RC"}</span>
         <span>Elemento</span>

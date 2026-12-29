@@ -1,6 +1,7 @@
 import { daysBetween } from "../dates";
 import { dayText } from "../words-of-days";
 import type { MacroSeason } from "./answers";
+import { FIG_YOUNGEST } from "./fig-classes";
 import type { Content, Macro, MicroType, Period, Phase } from "./macro";
 import type { Session, Work } from "./micro";
 import type { Side } from "./physical";
@@ -124,6 +125,9 @@ export function macroNotes({ plan }: MacroSeason): string[] {
     ...(late.length ? [`No llegan a 3 sobre 4: ${someNames(late, LATE_MOST)}. ${what}${plan.input.controls.length ? "" : " Si alguno ya les sale, márcalo más abajo: el plan se rehace con él."}`] : []),
     ...(level.most && youngest > level.most
       ? [`En ${level.name} se compite hasta los ${level.most} años que se cumplen ese año, y el más pequeño tiene ${youngest}.${old ? ` Por edad les toca ${old.name}.` : ""}`]
+      : []),
+    ...(level.own && youngest < FIG_YOUNGEST[sport]
+      ? [`La Federación Internacional recomienda no competir antes de los ${FIG_YOUNGEST[sport]} años, y ${sport === "gam" ? "el más pequeño" : "la más pequeña"} tiene ${youngest}.`]
       : []),
     ...(plan.hours > youngest
       ? [`Son ${hoursText(plan.hours)} horas a la semana y ${sport === "gam" ? "el más pequeño" : "la más pequeña"} tiene ${youngest} años. Los médicos de USA Gymnastics aconsejan no pasar de tantas horas como años.`]

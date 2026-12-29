@@ -133,7 +133,7 @@ describe("each group sees what its sport can prepare", () => {
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(calls()[0].answers).toMatchObject({ who: "own-gam", own: { name: "Nivel 4", stage: 1, five: false } });
-    await waitFor(() => expect(screen.getByText(/Nivel escrito por tu club/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Con la lista de Zaltyko, sin cambiar todavía/)).toBeTruthy());
     expect(document.body.textContent).not.toMatch(/RFEG|undefined|NaN/);
   }, SLOW);
 });

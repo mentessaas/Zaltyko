@@ -123,6 +123,10 @@ const KINDS: Record<string, Readonly<Record<number, Kind>>> = {
   },
 };
 
+/** What comes in from a round-off needs its flic-flac before anything else: the group of the Code does not say it. */
+const FROM_ROUND_OFF = new Set(["1.40", "1.50", "1.51", "1.52", "1.53", "1.60", "1.61", "1.62"]);
+const roundOff = ({ sport, app, fig, group }: LibraryElement): readonly string[] | undefined =>
+  sport !== "gaf" || app !== "VT" ? undefined : FROM_ROUND_OFF.has(fig) ? ["vt-paloma", "fx-flic"] : group === 4 || group === 5 ? ["gaf:VT:1.40", "fx-mortal"] : undefined;
 const pointsOf = (value: string) => Number(value.replace(",", "."));
 const isHard = ({ app, value }: LibraryElement) => (app === "VT" ? pointsOf(value) >= 3.6 : /^[C-J]$/.test(value));
 /** OURS. How long it takes from zero, by its value. */
@@ -148,7 +152,7 @@ export const LIBRARY_SKILL: Record<string, Skill> = Object.fromEntries(
         ...(kind.impact ? { impact: true } : {}),
         ...(kind.out ? { out: true } : {}),
         ...(kind.impact && isTwice(one) ? { land: 2 } : {}),
-        after: isHard(one) ? (kind.hard ?? kind.after) : kind.after,
+        after: roundOff(one) ?? (isHard(one) ? (kind.hard ?? kind.after) : kind.after),
         like: kind.like,
       },
     ];

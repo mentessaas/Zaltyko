@@ -7,7 +7,7 @@ import { mondayOf, plus, weekday } from "./dates";
 import { ALONE_LEVELS, MEXICO_ALONE, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MACRO_LEVELS, MAIN_NAME, MEN_LEVELS, sportOfWho, TRAINING_MINUTES, type MacroAnswers, type MacroLevel } from "./macro/answers";
 import { whyNoProgramme } from "./macro/countries";
 import { programmesOf } from "./macro/country-levels";
-import { startingAsks } from "./macro/own";
+import { startingAsks, writtenFor, type WrittenList } from "./macro/own";
 import type { Sport } from "./macro/programme";
 import { buildSeason, LEVEL, reached, type SeasonRequest, type Who } from "./season";
 import { datesProblems, datesShape, daySchema, groupShape, SEASON_AGES } from "./shared";
@@ -172,6 +172,8 @@ export function firstAnswers(input: {
   sports?: readonly Sport[];
   /** The season before, once it is over: this one goes on from there. */
   before?: SeasonAnswers | null;
+  /** The lists that other groups of the club have made theirs. */
+  written?: readonly WrittenList[];
 }): SeasonDraft {
   const { today, country, before } = input;
   const from = today;
@@ -182,6 +184,7 @@ export function firstAnswers(input: {
   const suits = before && sports.includes(competes(before) ? sportOfWho(before.who) : "gaf");
   /** Where what each level asks for is not here, the club writes it: beginning with the first one of the list of its country. */
   const listed = sports.includes("gaf") || !whyNoProgramme(country, sports) ? undefined : (programmesOf(country, sports)[0]?.levels[0] ?? { name: "Nuestro nivel", stage: 2 });
+  const own = listed && { name: listed.name, stage: listed.stage, five: false };
   const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : listed ? (`own-${sports[0]!}` as const) : levelByAge(sports[0]!, input.youngest ?? 7, country);
   const base: SeasonDraft = {
     who,
@@ -199,7 +202,7 @@ export function firstAnswers(input: {
     more: {},
     since: null,
     ...noMacro(),
-    ...(listed && !suits ? { own: { name: listed.name, stage: listed.stage, five: false }, asks: startingAsks(sports[0]!, listed.stage) } : {}),
+    ...(own && !suits ? { own, asks: [...(writtenFor(sports[0]!, own, input.written ?? [])?.asks ?? startingAsks(sports[0]!, own.stage))] } : {}),
   };
   if (!before || !suits) return base;
   if (!competes(before)) return { ...base, known: reached(before, buildSeason(before), plus(before.to, 7)) };

@@ -9,7 +9,8 @@ import { notSuspended } from "@/lib/authz/not-suspended";
 import { logger } from "@/lib/logger";
 import { isGroupSeasonEnabled } from "@/modules/group-season/config";
 import { competes, firstAnswers, readAnswers, SEASON_RULES, seasonAnswersSchema, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
-import { sportOfWho, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import { sportOfWho, writtenOf, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import type { WrittenList } from "@/modules/group-season/domain/macro/own";
 import type { Sport } from "@/modules/group-season/domain/macro/programme";
 import { assertOrganizationOperationalWritable } from "@/modules/saas-billing/application/organization-usage";
 import { SESSION_PLAN_ROLES } from "@/modules/session-plans/domain/session-plan";
@@ -140,6 +141,8 @@ export interface GroupSeasonView {
   known: { days: number[]; minutes: number | null; girls: number; youngest: number | null; country: string | null; sports: readonly Sport[] };
   /** The next classes of the group, to open their plan. */
   sessions: Array<{ id: string; date: string }>;
+  /** The levels that other groups of the site have already compared with their own rules, the last one first. */
+  written: WrittenList[];
 }
 
 /** Everything that the screen of the season needs. */
@@ -187,6 +190,17 @@ export async function getGroupSeason({ actor, groupId, query }: Actor & { query:
           limit 60
         ) next) as sessions
     `);
+    // Of the same site: whoever is here can already open the season of those groups. It is a list of elements, and nobody is in it.
+    const others = await tx.execute(sql`
+      select academy_group.name, jsonb_build_object('who', season.answers->'who', 'own', season.answers->'own', 'asks', season.answers->'asks') as answers
+      from zaltyko.group_seasons season
+      join zaltyko.groups academy_group
+        on academy_group.organization_id = season.organization_id and academy_group.id = season.group_id and academy_group.status = 'active'
+      where season.organization_id = ${organizationId}::uuid and academy_group.location_id = ${locationId}::uuid
+        and season.group_id <> ${groupId}::uuid and season.rules = ${SEASON_RULES} and season.answers->>'who' like 'own-%'
+      order by season.updated_at desc, season.group_id
+      limit 60
+    `);
     const fact = facts.rows[0] as {
       today: string; days: number[]; minutes: number | null; girls: number; youngest: number | null; sessions: Array<{ id: string; date: string }>;
     };
@@ -196,6 +210,7 @@ export async function getGroupSeason({ actor, groupId, query }: Actor & { query:
       saved: row ? { answers: answersOf(row), revision: row.revision } : null,
       known: { days: fact.days, minutes: fact.minutes, girls: fact.girls, youngest: fact.youngest, country: group.country, sports },
       sessions: fact.sessions,
+      written: (others.rows as Array<{ name: string; answers: unknown }>).flatMap(({ name, answers }) => writtenOf(name, answers) ?? []).filter(({ sport }) => sports.includes(sport)),
     };
   });
 }
@@ -372,5 +387,5 @@ export interface MacroOfHers {
 }
 
 /** The answers that the form opens with when there is no season, or when the last one is over. */
-export const startingAnswers = ({ today, known, saved }: GroupSeasonView): SeasonDraft =>
-  firstAnswers({ today, ...known, before: saved?.answers && saved.answers.to < today ? saved.answers : null });
+export const startingAnswers = ({ today, known, saved, written }: GroupSeasonView): SeasonDraft =>
+  firstAnswers({ today, ...known, written, before: saved?.answers && saved.answers.to < today ? saved.answers : null });

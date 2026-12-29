@@ -73,6 +73,7 @@ export default async function GroupSeasonPage({
         country={view.known.country}
         sports={view.known.sports}
         sessions={view.sessions}
+        written={view.written}
         showing={showing}
         pages={pages}
         element={apparatus && fig ? { apparatus, fig } : undefined}

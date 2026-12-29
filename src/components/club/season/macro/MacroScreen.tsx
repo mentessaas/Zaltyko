@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useMemo, useState, type RefObject } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
-import { MAIN_NAME, weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { isOurs, MAIN_NAME, weekAt, type MacroSeason } from "@/modules/group-season/domain/macro/answers";
+import { FIG_MANUAL, figClassAt } from "@/modules/group-season/domain/macro/fig-classes";
 import { dScore, rateOf, type Track } from "@/modules/group-season/domain/macro/macro";
 import { sessionsOf, sumsOf } from "@/modules/group-season/domain/macro/micro";
 import { appsOf, sportOf, type Level, type Sport } from "@/modules/group-season/domain/macro/programme";
@@ -100,7 +101,7 @@ export function MacroScreen({
         </h1>
         <p className="relative mt-3 text-lg print:text-sm">{about}</p>
         <p className="relative print:text-sm">
-          {level.own ? "Nivel escrito por tu club." : `${level.by === "fmg" ? MEXICO_DOCUMENT.text : DOCUMENT[sport]}, página ${level.page}.`}
+          {level.own ? (isOurs(sport, season.answers.own!, season.answers.asks) ? "Con la lista de Zaltyko, sin cambiar todavía." : "Con la lista de vuestro club.") : `${level.by === "fmg" ? MEXICO_DOCUMENT.text : DOCUMENT[sport]}, página ${level.page}.`}
         </p>
         <dl className="relative mt-6 grid gap-x-7 gap-y-4 sm:grid-cols-3 print:mt-3 print:grid-cols-3">
           {facts.map(([name, value, unit]) => (
@@ -173,7 +174,7 @@ export function MacroScreen({
         </ol>
       </section>
 
-      <SeasonSources ours={<Ours rate={rateOf(plan.stage)} sport={sport} />} sources={[...sourcesOf(level), ...PHYSICAL_SOURCES]} />
+      <SeasonSources ours={<Ours rate={rateOf(plan.stage)} sport={sport} own={Boolean(level.own)} />} sources={[...sourcesOf(level), ...PHYSICAL_SOURCES]} />
     </div>
   );
 }
@@ -232,17 +233,21 @@ const SOURCES: Record<Sport, readonly Source[]> = {
   ],
 };
 
-/** The first one of each sport is the programme of its level: the Spanish one, the Mexican one, or none, when the club has written it. */
+/** The first one of each sport is the programme of its level: the Spanish one, the Mexican one, or the guide of the FIG, when the club has written it. */
 const sourcesOf = (level: Level): readonly Source[] => {
   const [programme, ...rest] = SOURCES[sportOf(level)];
-  if (level.own) return rest;
+  if (level.own) {
+    const { id, page } = figClassAt(sportOf(level), level.stage ?? 0, level.group);
+    return [["La lista con la que empieza el nivel: lo que pide una clase parecida, y en qué orden se aprende.", "Es para cualquier país. Lo que pide vuestro nivel está en vuestro reglamento.", `FIG, programa por edades, clase ${id}, página ${page}`, `${FIG_MANUAL[sportOf(level)]}#page=${page}`], ...rest];
+  }
   return [level.by === "fmg" ? ([programme![0], "La copia es de la asociación de Ciudad de México.", MEXICO_DOCUMENT.text, MEXICO_DOCUMENT.href] as const) : programme!, ...rest];
 };
 
 /** What no document gives. It is said first, because it is where her eye is needed. */
-function Ours({ rate, sport }: { rate: number; sport: Sport }) {
+function Ours({ rate, sport, own }: { rate: number; sport: Sport; own: boolean }) {
   const shared = (
     <>
+      {own ? <li>Qué elementos trae la lista de cada nivel, y a qué clase de la FIG se parece.</li> : null}
       <li>Los ejercicios de preparación física, los segundos de los que se aguantan y en qué grupo de la tabla de series pone Zaltyko a cada nivel.</li>
       <li>Cuántos elementos nuevos a la vez, y qué va antes de cada uno.</li>
     </>
@@ -263,7 +268,7 @@ function Ours({ rate, sport }: { rate: number; sport: Sport }) {
       <li>El volumen: hasta {rate} elementos por hora de aparato en este nivel, y menos si son muchos en el grupo.</li>
       <li>Las recepciones: al día, cuatro por cada año de quien menos tiene, contando cajón y ejercicios; a la semana, un tercio más que la que más tuvo de las tres anteriores. Un elemento nuevo con recepción, nunca dos días seguidos.</li>
       <li>Tras diez días sin clase, las dos primeras sesiones de cada aparato van sin mortales ni ejercicios completos. Lo que tiene recepción solo entra en el ejercicio si se ha entrenado esa semana.</li>
-      {sport === "gam" ? <li>Qué aparatos van cada día: ningún documento lo dice. Zaltyko separa, si puede, los que son de caer, de apoyarse y de colgarse.</li> : <li>Sin microciclos de choque en Base 1, 2 y 3.</li>}
+      {sport === "gam" ? <li>Qué aparatos van cada día: ningún documento lo dice. Zaltyko separa, si puede, los que son de caer, de apoyarse y de colgarse.</li> : <li>Sin microciclos de choque {own ? "en los niveles que empiezan" : "en Base 1, 2 y 3"}.</li>}
       {shared}
     </ul>
   );

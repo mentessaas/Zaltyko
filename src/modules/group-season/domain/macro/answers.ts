@@ -6,7 +6,7 @@ import { datesProblems, datesShape, daySchema, groupShape, OFF_NAME_MOST } from 
 import { choicesFor } from "./code";
 import { buildMacro, isForeseen, marksAt, READY, type Control, type Macro, type Week } from "./macro";
 import { RFEG_BASE, SKILL, type App, type Level, type Sport } from "./programme";
-import { ASKS_MOST, broughtBy, knownAs, OWN_NAME_MOST, ownLevel, placeOf, writtenApps, type OwnLevel } from "./own";
+import { ASKS_MOST, broughtBy, knownAs, OWN_NAME_MOST, ownLevel, placeOf, startingAsks, writtenApps, type OwnLevel, type WrittenList } from "./own";
 import { RFEG_GAM } from "./programme-men";
 import { categoriesOf, RHYTHMIC_APPARATUS, rhythmicLevel, rhythmicLevels, type Category, type Kind, type Rhythmic, type RhythmicApparatus } from "./programme-rhythmic";
 
@@ -85,6 +85,9 @@ const CONTROLS_MOST = 400;
 const name = z.string().trim().min(1, "Pon un nombre a cada competición.").max(OFF_NAME_MOST);
 /** The event between clubs that it is, to say when its day moves (ADR-0041). A version from before this one does not know it. */
 const eventId = z.guid().optional();
+const ownSchema = z
+  .object({ name: z.string().trim().min(1, "Pon el nombre del nivel.").max(OWN_NAME_MOST), stage: z.number().int().min(0).max(9), five: z.boolean() })
+  .strict();
 /** What the plan is made with, and may change with the season already going. */
 const planShape = {
   who: z.enum(MACRO_LEVELS),
@@ -102,10 +105,7 @@ const planShape = {
   /** Of rhythmic: the routines they prepare. Empty in artistic. */
   exercises: z.array(z.enum(RHYTHMIC_APPARATUS)).max(EXERCISES_MOST, `Hasta ${EXERCISES_MOST} ejercicios a la vez.`).transform((all) => [...new Set(all)]),
   /** Of a level that the club writes: its name and how far on they are. */
-  own: z
-    .object({ name: z.string().trim().min(1, "Pon el nombre del nivel.").max(OWN_NAME_MOST), stage: z.number().int().min(0).max(9), five: z.boolean() })
-    .strict()
-    .nullable(),
+  own: ownSchema.nullable(),
   /** Of that level, what it asks for; of the ones of a federation, what she adds. From the library, or by the name that the season knows. */
   asks: z.array(z.string().max(24)).max(ASKS_MOST, `Hasta ${ASKS_MOST} elementos.`).transform((all) => [...new Set(all.map(knownAs))]),
 };
@@ -164,6 +164,18 @@ export const macroAnswersSchema = z
       .filter(({ marks }) => Object.keys(marks).length),
   }));
 export type MacroAnswers = z.output<typeof macroAnswersSchema>;
+
+const writtenSchema = z.object({ who: z.enum(OWN_LEVELS), own: ownSchema, asks: z.array(z.string()) });
+/** Of the season of another group, the list that they changed. Null when it is still the one that we put, or cannot be read. */
+export function writtenOf(group: string, answers: unknown): WrittenList | null {
+  const read = writtenSchema.safeParse(answers);
+  if (!read.success) return null;
+  const sport = sportOfWho(read.data.who);
+  const asks = read.data.asks.filter((id) => placeOf(id, sport) !== null).slice(0, ASKS_MOST);
+  return !asks.length || isOurs(sport, read.data.own, asks) ? null : { group, sport, own: read.data.own, asks };
+}
+/** The list is still the one that we put. */
+export const isOurs = (sport: Sport, own: OwnLevel, asks: readonly string[]) => [...asks].sort().join() === [...startingAsks(sport, own.stage)].sort().join();
 
 /** Routines are of one level: with another one there is nothing to keep. */
 function withClean(routines: SavedRoutines | undefined, who: string): { routines?: SavedRoutines } {

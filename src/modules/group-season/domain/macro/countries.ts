@@ -22,7 +22,7 @@ const PROGRAMMES: Readonly<Record<string, "ready" | "usag" | "own">> = {
 
 /**
  * Null when what each level asks for is in Zaltyko: also in a club that has not said where it is, with the name of the federation in sight.
- * Where it is not, the club writes it, and here is why.
+ * Where it is not, each level comes with a list of ours that the club compares with its rules, and here is why.
  */
 export function whyNoProgramme(country: string | null, sports: readonly Sport[] = ["gaf"]): string | null {
   const code = country?.toUpperCase() ?? "ES";
@@ -31,14 +31,14 @@ export function whyNoProgramme(country: string | null, sports: readonly Sport[] 
   if (kind === "ready" || (code === "MX" && sports.includes("gr"))) return null;
   const name = nameOf(code);
   if (code === "MX" && !sports.includes("gaf")) {
-    return "La Federación Mexicana no tiene publicado su programa varonil 2025–2028, y parte de él es de USA Gymnastics, que no deja copiarlo. Por eso lo escribes tú, con tu documento delante.";
+    return "La Federación Mexicana no tiene publicado su programa varonil 2025–2028, y parte de él es de USA Gymnastics, que no deja copiarlo.";
   }
   // What is written here of each country is of women's artistic; in the United States, of the three.
   if (kind === "usag" && (code === "US" || sports.includes("gaf"))) {
-    return `En ${name} los niveles son de USA Gymnastics, que no deja copiar ni resumir lo que piden sin permiso escrito. Por eso lo escribes tú, con tu documento delante.`;
+    return `En ${name} los niveles son de USA Gymnastics, que no deja copiar ni resumir lo que piden.`;
   }
-  if (kind === "own" && sports.includes("gaf")) return `La federación de ${name} publica su propio programa, y todavía no está en Zaltyko. Mientras, lo escribes tú, con su documento delante.`;
-  return `Todavía no tenemos el programa de ${name}. Mientras, lo escribes tú, con el documento de tu federación delante.`;
+  if (kind === "own" && sports.includes("gaf")) return `La federación de ${name} publica su propio programa, y todavía no está en Zaltyko.`;
+  return `Todavía no tenemos el programa de ${name}.`;
 }
 function nameOf(code: string): string {
   try {

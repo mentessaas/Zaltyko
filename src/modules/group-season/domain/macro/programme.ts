@@ -279,6 +279,8 @@ export interface Spec {
   bonus: ReadonlyArray<{ text: string; id?: string; plus?: number }>;
   order?: boolean;
   notes?: readonly string[];
+  /** Of a level written by the club: what the International Federation asks for in the class that is nearest. */
+  guide?: string;
   reqs: readonly Req[];
   comp?: readonly string[];
 }

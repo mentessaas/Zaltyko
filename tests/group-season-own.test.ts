@@ -83,6 +83,19 @@ describe("a level that the club writes", () => {
       expect(asks.every((id) => !SKILL[id]!.pick && !SKILL[id]!.open)).toBe(true);
       expect(check(season(sport, stage), `${sport} ${stage}`)).toEqual([]);
     }
+    // Each level has its own, and none is harder on the vault than the one after.
+    expect(new Set(STAGES.map((stage) => startingAsks(sport, stage).join())).size).toBe(STAGES.length);
+    if (sport !== "gr") {
+      const worth = STAGES.slice(2).map((stage) => Number(SKILL[startingAsks(sport, stage).find((id) => placeOf(id, sport) === "VT")!]!.value?.replace(",", ".") ?? 0));
+      expect(worth.filter((value) => value > 0)).toEqual([...worth.filter((value) => value > 0)].sort((a, b) => a - b));
+    }
+  });
+
+  it("asks for the flic-flac before any vault that comes in from a round-off", () => {
+    const steps = (id: string): string[] => (SKILL[id]!.after ?? []).flatMap((one) => [one, ...steps(one)]);
+    const vaults = LIBRARY.filter(({ sport, app, group, name }) => sport === "gaf" && app === "VT" && (group > 3 || name.startsWith("Rondada")));
+    expect(vaults.length).toBeGreaterThan(30);
+    for (const { id } of vaults) expect(steps(id), id).toEqual(expect.arrayContaining(["vt-paloma", "fx-flic"]));
   });
 
   /** A head coach read the first ones and turned them down: nothing to get down with, no leap, a horse with only its dismount, and nothing new in the year. */
@@ -183,10 +196,16 @@ describe("a level that the club writes", () => {
 
   it("brings from before what is below on the scale, and not what she asks for", () => {
     expect(broughtBy("gaf", 0)).toEqual([]);
-    expect(broughtBy("gaf", 5).map(({ id }) => id)).toEqual(["B1", "B2", "B3", "B4", "Antes"]);
-    expect(broughtBy("gam", 5).map(({ id }) => id)).toEqual(["B1", "B2", "Antes"]);
-    // Two points of the scale begin with the same, and so they bring the same.
-    for (const sport of ["gaf", "gam"] as const) for (const stage of STAGES) expect(broughtBy(sport, stage).map(({ id, spec }) => [id, spec])).toEqual(broughtBy(sport, stage - (stage % 2)).map(({ id, spec }) => [id, spec]));
+    expect(broughtBy("gaf", 5).map(({ id }) => id)).toEqual(["B1", "B2", "B3", "B4", "B5", "Antes"]);
+    expect(broughtBy("gam", 5).map(({ id }) => id)).toEqual(["B1", "B2", "B3", "Antes"]);
+    // And what the points before begin with: nothing that was asked for in one has to be learnt again in the next one.
+    for (const sport of SPORTS) {
+      for (const stage of STAGES.slice(1)) {
+        const { plan } = buildMacroSeason(season(sport, stage));
+        const before = new Set(STAGES.slice(0, stage).flatMap((one) => startingAsks(sport, one)));
+        expect(plan.tracks.filter(({ id, state }) => before.has(id) && state[0] !== "listo").map(({ id }) => id), `${sport} ${stage}`).toEqual([]);
+      }
+    }
   });
 });
 
