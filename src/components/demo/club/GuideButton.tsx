@@ -35,9 +35,8 @@ export function GuideButton({ id }: { id: DemoGuideId }) {
             poster={guideFile(id, "jpg")}
             controls
             autoPlay
-            muted
             playsInline
-            aria-label={`Vídeo sin sonido: ${title}. Los pasos están escritos al lado.`}
+            aria-label={`Vídeo: ${title}. Lo que se dice está escrito al lado.`}
             className="mx-auto aspect-[9/16] max-h-[62dvh] w-auto rounded-[22px] bg-club-fill sm:max-h-[76dvh]"
           />
           <div>

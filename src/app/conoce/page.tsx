@@ -57,10 +57,9 @@ export default function KnowPage() {
             src={guideFile("que-es", "mp4")}
             poster={guideFile("que-es", "jpg")}
             controls
-            muted
             playsInline
             preload="none"
-            aria-label="Vídeo sin sonido de 35 segundos: qué es Zaltyko"
+            aria-label="Vídeo: qué es Zaltyko, en menos de un minuto"
             className="mx-auto aspect-[9/16] max-h-[620px] w-full max-w-[350px] rounded-[30px] bg-[#161a3a] object-cover"
           />
         }
@@ -126,11 +125,11 @@ export default function KnowPage() {
 
         <section aria-labelledby="videos">
           <h2 id="videos" className="text-[clamp(30px,4vw,48px)] font-bold leading-none">Mira cómo se usa cada pantalla</h2>
-          <p className="mt-3 max-w-[56ch] text-lg leading-snug">Vídeos de menos de medio minuto, sin sonido. En la demo los tienes también en su sitio.</p>
+          <p className="mt-3 max-w-[56ch] text-lg leading-snug">Alguien usa cada pantalla y te lo va contando, en medio minuto. En la demo los tienes también en su sitio.</p>
           <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
             {(Object.keys(DEMO_GUIDES) as DemoGuideId[]).map((id) => (
               <li key={id}>
-                <video src={guideFile(id, "mp4")} poster={guideFile(id, "jpg")} controls muted playsInline preload="none" aria-label={`Vídeo sin sonido: ${DEMO_GUIDES[id].title}`} className="aspect-[9/16] w-full rounded-[22px] bg-white object-cover" />
+                <video src={guideFile(id, "mp4")} poster={guideFile(id, "jpg")} controls playsInline preload="none" aria-label={`Vídeo: ${DEMO_GUIDES[id].title}`} className="aspect-[9/16] w-full rounded-[22px] bg-white object-cover" />
                 <Link href={DEMO_GUIDES[id].href} className="mt-1 flex min-h-11 items-center font-semibold leading-tight underline-offset-4 hover:underline">{DEMO_GUIDES[id].title}</Link>
               </li>
             ))}
