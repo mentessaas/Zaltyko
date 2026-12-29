@@ -10,8 +10,11 @@ Estado al 14-11-2026.
   Sin ella, suprimir una cuenta desde super-admin responde 503 y no borra nada.
 - **Cada persona borra la suya (29-12-2026):** `/borrar-cuenta` y `DELETE /api/v1/account`
   (`src/modules/data-rights/application/own-account.ts`), con el mismo motor que super-admin.
-  Pide haber entrado hace menos de diez minutos y escribir el correo. Quien dirige sola un
-  club lo cierra antes. Sin SQL nueva.
+  Pide haber entrado en esa misma sesión hace menos de diez minutos y escribir el correo.
+  Quien dirige sola un club lo cierra antes. Se borran también sus fotos (también desde
+  super-admin, que antes las dejaba). Sin SQL nueva. Quedan por decidir: el registro de correos
+  enviados (`public.email_logs`), que guarda la dirección y sirve de prueba de las bajas, y,
+  antes de abrir los cobros automáticos, retirar la autorización de cobro de esa familia.
 - **Fichas de gimnasta que vinieron de una solicitud (sección 2): pendiente.**
 
 La política declarada por tabla está en

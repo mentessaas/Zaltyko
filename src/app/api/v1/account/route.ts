@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { z } from "zod";
 
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { readSessionStart } from "@/lib/auth/session-start";
 import { logger } from "@/lib/logger";
 import { rateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { createClient } from "@/lib/supabase/server";
 import { eraseOwnAccount } from "@/modules/data-rights/application/own-account";
 import { hasSameOrigin } from "@/modules/saas-billing/application/owner-access";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -29,7 +32,8 @@ export async function DELETE(request: Request) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return noStore(apiError("VALIDATION_ERROR", "Escribe el correo de tu cuenta.", 400));
   try {
-    return noStore(apiSuccess(await eraseOwnAccount({ userId: user.id, email: body.data.email })));
+    const signedInAt = await readSessionStart(await createClient(await cookies()), user.id);
+    return noStore(apiSuccess(await eraseOwnAccount({ userId: user.id, email: body.data.email, signedInAt })));
   } catch (error) {
     if (error instanceof OperationalError) return noStore(apiError(error.code, error.message, error.status));
     logger.error("own_account.failed", undefined, { name: error instanceof Error ? error.name : "unknown" });

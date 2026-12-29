@@ -306,7 +306,7 @@ function isEventLinkPath(pathname: string) {
  * Pages for people who have signed in, plus the stop right after signing in.
  * Not /auth/callback: it writes a new session of its own.
  */
-const SESSION_PATHS = ["/owner", "/familia", "/entrenadora", "/tu-avatar", "/evento", "/super-admin", "/billing", "/auth/redirect"];
+const SESSION_PATHS = ["/owner", "/familia", "/entrenadora", "/tu-avatar", "/evento", "/super-admin", "/billing", "/borrar-cuenta", "/auth/redirect"];
 
 function keepsSession(pathname: string) {
   return SESSION_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

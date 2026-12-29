@@ -5,10 +5,13 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { ClubButton } from "@/components/club/controls";
 import { ClubRequestError, clubRequest, errorText } from "@/lib/club-ui/request";
-import { clearOfflineAttendanceOnSignOut, hasOfflineAttendanceData } from "@/lib/offline-attendance/sign-out";
+import { hasOfflineAttendanceData } from "@/lib/offline-attendance/sign-out";
 import { createClient } from "@/lib/supabase/client";
 
 const HERE = "/auth/login?next=/borrar-cuenta";
+
+/** Lists kept in this browser that never reached the club. */
+const offline = () => import("@/lib/offline-attendance/runtime");
 
 /** Ends the session of this browser. The account may be gone already, so an error changes nothing. */
 const leave = () =>
@@ -19,6 +22,7 @@ const leave = () =>
 export function EraseAccount({ email }: { email: string }) {
   const field = useId();
   const done = useRef<HTMLHeadingElement>(null);
+  const pressed = useRef(false);
   const [written, setWritten] = useState("");
   const [state, setState] = useState<"asking" | "busy" | "erased" | "signed-out">("asking");
   const [error, setError] = useState("");
@@ -30,20 +34,31 @@ export function EraseAccount({ email }: { email: string }) {
 
   async function erase(event: FormEvent) {
     event.preventDefault();
-    if (!same || state === "busy") return;
-    // Marks that never reached the club would go too: it asks first.
-    if (hasOfflineAttendanceData() && !(await clearOfflineAttendanceOnSignOut())) return;
+    if (!same || pressed.current) return;
+    pressed.current = true;
     setState("busy");
     setError("");
+    const kept = hasOfflineAttendanceData();
     try {
+      if (kept) {
+        const { pendingAttendanceCount, syncPendingAttendance } = await offline();
+        // After erasing nobody can send them any more.
+        await Promise.race([syncPendingAttendance().catch(() => null), new Promise((resolve) => setTimeout(resolve, 4000))]);
+        if ((await pendingAttendanceCount()) && !window.confirm("Hay una lista guardada en este aparato que no se ha enviado al club. Si borras la cuenta, se pierde. ¿Seguir?")) {
+          pressed.current = false;
+          return setState("asking");
+        }
+      }
       await clubRequest("/api/v1/account", {
         method: "DELETE",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: written.trim() }),
       });
+      if (kept) await offline().then(({ clearOfflineAttendanceData }) => clearOfflineAttendanceData()).catch(() => undefined);
       await leave();
       setState("erased");
     } catch (cause) {
+      pressed.current = false;
       if (cause instanceof ClubRequestError && cause.signedOut) return setState("signed-out");
       setError(errorText(cause));
       setState("asking");

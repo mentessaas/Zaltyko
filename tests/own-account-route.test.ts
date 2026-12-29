@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: vi.fn(), rate: vi.fn(), erase: vi.fn(), log: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), rate: vi.fn(), erase: vi.fn(), log: vi.fn(), start: vi.fn() }));
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: mocks.user }));
+vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/auth/session-start", () => ({ readSessionStart: mocks.start }));
 vi.mock("@/lib/logger", () => ({ logger: { error: mocks.log, warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/rate-limit", () => ({
   rateLimit: mocks.rate,
@@ -24,6 +27,7 @@ beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset());
   mocks.user.mockResolvedValue({ id: "synthetic-user" });
   mocks.rate.mockResolvedValue({ success: true });
+  mocks.start.mockResolvedValue(new Date("2026-12-29T20:00:00.000Z"));
   mocks.erase.mockResolvedValue({ erased: true });
 });
 
@@ -32,7 +36,8 @@ describe("erasing one's own account over HTTP", () => {
     const response = await send();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(mocks.erase).toHaveBeenCalledWith({ userId: "synthetic-user", email: "ana@example.invalid" });
+    expect(mocks.erase).toHaveBeenCalledWith({ userId: "synthetic-user", email: "ana@example.invalid", signedInAt: new Date("2026-12-29T20:00:00.000Z") });
+    expect(mocks.start.mock.calls[0]![1]).toBe("synthetic-user");
   });
 
   it("needs a session, this website, a sane rate and only the address", async () => {

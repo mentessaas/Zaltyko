@@ -9,8 +9,9 @@ import { withoutQuestions } from "@/modules/coach-account/application/coach-prof
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import { AccountErasureError, eraseUserAccount, type AccountErasurePreparation } from "./account-erasure";
+import { removeFiles } from "./erase-files";
 
-/** Somebody who finds an open computer cannot erase the account of its owner: signing in has to be this recent. */
+/** Somebody who finds an open computer cannot erase the account of its owner: that session has to be this recent. */
 export const RECENT_SIGN_IN_MINUTES = 10;
 
 /** Takes a person out of every club, and then deletes the account and the profile. Who may ask for it is decided by the caller. */
@@ -23,7 +24,11 @@ export async function eraseAccount(input: {
     eraseUserAccount(
       {
         transaction: withTransaction,
-        deleteAuthAccount: deleteAuthUserIfPresent,
+        // The photos first: after the account is gone she cannot ask for it again.
+        deleteAuthAccount: async (userId) => {
+          await removeFiles(userId);
+          await deleteAuthUserIfPresent(userId);
+        },
         deleteLegacyProfile: async (profileId) => {
           await db.delete(profiles).where(eq(profiles.id, profileId));
         },
@@ -34,9 +39,11 @@ export async function eraseAccount(input: {
   return input.userId ? withoutQuestions(input.userId, erase) : erase();
 }
 
+export const isRecentSignIn = (signedInAt: Date | null, now = Date.now()) =>
+  signedInAt !== null && now - signedInAt.getTime() < RECENT_SIGN_IN_MINUTES * 60_000;
+
 export interface OwnAccount {
   email: string;
-  signedInRecently: boolean;
   /** Clubs that would be left without anybody in charge. They are closed first, or given to somebody else. */
   clubs: Array<{ id: string; name: string }>;
 }
@@ -44,10 +51,9 @@ export interface OwnAccount {
 export async function getOwnAccount(userId: string): Promise<OwnAccount | null> {
   const [account] = (
     await db.execute(sql`
-      select btrim(email) as email, coalesce(last_sign_in_at > now() - make_interval(mins => ${RECENT_SIGN_IN_MINUTES}::int), false) as recent
-      from auth.users where id = ${userId}::uuid
+      select btrim(email) as email from auth.users where id = ${userId}::uuid
     `)
-  ).rows as Array<{ email: string | null; recent: boolean }>;
+  ).rows as Array<{ email: string | null }>;
   if (!account?.email) return null;
   const clubs = (
     await db.execute(sql`
@@ -63,18 +69,24 @@ export async function getOwnAccount(userId: string): Promise<OwnAccount | null> 
       order by o.name
     `)
   ).rows as OwnAccount["clubs"];
-  return { email: account.email, signedInRecently: account.recent, clubs };
+  return { email: account.email, clubs };
 }
 
 /** The person erases her own account, with a recent sign-in and her address written by her. */
-export async function eraseOwnAccount(input: { userId: string; email: string }): Promise<{ erased: true }> {
+export async function eraseOwnAccount(input: {
+  userId: string;
+  email: string;
+  /** Of this session (readSessionStart). */
+  signedInAt: Date | null;
+}): Promise<{ erased: true }> {
   const account = await getOwnAccount(input.userId);
   if (!account) throw new OperationalError("NOT_FOUND", "No encontramos tu cuenta. Puede que ya esté borrada.", 404);
   if (input.email.trim().toLowerCase() !== account.email.toLowerCase()) {
     throw new OperationalError("INVALID_RELATION", "Ese no es el correo de esta cuenta.", 422);
   }
-  if (!account.signedInRecently) {
-    throw new OperationalError("FORBIDDEN", "Ha pasado un rato desde que entraste. Entra otra vez para confirmar que eres tú.", 403);
+  if (!isRecentSignIn(input.signedInAt)) {
+    // 401: the page offers to sign in again.
+    throw new OperationalError("FORBIDDEN", "Ha pasado un rato desde que entraste. Entra otra vez para confirmar que eres tú.", 401);
   }
   if (account.clubs.length) throw lastOwner();
 
@@ -90,11 +102,15 @@ export async function eraseOwnAccount(input: { userId: string; email: string }):
   try {
     await eraseAccount({ userId: input.userId, profileId: profile?.id ?? null, actorUserId: input.userId });
   } catch (error) {
-    if (!(error instanceof AccountErasureError)) throw error;
-    logger.error("own_account.not_erased", undefined, { code: error.code });
-    if (error.code === "ACCOUNT_ERASURE_LAST_OWNER") throw lastOwner();
+    const code = error instanceof AccountErasureError ? error.code : "UNEXPECTED";
     // The account is gone and only the old profile stays behind: for her it is done, and the log says it for us.
-    if (error.code === "ACCOUNT_ERASURE_PROFILE_BLOCKED") return { erased: true };
+    if (!(await getOwnAccount(input.userId))) {
+      logger.error("own_account.profile_left_behind", undefined, { code, profileId: profile?.id });
+      return { erased: true };
+    }
+    logger.error("own_account.not_erased", undefined, { code });
+    if (!(error instanceof AccountErasureError)) throw error;
+    if (error.code === "ACCOUNT_ERASURE_LAST_OWNER") throw lastOwner();
     if (error.code === "ACCOUNT_ERASURE_CONCURRENT" || error.code === "ACCOUNT_ERASURE_AUTH_FAILED") {
       throw new OperationalError("INVALID_STATE_TRANSITION", "No hemos podido terminar. Espera unos segundos y vuelve a intentarlo.", 409);
     }

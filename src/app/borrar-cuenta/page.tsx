@@ -4,8 +4,9 @@ import Link from "next/link";
 
 import { ClubButton } from "@/components/club/controls";
 import { EntryShell } from "@/components/club/entry/EntryShell";
+import { readSessionStart } from "@/lib/auth/session-start";
 import { createClient } from "@/lib/supabase/server";
-import { getOwnAccount } from "@/modules/data-rights/application/own-account";
+import { getOwnAccount, isRecentSignIn } from "@/modules/data-rights/application/own-account";
 
 import { EraseAccount, SignInAgain } from "./EraseAccount";
 
@@ -21,6 +22,7 @@ export default async function EraseAccountPage() {
   const supabase = await createClient(await cookies());
   const { data } = await supabase.auth.getUser();
   const account = data.user ? await getOwnAccount(data.user.id) : null;
+  const recent = account !== null && isRecentSignIn(await readSessionStart(supabase, data.user!.id));
 
   return (
     <EntryShell
@@ -30,7 +32,7 @@ export default async function EraseAccountPage() {
       backLabel={account ? "Volver" : "Ir al inicio"}
     >
       <ul className="list-disc space-y-2 pl-5">
-        <li>Se borran tu acceso, tu perfil y tus avisos. No se puede deshacer.</li>
+        <li>Se borran tu acceso, tu perfil, tu foto y tus avisos. No se puede deshacer.</li>
         <li>Dejas de estar en los clubes donde entrenas y en los de tu familia.</li>
         <li>Lo que el club tiene apuntado, como las listas, las cuotas o la ficha de una gimnasta, es del club. Pídele a él que lo borre.</li>
       </ul>
@@ -48,8 +50,8 @@ export default async function EraseAccountPage() {
           <>
             <h2 className="text-xl font-bold">Antes, cierra tu club</h2>
             <p className="mt-2">
-              Eres la única persona que dirige {new Intl.ListFormat("es").format(account.clubs.map(({ name }) => name))}. Al cerrarlo se
-              borran el club y también tu cuenta, si no tienes ningún otro.
+              Eres la única persona que dirige {new Intl.ListFormat("es").format(account.clubs.map(({ name }) => name))}. A los 30 días de
+              cerrarlo se borran el club y también tu cuenta, si no la usas para nada más. Si ya lo has pedido, solo tienes que esperar.
             </p>
             {account.clubs.map(({ id, name }) => (
               <ClubButton asChild key={id} className="mt-4 w-full">
@@ -57,7 +59,7 @@ export default async function EraseAccountPage() {
               </ClubButton>
             ))}
           </>
-        ) : account.signedInRecently ? (
+        ) : recent ? (
           <EraseAccount email={account.email} />
         ) : (
           <SignInAgain />
