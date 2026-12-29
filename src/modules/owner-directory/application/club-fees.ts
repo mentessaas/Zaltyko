@@ -70,7 +70,7 @@ const firstOfMonth = (scope: OwnerScope) => {
  * Issued charges of this month and those prepared ahead, or still open from any other, with whose they are and what is left. What is
  * not the month (`extra_kind`) is owed like the rest and is never one of the fees of a month.
  */
-const charges = (access: DirectoryAccess, month: string, there: boolean, only: ExtraFilter | "month" | null = null) => sql`
+const charges = (access: DirectoryAccess, month: string, there: boolean, only: ExtraFilter | "month" | null = null, since = month) => sql`
   select charge.id, charge.family_id, charge.currency, charge.amount_cents,
          coalesce(charge.family_payer_id, invoice.family_payer_id) as payer_id,
          least(coalesce(paid.cents, 0), charge.amount_cents) as paid_cents,
@@ -101,7 +101,7 @@ const charges = (access: DirectoryAccess, month: string, there: boolean, only: E
     ${only === "month" ? sql`and extra.kind is null` : only ? sql`and extra.kind = ${only.kind} and lower(extra.name) = lower(${only.name})` : sql``}
     and (
       charge.status in ('due', 'partially_paid')
-      or charge.service_period_start >= ${month}::date
+      or charge.service_period_start >= ${since}::date
       ${only && only !== "month" ? sql`or true` : sql``}
     )`;
 
@@ -145,7 +145,10 @@ export async function getMonthFees(scope: OwnerScope): Promise<MonthFees> {
   return { month, totals: row.totals, groups: row.groups, ahead: row.ahead };
 }
 
-/** Families with every fee paid, of this month or prepared ahead, and nothing else owed, the last ones to pay first. */
+/**
+ * Families with every fee paid, of this month or prepared ahead, and nothing else owed, the last ones to pay first. Until there are
+ * fees of this month, those of the last one: a payment written by mistake on the 31st is found on the 2nd.
+ */
 export async function listPaidFees(
   scope: OwnerScope,
   input: { page: number; pageSize: number; groupId?: string; extra?: ExtraFilter; monthOnly?: boolean }
@@ -153,14 +156,19 @@ export async function listPaidFees(
   const access = directoryAccess(scope);
   assertMoney(access);
   const org = sql`${access.organizationId}::uuid`;
+  const month = firstOfMonth(scope);
+  const before = new Date(`${month}T00:00:00Z`);
+  before.setUTCMonth(before.getUTCMonth() - 1);
   const result = await db.execute(sql`
-    with charge as (${charges(access, firstOfMonth(scope), await isExtraChargesInstalled(), input.extra ?? (input.monthOnly ? "month" : null))}), family as (
+    with found as (${charges(access, month, await isExtraChargesInstalled(), input.extra ?? (input.monthOnly ? "month" : null), before.toISOString().slice(0, 10))}), charge as (
+      select * from found where is_open or from_now or ${input.extra ? sql`true` : sql`not exists (select 1 from found as any_other where any_other.from_now)`}
+    ), family as (
       select family_id, currency, sum(paid_cents)::bigint as paid_cents, max(last_at) as last_at,
              (array_agg(payer_id) filter (where payer_id is not null))[1] as payer_id,
              array_agg(distinct athlete_id) filter (where athlete_id is not null) as athlete_ids
       from charge
       group by family_id, currency
-      having not bool_or(is_open) and ${input.extra ? sql`true` : sql`bool_or(from_now)`} and sum(paid_cents) > 0
+      having not bool_or(is_open) and sum(paid_cents) > 0
     ), matching as (
       select * from family
       where ${

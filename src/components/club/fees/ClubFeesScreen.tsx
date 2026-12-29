@@ -108,6 +108,7 @@ export async function ClubFeesScreen({
         filters={filters}
         pending={pending}
         paid={paid}
+        canUndo
         month={month}
         groups={(groups.rows as Array<{ id: string; name: string; locationId: string }>).flatMap((group) => {
           const look = looks.get(group.id);

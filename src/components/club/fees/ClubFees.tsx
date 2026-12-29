@@ -27,6 +27,7 @@ import { isThing, ThingTiles, UndoThing } from "./ExtraThings";
 import { JoinedWithout } from "./JoinedWithout";
 import { PayForm } from "./PayForm";
 import { RemindForm } from "./RemindForm";
+import { WrittenPayments } from "./WrittenPayments";
 
 export interface FeeReminder {
   can: boolean;
@@ -66,6 +67,8 @@ export interface ClubFeesProps {
   joined?: Joined[];
   today: string;
   timezone: string;
+  /** What was written by hand can be seen and taken back. Not in the demo. */
+  canUndo?: boolean;
 }
 
 const sum = <T,>(items: readonly T[], of: (item: T) => number) => items.reduce((total, item) => total + of(item), 0);
@@ -120,7 +123,7 @@ export function ClubFees(props: ClubFeesProps) {
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
   const [going, start] = useTransition();
-  const [open, setOpen] = useState<{ key: string; what: "pay" | "remind" } | null>(null);
+  const [open, setOpen] = useState<{ key: string; what: "pay" | "remind" | "paid" } | null>(null);
   const [said, setSaid] = useState("");
   const [saving, setSaving] = useState(false);
   /** Asked for from her record: Next changes the address without the browser's own jump. */
@@ -389,6 +392,18 @@ export function ClubFees(props: ClubFeesProps) {
                         : null}
                       <span className="block text-[15px] text-club-soft lg:hidden">{when}</span>
                       {note ? <span className="block text-[15px] text-club-soft">{note}</span> : null}
+                      {props.canUndo && owes ? (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          aria-expanded={what === "paid"}
+                          aria-label={`Ver los pagos de ${name}`}
+                          onClick={() => setOpen(what === "paid" ? null : { key, what: "paid" })}
+                          className="-my-2 mr-4 inline-flex min-h-11 items-center text-[15px] text-club-soft underline underline-offset-4 hover:text-club-ink"
+                        >
+                          Ver pagos
+                        </button>
+                      ) : null}
                       {lacks && children[0] ? (
                         <Link
                           href={`/owner/athletes?${new URLSearchParams({ organizationId, athleteId: children[0].athleteId })}`}
@@ -409,6 +424,19 @@ export function ClubFees(props: ClubFeesProps) {
                       </b>
                       <span className="hidden text-[15px] text-club-soft lg:block">{when}</span>
                     </p>
+                    {props.canUndo && !owes ? (
+                      <div className="flex w-full justify-end lg:w-[252px]">
+                        <ClubButton
+                          tone="ghost"
+                          disabled={saving}
+                          aria-expanded={what === "paid"}
+                          aria-label={`Ver los pagos de ${name}`}
+                          onClick={() => setOpen(what === "paid" ? null : { key, what: "paid" })}
+                        >
+                          Ver pagos
+                        </ClubButton>
+                      </div>
+                    ) : null}
                     {owes && !readOnly ? (
                       <div className="flex w-full justify-end gap-1 lg:w-[252px]">
                         {remind.length ? (
@@ -453,6 +481,20 @@ export function ClubFees(props: ClubFeesProps) {
                           `Pago de ${name} guardado: ${money(cents, owes.currency)}.${rest > 0 ? ` Quedan ${money(rest, owes.currency)}.` : ""}`
                         );
                       }}
+                    />
+                  ) : null}
+                  {what === "paid" ? (
+                    <WrittenPayments
+                      organizationId={organizationId}
+                      locationId={locationId}
+                      familyId={family.familyId}
+                      readOnly={readOnly}
+                      onBusy={setSaving}
+                      onClose={() => {
+                        setOpen(null);
+                        router.refresh();
+                      }}
+                      onUndone={finish}
                     />
                   ) : null}
                   {owes && what === "remind" ? (

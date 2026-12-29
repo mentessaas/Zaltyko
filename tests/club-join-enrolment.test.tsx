@@ -229,7 +229,7 @@ describe("«¿Te lo ha pagado ya?»", () => {
     await pay();
     expect(screen.queryByRole("button", { name: /^Guardar/ })).toBeNull();
     await tap("Efectivo");
-    expect(page()).toContain("después no se puede corregir");
+    expect(page()).toContain("en Cobros puedes quitarlo");
     // While it is being saved nothing else can be pressed, also after the second tap of a double one.
     let saved: (value: unknown) => void = () => undefined;
     answer = () => new Promise((resolve) => { saved = resolve; });
