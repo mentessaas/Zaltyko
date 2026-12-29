@@ -69,8 +69,8 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   const [informed, setInformed] = useState(false);
   /** Columns of what she pasted that are not kept. */
   const [unused, setUnused] = useState<string | null>(null);
-  /** The month of the bigger plan started here. */
-  const [trying, setTrying] = useState(false);
+  /** Until when the bigger plan started here lasts, as the server says it. */
+  const [trying, setTrying] = useState<string | null>(null);
   const [busy, setBusy] = useState<"read" | "save" | "trial" | null>(null);
   const [error, setError] = useState("");
   /** Saved, but some were refused at the last moment: said before going on. */
@@ -89,7 +89,6 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   const kid = rows.find(({ id }) => id === chosen) ?? null;
   const loose = rows.filter(({ group }) => !group).length;
   const over = plan.limit !== null && plan.current + rows.length > plan.limit;
-  const freeTime = firstClub ? "6 meses" : "30 días";
   const query = new URLSearchParams({ organizationId });
   const goToWeek = () => router.push(`/owner/setup?${query}&paso=horario`);
   const setRows = (next: (rows: ListRow[]) => ListRow[]) => setList((all) => ({ ...all, rows: next(all.rows) }));
@@ -133,9 +132,9 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
     setError("");
     try {
       const body = JSON.stringify({ organizationId });
-      await clubRequest(TRIAL, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": keyFor(`${TRIAL} ${body}`) }, body });
+      const { endsAt } = await clubRequest<{ endsAt: string }>(TRIAL, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": keyFor(`${TRIAL} ${body}`) }, body });
       setPlan((now) => ({ ...now, limit: null }));
-      setTrying(true);
+      setTrying(new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(new Date(endsAt)));
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -256,8 +255,25 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   }
 
   const some = rows.length > 0;
+  const started = trying ? (
+    <p role="status" className="my-4 rounded-2xl bg-club-fill px-4 py-3">
+      <b className="font-semibold">Tienes Club gratis hasta el {trying}.</b>{some ? " Ya caben todas." : null}
+    </p>
+  ) : null;
   return (
     <SetupFrame step={1} title={some ? "¿Son estas?" : "Pega tu lista"} wide={some}>
+      {some ? null : started}
+      {firstClub && !trying && !over ? (
+        <div className="mb-5 rounded-2xl border border-club-line p-4">
+          <p>
+            <b className="font-semibold">Tienes el plan Club gratis 6 meses</b> por ser de los primeros clubes de la lista. Sin
+            tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses.
+          </p>
+          <ClubButton tone="soft" disabled={busy !== null} onClick={() => void startTrial()} className="mt-3">
+            {busy === "trial" ? "Un momento…" : "Empezar mis 6 meses"}
+          </ClubButton>
+        </div>
+      ) : null}
       {pasting ? (
         <>
           <p className="mb-5 text-lg leading-snug text-club-soft">
@@ -375,17 +391,6 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
           </ClubButton>
         </p>
       ) : null}
-      {firstClub && !trying && !over ? (
-        <div className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
-          <p>
-            <b className="font-semibold">Tienes el plan Club gratis 6 meses</b> por ser de los primeros clubes de la lista. Sin
-            tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses.
-          </p>
-          <ClubButton tone="ghost" disabled={busy !== null} onClick={() => void startTrial()} className="mt-2 underline">
-            {busy === "trial" ? "Un momento…" : "Empezar mis 6 meses"}
-          </ClubButton>
-        </div>
-      ) : null}
       {some && over ? (
         <div role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
           <p>
@@ -397,11 +402,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
           </p>
         </div>
       ) : null}
-      {trying ? (
-        <p role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
-          <b className="font-semibold">Tienes {freeTime} de Club.</b> Ya caben todas.
-        </p>
-      ) : null}
+      {some ? started : null}
       {some && !pasting ? (
         <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-club-fill p-4">
           <input

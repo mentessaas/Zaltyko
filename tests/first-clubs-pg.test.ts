@@ -116,6 +116,15 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
     expect((await late.plan(after)).trial).toMatchObject({ eligible: true, months: 6 });
   });
 
+  it("is not offered to a club that has another plan now, nor twice to one that had its months by hand", async () => {
+    const one = await club();
+    expect(await hasFirstClubsPlace(one)).toBe(true);
+    await db.execute(sql`update zaltyko.organization_entitlements set plan_code = 'growth', source = 'contract', source_reference = 'founder:ci-by-hand',
+      effective_from = now() - interval '2 days', effective_until = now() + interval '1 day' where organization_id = ${one.organizationId}::uuid`);
+    expect(await hasFirstClubsPlace(one)).toBe(false);
+    expect((await one.plan(new Date(Date.now() + 2 * DAY))).trial).toMatchObject({ eligible: true, months: null });
+  });
+
   it("does not give one line of the list to two clubs", async () => {
     const one = await club();
     const two = await club({ listed: false });

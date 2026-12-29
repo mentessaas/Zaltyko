@@ -3,6 +3,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 
+import { resolveEffectiveOrganizationEntitlement } from "./entitlement-service";
+
 /**
  * Six months of Club for the first 50 clubs of the waiting list that open their
  * club and press the button (Elvis, 2026-12-29). No card, and then they go to
@@ -69,6 +71,11 @@ export async function readFirstClubs(
       join public.club_waitlist w on lower(w.email) = lower(btrim(u.email))
       where u.id = ${input.userId}::uuid
         and u.email_confirmed_at is not null
+        -- Whoever had its months by hand does not have them twice.
+        and not exists (
+          select 1 from zaltyko.organization_entitlement_changes c
+          where c.organization_id = ${input.organizationId}::uuid and c.source = 'contract'
+        )
         and not exists (
           select 1 from zaltyko.organization_entitlement_changes c
           where c.source_reference = ${REFERENCE}::text || w.id::text
@@ -86,7 +93,11 @@ export async function readFirstClubs(
 /** Only for a screen that offers it: when it cannot be known, the club sees what everybody sees. */
 export async function hasFirstClubsPlace(input: { organizationId: string; userId: string }): Promise<boolean> {
   try {
-    return (await readFirstClubs(db, { ...input, at: new Date() })).state === "open";
+    return await db.transaction(async (tx) => {
+      const at = new Date();
+      if ((await resolveEffectiveOrganizationEntitlement(tx, input.organizationId, at)).planCode !== "free") return false;
+      return (await readFirstClubs(tx, { ...input, at })).state === "open";
+    });
   } catch {
     return false;
   }

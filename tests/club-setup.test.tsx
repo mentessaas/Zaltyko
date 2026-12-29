@@ -195,7 +195,7 @@ describe("the gymnasts", () => {
   it("offers the free month to a club that does not fit, goes on with the same list and asks for no card", async () => {
     plan = { current: 0, limit: 2 };
     const before = answer;
-    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ ok: true, data: { trialId: "t" } }, { status: 201 }) : before(call));
+    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ ok: true, data: { trialId: "t", endsAt: "2027-03-03T10:00:00.000Z" } }, { status: 201 }) : before(call));
     start();
     await paste();
     expect(screen.getByText(/Son 3 y tu plan llega a 2/)).toBeTruthy();
@@ -205,17 +205,17 @@ describe("the gymnasts", () => {
     const [trial] = asked.filter(({ url }) => url.includes("trial"));
     expect([trial!.method, trial!.body]).toEqual(["POST", { organizationId: ORG }]);
     expect(trial!.headers["idempotency-key"]).toBeTruthy();
-    expect(screen.getByText(/Tienes 30 días de Club/)).toBeTruthy();
+    expect(screen.getByText(/Tienes Club gratis hasta el 3 de marzo de 2027/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Ana García/ })).toBeTruthy();
   });
 
   it("offers its six months to one of the first clubs, also when all of them fit", async () => {
     const before = answer;
-    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ ok: true, data: { trialId: "w" } }, { status: 201 }) : before(call));
+    answer = (call) => (call.url.includes("/saas/trial/start") ? Response.json({ ok: true, data: { trialId: "w", endsAt: "2027-08-01T10:00:00.000Z" } }, { status: 201 }) : before(call));
     start({ firstClub: true });
     expect(screen.getByText(/Tienes el plan Club gratis 6 meses/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Empezar mis 6 meses" }));
-    expect(await screen.findByText(/Tienes 6 meses de Club/)).toBeTruthy();
+    expect(await screen.findByText(/Tienes Club gratis hasta el 1 de agosto de 2027/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Empezar mis 6 meses" })).toBeNull();
     expect(asked.filter(({ url }) => url.includes("trial"))).toHaveLength(1);
   });

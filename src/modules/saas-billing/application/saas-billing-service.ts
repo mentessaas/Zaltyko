@@ -250,7 +250,8 @@ export async function getOwnerSaasBillingSnapshot(input: {
         eligible: trialEligible,
         startsAt: latestTrial?.startedAt.toISOString() ?? null,
         endsAt: latestTrial?.endsAt.toISOString() ?? null,
-        nextEligibleAt: trialCooldownEnd?.toISOString() ?? null,
+        nextEligibleAt:
+          firstClubs?.state === "over" ? null : (trialCooldownEnd?.toISOString() ?? null),
         months: firstClubs?.state === "open" ? FIRST_CLUBS_MONTHS : null,
       },
       subscription: subscription
@@ -837,7 +838,11 @@ export async function createOwnerSaasCheckout(input: {
       scope.organizationId,
       now
     );
-    if (effective.planCode !== "free" && effective.source !== "trial") {
+    // Time given for nothing, with an end, never stops a club from buying.
+    const givenForFree =
+      effective.source === "trial" ||
+      (effective.source === "contract" && effective.effectiveUntil !== null);
+    if (effective.planCode !== "free" && !givenForFree) {
       throw subscriptionAlreadyExists();
     }
 

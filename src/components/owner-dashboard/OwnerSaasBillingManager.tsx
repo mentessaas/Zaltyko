@@ -912,7 +912,7 @@ export function OwnerSaasBillingManager({
               {currentSnapshot.entitlement.source === "contract" && currentSnapshot.entitlement.effectiveUntil ? (
                 <p className="border-t border-z-line pt-4 text-sm text-z-soft sm:col-span-2">
                   Club es gratis hasta ese día. Después vuelves a Gratis y no se cobra nada. Si contratas antes, empiezas a
-                  pagar desde ese momento.
+                  pagar en ese momento y pierdes los días gratis que queden.
                 </p>
               ) : null}
               {isTrialActive ? (
