@@ -19,6 +19,8 @@ const PAUSE = 1_500;
 const PATIENCE = 30_000;
 /** More than this is not read whole: its size and its date are enough. */
 const MOST = 12_000_000;
+/** What a site answers to a program that it does not want. */
+const REFUSED = new Set([401, 403, 429]);
 /** Whose terms do not let a program look at them. */
 export const BY_HAND = ["usagym.org"];
 
@@ -83,15 +85,17 @@ export function report({ gone, changed, old, hand, blind }, today) {
     ...part("Do not open", "Twice in a row.", list(gone, ({ why }) => ` (${why})`)),
     ...part("Of a past year", "There may already be a new edition.", list(old, ({ edition }) => ` (${edition})`)),
     ...part("To look at by hand", "Their terms do not let a program do it.", list(hand)),
-    ...part("Only known to open", "A front page, or one with nothing in it for a program to compare.", list(blind)),
+    ...part("Only known to open", "A front page, one with nothing in it for a program to compare, or a site that refuses programs.", list(blind)),
   ].join("\n");
 }
 
 const wait = (time) => new Promise((done) => setTimeout(done, time));
 
-async function look({ url, type, kind }) {
+export async function look({ url, type, kind }) {
   try {
     const answer = await fetch(fileOf(url), { headers: { "user-agent": AGENT, accept: "*/*" }, redirect: "follow", signal: AbortSignal.timeout(PATIENCE) });
+    // It is there and does not want programs: it is not asked twice, and it is not a link that is broken.
+    if (REFUSED.has(answer.status)) return { ok: true, mark: null };
     if (!answer.ok) return { ok: false, why: String(answer.status) };
     const size = Number(answer.headers.get("content-length") ?? 0);
     if (size > MOST) {
