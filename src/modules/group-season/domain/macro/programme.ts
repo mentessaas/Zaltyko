@@ -3,6 +3,7 @@
  * in the FIG Code of Points, equipment, limits and what is lost. Never a sentence of the document. Each level says its page.
  * RFEG, women's artistic technical programme 2027 (14 October 2026), pages 3 to 14.
  */
+import { LIBRARY_SKILL } from "./library";
 import { MEN_SKILL } from "./programme-men";
 import { RHYTHMIC_SKILL } from "./programme-rhythmic";
 
@@ -31,6 +32,8 @@ export interface Skill {
   pick?: { from: "vault" | "uneven_bars" | "beam" | "floor" | "vault_men" | "pommel_horse" | "rhythmic"; groups: readonly number[]; values: readonly string[] };
   /** They already do it if they do one of these. */
   by?: readonly string[];
+  /** Of an element of the library: the skill that asks the body for the same. */
+  like?: string;
   /** Requirements of composition: they are met with the whole routine, so nothing is dosed until she composes it. */
   open?: boolean;
 }
@@ -255,6 +258,7 @@ export const SKILL: Record<string, Skill> = {
   "fx-rc": { name: "Requisitos de composición del Código", family: "acro", g: 3, open: true },
   ...MEN_SKILL,
   ...RHYTHMIC_SKILL,
+  ...LIBRARY_SKILL,
 };
 
 export interface Req {
@@ -298,10 +302,23 @@ export interface Level {
   handles?: readonly string[];
   seconds?: number;
   group?: boolean;
+  /** Written by the club, and by no federation. */
+  own?: boolean;
   spec: Readonly<Partial<Record<App, Spec>>>;
 }
 export const sportOf = ({ sport }: Pick<Level, "sport">): Sport => sport ?? "gaf";
 export const appsOf = (level: Pick<Level, "sport" | "apps">) => level.apps ?? APPS_OF[sportOf(level)];
+/** Everything that has to come out before, themselves included. */
+export function closureOf(ids: Iterable<string>): Set<string> {
+  const all = new Set<string>();
+  const put = (id: string) => {
+    if (all.has(id)) return;
+    all.add(id);
+    SKILL[id]!.after?.forEach(put);
+  };
+  for (const id of ids) put(id);
+  return all;
+}
 /** Of an apparatus of its own sport: it is always there. */
 export const specOf = (level: Level, app: App): Spec => level.spec[app]!;
 

@@ -274,6 +274,7 @@ function makeWeek(macro: Macro, n: number): Session[] {
     const labelOf = ({ id, kind }: Track) => {
       if (kind === "bonus") return macro.bonuses.has(id) ? bonusCode : "Previo";
       if (kind === "next") return input.levels[rank + 1]?.id ?? "";
+      if (kind === "extra") return "Tuyo";
       return kind === "step" ? "Previo" : (codeOf(id) ?? "Previo");
     };
     const fresh = learning.map(
@@ -299,8 +300,8 @@ function makeWeek(macro: Macro, n: number): Session[] {
         ids: skills.filter((id) => !SKILL[id]!.open && !inside.has(id) && phaseIn(id)),
       })),
       ...tracks
-        .filter(({ track, phase }) => track.kind === "bonus" && phase && !inside.has(track.id))
-        .map(({ track }) => ({ code: bonusCode, kind: "bonus" as const, ids: [track.id] })),
+        .filter(({ track, phase }) => (track.kind === "bonus" || track.kind === "extra") && phase && !inside.has(track.id))
+        .map(({ track }) => ({ code: track.kind === "extra" ? "Tuyo" : bonusCode, kind: track.kind, ids: [track.id] })),
     ]
       .filter(({ ids }) => ids.length)
       .map((one): Item => {
@@ -563,7 +564,7 @@ function prepare(macro: Macro, n: number, sessions: Session[], cap: number): voi
   const working = tracks
     .filter((track) => phaseOf(macro, track, first))
     .sort((a, b) => Number(learnt(a)) - Number(learnt(b)) || b.g - a.g)
-    .map(({ id }) => id);
+    .map(({ id }) => SKILL[id]!.like ?? id);
   const live = meso.weeks.filter((k) => macro.weeks[k]!.dates.length);
   const own = sessions.filter(({ physical }) => physical);
   const split = input.days.length > 3;

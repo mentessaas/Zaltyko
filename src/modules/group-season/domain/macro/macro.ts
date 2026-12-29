@@ -6,7 +6,7 @@
  */
 import { daysBetween, mondayOf, plus, weekday } from "../dates";
 import { elementOf, lengthOf } from "./code";
-import { appsOf, SKILL, skillsOf, specOf, sportOf, type App, type Level, type Skill, type Sport } from "./programme";
+import { appsOf, closureOf, SKILL, skillsOf, specOf, sportOf, type App, type Level, type Skill, type Sport } from "./programme";
 import { HER_CALL } from "./programme-men";
 
 export type Period = "general" | "especial" | "competitivo" | "transitorio";
@@ -49,6 +49,10 @@ export interface MacroInput {
   since?: string;
   /** What had been learnt by then, by the plan and not by her mark. */
   foreseen?: readonly string[];
+  /** Of a level that the club writes: the levels of ours that stand for what they bring from before. */
+  brought?: readonly Level[];
+  /** What she adds to the programme, from the library. */
+  extras?: ReadonlyArray<{ id: string; app: App }>;
   /** What they were in the middle of: it goes on, and does not wait for its turn again. */
   going?: readonly string[];
 }
@@ -88,8 +92,8 @@ export interface Track {
   fig?: string;
   value?: string;
   g: number;
-  /** Asked for by this level, a step missing before it, what the value of the routine needs, a bonus, or of the next level. */
-  kind: "own" | "step" | "option" | "bonus" | "next";
+  /** Asked for by this level, a step missing before it, what the value of the routine needs, a bonus, what she adds, or of the next level. */
+  kind: "own" | "step" | "option" | "bonus" | "extra" | "next";
   /** Of each week: where it is, and its mark when the week begins. */
   state: State[];
   mark: number[];
@@ -256,18 +260,6 @@ function cut(run: readonly number[], weeks: readonly Week[]): number[][] {
     i -= 1;
   }
   return out;
-}
-
-/** Everything that has to come out before, itself included. */
-function closure(ids: Iterable<string>): Set<string> {
-  const all = new Set<string>();
-  const put = (id: string) => {
-    if (all.has(id)) return;
-    all.add(id);
-    SKILL[id]!.after?.forEach(put);
-  };
-  for (const id of ids) put(id);
-  return all;
 }
 
 export function buildMacro(input: MacroInput): Macro {
@@ -450,12 +442,13 @@ const PLACED: ReadonlyArray<readonly [string, App]> = [
   ["gc-", "CJ"],
 ];
 const rhythmicPick = (id: string) => SKILL[id]!.pick?.from === "rhythmic";
-const isVault = (id: string) => id.startsWith("vt-") || id.startsWith("mvt-");
+const isVault = (id: string) => /^m?vt-|:VT:/.test(id);
 
 /** What there is to learn, in which order, and how each thing goes week by week. */
-function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closing, returns }: Year): Pick<Macro, "tracks" | "past" | "shown" | "bonuses"> {
+function learn(input: MacroInput, { rank: place, stage, weeks, lead, main, full, closing, returns }: Year): Pick<Macro, "tracks" | "past" | "shown" | "bonuses"> {
   const { level, levels } = input;
-  const lower = levels.slice(0, rank);
+  const lower = input.brought ?? levels.slice(0, place);
+  const rank = lower.length;
   const apps = appsOf(level);
   const start = Math.max(0, input.since ? weeks.findIndex(({ sunday }) => sunday >= input.since!) : 0);
   const dated = input.controls.filter(({ on }) => !input.since || on >= input.since).sort((a, b) => (a.on < b.on ? -1 : 1));
@@ -467,7 +460,7 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   const secondsOf = (of: Level) => (of.spec.VT?.reqs ?? []).filter(({ code }) => code === "b").flatMap(({ skills }) => skills);
   /** The vault worth more was to choose: whoever comes from below may not have it. */
   const optional = new Set(lower.flatMap(secondsOf));
-  const past = closure(
+  const past = closureOf(
     lower
       .flatMap((one) => [...skillsOf(one).map(({ id }) => id), ...appsOf(one).flatMap((app) => specOf(one, app).comp ?? [])])
       .filter((id) => !optional.has(id))
@@ -489,7 +482,7 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   /** In men's, the bonus of one level is what the next one asks for: who comes to it has already tried. */
   const tried = new Set(sportOf(level) === "gam" ? apps.flatMap((app) => lower.at(-1)?.spec[app]?.bonus.flatMap(({ id }) => id ?? []) ?? []).filter((id) => rank !== 1 || !HER_CALL.has(id)) : []);
   /** And what comes before that was on its way: what turns over is not taken for so good. */
-  const nearly = closure(tried);
+  const nearly = closureOf(tried);
 
   /** OURS: what whoever comes to this level brings, until she marks it. */
   const usual = (id: string): number => {
@@ -548,8 +541,9 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
       add(id, app, "bonus");
     }
   }
+  for (const { id, app } of input.extras ?? []) if (!own.has(id)) add(id, app, "extra");
   // In rhythmic the next category has other apparatus: it waits for its own season.
-  const up = sportOf(level) === "gr" ? undefined : levels[rank + 1];
+  const up = sportOf(level) === "gr" ? undefined : levels[place + 1];
   /** The vault that the next level proposes, when it is another one. */
   const later = (id: string) => (up?.propose?.[id] && level.propose?.[id] !== up.propose[id] ? up.propose[id] : undefined);
   for (const { id, app } of up ? skillsOf(up) : []) {
@@ -583,7 +577,7 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
   const firstNew = lead[Math.min(2, lead.length - 1)]!;
   const pace = ({ micro, dates }: Week) =>
     (micro === "R" || micro === "C" ? 0.5 : 1) * clamp((dates.length * input.minutes) / 60 / usualHours(stage), 0.1, 1.15);
-  const order = ({ kind, g }: Track) => (kind === "next" ? (g === 4 ? 1.5 : 3) : kind === "bonus" ? (g === 1 ? 0.5 : 2) : kind === "option" ? 1 : 0);
+  const order = ({ kind, g }: Track) => (kind === "next" ? (g === 4 ? 1.5 : 3) : kind === "bonus" ? (g === 1 ? 0.5 : 2) : kind === "option" ? 1 : kind === "extra" ? 0.8 : 0);
   const long = ({ g }: Track) => g >= 2;
   const dance = ({ id }: Track) => SKILL[id]!.family === "danza";
   const acro = (track: Track) => SKILL[track.id]!.family === "acro" && long(track);
@@ -599,7 +593,7 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
     const track = by.get(id);
     return !track || isReady(id) ? 0 : weeksLeft(track) + Math.max(0, ...(SKILL[id]!.after ?? []).map(need));
   };
-  const goals = tracks.filter(({ id, kind }) => (kind === "bonus" && (bonuses.has(id) || ahead.has(id))) || (kind === "option" && (extra.has(id) || seconds.has(id)))).map(({ id }) => ({ id, all: closure([id]) }));
+  const goals = tracks.filter(({ id, kind }) => (kind === "bonus" && (bonuses.has(id) || ahead.has(id))) || (kind === "option" && (extra.has(id) || seconds.has(id)))).map(({ id }) => ({ id, all: closureOf([id]) }));
   /** With the pace of a normal week, what it is for is there before the whole routines begin. A step towards something that will not be there is not worth starting. */
   const arrives = (track: Track, week: Week) => {
     const weeks = lead.filter((k) => k >= week.n && k < full).length * Math.min(1, pace(week));
@@ -615,7 +609,7 @@ function learn(input: MacroInput, { rank, stage, weeks, lead, main, full, closin
     if (alike.length >= (long(track) && !dance(track) ? MOST[sportOf(level)][track.app]! + Number(quiet(track)) : sportOf(level) === "gr" ? 3 : 2)) return false;
     const hard = going.filter((one) => acro(one) && !quiet(one)).length;
     if (acro(track) && ((week.n < firstNew && !track.id.startsWith("f-")) || (!quiet(track) && hard >= mostAcro(stage, sportOf(level))) || begun >= beginMost(sportOf(level)))) return false;
-    if (track.kind === "own" || track.kind === "step") return true;
+    if (track.kind === "own" || track.kind === "step" || track.kind === "extra") return true;
     // What the level asks for goes first on that apparatus, then a dismount that is missing, then a bonus, and then the next level.
     const waiting = tracks.filter(({ id, app }) => app === track.app && !isReady(id) && !going.some((one) => one.id === id));
     if (waiting.some(({ kind }) => kind === "own" || kind === "step")) return false;
@@ -706,7 +700,7 @@ export function phaseOf(macro: Macro, track: Track, n: number): Phase | null {
   if ((track.kind === "next" && routines) || state === "espera") return null;
   if (state !== "listo") return period === "competitivo" ? null : state;
   if (track.kind === "step" || (track.kind === "option" && !macro.shown.has(track.id)) || (track.kind === "bonus" && !macro.bonuses.has(track.id))) return null;
-  if (track.kind === "next") return "consolidacion";
+  if (track.kind === "next" || track.kind === "extra") return "consolidacion";
   return routines ? content : content === "enlaces" ? "enlace" : "consolidacion";
 }
 
@@ -722,7 +716,7 @@ export function dScore(macro: Macro, app: App): { rc: number; of: number; points
   const bonus = spec.bonus.reduce((sum, { id, plus }) => sum + (id && isReadyAt(macro, id, macro.main) ? bonusOf(level, plus) : 0), 0);
   // In rhythmic, what the body difficulties of the routine add up to.
   if (app === "DB") {
-    const sum = macro.tracks.filter(({ id, state }) => macro.shown.has(id) && SKILL[id]!.pick && state[macro.main] === "listo").reduce((all, { value }) => all + Number(value!.replace(",", ".")), 0);
+    const sum = macro.tracks.filter(({ id, state }) => macro.shown.has(id) && (SKILL[id]!.pick || id.startsWith("gr:")) && state[macro.main] === "listo").reduce((all, { value }) => all + Number(value!.replace(",", ".")), 0);
     return { rc, of: reqs.length, bonus: 0, points: Math.round(sum * 100) / 100 };
   }
   const each = spec.each ?? (spec.d === "RC 4 × 0,50 = 2,00" ? 0.5 : null);

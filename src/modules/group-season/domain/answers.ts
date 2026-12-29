@@ -103,7 +103,7 @@ const USUAL_KNOWN = ["sal-saltos", "sal-cajon", "rod-balancin", "rod-cuna", "pin
  */
 export type SeasonDraft = Omit<PlayAnswers, "who"> & Omit<MacroAnswers, "who" | "main"> & { who: SeasonAnswers["who"] };
 
-const noMacro = (): Pick<SeasonDraft, "programme" | "name" | "meets" | "picks" | "controls" | "past" | "exercises"> => ({
+const noMacro = (): Pick<SeasonDraft, "programme" | "name" | "meets" | "picks" | "controls" | "past" | "exercises" | "own" | "asks"> => ({
   programme: "rfeg-2027",
   name: MAIN_NAME,
   meets: [],
@@ -111,6 +111,8 @@ const noMacro = (): Pick<SeasonDraft, "programme" | "name" | "meets" | "picks" |
   controls: [],
   past: [],
   exercises: [],
+  own: null,
+  asks: [],
 });
 export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
   competes(answers)
@@ -119,8 +121,8 @@ export const draftOf = (answers: SeasonAnswers): SeasonDraft =>
 
 /** Only the answers of the kind of season that she has chosen. To be checked with the schema. */
 export function answersOf(draft: SeasonDraft): unknown {
-  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, exercises, routines, mainEvent, ...shared } = draft;
-  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, exercises, ...(routines ? { routines } : {}), ...(mainEvent ? { mainEvent } : {}) };
+  const { known: has, wish, out, more, since, programme, name, meets, picks, controls, past, exercises, own, asks, routines, mainEvent, ...shared } = draft;
+  if (isBase(draft.who)) return { ...shared, programme, name, meets, picks, controls, past, exercises, own, asks, ...(routines ? { routines } : {}), ...(mainEvent ? { mainEvent } : {}) };
   return { ...shared, main: draft.who === "peques" ? null : draft.main, known: has, wish, out, more, since };
 }
 
@@ -176,7 +178,7 @@ export function firstAnswers(input: {
   if (!competes(before)) return { ...base, known: reached(before, buildSeason(before), plus(before.to, 7)) };
   const marked = endingMarks(before);
   const controls = Object.keys(marked).length ? [{ on: from, marks: marked }] : [];
-  return { ...base, name: before.name, picks: before.picks, exercises: before.exercises, controls, ...(before.routines ? { routines: before.routines } : {}) };
+  return { ...base, name: before.name, picks: before.picks, exercises: before.exercises, own: before.own, asks: before.asks, controls, ...(before.routines ? { routines: before.routines } : {}) };
 }
 
 /** What the form shows of a season already going: what comes out by today, and not only what came out in September. */

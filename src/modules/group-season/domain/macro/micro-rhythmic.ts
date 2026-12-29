@@ -175,7 +175,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
       const own = Math.floor(minutes / all.length / 5) * 5 + (k ? 0 : minutes - Math.floor(minutes / all.length / 5) * 5 * all.length);
       const block: Block = { app: "EJ", label: `Ejercicio de ${name.toLowerCase()}`, minutes: own, work: [], half: 0, full: 0, pending: [], without: [], unseen: [] };
       const length = level.seconds ?? 90;
-      const missing = macro.tracks.filter((track) => track.kind === "own" && /^g[jbr]-|^gc-|^gk-/.test(track.id) && track.state[n] !== "listo" && (track.app !== "AP" || track.id.includes(name.toLowerCase())));
+      const missing = macro.tracks.filter((track) => track.kind === "own" && /^g[jbr]-|^gc-|^gk-/.test(keyOf(track.id)) && track.state[n] !== "listo" && (track.app !== "AP" || track.id.includes(name.toLowerCase())));
       if (mode === "eve") return { ...block, half: 1, full: 1, note: "Con la música y como el día, sin cansarse" };
       if (mode === "judged") return { ...block, full: 2, clean: 1, faults: faultsAt(macro, n), note: "Con jueces, música y maillot, y el calentamiento de la competición" };
       if (content === "elementos") {
@@ -202,7 +202,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
       // What is not there yet does not go in, and she has to see what the plan takes for learnt.
       if (block.half || block.full) {
         block.without = [...new Set(missing.map(({ said }) => said))];
-        block.unseen = [...new Set(macro.tracks.filter((track) => macro.shown.has(track.id) && /^g[jbr]-|^gc-|^gk-/.test(track.id) && isForeseen(macro, track, n) && (track.app !== "AP" || track.id.includes(name.toLowerCase()))).map(({ said }) => said))];
+        block.unseen = [...new Set(macro.tracks.filter((track) => macro.shown.has(track.id) && /^g[jbr]-|^gc-|^gk-/.test(keyOf(track.id)) && isForeseen(macro, track, n) && (track.app !== "AP" || track.id.includes(name.toLowerCase()))).map(({ said }) => said))];
       }
       return block;
     });
@@ -253,7 +253,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
     if (back) {
       for (const { work } of blocks) {
         for (const one of work) {
-          const how = /^gj-/.test(one.ids[0]!) ? "vuelta poco a poco, sin buscar la altura" : /^gk-.*-/.test(one.ids[0]!) ? "de vuelta: el lanzamiento y las rotaciones por separado" : null;
+          const how = /^gj-/.test(keyOf(one.ids[0]!)) ? "vuelta poco a poco, sin buscar la altura" : /^gk-.*-/.test(one.ids[0]!) ? "de vuelta: el lanzamiento y las rotaciones por separado" : null;
           if (how) Object.assign(one, { sets: 2, reps: Math.min(3, one.reps), how });
         }
       }
@@ -266,7 +266,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
   const working = macro.tracks
     .filter((track) => phaseOf(macro, track, first))
     .sort((a, b) => Number(a.state[first] === "listo") - Number(b.state[first] === "listo") || b.g - a.g)
-    .map(({ id }) => id);
+    .map(({ id }) => SKILL[id]!.like ?? id);
   const live = meso.weeks.filter((k) => macro.weeks[k]!.dates.length);
   const own = sessions.filter((session) => session.physical);
   own.forEach((session, i) => {
@@ -301,8 +301,10 @@ function weeksOf(macro: Macro, n: number, content: Content): number {
   return many;
 }
 
+/** An element of the library is worked as the one of its group. */
+const keyOf = (id: string) => SKILL[id]!.like ?? id;
 function howOf(track: Track, learning: boolean, isNew: boolean, inside: boolean): string {
-  const { id } = track;
+  const id = keyOf(track.id);
   if (inside || !isNew) return /^g[jbr]-/.test(id) ? "también al otro lado" : "";
   if (/^g[jbr]-base/.test(id)) return "en la barra y en el centro, a los dos lados";
   if (/^g[jbr]-/.test(id)) return learning ? "primero en la barra o con ayuda, sin aparato y a los dos lados" : "en el centro y con el aparato, también al otro lado";

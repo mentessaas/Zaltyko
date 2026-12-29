@@ -1,6 +1,6 @@
 import { exerciseLabel } from "@/modules/class-builder/domain/build-class";
 
-import type { SEASON_LEVELS } from "./answers";
+import type { SEASON_LEVELS, SeasonAnswers } from "./answers";
 import { plus } from "./dates";
 import { levelOf, MACRO_LEVELS, type MacroLevel } from "./macro/answers";
 import { fullDay, monthOf } from "./words-of-days";
@@ -14,6 +14,8 @@ export const WHO_WORDS: Record<(typeof SEASON_LEVELS)[number], string> = {
   iniciacion: "Iniciación",
   ...(Object.fromEntries(MACRO_LEVELS.map((who) => [who, levelOf(who).name])) as Record<MacroLevel, string>),
 };
+/** The level as it is called: the one that the club writes, by its own name. */
+export const whoText = (answers: SeasonAnswers) => ("own" in answers && answers.own?.name) || WHO_WORDS[answers.who];
 export const PLACE_WORDS: Record<Place, string> = { salto: "Salto", paralelas: "Paralelas", barra: "Barra", suelo: "Suelo" };
 export const STAGE_WORDS: Record<StageKind, string> = {
   jugar: "Jugar",

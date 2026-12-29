@@ -8,13 +8,13 @@ import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usag
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
-import { buildMacroSeason, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
+import { buildMacroSeason, withAsk, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { elementOf } from "@/modules/group-season/domain/macro/code";
 import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import type { Track } from "@/modules/group-season/domain/macro/macro";
 import { sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
 import { buildSeason } from "@/modules/group-season/domain/season";
-import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, WHO_WORDS } from "@/modules/group-season/domain/words";
+import { dayText, headline, listed, lower, nameOf, upper, WEEKDAYS, whoText } from "@/modules/group-season/domain/words";
 
 import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
@@ -25,6 +25,7 @@ import { RoutineScreen } from "./routines/RoutineScreen";
 import { SeasonAsked, SeasonBlocks } from "./SeasonBlocks";
 import { SeasonClassDialog } from "./SeasonClassDialog";
 import { SeasonForm } from "./SeasonForm";
+import { SeasonLibrary } from "./SeasonLibrary";
 import { SeasonSources, type Source } from "./SeasonSources";
 import { WeekDays, WeekPanel } from "./SeasonWeek";
 import { SeasonYear } from "./SeasonYear";
@@ -49,12 +50,14 @@ export interface GroupSeasonProps {
   /** The same season seen in its two pages: the plan of the year, and what they take to the competition. */
   showing?: "year" | "routines";
   pages: { year: string; routines: string };
+  /** Missing where the club does not have the library of elements. */
+  library?: { animations: boolean };
 }
 
 const json = { "content-type": "application/json" };
 
 /** The year of a group: what is worked on each week, and what of it arrives in time. */
-export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, back, showing = "year", pages }: GroupSeasonProps) {
+export function GroupSeason({ organizationId, locationId, group, look, today, saved, start, country, sports, sessions, back, showing = "year", pages, library }: GroupSeasonProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   // The frame says why; the server says no again.
@@ -225,7 +228,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   const request = answers && !competes(answers) ? answers : null;
   const one = season?.weeks[shown];
   const about = answers
-    ? `${group.name}${group.name.toLowerCase() === WHO_WORDS[answers.who].toLowerCase() ? "" : `, ${WHO_WORDS[answers.who]}`}. ${upper(listed(answers.days.map((day) => WEEKDAYS[day - 1]!)))}, ${answers.minutes} minutos, ${answers.girls === 1 ? "1 gimnasta" : `${answers.girls} gimnastas`}.${over ? ` Terminó el ${dayText(answers.to)}.` : ""}`
+    ? `${group.name}${group.name.toLowerCase() === whoText(answers).toLowerCase() ? "" : `, ${whoText(answers)}`}. ${upper(listed(answers.days.map((day) => WEEKDAYS[day - 1]!)))}, ${answers.minutes} minutos, ${answers.girls === 1 ? "1 gimnasta" : `${answers.girls} gimnastas`}.${over ? ` Terminó el ${dayText(answers.to)}.` : ""}`
     : "";
   const change = { label: over ? "Preparar la siguiente" : "Cambiar los datos", open: () => setForm(over ? "next" : "now") };
 
@@ -238,7 +241,13 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
       ? ({ id }: Track, fig: string, name = elementOf(id, fig)?.name ?? fig) => remake(withPick(macro.answers, id, fig, today), `${id} pick`, `${name}, en su sitio.`, { id, name })
       : undefined;
 
-  return (
+  const onAsk =
+    macro && !closed && !over
+      ? (id: string, on: boolean, name: string) => remake(withAsk(macro.answers, id, on, today), "ask", on ? `${name}, en la temporada.` : `${name}, fuera de la temporada.`)
+      : undefined;
+  const club = useMemo(() => ({ organizationId, locationId }), [organizationId, locationId]);
+
+  const page = (
     <>
       <p className="mb-2 print:hidden">
         <Link href={back.href} className="inline-flex min-h-11 items-center gap-1.5 px-1 font-semibold underline-offset-4 hover:underline">
@@ -271,6 +280,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           changeLabel={change.label}
           onMark={onMark}
           onPick={onPick}
+          onAsk={onAsk}
         />
       ) : (
       <section
@@ -357,6 +367,13 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
         <SeasonClassDialog request={request} week={one} index={open} look={look} plan={planOf(one.classes[open]!.date)} onClose={() => setOpen(null)} />
       ) : null}
     </>
+  );
+  return library ? (
+    <SeasonLibrary club={club} animations={library.animations}>
+      {page}
+    </SeasonLibrary>
+  ) : (
+    page
   );
 }
 

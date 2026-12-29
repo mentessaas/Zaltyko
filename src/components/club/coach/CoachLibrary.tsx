@@ -44,7 +44,7 @@ export interface LibraryClub {
 }
 
 /** Both doors give the same catalogue; the one of a club asks for her place in it. */
-const libraryUrl = (club: LibraryClub | undefined, path = "", query: Record<string, string> = {}) => {
+export const libraryUrl = (club: LibraryClub | undefined, path = "", query: Record<string, string> = {}) => {
   const params = new URLSearchParams({ ...(club ?? {}), ...query }).toString();
   return `/api/v1/${club ? "owner/element-library" : "coach/library"}${path}${params ? `?${params}` : ""}`;
 };
@@ -224,7 +224,8 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
   );
 }
 
-function ElementSheet({
+/** One element of the library, whole: also from the season of a group. */
+export function ElementSheet({
   element,
   animations,
   club,

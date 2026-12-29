@@ -32,6 +32,7 @@ export function MacroScreen({
   changeLabel,
   onMark,
   onPick,
+  onAsk,
 }: {
   season: MacroSeason;
   look: LeotardLook;
@@ -47,6 +48,7 @@ export function MacroScreen({
   changeLabel: string;
   onMark?: (track: Track, mark: number) => void;
   onPick?: (track: Track, fig: string) => void;
+  onAsk?: (id: string, on: boolean, name: string) => void;
 }) {
   const { plan, weeks } = season;
   const { level, meets } = plan.input;
@@ -92,7 +94,7 @@ export function MacroScreen({
         </h1>
         <p className="relative mt-3 text-lg print:text-sm">{about}</p>
         <p className="relative print:text-sm">
-          {DOCUMENT[sport]}, página {level.page}.
+          {level.own ? "Nivel escrito por tu club." : `${DOCUMENT[sport]}, página ${level.page}.`}
         </p>
         <dl className="relative mt-6 grid gap-x-7 gap-y-4 sm:grid-cols-3 print:mt-3 print:grid-cols-3">
           {facts.map(([name, value, unit]) => (
@@ -145,7 +147,7 @@ export function MacroScreen({
 
       <MacroWeek season={season} week={week} today={today} planOf={planOf} onWeek={setChosen} />
       <MacroPhysical season={season} />
-      <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} />
+      <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} onAsk={onAsk} />
 
       <section className="mt-9 print:break-inside-avoid print:[zoom:0.8]">
         <h2 className="text-[26px] font-bold lg:text-[32px]">Controles y competiciones</h2>

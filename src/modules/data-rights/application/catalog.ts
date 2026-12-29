@@ -868,7 +868,7 @@ const CLASS_PLAN_TEMPLATE_BLOCKS_PROJECTION = `coalesce((
  */
 export const GROUP_SEASON_ANSWER_FIELDS = [
   "who", "from", "to", "main", "off", "days", "minutes", "girls", "youngest", "known", "wish", "out", "more", "since",
-  "programme", "name", "meets", "picks", "exercises", "controls", "past", "routines", "mainEvent",
+  "programme", "name", "meets", "picks", "exercises", "own", "asks", "controls", "past", "routines", "mainEvent",
 ] as const;
 
 /** Only the classified fields, and of each holiday only its dates and its name. Any other key is dropped in SQL. */

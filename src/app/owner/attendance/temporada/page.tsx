@@ -5,7 +5,10 @@ import { z } from "zod";
 
 import { ClubShell } from "@/components/club/ClubShell";
 import { GroupSeason } from "@/components/club/season/GroupSeason";
+import { db } from "@/db";
 import { createClient } from "@/lib/supabase/server";
+import { ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG } from "@/modules/element-library/animation/config";
+import { isElementLibraryAvailableForPage } from "@/modules/element-library/application/element-library-service";
 import { getGroupSeason, isSeasonOffered, startingAnswers } from "@/modules/group-season/application/season-service";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
@@ -52,6 +55,7 @@ export default async function GroupSeasonPage({
   const found = await readSeason(user.id, query.data.groupId, at);
   if (!found) notFound();
   const { scope, view, look } = found;
+  const library = await isElementLibraryAvailableForPage(db);
   const club = scope.member.role !== "coach";
   return (
     <ClubShell member={scope.member} organizationId={scope.organization.id} organizationName={scope.organization.name} locationId={at.locationId}>
@@ -68,6 +72,7 @@ export default async function GroupSeasonPage({
         sessions={view.sessions}
         showing={showing}
         pages={pages}
+        library={library ? { animations: process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true" } : undefined}
         back={
           query.data.sessionId
             ? { href: `/owner/attendance/plan?${new URLSearchParams({ ...at, sessionId: query.data.sessionId })}`, label: "Volver al plan de la clase" }
