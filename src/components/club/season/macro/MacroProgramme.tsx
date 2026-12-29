@@ -110,7 +110,7 @@ export function MacroProgramme({
               type="button"
               aria-label={`Quitar ${said} de la temporada`}
               onClick={() => onAsk(id, false, said)}
-              className="-mb-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 print:hidden"
+              className="-mb-2 flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 print:hidden"
             >
               Quitar
             </button>

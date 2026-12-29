@@ -256,6 +256,13 @@ export function SeasonForm({
                   </Choice>
                 ))}
               </div>
+              {levels.filter(({ name: called }) => written && sport === of && draft.own?.name === called && draft.own.five === together).map(({ name: called, ages, up }) =>
+                ages || up ? (
+                  <p key={called} className="mt-2.5 font-semibold">
+                    {[ages, up ? `Para subir: ${up}` : ""].filter(Boolean).join(". ")}.
+                  </p>
+                ) : null
+              )}
             </div>
           ))}
           {without ? null : (

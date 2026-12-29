@@ -10,7 +10,6 @@ import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { answersToday, competes, draftOf, savedFrom, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
 import { buildMacroSeason, withAsk, withMark, withPick, withRoutines, type MacroAnswers } from "@/modules/group-season/domain/macro/answers";
 import { elementOf } from "@/modules/group-season/domain/macro/code";
-import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import type { Track } from "@/modules/group-season/domain/macro/macro";
 import { sportOf, type Sport } from "@/modules/group-season/domain/macro/programme";
 import { buildSeason } from "@/modules/group-season/domain/season";
@@ -105,8 +104,6 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
   }, [answers]);
   /** Only women's artistic has its competition routines. */
   const women = macro !== null && sportOf(macro.plan.input.level) === "gaf";
-  /** Without the programme of that country there is nothing to prepare for who competes, and in men's and rhythmic there is nothing else. */
-  const without = sports.includes("gaf") ? null : whyNoProgramme(country, sports);
   const over = answers !== null && today > answers.to;
   // The week of the next class there is.
   const now = season ? Math.max(0, season.weeks.findIndex(({ classes }) => classes.some(({ date }) => date >= today))) : 0;
@@ -311,8 +308,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
               Di qué nivel son, qué días entrenan y qué fechas tenéis. Zaltyko reparte el año, semana a semana, y cada día lleva su clase.
             </p>
             {saved && !saved.answers ? <p className="relative mt-3 font-semibold">La que había ya no se puede leer. Prepárala otra vez.</p> : null}
-            {without ? <p className="relative mt-3 max-w-[60ch] font-semibold">{without}</p> : null}
-            {closed || without ? null : (
+            {closed ? null : (
               <div className="relative mt-6">
                 <ClubButton tone="onGroup" onClick={() => setForm("next")}>
                   Preparar la temporada

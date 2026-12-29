@@ -3,8 +3,11 @@ import { z } from "zod";
 import { CLASS_GIRLS, CLASS_MINUTES } from "@/modules/class-builder/domain/build-class";
 import { EXERCISES } from "@/modules/class-builder/domain/exercises";
 
-import { mondayOf, plus } from "./dates";
+import { mondayOf, plus, weekday } from "./dates";
 import { ALONE_LEVELS, endingMarks, isBase, macroAnswersFrom, macroAnswersSchema, MACRO_LEVELS, MAIN_NAME, MEN_LEVELS, sportOfWho, TRAINING_MINUTES, type MacroAnswers, type MacroLevel } from "./macro/answers";
+import { whyNoProgramme } from "./macro/countries";
+import { programmesOf } from "./macro/country-levels";
+import { startingAsks } from "./macro/own";
 import type { Sport } from "./macro/programme";
 import { buildSeason, LEVEL, reached, type SeasonRequest, type Who } from "./season";
 import { datesProblems, datesShape, daySchema, groupShape, SEASON_AGES } from "./shared";
@@ -75,6 +78,12 @@ export function easter(year: number): string {
   return `${year}-${String(Math.floor(f / 31)).padStart(2, "0")}-${String((f % 31) + 1).padStart(2, "0")}`;
 }
 
+/** The fourth Thursday of November. */
+function thanksgiving(year: number): string {
+  const first = weekday(`${year}-11-01`);
+  return `${year}-11-${String(((4 - first + 7) % 7) + 22).padStart(2, "0")}`;
+}
+
 /** The holidays that nearly every club has. She changes them: each region has its own. */
 export function usualHolidays(from: string, to: string, country: string | null): SeasonRequest["off"] {
   const years = Array.from({ length: Number(to.slice(0, 4)) - Number(from.slice(0, 4)) + 2 }, (_, i) => Number(from.slice(0, 4)) - 1 + i);
@@ -87,8 +96,16 @@ export function usualHolidays(from: string, to: string, country: string | null):
             { name: "Verano", from: `${year}-08-01`, to: `${year}-08-21` },
           ]
         : []),
-      { name: "Navidad", from: `${year}-12-23`, to: `${year + 1}-01-07` },
-      { name: "Semana Santa", from: plus(easter(year), -6), to: plus(easter(year), 1) },
+      ...(country === "US"
+        ? [
+            // From Thursday to Sunday, and the school break: each district has its own.
+            { name: "Thanksgiving", from: thanksgiving(year), to: plus(thanksgiving(year), 3) },
+            { name: "Vacaciones de invierno", from: `${year}-12-24`, to: `${year + 1}-01-01` },
+          ]
+        : [
+            { name: "Navidad", from: `${year}-12-23`, to: `${year + 1}-01-07` },
+            { name: "Semana Santa", from: plus(easter(year), -6), to: plus(easter(year), 1) },
+          ]),
     ])
     .filter((one) => one.to >= from && one.from <= to)
     .sort((one, other) => (one.from < other.from ? -1 : 1));
@@ -156,7 +173,9 @@ export function firstAnswers(input: {
   const to = `${year}-06-25`;
   const sports = input.sports ?? ["gaf"];
   const suits = before && sports.includes(competes(before) ? sportOfWho(before.who) : "gaf");
-  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : levelByAge(sports[0]!, input.youngest ?? 7);
+  /** Where what each level asks for is not here, the club writes it: beginning with the first one of the list of its country. */
+  const listed = sports.includes("gaf") || !whyNoProgramme(country, sports) ? undefined : (programmesOf(country, sports)[0]?.levels[0] ?? { name: "Nuestro nivel", stage: 2 });
+  const who = suits ? before.who : sports.includes("gaf") ? "iniciacion" : listed ? (`own-${sports[0]!}` as const) : levelByAge(sports[0]!, input.youngest ?? 7);
   const base: SeasonDraft = {
     who,
     from,
@@ -173,6 +192,7 @@ export function firstAnswers(input: {
     more: {},
     since: null,
     ...noMacro(),
+    ...(listed && !suits ? { own: { name: listed.name, stage: listed.stage, five: false }, asks: startingAsks(sports[0]!, listed.stage) } : {}),
   };
   if (!before || !suits) return base;
   if (!competes(before)) return { ...base, known: reached(before, buildSeason(before), plus(before.to, 7)) };
