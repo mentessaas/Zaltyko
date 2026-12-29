@@ -12,6 +12,7 @@ import { useToday } from '@/lib/api/queries';
 import { type SaveNotice, useRollCalls } from '@/lib/attendance/use-roll-calls';
 import { useCurrentClub, useWho } from '@/lib/auth/SessionProvider';
 import { shortNames } from '@/lib/club-design';
+import { appNow } from '@/lib/demo';
 import type { AttendanceMark, ClubClass, ClubPending } from '@/lib/club/contracts';
 import {
   cameIn,
@@ -60,7 +61,7 @@ export default function TodayScreen() {
   const { sessionId: asked, at } = useLocalSearchParams<{ sessionId?: string; at?: string }>();
   const day = useToday(userId, seat.organizationId, asked);
   const { data, dataUpdatedAt, refetch } = day;
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(appNow);
   const [chosen, setChosen] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [tapped, setTapped] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export default function TodayScreen() {
   const refresh = useCallback(() => void refetch(), [refetch]);
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000);
+    const timer = setInterval(() => setNow(appNow()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -159,7 +160,7 @@ export default function TodayScreen() {
                 : undefined
             }
             onSave={() => {
-              void calls.save(current, { onlyTapped: isFarAhead(current, new Date()) }).then((done) => {
+              void calls.save(current, { onlyTapped: isFarAhead(current, appNow()) }).then((done) => {
                 if (!done) return;
                 // Once saved it is no longer the first to open: it stays here until somebody opens another.
                 setChosen(current.id);

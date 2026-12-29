@@ -21,6 +21,14 @@ like the redesigned web on a phone (`docs/design/club-ui.md`) and says the same 
 - Who works in a club and also has a daughter in one changes from one to the other in her account.
 - **Only to look at:** Horario, Cobros, Club and the record of a gymnast. What changes something, apart from the list, is on the web.
 
+## The sample club
+
+«Probar con un club de ejemplo», at the door: the club of the public demo inside the app, for the direction and the family (Tu cuenta changes
+from one to the other). With no account and no signal; nothing leaves the phone and nothing is kept. It is also what the reviewers of the stores can use.
+
+- `lib/demo/sample-club.js` is made from `src/modules/demo/app-demo.ts` of the web: `node mobile/tools/sync-demo.mjs`. A test of the web fails when it is out of date.
+- It is always twenty past five there (`appNow()`): a screen of the app never asks `new Date()` for the hour.
+
 ## Taking the list
 
 The same rules as on the web (`hoy-y-pasar-lista.md`): everybody starts in, tap who is missing, save.

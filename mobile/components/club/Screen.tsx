@@ -43,6 +43,44 @@ export function TopBar() {
   );
 }
 
+/** Whoever is trying the app knows it at every moment, and how to leave. */
+function SampleNotice() {
+  const club = useClub();
+  const { sample, signOut } = useSession();
+  if (!sample) return null;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        marginTop: -16,
+        borderRadius: 18,
+        borderCurve: 'continuous',
+        paddingLeft: 16,
+        paddingRight: 6,
+        paddingVertical: 6,
+        backgroundColor: club.fill,
+      }}
+    >
+      <Words style={{ flex: 1 }}>Club de ejemplo. Toca lo que quieras: no se guarda nada.</Words>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Salir del club de ejemplo"
+        onPress={() => void signOut()}
+        style={({ pressed }) => ({
+          minHeight: 48,
+          justifyContent: 'center',
+          paddingHorizontal: 12,
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Words weight="semi">Salir</Words>
+      </Pressable>
+    </View>
+  );
+}
+
 /** Nothing is read behind the clock nor under the menu. Android does not blur it by itself. */
 export function Edges({ inner = false }: { inner?: boolean }) {
   const club = useClub();
@@ -107,6 +145,7 @@ export function Screen({ children, onRefresh, refreshing = false, footer, inner 
         }
       >
         {inner ? null : <TopBar />}
+        {inner ? null : <SampleNotice />}
         {children}
       </ScrollView>
       <Edges inner={inner} />

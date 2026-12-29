@@ -18,8 +18,9 @@ const AWAY_SECONDS = 30;
 type Door = 'open' | 'covered' | 'locked';
 
 export function Lock({ children }: { children: ReactNode }) {
-  const { state, signOut } = useSession();
-  const inside = state.status === 'in';
+  const { state, signOut, sample } = useSession();
+  // The sample club has nobody's data to guard.
+  const inside = state.status === 'in' && !sample;
   const [door, setDoor] = useState<Door>('covered');
   const asking = useRef(false);
   const locked = useRef(false);

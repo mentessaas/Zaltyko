@@ -4,6 +4,7 @@ import { Line, Part, Words } from '@/components/club/controls';
 import { KeptNotice, Loading, Screen, Title, Trouble } from '@/components/club/Screen';
 import { useFamilyFees } from '@/lib/api/queries';
 import { useWho } from '@/lib/auth/SessionProvider';
+import { appNow } from '@/lib/demo';
 import type { FamilyAcademyFees, FamilyFee, FamilyFees } from '@/lib/club/contracts';
 import { joinNames, money } from '@/lib/club/facts';
 import { dayOf, feeName, firstName, isLate, shortDay, totals } from '@/lib/club/family-words';
@@ -83,7 +84,7 @@ function Academy({
 }
 
 function Fee({ fee, first, timezone, owners }: { fee: FamilyFee; first: boolean; timezone: string; owners: string[] }) {
-  const now = new Date();
+  const now = appNow();
   const open = fee.pendingCents > 0;
   const late = isLate(fee, timezone, now);
   const due = shortDay(dayOf(fee.dueAt, timezone), now);

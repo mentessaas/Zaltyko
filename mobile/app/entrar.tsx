@@ -28,7 +28,7 @@ const WAVE = LEOTARD_CUTS[2].path;
 /** The door: the same account as on the web. New clubs and forgotten passwords go through the web. */
 export default function SignInScreen() {
   const { top, bottom } = useSafeAreaInsets();
-  const { signIn } = useSession();
+  const { signIn, trySample } = useSession();
   // What is typed stays in the phone's own fields: the screen is not painted again at each letter.
   const typed = useRef({ email: '', password: '' });
   const [problem, setProblem] = useState<string | null>(null);
@@ -156,7 +156,14 @@ export default function SignInScreen() {
               </Words>
             ) : null}
             <Button tone="onSun" wide title="Entrar" busy={busy} onPress={() => void enter()} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+            <Button tone="soft" wide title="Probar con un club de ejemplo" onPress={() => void trySample()} />
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+              }}
+            >
               <Quiet title="He olvidado la contraseña" path="/auth/forgot-password" />
               <Quiet title="Crear mi club" path="/auth/register?role=owner&origen=app" />
             </View>

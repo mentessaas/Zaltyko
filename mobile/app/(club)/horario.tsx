@@ -9,6 +9,7 @@ import { SitePicker } from '@/components/club/SitePicker';
 import { KeptNotice, Loading, Quiet, Screen, Title, Trouble } from '@/components/club/Screen';
 import { useWeek } from '@/lib/api/queries';
 import { useCurrentClub, useSession, useWho } from '@/lib/auth/SessionProvider';
+import { appNow } from '@/lib/demo';
 import { addDays, startOfWeek, todayIn } from '@/lib/club/calendar';
 import { clock } from '@/lib/club/day';
 import {
@@ -36,7 +37,7 @@ export default function WeekScreen() {
   const week = useWeek(userId, seat.organizationId, siteId, date);
   const { data } = week;
   const retry = () => void week.refetch();
-  const now = new Date();
+  const now = appNow();
   // The arrows work also when this week could not be read.
   const today = data?.today ?? todayIn(seat.sites[0]?.timezone ?? 'Europe/Madrid', now);
   const from = data?.from ?? startOfWeek(date ?? today);
