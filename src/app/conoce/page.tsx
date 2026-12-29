@@ -115,7 +115,7 @@ export default function KnowPage() {
             </div>
             <div className="max-w-[60ch] text-lg leading-relaxed">
               <h2 id="quien-title" className="text-[clamp(30px,4vw,48px)] font-bold leading-none">Soy Elvis, y lo hice porque me hacía falta</h2>
-              <p className="mt-5">Fui gimnasta, soy entrenador de gimnasia artística y he llevado un club. Vivo en Marbella.</p>
+              <p className="mt-5">Soy cubano y empecé en la gimnasia con seis años, en Cuba. He sido entrenador de artística allí, en México y ahora en Marbella, y también he llevado un club.</p>
               <p className="mt-3">Entrenando perdía tiempo de tapiz con listas, cuotas y mensajes. Y veía lo mismo en otros clubes: Excel, papel y WhatsApp para todo, y siempre la misma persona hasta las diez de la noche.</p>
               <p className="mt-3">Los programas que había valen para cualquier gimnasio, pero no saben de niveles, de aparatos ni de licencias. Por eso hice Zaltyko.</p>
               <p className="mt-3">Y quiero algo más: que los clubes que hablamos español compartamos eventos, ideas y formas de trabajar.</p>
