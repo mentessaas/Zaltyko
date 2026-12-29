@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { daysBetween, plus } from "@/modules/group-season/domain/dates";
-import { ALONE_LEVELS, buildMacroSeason, GROUP_LEVELS, levelOf, macroAnswersFrom, macroAnswersSchema, usualExercises, type MacroAnswers, type MacroLevel } from "@/modules/group-season/domain/macro/answers";
+import { ALONE_LEVELS, buildMacroSeason, GROUP_LEVELS, levelOf, macroAnswersFrom, macroAnswersSchema, MEXICO_ALONE, MEXICO_GROUP, usualExercises, type MacroAnswers, type MacroLevel } from "@/modules/group-season/domain/macro/answers";
 import { choicesFor } from "@/modules/group-season/domain/macro/code";
 import rhythmic from "@/modules/group-season/domain/macro/code-elements-rhythmic.json";
 import { lengthOf, macroDay } from "@/modules/group-season/domain/macro/day";
@@ -14,7 +14,8 @@ import { CATEGORIES, RHYTHMIC_APPARATUS } from "@/modules/group-season/domain/ma
 import { macroNotes } from "@/modules/group-season/domain/macro/words";
 import { BLOCK_CONTENT_MAX, BLOCKS_MAX, planApparatusBelongsToDiscipline } from "@/modules/session-plans/domain/session-plan";
 
-const alone = (who: MacroLevel) => who.startsWith("gri");
+const alone = (who: MacroLevel) => /^(gr|mx)i/.test(who);
+const ALL = [...ALONE_LEVELS, ...GROUP_LEVELS, ...MEXICO_ALONE, ...MEXICO_GROUP] as const;
 const group = (who: MacroLevel, change: Partial<MacroAnswers> = {}): MacroAnswers =>
   macroAnswersSchema.parse({
     who,
@@ -26,7 +27,7 @@ const group = (who: MacroLevel, change: Partial<MacroAnswers> = {}): MacroAnswer
     days: [1, 3, 5],
     minutes: 120,
     girls: alone(who) ? 8 : 6,
-    youngest: [8, 9, 10, 12, 14, 16][Number(who.slice(3)) - 1],
+    youngest: (who.startsWith("mxi") ? [8, 10, 11, 13, 15, 14, 16] : who.startsWith("mxc") ? [9, 11, 13, 16] : [8, 9, 10, 12, 14, 16])[Number(who.slice(3)) - 1],
     picks: {},
     controls: [],
     past: [],
@@ -147,7 +148,7 @@ describe("the macrocycle of a rhythmic group", () => {
     const roll = dice(seed);
     const bad: string[] = [];
     for (let k = 0; k < 45; k += 1) {
-      const who = [...ALONE_LEVELS, ...GROUP_LEVELS][roll(12)]!;
+      const who = ALL[roll(ALL.length)]!;
       const from = plus("2026-09-01", roll(200));
       const main = plus(from, 50 + roll(230));
       const answers = group(who, {
@@ -159,15 +160,15 @@ describe("the macrocycle of a rhythmic group", () => {
         days: [[2], [2, 4], [1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 4, 5, 6]][roll(5)]!,
         minutes: [60, 75, 90, 120, 150, 180, 240][roll(7)]!,
         girls: 1 + roll(24),
-        exercises: alone(who) ? RHYTHMIC_APPARATUS.filter(() => roll(3) === 0).slice(0, 3) : [RHYTHMIC_APPARATUS[roll(6)]!],
+        exercises: alone(who) ? RHYTHMIC_APPARATUS.filter(() => roll(3) === 0).slice(0, 4) : [RHYTHMIC_APPARATUS[roll(6)]!],
       });
       bad.push(...check(answers, `${seed}.${k} ${who} ${from} ${main} ${answers.days.length}x${answers.minutes} ${answers.exercises}`));
     }
     expect(bad.slice(0, 12)).toEqual([]);
   });
 
-  it.each([...ALONE_LEVELS, ...GROUP_LEVELS])("makes the routine of %s, then its parts, then the halves and the whole one", (who) => {
-    const answers = group(who, Number(who.slice(3)) > 3 ? { days: [1, 2, 4, 5], minutes: 150 } : {});
+  it.each(ALL)("makes the routine of %s, then its parts, then the halves and the whole one", (who) => {
+    const answers = group(who, who === "mxc4" ? { days: [1, 2, 3, 4, 5], minutes: 180 } : Number(who.slice(3)) > 3 || who === "mxc3" ? { days: [1, 2, 4, 5], minutes: 150 } : {});
     expect(check(answers, who)).toEqual([]);
     const { plan } = buildMacroSeason(answers);
     const live = plan.weeks.filter(({ dates, n }) => dates.length && n <= plan.main);
@@ -187,7 +188,8 @@ describe("the macrocycle of a rhythmic group", () => {
     expect(volume(plan.main)).toBeLessThan(Math.max(...live.map(({ n }) => volume(n))) * 0.6);
     // And nearly everything is there by then: what is not is said.
     const late = plan.tracks.filter((track) => track.late);
-    expect(late.length, late.map(({ id }) => id).join()).toBeLessThanOrEqual(1);
+    // The first classes of Mexico prepare two routines from the start: the high throw with the apparatus may be for the next year.
+    expect(late.length, late.map(({ id }) => id).join()).toBeLessThanOrEqual(who === "mxi1" || who === "mxi2" ? 3 : 1);
     if (late.length) expect(macroNotes(buildMacroSeason(answers)).join(" ")).toContain("nada entra en el ejercicio sin un 3");
     expect(dScore(plan, "DB").points).toBeGreaterThan(0.5);
   });

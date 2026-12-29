@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -48,6 +49,7 @@ export function MacroProgramme({
   onMark,
   onPick,
   onAsk,
+  docsHref,
 }: {
   season: MacroSeason;
   /** The week that the marks are of. */
@@ -57,6 +59,7 @@ export function MacroProgramme({
   onPick?: (track: Track, fig: string) => void;
   /** She puts an element of the library in the season, or takes out one of hers. */
   onAsk?: (id: string, on: boolean, name: string) => void;
+  docsHref?: string;
 }) {
   const { plan, weeks, answers } = season;
   const { level, levels } = plan.input;
@@ -176,6 +179,13 @@ export function MacroProgramme({
         El dominio va de 0 a 4, en la escala de la FIG: con 3, el elemento está listo para competir en el país; con 4, a nivel internacional. Es
         el que prevé el plan hasta que lo marcas tú. Cámbialo cuando lo veas y el plan se rehace desde esta semana.
       </p>
+      {docsHref ? (
+        <p className="mt-1 print:hidden">
+          <Link href={docsHref} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+            Documentos oficiales de tu federación
+          </Link>
+        </p>
+      ) : null}
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-club-soft">
         {PHASE_LEGEND.map(([phase, text]) => (
           <li key={phase} className="flex items-center gap-2">

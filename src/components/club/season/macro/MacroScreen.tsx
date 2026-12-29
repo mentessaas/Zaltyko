@@ -34,6 +34,7 @@ export function MacroScreen({
   onMark,
   onPick,
   onAsk,
+  docsHref,
 }: {
   season: MacroSeason;
   look: LeotardLook;
@@ -50,6 +51,8 @@ export function MacroScreen({
   onMark?: (track: Track, mark: number) => void;
   onPick?: (track: Track, fig: string) => void;
   onAsk?: (id: string, on: boolean, name: string) => void;
+  /** What the federation of the club publishes. */
+  docsHref?: string;
 }) {
   const { plan, weeks } = season;
   const { level, meets } = plan.input;
@@ -148,7 +151,7 @@ export function MacroScreen({
 
       <MacroWeek season={season} week={week} today={today} planOf={planOf} onWeek={setChosen} />
       <MacroPhysical season={season} />
-      <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} onAsk={onAsk} />
+      <MacroProgramme season={season} now={now} onMark={onMark} onPick={onPick} onAsk={onAsk} docsHref={docsHref} />
 
       <section className="mt-9 print:break-inside-avoid print:[zoom:0.8]">
         <h2 className="text-[26px] font-bold lg:text-[32px]">Controles y competiciones</h2>

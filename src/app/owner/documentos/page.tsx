@@ -49,7 +49,7 @@ export default async function OfficialDocsPage({ searchParams }: { searchParams:
   const own = DOC_COUNTRIES.includes(code) ? code : "ES";
   return (
     <ClubShell member={scope.member} organizationId={scope.organization.id} organizationName={scope.organization.name} locationId={scope.selectedLocationId}>
-      <OfficialDocs organizationId={scope.organization.id} country={query.data.pais ?? own} own={own} />
+      <OfficialDocs organizationId={scope.organization.id} country={query.data.pais ?? own} own={own} today={new Date().toISOString().slice(0, 10)} />
     </ClubShell>
   );
 }

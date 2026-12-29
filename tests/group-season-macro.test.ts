@@ -65,7 +65,7 @@ const base4: MacroAnswers = {
   girls: 6,
   youngest: 10,
   picks: {},
-  exercises: [],
+  exercises: [], own: null, asks: [],
   controls: [],
   past: [],
 };

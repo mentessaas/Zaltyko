@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { SPORT_WORDS } from "@/modules/group-season/domain/macro/words";
 import type { Sport } from "@/modules/group-season/domain/macro/programme";
 import { dayText } from "@/modules/group-season/domain/words-of-days";
-import { countryName, docsFor, DOC_COUNTRIES, KIND_WORDS, LANGUAGE_WORDS, lastLooked, type OfficialDoc } from "@/modules/official-docs/links";
+import { countryName, docsFor, DOC_COUNTRIES, isPast, KIND_WORDS, LANGUAGE_WORDS, lastLooked, type OfficialDoc } from "@/modules/official-docs/links";
 
 import { disciplineLook } from "../coach/words";
 import { STAGES } from "../EmptyStage";
@@ -13,7 +13,7 @@ import { Cloth, groupVars, Leotard } from "../Leotard";
 const SPORTS = ["gaf", "gam", "gr"] as const satisfies readonly Sport[];
 
 /** What the federation of the club publishes, by sport, with what the FIG adds. The rest of the countries, one tap away. */
-export function OfficialDocs({ organizationId, country, own }: { organizationId: string; country: string; /** Where the club is. */ own: string }) {
+export function OfficialDocs({ organizationId, country, own, today }: { organizationId: string; country: string; /** Where the club is. */ own: string; today: string }) {
   const at = (code: string) => `/owner/documentos?${new URLSearchParams({ organizationId, pais: code })}`;
   const all = docsFor(country, null);
   return (
@@ -24,12 +24,12 @@ export function OfficialDocs({ organizationId, country, own }: { organizationId:
       </header>
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
         {SPORTS.map((sport) => (
-          <SportDocs key={sport} sport={sport} country={country} />
+          <SportDocs key={sport} sport={sport} country={country} today={today} />
         ))}
       </div>
       {all.length ? (
         <Panel id="docs-all" style={groupVars(STAGES.club.look)} cloth={<Cloth look={STAGES.club.look} />} title="Para todo el club">
-          <Rows docs={all} wide />
+          <Rows docs={all} today={today} wide />
         </Panel>
       ) : null}
       <nav aria-labelledby="docs-others" className="mt-3">
@@ -56,7 +56,7 @@ export function OfficialDocs({ organizationId, country, own }: { organizationId:
   );
 }
 
-function SportDocs({ sport, country }: { sport: Sport; country: string }) {
+function SportDocs({ sport, country, today }: { sport: Sport; country: string; today: string }) {
   const look = disciplineLook[sport];
   const national = docsFor(country, sport);
   return (
@@ -67,9 +67,9 @@ function SportDocs({ sport, country }: { sport: Sport; country: string }) {
       title={`${SPORT_WORDS[sport].charAt(0).toUpperCase()}${SPORT_WORDS[sport].slice(1)}`}
       mark={<Leotard look={look} className="w-9" />}
     >
-      {national.length ? <Rows docs={national} /> : <p className="py-3 text-club-soft">Su federación no tiene publicado nada propio de esta modalidad.</p>}
+      {national.length ? <Rows docs={national} today={today} /> : <p className="py-3 text-club-soft">Su federación no tiene publicado nada propio de esta modalidad.</p>}
       <h3 className="mt-3 border-t border-club-line pt-3.5 font-semibold text-club-soft">De la federación internacional</h3>
-      <Rows docs={docsFor("INT", sport)} />
+      <Rows docs={docsFor("INT", sport)} today={today} />
     </Panel>
   );
 }
@@ -87,7 +87,7 @@ function Panel({ id, title, cloth, mark, style, children }: { id: string; title:
   );
 }
 
-function Rows({ docs, wide = false }: { docs: OfficialDoc[]; wide?: boolean }) {
+function Rows({ docs, today, wide = false }: { docs: OfficialDoc[]; today: string; wide?: boolean }) {
   return (
     <ul className={wide ? "grid gap-x-8 lg:grid-cols-2" : "grid"}>
       {docs.map((one) => (
@@ -95,6 +95,7 @@ function Rows({ docs, wide = false }: { docs: OfficialDoc[]; wide?: boolean }) {
           <a href={one.url} target="_blank" rel="noopener noreferrer" className="group/doc -mx-2 grid gap-0.5 rounded-xl px-2 py-2.5 leading-snug hover:bg-club-fill">
             <b className="font-semibold underline decoration-club-line decoration-2 underline-offset-4 group-hover/doc:decoration-current">{one.title}</b>
             <span className="text-[15px] text-club-soft">{detail(one)}</span>
+            {isPast(one, today) ? <span className="text-[15px] font-semibold">Es la edición de {one.edition}: mira si hay otra más nueva</span> : null}
             <span className="sr-only">Se abre en otra pestaña</span>
           </a>
         </li>

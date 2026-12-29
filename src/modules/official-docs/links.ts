@@ -47,5 +47,10 @@ export const docsFor = (country: string, sport: Sport | null): OfficialDoc[] =>
   OFFICIAL_DOCS.filter((one) => one.country === country && (one.sports.length === 3 ? !sport : Boolean(sport) && one.sports.includes(sport!))).sort(
     (one, other) => DOC_KINDS.indexOf(one.kind) - DOC_KINDS.indexOf(other.kind),
   );
+/** Of a year that is over: there may be another one. The same rule as `scripts/official-docs/check.mjs`. */
+export function isPast({ edition }: Pick<OfficialDoc, "edition">, today: string): boolean {
+  const years = edition?.match(/20\d\d/g)?.map(Number) ?? [];
+  return years.length > 0 && Math.max(...years) < Number(today.slice(0, 4));
+}
 /** The day they were last looked at: the oldest one, so as not to promise more. */
 export const lastLooked = (country: string) => OFFICIAL_DOCS.filter((one) => one.country === country).reduce((first, { checkedOn }) => (checkedOn < first ? checkedOn : first), "9999");

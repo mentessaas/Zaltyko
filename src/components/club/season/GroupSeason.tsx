@@ -283,6 +283,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
           onMark={onMark}
           onPick={onPick}
           onAsk={onAsk}
+          docsHref={`/owner/documentos?${new URLSearchParams({ organizationId })}`}
         />
       ) : (
       <section
