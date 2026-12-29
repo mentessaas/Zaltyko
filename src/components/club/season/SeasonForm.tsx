@@ -127,6 +127,8 @@ export function SeasonForm({
   const base = isBase(draft.who);
   const sport = isBase(draft.who) ? sportOfWho(draft.who) : "gaf";
   const without = whyNoProgramme(country, [sport]);
+  /** What goes before the national one, as it is called there. */
+  const local = { ES: "Autonómico", MX: "Estatal", US: "Estatal" }[country?.toUpperCase() ?? "ES"] ?? "Competición";
   const ready = LEVELS.filter((one) => sports.includes(one.sport) && one.of === (country?.toUpperCase() ?? "ES"));
   /** Alone or in a group of five, which category, and with what they compete. */
   const rhythmic = rhythmicOf(draft.who);
@@ -243,6 +245,18 @@ export function SeasonForm({
               ))}
             </div>
           ) : null}
+          {ready.map(({ title, short, all }) => (
+              <div key={title} role="group" aria-label={title} className="rounded-[18px] bg-club-fill p-4">
+                <p aria-hidden="true" className="font-semibold">{title}</p>
+                <div className={cn("mt-2.5 grid gap-1.5", short ? "grid-cols-5 sm:grid-cols-10" : "grid-cols-2 sm:grid-cols-3")}>
+                  {all.map((who, index) => (
+                    <Choice key={who} on={draft.who === who} label={WHO_WORDS[who]} className={cn("bg-club-bg", short && "px-0 text-center")} onClick={() => choose(who)}>
+                      {short ? index + 1 : rhythmicOf(who)!.category.name.replace("Conjunto ", "")}
+                    </Choice>
+                  ))}
+                </div>
+              </div>
+          ))}
           {programmes.map(({ sport: of, five: together = false, title, about, source, levels }) => (
             <div key={title} role="group" aria-label={title} className="rounded-[18px] bg-club-fill p-4">
               <p aria-hidden="true" className="font-semibold">{title}</p>
@@ -273,18 +287,6 @@ export function SeasonForm({
                 ) : null
               )}
             </div>
-          ))}
-          {ready.map(({ title, short, all }) => (
-              <div key={title} role="group" aria-label={title} className="rounded-[18px] bg-club-fill p-4">
-                <p aria-hidden="true" className="font-semibold">{title}</p>
-                <div className={cn("mt-2.5 grid gap-1.5", short ? "grid-cols-5 sm:grid-cols-10" : "grid-cols-2 sm:grid-cols-3")}>
-                  {all.map((who, index) => (
-                    <Choice key={who} on={draft.who === who} label={WHO_WORDS[who]} className={cn("bg-club-bg", short && "px-0 text-center")} onClick={() => choose(who)}>
-                      {short ? index + 1 : rhythmicOf(who)!.category.name.replace("Conjunto ", "")}
-                    </Choice>
-                  ))}
-                </div>
-              </div>
           ))}
           <div role="group" aria-label="Otro nivel" className="rounded-[18px] bg-club-fill p-4">
             <p className="font-semibold">{programmes.length || ready.length ? "Otro nivel u otra liga" : "Compiten"}</p>
@@ -383,7 +385,7 @@ export function SeasonForm({
           {base ? <p className="text-club-soft">El plan se cuenta hacia atrás desde el día que compiten. {written ? (programmes.find((one) => isNamed(draft.own, sport, [one]))?.when ?? "") : rhythmic?.of === "MX" ? WHEN_MEXICO : WHEN[five ? "conjunto" : sport]}</p> : null}
         </Part>
         {base ? (
-          <Part title="¿Compiten antes en algún sitio?" hint="El autonómico, un control del club. Antes de cada una, el plan baja la carga.">
+          <Part title="¿Compiten antes en algún sitio?" hint={`${local === "Competición" ? "Otra competición" : `El ${local.toLowerCase()}`}, un control del club. Antes de cada una, el plan baja la carga.`}>
             <ul className="grid gap-4 empty:hidden">
               {draft.meets.map((one, index) => {
                 const put = (next: Partial<(typeof draft.meets)[number]>) => change({ meets: draft.meets.map((other, at) => (at === index ? { ...other, event: undefined, ...next } : other)) });
@@ -399,13 +401,13 @@ export function SeasonForm({
               })}
             </ul>
             {draft.meets.length < MEETS_MOST ? (
-              <ClubButton tone="soft" className="justify-self-start" onClick={() => change({ meets: [...draft.meets, { name: draft.meets.length ? "Control" : "Autonómico", date: "" }] })}>
+              <ClubButton tone="soft" className="justify-self-start" onClick={() => change({ meets: [...draft.meets, { name: draft.meets.length ? "Control" : local, date: "" }] })}>
                 Añadir competición
               </ClubButton>
             ) : null}
           </Part>
         ) : null}
-        <Part title="¿Cuándo no hay clase?" hint="Las vacaciones cambian en cada comunidad: míralas en tu calendario.">
+        <Part title="¿Cuándo no hay clase?" hint="Las vacaciones cambian de un sitio a otro: míralas en tu calendario.">
           <ul className="grid gap-4">
             {draft.off.map((one, index) => {
               const put = (next: Partial<(typeof draft.off)[number]>) => change({ off: draft.off.map((other, at) => (at === index ? { ...other, ...next } : other)) });

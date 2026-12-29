@@ -11,6 +11,8 @@ There are two kinds of season, by the level that she says:
 | Little ones and beginners, who do not compete | A year by exercises, in plain words, as in the first version | The library of «Prepárame la clase» (`preparar-la-clase.md`) |
 | Women's artistic, Base 1 to 10 | A macrocycle: periods, mesocycles, kinds of week, volume, intensity, doses, controls | The women's artistic technical programme of the RFEG for 2027 |
 | Men's artistic, Base 1 to 5 | The same, with six apparatus and no dance | The men's artistic technical programme of the RFEG for 2027 |
+| Any level of any country, written by the club | The same, with the elements that she takes from the library | Her own document |
+| Rhythmic of Mexico, seven classes and four groups | The same as rhythmic in Spain | The national competitive programme of the FMG, 2025–2028 |
 | Rhythmic, six Base categories, alone and in a group | The same, by barre, body, apparatus, what the five do together and the routine | The technical requirements, rules and apparatus of rhythmic of the RFEG for 2027, and the FIG Code for juniors |
 
 On 28 December Elvis asked for the last two, and for the general and the special physical preparation to be looked at again.
@@ -65,10 +67,38 @@ every change that the page can propose. **No coach and no judge has reviewed it 
 
 ## Countries
 
-Only Spain has its programme loaded. In the other countries the form says why, and offers no Base level: planning a club in Mexico
-with the Spanish levels was one of the faults of the first version. What is of USA Gymnastics (Mexico, United States, Colombia,
-Canada, Peru, Venezuela, Chile, Costa Rica) cannot be copied nor summarised without written permission (ADR-0029). The next step
-there is that the club writes the requirements of its level once.
+| Country | Women's artistic | Men's artistic | Rhythmic |
+|---|---|---|---|
+| Spain | Base 1 to 10, from the RFEG | Base 1 to 5, from the RFEG | Six categories, alone and in a group, from the RFEG |
+| Mexico | Levels 1 to 10, FIG and Xcel by name, written by the club | Levels 1 to 10 by name, written by the club | Seven classes and four groups, from the programme of the FMG; N1 to N4 by name, written by the club |
+| United States | Levels 1 to 10 and Xcel by name, written by the club | Levels 3 to 10 by name, written by the club | Levels 3 to 8 and three groups by name, written by the club |
+| The rest | A level written by the club | The same | The same |
+
+**Why the club writes it.** What the levels of USA Gymnastics ask for (also used by Mexico, Colombia, Canada, Peru, Venezuela, Chile and Costa
+Rica) cannot be copied nor summarised without its written permission (ADR-0029). Names, ages, the score to go up and dates are facts: those are in
+`country-levels.ts`, with the page of who publishes them, and `tests/group-season-countries.test.ts` does not let anything else in. Planning a club
+in Mexico with the Spanish levels was one of the faults of the first version.
+
+**A level written by the club** (`own.ts`): its name, how far on they are (0 to 9, on the scale of ours) and, one by one, the elements that it asks
+for, taken from the library. It begins with a list of ours, of what groups like that usually work on, and the screen says that it is not the
+programme of any federation and that she has to compare it with hers. Everything else is as in the other levels: steps before, weeks, doses, limits.
+
+**The rhythmic programme of Mexico** (`programme-mexico.ts`) is the federation's own, not of USA Gymnastics: how many difficulties, up to what value,
+risks, apparatus difficulties, exchanges and collaborations of each class and group, and with free hands on their own count. The apparatus are those
+of the games of CONADE for 2027 and of the national calls of 2025, and the form says that they change each year.
+
+The holidays that the form proposes are those of each country: in Mexico, the ones of the school calendar of the SEP; in the United States,
+Thanksgiving and the winter break.
+
+## The library of elements in the season
+
+- **From the season to the library.** The number of an element in the Code opens its card, with its picture, its description and how it moves.
+  «Añadir de la biblioteca», in each apparatus, puts any of the 1,440 elements in the plan, also in the levels of a federation: there it is marked «Tuyo» and
+  comes after what the level asks for. «Quitar» takes it out.
+- **From the library to the season.** The card of an element, in `/owner/skills/biblioteca`, offers the groups of that sport that prepare a competition; the
+  season of the one she chooses opens with the element and one button to put it in.
+- `library.ts` gives each element its steps before, its family, how long it takes and whether it lands: from the apparatus, the group and the value,
+  OURS. An element that the season already knew is the same one, with its own steps (`knownAs`).
 
 ## What is stored
 
@@ -77,7 +107,8 @@ it is opened, so a better rule reaches every group without a migration. `rules` 
 No gymnast is in it: how many they are, the age of the youngest and what nearly all of them do, never who.
 
 - `controls`: what she marked and the day. It counts from that week on, and the weeks behind do not change.
-- `exercises`: in rhythmic, the apparatus of the routines that they prepare, three at most. Always empty in artistic.
+- `exercises`: in rhythmic, the apparatus of the routines that they prepare, four at most, which are those of the all-around. Always empty in artistic.
+- `own` and `asks`: of a level written by the club, its name and point of the scale, and its elements; in the levels of a federation, `asks` is what she adds.
 - `past`: when the data change with the season going, what was different until that Monday. The weeks behind are drawn with the
   data there was then, holidays included, and the plan goes on from what they did by then. `buildMacroSeason` joins them. Only moving
   the day the season starts makes it all again, and the form says so. What they were

@@ -19,7 +19,7 @@ export function OfficialDocs({ organizationId, country, own, today }: { organiza
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:gap-5">
       <header className="mb-2">
-        <h1 className="max-w-[22ch] text-balance text-[clamp(33px,5vw,60px)] font-bold leading-none">Documentos oficiales de {countryName(country)}</h1>
+        <h1 className="text-balance text-[clamp(33px,5vw,60px)] font-bold leading-none">Documentos oficiales de {countryName(country)}</h1>
         <p className="mt-3 max-w-[60ch] text-lg">En la web de quien los publica. Comprobados el {dayText(lastLooked(country))}.</p>
       </header>
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
@@ -68,7 +68,7 @@ function SportDocs({ sport, country, today }: { sport: Sport; country: string; t
       mark={<Leotard look={look} className="w-9" />}
     >
       {national.length ? <Rows docs={national} today={today} /> : <p className="py-3 text-club-soft">Su federación no tiene publicado nada propio de esta modalidad.</p>}
-      <h3 className="mt-3 border-t border-club-line pt-3.5 font-semibold text-club-soft">De la federación internacional</h3>
+      <h3 className="mt-3 border-t border-club-line pb-1 pt-3.5 text-base font-semibold text-club-soft">De la federación internacional</h3>
       <Rows docs={docsFor("INT", sport)} today={today} />
     </Panel>
   );
@@ -76,7 +76,7 @@ function SportDocs({ sport, country, today }: { sport: Sport; country: string; t
 
 function Panel({ id, title, cloth, mark, style, children }: { id: string; title: string; cloth: ReactNode; mark?: ReactNode; style: React.CSSProperties; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} style={style} className="grid content-start rounded-[26px] bg-group p-1.5 lg:rounded-[30px]">
+    <section aria-labelledby={id} style={style} className="grid grid-rows-[auto_1fr] rounded-[26px] bg-group p-1.5 lg:rounded-[30px]">
       <div className="club-edge relative isolate flex min-h-[92px] items-end justify-between gap-3 overflow-clip rounded-[21px] p-4 text-club-paper lg:rounded-[25px]">
         {cloth}
         <h2 id={id} className="relative text-[26px] font-bold leading-none">{title}</h2>

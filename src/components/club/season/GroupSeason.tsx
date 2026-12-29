@@ -381,7 +381,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
               sport: sportOf(macro.plan.input.level),
               taken: macro.plan.tracks.filter(({ kind }) => kind !== "next").flatMap(({ fig }) => fig?.split(/ [+/] /) ?? []),
               onTake: (id, name) => onAsk(id, true, name),
-              onSeen: () => router.replace(pages.year, { scroll: false }),
+              // The address loses it without asking for the page again: what has just been added may still be on its way.
+              onSeen: () => window.history.replaceState(null, "", pages.year),
             }
           : undefined
       }
