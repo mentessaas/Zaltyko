@@ -6,9 +6,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
+import { getOwnerGuardianContacts, updateOwnerGuardianContact } from "@/modules/families/application/owner-guardian-contacts";
 import { updateOwnerAthleteProfile } from "@/modules/athletes/application/owner-athlete-profile";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
+import { family } from "./helpers/family-fixture";
 import { type Actor, seedAcademy } from "./helpers/group-class-fixture";
 
 describe.skipIf(!disposablePgEnabled)("her data, on disposable PostgreSQL", () => {
@@ -46,5 +48,28 @@ describe.skipIf(!disposablePgEnabled)("her data, on disposable PostgreSQL", () =
       await expect(change({ givenName: "Alba" }, actor)).rejects.toMatchObject({ status: expect.any(Number) });
     }
     expect(await change({ givenName: "Alba" })).toMatchObject({ givenName: "Alba" });
+  });
+
+  it("one of another site is changed from any by who has every site", async () => {
+    const { club, athleteId, change } = await setup();
+    const [north, south] = club.locationIds;
+    await club.existingMembership(await club.group("Sur", { locationId: south }), athleteId);
+    await expect(change({ givenName: "Alba" }, await club.member("manager", north), north)).rejects.toMatchObject({ status: 404 });
+    expect(await change({ givenName: "Alba" }, club.owner, north)).toMatchObject({ givenName: "Alba" });
+  });
+
+  it("the mother of one who does not train yet has her telephone put right", async () => {
+    const { club, athleteId } = await setup();
+    const { familyId } = await family(club, [athleteId], { name: "Pilar", email: `ci-${randomUUID()}@example.invalid`, phone: "+34600000000" });
+    const guardianId = String((await db.execute(sql`select guardian_id::text as id from zaltyko.family_guardians where family_id = ${familyId}::uuid`)).rows[0]!.id);
+    const scope = { organizationId: club.organizationId, locationId: club.locationIds[0]!, guardianId, actor: club.owner };
+    const { contacts } = await getOwnerGuardianContacts(scope);
+    const phone = contacts.phone!;
+    const changed = await updateOwnerGuardianContact({ ...scope, kind: "phone", expectedContactId: phone.contactId, expectedValue: phone.value, expectedUpdatedAt: phone.updatedAt, value: "+34600333444", idempotencyKey: `contact-${randomUUID()}` });
+    expect(changed.contacts.phone!.value).toBe("+34600333444");
+    const [north] = club.locationIds;
+    await expect(getOwnerGuardianContacts({ ...scope, actor: await club.member("manager", north) })).rejects.toMatchObject({ status: 403 });
+    const other = await seedAcademy("EDIT CONTACT");
+    await expect(getOwnerGuardianContacts({ ...scope, organizationId: other.organizationId, locationId: other.locationIds[0]!, actor: other.owner })).rejects.toMatchObject({ status: 404 });
   });
 });

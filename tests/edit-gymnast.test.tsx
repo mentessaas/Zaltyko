@@ -110,6 +110,18 @@ describe("how to reach an adult, changed in the record", () => {
     expect(screen.queryByLabelText("Teléfono")).toBeNull();
   });
 
+  it("saved by half, the record is read again also when she cancels", async () => {
+    await open({ phone: contact("p", "+34600111222"), email: null });
+    write("Teléfono", "600 333 444");
+    write("Correo", "pilar@example");
+    fireEvent.click(button("Guardar"));
+    expect((await screen.findByRole("alert")).textContent).toBe("Ese correo no está bien escrito. Lo otro ya está guardado.");
+    expect(saved).not.toHaveBeenCalled();
+    fireEvent.click(button("Cancelar"));
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(sent()).toHaveLength(1);
+  });
+
   it("does not leave empty what there was, and says what the server refuses", async () => {
     await open({ phone: contact("p", "+34600111222"), email: null });
     write("Teléfono", "");

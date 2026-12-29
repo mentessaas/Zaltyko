@@ -27,6 +27,8 @@ export function EditGymnast({
   const { givenName, familyName, dateOfBirth = null } = athlete;
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState("");
+  /** What she saw when she opened it: the record may be read again meanwhile. */
+  const [seen, setSeen] = useState({ givenName, familyName, dateOfBirth });
   const [now, setNow] = useState({ givenName, familyName, birth: dateOfBirth ?? "" });
   const { busy, again, held, error, setError, send } = useSend();
   const first = useRef<HTMLInputElement>(null);
@@ -36,7 +38,7 @@ export function EditGymnast({
   }, [open]);
 
   const next = { givenName: now.givenName.trim(), familyName: now.familyName.trim(), birth: now.birth || null };
-  const changed = next.givenName !== givenName || next.familyName !== familyName || next.birth !== dateOfBirth;
+  const changed = next.givenName !== seen.givenName || next.familyName !== seen.familyName || next.birth !== seen.dateOfBirth;
   const leave = () => {
     setOpen(false);
     setError("");
@@ -52,11 +54,11 @@ export function EditGymnast({
         body: {
           organizationId,
           locationId,
-          expectedGivenName: givenName,
-          expectedFamilyName: familyName,
+          expectedGivenName: seen.givenName,
+          expectedFamilyName: seen.familyName,
           givenName: next.givenName,
           familyName: next.familyName,
-          ...(next.birth === dateOfBirth ? {} : { birth: { expected: dateOfBirth, next: next.birth } }),
+          ...(next.birth === seen.dateOfBirth ? {} : { birth: { expected: seen.dateOfBirth, next: next.birth } }),
         },
         name: "club-gymnast-edit",
       },
@@ -65,7 +67,9 @@ export function EditGymnast({
         leave();
         onSaved();
         window.dispatchEvent(new Event(GYMNASTS_CHANGED));
-      }
+      },
+      // Somebody may have changed it: the next time it opens it is with what there is.
+      onSaved
     );
   };
   const field = (id: keyof typeof now, label: string, extra: object) => (
@@ -91,6 +95,7 @@ export function EditGymnast({
           ref={opener}
           tone="soft"
           onClick={() => {
+            setSeen({ givenName, familyName, dateOfBirth });
             setNow({ givenName, familyName, birth: dateOfBirth ?? "" });
             setSaid("");
             setOpen(true);

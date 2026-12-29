@@ -8,6 +8,7 @@ import type { TransactionClient } from "@/lib/db-transactions";
 import { birthDateSchema } from "@/modules/athletes/domain/birth-date";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 import {
   appendAuditEntry,
@@ -317,8 +318,8 @@ async function assertProfileScopeAccess(
   scope: AffectedProfileScope,
   intent?: "write"
 ): Promise<void> {
-  // With no group, class or trial yet she is nobody's site: only who has every site.
-  if (scope.targetLocationIds.length === 0) {
+  // Not of this site, or of none yet: only who has every site, who may change her from any.
+  if (!scope.targetLocationIds.includes(input.locationId)) {
     const member = await assertOperationalAccess(tx, {
       organizationId: input.organizationId,
       locationId: input.locationId,
@@ -402,7 +403,7 @@ export async function updateOwnerAthleteProfile(
   const input = updateProfileSchema.parse(command);
   const fingerprint = commandFingerprint(input);
 
-  return db.transaction(async (tx) => {
+  return withoutPersonalData("Cambiar los datos de una gimnasta", () => db.transaction(async (tx) => {
     await lockCommand(tx, input.organizationId, input.idempotencyKey);
     await lockAthleteProfile(tx, input);
 
@@ -549,5 +550,5 @@ export async function updateOwnerAthleteProfile(
       familyName: input.familyName,
       replayed: false,
     };
-  });
+  }));
 }

@@ -42,6 +42,9 @@ export function EditAdult({
   const [missing, setMissing] = useState("");
   const { busy, again, held, error, setError, send } = useSend();
   const opener = useRef<HTMLButtonElement>(null);
+  const phone = useRef<HTMLInputElement>(null);
+  /** One of the two is in: the record has to be read again however this ends. */
+  const stored = useRef(false);
   const url = `/api/v1/owner/guardians/${encodeURIComponent(adult.guardianId)}/contacts`;
   useEffect(() => {
     if (!open) return;
@@ -57,7 +60,14 @@ export function EditAdult({
     return () => controller.abort();
   }, [open, url, organizationId, locationId]);
 
+  const ready = contacts !== null;
+  useEffect(() => {
+    if (ready) phone.current?.focus();
+  }, [ready]);
+
   const leave = () => {
+    if (stored.current) onSaved();
+    stored.current = false;
     setOpen(false);
     setContacts(null);
     setFailed("");
@@ -68,10 +78,7 @@ export function EditAdult({
   /** Saves the first that is different, and then looks again. */
   const save = (of: Contacts) => {
     const kind = KINDS.find((one) => now[one].trim() !== (of[one]?.value ?? ""));
-    if (!kind) {
-      leave();
-      return onSaved();
-    }
+    if (!kind) return leave();
     if (!now[kind].trim()) return setMissing(kind === "phone" ? "El teléfono no se puede dejar vacío: escribe otro." : "El correo no se puede dejar vacío: escribe otro.");
     const value = read(kind, now[kind], country);
     if (!value) return setMissing(kind === "phone" ? "Ese teléfono no está completo. Si es de otro país, escríbelo con su prefijo." : "Ese correo no está bien escrito.");
@@ -89,14 +96,13 @@ export function EditAdult({
         name: "club-adult-edit",
       },
       ({ contacts: saved }) => {
+        stored.current = true;
         setContacts(saved);
         // What the server keeps may be written in another way.
         setNow((all) => ({ ...all, [kind]: saved[kind]?.value ?? "" }));
         const other = KINDS.find((one) => one !== kind)!;
-        if (now[other].trim() === (saved[other]?.value ?? "")) {
-          leave();
-          onSaved();
-        } else setPending(saved);
+        if (now[other].trim() === (saved[other]?.value ?? "")) leave();
+        else setPending(saved);
       }
     );
   };
@@ -139,6 +145,7 @@ export function EditAdult({
     </label>
   );
   const problem = missing || error || failed;
+  const half = stored.current && problem ? " Lo otro ya está guardado." : "";
   return (
     <form
       onSubmit={(event: FormEvent) => {
@@ -149,7 +156,7 @@ export function EditAdult({
     >
       {contacts ? (
         <>
-          {field("phone", "Teléfono", { type: "tel", inputMode: "tel", maxLength: 60 })}
+          {field("phone", "Teléfono", { ref: phone, type: "tel", inputMode: "tel", maxLength: 60 })}
           {field("email", "Correo", { type: "email", maxLength: 254 })}
         </>
       ) : failed ? null : (
@@ -160,6 +167,7 @@ export function EditAdult({
       {problem ? (
         <p role="alert" className="font-semibold text-club-due">
           {problem}
+          {half}
         </p>
       ) : null}
       <p className="flex flex-wrap gap-2">

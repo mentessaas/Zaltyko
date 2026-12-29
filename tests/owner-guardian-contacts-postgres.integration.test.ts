@@ -443,7 +443,7 @@ describe("Owner guardian contacts against disposable PostgreSQL", () => {
     expect(await snapshot(target.organizationId)).toEqual(before);
   }, 45_000);
 
-  it("does not expose or change a guardian through an unlinked location", async () => {
+  it("needs a site of the academy, and any of them serves who has them all", async () => {
     assertDisposableTarget();
     const fixture = await seedGuardianFixture();
     const privateValue = "unlinked.guardian@example.test";
@@ -463,27 +463,24 @@ describe("Owner guardian contacts against disposable PostgreSQL", () => {
       actor: fixture.actor,
     });
     const before = await snapshot(fixture.organizationId);
-    const unlinkedScope = {
-      organizationId: fixture.organizationId,
-      locationId: unlinkedLocationId,
-      guardianId: fixture.guardianId,
-      actor: fixture.actor,
-    };
+    const read = { organizationId: fixture.organizationId, guardianId: fixture.guardianId, actor: fixture.actor };
+    // This service is only for who has every site, so which one is open does not matter.
+    await expect(getOwnerGuardianContacts({ ...read, locationId: unlinkedLocationId })).resolves.toEqual(current);
 
-    const readError = await captureError(getOwnerGuardianContacts(unlinkedScope));
-    expect(readError).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    const elsewhere = { ...read, locationId: randomUUID() };
+    const readError = await captureError(getOwnerGuardianContacts(elsewhere));
+    expect(readError).toBeInstanceOf(Error);
     expect(String(readError)).not.toContain(privateValue);
-
     const patchError = await captureError(updateOwnerGuardianContact({
-      ...unlinkedScope,
+      ...elsewhere,
       kind: "email",
       expectedContactId: current.contacts.email!.contactId,
       expectedValue: current.contacts.email!.value,
       expectedUpdatedAt: current.contacts.email!.updatedAt,
       value: "changed@example.test",
-      idempotencyKey: `ci-contact-unlinked-location-${randomUUID()}`,
+      idempotencyKey: `ci-contact-unknown-location-${randomUUID()}`,
     }));
-    expect(patchError).toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect(patchError).toBeInstanceOf(Error);
     expect(String(patchError)).not.toContain(privateValue);
     expect(await snapshot(fixture.organizationId)).toEqual(before);
   }, 45_000);

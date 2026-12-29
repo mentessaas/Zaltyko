@@ -307,7 +307,7 @@ function Facts({
                           ) : null}
                         </div>
                       ) : null}
-                      {scope.edit && site && !readOnly ? (
+                      {scope.edit && scope.canPlace && record.athlete.isActive && site && !readOnly ? (
                         <EditAdult organizationId={scope.organizationId} locationId={site} adult={adult} country={scope.edit.country} onSaved={onChanged} />
                       ) : null}
                     </li>
