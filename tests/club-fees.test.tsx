@@ -156,7 +156,7 @@ describe("saving a payment", () => {
     await start();
     expect(within(screen.getByRole("list", { name: "Qué cuotas paga" })).getAllByRole("listitem").map((item) => item.textContent!.replace(/\s/g, " "))).toEqual(["Alma Vidal, diciembre: 45 €", "Noa Vidal, diciembre: 45 €"]);
     await user.click(screen.getByRole("button", { name: "Efectivo" }));
-    expect(screen.getByText("Compruébalo antes: después no se puede corregir.")).toBeTruthy();
+    expect(screen.getByText("Si te equivocas, luego puedes quitarlo en «Ver pagos».")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Guardar 90\s€ en efectivo$/ }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Pago de Pilar Vidal guardado: 90\s€\. Quedan 45\s€\.$/));
     expect(paid().map(({ body }) => [body.chargeId, body.amountCents, body.method, body.expectedOutstandingCents])).toEqual([["c1", 4500, "cash", 4500], ["c2", 4500, "cash", 4500]]);
@@ -260,5 +260,40 @@ describe("reminding", () => {
     // In a big club not everything is read: the message itself will say.
     view.rerender(<ClubFees {...props({ reminders: { more: true, of: {} } })} />);
     expect(screen.getByRole("button", { name: "Recordar a Pilar Vidal" })).toBeTruthy();
+  });
+});
+
+describe("a payment written by mistake", () => {
+  const PAID = { familyId: "ros", payerName: "Ana Ros", athletes: [{ athleteId: "Eva", name: "Eva Ros", groupIds: ["base"] }], currency: "EUR", paidCents: 4500, lastPaidAt: "2026-12-03T10:00:00Z" };
+  const written = { paymentId: "p1", cents: 4500, currency: "EUR", method: "cash", receivedAt: "2026-12-03T10:00:00Z", of: [{ athleteName: "Eva Ros", name: null, month: "2026-12-01" }] };
+  const open = () => render(<ClubFees {...props({ canUndo: true, filters: { paid: true, pages: 1 }, paid: { items: [PAID], total: 1, page: 1, pageSize: 100 } })} />);
+
+  it("is taken back after a second press, and says what is owed again", async () => {
+    answer = (url) => (url.includes("?") ? { payments: [written] } : { cents: 4500, currency: "EUR", replayed: false });
+    open();
+    await user.click(screen.getByRole("button", { name: "Ver los pagos de Ana Ros" }));
+    expect((await screen.findByRole("list", { name: "Pagos apuntados" })).textContent!.replace(/\s/g, " ")).toContain("45 € en efectivo, 3 de diciembreCuota de diciembre, Eva Ros");
+    await user.click(screen.getByRole("button", { name: /Me he equivocado con el pago/ }));
+    expect(screen.getByText(/La familia vuelve a deber 45/)).toBeTruthy();
+    expect(asked).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Sí, quitarlo" }));
+    await screen.findByText(/^Pago de 45\s€ quitado\. Vuelve a salir como pendiente\.$/);
+    expect(asked[1]!.body).toEqual({ organizationId: "org", paymentId: "p1" });
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("without an answer lets her try the same again and nothing else", async () => {
+    answer = (url) => (url.includes("?") ? { payments: [written] } : new Error("offline"));
+    open();
+    await user.click(screen.getByRole("button", { name: "Ver los pagos de Ana Ros" }));
+    await user.click(await screen.findByRole("button", { name: /Me he equivocado con el pago/ }));
+    await user.click(screen.getByRole("button", { name: "Sí, quitarlo" }));
+    expect(await screen.findByRole("button", { name: "Volver a intentarlo" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "No, dejarlo" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("is not in the demo", () => {
+    render(<ClubFees {...props({ filters: { paid: true, pages: 1 }, paid: { items: [PAID], total: 1, page: 1, pageSize: 100 } })} />);
+    expect(screen.queryByRole("button", { name: /Ver los pagos/ })).toBeNull();
   });
 });

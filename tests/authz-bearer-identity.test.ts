@@ -113,6 +113,7 @@ describe("where the token counts", () => {
     "/api/v1/staff/invitations/accept",
     // Money and plan
     "/api/v1/owner/billing/manual-payments",
+    "/api/v1/owner/billing/written-payments",
     "/api/v1/owner/billing/monthly-invoices/issue",
     "/api/v1/owner/payments/connect/link",
     "/api/v1/owner/payments/automatic-collection",
