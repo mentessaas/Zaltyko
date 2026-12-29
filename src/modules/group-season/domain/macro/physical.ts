@@ -34,6 +34,8 @@ interface Drill {
   runs?: boolean;
   /** Always as many. */
   reps?: number;
+  /** A strength of its own, and hard: few each time, whatever the week. */
+  most?: number;
   /** What who starts does in its place, and how many when it hangs or holds the whole body. */
   easier?: string;
   few?: number;
@@ -59,7 +61,7 @@ const GENERAL: Record<Exclude<Area, "control">, readonly Drill[]> = {
     { name: "Dominadas con goma", few: 6, area: "traccion" },
     { name: "Dominadas con goma, bajando en tres segundos", area: "traccion" },
     { name: "Dominadas", area: "traccion" },
-    { name: "Dominadas con algo de peso", area: "traccion" },
+    { name: "Dominadas con algo de peso", area: "traccion", most: 6 },
   ],
   piernas: [
     { name: "Sentadillas", area: "piernas" },
@@ -87,7 +89,7 @@ const ROPE = { name: "Trepa de cuerda", area: "traccion", climbs: true, from: 1 
 const BLOCKING = { name: "Repulsión de hombros en pino, junto a la pared", area: "empuje", fast: true, from: 1 } as const;
 const BOX = { name: "Saltos al cajón con recepción", area: "piernas", fast: true, jump: true } as const;
 const HANDSTAND = { name: "Pino contra la pared", area: "empuje", hold: [15, 25, 40] } as const;
-const PRESS = { name: "Subida a pino con fuerza, piernas abiertas", area: "empuje", from: 2 } as const;
+const PRESS = { name: "Subida a pino con fuerza, piernas abiertas", area: "empuje", from: 2, most: 5 } as const;
 
 /** What each thing that is being worked needs. OURS, with the exercises that the FIG batteries measure among them. */
 const SPECIAL: Record<Discipline, readonly Drill[]> = {
@@ -119,7 +121,7 @@ const SPECIAL: Record<Discipline, readonly Drill[]> = {
     { ...BOX, for: /batida|rondada|mortal|mvt-|paloma|salida|doble|pirueta/, why: "la batida y las recepciones" },
     { ...BLOCKING, for: /mvt-|flic|paloma|rondada/, why: "la repulsión en salto y en suelo" },
     { ...PRESS, from: 1, for: /olimpico|subir-pino|quinta/, why: "el Olímpico" },
-    { name: "Subida a fuerza con goma", area: "traccion", from: 1, for: /subida|dominacion/, why: "la subida a fuerza" },
+    { name: "Subida a fuerza con goma", area: "traccion", from: 1, most: 5, for: /subida|dominacion/, why: "la subida a fuerza" },
     { name: "Plancha agrupada en paralelas bajas", area: "empuje", hold: [5, 5, 8], from: 2, for: /dominacion|olimpico|pollo/, why: "la fuerza en anillas" },
     SPRINTS,
     SHAPES,
@@ -254,7 +256,7 @@ const textOf = (drill: Drill, [sets, reps]: readonly [number, number], fast: rea
   if (drill.climbs) return sets === 1 ? "1 subida" : `${sets} subidas`;
   if (drill.runs) return `${fast[0]} × 20 m`;
   const [many, one] = drill.fast ? fast : [sets, reps];
-  const count = drill.reps ?? (grade ? one : Math.min(one, drill.few ?? one));
+  const count = drill.reps ?? Math.min(one, drill.most ?? one, grade ? one : (drill.few ?? one));
   const seconds = drill.hold && Math.max(5, Math.round(drill.hold[grade] * HELD[Math.min(meso, HELD.length - 1)]!));
   return `${many} × ${seconds ? `${seconds} s` : count}${drill.sides ? ", cada lado" : ""}`;
 };

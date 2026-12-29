@@ -273,7 +273,7 @@ describe("the macrocycle of a group that competes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
     expect(screen.getByRole("group", { name: "Compiten en femenil, por niveles" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Compiten en femenil, por niveles" })).getByRole("button", { name: "Nivel 6" }));
-    expect(screen.getByText("Desde 8 años. Para subir: 32,00 en la suma, con 7,60 como mínimo en cada aparato.")).toBeTruthy();
+    expect(screen.getByText("Desde 8 años. Puntos mínimos: 32,00 en la suma y 7,60 en cada aparato.")).toBeTruthy();
     expect(screen.getByText(/En México los niveles son de USA Gymnastics, que no deja copiar ni resumir/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Base 2" })).toBeNull();
   });

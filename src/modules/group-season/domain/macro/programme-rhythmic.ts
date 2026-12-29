@@ -39,6 +39,10 @@ export interface Category {
   de?: number;
   dc?: readonly [number, number];
   throws?: number;
+  /** How far apart they are in an exchange. */
+  metres?: number;
+  /** Where one rotation is enough for a risk, and what else it says of them. */
+  risk?: string;
   /** What they compete with in 2027: in the national championship and in the Copa Base. */
   apparatus: RhythmicApparatus;
   cup?: RhythmicApparatus;
@@ -149,6 +153,8 @@ export const RHYTHMIC_SKILL: Record<string, Skill> = {
   // Code, page 42: a high throw, two whole rotations under it and the catch.
   ...Object.fromEntries(
     HANDLED.flatMap(([app]): Array<[string, Skill]> => [
+      // Mexico, page 1: in Clase V, one rotation.
+      [`gk-${app}-0`, { name: `Riesgo con ${withThe(app)}: lanzamiento alto, una rotación y recogida`, value: "0,20", family: "acro", g: 2, after: [`ga-${app}-5`] }],
       [`gk-${app}-1`, { name: `Riesgo con ${withThe(app)}: lanzamiento alto, dos rotaciones y recogida`, value: "0,20", family: "acro", g: 2, after: ["gk-rot", `ga-${app}-5`] }],
       [`gk-${app}-2`, { name: `Segundo riesgo con ${withThe(app)}, con otra rotación`, value: "0,20", family: "acro", g: 2, after: [`gk-${app}-1`] }],
     ])
@@ -234,7 +240,7 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
       ? ["No se juzga: se compite a manos libres", one.cup && !group ? "Para la Copa Base y para el año que viene" : "Para el año que viene"]
       : group
         ? [`${mine.map((app) => RHYTHMIC_WORDS[app]).join(" y ")}, cinco iguales`]
-        : [`De 1 a ${one.da} dificultades de aparato`, `Hasta ${one.r} riesgos${free && free.r !== one.r ? `, y a manos libres, hasta ${free.r}` : ""}`],
+        : [`De 1 a ${one.da} dificultades de aparato`, `Hasta ${one.r} riesgos${free && free.r !== one.r ? `, y a manos libres, hasta ${free.r}` : ""}`, ...(one.risk ? [one.risk] : [])],
     d: held.length && !group ? "Los elementos de aparato, y con ellos las dificultades" : "Los elementos de aparato",
     bonus: [],
     reqs: held.length
@@ -242,13 +248,13 @@ export function rhythmicLevel(kind: Kind, n: number, exercises?: readonly Rhythm
           ...HANDLING[app].map((_, i) => req("Base", `ga-${app}-${i}`)),
           // Of the Mexican programme, a risk too in the routine with free hands: two rotations in a row.
           ...(free && app === held[0] ? [req("R", "gk-rot", "a manos libres")] : []),
-          ...(group ? [] : [req("DA", `ga-${app}-6`), req("DA", `ga-${app}-7`), req("R", `gk-${app}-1`, one.r > 2 ? "no es obligatorio: suma, y con uno se empieza" : "no es obligatorio: suma")]),
+          ...(group ? [] : [req("DA", `ga-${app}-6`), req("DA", `ga-${app}-7`), req("R", `gk-${app}-${one.risk ? 0 : 1}`, one.r > 2 ? "no es obligatorio: suma, y con uno se empieza" : "no es obligatorio: suma")]),
         ])
       : practice.flatMap((app) => HANDLING[app].flatMap(([, g], i) => (g <= (one.stage ? 2 : 1) && i < 3 ? [req("Base", `ga-${app}-${i}`)] : []))),
     comp: group || !held.length || one.r < 3 ? [] : held.map((app) => `gk-${app}-2`),
   };
   const CJ: Spec = {
-    gear: [`De ${one.dc?.[0]} a ${one.dc?.[1]} colaboraciones`, ...(one.de ? [`Mínimo ${one.de} intercambios`] : ["Sin intercambios"])],
+    gear: [`De ${one.dc?.[0]} a ${one.dc?.[1]} colaboraciones`, ...(one.de ? [`${mexico ? "" : "Mínimo "}${one.de} intercambios${one.metres ? `, a ${one.metres} metros` : ""}`] : ["Sin intercambios"])],
     d: "Lo que hacen juntas",
     bonus: [],
     reqs: [

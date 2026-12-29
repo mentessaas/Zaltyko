@@ -124,7 +124,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
 
   const itemsFor = (app: App, i: number, minutes: number): Work[] => {
     // About four minutes for each thing, with its corrections.
-    const room = clamp(Math.floor(minutes / 4), 1, 6);
+    const room = clamp(Math.floor(minutes / 4), 1, easy ? (content === "completo" || content === "medio" ? 3 : 4) : 6);
     const news = week.micro === "C" ? [] : turn(fresh(app), Math.min(3, room), i * 2 + n);
     // With routines to do, what is judged goes before the easy things of the apparatus.
     const old = held(app);
@@ -142,8 +142,9 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
         code: codeOf(track),
         kind: track.kind,
         phase: phase!,
-        sets: easy ? 2 : isNew ? 3 : 2,
-        reps: learning ? 5 : isNew ? 4 : 3,
+        // A hard week, one more of what they know; an easy one, fewer of everything.
+        sets: easy ? 2 : isNew || week.micro === "CH" ? 3 : 2,
+        reps: learning ? 5 : isNew ? 4 : easy ? 2 : 3,
         how: howOf(track, learning, isNew, inside),
       };
     });
@@ -190,7 +191,8 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
         block.note = "Con la música. Si hay que parar, se sigue desde ahí";
       } else if (content === "completo") {
         // OURS: one of each in the first week, two in the next one, and from then on a hard day and an easy one.
-        const top = week.micro === "R" ? 1 : week.micro === "C" || lately ? 2 : Math.min(most, wholes + 1);
+        // Before a competition there are no more of them than the week before.
+        const top = week.micro === "R" ? 1 : week.micro === "C" || lately ? 2 : Math.max(1, Math.min(most, wholes + 1) - (week.micro === "A" ? 1 : 0));
         const room = clamp(passes(own, length), 1, top);
         const whole = i % 2 && week.dates.length > 2 ? Math.ceil(room / 2) : room;
         block.full = whole;

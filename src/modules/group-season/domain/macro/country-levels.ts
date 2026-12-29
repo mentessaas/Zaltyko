@@ -1,6 +1,5 @@
 import type { OwnLevel } from "./own";
 import type { Sport } from "./programme";
-import { MEXICO_DOCUMENT } from "./programme-mexico";
 
 /**
  * What the levels of each country are called, how old who competes in them is and what is needed to go up: facts, from the document that is named.
@@ -14,6 +13,8 @@ export interface NamedLevel {
   ages?: string;
   /** To go up from it. */
   up?: string;
+  /** The least points that its document asks for in it, without saying what for. */
+  least?: string;
 }
 export interface NamedProgramme {
   sport: Sport;
@@ -68,8 +69,8 @@ const USAG: readonly NamedProgramme[] = [
   {
     sport: "gam",
     title: "Compiten en masculina, por niveles",
-    about: `${NOT_OURS} Las edades de cada nivel están en un manual de pago: míralas allí.`,
-    source: { text: "Reglas de USA Gymnastics, masculina", href: "https://usagym.org/pages/men/pages/rules_dev.html" },
+    about: `${NOT_OURS} Los grupos de edad de los niveles 7 a 10 están en sus reglas, página 37; la tabla entera, en su manual, que es de pago.`,
+    source: { text: "Reglas de USA Gymnastics, masculina", href: "https://usagym.org/men/rules/" },
     when: "En 2027, los campeonatos del este y del oeste son del 30 de abril al 2 de mayo, y el nacional, del 13 al 16 de mayo.",
     levels: ([3, 4, 5, 6, 7, 8, 9, 10] as const).map((n) => ({ name: `Nivel ${n}`, stage: [0, 1, 2, 3, 4, 6, 7, 8][n - 3]! })),
   },
@@ -78,7 +79,7 @@ const USAG: readonly NamedProgramme[] = [
     title: "Compiten en individual, por niveles",
     about: NOT_OURS,
     source: { text: "Reglas de USA Gymnastics, rítmica", href: "https://usagym.org/rhythmic/rules/" },
-    when: "En 2027, los regionales van del 24 de abril al 9 de mayo, y el campeonato nacional por niveles es el 12 y el 13 de junio.",
+    when: "En 2027, los regionales van del 24 de abril al 9 de mayo, y el campeonato nacional por niveles es el 12 y el 13 de junio. Son fechas provisionales.",
     levels: [
       { name: "Nivel 3", stage: 0, ages: from(6) },
       { name: "Nivel 4", stage: 1, ages: from(6) },
@@ -101,29 +102,33 @@ const USAG: readonly NamedProgramme[] = [
     ],
   },
 ];
-/** Ages, on 31 December; and the least to go up, with the least on each apparatus. FMG, national pyramid, as the call of Mexico City for 2026 has it (page 2). */
-const MEXICO_ABOUT = "Los nombres, las edades y las notas son de la Federación Mexicana.";
-const MEXICO_WHEN = "La final de la Olimpiada Nacional CONADE 2027 es entre abril y junio. La Federación Mexicana todavía no ha publicado las fechas de sus nacionales de 2027.";
-const PYRAMID = { text: "Pirámide nacional femenil", href: "https://sites.google.com/view/gimnasiaartsticafemenil/%C3%ADndice/pir%C3%A1mide-nacional" };
-const least = (sum: string, each: string) => `${sum} en la suma, con ${each} como mínimo en cada aparato`;
+/**
+ * Ages, on 31 December, and least points, from the calls of Mexico City for 2026, women's and men's, page 2 of each. The federation's own call for 2026
+ * gives the same ages, from level 7 in women's and from level 4 in men's. Of Xcel Oro the call gives two ages that do not agree: none is said here.
+ */
+const CALLS = "https://www.uniondegimnastascdmx.com/_files/ugd/";
+export const MEXICO_WHEN =
+  "La final de la Olimpiada Nacional CONADE 2027 es entre abril y junio. A 29 de diciembre de 2026, la Federación Mexicana no había publicado las fechas de sus nacionales de 2027.";
+const PYRAMID = { text: "Convocatoria femenil de Ciudad de México, 2026, página 2", href: `${CALLS}f73712_0fcd5f0387a64acea783a9a69821f40f.pdf#page=2` };
+const least = (sum: string, each: string) => `${sum} en la suma y ${each} en cada aparato`;
 const FMG: readonly NamedProgramme[] = [
   {
     sport: "gaf",
     title: "Compiten en femenil, por niveles",
-    about: MEXICO_ABOUT,
+    about: "Los nombres, las edades y los puntos son los de su convocatoria.",
     source: PYRAMID,
     when: MEXICO_WHEN,
     levels: [
       { name: "Nivel 1", stage: 0, ages: from(5) },
       { name: "Nivel 2", stage: 0, ages: from(5) },
-      { name: "Nivel 3", stage: 1, ages: from(6), up: least("32,00", "7,60") },
-      { name: "Nivel 4", stage: 2, ages: from(7), up: least("32,00", "7,60") },
-      { name: "Nivel 5", stage: 3, ages: from(8), up: least("32,00", "7,60") },
-      { name: "Nivel 6", stage: 4, ages: from(8), up: least("32,00", "7,60") },
-      { name: "Nivel 7", stage: 5, ages: from(9), up: least("32,00", "7,60") },
-      { name: "Nivel 8", stage: 6, ages: from(10), up: least("33,00", "7,60") },
-      { name: "Nivel 9", stage: 8, ages: from(12), up: least("33,00", "7,00") },
-      { name: "Nivel 10", stage: 9, ages: from(14), up: least("33,00", "7,00") },
+      { name: "Nivel 3", stage: 1, ages: from(6), least: least("32,00", "7,60") },
+      { name: "Nivel 4", stage: 2, ages: from(7), least: least("32,00", "7,60") },
+      { name: "Nivel 5", stage: 3, ages: from(8), least: least("32,00", "7,60") },
+      { name: "Nivel 6", stage: 4, ages: from(8), least: least("32,00", "7,60") },
+      { name: "Nivel 7", stage: 5, ages: from(9), least: least("32,00", "7,60") },
+      { name: "Nivel 8", stage: 6, ages: from(10), least: least("33,00", "7,60") },
+      { name: "Nivel 9", stage: 8, ages: from(12), least: least("33,00", "7,00") },
+      { name: "Nivel 10", stage: 9, ages: from(14), least: least("33,00", "7,00") },
       { name: "Junior FIG", stage: 9, ages: "14 y 15 años" },
       { name: "FIG", stage: 9, ages: from(16) },
     ],
@@ -131,12 +136,12 @@ const FMG: readonly NamedProgramme[] = [
   {
     sport: "gaf",
     title: "Compiten en femenil, en Xcel",
-    about: MEXICO_ABOUT,
+    about: "Los nombres y las edades son los de su convocatoria.",
     source: PYRAMID,
     levels: [
       { name: "Xcel Bronce", stage: 0, ages: from(6) },
       { name: "Xcel Plata", stage: 1, ages: from(6) },
-      { name: "Xcel Oro", stage: 2, ages: from(8) },
+      { name: "Xcel Oro", stage: 2 },
       { name: "Xcel Platino", stage: 4, ages: from(8) },
       { name: "Xcel Diamante", stage: 5, ages: from(9) },
     ],
@@ -144,16 +149,16 @@ const FMG: readonly NamedProgramme[] = [
   {
     sport: "gam",
     title: "Compiten en varonil, por niveles",
-    about: "Los nombres y las edades son de la Federación Mexicana.",
-    source: { text: "Convocatoria del nacional varonil 2026", href: "http://intranet.fmgimnasia.org/Archivos/EventoConvocatoria/706.pdf" },
+    about: "Los nombres y las edades son los de su convocatoria.",
+    source: { text: "Convocatoria varonil de Ciudad de México, 2026, página 2", href: `${CALLS}f73712_e2dcfbb0a06a43db9aa5ff43740f81d1.pdf#page=2` },
     when: MEXICO_WHEN,
     levels: ([[4, 0], [5, 0], [6, 0], [7, 1], [8, 2], [10, 3], [12, 4], [12, 6], [14, 7], [16, 8]] as const).map(([years, stage], i) => ({ name: `Nivel ${i + 1}`, stage, ages: from(years) })),
   },
   {
     sport: "gr",
     title: "Compiten en individual, en el programa de desarrollo",
-    about: "Los nombres y las edades son de la Federación Mexicana.",
-    source: { text: "Programa de desarrollo 2026, páginas 4 a 11", href: `${MEXICO_DOCUMENT.href}#page=4` },
+    about: "Los nombres y las edades son los de su pirámide.",
+    source: { text: "Pirámide de desarrollo de rítmica", href: `${CALLS}f73712_0428a8913a9d47ca8d07833d7f3b9c47.pdf` },
     levels: [
       { name: "N1", stage: 0, ages: from(3) },
       { name: "N2", stage: 0, ages: from(6) },

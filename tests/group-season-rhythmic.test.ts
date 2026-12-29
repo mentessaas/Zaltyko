@@ -217,6 +217,27 @@ describe("the macrocycle of a rhythmic group", () => {
     expect(weeks.slice(1).every(([hard, easy]) => easy! < hard!)).toBe(true);
   });
 
+  /** A head coach counted them: an easy week had more than the ones beside it, and the one before a competition, more than ever. */
+  it("has more in a hard week, less in an easy one, and no more routines just before a competition", () => {
+    for (const who of ALL) {
+      const { plan } = buildMacroSeason(group(who, { days: [1, 2, 4, 5], minutes: 150 }));
+      const weeks = plan.weeks.filter(({ dates, period }) => dates.length === 4 && period !== "transitorio").map((week) => ({ ...week, ...sumsOf(plan.input.level, sessionsOf(plan, week.n)) }));
+      for (const period of ["general", "especial", "competitivo"]) {
+        const mean = (micro: string) => {
+          const all = weeks.filter((one) => one.period === period && one.micro === micro).map(({ elements }) => elements);
+          return all.length ? all.reduce((sum, one) => sum + one, 0) / all.length : null;
+        };
+        const [O, R, CH] = [mean("O"), mean("R"), mean("CH")];
+        if (O && R) expect(R, `${who} ${period} easy`).toBeLessThan(O * 0.9);
+        if (O && CH) expect(CH, `${who} ${period} hard`).toBeGreaterThan(O);
+      }
+      weeks.forEach((week, i) => {
+        const before = weeks.slice(0, i).reverse().find(({ micro, content }) => micro === "O" && content === "completo");
+        if (week.micro === "A" && week.content === "completo" && before) expect(week.full, `${who} ${week.monday}`).toBeLessThanOrEqual(before.full * 1.25);
+      });
+    }
+  });
+
   it("comes back from a holiday in parts, then in halves, and jumps no higher than the routine lets", () => {
     for (const who of ["gri3", "gri5"] as const) {
       const { plan } = buildMacroSeason(group(who));

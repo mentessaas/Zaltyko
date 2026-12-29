@@ -24,13 +24,33 @@ export const BY_HAND = ["usagym.org"];
 
 export const byHand = (url) => BY_HAND.some((host) => new URL(url).hostname === host || new URL(url).hostname.endsWith(`.${host}`));
 
-/** What tells one version of a page from another: its words and the documents it links to, and not its scripts or its counters. */
-export function fingerprint(type, body) {
-  if (type === "pdf") return createHash("sha256").update(body).digest("hex").slice(0, 24);
+const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 24);
+/** Shorter than this, the page draws itself in the browser: there is nothing in it to compare. */
+const WORDS_LEAST = 200;
+
+/**
+ * What tells one version from another. Of a document, the whole of it. Of a page, the documents it links to, or its words when it links to none: never its
+ * scripts or its counters. Null when nothing can be told but that it opens: a front page, whose news are not ours to follow, or an empty page.
+ */
+export function fingerprint(type, body, kind) {
+  if (type === "pdf") return hash(body);
   const html = body.toString("utf8");
   const documents = [...html.matchAll(/href\s*=\s*["']([^"']+\.(?:pdf|docx?|xlsx?)(?:[?#][^"']*)?)["']/gi)].map(([, href]) => href.split(/[?#]/)[0]);
-  return createHash("sha256").update([...new Set(documents)].sort().join("\n")).digest("hex").slice(0, 24);
+  if (documents.length) return hash([...new Set(documents)].sort().join("\n"));
+  if (kind === "home") return null;
+  const words = html
+    .replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words.length < WORDS_LEAST ? null : hash(words);
 }
+
+/** A file of Drive is seen in a page that says nothing of it: this is where the file itself is. */
+export const fileOf = (url) => {
+  const id = /^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/.exec(url)?.[1];
+  return id ? `https://drive.google.com/uc?export=download&id=${id}` : url;
+};
 
 /** A year in the name of a document that is already behind: there should be another one. */
 export const isOld = ({ edition }, today) => {
@@ -40,19 +60,20 @@ export const isOld = ({ edition }, today) => {
 
 /** What is new between two looks. The first time there is nothing to compare with, and only what does not open is said. */
 export function compare(links, before, now, today) {
-  const found = { gone: [], changed: [], old: [], hand: [] };
+  const found = { gone: [], changed: [], old: [], hand: [], blind: [] };
   for (const link of links) {
     if (byHand(link.url)) found.hand.push(link);
     else if (!now[link.url]?.ok) {
-      // One bad day is not news: twice in a row is.
-      if (before[link.url] && !before[link.url].ok) found.gone.push({ ...link, why: now[link.url]?.why ?? "no answer" });
-    } else if (before[link.url]?.mark && now[link.url].mark !== before[link.url].mark) found.changed.push(link);
+      // One bad day is not news; twice in a row is, and only that time.
+      if (before[link.url]?.fails === 1) found.gone.push({ ...link, why: now[link.url]?.why ?? "no answer" });
+    } else if (!now[link.url].mark) found.blind.push(link);
+    else if (before[link.url]?.mark && now[link.url].mark !== before[link.url].mark) found.changed.push(link);
     if (isOld(link, today)) found.old.push(link);
   }
   return found;
 }
 
-export function report({ gone, changed, old, hand }, today) {
+export function report({ gone, changed, old, hand, blind }, today) {
   const list = (links, more = () => "") => links.map((one) => `- [ ] **${one.country}** · ${one.publisher} · [${one.title}](${one.url})${more(one)}`);
   const part = (title, about, lines) => (lines.length ? [`## ${title}`, "", about, "", ...lines, ""] : []);
   return [
@@ -62,14 +83,15 @@ export function report({ gone, changed, old, hand }, today) {
     ...part("Do not open", "Twice in a row.", list(gone, ({ why }) => ` (${why})`)),
     ...part("Of a past year", "There may already be a new edition.", list(old, ({ edition }) => ` (${edition})`)),
     ...part("To look at by hand", "Their terms do not let a program do it.", list(hand)),
+    ...part("Only known to open", "A front page, or one with nothing in it for a program to compare.", list(blind)),
   ].join("\n");
 }
 
 const wait = (time) => new Promise((done) => setTimeout(done, time));
 
-async function look({ url, type }) {
+async function look({ url, type, kind }) {
   try {
-    const answer = await fetch(url, { headers: { "user-agent": AGENT, accept: "*/*" }, redirect: "follow", signal: AbortSignal.timeout(PATIENCE) });
+    const answer = await fetch(fileOf(url), { headers: { "user-agent": AGENT, accept: "*/*" }, redirect: "follow", signal: AbortSignal.timeout(PATIENCE) });
     if (!answer.ok) return { ok: false, why: String(answer.status) };
     const size = Number(answer.headers.get("content-length") ?? 0);
     if (size > MOST) {
@@ -78,8 +100,9 @@ async function look({ url, type }) {
     }
     const body = Buffer.from(await answer.arrayBuffer());
     // A document that is now a page is not that document any more.
-    if (type === "pdf" && !/pdf|octet/.test(answer.headers.get("content-type") ?? "") && !/drive\.google\.com/.test(url)) return { ok: false, why: "no longer a PDF" };
-    return { ok: true, mark: fingerprint(/drive\.google\.com/.test(url) ? "page" : type, body) };
+    const isFile = /pdf|octet/.test(answer.headers.get("content-type") ?? "");
+    if (type === "pdf" && !isFile && fileOf(url) === url) return { ok: false, why: "no longer a PDF" };
+    return { ok: true, mark: fingerprint(isFile ? "pdf" : "page", body, kind) };
   } catch (error) {
     return { ok: false, why: error?.name === "TimeoutError" ? "no answer" : (error?.cause?.code ?? error?.name ?? "error") };
   }
@@ -100,6 +123,12 @@ async function main(args) {
       for (const link of new Map(mine.map((one) => [one.url, one])).values()) {
         now[link.url] = await look(link);
         await wait(PAUSE);
+        const { mark } = before[link.url] ?? {};
+        if (!now[link.url].mark || !mark || now[link.url].mark === mark) continue;
+        // Something is not the same. A page that is not the same twice in a minute either changes by itself, and it says nothing.
+        const again = await look(link);
+        if (again.ok && again.mark !== now[link.url].mark) now[link.url] = { ok: true, mark: null };
+        await wait(PAUSE);
       }
     })
   );
@@ -107,10 +136,10 @@ async function main(args) {
   const found = compare(links, before, now, today);
   const text = report(found, today);
   if (option("--out")) await writeFile(option("--out"), text);
-  // What did not open keeps its mark: when it comes back, it is compared with the last one seen.
-  if (state) await writeFile(state, `${JSON.stringify(Object.fromEntries(Object.entries({ ...before, ...now }).map(([url, one]) => [url, one.ok ? one : { ...one, mark: before[url]?.mark }])), null, 1)}\n`);
+  // What did not open keeps its mark, and how many times it has failed: when it comes back, it is compared with the last one seen. What is no longer linked is forgotten.
+  if (state) await writeFile(state, `${JSON.stringify(Object.fromEntries(Object.entries(now).map(([url, one]) => [url, one.ok ? one : { ...one, mark: before[url]?.mark, fails: (before[url]?.fails ?? 0) + 1 }])), null, 1)}\n`);
   const news = found.changed.length + found.gone.length;
-  console.log(`${links.length} links; ${found.changed.length} changed, ${found.gone.length} do not open, ${found.old.length} of a past year, ${found.hand.length} by hand`);
+  console.log(`${links.length} links; ${found.changed.length} changed, ${found.gone.length} do not open, ${found.old.length} of a past year, ${found.hand.length} by hand, ${found.blind.length} only known to open`);
   console.log(`news=${news > 0}`);
 }
 

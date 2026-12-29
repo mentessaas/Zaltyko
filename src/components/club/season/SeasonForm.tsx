@@ -37,7 +37,7 @@ import {
   type MacroLevel,
 } from "@/modules/group-season/domain/macro/answers";
 import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
-import { EXPERIENCE, isNamed, programmesOf } from "@/modules/group-season/domain/macro/country-levels";
+import { EXPERIENCE, isNamed, MEXICO_WHEN, programmesOf } from "@/modules/group-season/domain/macro/country-levels";
 import { OWN_NAME_MOST, startingAsks, type OwnLevel } from "@/modules/group-season/domain/macro/own";
 import type { Sport } from "@/modules/group-season/domain/macro/programme";
 import { RHYTHMIC_APPARATUS, RHYTHMIC_WORDS, type Rhythmic, type RhythmicApparatus } from "@/modules/group-season/domain/macro/programme-rhythmic";
@@ -72,8 +72,6 @@ const WHEN: Record<Sport | "conjunto", string> = {
   gr: "En 2027, el Nacional Base individual es del 13 al 18 de abril, y la Copa Base individual, del 8 al 12 de diciembre. Haz un plan para cada una.",
   conjunto: "En 2027, la Copa Base de conjuntos es del 29 de abril al 2 de mayo, y el Nacional Base de conjuntos, del 18 al 21 de noviembre. Haz un plan para cada una.",
 };
-/** Call of CONADE for 2027, page 3. The federation has not published its own dates. */
-const WHEN_MEXICO = "La final de la Olimpiada Nacional CONADE 2027 es entre abril y junio. La Federación Mexicana todavía no ha publicado las fechas de sus nacionales de 2027.";
 const toggled = <T,>(all: readonly T[], one: T) => (all.includes(one) ? all.filter((other) => other !== one) : [...all, one]);
 
 /** What she says of the group. The answer to «¿llegamos?» is there while she writes, before anything is saved. */
@@ -279,10 +277,10 @@ export function SeasonForm({
                   </Choice>
                 ))}
               </div>
-              {levels.filter(({ name: called }) => written && sport === of && draft.own?.name === called && draft.own.five === together).map(({ name: called, ages, up }) =>
-                ages || up ? (
+              {levels.filter(({ name: called }) => written && sport === of && draft.own?.name === called && draft.own.five === together).map(({ name: called, ages, up, least }) =>
+                ages || up || least ? (
                   <p key={called} className="mt-2.5 font-semibold">
-                    {[ages, up ? `Para subir: ${up}` : ""].filter(Boolean).join(". ")}.
+                    {[ages, up ? `Para subir: ${up}` : "", least ? `Puntos mínimos: ${least}` : ""].filter(Boolean).join(". ")}.
                   </p>
                 ) : null
               )}
@@ -382,7 +380,7 @@ export function SeasonForm({
             {draft.who === "peques" ? null : <DateField label={base ? "Día que compiten" : "Clase abierta, si hay"} value={draft.main ?? ""} onChange={compete} />}
             {base ? <TextField label="Competición principal" value={draft.name} onChange={(name) => change({ name, mainEvent: undefined })} /> : null}
           </div>
-          {base ? <p className="text-club-soft">El plan se cuenta hacia atrás desde el día que compiten. {written ? (programmes.find((one) => isNamed(draft.own, sport, [one]))?.when ?? "") : rhythmic?.of === "MX" ? WHEN_MEXICO : WHEN[five ? "conjunto" : sport]}</p> : null}
+          {base ? <p className="text-club-soft">El plan se cuenta hacia atrás desde el día que compiten. {written ? (programmes.find((one) => isNamed(draft.own, sport, [one]))?.when ?? "") : rhythmic?.of === "MX" ? MEXICO_WHEN : WHEN[five ? "conjunto" : sport]}</p> : null}
         </Part>
         {base ? (
           <Part title="¿Compiten antes en algún sitio?" hint={`${local === "Competición" ? "Otra competición" : `El ${local.toLowerCase()}`}, un control del club. Antes de cada una, el plan baja la carga.`}>

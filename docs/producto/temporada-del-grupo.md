@@ -80,12 +80,18 @@ Rica) cannot be copied nor summarised without its written permission (ADR-0029).
 in Mexico with the Spanish levels was one of the faults of the first version.
 
 **A level written by the club** (`own.ts`): its name, how far on they are (0 to 9, on the scale of ours) and, one by one, the elements that it asks
-for, taken from the library. It begins with a list of ours, of what groups like that usually work on, and the screen says that it is not the
-programme of any federation and that she has to compare it with hers. Everything else is as in the other levels: steps before, weeks, doses, limits.
+for, taken from the library. It begins with a list of ours (`starts.ts`), one for each two points of the scale and with something of every family that a
+routine has, and the screen says that it is not the programme of any federation and that she has to compare it with hers. It has no page of
+competition routines: those are judged by what the RFEG asks for. Everything else is as in the other levels: steps before, weeks, doses, limits.
 
 **The rhythmic programme of Mexico** (`programme-mexico.ts`) is the federation's own, not of USA Gymnastics: how many difficulties, up to what value,
 risks, apparatus difficulties, exchanges and collaborations of each class and group, and with free hands on their own count. The apparatus are those
 of the games of CONADE for 2027 and of the national calls of 2025, and the form says that they change each year.
+
+Another reader checked every number, age, score and date against its document on 29 December 2026: four were wrong and ten were said by no document, and
+all of them were corrected or taken out. A head coach's eye read eleven whole plans, and each fault is now a rule and a line of a test: what they
+get down with, the leap and the turn, the vault of the competition in its week, an easy week that is easy, a competition just after a holiday, and few
+repetitions of what is hard strength. **Still open, OURS:** how many leaps a rhythmic gymnast does in a day is not counted, as landings are in artistic.
 
 The holidays that the form proposes are those of each country: in Mexico, the ones of the school calendar of the SEP; in the United States,
 Thanksgiving and the winter break.

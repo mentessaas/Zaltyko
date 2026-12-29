@@ -1,3 +1,4 @@
+import { daysBetween } from "../dates";
 import { dayText } from "../words-of-days";
 import type { MacroSeason } from "./answers";
 import type { Content, Macro, MicroType, Period, Phase } from "./macro";
@@ -88,6 +89,8 @@ export function macroHeadline({ plan }: MacroSeason, today: string): string {
   const reqs = judged(plan);
   if (reqs.some(({ open }) => open)) return `${level.name}: los requisitos los compones tú`;
   const ready = reqs.filter(({ late }) => !late).length;
+  // Written by the club: they are its own, and not the requirements of any federation.
+  if (level.own) return ready === reqs.length ? `${level.name}, con todo lo de vuestra lista a tiempo` : `${level.name}: a tiempo, ${ready} de los ${reqs.length} de vuestra lista`;
   return ready === reqs.length ? `${level.name}, con sus ${ready} requisitos a tiempo` : `${level.name}: ${ready} de ${reqs.length} requisitos a tiempo`;
 }
 
@@ -101,11 +104,16 @@ export function macroNotes({ plan }: MacroSeason): string[] {
   const late = plan.tracks.filter((track) => track.late).map(({ said }) => said);
   const reqs = judged(plan);
   const lost = reqs.filter((one) => one.late).length;
-  const what = {
+  const what = level.own ? "Cámbialo por algo que ya dominen." : {
     gaf: "Sin ellos se pierde su requisito y, si se omiten, 1,00 de la nota final.",
     gam: "Sin ellos se pierde el punto de su sección; si la sección no se presenta, son 2,00 menos.",
     gr: "Cámbialo por algo que ya dominen: nada entra en el ejercicio sin un 3.",
   }[sport];
+  /** Seven days or more without class that end less than two weeks before a competition: they get to it without having been able to prepare it. */
+  const rushed = plan.input.meets.flatMap(({ name, date }) => {
+    const last = (plan.input.off ?? []).filter(({ from, to }) => to < date && daysBetween(from, to) >= 6 && daysBetween(to, date) <= 14).at(-1);
+    return last ? [`${name}, el ${dayText(date)}, cae a ${daysBetween(last.to, date)} días de volver de ${last.name}. Pon alguna clase en esos días, o llevad ese día un ejercicio más corto.`] : [];
+  });
   const resting = plan.weeks.filter(({ period, dates }) => period === "transitorio" && dates.length).length;
   // Who competes in men's and is already older than its level admits.
   const old = level.most && youngest > level.most ? levels.find(({ most }) => (most ?? 0) >= youngest) : undefined;
@@ -118,6 +126,7 @@ export function macroNotes({ plan }: MacroSeason): string[] {
     ...(plan.hours > youngest
       ? [`Son ${hoursText(plan.hours)} horas a la semana y ${sport === "gam" ? "el más pequeño" : "la más pequeña"} tiene ${youngest} años. Los médicos de USA Gymnastics aconsejan no pasar de tantas horas como años.`]
       : []),
+    ...rushed,
     ...(resting > REST_MOST ? [`Quedan ${resting} semanas después de competir, y lo normal es descansar de cuatro a seis. Acorta la temporada, o prepara la siguiente cuando acabe esta.`] : []),
   ];
 }

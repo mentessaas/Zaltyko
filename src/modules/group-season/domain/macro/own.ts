@@ -4,8 +4,9 @@
  * macrocycle without Zaltyko copying a programme that its owner does not let anybody copy (ADR-0029).
  */
 import { isLibrary } from "./library";
-import { closureOf, RFEG_BASE, SKILL, specOf, type App, type Level, type Skill, type Spec, type Sport } from "./programme";
+import { RFEG_BASE, SKILL, specOf, type App, type Level, type Skill, type Spec, type Sport } from "./programme";
 import { RFEG_GAM } from "./programme-men";
+import { bandOf, startOf } from "./starts";
 import { CATEGORIES, rhythmicLevel, rhythmicLevels, type RhythmicApparatus } from "./programme-rhythmic";
 
 export interface OwnLevel {
@@ -18,7 +19,6 @@ export interface OwnLevel {
 export const OWN_NAME_MOST = 40;
 /** Enough for six apparatus with ten things each. */
 export const ASKS_MOST = 60;
-export const ASKS_EACH = 12;
 
 const APPS_WRITTEN: Record<Sport, readonly App[]> = { gaf: ["VT", "UB", "BB", "FX"], gam: ["FX", "PH", "SR", "VT", "PB", "HB"], gr: ["DB"] };
 /** What she writes: in rhythmic only the body, because the apparatus and the routine come with what they compete with. */
@@ -60,10 +60,15 @@ const KNOWN = new Map(
 );
 export const knownAs = (id: string) => KNOWN.get(id) ?? id;
 
-/** What there is of ours below that point of the scale: it stands for what they already bring. */
+/** What there is of ours before that point of the scale, by the same steps of two as the starting lists: it stands for what they already bring. */
 export function broughtBy(sport: Sport, stage: number, five = false): readonly Level[] {
   const scale = sport === "gam" ? RFEG_GAM : sport === "gr" ? rhythmicLevels(five ? "conjunto" : "individual", 0) : RFEG_BASE.map((level, i) => ({ ...level, stage: i }));
-  return scale.filter((level) => (level.stage ?? 0) < stage);
+  const before = scale.filter((level) => bandOf(level.stage ?? 0) < bandOf(stage));
+  if (sport === "gr" || !bandOf(stage)) return before;
+  // And what the lists of the steps before begin with.
+  const earlier = (app: App) => Array.from({ length: bandOf(stage) }, (_, band) => startOf(sport, app, band * 2)).flat().map(knownAs);
+  const spec = Object.fromEntries(writtenApps(sport).map((app) => [app, { gear: [], d: "", bonus: [], reqs: earlier(app).map((id) => ({ code: "", skills: [id] })) }]));
+  return [...before, { id: "Antes", name: "Antes", page: 0, kind: "obligatorio", stage: stage - 1, own: true, ...(sport === "gam" ? { sport } : {}), spec }];
 }
 /** The category of ours that is nearest: from it come the time, the apparatus and how many things the five do together. */
 const nearest = (five: boolean, stage: number) => {
@@ -97,34 +102,11 @@ export function ownLevel(sport: Sport, own: OwnLevel, asks: readonly string[], e
   };
 }
 
-const JOINED = /serie|pasaje|líneas?|requisitos|seguid|sin parar|sin pausa|coreográfic|doble paso|lanzamientos de pierna/i;
-/**
- * OURS, and it says so: where to begin. What the groups at that point of the scale usually work on, one by one, for her to compare with her own
- * programme and change. Never what a federation asks for.
- */
+/** What a level written by the club begins with: ours, for her to compare with her own programme and change. Never what a federation asks for. */
 export function startingAsks(sport: Sport, stage: number): string[] {
   if (sport === "gr") {
     const one = CATEGORIES.individual[nearest(false, stage)]!;
     return [...one.jumps, ...one.balances, ...one.turns].map((fig) => `gr:DB:${fig}`);
   }
-  const scale = [...broughtBy(sport, stage + 1)].reverse();
-  return writtenApps(sport).flatMap((app) => {
-    const found: string[] = [];
-    // They compete with one vault: before that, what goes towards it.
-    const most = app === "VT" ? (stage < 3 ? 3 : 1) : 5;
-    for (const level of scale) {
-      for (const { skills } of specOf(level, app).reqs) {
-        for (const id of skills) {
-          const skill = SKILL[id]!;
-          const fig = level.propose?.[id] ?? skill.fig;
-          const next = skill.pick ? knownAs(`${sport}:${app}:${fig}`) : id;
-          if (JOINED.test(skill.name) || placeOf(next, sport) !== app || found.includes(next) || found.length >= most) continue;
-          found.push(next);
-        }
-      }
-      if (found.length >= most - 1) break;
-    }
-    // What is only a step towards another one of the list goes without saying.
-    return found.filter((id) => !found.some((other) => other !== id && closureOf([other]).has(id)));
-  });
+  return [...new Set(writtenApps(sport).flatMap((app) => startOf(sport, app, stage)).map(knownAs))];
 }

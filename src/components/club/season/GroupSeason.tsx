@@ -105,8 +105,8 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
     const here = same?.matches(":disabled") ? same.parentElement?.querySelector<HTMLElement>("button:not(:disabled)") : same;
     (here ?? title.current)?.focus({ preventScroll: !here });
   }, [answers]);
-  /** Only women's artistic has its competition routines. */
-  const women = macro !== null && sportOf(macro.plan.input.level) === "gaf";
+  /** Only women's artistic has its competition routines, and in the levels of the RFEG: they are judged by what its programme says. */
+  const women = macro !== null && sportOf(macro.plan.input.level) === "gaf" && !macro.plan.input.level.own;
   const over = answers !== null && today > answers.to;
   // The week of the next class there is.
   const now = season ? Math.max(0, season.weeks.findIndex(({ classes }) => classes.some(({ date }) => date >= today))) : 0;
@@ -375,12 +375,12 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
       club={club}
       animations={library.animations}
       arriving={
-        element && macro && onAsk
+        element && macro
           ? {
               ...element,
               sport: sportOf(macro.plan.input.level),
               taken: macro.plan.tracks.filter(({ kind }) => kind !== "next").flatMap(({ fig }) => fig?.split(/ [+/] /) ?? []),
-              onTake: (id, name) => onAsk(id, true, name),
+              onTake: onAsk && ((id, name) => onAsk(id, true, name)),
               // The address loses it without asking for the page again: what has just been added may still be on its way.
               onSeen: () => window.history.replaceState(null, "", pages.year),
             }

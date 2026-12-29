@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { startingAsks } from "@/modules/group-season/domain/macro/own";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -138,6 +139,15 @@ describe("each group sees what its sport can prepare", () => {
 });
 
 describe("the macrocycle of each sport", () => {
+  it("of a women's level that the club writes: it has no competition routines, and their address opens the year", () => {
+    const answers = compete("own-gaf" as never, { own: { name: "Nivel 7", stage: 5, five: false }, asks: startingAsks("gaf", 5) });
+    render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers, revision: 4 }, showing: "routines" })} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Nivel 7.*vuestra lista/);
+    expect(screen.queryByRole("link", { name: "Los ejercicios" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Lo que pide su nivel" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/undefined|NaN|\[object|RFEG/);
+  });
+
   it("of men's: six apparatus, no dance, and no competition routines", () => {
     render(<GroupSeason {...props(["gam"], { saved: { answers: compete("gam2"), revision: 4 }, showing: "routines" })} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Base 2 masculina, con sus 21 requisitos a tiempo");

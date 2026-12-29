@@ -98,13 +98,13 @@ export function usualHolidays(from: string, to: string, country: string | null):
         : []),
       ...(country === "US"
         ? [
-            // From Thursday to Sunday, and the school break: each district has its own.
+            // OURS, from the federal days: from Thursday to Sunday, and the week between the holidays. Each district has its own.
             { name: "Thanksgiving", from: thanksgiving(year), to: plus(thanksgiving(year), 3) },
             { name: "Vacaciones de invierno", from: `${year}-12-24`, to: `${year + 1}-01-01` },
           ]
         : country === "MX"
           ? [
-            // SEP, school calendar 2026-2027 (bulletin 235, 15 July 2026): two weeks each, from Monday of Holy Week.
+            // SEP, school calendar 2026-2027 (bulletin 235, 15 July 2026). Of the other years, OURS: the same two weeks.
             { name: "Vacaciones de invierno", from: `${year}-12-21`, to: `${year + 1}-01-06` },
             { name: "Semana Santa", from: plus(easter(year), -6), to: plus(easter(year), 6) },
           ]

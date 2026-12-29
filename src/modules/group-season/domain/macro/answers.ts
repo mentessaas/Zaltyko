@@ -213,7 +213,7 @@ export function buildMacroSeason(answers: MacroAnswers): MacroSeason {
     const plan = buildMacro({
       levels,
       level: written ? levels[0]! : levels.find(({ id }) => id === levelOf(data.who).id)!,
-      ...(written ? { brought: broughtBy(sport, data.own?.stage ?? 0, data.own?.five) } : { extras: data.asks.map((id) => ({ id, app: placeOf(id, sport)! })) }),
+      ...(written ? { brought: broughtBy(sport, data.own?.stage ?? 0, data.own?.five) } : { extras: data.asks.flatMap((id) => { const app = placeOf(id, sport); return app ? [{ id, app }] : []; }) }),
       from,
       to: answers.to > data.main ? answers.to : data.main,
       meets: [

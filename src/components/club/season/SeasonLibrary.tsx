@@ -36,7 +36,8 @@ export interface Arriving {
   sport: Sport;
   /** The numbers that the season has already. */
   taken: readonly string[];
-  onTake: Take;
+  /** Missing where the season cannot be changed now. */
+  onTake?: Take;
   /** What to do with the address that brought it here. */
   onSeen: () => void;
 }
@@ -85,8 +86,10 @@ export function SeasonLibrary({ club, animations, arriving, children }: { club: 
     setOffered(true);
     library.open({ sport: ofSport, app: came }, ofFig);
   }, [library, came, ofSport, ofFig]);
-  const take = (place: Place, { figReference, shortName }: PersonElementSummary, taken: readonly string[], onTake: Take, after: () => void) =>
-    !figReference ? null : taken.includes(figReference) ? (
+  const take = (place: Place, { figReference, shortName }: PersonElementSummary, taken: readonly string[], onTake: Take | undefined, after: () => void) =>
+    !figReference ? null : !onTake ? (
+      <p className="font-semibold">Esta temporada ahora no se puede cambiar.</p>
+    ) : taken.includes(figReference) ? (
       <p className="font-semibold">Ya está en la temporada.</p>
     ) : (
       <ClubButton

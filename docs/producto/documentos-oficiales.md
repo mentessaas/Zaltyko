@@ -11,7 +11,7 @@ over says so. The season of a group links to it, next to what its level asks for
 
 ## What it is made of
 
-`src/modules/official-docs/links.json`: 165 links in 24 countries and the FIG, each one opened on `checkedOn`. **Only the title, what it is for in
+`src/modules/official-docs/links.json`: 166 links in 23 countries and the FIG, each one opened on `checkedOn`. **Only the title, what it is for in
 our words, and the address: never a copy of a document (ADR-0029).** `links.ts` reads them; `tests/official-docs.test.ts` checks them.
 
 **USA Gymnastics is apart.** Its terms do not let a program read, copy or watch its pages, and its programmes cannot be summarised. So its links
@@ -20,8 +20,9 @@ go to the sections of its site and not to each file, and nothing of ours looks a
 ## Who keeps it up to date
 
 1. **It looks by itself, on Mondays and Thursdays.** `.github/workflows/official-docs.yml` runs `scripts/official-docs/check.mjs`: it opens every
-   link, one at a time in each site, and compares it with the last time. Of a PDF it compares the file; of a page, the documents that it links to,
-   so that a counter of visits is not news. What does not open is said the second time in a row, not the first.
+   link, one at a time in each site, and compares it with the last time. Of a PDF, also in Drive, it compares the file; of a page, the documents that it
+   links to, or its words when there are none. A page that is not the same twice in a minute changes by itself, and is not news; of front pages it
+   only says whether they open. What does not open is said once, the second time in a row.
 2. **When something has changed, it opens an issue** (`[docs] Official documents to review`), or adds to the one that is open. With no news it says
    nothing. It cannot write in the code nor in Zaltyko.
 3. **An agent reads the issue and prepares the change**, and a review lets it in. What it has to do, in this order:

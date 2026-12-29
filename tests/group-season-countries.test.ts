@@ -21,7 +21,7 @@ describe("the rhythmic programme of Mexico", () => {
     ]);
     expect(MEXICO.conjunto.map(({ name, db, cap, de, dc, throws, r }) => [name, db, cap ?? null, de, dc?.join("-"), throws, r])).toEqual([
       ["Conjunto Infantil A", 5, "0,50", 2, "5-8", 1, 1],
-      ["Conjunto Infantil B y C", 6, "0,60", 3, "6-8", 2, 1],
+      ["Conjunto Infantil B", 6, "0,60", 3, "6-8", 2, 1],
       ["Conjunto Juvenil", 6, null, 3, "6-10", 2, 1],
       ["Conjunto Mayor", 9, null, 4, "9-14", 3, 1],
     ]);
@@ -51,6 +51,10 @@ describe("the rhythmic programme of Mexico", () => {
     expect(risks("mxi2", ["cuerda"])).toEqual(["gk-cuerda-1"]);
     expect(specOf(levelOf("mxi2", ["libres", "cuerda"]), "DB").gear).toContain("A manos libres, hasta 6");
     expect(specOf(levelOf("mxi2", ["cuerda"]), "DB").gear.join()).not.toMatch(/manos libres/);
+    // In Clase V one rotation is enough, and one of the two risks has something of acrobatics.
+    expect(risks("mxi1", ["pelota"])).toEqual(["gk-pelota-0"]);
+    expect(specOf(levelOf("mxi1", ["pelota"]), "AP").gear.join()).toMatch(/preacrobático, y con una rotación vale 0,20/);
+    expect(MEXICO.conjunto.map(({ metres }) => metres)).toEqual([4, 5, 6, 8]);
   });
 });
 
@@ -61,7 +65,7 @@ describe("the levels of each country", () => {
         expect(source.href, title).toMatch(/^https?:\/\//);
         expect(new Set(levels.map(({ name }) => name)).size, title).toBe(levels.length);
         levels.reduce((before, { stage, name }) => (expect(stage, `${country} ${name}`).toBeGreaterThanOrEqual(before), stage), 0);
-        for (const one of levels) expect(Object.keys(one).every((key) => ["name", "stage", "ages", "up"].includes(key)), one.name).toBe(true);
+        for (const one of levels) expect(Object.keys(one).every((key) => ["name", "stage", "ages", "up", "least"].includes(key)), one.name).toBe(true);
       }
     }
     // USA Gymnastics lets no program look at its pages, and its documents are not linked one by one (ADR-0029).
@@ -74,8 +78,10 @@ describe("the levels of each country", () => {
   it("has the pyramid of Mexico for 2026 as its document gives it", () => {
     const [levels, xcel, men] = COUNTRY_LEVELS.MX!;
     expect(levels!.levels.map(({ ages }) => ages)).toEqual(["Desde 5 años", "Desde 5 años", "Desde 6 años", "Desde 7 años", "Desde 8 años", "Desde 8 años", "Desde 9 años", "Desde 10 años", "Desde 12 años", "Desde 14 años", "14 y 15 años", "Desde 16 años"]);
-    expect(levels!.levels.map(({ up }) => up?.match(/\d+,\d+/g)?.join(" ") ?? null)).toEqual([null, null, "32,00 7,60", "32,00 7,60", "32,00 7,60", "32,00 7,60", "32,00 7,60", "33,00 7,60", "33,00 7,00", "33,00 7,00", null, null]);
-    expect(xcel!.levels.map(({ ages }) => ages?.match(/\d+/)?.[0])).toEqual(["6", "6", "8", "8", "9"]);
+    expect(levels!.levels.map(({ least }) => least?.match(/\d+,\d+/g)?.join(" ") ?? null)).toEqual([null, null, "32,00 7,60", "32,00 7,60", "32,00 7,60", "32,00 7,60", "32,00 7,60", "33,00 7,60", "33,00 7,00", "33,00 7,00", null, null]);
+    // It says «points», and not that they are to go up. And of Oro it gives two ages that do not agree.
+    expect(levels!.levels.every(({ up }) => up === undefined)).toBe(true);
+    expect(xcel!.levels.map(({ ages }) => ages?.match(/\d+/)?.[0] ?? null)).toEqual(["6", "6", null, "8", "9"]);
     expect(men!.levels.map(({ ages }) => ages?.match(/\d+/)?.[0])).toEqual(["4", "5", "6", "7", "8", "10", "12", "12", "14", "16"]);
   });
 
