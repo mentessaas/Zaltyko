@@ -28,6 +28,7 @@ import { FAMILY_AUTOMATIC_COLLECTION_CLOSED } from "@/modules/family-portal/doma
 import { ClubDemoShell } from "./ClubDemoShell";
 import { ClubDemoSteps } from "./ClubDemoSteps";
 import { DemoToday } from "./DemoTodayLazy";
+import { GuideButton } from "./GuideButton";
 
 /** The address of a demo page: what is filtered or open, as in the real screens. */
 export type DemoQuery = Record<string, string | string[] | undefined>;
@@ -143,6 +144,7 @@ export function ClubDemoFamily({ athleteId = DEMO_FAMILY[0]! }: { athleteId?: st
   return (
     <FamilyShell active="home" title={DEMO_ORGANIZATION_NAME} demo>
       <FamilyNote />
+      <GuideButton id="familia" />
       <FamilyHome home={home} now={demoClock(now)} makeHref="/crea-tu-gimnasta" />
       <ClubDemoSteps current="familia" />
     </FamilyShell>

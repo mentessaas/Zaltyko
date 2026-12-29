@@ -2,7 +2,7 @@ import { BLOG_SLUGS } from "@/lib/seo/blog-slugs";
 
 /** Public scope of the first release. Historical implementations stay in Git. */
 export const ESSENTIAL_PUBLIC_ROUTES = [
-  "/", "/features", "/pricing",
+  "/", "/conoce", "/features", "/pricing",
   "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
   // Guides and templates for clubs (24-12-2026). Each article is in blog-slugs.ts.
   "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",

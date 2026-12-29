@@ -13,7 +13,7 @@ describe("essential launch sitemap", () => {
     const entries = await sitemap();
     const paths = entries.map(entry => new URL(entry.url).pathname);
     expect(paths).toEqual([
-      "/", "/features", "/pricing", "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
+      "/", "/conoce", "/features", "/pricing", "/gimnasia-artistica", "/gimnasia-ritmica", "/espana", "/mexico", "/pasar-de-excel",
       "/blog", "/recursos/categorias-2027", "/recursos/kit-academias",
       "/crea-tu-gimnasta", "/faq", "/contact", "/ayuda", "/terminos", "/politica-privacidad", "/contrato-datos",
       ...BLOG_SLUGS.map(slug => `/blog/${slug}`),

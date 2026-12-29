@@ -78,7 +78,7 @@ export function ClubDemoClass({ query }: { query: DemoQuery }) {
   const { lesson, item, view, disciplines, builder, season } = demoClassPlan({ sessionId: text(query.sessionId), group: text(query.groupId) });
   const here = `/owner/attendance/plan?${new URLSearchParams({ sessionId: lesson.id })}`;
   return (
-    <ClubDemoShell>
+    <ClubDemoShell guide="clase">
       <Trying group={season.group} page="clase" />
       <ClassPlan
         key={lesson.id}
@@ -103,7 +103,7 @@ export function ClubDemoClass({ query }: { query: DemoQuery }) {
 
 export function ClubDemoLibrary() {
   return (
-    <ClubDemoShell>
+    <ClubDemoShell guide="biblioteca">
       <p className="mb-5 max-w-[720px] text-lg leading-snug">
         Una muestra de la biblioteca: en tu club hay cientos más, cada uno con su valor y lo que hay que mirar.
       </p>
@@ -138,7 +138,10 @@ export function ClubDemoMore() {
   return (
     <ClubDemoShell>
       <h1 className="text-[clamp(32px,5vw,56px)] font-bold leading-none">Todo lo que hace</h1>
-      <p className="mt-3 max-w-[640px] text-lg leading-snug">Ábrelo y tócalo: es el mismo Zaltyko, con un club inventado.</p>
+      <p className="mt-3 max-w-[640px] text-lg leading-snug">
+        Ábrelo y tócalo: es el mismo Zaltyko, con un club inventado.{" "}
+        <Link href="/conoce" className="font-semibold underline underline-offset-4">Qué es y quién lo hace</Link>
+      </p>
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {MORE.map(({ href, at, title, line, ...one }) => {
           const { look } = DEMO_SEASON_GROUPS[at]!;

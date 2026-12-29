@@ -13,6 +13,7 @@ export const webLook = (color: ColorId, cut: CutId): Leotard => ({
 
 /** Each public page has its own leotard, as each group of a club. By the id of its title. */
 const PAGE_LOOKS: Record<string, Leotard> = {
+  "conoce-title": webLook("violeta", "wave"),
   "features-title": webLook("cielo", "band"),
   "pricing-title": webLook("esmeralda", "diag"),
   "blog-title": webLook("violeta", "wave"),
