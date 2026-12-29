@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CloseDays } from "@/components/club/schedule/CloseDays";
-import { daysOffReason, daysOffSpan, daysOffText, readDaysOffReason } from "@/modules/family-access/domain/days-off";
+import { daysOffSpan, daysOffText } from "@/modules/family-access/domain/days-off";
+import { daysOffReason, readDaysOffReason } from "@/modules/scheduling/domain/days-off-reason";
 
 const ORG = "10000000-0000-4000-8000-000000000001";
 const SITE = { id: "20000000-0000-4000-8000-000000000001", name: "Pabellón" };
@@ -17,7 +18,7 @@ beforeEach(() => {
   asked = [];
   done.mockReset();
   answer = ({ action, from }) =>
-    ok(action === "look" ? { classes: from === NAVIDAD.from ? 20 : 0, families: 31, untold: 4, closed: [] } : { classes: 20, families: 31, replayed: false });
+    ok(action === "look" ? { classes: from === NAVIDAD.from ? 20 : 0, families: 31, untold: 4, closed: [] } : { classes: 20, families: 31, stillCancelled: 0, replayed: false });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_url: string, init: RequestInit) => {
@@ -78,12 +79,12 @@ describe("closing the club some days", () => {
   });
 
   it("opens again after a second press", async () => {
-    answer = ({ action }) => ok(action === "look" ? { classes: 0, families: 0, untold: 0, closed: [{ ...NAVIDAD, classes: 20 }] } : { classes: 20, families: 1, replayed: false });
+    answer = ({ action }) => ok(action === "look" ? { classes: 0, families: 0, untold: 0, closed: [{ ...NAVIDAD, classes: 20 }] } : { classes: 20, families: 1, stillCancelled: 3, replayed: false });
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Volver a abrir" }));
     expect(asked.some(({ body }) => body.action === "reopen")).toBe(false);
     fireEvent.click(button("Sí, abrir y avisar"));
-    await waitFor(() => expect(done).toHaveBeenCalledWith("Abierto del 23 de diciembre al 7 de enero. 20 clases vuelven al horario. 1 familia recibe el aviso."));
+    await waitFor(() => expect(done).toHaveBeenCalledWith("Abierto del 23 de diciembre al 7 de enero. 20 clases vuelven al horario. 3 siguen canceladas, y el aviso lo dice. 1 familia recibe el aviso."));
   });
 });
 
@@ -95,7 +96,7 @@ describe("the words of the days off", () => {
   it("says one day, one month and two", () => {
     expect(daysOffSpan({ from: "2027-02-28", to: "2027-02-28" })).toBe("el domingo 28 de febrero");
     expect(daysOffSpan({ from: "2027-02-01", to: "2027-02-03" })).toBe("del 1 al 3 de febrero");
-    expect(daysOffText(NAVIDAD, "Pabellón", false)).toEqual({
+    expect(daysOffText(NAVIDAD, "Pabellón", null)).toEqual({
       title: "Sin clase del 23 de diciembre al 7 de enero",
       body: "Pabellón cierra del 23 de diciembre al 7 de enero. Después sigue el horario de siempre.\nMotivo: Navidad",
     });

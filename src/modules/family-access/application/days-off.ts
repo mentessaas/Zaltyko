@@ -1,16 +1,15 @@
 import { sql } from "drizzle-orm";
 
+import { SLOT_CHANGED } from "@/modules/scheduling/application/class-slot-service";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
+import { DAYS_OFF_LIKE, daysOffReason, readDaysOffReason, type DaysOff } from "@/modules/scheduling/domain/days-off-reason";
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 
 import {
-  DAYS_OFF_LIKE,
-  daysOffReason,
   daysOffText,
   lastDayOff,
-  readDaysOffReason,
   type DaysOffCommand,
   type DaysOffDone,
   type DaysOffLook,
@@ -44,26 +43,17 @@ async function openClasses(tx: Tx, organizationId: string, site: Site, days: { f
     where ${between(organizationId, site, days)} and s.status='scheduled' order by s.starts_at, s.id`);
 }
 
-/**
- * The ones these days off cancelled and that still fit: the class goes on, has
- * that day and hour, and nobody has put another in its place.
- */
-async function closedClasses(tx: Tx, organizationId: string, site: Site, days: { from: string; to: string; name: string }) {
+/** The ones these days off cancelled. Whatever changed since then (hour, coaches, a class that ended) changed them too. */
+async function closedClasses(tx: Tx, organizationId: string, site: Site, days: DaysOff) {
   return rows<Found>(tx, sql`select s.id::text, s.class_template_id::text from zaltyko.sessions s
     join zaltyko.class_templates ct on ct.organization_id=s.organization_id and ct.id=s.class_template_id and ct.status='active'
-      and ct.effective_from <= (s.starts_at at time zone ${site.timezone})::date
-      and (ct.effective_to is null or ct.effective_to >= (s.starts_at at time zone ${site.timezone})::date)
     where ${between(organizationId, site, days)} and s.status='cancelled' and s.cancellation_reason=${daysOffReason(days)}
-      and exists (select 1 from zaltyko.class_template_weekdays w
-        where w.organization_id=s.organization_id and w.class_template_id=s.class_template_id
-          and w.iso_weekday=extract(isodow from s.starts_at at time zone ${site.timezone})::int
-          and w.starts_at_local=(s.starts_at at time zone ${site.timezone})::time)
     order by s.starts_at, s.id`);
 }
 
 /** Who trains in any of those classes, each on its own day. */
 const gymnastsOf = (organizationId: string, site: Site, sessionIds: readonly string[]) => sql`
-  select e.athlete_id from zaltyko.sessions s
+  select distinct e.athlete_id from zaltyko.sessions s
   join zaltyko.enrollments e on e.organization_id=s.organization_id and e.class_template_id=s.class_template_id
     and e.status in ('trial','active') and e.starts_on <= (s.starts_at at time zone ${site.timezone})::date
     and (e.ends_on is null or e.ends_on >= (s.starts_at at time zone ${site.timezone})::date)
@@ -76,10 +66,10 @@ async function loadSites(tx: Tx, organizationId: string, locationIds: readonly s
   return found;
 }
 
-function assertDays(sites: Site[], { from, to }: { from: string; to: string }) {
+function assertDays(sites: Site[], { from, to }: { from: string; to: string }, looking = false) {
   for (const { timezone } of sites) {
     const today = todayIn(timezone);
-    if (from < today) throw new OperationalError("INVALID_DATE_RANGE", "El primer día ya ha pasado.", 422);
+    if (!looking && from < today) throw new OperationalError("INVALID_DATE_RANGE", "El primer día ya ha pasado.", 422);
     if (to > lastDayOff(today)) {
       throw new OperationalError("INVALID_DATE_RANGE", "Todavía es pronto: se puede cerrar con dos meses de antelación.", 422);
     }
@@ -92,7 +82,7 @@ export async function lookDaysOff(input: { actor: OperationalActor; command: Ext
   return familyAccessTransaction(async (tx) => {
     for (const locationId of locationIds) await assertFamilyManager(tx, { organizationId, locationId, actor: input.actor, allSites: false });
     const sites = await loadSites(tx, organizationId, locationIds);
-    assertDays(sites, { from, to });
+    assertDays(sites, { from, to }, true);
     let classes = 0;
     let untold = 0;
     const families = new Set<string>();
@@ -113,7 +103,9 @@ export async function lookDaysOff(input: { actor: OperationalActor; command: Ext
         untold += left?.count ?? 0;
       }
       const reasons = await rows<{ reason: string; classes: number }>(tx, sql`select s.cancellation_reason as reason, count(*)::int as classes
-        from zaltyko.sessions s where s.organization_id=${organizationId}::uuid and s.location_id=${site.id}::uuid and s.starts_at > clock_timestamp()
+        from zaltyko.sessions s
+        join zaltyko.class_templates ct on ct.organization_id=s.organization_id and ct.id=s.class_template_id and ct.status='active'
+        where s.organization_id=${organizationId}::uuid and s.location_id=${site.id}::uuid and s.starts_at > clock_timestamp()
           and s.status='cancelled' and s.cancellation_reason like ${DAYS_OFF_LIKE} group by 1`);
       for (const one of reasons) closed.set(one.reason, (closed.get(one.reason) ?? 0) + one.classes);
     }
@@ -175,7 +167,7 @@ export async function changeDaysOff(input: {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${organizationId}:sessions:${id}`}, 0))`);
     }
 
-    const result: DaysOffChange = { classes: 0, families: 0, noticeIds: [], sessionIds: [], replayed: false };
+    const result: DaysOffChange = { classes: 0, families: 0, stillCancelled: 0, noticeIds: [], sessionIds: [], replayed: false };
     for (const site of sites) {
       const found = await (opens ? closedClasses(tx, organizationId, site, command) : openClasses(tx, organizationId, site, command));
       if (!found.length) continue;
@@ -187,6 +179,11 @@ export async function changeDaysOff(input: {
       if (!changed.length) continue;
       const anchor = changed.find(({ id }) => id === found[0]!.id) ?? changed[0]!;
       const sessionIds = changed.map(({ id }) => id);
+      const [left] = opens
+        ? await rows<{ count: number }>(tx, sql`select count(*)::int as count from zaltyko.sessions s
+            where ${between(organizationId, site, command)} and s.status='cancelled' and s.cancellation_reason is distinct from ${SLOT_CHANGED}`)
+        : [];
+      const stillCancelled = left?.count ?? 0;
       const notice = await createNotice(tx, {
         organizationId,
         locationId: site.id,
@@ -195,13 +192,14 @@ export async function changeDaysOff(input: {
         sessionId: anchor.id,
         classTemplateId: anchor.class_template_id,
         groupId: null,
-        ...daysOffText({ from, to, name }, site.name, opens),
+        ...daysOffText({ from, to, name }, site.name, opens ? { stillCancelled } : null),
         dedupeKey: noticeDedupeKey([key, site.id]),
         memberId,
         recipients: recipientGuardians({ organizationId, athleteSet: gymnastsOf(organizationId, site, sessionIds), onDate: sql`${from}::date` }),
       });
       result.classes += sessionIds.length;
       result.families += notice.recipients;
+      result.stillCancelled += stillCancelled;
       result.noticeIds.push(notice.noticeId);
       result.sessionIds.push(...sessionIds);
     }

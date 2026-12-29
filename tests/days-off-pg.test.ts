@@ -12,8 +12,11 @@ vi.mock("@/lib/email/email-service", () => ({
 }));
 
 import { db } from "@/db";
+import { leaveFutureClasses, setClassCoaches } from "@/modules/coach-assignment/application/coach-assignment-service";
 import { changeDaysOff, lookDaysOff } from "@/modules/family-access/application/days-off";
 import { listFamilyNotices } from "@/modules/family-access/application/family-notice-reads";
+import { changeClassSlot } from "@/modules/scheduling/application/class-slot-service";
+import { closeClass } from "@/modules/scheduling/application/class-closing-service";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
 import { family } from "./helpers/family-fixture";
@@ -28,7 +31,7 @@ describe.skipIf(!disposablePgEnabled)("closing the club some days, on disposable
   let tops: string;
   let sur: string;
   let rosa: { userId: string; email: string };
-  let undo: (() => Promise<unknown>) | null = null;
+  const undo: Array<() => Promise<unknown>> = [];
 
   const account = async (athleteIds: string[], name: string) => {
     const userId = randomUUID();
@@ -70,11 +73,15 @@ describe.skipIf(!disposablePgEnabled)("closing the club some days, on disposable
 
   beforeAll(async () => {
     assertDisposablePostgres();
-    vi.stubEnv("ZALTYKO_FAMILY_ACCESS_ENABLED", "true");
+    for (const flag of ["ZALTYKO_FAMILY_ACCESS_ENABLED", "ZALTYKO_GROUP_CLASS_ENROLLMENT_ENABLED"]) vi.stubEnv(flag, "true");
     await db.execute(sql`alter table auth.users add column if not exists email_confirmed_at timestamptz`);
     if ((await db.execute(sql`select to_regclass('zaltyko.family_notices') is null as missing`)).rows[0]!.missing) {
       await db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261114121500_family_access_notices_candidate.sql"), "utf8")));
-      undo = () => db.execute(sql`drop table zaltyko.guardian_notification_preferences, zaltyko.family_notice_recipients, zaltyko.family_notices, zaltyko.guardian_access_invitations`);
+      undo.push(() => db.execute(sql`drop table zaltyko.guardian_notification_preferences, zaltyko.family_notice_recipients, zaltyko.family_notices, zaltyko.guardian_access_invitations`));
+    }
+    if ((await db.execute(sql`select to_regclass('zaltyko.class_template_staff') is null as missing`)).rows[0]!.missing) {
+      await db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261111180000_coach_assignment_candidate.sql"), "utf8")));
+      undo.push(() => db.execute(sql`drop table zaltyko.session_staff_overrides, zaltyko.class_template_staff`));
     }
   });
   beforeEach(async () => {
@@ -88,7 +95,7 @@ describe.skipIf(!disposablePgEnabled)("closing the club some days, on disposable
   });
   afterAll(async () => {
     vi.unstubAllEnvs();
-    await undo?.();
+    for (const step of undo.reverse()) await step();
   });
 
   it("cancels every class of those days, in every site, with one notice for each family", async () => {
@@ -123,17 +130,80 @@ describe.skipIf(!disposablePgEnabled)("closing the club some days, on disposable
     expect(await run("reopen", [5, 7])).toMatchObject({ classes: 8, families: 2 });
     expect(await cancelled(base)).toEqual([6, 20]);
     expect(await cancelled(tops)).toEqual([20]);
-    expect((await titles(rosa.userId)).sort()).toEqual([expect.stringMatching(/^Sin clase del /), expect.stringMatching(/^Sin clase el /), expect.stringMatching(/^Sí hay clase del /)]);
+    expect((await titles(rosa.userId)).sort()).toEqual([expect.stringMatching(/^Sin clase del /), expect.stringMatching(/^Sin clase el /), expect.stringMatching(/^Vuelve a haber clase del /)]);
     await expect(run("reopen", [5, 7])).rejects.toMatchObject({ status: 409 });
   });
 
-  it("does not bring back a class that has ended or that changed its hour", async () => {
+  /** Weekday of a day, as the calendar counts them. */
+  const weekdayOf = (n: number) => ((new Date(`${on(n)}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+  const slot = (templateId: string, isoWeekday: number, next: { isoWeekday: number; startsAtLocal: string; endsAtLocal: string }) =>
+    changeClassSlot({ organizationId: club.organizationId, classTemplateId: templateId, slot: { isoWeekday, startsAtLocal: "17:00" }, next, idempotencyKey: `slot-${randomUUID()}`, actor: club.owner });
+  const timetable = async (templateId: string, from: number, to: number) =>
+    (await db.execute(sql`select ((starts_at at time zone 'Europe/Madrid')::date - ${club.today}::date)::int as n, to_char(starts_at at time zone 'Europe/Madrid', 'HH24:MI') as at, to_char(ends_at at time zone 'Europe/Madrid', 'HH24:MI') as until
+      from zaltyko.sessions where class_template_id = ${templateId}::uuid and status = 'scheduled'
+        and (starts_at at time zone 'Europe/Madrid')::date between ${on(from)}::date and ${on(to)}::date order by starts_at`)).rows.map(({ n, at, until }) => `${n} ${at}-${until}`);
+
+  it("a class that changes its hour while the club is closed comes back at the new one", async () => {
+    await run("close", [8, 14], { sites: [north] });
+    await slot(base, weekdayOf(9), { isoWeekday: weekdayOf(9), startsAtLocal: "18:00", endsAtLocal: "19:00" });
+    expect(await timetable(base, 9, 9)).toEqual([]);
+    await run("reopen", [8, 14], { sites: [north] });
+    expect(await timetable(base, 8, 10)).toEqual(["8 17:00-18:30", "9 18:00-19:00", "10 17:00-18:30"]);
+  });
+
+  it("a class that moves to another day is given if that day is open, and off if it is closed", async () => {
+    // Only one day a week: Monday.
+    await db.execute(sql`delete from zaltyko.class_template_weekdays where class_template_id = ${base}::uuid and iso_weekday <> 1`);
+    await db.execute(sql`delete from zaltyko.sessions where class_template_id = ${base}::uuid and extract(isodow from starts_at at time zone 'Europe/Madrid') <> 1`);
+    const monday = Array.from({ length: 7 }, (_, n) => n + 8).find((n) => weekdayOf(n) === 1)!;
+    await run("close", [monday, monday + 1], { sites: [north] });
+    // To Friday, which is open: that week has its class.
+    const changed = await slot(base, 1, { isoWeekday: 5, startsAtLocal: "17:00", endsAtLocal: "18:30" });
+    expect(await timetable(base, monday, monday + 6)).toEqual([`${monday + 4} 17:00-18:30`]);
+    expect(changed.firstOn).not.toBeNull();
+    // And back to Tuesday, which is closed.
+    await slot(base, 5, { isoWeekday: 2, startsAtLocal: "17:00", endsAtLocal: "18:30" });
+    expect(await timetable(base, monday, monday + 6)).toEqual([]);
+    await run("reopen", [monday, monday + 1], { sites: [north] });
+    expect(await timetable(base, monday, monday + 6)).toEqual([`${monday + 1} 17:00-18:30`]);
+  });
+
+  it("a class that ends while the club is closed does not come back", async () => {
     await run("close", [5, 6], { sites: [north] });
-    await db.execute(sql`update zaltyko.class_templates set status = 'archived' where id = ${base}::uuid`);
-    await db.execute(sql`update zaltyko.class_template_weekdays set starts_at_local = '16:00', ends_at_local = '17:00' where class_template_id = ${tops}::uuid
-      and iso_weekday = extract(isodow from ${on(5)}::date)::int`);
-    expect(await run("reopen", [5, 6], { sites: [north] })).toMatchObject({ classes: 1 });
-    expect([await cancelled(base), await cancelled(tops)]).toEqual([[5, 6], [5]]);
+    await closeClass({ organizationId: club.organizationId, classTemplateId: base, lastDay: club.today, idempotencyKey: `end-${randomUUID()}`, actor: club.owner });
+    expect((await look([1, 1])).closed).toEqual([{ from: on(5), to: on(6), name: "Navidad", classes: 2 }]);
+    expect(await run("reopen", [5, 6], { sites: [north] })).toMatchObject({ classes: 2, stillCancelled: 0 });
+    expect(await timetable(base, 1, 30)).toEqual([]);
+  });
+
+  it("comes back with the coaches of now, not with who left meanwhile", async () => {
+    const coach = async (name: string) => {
+      const [{ memberId }, personId, id] = [await club.member("coach"), randomUUID(), randomUUID()];
+      await db.execute(sql`insert into zaltyko.people (id, organization_id, given_name, family_name) values (${personId}::uuid, ${club.organizationId}::uuid, ${name}, 'Prueba')`);
+      await db.execute(sql`insert into zaltyko.staff_profiles (id, organization_id, person_id, member_id, is_active) values (${id}::uuid, ${club.organizationId}::uuid, ${personId}::uuid, ${memberId}::uuid, true)`);
+      return id;
+    };
+    const [ana, eva] = [await coach("Ana"), await coach("Eva")];
+    const name = (templateId: string, staffProfileIds: string[], expectedStaffProfileIds: string[]) =>
+      setClassCoaches({ actor: club.owner, classTemplateId: templateId, command: { organizationId: club.organizationId, clientRequestId: randomUUID(), staffProfileIds, expectedStaffProfileIds } });
+    await name(base, [ana], []);
+    await name(tops, [ana], []);
+    await run("close", [5, 6], { sites: [north] });
+    await name(base, [eva], [ana]);
+    await db.transaction((tx) => leaveFutureClasses(tx, { organizationId: club.organizationId, staffProfileIds: [ana] } as never));
+    await run("reopen", [5, 6], { sites: [north] });
+    const who = async (templateId: string) =>
+      (await db.execute(sql`select distinct staff.staff_profile_id::text as id from zaltyko.sessions s join zaltyko.session_staff staff on staff.session_id = s.id
+        where s.class_template_id = ${templateId}::uuid and (s.starts_at at time zone 'Europe/Madrid')::date between ${on(5)}::date and ${on(6)}::date`)).rows.map(({ id }) => id);
+    expect([await who(base), await who(tops)]).toEqual([[eva], []]);
+  });
+
+  it("when some class stays cancelled, the notice does not say that everything is open", async () => {
+    await run("close", [6, 6], { name: "Nochebuena" });
+    await run("close", [5, 7]);
+    expect(await run("reopen", [5, 7])).toMatchObject({ classes: 6, stillCancelled: 3 });
+    expect((await titles(rosa.userId)).filter((title) => !title.startsWith("Sin clase"))).toEqual([expect.stringMatching(/^Vuelve a haber clase del /)]);
+    expect(await cancelled(base)).toEqual([6]);
   });
 
   it("closes one site and leaves the other", async () => {

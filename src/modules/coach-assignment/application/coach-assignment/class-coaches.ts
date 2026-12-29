@@ -18,6 +18,7 @@ import {
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
+import { isToCome } from "@/modules/scheduling/application/days-off-sessions";
 import { SESSION_HORIZON_TARGET_DAYS } from "@/modules/scheduling/domain/session-horizon";
 
 /** Horizonte de generación más un día de margen por la zona horaria de la sede. */
@@ -112,7 +113,7 @@ async function propagateToFutureSessions(
      and template.id = session.class_template_id
     where session.organization_id = ${input.organizationId}::uuid
       and session.class_template_id = ${input.classTemplateId}::uuid
-      and session.status = 'scheduled'
+      and ${isToCome}
       and session.starts_at > now()
       and session.starts_at <= greatest(now(), template.effective_from::timestamptz)
         + make_interval(days => ${PROPAGATION_HORIZON_DAYS}::int)

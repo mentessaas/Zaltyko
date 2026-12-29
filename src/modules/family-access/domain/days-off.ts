@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { addDays } from "@/modules/scheduling/domain/calendar";
+import type { DaysOff } from "@/modules/scheduling/domain/days-off-reason";
 import { SESSION_HORIZON_REFILL_DAYS } from "@/modules/scheduling/domain/session-horizon";
 
 /**
@@ -35,12 +36,6 @@ export const daysOffCommandSchema = z.discriminatedUnion("action", [
 ]);
 export type DaysOffCommand = z.infer<typeof daysOffCommandSchema>;
 
-export interface DaysOff {
-  from: string;
-  to: string;
-  name: string;
-}
-
 /** What looking answers: what would be cancelled, and what is already closed. */
 export interface DaysOffLook {
   classes: number;
@@ -53,15 +48,9 @@ export interface DaysOffLook {
 export interface DaysOffDone {
   classes: number;
   families: number;
+  /** After opening: classes of those days that are cancelled for another reason. */
+  stillCancelled: number;
   replayed: boolean;
-}
-
-/** It is kept in the reason of each class, so opening again finds those and no other. */
-export const daysOffReason = ({ from, to, name }: DaysOff) => `Días sin clase ${from} a ${to}: ${name}`;
-export const DAYS_OFF_LIKE = "Días sin clase ____-__-__ a ____-__-__: %";
-export function readDaysOffReason(reason: string): DaysOff | null {
-  const found = /^Días sin clase (\d{4}-\d{2}-\d{2}) a (\d{4}-\d{2}-\d{2}): (.*)$/u.exec(reason);
-  return found ? { from: found[1]!, to: found[2]!, name: found[3]! } : null;
 }
 
 export const lastDayOff = (today: string) => addDays(today, DAYS_OFF_AHEAD);
@@ -76,11 +65,16 @@ export function daysOffSpan({ from, to }: Pick<DaysOff, "from" | "to">): string 
   return `del ${format(from, from.slice(0, 7) === to.slice(0, 7) ? { day: "numeric" } : long)} al ${format(to, long)}`;
 }
 
+/** How those notices begin, and no other: they are for the whole site, though the table asks for a class. */
+export const DAYS_OFF_TITLE = "^(Sin|Sí hay|Vuelve a haber) clase (el|del) ";
+
 /** What the families read. The reason goes in its own line, as in any other change of a class. */
-export function daysOffText(days: DaysOff, site: string, open: boolean): { title: string; body: string } {
+export function daysOffText(days: DaysOff, site: string, open: { stillCancelled: number } | null): { title: string; body: string } {
   const span = daysOffSpan(days);
   return open
-    ? { title: `Sí hay clase ${span}`, body: `Al final ${site} abre ${span}, con el horario de siempre.` }
+    ? open.stillCancelled
+      ? { title: `Vuelve a haber clase ${span}`, body: `Al final ${site} abre ${span}, pero alguna clase sigue cancelada. Mira tu horario antes de ir.` }
+      : { title: `Sí hay clase ${span}`, body: `Al final ${site} abre ${span}, con el horario de siempre.` }
     : {
         title: `Sin clase ${span}`,
         body: `${site} cierra ${span}. Después sigue el horario de siempre.${days.name ? `\nMotivo: ${days.name}` : ""}`,

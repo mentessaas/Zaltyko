@@ -33,6 +33,8 @@ import {
   lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
 
+import { isToCome, settleDaysOff } from "./days-off-sessions";
+
 const SLOT_EVENT = "class_template.slot_changed";
 /** The reason a day-by-day change of hour already writes. */
 export const SLOT_CHANGED = "Cambio de horario";
@@ -153,7 +155,7 @@ export async function changeClassSlot(command: z.input<typeof commandSchema>): P
       join zaltyko.locations as location
         on location.organization_id = session.organization_id and location.id = session.location_id
       where session.organization_id = ${org} and session.class_template_id = ${template}
-        and session.status = 'scheduled' and session.starts_at > clock_timestamp()
+        and ${isToCome} and session.starts_at > clock_timestamp()
         and extract(isodow from session.starts_at at time zone location.timezone)::int = ${current.isoWeekday}
         and (session.starts_at at time zone location.timezone)::time = ${current.startsAtLocal}::time
         and (session.ends_at at time zone location.timezone)::time = ${current.endsAtLocal}::time`;
@@ -218,11 +220,19 @@ export async function changeClassSlot(command: z.input<typeof commandSchema>): P
         update zaltyko.sessions as session
         set starts_at = target.starts_at, ends_at = target.ends_at, updated_at = clock_timestamp()
         from ${targets}
-        where session.organization_id = ${org} and session.id::text = target.id and session.status = 'scheduled'
+        where session.organization_id = ${org} and session.id::text = target.id and ${isToCome}
         returning session.id
       `);
       result.sessions = moved.rows.length;
-      result.firstOn = moving.find(({ id }) => !lost.has(id))?.to ?? null;
+      const stay = moving.filter(({ id }) => !lost.has(id));
+      await settleDaysOff(tx, { organizationId, sessionIds: stay.map(({ id }) => id) });
+      const given = new Set(
+        (
+          await tx.execute(sql`select id::text from zaltyko.sessions
+            where organization_id = ${org} and class_template_id = ${template} and status = 'scheduled' and starts_at > clock_timestamp()`)
+        ).rows.map(({ id }) => String(id))
+      );
+      result.firstOn = stay.find(({ id }) => given.has(id))?.to ?? null;
     } else {
       await tx.execute(
         sql`delete from zaltyko.class_template_weekdays where organization_id = ${org} and id = ${current.id}::uuid`

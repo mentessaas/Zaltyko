@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
+import { DAYS_OFF_TITLE } from "@/modules/family-access/domain/days-off";
 import { noticeDedupeKey } from "@/modules/family-access/domain/family-access-hash";
 import {
   FAMILY_NOTICE_RECIPIENT_LIMIT,
@@ -835,6 +836,7 @@ export async function getOwnerNoticesBundle(input: {
       from zaltyko.family_notices n
       join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
       left join zaltyko.class_templates ct on ct.organization_id=n.organization_id and ct.id=n.class_template_id
+        and not (n.kind in ('session_cancelled','session_rescheduled') and n.title ~ ${DAYS_OFF_TITLE})
       left join zaltyko.groups gr on gr.organization_id=n.organization_id and gr.id=n.group_id
       where n.organization_id=${input.organizationId}::uuid and ${inLocations(sql`n.location_id`)}
         -- Nobody of the club wrote these: they are in the record of the gymnast.

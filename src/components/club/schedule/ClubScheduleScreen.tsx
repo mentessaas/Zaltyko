@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { lastDayOff, type DaysOff } from "@/modules/family-access/domain/days-off";
+import { lastDayOff } from "@/modules/family-access/domain/days-off";
+import type { DaysOff } from "@/modules/scheduling/domain/days-off-reason";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { isFamilyAccessAvailableForPage } from "@/modules/family-access/application/family-access-storage";
 import { usualHolidays } from "@/modules/group-season/domain/answers";

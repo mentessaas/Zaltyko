@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
 
 import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club-ui/request";
-import { daysOffSpan, lastDayOff, type DaysOff, type DaysOffDone, type DaysOffLook } from "@/modules/family-access/domain/days-off";
+import { daysOffSpan, lastDayOff, type DaysOffDone, type DaysOffLook } from "@/modules/family-access/domain/days-off";
+import type { DaysOff } from "@/modules/scheduling/domain/days-off-reason";
 
 import { ClubButton, GroupChip } from "../controls";
 import { fieldClass } from "./fields";
@@ -33,7 +34,8 @@ export function CloseDays({ organizationId, sites, severalSites, today, holidays
   const [seen, setSeen] = useState<{ range: string; look?: DaysOffLook; error?: string } | null>(null);
   const [closed, setClosed] = useState<DaysOffLook["closed"]>([]);
   const [asking, setAsking] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [doing, setDoing] = useState<"close" | "reopen" | null>(null);
+  const busy = doing !== null;
   const [error, setError] = useState("");
   /** The answer was lost: it may be done. */
   const [unsure, setUnsure] = useState(false);
@@ -79,7 +81,7 @@ export function CloseDays({ organizationId, sites, severalSites, today, holidays
     const body = JSON.stringify({ organizationId, locationIds: locations.split(","), action, from: which.from, to: which.to, name: which.name.trim() });
     // The same thing asked twice is done once.
     if (!keys.current.has(body)) keys.current.set(body, commandKey("club-days-off"));
-    setBusy(true);
+    setDoing(action);
     setError("");
     try {
       const done = await clubRequest<DaysOffDone>(API, {
@@ -91,14 +93,14 @@ export function CloseDays({ organizationId, sites, severalSites, today, holidays
       onDone(
         action === "close"
           ? `Cerrado ${span}. ${many(done.classes, "clase cancelada", "clases canceladas")}.${told(done.families)}`
-          : `Abierto ${span}. ${many(done.classes, "clase vuelve", "clases vuelven")} al horario.${told(done.families)}`
+          : `Abierto ${span}. ${many(done.classes, "clase vuelve", "clases vuelven")} al horario.${done.stillCancelled ? ` ${many(done.stillCancelled, "sigue cancelada", "siguen canceladas")}, y el aviso lo dice.` : ""}${told(done.families)}`
       );
     } catch (cause) {
       const refused = cause instanceof ClubRequestError && cause.answered;
       if (refused) keys.current.delete(body);
       setUnsure(!refused);
       setError(errorText(cause));
-      setBusy(false);
+      setDoing(null);
     }
   }
 
@@ -191,7 +193,7 @@ export function CloseDays({ organizationId, sites, severalSites, today, holidays
       ) : null}
       <p className="flex flex-wrap gap-2">
         <ClubButton type="submit" disabled={busy || !look?.classes}>
-          {busy && !asking ? "Cerrando…" : "Cerrar y avisar"}
+          {doing === "close" ? "Cerrando…" : "Cerrar y avisar"}
         </ClubButton>
         <ClubButton tone="soft" disabled={busy} onClick={unsure ? onLeaveAndRead : onClose}>
           Volver
@@ -211,7 +213,7 @@ export function CloseDays({ organizationId, sites, severalSites, today, holidays
                     <b className="font-semibold">{one.name || "Sin motivo"}</b>, {daysOffSpan(one)}. {many(one.classes, "clase", "clases")}.
                   </span>
                   <ClubButton tone="soft" disabled={busy} onClick={() => (asking === id ? void send("reopen", one) : setAsking(id))}>
-                    {asking !== id ? "Volver a abrir" : busy ? "Abriendo…" : "Sí, abrir y avisar"}
+                    {asking !== id ? "Volver a abrir" : doing === "reopen" ? "Abriendo…" : "Sí, abrir y avisar"}
                   </ClubButton>
                 </li>
               );

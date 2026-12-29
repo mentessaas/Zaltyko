@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { cn } from "@/lib/utils";
 import type { getClassChoices, WeekClass } from "@/modules/scheduling/application/club-week";
-import type { DaysOff } from "@/modules/family-access/domain/days-off";
+import type { DaysOff } from "@/modules/scheduling/domain/days-off-reason";
 import { addDays, isoWeekday, localDateOf } from "@/modules/scheduling/domain/calendar";
 
 import { ClassBlock } from "../ClassBlock";
