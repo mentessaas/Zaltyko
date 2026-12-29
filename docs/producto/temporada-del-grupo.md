@@ -109,6 +109,9 @@ all of them were corrected or taken out. A head coach's eye read eleven whole pl
 get down with, the leap and the turn, the vault of the competition in its week, an easy week that is easy, a competition just after a holiday, and few
 repetitions of what is hard strength.
 
+The apparatus are called as the federation of the country writes them, with the same words as the events between clubs (`appWord` in `words.ts`): in Mexico,
+«Viga de equilibrio», «Barras asimétricas», «Caballo con arzones» and «Anillos». The names of the elements are still the ones of Spain.
+
 The holidays that the form proposes are those of each country: in Mexico, the ones of the school calendar of the SEP; in the United States,
 Thanksgiving and the winter break.
 

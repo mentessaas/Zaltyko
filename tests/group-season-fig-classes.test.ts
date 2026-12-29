@@ -7,7 +7,8 @@ import { whyNoProgramme } from "@/modules/group-season/domain/macro/countries";
 import { FIG_MANUAL, FIG_YOUNGEST, figClassAt, figClasses } from "@/modules/group-season/domain/macro/fig-classes";
 import { ownLevel, placeOf, startingAsks, writtenApps, writtenFor } from "@/modules/group-season/domain/macro/own";
 import { SKILL, specOf } from "@/modules/group-season/domain/macro/programme";
-import { macroNotes } from "@/modules/group-season/domain/macro/words";
+import { APP_WORDS, appWord, macroNotes } from "@/modules/group-season/domain/macro/words";
+import { apparatusOf } from "@/modules/club-events/domain/competition";
 
 /** Read by hand in the three manuals of the age group programme of the FIG, edition 1, 2021. */
 describe("the classes of the International Federation", () => {
@@ -75,6 +76,15 @@ describe("the classes of the International Federation", () => {
     for (const stage of [8, 9]) has("gam", stage, "PH", /en un arco/i);
     for (const stage of [6, 7, 8, 9]) has("gam", stage, "SR", /plancha/i);
     for (const stage of [8, 9]) has("gam", stage, "SR", /fuerza al pino/i);
+  });
+});
+
+describe("the names of the apparatus", () => {
+  it("are the ones of the events between clubs in Mexico, and the ones of Spain where nothing else is known", () => {
+    const names = (apps: ReadonlyArray<keyof typeof APP_WORDS>) => apps.map((app) => appWord(app, "MX"));
+    expect(names(["VT", "UB", "BB", "FX"])).toEqual(apparatusOf("gaf", "MX"));
+    expect(names(["FX", "PH", "SR", "VT", "PB", "HB"])).toEqual(apparatusOf("gam", "MX"));
+    for (const country of ["ES", "US", "constructor", null, undefined]) expect(appWord("BB", country)).toBe("Barra");
   });
 });
 

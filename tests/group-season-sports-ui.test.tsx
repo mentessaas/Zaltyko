@@ -134,6 +134,9 @@ describe("each group sees what its sport can prepare", () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(calls()[0].answers).toMatchObject({ who: "own-gam", own: { name: "Nivel 4", stage: 1, five: false } });
     await waitFor(() => expect(screen.getByText(/Con la lista de Zaltyko, sin cambiar todavía/)).toBeTruthy());
+    // The apparatus, as its federation writes them: in the list and in every class.
+    for (const name of ["Manos libres", "Caballo con arzones", "Anillos", "Salto de caballo", "Barras paralelas", "Barra fija"]) expect(screen.getByRole("heading", { level: 3, name })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Caballo con arcos|^Anillas$|^Suelo$/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/RFEG|undefined|NaN/);
   }, SLOW);
 });

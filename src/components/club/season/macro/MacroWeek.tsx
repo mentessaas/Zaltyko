@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useContext, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { MacroSeason } from "@/modules/group-season/domain/macro/answers";
@@ -13,6 +13,7 @@ import { dayNumber, fullDay, spanText, weekdayOf } from "@/modules/group-season/
 
 import { ClubIcon } from "../../ClubIcon";
 import { ClubButton } from "../../controls";
+import { SeasonCountry } from "../words-of-country";
 import { isLive, MICRO_TONE } from "./MacroChart";
 import { SessionParts } from "./SessionParts";
 
@@ -32,6 +33,7 @@ export function MacroWeek({
   onWeek: (week: number) => void;
 }) {
   const { weeks } = season;
+  const country = useContext(SeasonCountry);
   const one = weeks[week]!;
   const { plan } = one;
   const sport = sportOf(plan.input.level);
@@ -68,7 +70,7 @@ export function MacroWeek({
     ["Horas", hoursText(Math.round(sessions.reduce((sum, session) => sum + lengthOf(session), 0) / 15) / 4), one.dates.length === 1 ? "1 sesión" : `${one.dates.length} sesiones`],
   ];
   const unseen = [...new Set(sessions.flatMap(({ blocks }) => blocks.flatMap((block) => block.unseen)))];
-  const short = one.meets.length && one.n !== plan.main ? notYetAt(plan, one.n) : null;
+  const short = one.meets.length && one.n !== plan.main ? notYetAt(plan, one.n, country) : null;
   const what = [...one.meets.map(({ name, date }) => `${name}, el ${fullDay(date)}`), ...one.controls];
   return (
     <section className="mt-9 print:mt-0 print:break-before-page">

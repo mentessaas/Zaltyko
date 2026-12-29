@@ -11,12 +11,13 @@ import { appsOf, FOR_ALL, SKILL, specOf, sportOf, type App, type Level, type Req
 import { writtenApps } from "@/modules/group-season/domain/macro/own";
 import { FOR_ALL_MEN } from "@/modules/group-season/domain/macro/programme-men";
 import { FOR_ALL_RHYTHMIC } from "@/modules/group-season/domain/macro/programme-rhythmic";
-import { APP_WORDS, decimal, PHASE_WORDS } from "@/modules/group-season/domain/macro/words";
+import { decimal, PHASE_WORDS } from "@/modules/group-season/domain/macro/words";
 import { dayNumber, monthOf } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubButton } from "../../controls";
 import { PlaceIcon } from "../PlaceIcon";
 import { FigCodes, useSeasonLibrary } from "../SeasonLibrary";
+import { useAppWord } from "../words-of-country";
 import { PLACE } from "./SessionParts";
 
 const PHASE_TONE: Record<Phase, string> = {
@@ -238,6 +239,7 @@ function Sheet({
   onAsk?: (id: string, on: boolean, name: string) => void;
 }) {
   const library = useSeasonLibrary();
+  const appWord = useAppWord();
   const { level } = plan.input;
   const spec = specOf(level, app);
   const rhythmic = sportOf(level) === "gr";
@@ -270,7 +272,7 @@ function Sheet({
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 print:break-after-avoid">
         <h3 className="flex items-center gap-2.5 text-2xl font-bold">
           <PlaceIcon place={PLACE[app]} />
-          {app === "AP" && level.handles ? `Aparato: ${level.handles.join(" y ").toLowerCase()}` : APP_WORDS[app]}
+          {app === "AP" && level.handles ? `Aparato: ${level.handles.join(" y ").toLowerCase()}` : appWord(app)}
         </h3>
         <p>
           {points === null ? "Requisitos a tiempo" : rhythmic ? "Suman" : "Nota D que se prepara"}{" "}
@@ -306,7 +308,7 @@ function Sheet({
           className="mt-4 print:hidden"
           onClick={() => library.choose({ sport: sportOf(level), app }, mine.flatMap(({ fig }) => fig?.split(/ [+/] /) ?? []), (id, name) => onAsk(id, true, name))}
         >
-          Añadir de la biblioteca <span className="sr-only">en {APP_WORDS[app].toLowerCase()}</span>
+          Añadir de la biblioteca <span className="sr-only">en {appWord(app).toLowerCase()}</span>
         </ClubButton>
       ) : null}
     </article>

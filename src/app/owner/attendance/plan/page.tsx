@@ -145,6 +145,7 @@ export default async function ClassPlanPage({
             href: `/owner/attendance/temporada?${new URLSearchParams({ ...at, groupId: season.groupId, sessionId: query.data.sessionId })}`,
             ready: season.answers !== null,
             day: today,
+            country: season.country,
           }
         }
         mine={found.mine}

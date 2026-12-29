@@ -212,7 +212,7 @@ describe.skipIf(!disposablePgEnabled)("the season of a group on disposable Postg
 
   it("tells the plan of a class which season it belongs to", async () => {
     const asked = { ...at(), sessionId: session };
-    expect(await getSeasonOfClass(asked)).toMatchObject({ groupId: group, groupName: "Base 1", answers: null });
+    expect(await getSeasonOfClass(asked)).toMatchObject({ groupId: group, groupName: "Base 1", answers: null, country: "ES" });
     await save(coach);
     expect(await getSeasonOfClass(asked)).toMatchObject({ groupId: group, answers });
     expect(await getSeasonOfClass({ ...asked, organizationId: other.organizationId })).toBeNull();
