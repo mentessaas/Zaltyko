@@ -426,7 +426,7 @@ describe("moving her to another group", () => {
     answers.push([/record/, () => record(NOA, extra)], [/athletes\?/, () => list([NOA, VERA])]);
     render(<ClubGymnasts {...props({ scope: { ...props().scope, canMove: true }, ...more })} />);
     await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
-    await user.click(await screen.findByRole("button", { name: "Cambiar de grupo" }));
+    await user.click(await screen.findByRole("button", { name: "Cambiar o dejar el grupo" }));
   };
   const pick = (group: string) => user.click(within(screen.getByRole("group", { name: /¿A cuál pasa\?/ })).getByRole("button", { name: group }));
 
@@ -518,12 +518,27 @@ describe("moving her to another group", () => {
     expect(calls(/moves/)[0]!.url).toContain("fromGroupId=mini");
   });
 
+  it("lets her just leave the group, with the classes and the fee said first", async () => {
+    const leave = { ...MOVE, toGroupId: null, joins: [], leftWithoutClass: true, fee: null, feeFrom: null, invoices: [{ month: "2026-12", before: { state: "goes_out", amountCents: 4500 }, after: { state: "not_on_it", amountCents: null } }] };
+    answers = [[/leave/, (_url, init) => (init?.method === "POST" ? { athleteId: "noa", fromGroupId: "base", movesOn: "2026-12-23", replayed: false } : leave)]];
+    await open();
+    await user.click(screen.getByRole("button", { name: "A ninguno, solo lo deja" }));
+    const summary = await screen.findByRole("region", { name: "Deja Base 3" });
+    expect(summary.textContent).toContain("Noa no estará en ninguna lista ni tendrá cuota.");
+    expect(summary.textContent).toContain("Prepárala antes de que lo deje");
+    await user.dblClick(within(summary).getByRole("button", { name: "Sí, lo deja" }));
+    expect(await screen.findByText("Noa ya no está en Base 3.")).toBeTruthy();
+    const posts = asked.filter(({ init }) => init?.method === "POST");
+    expect(posts.map(({ url }) => url)).toEqual(["/api/v1/owner/groups/base/leave"]);
+    expect(JSON.parse(String(posts[0]!.init!.body))).toEqual({ organizationId: "org", athleteId: "noa" });
+  });
+
   it("is not there while groups and classes are apart", async () => {
     answers = [[/record/, () => record(NOA)]];
     render(<ClubGymnasts {...props()} />);
     await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
     await screen.findByRole("button", { name: "Añadir a otro grupo" });
-    expect(screen.queryByRole("button", { name: "Cambiar de grupo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cambiar o dejar el grupo" })).toBeNull();
   });
 });
 
@@ -663,5 +678,37 @@ describe("facts", () => {
   it("never guesses the country of a phone", () => {
     expect(whatsappHref("0034 600 11 22 33")).toBe("https://wa.me/34600112233");
     expect(whatsappHref("600 11 22 33")).toBeNull();
+  });
+});
+
+describe("leaving the club and coming back", () => {
+  const open = async (extra: Partial<AthleteRecord> = {}, scope = {}) => {
+    answers.push([/record/, () => record(NOA, extra)], [/athletes\?/, () => list([NOA])]);
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, canPlace: true, edit: { country: "ES" }, ...scope } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Entrena" });
+  };
+  const gone = { athlete: { ...record(NOA).athlete, isActive: false }, groups: [], classes: [] };
+
+  it("says what it means and does it only once she says yes", async () => {
+    answers = [[/archive/, () => ({ athleteId: "noa", isActive: false })]];
+    await open();
+    await user.click(screen.getByRole("button", { name: "Deja el club" }));
+    expect(screen.getByText("¿Noa deja el club?")).toBe(document.activeElement);
+    expect(asked.filter(({ url }) => url.includes("archive"))).toHaveLength(0);
+    await user.dblClick(screen.getByRole("button", { name: "Sí, deja el club" }));
+    await waitFor(() => expect(asked.filter(({ url }) => url.includes("archive")).map(({ init }) => init!.method)).toEqual(["POST"]));
+  });
+
+  it("brings her back from her record", async () => {
+    answers = [[/archive/, () => ({ athleteId: "noa", isActive: true })]];
+    await open(gone);
+    await user.click(screen.getByRole("button", { name: "Vuelve al club" }));
+    await waitFor(() => expect(asked.filter(({ url }) => url.includes("archive")).map(({ init }) => init!.method)).toEqual(["DELETE"]));
+  });
+
+  it("is not offered to who does not have every site", async () => {
+    await open({}, { canPlace: false });
+    expect(screen.queryByRole("button", { name: "Deja el club" })).toBeNull();
   });
 });

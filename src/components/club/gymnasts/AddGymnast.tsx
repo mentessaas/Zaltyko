@@ -330,7 +330,7 @@ function AddForm({
           <p className="text-club-soft">
             Todavía no hay grupos.{" "}
             <Link
-              href={`/owner/groups?${query}`}
+              href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "grupo" })}`}
               onClick={onClose}
               className="font-semibold text-club-ink underline underline-offset-4"
             >

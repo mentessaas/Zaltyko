@@ -26,6 +26,8 @@ export interface ClubHomeProps {
   home: Home;
   /** She came to invite somebody. */
   inviting?: boolean;
+  /** Opened to create a group, from where one was missing. */
+  newGroup?: boolean;
   /** Writing to the families from their own screen. */
   canWrite?: boolean;
   /** Coaches who ask whether their job here is true: only for who runs the club. */
@@ -41,11 +43,11 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, canWrite = false, questions = [], seasons = null }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, questions = [], seasons = null }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
-  const [open, setOpen] = useState<"group" | "academy" | null>(null);
+  const [open, setOpen] = useState<"group" | "academy" | null>(newGroup && !readOnly && home.programs.length && home.sites.length ? "group" : null);
   const [group, setGroup] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [refreshing, startRefresh] = useTransition();

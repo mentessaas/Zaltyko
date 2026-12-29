@@ -51,9 +51,11 @@ const GUIDES: Record<string, Partial<Pick<HelpArticle, "title" | "summary">> & P
     summary: "En un paso: deja las listas del grupo viejo y sale en las del nuevo.",
     steps: [
       "Abre su ficha en Gimnastas.",
-      "En «Entrena», pulsa «Cambiar de grupo» y toca el grupo nuevo.",
+      "En «Entrena», pulsa «Cambiar o dejar el grupo» y toca el grupo nuevo.",
       "Antes de confirmar ves en qué listas sale y cuánto pagará.",
       "Si va a entrenar en los dos, pulsa «Añadir a otro grupo».",
+      "Si solo deja el grupo, pulsa «A ninguno, solo lo deja».",
+      "Si se va del club, baja del todo en su ficha y pulsa «Deja el club»: se guarda su historial y puede volver.",
     ],
   },
   "crear-clases": {

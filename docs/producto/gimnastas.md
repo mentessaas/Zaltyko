@@ -25,7 +25,7 @@ days and hours, and levels when they are on. "Cómo va" opens the panel for her 
 - Without a list in 90 days it says so. It does not say she had no classes: perhaps nobody took the list.
 
 - WhatsApp only appears when the phone has its country prefix: guessing one could write to a stranger.
-- **"Cambiar de grupo"** moves her from one group to another of the same site in one step (`GET`/`POST /groups/{id}/moves`): she leaves the
+- **"Cambiar o dejar el grupo"** moves her from one group to another of the same site in one step (`GET`/`POST /groups/{id}/moves`): she leaves the
   classes of the old one, joins those of the new one and takes its fee. First it says which lists she leaves and joins and, only to who sees
   money, what she pays now, what she will and from which month, and whether this month's fee goes out as always, is lost or stops; nothing
   changes until "Pasar a…". Without a free place it says where and offers nothing. It

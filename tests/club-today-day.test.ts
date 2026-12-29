@@ -119,11 +119,11 @@ describe("the five sections", () => {
       organizationId: "org", locationId: "site", pathname,
     });
 
-  it("shows the owner all five and keeps the old screens inside them", () => {
+  it("shows the owner all five, without the old screens that repeat them", () => {
     const all = sections("owner");
     expect(all.map(({ label }) => label)).toEqual(["Hoy", "Gimnastas", "Horario", "Cobros", "Club"]);
     expect(all.flatMap(({ links }) => links.map(({ label }) => label))).toEqual([
-      "Hoy", "Gimnastas", "Grupos", "Inscripciones", "Solicitudes", "Documentos", "Semana", "Clases", "Cobros", "Cuotas del mes", "Club",
+      "Hoy", "Gimnastas", "Solicitudes", "Documentos", "Semana", "Cobros", "Cuotas del mes", "Club",
     ]);
   });
 
@@ -139,13 +139,13 @@ describe("the five sections", () => {
     const manager = sections("manager", "/owner/groups", "selected");
     expect(manager.map(({ label }) => label)).toEqual(["Hoy", "Gimnastas", "Horario", "Club"]);
     expect(manager[1]).toMatchObject({ active: true, href: "/owner/athletes?organizationId=org&locationId=site" });
-    expect(manager[1]!.links.map(({ label }) => label)).toEqual(["Gimnastas", "Grupos", "Inscripciones", "Solicitudes", "Documentos"]);
+    expect(manager[1]!.links.map(({ label }) => label)).toEqual(["Gimnastas", "Solicitudes", "Documentos"]);
   });
 
   it("marks one section for every screen, old ones included", () => {
     for (const [path, label] of [
       ["/owner", "Hoy"], ["/owner/attendance", "Hoy"], ["/owner/athletes/import", "Gimnastas"], ["/owner/skills/evaluate", "Gimnastas"],
-      ["/owner/classes", "Horario"], ["/owner/monthly-invoices", "Cobros"], ["/owner/subscription", "Club"], ["/owner/staff", "Club"], ["/owner/settings", "Club"],
+      ["/owner/classes", "Horario"], ["/owner/groups", "Gimnastas"], ["/owner/enrollments", "Gimnastas"], ["/owner/monthly-invoices", "Cobros"], ["/owner/subscription", "Club"], ["/owner/staff", "Club"], ["/owner/settings", "Club"],
     ] as const) {
       expect(sections("owner", path).filter(({ active }) => active).map((section) => section.label), path).toEqual([label]);
     }

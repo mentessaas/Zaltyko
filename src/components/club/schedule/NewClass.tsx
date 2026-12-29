@@ -169,7 +169,7 @@ export function NewClass({
         <p className="text-lg">Las clases son de un grupo. Crea el primero y vuelve aquí.</p>
         <p className="flex flex-wrap gap-2">
           <ClubButton asChild>
-            <Link href={`/owner/groups?${new URLSearchParams({ organizationId })}`}>Crear un grupo</Link>
+            <Link href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "grupo" })}`}>Crear un grupo</Link>
           </ClubButton>
           <ClubButton tone="ghost" onClick={onClose}>
             Cancelar

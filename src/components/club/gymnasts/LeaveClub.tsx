@@ -56,7 +56,7 @@ export function LeaveClub({
         <p>{givenName} dejó el club. Si vuelve, recuperas su ficha con todo su historial, y después la pones en su grupo.</p>
         {problem}
         <ClubButton aria-disabled={busy} onClick={() => void change()}>
-          {busy ? "Un momento…" : again ? "Volver a intentarlo" : `${givenName} vuelve al club`}
+          {busy ? "Un momento…" : again ? "Volver a intentarlo" : "Vuelve al club"}
         </ClubButton>
       </div>
     );
@@ -71,7 +71,7 @@ export function LeaveClub({
         }}
         className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
       >
-        {givenName} deja el club
+        Deja el club
       </button>
     );
   }
