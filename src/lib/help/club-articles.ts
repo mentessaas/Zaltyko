@@ -38,12 +38,12 @@ const GUIDES: Record<string, Partial<Pick<HelpArticle, "title" | "summary">> & P
     ],
   },
   "editar-atletas": {
-    summary: "Su nombre, su familia o su grupo, desde su ficha.",
+    summary: "Su nombre, su cumpleaños y el teléfono de su familia, desde su ficha.",
     steps: [
       "En Gimnastas, búscala por su nombre o por el de alguien de su familia.",
       "Tócala para abrir su ficha.",
-      "Abajo del todo, pulsa «Cambiar nombre, familia o grupo, o archivar la ficha».",
-      "Guarda los cambios.",
+      "Abajo del todo, pulsa «Cambiar sus datos», cámbialos y guarda.",
+      "El teléfono de su madre o de su padre está en «Familia»: pulsa «Cambiar teléfono o correo».",
     ],
   },
   "asignar-clases": {
