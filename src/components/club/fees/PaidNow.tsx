@@ -72,7 +72,7 @@ export function PaidNow({
           <ClubButton aria-disabled={busy} onClick={() => void pay()}>
             {busy ? "Guardando…" : again ? "Volver a intentarlo" : `Guardar ${money(charge.cents, charge.currency)} ${how}`}
           </ClubButton>
-          <p className="text-[15px] text-club-soft">Compruébalo antes: después no se puede corregir.</p>
+          <p className="text-[15px] text-club-soft">Si te equivocas, en Cobros puedes quitarlo.</p>
         </>
       ) : null}
     </>
