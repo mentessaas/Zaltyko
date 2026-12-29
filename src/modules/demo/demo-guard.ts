@@ -125,7 +125,7 @@ export function createDemoFetch(options: DemoFetchOptions): typeof fetch {
       return baseFetch(input, init);
     }
 
-    if (method === "POST" && practice?.has(url.pathname)) {
+    if (!READ_METHODS.has(method) && practice?.has(url.pathname)) {
       report(method, url.pathname, "served");
       return new Response(JSON.stringify(practice.get(url.pathname)), {
         status: 200,

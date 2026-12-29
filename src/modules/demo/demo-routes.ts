@@ -67,6 +67,11 @@ const CLUB_TO_DEMO: ReadonlyMap<string, string> = new Map([
   ["/owner/calendar", "/demo/clases"],
   ["/owner/athletes", "/demo/gimnastas"],
   ["/owner/payments", "/demo/cuotas"],
+  ["/owner/semana", "/demo/semana"],
+  ["/owner/attendance/temporada", "/demo/temporada"],
+  ["/owner/attendance/plan", "/demo/clase"],
+  ["/owner/skills/biblioteca", "/demo/biblioteca"],
+  ["/owner/club", "/demo/mas"],
   ["/familia", "/demo/familia"],
   ["/familia/cuotas", "/demo/familia/cuotas"],
 ]);
@@ -76,7 +81,8 @@ export function clubDemoHrefFor(href: string): string | null {
   const url = new URL(href, PLACEHOLDER_ORIGIN);
   const path = normalizePath(url.pathname);
   const athlete = /^\/familia\/gimnastas\/([^/]+)$/.exec(path);
-  const to = athlete ? `/demo/familia/gimnastas/${athlete[1]}` : CLUB_TO_DEMO.get(path);
+  const diploma = /^\/(?:owner\/skills\/diploma|familia\/gimnastas)\/[^/]+(?:\/diplomas)?\/[^/]+$/.test(path) && !athlete;
+  const to = athlete ? `/demo/familia/gimnastas/${athlete[1]}` : diploma ? "/demo/diploma" : CLUB_TO_DEMO.get(path);
   return to ? `${to}${url.search}${url.hash}` : DEMO_UNAVAILABLE_PATH;
 }
 

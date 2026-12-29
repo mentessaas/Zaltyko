@@ -106,7 +106,11 @@ describe("where the links of the new screens go in the demo", () => {
     ["/familia/gimnastas/x", "/demo/familia/gimnastas/x"],
     ["/owner/club", "/demo/mas"],
     ["/owner/monthly-invoices", "/demo/mas"],
-    ["/familia/gimnastas/x/diplomas/y", "/demo/mas"],
+    ["/familia/gimnastas/x/diplomas/y", "/demo/diploma"],
+    ["/owner/semana", "/demo/semana"],
+    ["/owner/attendance/temporada?groupId=g", "/demo/temporada?groupId=g"],
+    ["/owner/attendance/plan?sessionId=s", "/demo/clase?sessionId=s"],
+    ["/owner/skills/biblioteca", "/demo/biblioteca"],
   ])("%s goes to %s", (real, demo) => {
     expect(clubDemoHrefFor(real)).toBe(demo);
   });
