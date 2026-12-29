@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   runCronWithLease: vi.fn(),
   eraseLeads: vi.fn(),
   eraseNames: vi.fn(async () => ({ events: 0, entries: 0 })),
+  eraseWaitlist: vi.fn(async () => 0),
   loggerInfo: vi.fn(),
   loggerError: vi.fn(),
 }));
@@ -62,6 +63,7 @@ vi.mock("@/modules/element-library/application/notices", () => ({
 vi.mock("@/lib/growth/lead-retention", () => ({
   eraseExpiredContactLeads: mocks.eraseLeads,
 }));
+vi.mock("@/modules/saas-billing/application/first-clubs", () => ({ eraseExpiredClubWaitlist: mocks.eraseWaitlist }));
 vi.mock("@/modules/club-events/application/purge", () => ({ eraseEventNames: mocks.eraseNames }));
 vi.mock("@/modules/element-library/application/withdrawals", () => ({
   listCatalogElementsForReview: mocks.listElements,
@@ -490,7 +492,7 @@ describe("cron de conservación de solicitudes de contacto", () => {
         erasedEmailLogs: 0,
         unlinkedAcademyTrials: 0,
         batches: 0,
-        eventNames: { events: 0, entries: 0 },
+        eventNames: { events: 0, entries: 0 }, waitlistClubs: 0,
       },
     });
     expect(mocks.loggerInfo).toHaveBeenCalledWith(
@@ -521,7 +523,7 @@ describe("cron de conservación de solicitudes de contacto", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, data: { ...counts, eventNames: { events: 0, entries: 0 } } });
+    expect(await response.json()).toEqual({ ok: true, data: { ...counts, eventNames: { events: 0, entries: 0 }, waitlistClubs: 0 } });
     expect(mocks.loggerInfo).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining(counts)

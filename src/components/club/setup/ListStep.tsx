@@ -39,6 +39,8 @@ interface ListStepProps {
   already: number;
   /** Leotards can be stored in this environment. */
   canDress: boolean;
+  /** One of the first clubs of the waiting list: six months of Club instead of thirty days. */
+  firstClub?: boolean;
 }
 
 interface Preview {
@@ -55,7 +57,7 @@ const TRIAL = "/api/v1/owner/saas/trial/start";
 const NO_LOOK = resolveLeotards([{ id: "none" }]).get("none")!;
 
 /** Her list as she has it. The server reads it, she corrects it on the rack, and only then it is saved. */
-export function ListStep({ organizationId, clubName, sites, programs, hasGroups, already, canDress }: ListStepProps) {
+export function ListStep({ organizationId, clubName, sites, programs, hasGroups, already, canDress, firstClub = false }: ListStepProps) {
   const router = useRouter();
   const [text, setText] = useState("");
   /** The box is open: at first, and when she wants to paste more. */
@@ -67,8 +69,8 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   const [informed, setInformed] = useState(false);
   /** Columns of what she pasted that are not kept. */
   const [unused, setUnused] = useState<string | null>(null);
-  /** The month of the bigger plan started here. */
-  const [trying, setTrying] = useState(false);
+  /** Until when the bigger plan started here lasts, as the server says it. */
+  const [trying, setTrying] = useState<string | null>(null);
   const [busy, setBusy] = useState<"read" | "save" | "trial" | null>(null);
   const [error, setError] = useState("");
   /** Saved, but some were refused at the last moment: said before going on. */
@@ -130,9 +132,9 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
     setError("");
     try {
       const body = JSON.stringify({ organizationId });
-      await clubRequest(TRIAL, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": keyFor(`${TRIAL} ${body}`) }, body });
+      const { endsAt } = await clubRequest<{ endsAt: string }>(TRIAL, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": keyFor(`${TRIAL} ${body}`) }, body });
       setPlan((now) => ({ ...now, limit: null }));
-      setTrying(true);
+      setTrying(new Intl.DateTimeFormat("es-ES", { dateStyle: "long" }).format(new Date(endsAt)));
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -253,8 +255,25 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
   }
 
   const some = rows.length > 0;
+  const started = trying ? (
+    <p role="status" className="my-4 rounded-2xl bg-club-fill px-4 py-3">
+      <b className="font-semibold">Tienes Club gratis hasta el {trying}.</b>{some ? " Ya caben todas." : null}
+    </p>
+  ) : null;
   return (
     <SetupFrame step={1} title={some ? "¿Son estas?" : "Pega tu lista"} wide={some}>
+      {some ? null : started}
+      {firstClub && !trying && !over ? (
+        <div className="mb-5 rounded-2xl border border-club-line p-4">
+          <p>
+            <b className="font-semibold">Tienes el plan Club gratis 6 meses</b> por ser de los primeros clubes de la lista. Sin
+            tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses.
+          </p>
+          <ClubButton tone="soft" disabled={busy !== null} onClick={() => void startTrial()} className="mt-3">
+            {busy === "trial" ? "Un momento…" : "Empezar mis 6 meses"}
+          </ClubButton>
+        </div>
+      ) : null}
       {pasting ? (
         <>
           <p className="mb-5 text-lg leading-snug text-club-soft">
@@ -378,16 +397,12 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
             <b className="font-semibold">
               Son {plan.current + rows.length} y tu plan llega a {plan.limit}.
             </b>{" "}
-            Prueba el plan Club 30 días, sin tarjeta y sin cobro al terminar. No se borra nada; para seguir con más de{" "}
+            {firstClub ? "Tienes el plan Club gratis 6 meses" : "Prueba el plan Club 30 días"}, sin tarjeta y sin cobro al terminar. No se borra nada; para seguir con más de{" "}
             {plan.limit}, contratas Club.
           </p>
         </div>
       ) : null}
-      {trying ? (
-        <p role="status" className="mt-4 rounded-2xl bg-club-fill px-4 py-3">
-          <b className="font-semibold">Tienes 30 días de Club.</b> Ya caben todas.
-        </p>
-      ) : null}
+      {some ? started : null}
       {some && !pasting ? (
         <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-club-fill p-4">
           <input
@@ -416,7 +431,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
             </ClubButton>
           ) : over ? (
             <ClubButton disabled={busy !== null} onClick={() => void startTrial()}>
-              {busy === "trial" ? "Un momento…" : "Probar Club 30 días"}
+              {busy === "trial" ? "Un momento…" : firstClub ? "Empezar mis 6 meses" : "Probar Club 30 días"}
             </ClubButton>
           ) : (
             <ClubButton disabled={busy !== null} onClick={() => void save()}>

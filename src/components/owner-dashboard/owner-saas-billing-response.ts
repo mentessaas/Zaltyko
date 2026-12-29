@@ -39,6 +39,7 @@ export function decodeOwnerSaasBillingSnapshot(
     || !record(trial) || typeof trial.eligible !== "boolean"
     || !nullableTimestamp(trial.startsAt) || !nullableTimestamp(trial.endsAt)
     || !nullableTimestamp(trial.nextEligibleAt)
+    || !(trial.months === undefined || limit(trial.months))
     || !text(data.syncStatus) || !record(actions)
     || typeof actions.canStartTrial !== "boolean"
     || typeof actions.canCheckoutStarter !== "boolean"
@@ -73,6 +74,7 @@ export function decodeOwnerSaasBillingSnapshot(
     trial: {
       eligible: trial.eligible, startsAt: trial.startsAt,
       endsAt: trial.endsAt, nextEligibleAt: trial.nextEligibleAt,
+      months: trial.months ?? null,
     },
     subscription: checkedSubscription,
     syncStatus: data.syncStatus,

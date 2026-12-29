@@ -16,6 +16,7 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/modules/saas-billing/application/owner-access", () => ({
   resolveSaasOwnerScope: mocks.scope,
 }));
+vi.mock("@/modules/saas-billing/application/first-clubs", () => ({ lockFirstClubs: vi.fn(), readFirstClubs: async () => ({ state: "none" }) }));
 vi.mock("@/modules/saas-billing/application/entitlement-service", () => ({
   grantOrganizationEntitlement: mocks.grant,
   lockOrganizationForSaasMutation: mocks.lock,

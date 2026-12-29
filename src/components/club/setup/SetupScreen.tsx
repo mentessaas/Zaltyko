@@ -8,6 +8,7 @@ import {
   type SetupStep,
 } from "@/modules/owner-dashboard/application/club-setup";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { hasFirstClubsPlace } from "@/modules/saas-billing/application/first-clubs";
 
 import { ClubButton } from "../controls";
 import { joinNames } from "../gymnasts/facts";
@@ -20,7 +21,7 @@ const weekday = (isoDate: string) =>
     .replace(",", "");
 
 /** The steps after the club exists. Server-only: `scope` is the one the page already checked. */
-export async function SetupScreen({ scope, step }: { scope: OwnerScope; step: SetupStep }) {
+export async function SetupScreen({ scope, step, userId }: { scope: OwnerScope; step: SetupStep; userId: string }) {
   const organizationId = scope.organization.id;
   const query = new URLSearchParams({ organizationId });
   if (step === "listo") {
@@ -69,6 +70,7 @@ export async function SetupScreen({ scope, step }: { scope: OwnerScope; step: Se
       hasGroups={groups.length > 0}
       already={groups.reduce((sum, { memberCount }) => sum + memberCount, 0)}
       canDress={canDress}
+      firstClub={scope.member.role === "owner" && (await hasFirstClubsPlace({ organizationId, userId }))}
     />
   );
 }

@@ -66,5 +66,9 @@ With the redesigned screens the demo also has `/demo/semana`, `/demo/temporada`,
   `src/modules/demo/demo-more.ts` and `demo-library.ts`. `demo-elements.json` is a sample of 64 reviewed elements of our own library.
 - The season and «Prepárame la clase» say «En pruebas: todavía no está en los clubes», because they are off in production (Elvis,
   2026-12-29: show them with that sign and ask coaches for their opinion).
+- The six months of Club for the first 50 clubs of that list are given by `src/modules/saas-billing/application/first-clubs.ts`,
+  from the same button as the thirty days: the owner's confirmed address has to be on the list, each line serves one club, the
+  history of entitlements counts the places, and at the end the club is in Gratis by itself. Without the table everybody is
+  offered the thirty days. Another case (another address, a club that joined by telephone) is given by hand in `/super-admin/fundadores`.
 - `docs/deployment/candidates/20261229150000_club_waitlist_candidate.sql` is the waiting list while the application is paused: **applied in
   production on 2026-12-29** with his yes. Offer: six months of the plan Club for the first 50 clubs that open theirs, without a card.
