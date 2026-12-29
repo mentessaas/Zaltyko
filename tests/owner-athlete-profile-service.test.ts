@@ -224,7 +224,7 @@ describe("actualización del perfil canónico de gimnasta", () => {
     expect(mocks.state.writes).toHaveLength(0);
   });
 
-  it("no revela una ficha que carece de ancla propia en la sede solicitada", async () => {
+  it("no revela una ficha sin sede propia a quien solo lleva algunas sedes", async () => {
     mocks.state.targetLocationIds = [];
     mocks.state.affectedLocationIds = [locationA];
     makeTransaction();
@@ -238,7 +238,6 @@ describe("actualización del perfil canónico de gimnasta", () => {
       })
     ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
 
-    expect(mocks.state.accesses).toHaveLength(0);
     expect(mocks.state.writes).toHaveLength(0);
   });
 

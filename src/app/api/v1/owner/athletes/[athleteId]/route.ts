@@ -15,6 +15,7 @@ import {
   getOwnerAthleteProfile,
   updateOwnerAthleteProfile,
 } from "@/modules/athletes/application/owner-athlete-profile";
+import { birthDateSchema } from "@/modules/athletes/domain/birth-date";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 const paramsSchema = z.object({ athleteId: z.guid() }).strict();
@@ -42,6 +43,7 @@ const updateBodySchema = scopeSchema
     expectedFamilyName: expectedNameSchema,
     givenName: newNameSchema,
     familyName: newNameSchema,
+    birth: z.object({ expected: z.iso.date().nullable(), next: birthDateSchema.nullable() }).strict().optional(),
   })
   .strict();
 const idempotencyKeySchema = z.string().trim().min(8).max(180);
@@ -141,7 +143,7 @@ export async function PATCH(
     return problemResponse({
       status: 400,
       title: "Datos de la ficha incompletos",
-      detail: "Revisa el nombre, los apellidos, la academia y la sede.",
+      detail: "Revisa el nombre, los apellidos y la fecha de nacimiento.",
       type: "invalid-owner-athlete-profile-command",
       errors: {
         ...(params.success ? {} : { params: params.error.flatten() }),

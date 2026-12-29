@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm";
+
 import { db } from "@/db";
 import { isAthleteProgressAvailableForPage } from "@/modules/athlete-progress/application/athlete-progress-service";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
@@ -21,7 +23,8 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
   // Who has every site sees the whole club; the rest work one site at a time.
   const oneSite = !scope.canViewOrganizationAggregate;
   const seen: OwnerScope = oneSite ? scope : { ...scope, selectedLocationId: null };
-  const [notes, levels, initial] = await Promise.all([
+  const [club, notes, levels, initial] = await Promise.all([
+    db.execute(sql`select country_code as country from zaltyko.organizations where id = ${scope.organization.id}::uuid`),
     isAthleteProgressAvailableForPage(db),
     isSkillLevelsAvailableForPage(db),
     listAthletes(seen, {
@@ -49,6 +52,7 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
           canMove: scope.member.role !== "coach" && isGroupClassEnrollmentEnabled(),
           timezones: Object.fromEntries(scope.locations.map(({ id, timezone }) => [id, timezone ?? "Europe/Madrid"])),
           tools: { notes, levels },
+          edit: { country: (club.rows[0]?.country as string | undefined) ?? null },
         }}
         initial={initial}
         sites={oneSite ? scope.locations.map(({ id, name }) => ({ id, name })) : []}
