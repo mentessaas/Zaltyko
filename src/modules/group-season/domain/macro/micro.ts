@@ -313,6 +313,8 @@ function makeWeek(macro: Macro, n: number): Session[] {
     const theVault = (code: string) => code === "Salto" || (app === "VT" && Boolean(level.own));
     // Until the new dismount or vault is there, the best of the ones before that they already do.
     const [oldVault] = Object.entries(input.levels[rank - 1]?.propose ?? {});
+    /** In a level of the club, the vaults that the lists before it asked for, from the first one to the last. */
+    const ownBefore = level.own && app === "VT" ? (input.brought ?? []).flatMap((one) => (one.own ? specOf(one, app).reqs.flatMap(({ skills }) => skills) : [])) : [];
     /** The new vault is there by the plan and not by her mark: the one before stays beside it. */
     const newVault = app === "VT" ? tracks.find(({ track }) => (vault ? codeOf(track.id) === "b" : track.kind === "own") && isForeseen(macro, track, at))?.track : undefined;
     if (newVault && vault === "b") {
@@ -321,12 +323,15 @@ function makeWeek(macro: Macro, n: number): Session[] {
     }
     for (const { code, skills: whole } of routines ? all.filter((one) => theVault(one.code) || (men && one.code === "a" && vault === "a") || isOut(one.code, one.skills)) : []) {
       const skills = app === "VT" || code === "Salida" ? whole : whole.filter((id) => SKILL[id]!.out);
-      if (skills.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!)) && !(newVault && theVault(code))) continue;
+      const done = (ids: readonly string[]) => ids.every((id) => isReadyAt(macro, id, n) && !heldBack(by.get(id)!));
+      if (done(skills) && !(newVault && theVault(code))) continue;
+      // In a list of the club, another vault or dismount of the same list that they already do is the one that they compete with.
+      if (level.own && all.some((one) => one.code !== code && (theVault(one.code) || isOut(one.code, one.skills)) && done(one.skills))) continue;
       const ladder = men && app === "VT" ? VAULTS_MEN : (DISMOUNTS[app] ?? []);
       const at0 = ladder.indexOf(skills[0]!);
       // One of the library is not in the ladder: any of ours that they already do is before it, but not one that is left open.
       const before = at0 < 0 && level.own ? ladder.filter((id) => !SKILL[id]!.pick) : ladder.slice(0, Math.max(0, at0));
-      const usual = [...before].reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, at) : macro.past.has(id)));
+      const usual = [...before, ...ownBefore].reverse().find((id) => (by.has(id) ? isReadyAt(macro, id, at) : macro.past.has(id)));
       const name = app === "VT" && oldVault ? skillAs(oldVault[0], level, oldVault[1]).said : usual && SKILL[usual]!.name;
       if (name) held.unshift({ code, ids: [usual ?? "vt-paloma"], names: [name], kind: "own", phase: stage as Phase, weight: 1 });
     }

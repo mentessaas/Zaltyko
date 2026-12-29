@@ -6,7 +6,7 @@
 import { isLibrary } from "./library";
 import { SKILL, specOf, type App, type Level, type Skill, type Spec, type Sport } from "./programme";
 import { figClassAt } from "./fig-classes";
-import { startOf } from "./starts";
+import { SLOW, startOf } from "./starts";
 import { CATEGORIES, rhythmicLevel, rhythmicLevels, type RhythmicApparatus } from "./programme-rhythmic";
 
 export interface OwnLevel {
@@ -62,6 +62,19 @@ export const knownAs = (id: string) => KNOWN.get(id) ?? id;
 
 /** The lists of the points of the scale before that one: they stand for what they already bring. Nothing that no list has named is taken for done. */
 export function broughtBy(sport: Sport, stage: number, five = false): readonly Level[] {
+  /** Begun the year before, and still on its way. */
+  const onItsWay = (app: App, below: number, id: string) =>
+    below === stage - 1 && SLOW.has(id) && !Array.from({ length: below }, (_, older) => startOf(sport, app, older)).flat().includes(id);
+  const specAt = (app: App, below: number): Spec => {
+    const all = startOf(sport, app, below);
+    return {
+      gear: [],
+      d: "",
+      bonus: [],
+      reqs: all.filter((id) => !onItsWay(app, below, id)).map((id) => ({ code: "", skills: [knownAs(id)] })),
+      comp: all.filter((id) => onItsWay(app, below, id)).map(knownAs),
+    };
+  };
   const lists = Array.from({ length: stage }, (_, below): Level => ({
     id: `Antes ${below}`,
     name: "Antes",
@@ -71,7 +84,7 @@ export function broughtBy(sport: Sport, stage: number, five = false): readonly L
     own: true,
     ...(sport === "gaf" ? {} : { sport }),
     ...(sport === "gr" ? { apps: writtenApps(sport) } : {}),
-    spec: Object.fromEntries(writtenApps(sport).map((app) => [app, { gear: [], d: "", bonus: [], reqs: startOf(sport, app, below).map((id) => ({ code: "", skills: [knownAs(id)] })) }])),
+    spec: Object.fromEntries(writtenApps(sport).map((app) => [app, specAt(app, below)])),
   }));
   // In rhythmic, the hours with the apparatus too: those are of the categories of ours.
   return sport === "gr" ? [...rhythmicLevels(five ? "conjunto" : "individual", 0).filter((level) => (level.stage ?? 0) < stage), ...lists] : lists;

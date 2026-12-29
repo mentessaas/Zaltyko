@@ -6,6 +6,7 @@ import { LIBRARY } from "@/modules/group-season/domain/macro/library";
 import { sessionsOf } from "@/modules/group-season/domain/macro/micro";
 import { broughtBy, knownAs, placeOf, startingAsks, writtenApps } from "@/modules/group-season/domain/macro/own";
 import { SKILL, specOf, type Sport } from "@/modules/group-season/domain/macro/programme";
+import { SLOW } from "@/modules/group-season/domain/macro/starts";
 import { macroHeadline, macroNotes } from "@/modules/group-season/domain/macro/words";
 import { BLOCK_CONTENT_MAX, BLOCKS_MAX } from "@/modules/session-plans/domain/session-plan";
 
@@ -77,8 +78,8 @@ describe("a level that the club writes", () => {
         const mine = asks.filter((id) => placeOf(id, sport) === app);
         expect(mine.length, `${sport} ${stage} ${app}`).toBeGreaterThan(0);
         expect(mine.length, `${sport} ${stage} ${app}`).toBeLessThanOrEqual(app === "BB" ? 7 : 6);
-        // They compete with one vault.
-        if (app === "VT" && stage > 1) expect(mine).toHaveLength(1);
+        // They compete with one vault, and may have another one on its way.
+        if (app === "VT" && stage > 1) expect(mine.length, `${sport} ${stage}`).toBeLessThanOrEqual(mine.some((id) => SLOW.has(id)) ? 2 : 1);
       }
       expect(asks.every((id) => !SKILL[id]!.pick && !SKILL[id]!.open)).toBe(true);
       expect(check(season(sport, stage), `${sport} ${stage}`)).toEqual([]);
@@ -127,7 +128,13 @@ describe("a level that the club writes", () => {
       for (const stage of STAGES) {
         const [days, minutes] = HOURS[stage]!;
         const { plan } = buildMacroSeason(season(sport, stage, { days: [1, 2, 4, 5, 6].slice(0, days), minutes }));
-        expect(plan.tracks.filter(({ kind, late }) => kind === "own" && late).length, `${sport} ${stage}`).toBeLessThanOrEqual(1);
+        const late = plan.tracks.filter((one) => one.kind === "own" && one.late).map(({ id }) => id);
+        expect(late.length, `${sport} ${stage}`).toBeLessThanOrEqual(1);
+        expect(late.filter((id) => !SLOW.has(id)), `${sport} ${stage}`).toEqual([]);
+        // And beside it, one that is ready to compete with.
+        for (const { id, app } of plan.tracks.filter((one) => late.includes(one.id) && (one.app === "VT" || SKILL[one.id]!.out))) {
+          expect(plan.tracks.some((one) => one.app === app && one.id !== id && one.kind === "own" && !one.late && (app === "VT" || SKILL[one.id]!.out)), `${sport} ${stage} beside ${id}`).toBe(true);
+        }
       }
     }
   });
@@ -162,8 +169,13 @@ describe("a level that the club writes", () => {
         const vaults = sessionsOf(plan, n).flatMap(({ blocks }) => blocks.filter(({ app }) => app === "VT").flatMap(({ work }) => work.flatMap(({ names }) => names)));
         expect(vaults.length, `${stage} ${n}`).toBeGreaterThan(0);
         expect(vaults.join(), `${stage} ${n}`).not.toMatch(/caer de espaldas|rodillas/);
+        // While the new one is only there by the plan, the last one of the lists before, and not the first one that they learnt.
+        if (stage > 5) expect(vaults, `${stage} ${n}`).not.toContain("Paloma");
       }
     }
+    const men = buildMacroSeason(season("gam", 8, { minutes: 180 })).plan;
+    const week = men.weeks.filter(({ micro, dates }) => dates.length && micro === "C").at(-1)!;
+    expect(sessionsOf(men, week.n).flatMap(({ blocks }) => blocks.filter(({ app }) => app === "VT").flatMap(({ work }) => work.flatMap(({ names }) => names)))).not.toContain("Paloma");
   });
 
   it("does few of what is hard strength: a press to handstand is not done ten times", () => {
@@ -236,7 +248,11 @@ describe("a level that the club writes", () => {
       for (const stage of STAGES.slice(1)) {
         const { plan } = buildMacroSeason(season(sport, stage));
         const before = new Set(STAGES.slice(0, stage).flatMap((one) => startingAsks(sport, one)));
-        expect(plan.tracks.filter(({ id, state }) => before.has(id) && state[0] !== "listo").map(({ id }) => id), `${sport} ${stage}`).toEqual([]);
+        const older = new Set(STAGES.slice(0, stage - 1).flatMap((one) => startingAsks(sport, one)));
+        const learnt = plan.tracks.filter(({ id, state }) => before.has(id) && state[0] !== "listo");
+        // Only what was begun the year before and takes longer than one: it goes on from where it was.
+        expect(learnt.filter(({ id }) => !SLOW.has(id) || older.has(id)).map(({ id }) => id), `${sport} ${stage}`).toEqual([]);
+        expect(learnt.every(({ mark }) => mark[0]! >= 1), `${sport} ${stage}`).toBe(true);
       }
     }
   });

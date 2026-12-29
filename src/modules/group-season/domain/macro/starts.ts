@@ -10,7 +10,7 @@ import type { App, Sport } from "./programme";
  */
 const START: Record<Sport, Partial<Record<App, readonly (readonly string[])[]>>> = {
   gaf: {
-    VT: [["batida", "vt-pino"], ["vt-caer"], ["paloma-esp"], ["vt-paloma"], ["gaf:VT:1.01"], ["vt-medio"], ["gaf:VT:1.21"], ["gaf:VT:1.22"], ["gaf:VT:3.10"], ["gaf:VT:3.20"]],
+    VT: [["batida", "vt-pino"], ["vt-caer"], ["paloma-esp"], ["vt-paloma"], ["gaf:VT:1.01"], ["gaf:VT:1.01", "vt-medio"], ["gaf:VT:1.01", "gaf:VT:1.21"], ["gaf:VT:1.22"], ["gaf:VT:1.22", "gaf:VT:3.10"], ["gaf:VT:3.10"]],
     UB: [
       ["subir", "vuelo2", "imp-salida"],
       ["subir", "escuadra", "imp-hor", "vuelta-apoyo", "vuelo3", "imp-salida"],
@@ -45,7 +45,7 @@ const START: Record<Sport, Partial<Record<App, readonly (readonly string[])[]>>>
       ["fx-plancha", "fx-flic-ad", "gaf:FX:4.101", "gaf:FX:1.205", "gaf:FX:1.107", "fx-giro540"],
       ["gaf:FX:5.201", "fx-flic-ad", "gaf:FX:4.101", "gaf:FX:1.205", "gaf:FX:1.207", "fx-giro540"],
       ["gaf:FX:5.201", "gaf:FX:4.202", "gaf:FX:1.205", "gaf:FX:1.101", "gaf:FX:1.207", "gaf:FX:2.202"],
-      ["gaf:FX:5.301", "gaf:FX:4.202", "gaf:FX:1.205", "gaf:FX:1.209", "gaf:FX:1.207", "gaf:FX:2.201"],
+      ["gaf:FX:5.201", "gaf:FX:5.301", "gaf:FX:4.202", "gaf:FX:1.205", "gaf:FX:1.201", "gaf:FX:2.201"],
     ],
   },
   gam: {
@@ -82,10 +82,10 @@ const START: Record<Sport, Partial<Record<App, readonly (readonly string[])[]>>>
       ["msr-disl-alta", "msr-disl-ad", "msr-pino-h", "msr-angulo5", "msr-mortal-pl"],
       ["msr-disl-alta", "gam:SR:I.1", "msr-libre", "gam:SR:II.7", "msr-mortal-pl"],
       ["msr-disl-alta", "gam:SR:I.31", "msr-libre", "gam:SR:II.7", "msr-mortal-pl"],
-      ["gam:SR:I.31", "msr-libre", "gam:SR:II.25", "gam:SR:II.7", "msr-mortal-pl"],
-      ["gam:SR:I.32", "msr-dominacion", "gam:SR:II.26", "gam:SR:II.13", "msr-doble"],
+      ["gam:SR:I.31", "gam:SR:I.32", "gam:SR:II.25", "gam:SR:II.7", "msr-mortal-pl"],
+      ["gam:SR:I.32", "gam:SR:II.26", "gam:SR:II.13", "gam:SR:II.7", "msr-mortal-pl", "msr-doble"],
     ],
-    VT: [["batida", "vt-caer"], ["mvt-mortal-ag"], ["mvt-mortal-carp"], ["mvt-paloma"], ["gam:VT:202"], ["gam:VT:203"], ["gam:VT:302"], ["gam:VT:303"], ["gam:VT:307"], ["gam:VT:308"]],
+    VT: [["batida", "vt-caer"], ["mvt-mortal-ag"], ["mvt-mortal-carp"], ["mvt-paloma"], ["gam:VT:202"], ["gam:VT:203"], ["gam:VT:203", "gam:VT:302"], ["gam:VT:303"], ["gam:VT:307"], ["gam:VT:308"]],
     PB: [
       ["mpb-sentado", "mpb-balanceos", "mpb-angulo", "mpb-lateral"],
       ["mpb-impulso", "mpb-balanceos", "mpb-angulo", "mpb-lateral"],
@@ -129,4 +129,9 @@ const START: Record<Sport, Partial<Record<App, readonly (readonly string[])[]>>>
     ).map((figs) => figs.map((fig) => `gr:DB:${fig}`)),
   },
 };
+/**
+ * What takes more than one season with the hours that a group like that trains: the plan itself says that it does not arrive. The year after they do
+ * not begin with it done, and in the year that brings it there is always another one beside it to compete with.
+ */
+export const SLOW: ReadonlySet<string> = new Set(["fx-flic", "vt-medio", "gaf:VT:1.21", "gaf:VT:3.10", "gaf:FX:5.301", "gam:VT:302", "msr-doble"]);
 export const startOf = (sport: Sport, app: App, stage: number): readonly string[] => START[sport][app]?.[stage] ?? [];

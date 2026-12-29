@@ -87,6 +87,13 @@ the order in which things are learnt (its skill acquisition profiles). Which ele
 changes a list never looks at a level of USA Gymnastics to do it. Each apparatus shows under its name what the FIG asks for in the class that is nearest, so
 that the coach has something official to compare with besides her own rules, and `tests/group-season-fig-classes.test.ts` holds that the list has it.
 
+What a group brings to a point of the scale is what the lists before it have asked for, and nothing else. A few things take more than a season with the
+hours that a group like that trains (`SLOW`): the plan says so, there is another one beside them to compete with, and the next year goes on from where they were.
+What turns over in the air is learnt on the floor or on the trampoline before it is a dismount; a vault asks for its way in, and a twist for the
+straight salto (`stepsBefore` in `library.ts`). These came out of a head coach's eye reading the thirty lists cold on 29 December 2026: three faults of safety and
+fourteen of order, each now a rule and a line of `tests/group-season-own.test.ts`. Another reader checked every sentence of `fig-classes.ts`
+against the three manuals: nineteen of seventy-one were corrected. **Still open:** no real coach has read them.
+
 **The club makes it its own** (`own.ts`): she takes out what her rules do not ask for and puts in what is missing, from the library. It is done once: the
 next group of that level, in the same site, begins with the list that the first one has already changed (`written` in `season-service.ts`, read
 from the seasons of the other groups; nothing new is stored). The screen says whose list it is: «de Zaltyko, sin cambiar todavía» or «de vuestro club». It has no page of
