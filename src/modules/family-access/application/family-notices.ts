@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
+import { DAYS_OFF_TITLE } from "@/modules/family-access/domain/days-off";
 import { noticeDedupeKey } from "@/modules/family-access/domain/family-access-hash";
 import {
   FAMILY_NOTICE_RECIPIENT_LIMIT,
@@ -76,7 +77,7 @@ export type NoticeCreated = {
  * permiso no recibe avisos sobre la gimnasta: es el mismo permiso que el
  * portal exige para mostrar horario y asistencia.
  */
-function recipientGuardians(input: { organizationId: string; athleteSet: SQL; onDate: SQL }) {
+export function recipientGuardians(input: { organizationId: string; athleteSet: SQL; onDate: SQL }) {
   return sql`
     select distinct g.id as guardian_id, g.auth_user_id
     from (${input.athleteSet}) as target(athlete_id)
@@ -122,7 +123,7 @@ function siteAthletes(organizationId: string, locationId: string, onDate: SQL) {
  * El estado del correo se decide aquí: sin cuenta vinculada no hay a quién
  * escribir (la academia lo ve), y una preferencia desactivada se respeta.
  */
-async function createNotice(tx: Tx, input: {
+export async function createNotice(tx: Tx, input: {
   organizationId: string;
   locationId: string;
   kind: FamilyNoticeKind;
@@ -352,7 +353,7 @@ export async function deliverNoticeEmails(
  * El cambio y el aviso ya están guardados: un fallo al enviar no puede
  * contestar que no se hizo. Lo pendiente lo recoge el cron.
  */
-async function deliverAfterCommit(scope: { organizationId: string; noticeId: string }): Promise<NoticeDelivery | null> {
+export async function deliverAfterCommit(scope: { organizationId: string; noticeId: string }): Promise<NoticeDelivery | null> {
   try {
     return await deliverNoticeEmails(scope);
   } catch (error) {
@@ -835,6 +836,7 @@ export async function getOwnerNoticesBundle(input: {
       from zaltyko.family_notices n
       join zaltyko.locations l on l.organization_id=n.organization_id and l.id=n.location_id
       left join zaltyko.class_templates ct on ct.organization_id=n.organization_id and ct.id=n.class_template_id
+        and not (n.kind in ('session_cancelled','session_rescheduled') and n.title ~ ${DAYS_OFF_TITLE})
       left join zaltyko.groups gr on gr.organization_id=n.organization_id and gr.id=n.group_id
       where n.organization_id=${input.organizationId}::uuid and ${inLocations(sql`n.location_id`)}
         -- Nobody of the club wrote these: they are in the record of the gymnast.
