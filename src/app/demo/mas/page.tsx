@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ClubDemoMore } from "@/components/demo/club/screens";
+import { ClubDemoMore } from "@/components/demo/club/screens-more";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Esto no está en la demo · Zaltyko" };
+export const metadata: Metadata = { title: "Todo lo que hace · Demo de Zaltyko" };
 
 /** Destino de los enlaces del panel real a secciones que la demo no incluye. */
 export default function DemoUnavailablePage() {

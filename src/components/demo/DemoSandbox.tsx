@@ -18,6 +18,7 @@ import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-u
 import { capturePublicGrowthEvent } from "@/lib/growth/client";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 import { DEMO_PRACTICE, demoClubResponders } from "@/modules/demo/demo-club";
+import { DEMO_MORE_PRACTICE, demoLibraryResponders } from "@/modules/demo/demo-library";
 import { DEMO_NOTICE, installDemoFetch } from "@/modules/demo/demo-guard";
 import {
   DEMO_ORGANIZATION_ID,
@@ -43,8 +44,8 @@ let onWriteBlocked: () => void = () => undefined;
 function ensureGuard(): void {
   if (typeof window === "undefined" || uninstallGuard) return;
   uninstallGuard = installDemoFetch(window, {
-    responders: [...demoClubResponders, ...demoApiResponders],
-    practice: DEMO_PRACTICE,
+    responders: [...demoClubResponders, ...demoLibraryResponders, ...demoApiResponders],
+    practice: new Map([...DEMO_PRACTICE, ...DEMO_MORE_PRACTICE]),
     onWriteBlocked: () => onWriteBlocked(),
   });
   // La política del plan se siembra de forma síncrona: nada queda «cargando» ni

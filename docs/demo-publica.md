@@ -56,3 +56,15 @@ Tres eventos en `PUBLIC_GROWTH_EVENT_NAMES`, por el canal público que ya usa `/
 2. Si el componente lee de la API, un `DemoApiResponder` con el mismo formato que valida el componente.
 3. Ruta en `demo-routes.ts` y paso en `DemoStepper`.
 4. La prueba de contrato recorre `src/app/demo`, `src/components/demo` y `src/modules/demo` sola.
+
+## More than the afternoon (2026-12-29)
+
+With the redesigned screens the demo also has `/demo/semana`, `/demo/temporada`, `/demo/clase`, `/demo/biblioteca` and
+`/demo/diploma`, gathered in `/demo/mas` («Todo lo que hace»), which is also where «Club» leads.
+
+- They are the real screens with the real rules (`business-week`, `group-season` and `class-builder` domains); only the club is invented:
+  `src/modules/demo/demo-more.ts` and `demo-library.ts`. `demo-elements.json` is a sample of 64 reviewed elements of our own library.
+- The season and «Prepárame la clase» say «En pruebas: todavía no está en los clubes», because they are off in production (Elvis,
+  2026-12-29: show them with that sign and ask coaches for their opinion).
+- `docs/deployment/candidates/20261229150000_club_waitlist_candidate.sql` is the waiting list while the application is paused: **applied in
+  production on 2026-12-29** with his yes. Offer: six months of the plan Club for the first 50 clubs that open theirs, without a card.

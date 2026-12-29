@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ClubButton } from "@/components/club/controls";
-import { EmptyStage } from "@/components/club/EmptyStage";
 import { FamilyFees } from "@/components/club/family/FamilyFees";
 import { FamilyHome } from "@/components/club/family/FamilyHome";
 import { FamilyShell } from "@/components/club/family/FamilyShell";
@@ -49,7 +47,7 @@ export function ClubDemoToday({ query }: { query: DemoQuery }) {
         live={live?.name ?? null}
         organizationId={DEMO_ORGANIZATION_ID}
         classes={classes}
-        tools={{ notes: true, levels: true, plan: false }}
+        tools={{ notes: true, levels: true, plan: true }}
         openId={text(query.sessionId)}
         readAt={demoClock(now).toISOString()}
         timezone={DEMO_TIMEZONE}
@@ -167,35 +165,5 @@ export function ClubDemoFamilyFees() {
       />
       <ClubDemoSteps current="familia" />
     </FamilyShell>
-  );
-}
-
-/** Where the links go that the demo does not carry. */
-export function ClubDemoMore() {
-  return (
-    <ClubDemoShell>
-      <EmptyStage
-        of="club"
-        as="h1"
-        title="Esto lo tienes en tu club"
-        actions={
-          <>
-            <ClubButton asChild>
-              <Link href="/auth/register?role=owner" data-demo-cta="seccion-no-incluida">
-                Crear mi club gratis
-              </Link>
-            </ClubButton>
-            <ClubButton asChild tone="soft">
-              <Link href="/demo">Volver a la demo</Link>
-            </ClubButton>
-          </>
-        }
-      >
-        <p>
-          Aquí enseñamos lo de cada tarde: pasar lista, las gimnastas, el horario y las cuotas. El equipo, los maillots
-          de cada grupo y los ajustes los pones tú al crear el tuyo. Es gratis hasta 30 gimnastas.
-        </p>
-      </EmptyStage>
-    </ClubDemoShell>
   );
 }

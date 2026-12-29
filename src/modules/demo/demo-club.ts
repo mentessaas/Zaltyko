@@ -41,17 +41,17 @@ import {
 } from "./demo-fixtures";
 import type { DemoApiResponder } from "./demo-guard";
 
-const id = (n: number) => `dec10000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const id = (n: number) => `dec10000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 export const DEMO_SITE = { id: id(1), name: "Sede Centro", timezone: DEMO_TIMEZONE } as const;
-const COACH = {
+export const COACH = {
   ana: { staffProfileId: id(11), name: "Ana" },
   marta: { staffProfileId: id(12), name: "Marta" },
 } as const;
 
 /* The stage: a weekday, at 17:20. */
 
-const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+export const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
 
 /** Today or, at the weekend, the Friday before: there is always a class. */
 export function demoDay(now = new Date()): string {
@@ -63,7 +63,7 @@ const dayBefore = (date: string) => addDays(date, weekdayOf(date) === 1 ? -3 : -
 
 /* Groups and who is in them. */
 
-interface Group {
+export interface Group {
   n: number;
   name: string;
   room: string;
@@ -75,7 +75,7 @@ interface Group {
 }
 
 const every = (days: readonly number[], from: string, to: string) => days.map((day) => [day, from, to] as const);
-const GROUPS: readonly Group[] = [
+export const GROUPS: readonly Group[] = [
   {
     n: 1,
     name: "Baby gym",
@@ -147,9 +147,9 @@ const GROUPS: readonly Group[] = [
     slots: every([1, 2, 3, 4, 5], "18:30", "20:30"),
   },
 ];
-const groupId = (n: number) => id(100 + n);
+export const groupId = (n: number) => id(100 + n);
 const LOOKS = resolveLeotards(GROUPS.map(({ n }) => ({ id: groupId(n) })));
-const lookOf = (n: number): Leotard => LOOKS.get(groupId(n))!;
+export const lookOf = (n: number): Leotard => LOOKS.get(groupId(n))!;
 
 const FIRST = [
   "Lucía",
@@ -204,7 +204,7 @@ const SURNAMES = [
 ];
 const ADULTS = ["Laura", "Carmen", "Raquel", "Sergio", "Elisa", "Pablo", "Nuria", "Beatriz", "Javier", "Silvia"];
 
-interface Gymnast {
+export interface Gymnast {
   i: number;
   athleteId: string;
   givenName: string;
@@ -219,7 +219,7 @@ interface Gymnast {
 /** The two sisters whose family the demo shows: one in Base 3 and one in Iniciación. */
 const SISTERS = { big: 17, small: 8 } as const;
 
-const GYMNASTS: readonly Gymnast[] = GROUPS.flatMap((group) => Array.from({ length: group.size }, () => group)).map(
+export const GYMNASTS: readonly Gymnast[] = GROUPS.flatMap((group) => Array.from({ length: group.size }, () => group)).map(
   (group, i) => {
     const small = i === SISTERS.small;
     const familyName =
@@ -239,13 +239,13 @@ const GYMNASTS: readonly Gymnast[] = GROUPS.flatMap((group) => Array.from({ leng
     };
   }
 );
-const inGroup = (n: number) =>
+export const inGroup = (n: number) =>
   GYMNASTS.filter(({ group }) => group.n === n).sort((a, b) => a.name.localeCompare(b.name, "es"));
 const enrollmentId = ({ i }: Gymnast) => id(5000 + i);
 
 /* Classes. */
 
-interface Lesson {
+export interface Lesson {
   id: string;
   group: Group;
   date: string;
@@ -255,7 +255,7 @@ interface Lesson {
 
 /** Every screen asks for the same few weeks again and again, and working out the hour of a place is slow. */
 const LESSONS = new Map<string, Lesson[]>();
-function lessonsOf(date: string): Lesson[] {
+export function lessonsOf(date: string): Lesson[] {
   const known = LESSONS.get(date);
   if (known) return known;
   const lessons = GROUPS.flatMap((group) =>
@@ -274,12 +274,12 @@ function lessonsOf(date: string): Lesson[] {
 }
 
 /** Mostly present, with the odd absence: always the same one for the same class. */
-function markOf(gymnast: Gymnast, lesson: Lesson): AttendanceMark {
+export function markOf(gymnast: Gymnast, lesson: Lesson): AttendanceMark {
   const key = (gymnast.i * 7 + lesson.group.n * 3 + Number(lesson.date.slice(8))) % 13;
   return key === 0 ? "absent" : key === 1 ? "excused" : key === 2 ? "late" : "present";
 }
 
-function toClass(lesson: Lesson, day: string, taken: boolean): ClubClass {
+export function toClass(lesson: Lesson, day: string, taken: boolean): ClubClass {
   const { group } = lesson;
   return {
     id: lesson.id,
@@ -368,7 +368,7 @@ export function demoClassChoices(): Awaited<ReturnType<typeof getClassChoices>> 
 /* Fees. */
 
 /** Who still owes this month's fee, and whether its date is past. The rest have paid. */
-const OWES: ReadonlyMap<number, boolean> = new Map([
+export const OWES: ReadonlyMap<number, boolean> = new Map([
   [SISTERS.big, true],
   [SISTERS.small, true],
   [40, true],
@@ -486,7 +486,7 @@ export function demoClubFees(now = new Date(), { groupId: only }: DemoFeeFilters
 
 /* Gymnasts. */
 
-const lastLessons = (gymnast: Gymnast, now: Date) => {
+export const lastLessons = (gymnast: Gymnast, now: Date) => {
   const day = demoDay(now);
   return Array.from({ length: 40 }, (_, back) => addDays(day, -back - 1))
     .flatMap((date) => lessonsOf(date).filter(({ group }) => group.n === gymnast.group.n))
@@ -556,14 +556,14 @@ export function demoAthleteList(
 /* Levels: the sample programme any club can start from. */
 
 const PROGRAMME = STARTER_TEMPLATES[0]!;
-const TEMPLATE = {
+export const TEMPLATE = {
   id: id(60),
   name: "Programa del club",
   discipline: PROGRAMME.discipline,
   description: null,
   archived: false,
 };
-const LEVELS: TemplateLevelView[] = PROGRAMME.levels.map((level, position) => ({
+export const LEVELS: TemplateLevelView[] = PROGRAMME.levels.map((level, position) => ({
   id: id(61 + position),
   position: position + 1,
   name: level.name,
@@ -605,7 +605,7 @@ function progressOf(gymnast: Gymnast, now: Date) {
   return buildTemplateProgress({ template: TEMPLATE, levels: LEVELS, progress, passes });
 }
 
-const find = (athleteId: string) => GYMNASTS.find((gymnast) => gymnast.athleteId === athleteId);
+export const find = (athleteId: string) => GYMNASTS.find((gymnast) => gymnast.athleteId === athleteId);
 
 function demoRecord(gymnast: Gymnast, now: Date): AthleteRecord {
   const { group } = gymnast;

@@ -6,11 +6,14 @@ import { Cloth, groupVars } from "@/components/club/Leotard";
 
 import { CLUB_DEMO_STEPS, type ClubDemoStep } from "./steps";
 
+/** Two of them have no stage of their own. */
+const LOOK_OF = { hoy: "hoy", gimnastas: "gimnastas", horario: "horario", cobros: "cobros", semana: "hoy", temporada: "horario", familia: "familia" } as const;
+
 /** What to look at next and, at the end, the way to a club of one's own. */
 export function ClubDemoSteps({ current }: { current: ClubDemoStep }) {
   const next = CLUB_DEMO_STEPS[CLUB_DEMO_STEPS.findIndex(({ key }) => key === current) + 1];
   // In the colour of the part it leads to.
-  const { look } = STAGES[next?.key ?? "familia"];
+  const { look } = STAGES[LOOK_OF[next?.key ?? "familia"]];
   return (
     <nav
       aria-label="Recorrido de la demo"
