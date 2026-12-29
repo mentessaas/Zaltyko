@@ -20,6 +20,7 @@ import {
 } from "@/lib/launch/commercial-launch-profile";
 import type { SpanishTaxTerritory } from "@/modules/organizations/domain/commercial-market-capabilities";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
+import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
 import type { OwnerSaasBillingSnapshot } from "../domain/owner-saas-contract";
 import { IMMEDIATE_START_CONSENT_VERSION } from "../domain/immediate-start-consent";
 import {
@@ -45,6 +46,7 @@ import {
   lockOrganizationForSaasMutation,
   resolveEffectiveOrganizationEntitlement,
 } from "./entitlement-service";
+import { FIRST_CLUBS_MONTHS, firstClubsReference, lockFirstClubs, readFirstClubs } from "./first-clubs";
 import { resolveOwnerAccountEmail, resolveSaasOwnerScope } from "./owner-access";
 import {
   createSaasStripeClient,
@@ -189,11 +191,18 @@ export async function getOwnerSaasBillingSnapshot(input: {
         "trialing",
       ].includes(subscription.providerStatus)
     );
-    const trialEligible =
+    const canHaveFreeTime =
       effective.planCode === "free" &&
       !trialActive &&
-      !subscriptionNeedsResolution &&
-      (!trialCooldownEnd || trialCooldownEnd.getTime() <= now.getTime());
+      !subscriptionNeedsResolution;
+    const firstClubs = canHaveFreeTime
+      ? await readFirstClubs(tx, { ...scope, at: now })
+      : null;
+    const trialEligible =
+      canHaveFreeTime &&
+      (firstClubs?.state === "open" ||
+        (firstClubs?.state === "none" &&
+          (!trialCooldownEnd || trialCooldownEnd.getTime() <= now.getTime())));
     const isPaid =
       effective.source === "stripe_subscription" &&
       effective.planCode !== "free" &&
@@ -241,7 +250,9 @@ export async function getOwnerSaasBillingSnapshot(input: {
         eligible: trialEligible,
         startsAt: latestTrial?.startedAt.toISOString() ?? null,
         endsAt: latestTrial?.endsAt.toISOString() ?? null,
-        nextEligibleAt: trialCooldownEnd?.toISOString() ?? null,
+        nextEligibleAt:
+          firstClubs?.state === "over" ? null : (trialCooldownEnd?.toISOString() ?? null),
+        months: firstClubs?.state === "open" ? FIRST_CLUBS_MONTHS : null,
       },
       subscription: subscription
         ? {
@@ -425,6 +436,19 @@ export async function startOwnerSaasTrial(input: {
       };
     }
 
+    // The six months of the first clubs of the list, instead of the thirty days.
+    await lockFirstClubs(tx);
+    const firstClubs = await readFirstClubs(tx, { ...scope, at: now });
+    if (firstClubs.state === "running") {
+      return {
+        trialId: firstClubs.waitlistId,
+        startsAt: firstClubs.startsAt,
+        endsAt: firstClubs.endsAt,
+        entitlementRevision: firstClubs.revision,
+        replayed: true,
+      };
+    }
+
     const effective = await resolveEffectiveOrganizationEntitlement(
       tx,
       scope.organizationId,
@@ -477,6 +501,45 @@ export async function startOwnerSaasTrial(input: {
           updatedAt: now,
         })
         .where(eq(organizationSaasTrials.id, latestTrial.id));
+    }
+    if (firstClubs.state === "open") {
+      const endsAt = addUtcCalendarMonthsClamped(now, FIRST_CLUBS_MONTHS);
+      const sourceReference = firstClubsReference(firstClubs.waitlistId);
+      const { revision } = await grantOrganizationEntitlement(tx, {
+        organizationId: scope.organizationId,
+        planCode: "starter",
+        source: "contract",
+        sourceReference,
+        subscriptionId: null,
+        trialId: null,
+        effectiveFrom: now,
+        effectiveUntil: endsAt,
+      });
+      await appendAuditEntry(tx, {
+        organizationId: scope.organizationId,
+        locationId: null,
+        actorUserId: input.userId,
+        action: "saas.first_clubs_started",
+        targetType: "organization",
+        targetId: scope.organizationId,
+        idempotencyKey: sourceReference,
+        after: { planCode: "starter", effectiveUntil: endsAt.toISOString() },
+      });
+      return {
+        trialId: firstClubs.waitlistId,
+        startsAt: now,
+        endsAt,
+        entitlementRevision: revision,
+        replayed: false,
+      };
+    }
+    if (firstClubs.state === "over") {
+      throw new OperationalError(
+        "INVALID_STATE_TRANSITION",
+        "Tu club ya ha tenido sus meses gratis de Club",
+        409,
+        { code: "TRIAL_NOT_ELIGIBLE" }
+      );
     }
     if (latestTrial && latestTrial.cooldownEndsAt.getTime() > now.getTime()) {
       throw new OperationalError(
@@ -775,7 +838,11 @@ export async function createOwnerSaasCheckout(input: {
       scope.organizationId,
       now
     );
-    if (effective.planCode !== "free" && effective.source !== "trial") {
+    // Time given for nothing, with an end, never stops a club from buying.
+    const givenForFree =
+      effective.source === "trial" ||
+      (effective.source === "contract" && effective.effectiveUntil !== null);
+    if (effective.planCode !== "free" && !givenForFree) {
       throw subscriptionAlreadyExists();
     }
 

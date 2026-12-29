@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const phone = vi.hoisted(() => new Map<string, string>());
 const post = vi.hoisted(() => vi.fn());
@@ -72,7 +72,10 @@ const list = (ids: string[]) => ({
   entries: ids.map((id) => ({ enrollmentId: id, status: 'present' as const, markedAt: new Date(at), seenRecordedAt: null })),
 });
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  // The class is of a fixed day, and a mark is never more than some days old.
+  vi.useFakeTimers({ now: Date.parse('2026-12-24T16:45:00.000Z'), toFake: ['Date'] });
   phone.clear();
   post.mockReset();
 });

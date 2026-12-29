@@ -610,6 +610,16 @@ describe("Checkout reservation guards with isolated dependencies", () => {
     expect(update).not.toHaveBeenCalled();
     expect(mocks.provider).not.toHaveBeenCalled();
   });
+  it.each([
+    ["lets a club buy during its free months", new Date("2027-08-01T00:00:00.000Z"), undefined],
+    ["refuses it to a club with an agreement without an end", null, { code: "SUBSCRIPTION_ALREADY_EXISTS" }],
+  ])("%s", async (_label, effectiveUntil, details) => {
+    limit.mockResolvedValue([]);
+    mocks.effective.mockResolvedValue({ planCode: "starter", source: "contract", effectiveUntil });
+    const error = await createOwnerSaasCheckout(input).catch((reason) => reason);
+    // The isolated database answers nothing, so the first one goes past the guard and stops later.
+    expect(error?.details?.code).toBe(details?.code);
+  });
   it("rejects a new Checkout for an already paid entitlement", async () => {
     limit.mockResolvedValueOnce([]);
     mocks.effective.mockResolvedValue({

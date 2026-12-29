@@ -24,7 +24,7 @@ function fixture(): OwnerSaasBillingSnapshot {
       effectiveFrom: "2026-10-01T00:00:00.000Z", effectiveUntil: "2026-11-01T00:00:00.000Z",
     },
     limits: { maxAthletes: null, maxGroups: null, maxClasses: null, maxAcademies: 1 },
-    trial: { eligible: false, startsAt: null, endsAt: null, nextEligibleAt: null },
+    trial: { eligible: false, startsAt: null, endsAt: null, nextEligibleAt: null, months: null },
     subscription: {
       status: "active", billingInterval: "month",
       currentPeriodEndsAt: "2026-11-01T00:00:00.000Z", cancelAtPeriodEnd: true,
@@ -402,7 +402,7 @@ describe("mensajes de comandos simulados ligados a su academia", () => {
         eligible: readCount === 1,
         startsAt: readCount === 1 ? null : "2026-10-23T00:00:00.000Z",
         endsAt: readCount === 1 ? null : "2026-10-30T00:00:00.000Z",
-        nextEligibleAt: null,
+        nextEligibleAt: null, months: null,
       };
       data.actions = {
         canStartTrial: readCount === 1,
@@ -424,6 +424,30 @@ describe("mensajes de comandos simulados ligados a su academia", () => {
     expect(screen.getByText(`Finaliza el ${displayedEnd}. No se hará ningún cobro automático al terminar.`)).toBeVisible();
     expect(fetchMock.mock.calls.filter(([, options]) => !options.method)).toHaveLength(2);
     expect(postCalls()).toHaveLength(1);
+  });
+
+  it("a uno de los primeros clubes le ofrece seis meses, y luego dice hasta cuándo y que no se cobra nada", async () => {
+    let started = false;
+    fetchMock.mockImplementation(async (_url, options) => {
+      if (options.method === "POST") {
+        started = true;
+        return response({ trialId: "first-club", startsAt: "2027-02-01T10:00:00.000Z", endsAt: "2027-08-01T10:00:00.000Z", planCode: "starter", entitlementRevision: 3 });
+      }
+      const data = fixture();
+      data.subscription = null;
+      data.entitlement = { ...data.entitlement, planCode: started ? "starter" : "free", source: started ? "contract" : "bootstrap", effectiveUntil: started ? "2027-08-01T10:00:00.000Z" : null };
+      // It used its thirty days in November: the date of the next ones is not for this.
+      data.trial = { eligible: !started, startsAt: null, endsAt: null, nextEligibleAt: started ? null : "2027-11-01T00:00:00.000Z", months: started ? null : 6 };
+      data.actions = { ...data.actions, canStartTrial: !started, canOpenPortal: false };
+      return response(data);
+    });
+    render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia A" />);
+    expect(await screen.findByText("Tienes Club gratis 6 meses")).toBeVisible();
+    expect(document.body).not.toHaveTextContent("30 días");
+    expect(document.body).not.toHaveTextContent("Disponible de nuevo");
+    fireEvent.click(screen.getByRole("button", { name: "Empezar mis 6 meses" }));
+    expect(await screen.findByText(/Club es gratis hasta ese día/)).toHaveTextContent("no se cobra nada");
+    expect(screen.getByText(/Meses gratis · hasta/)).toBeVisible();
   });
 
   it("un error tardío de A no se atribuye a B ni se reenvía automáticamente", async () => {
