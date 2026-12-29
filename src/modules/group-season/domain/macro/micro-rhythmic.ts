@@ -91,7 +91,7 @@ function barreOf(period: Period, stage: number, minutes: number, turn: number): 
   return [first!, ...rest.filter((one) => today.has(one))].map(([name, dose]) => ({ side: "danza", name, dose }));
 }
 
-export function rhythmicWeek(macro: Macro, n: number): Session[] {
+export function rhythmicWeek(macro: Macro, n: number, limitOn: (date: string) => number): Session[] {
   const { input, stage } = macro;
   const { level } = input;
   const week = macro.weeks[n]!;
@@ -219,7 +219,7 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
     // What jumps or is thrown high waits in those same days, and two weeks after the summer.
     const back = long ? since < 14 : again(date) !== null;
     const basics = `Movilidad activa, ritmo y desplazamientos con la música.${eve ? "" : " Chaînés, volteretas y ruedas, a los dos lados."}`;
-    const some = { sport: "gr" as const, date, eve, rehearsal, landings: 0, limit: 0, basics, care: careOf("gr", i, eve), checks: [], warm: WARM, calm: CALM, strength: [], rest: "", stretch: [] };
+    const some = { sport: "gr" as const, date, eve, rehearsal, landings: 0, limit: limitOn(date), basics, care: careOf("gr", i, eve), checks: [], warm: WARM, calm: CALM, strength: [], rest: "", stretch: [] };
     // The last class before the day: an hour, or less if the class is shorter.
     if (eve) {
       const hour = Math.min(60, input.minutes);
@@ -263,6 +263,8 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
     return { ...some, physical, art, barre: barreOf(week.period!, stage, art, i + n), blocks };
   });
 
+  for (const session of sessions) spareLeaps(session, level);
+
   // ---------- The physical part, the same way as in artistic
   const first = meso.weeks.find((k) => macro.weeks[k]!.dates.length) ?? n;
   const working = macro.tracks
@@ -287,13 +289,52 @@ export function rhythmicWeek(macro: Macro, n: number): Session[] {
       split: input.days.length > 3,
       minutes: session.physical,
       working,
-      jumps: true,
+      jumps: session.landings + BOUNDS <= session.limit,
       close: closeTo(input.meets, session.date),
       tests: i === 0 && week.controls.includes("Tests físicos"),
     });
-    Object.assign(session, { strength: made.strength, rest: made.rest, stretch: made.stretch, physical: made.length, calm: session.calm + made.stretching });
+    Object.assign(session, { strength: made.strength, rest: made.rest, stretch: made.stretch, physical: made.length, calm: session.calm + made.stretching, landings: session.landings + made.jumps });
   });
   return sessions;
+}
+
+const DIAGONAL = "Saltos de danza por la diagonal";
+/** What is left of them in a day without room for more: the step, the arms and the landing, without going up. */
+const MARKED = "Los saltos marcados, sin altura, por la diagonal";
+/** The most that the bounding of the physical part adds: three sets of five. */
+const BOUNDS = 15;
+/** The leaps of a class: the ones that are drilled, to the sides that it says; the ones of the diagonals, two in each; and the ones of the routines. */
+function leapsOf({ blocks, barre = [] }: Session, inWhole: number): number {
+  const drilled = blocks.flatMap(({ work }) => work).reduce((sum, { ids, sets, reps, how }) => sum + (isLeap(ids[0]!) && how !== SOFT ? sets * reps * (/otro lado|dos lados/.test(how) ? 2 : 1) : 0), 0);
+  const diagonals = barre.reduce((sum, { name, dose }) => sum + (name === DIAGONAL ? Number.parseInt(dose, 10) * 4 : 0), 0);
+  return Math.ceil(drilled + diagonals + blocks.reduce((sum, { full, half, parts = 0 }) => sum + (full + half / 2) * inWhole + parts, 0));
+}
+/** As in artistic: there is no room to land it, and it is not left either. */
+const SOFT = "marcado, sin buscar la altura";
+const isLeap = (id: string) => /^gj-/.test(keyOf(id));
+/** OURS. The leaps of a day have the same budget as the landings of artistic: what they already do gives way first, and what is being learnt last. */
+function spareLeaps(session: Session, level: Level): void {
+  const inWhole = (level.spec.DB?.reqs ?? []).filter(({ skills }) => skills.some(isLeap)).length;
+  for (let guard = 0; guard < 60 && leapsOf(session, inWhole) > session.limit; guard += 1) {
+    const at = (session.barre ?? []).findIndex(({ name }) => name === DIAGONAL);
+    const work = session.blocks
+      .flatMap((block) => block.work.map((one) => ({ block, one, isNew: one.phase === "aprendizaje" || one.phase === "perfeccionamiento" })))
+      .filter(({ one }) => isLeap(one.ids[0]!) && one.how !== SOFT)
+      .sort((a, b) => Number(a.isNew) - Number(b.isNew) || b.one.sets * b.one.reps - a.one.sets * a.one.reps);
+    const more = work.find(({ one }) => one.sets > 2) ?? work.find(({ one }) => one.reps > 2);
+    const spared = work.find(({ block }) => block.work.length > 1);
+    const linked = session.blocks.find(({ parts = 0 }) => parts > 2);
+    const whole = session.eve || session.rehearsal ? undefined : session.blocks.find(({ full }) => full > 1);
+    if (at >= 0 && Number.parseInt(session.barre![at]!.dose, 10) > 2) session.barre = session.barre!.map((one, i) => (i === at ? { ...one, dose: "2 diagonales, a los dos lados" } : one));
+    else if (more) more.one[more.one.sets > 2 ? "sets" : "reps"] -= 1;
+    else if (at >= 0) session.barre = session.barre!.map((one, i) => (i === at ? { ...one, name: MARKED, dose: "2 diagonales, a los dos lados" } : one));
+    else if (work.length > 1 && spared) spared.block.work.splice(spared.block.work.indexOf(spared.one), 1);
+    else if (linked) linked.parts! -= 1;
+    else if (work[0]) work[0].one.how = SOFT;
+    else if (whole) Object.assign(whole, { full: whole.full - 1, clean: Math.min(whole.clean ?? 0, whole.full - 1) });
+    else break;
+  }
+  session.landings = leapsOf(session, inWhole);
 }
 
 /** How many weeks of the same there have been just before this one. */

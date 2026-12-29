@@ -107,7 +107,7 @@ of the games of CONADE for 2027 and of the national calls of 2025, and the form 
 Another reader checked every number, age, score and date against its document on 29 December 2026: four were wrong and ten were said by no document, and
 all of them were corrected or taken out. A head coach's eye read eleven whole plans, and each fault is now a rule and a line of a test: what they
 get down with, the leap and the turn, the vault of the competition in its week, an easy week that is easy, a competition just after a holiday, and few
-repetitions of what is hard strength. **Still open, OURS:** how many leaps a rhythmic gymnast does in a day is not counted, as landings are in artistic.
+repetitions of what is hard strength.
 
 The holidays that the form proposes are those of each country: in Mexico, the ones of the school calendar of the SEP; in the United States,
 Thanksgiving and the winter break.
@@ -200,6 +200,11 @@ landings and the order of the elements are ours.
 - Who competes with free hands handles rope and ball every day, and nobody judges it.
 - One group has one season at a time: alone until April and in a group until November are two, one after the other.
 
+**The leaps of a day** (since 29 December 2026) have the budget that landings have in artistic: four for each year of the youngest, fewer in an easy week and
+after a holiday. What is drilled counts to both sides, and so do the routines, their parts and the diagonals; ankle hops do not. Over it, what they already do gives
+way first, then the leap is marked without height, and there is no bounding in the physical part. Before this, a class of eight-year-olds came to 84. OURS: no
+document gives a safe number; the only count found is of artistic gymnasts of about 16, 105 in a class on average ([Zhou and Yang, 2025](https://doi.org/10.3389/fphys.2025.1645514)).
+
 ## The physical preparation
 
 `physical.ts` and `guide.ts`. In every class: three exercises of prevention in the warm-up, strength and flexibility after it.
@@ -228,6 +233,6 @@ back in turns, and the little ones by blocks of about eight weeks. `tests/group-
 
 ## Not here yet
 
-Vía Olímpica 1 to 10 (pages 17 to 26 of the same document), the requirements written by the club for the other countries, each
+Vía Olímpica 1 to 10 (pages 17 to 26 of the same document), the programmes of other countries that do publish their own, each
 gymnast on her own (also her routine), music and choreography, a season for the whole club and gymnasts of four. Of men's: Vía Olímpica and
 the routines. Of rhythmic: Absoluto and 1ª categoría, the routines, two seasons at once for the same group, and beginners.
