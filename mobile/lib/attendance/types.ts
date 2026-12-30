@@ -49,7 +49,7 @@ export interface SnapshotSession {
   endTime: string | null;
   athletes: SnapshotAthlete[];
   /** How the redesigned screens call and paint the class. Only with them on. */
-  club?: { name: string; look: Leotard; startsAt: string; endsAt: string; timezone: string; place: string };
+  club?: { name: string; look: Leotard; startsAt: string; endsAt: string; timezone: string; place: string; ofOthers?: boolean };
   /** Marcas que ya había en el servidor al descargar la lista. */
   marks: Record<string, SnapshotMark>;
 }

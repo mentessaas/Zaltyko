@@ -26,10 +26,17 @@ export const createTeamInvitationSchema = teamOrganizationSchema.extend({
   staffProfileId: z.string().uuid().nullable().optional(),
   givenName: teamPersonNameSchema.nullable().optional(),
   familyName: teamPersonNameSchema.nullable().optional(),
+  /** Whose classes she gives from the day she comes in. Only for who trains. */
+  groupIds: z.array(z.string().uuid()).max(50)
+    .refine(values => new Set(values).size === values.length, "Selecciona grupos únicos")
+    .transform(values => [...values].sort()).nullable().optional(),
 }).strict().superRefine((value, context) => {
   const existing = Boolean(value.staffProfileId);
   const named = Boolean(value.givenName) && Boolean(value.familyName);
   const partialName = Boolean(value.givenName) !== Boolean(value.familyName);
+  if (value.groupIds?.length && value.role !== "coach") {
+    context.addIssue({ code: "custom", path: ["groupIds"], message: "Solo quien entrena tiene grupos" });
+  }
   if (existing === named || partialName) {
     context.addIssue({ code: "custom", path: ["staffProfileId"], message: "Elige una ficha del equipo o escribe nombre y apellidos" });
   }

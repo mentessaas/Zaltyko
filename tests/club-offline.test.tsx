@@ -56,6 +56,13 @@ describe("Hoy with no signal", () => {
     ]);
   });
 
+  it("still tells the classes of a coach from those of the others", async () => {
+    await keep({ sessions: [{ ...base, club: { ...base.club!, ofOthers: true } }] });
+    render(<OfflineClub />);
+    expect(await screen.findByRole("heading", { name: "Hoy no tienes clases" })).toBeTruthy();
+    expect(screen.getByText("1 clase más, de otra persona")).toBeTruthy();
+  });
+
   it("opens a list kept before the redesign, without its leotard", async () => {
     await keep({ sessions: [{ ...base, club: undefined, startTime: null }] });
     render(<OfflineClub />);

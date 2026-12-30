@@ -205,6 +205,7 @@ export function Team({
             organizationId={organizationId}
             person={inviting === "new" ? null : inviting}
             invite={invite}
+            groups={groups}
             onClose={() => setInviting(null)}
             onFailed={onFailed}
             onLink={(name, token, email) => setLink({ name, token, email })}

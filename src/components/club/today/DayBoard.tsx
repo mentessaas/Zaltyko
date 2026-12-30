@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { ClassBlock } from "@/components/club/ClassBlock";
 import { cn } from "@/lib/utils";
 import type { ClubClass } from "@/modules/owner-dashboard/application/club-day";
@@ -9,6 +11,8 @@ interface DayBoardProps {
   now: Date;
   currentId?: string;
   onOpen: (item: ClubClass) => void;
+  /** Instead of the part of the day. */
+  title?: string;
 }
 
 const HOUR = 60;
@@ -17,7 +21,8 @@ const BLOCK = 76;
 const ROW = BLOCK + 10;
 
 /** The day at a glance: a list on a phone, one lane per place on a wide screen. */
-export function DayBoard({ classes, now, currentId, onOpen }: DayBoardProps) {
+export function DayBoard({ classes, now, currentId, onOpen, title }: DayBoardProps) {
+  const id = useId();
   const { lanes, from, to } = dayLanes(classes);
   const at = (minutes: number) => `${((minutes - from) / (to - from)) * 100}%`;
   const step = (to - from) / HOUR > 8 ? 2 : 1;
@@ -40,11 +45,11 @@ export function DayBoard({ classes, now, currentId, onOpen }: DayBoardProps) {
   });
 
   return (
-    <section aria-labelledby="club-day" className="mt-9">
-      <h2 id="club-day" className="mb-3.5 text-2xl font-bold">
-        {classes.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * HOUR)
+    <section aria-labelledby={id} className={title ? "mt-2" : "mt-9"}>
+      <h2 id={id} className={title ? "sr-only" : "mb-3.5 text-2xl font-bold"}>
+        {title ?? (classes.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * HOUR)
           ? "La tarde"
-          : "El día"}
+          : "El día")}
       </h2>
 
       <ul className="grid gap-2 lg:hidden">

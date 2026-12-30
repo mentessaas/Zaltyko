@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   user: vi.fn(), scope: vi.fn(), limit: vi.fn(), transaction: vi.fn(),
   list: vi.fn(), invite: vi.fn(), reissue: vi.fn(), revoke: vi.fn(), inspect: vi.fn(), accept: vi.fn(),
-  preview: vi.fn(), take: vi.fn(), giveBack: vi.fn(),
+  preview: vi.fn(), take: vi.fn(), giveBack: vi.fn(), give: vi.fn(),
 }));
+
+// What waits for the answer runs here at once.
+vi.mock("next/server", async importOriginal => ({ ...(await importOriginal<typeof import("next/server")>()), after: (work: () => unknown) => void work() }));
 
 vi.mock("@/db", () => ({ db: { transaction: mocks.transaction } }));
 vi.mock("@/lib/auth/current-user", () => ({ getCurrentUser: mocks.user }));
@@ -29,6 +32,9 @@ vi.mock("@/modules/staff/application/canonical-team-access", async importOrigina
   };
 });
 
+vi.mock("@/modules/staff/application/invited-groups", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/modules/staff/application/invited-groups")>()), giveInvitedClasses: mocks.give,
+}));
 vi.mock("@/modules/staff/application/member-access", () => ({
   previewMemberAccess: mocks.preview, takeMemberAccess: mocks.take, returnMemberAccess: mocks.giveBack,
 }));
@@ -292,6 +298,8 @@ describe("Team access real HTTP guards with synthetic session and service bounda
       const text = await response.text();
       for (const secret of [token, "untrusted-session@example.invalid", userId]) expect(text).not.toContain(secret);
       if (handler === inspect) expect(mocks.accept).not.toHaveBeenCalled();
+      // Her classes: only of who has just come in.
+      expect(mocks.give).toHaveBeenCalledTimes(handler === accept ? 1 : 0);
     });
 
     for (const extra of [{ userId }, { email: "different@example.invalid" }, { organizationId }, { role: "owner" }, { locationIds: [locationId] }]) {

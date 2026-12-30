@@ -53,6 +53,8 @@ export interface ClubClass {
   locationId: string;
   place: string;
   coachNames: string[];
+  /** For a coach: somebody else gives it. */
+  ofOthers?: boolean;
   gymnasts: ClubGymnast[];
 }
 export interface ClubPending {

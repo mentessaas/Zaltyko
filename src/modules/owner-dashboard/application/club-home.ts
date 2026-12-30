@@ -9,7 +9,7 @@ import { db } from "@/db";
 import type { Leotard } from "@/lib/club-ui/design";
 import { logger } from "@/lib/logger";
 import { getProductPlanPublicName } from "@/lib/plans/catalog";
-import { getGroupsByCoach } from "@/modules/coach-assignment/application/coach-assignment-service";
+import { getGroupsByCoach, isCoachAssignmentAvailableForPage } from "@/modules/coach-assignment/application/coach-assignment-service";
 import { getTeamAvatars } from "@/modules/gymnast-avatar/application/staff-avatar-service";
 import type { StaffAvatar } from "@/modules/gymnast-avatar/domain/staff-avatar";
 import { getAcademyLooks, readStoredLeotards } from "@/modules/owner-directory/application/looks";
@@ -75,7 +75,7 @@ export interface ClubTeam {
   withoutAccess: TeamPerson[];
   invitations: TeamPending[];
   /** Null when this person cannot invite. */
-  invite: { roles: TeamInvitationRole[]; sites: TeamLocation[] } | null;
+  invite: { roles: TeamInvitationRole[]; sites: TeamLocation[]; /** Classes can be given to somebody by name. */ classes: boolean } | null;
 }
 
 export interface ClubHome {
@@ -101,10 +101,11 @@ async function readTeam(scope: OwnerScope, userId: string): Promise<ClubTeam | n
   });
   if (!can.canManageTeamAccess) return null;
   const actor = { userId, memberId: member.id };
-  const [access, groups, avatars] = await Promise.all([
+  const [access, groups, avatars, classes] = await Promise.all([
     listCanonicalTeamAccess({ organizationId: organization.id, actor }),
     getGroupsByCoach({ organizationId: organization.id, locationIds: scope.locations.map(({ id }) => id) }),
     getTeamAvatars(organization.id),
+    isCoachAssignmentAvailableForPage(db),
   ]);
   const person = (input: Omit<TeamPerson, "groupIds">): TeamPerson => ({
     ...input,
@@ -144,7 +145,7 @@ async function readTeam(scope: OwnerScope, userId: string): Promise<ClubTeam | n
     invitations: access.invitations
       .filter(({ status }) => status === "pending")
       .map(({ id, person: { name }, expired, expiresAt, revision }) => ({ id, name, expired, expiresAt, revision })),
-    invite: { roles: access.viewer.invitableRoles, sites: access.activeLocations },
+    invite: { roles: access.viewer.invitableRoles, sites: access.activeLocations, classes },
   };
 }
 
