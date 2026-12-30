@@ -12,9 +12,18 @@ index 217c8f9556077c5a84d77ccf00d98ee9ac3d319d..8e9e388b6913aca8b71a5fc3897bcb85
                          }
                      },
 diff --git a/dist/server/next-server.js b/dist/server/next-server.js
-index a92a83be389071b5e10b5e60c07dd42ad2236a29..e9b9e99201fe8410dd686122ca7dc2e0e7ad40d6 100644
+index a92a83be389071b5e10b5e60c07dd42ad2236a29..b1cd029fae1f6aece297f5d5410673cb4418a260 100644
 --- a/dist/server/next-server.js
 +++ b/dist/server/next-server.js
+@@ -1189,7 +1189,7 @@ class NextNodeServer extends _baseserver.default {
+             // For middleware to "fetch" we must always provide an absolute URL
+             const query = (0, _querystring.urlQueryToSearchParams)(params.parsed.query).toString();
+             const locale = (0, _requestmeta.getRequestMeta)(params.request, 'locale');
+-            url = `${(0, _requestmeta.getRequestMeta)(params.request, 'initProtocol')}://${this.fetchHostname || 'localhost'}:${this.port}${locale ? `/${locale}` : ''}${params.parsed.pathname}${query ? `?${query}` : ''}`;
++            url = `${this.nextConfig.experimental.trustHostHeader ? `https://${params.request.headers.host || 'localhost'}` : `${(0, _requestmeta.getRequestMeta)(params.request, 'initProtocol')}://${this.fetchHostname || 'localhost'}:${this.port}`}${locale ? `/${locale}` : ''}${params.parsed.pathname}${query ? `?${query}` : ''}`;
+         }
+         if (!url.startsWith('http')) {
+             throw Object.defineProperty(new Error('To use middleware you must provide a `hostname` and `port` to the Next.js Server'), "__NEXT_ERROR_CODE", {
 @@ -1314,7 +1314,7 @@ class NextNodeServer extends _baseserver.default {
          // Injected in base-server.ts
          const protocol = ((_req_headers_xforwardedproto = req.headers['x-forwarded-proto']) == null ? void 0 : _req_headers_xforwardedproto.includes('https')) ? 'https' : 'http';
