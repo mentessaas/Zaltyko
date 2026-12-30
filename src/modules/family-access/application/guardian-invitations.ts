@@ -17,6 +17,7 @@ import {
 import { sha256Hex } from "@/modules/family-access/domain/family-access-hash";
 import {
   FAMILY_BULK_INVITATION_LIMIT,
+  invitedWithEverybody,
   FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES,
   FAMILY_INVITATION_TTL_DAYS,
   familyAccessCommandSchema,
@@ -162,6 +163,17 @@ export async function readGuardiansAccess(input: {
   });
 }
 
+/** `g` belongs today to an active family with an active gymnast; `o` is her club. */
+const inAFamily = sql`exists (
+        select 1 from zaltyko.family_guardians fg
+        join zaltyko.families f on f.organization_id=fg.organization_id and f.id=fg.family_id and f.is_active
+        join zaltyko.family_members fm on fm.organization_id=f.organization_id and fm.family_id=f.id
+          and fm.starts_on <= (now() at time zone o.default_timezone)::date
+          and (fm.ends_on is null or fm.ends_on >= (now() at time zone o.default_timezone)::date)
+        join zaltyko.athletes a on a.organization_id=fm.organization_id and a.id=fm.athlete_id and a.is_active
+        where fg.organization_id=g.organization_id and fg.guardian_id=g.id and fg.is_active
+      )`;
+
 /**
  * Tutores de la academia con al menos un vínculo activo a una familia activa
  * que hoy tiene una gimnasta activa. Correo: el principal de guardian_contacts.
@@ -193,15 +205,7 @@ function guardiansQuery(organizationId: string, guardianId?: string) {
     join zaltyko.people p on p.organization_id=g.organization_id and p.id=g.person_id
     where g.organization_id=${organizationId}::uuid and g.is_active
       ${guardianId ? sql`and g.id=${guardianId}::uuid` : sql``}
-      and exists (
-        select 1 from zaltyko.family_guardians fg
-        join zaltyko.families f on f.organization_id=fg.organization_id and f.id=fg.family_id and f.is_active
-        join zaltyko.family_members fm on fm.organization_id=f.organization_id and fm.family_id=f.id
-          and fm.starts_on <= (now() at time zone o.default_timezone)::date
-          and (fm.ends_on is null or fm.ends_on >= (now() at time zone o.default_timezone)::date)
-        join zaltyko.athletes a on a.organization_id=fm.organization_id and a.id=fm.athlete_id and a.is_active
-        where fg.organization_id=g.organization_id and fg.guardian_id=g.id and fg.is_active
-      )
+      and ${inAFamily}
     order by p.family_name, p.given_name, g.id
   `;
 }
@@ -322,6 +326,45 @@ export async function listOwnerFamilyAccess(input: {
   }, { allowWhenFlagOff: input.removeOnly === true });
 }
 
+/** How many adults of the families sign in, in whole numbers and nobody's name. */
+export type FamilyAccessSummary = {
+  total: number;
+  inside: number;
+  /** With a link that still works. */
+  waiting: number;
+  /** Never invited, or with a link that expired: «invite_all» reaches them. */
+  toInvite: number;
+  noEmail: number;
+};
+
+export async function readFamilyAccessSummary(input: { organizationId: string; locationId: string; actor: OperationalActor }): Promise<FamilyAccessSummary> {
+  return familyAccessTransaction(async (tx) => {
+    await assertFamilyManager(tx, { ...input, allSites: true });
+    // Only what it counts: this is read each time that Club opens.
+    const adults = await rows<{ linked: boolean; mail: boolean; status: InvitationRow["status"] | null; expires_at: string | Date | null }>(tx, sql`
+      select g.auth_user_id is not null as linked, last.status, last.expires_at,
+        exists (select 1 from zaltyko.guardian_contacts c where c.organization_id=g.organization_id and c.guardian_id=g.id and c.kind='email' and c.is_primary) as mail
+      from zaltyko.guardians g
+      join zaltyko.organizations o on o.id=g.organization_id
+      left join lateral (select i.status, i.expires_at from zaltyko.guardian_access_invitations i
+        where i.organization_id=g.organization_id and i.guardian_id=g.id order by i.created_at desc, i.id desc limit 1) as last on true
+      where g.organization_id=${input.organizationId}::uuid and g.is_active and ${inAFamily}`);
+    const now = new Date();
+    const all = adults.map(({ linked, mail, status, expires_at }) => ({
+      mail,
+      status: guardianPortalStatus({ hasLinkedAccount: linked, latestInvitation: status && expires_at ? { status, expiresAt: iso(expires_at) } : null, now }),
+    }));
+    const count = (test: (one: (typeof all)[number]) => boolean) => all.filter(test).length;
+    return {
+      total: all.length,
+      inside: count(({ status }) => status === "linked"),
+      waiting: count(({ status }) => status === "pending"),
+      toInvite: count(({ status, mail }) => mail && invitedWithEverybody(status)),
+      noEmail: count(({ status, mail }) => !mail && status !== "linked" && status !== "pending"),
+    };
+  });
+}
+
 type PendingEmail = { email: string; token: string; expiresAt: Date; invitationId: string };
 
 async function readGuardian(tx: Tx, organizationId: string, guardianId: string, lock: boolean): Promise<GuardianRow> {
@@ -402,6 +445,32 @@ async function createInvitation(tx: Tx, input: {
   const row = inserted[0];
   if (!row) throw new OperationalError("FEATURE_NOT_AVAILABLE", "No se pudo crear la invitación.", 503);
   return { email: input.guardian.email, token, expiresAt: new Date(row.expires_at), invitationId: row.id };
+}
+
+/**
+ * Reenviar rota el token (el enlace anterior deja de valer), renueva la
+ * caducidad, toma el correo principal actual del tutor y vuelve a fijar los
+ * vínculos que la academia ve ahora.
+ */
+async function renewInvitation(tx: Tx, input: {
+  organizationId: string;
+  guardian: GuardianRow;
+  invitation: Pick<InvitationRow, "id" | "grant_view_athletes">;
+  /** False takes it away from what it had; it never gives more. */
+  grantViewAthletes?: boolean;
+  actor: OperationalActor;
+}): Promise<PendingEmail> {
+  const { organizationId, guardian, invitation, grantViewAthletes = true } = input;
+  const grant = invitation.grant_view_athletes && grantViewAthletes;
+  const token = randomBytes(32).toString("base64url");
+  const updated = await rows<{ expires_at: string | Date }>(tx, sql`update zaltyko.guardian_access_invitations
+    set token_sha256=${sha256Hex(token)}, normalized_email=${guardian.email}, invited_by_member_id=${input.actor.memberId}::uuid,
+      grant_view_athletes=${grant}, grant_links=${grantLinksSnapshot(organizationId, guardian.guardian_id, grant)},
+      expires_at=clock_timestamp() + make_interval(days => ${FAMILY_INVITATION_TTL_DAYS}),
+      revision=revision+1, updated_at=clock_timestamp()
+    where organization_id=${organizationId}::uuid and id=${invitation.id}::uuid and status='pending' returning expires_at`);
+  if (!updated[0] || !guardian.email) throw conflict("La invitación ya no está pendiente.");
+  return { email: guardian.email, token, expiresAt: new Date(updated[0].expires_at), invitationId: invitation.id };
 }
 
 async function audit(tx: Tx, input: {
@@ -509,7 +578,7 @@ export async function runFamilyAccessCommand(input: {
     }
 
     if (command.action === "invite_all") {
-      const guardians = await rows<GuardianRow>(tx, sql`${guardiansQuery(command.organizationId)} limit ${MAX_GUARDIANS}`);
+      const guardians = await rows<GuardianRow>(tx, sql`${guardiansQuery(command.organizationId)} limit ${MAX_GUARDIANS * 5}`);
       const latest = await latestInvitations(tx, command.organizationId, guardians.map((row) => row.guardian_id));
       let skippedNoEmail = 0;
       let skippedExisting = 0;
@@ -517,12 +586,19 @@ export async function runFamilyAccessCommand(input: {
       for (const guardian of guardians) {
         if (!guardian.email) { skippedNoEmail += 1; continue; }
         const last = latest.get(guardian.guardian_id);
-        if (guardian.auth_user_id || last?.status === "pending") { skippedExisting += 1; continue; }
+        // To everybody at once goes only who was never invited, or let her link expire. Whoever the club took the access from, or
+        // whose invitation it cancelled, is a decision about one person: from her daughter's record.
+        const lapsed = last?.status === "pending" && last.expired ? last : null;
+        if (guardian.auth_user_id || (last && !lapsed)) { skippedExisting += 1; continue; }
         // Lotes pequeños: el resto se invita en la siguiente llamada.
         if (mails.length >= FAMILY_BULK_INVITATION_LIMIT) { remaining += 1; continue; }
         await tx.execute(sql`select id from zaltyko.guardians where organization_id=${command.organizationId}::uuid and id=${guardian.guardian_id}::uuid for update`);
         if (await guardianInCooldown(tx, command.organizationId, guardian.guardian_id)) { skippedExisting += 1; continue; }
-        mails.push(await createInvitation(tx, { organizationId: command.organizationId, guardian, actor: input.actor, grantViewAthletes: command.grantViewAthletes }));
+        mails.push(
+          lapsed
+            ? await renewInvitation(tx, { organizationId: command.organizationId, guardian, invitation: lapsed, grantViewAthletes: command.grantViewAthletes, actor: input.actor })
+            : await createInvitation(tx, { organizationId: command.organizationId, guardian, actor: input.actor, grantViewAthletes: command.grantViewAthletes })
+        );
       }
       const counts = { invited: mails.length, emailed: 0, skippedNoEmail, skippedExisting, remaining };
       const stored = { action: command.action, invitationId: null, emailSent: null, counts };
@@ -538,21 +614,11 @@ export async function runFamilyAccessCommand(input: {
       if (guardian.auth_user_id) throw conflict("Este tutor ya tiene acceso al portal.");
       if (!guardian.email) throw conflict("El tutor ya no tiene un correo principal. Añádelo antes de reenviar.");
       await assertGuardianCooldown(tx, command.organizationId, guardian.guardian_id);
-      const token = randomBytes(32).toString("base64url");
-      // Reenviar rota el token (el enlace anterior deja de valer), renueva la
-      // caducidad, toma el correo principal actual del tutor y vuelve a fijar
-      // los vínculos que la academia ve ahora.
-      const updated = await rows<{ expires_at: string | Date }>(tx, sql`update zaltyko.guardian_access_invitations
-        set token_sha256=${sha256Hex(token)}, normalized_email=${guardian.email}, invited_by_member_id=${input.actor.memberId}::uuid,
-          grant_links=${grantLinksSnapshot(command.organizationId, guardian.guardian_id, invitation.grant_view_athletes)},
-          expires_at=clock_timestamp() + make_interval(days => ${FAMILY_INVITATION_TTL_DAYS}),
-          revision=revision+1, updated_at=clock_timestamp()
-        where organization_id=${command.organizationId}::uuid and id=${invitation.id}::uuid returning expires_at`);
-      const mail = { email: guardian.email, token, expiresAt: new Date(updated[0]!.expires_at), invitationId: invitation.id };
+      const mail = await renewInvitation(tx, { organizationId: command.organizationId, guardian, invitation, actor: input.actor });
       mails.push(mail);
       const stored = { action: command.action, invitationId: invitation.id, emailSent: null };
       await audit(tx, { organizationId: command.organizationId, actor: input.actor, action: "family_access.invitation_resend", targetType: "guardian_access_invitation", targetId: invitation.id, key, requestHash, result: stored, after: { revision: invitation.revision + 1 } });
-      return { ...stored, replayed: false, link: familyInvitationUrl(getAppUrl(), token) };
+      return { ...stored, replayed: false, link: familyInvitationUrl(getAppUrl(), mail.token) };
     }
 
     if (command.action === "revoke") {

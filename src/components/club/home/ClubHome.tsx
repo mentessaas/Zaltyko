@@ -6,6 +6,7 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import type { JobQuestion } from "@/modules/coach-account/domain/coach-profile";
+import type { FamilyAccessSummary } from "@/modules/family-access/application/guardian-invitations";
 import type { ClubHome as Home, ClubPart } from "@/modules/owner-dashboard/application/club-home";
 
 import { ClubDialog } from "../ClubDialog";
@@ -16,6 +17,7 @@ import { joinNames } from "../gymnasts/facts";
 import { AcademyForm } from "./AcademyForm";
 import { JobQuestions } from "./JobQuestions";
 import { NewGroup } from "./NewGroup";
+import { Families } from "./Families";
 import { Team } from "./Team";
 import { Wardrobe } from "./Wardrobe";
 
@@ -34,6 +36,8 @@ export interface ClubHomeProps {
   questions?: JobQuestion[];
   /** The groups that can have a season, and whether they have one. Null when it is not offered. */
   seasons?: ReadonlyMap<string, boolean> | null;
+  /** Who of the families signs in. Null for who does not run it. */
+  families?: (FamilyAccessSummary & { locationId: string }) | null;
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -43,7 +47,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, questions = [], seasons = null }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, questions = [], seasons = null, families = null }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -147,6 +151,9 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
           />
         ) : null}
         <div className="grid content-start gap-10">
+          {families?.total && families.locationId ? (
+            <Families organizationId={organizationId} locationId={families.locationId} families={families} readOnly={readOnly} onSaved={saved} onFailed={refresh} />
+          ) : null}
           {plan ? (
             <Part title="Tu plan">
               <p className="mb-3">

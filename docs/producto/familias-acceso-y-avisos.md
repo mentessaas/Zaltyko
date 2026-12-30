@@ -37,14 +37,16 @@ portal no muestra «Avisos» y guardar una sustitución no avisa a nadie.
 - **Reenviar** (rota el enlace y renueva la caducidad; espera de 10 minutos
   entre envíos), **Revocar** (el enlace deja de valer) y **Retirar acceso**
   (la cuenta deja de ver datos de la academia en la siguiente petición).
-- **Invitar a todas**: crea y envía invitaciones a los tutores con correo y
-  sin acceso ni invitación pendiente (hasta 200 por vez).
+- **Invitar a todas**: a los tutores con correo a quienes nunca se invitó o cuyo enlace caducó, de 20 en 20. Desde el 30-12-2026 está también
+  en Club, «Familias», con cuántas personas ya tienen acceso (`Families.tsx`, `readFamilyAccessSummary`). No alcanza a quien se le retiró el
+  acceso o se le anuló la invitación: eso se decide persona a persona. Un enlace renovado nunca da más de lo que daba. Si no sale ningún
+  correo, se para.
 - Solo la dirección, la administración o la coordinación con acceso a todas
   las sedes gestionan el acceso: una familia no pertenece a una sola sede.
 
 - **Desde la ficha de la gimnasta (30-12-2026)**: en «Familia», cada adulto dice si tiene acceso, con «Darle acceso», «Mandarle otro enlace»,
   «Anular la invitación» y «Quitarle el acceso». Antes de confirmar dice qué verá. Son las mismas reglas y el mismo comando
-  (`FamilyAccess.tsx`, `readGuardiansAccess`). «Invitar a todas» y elegir si alguien entra sin ver a las gimnastas siguen en `/owner/familias`.
+  (`FamilyAccess.tsx`, `readGuardiansAccess`). Elegir si alguien entra sin ver a las gimnastas sigue en `/owner/familias`.
 - **Sin ver a las gimnastas** se cumple al aceptar, diga lo que diga antes su vínculo, y lo que estaba limitado sigue limitado al volver a
   darle acceso.
 
