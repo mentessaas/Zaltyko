@@ -151,9 +151,6 @@ const nextConfig = {
 
   // Configuración de experimental features
   experimental: {
-    // Without it `request.url` says https://0.0.0.0:3000, and every check of the origin of a request fails.
-    // Next only turns it on in Vercel; patches/next@15.5.29.patch makes it count in its own server.
-    ...(isSelfHosted ? { trustHostHeader: true } : {}),
     // Preserve the local gate and sandbox behavior. Production is a separate,
     // explicit Vercel-only opt-in tied to the production Supabase project.
     ...((process.env.E2E_LOCAL_SUPABASE === "true" &&
@@ -183,6 +180,9 @@ const nextConfig = {
       "@radix-ui/react-icons",
       "date-fns/locale",
     ],
+    // Without it `request.url` says https://0.0.0.0:3000, and every check of the origin of a request fails.
+    // Next only turns it on in Vercel; patches/next@15.5.29.patch makes it count in its own server.
+    ...(isSelfHosted ? { trustHostHeader: true } : {}),
   },
 };
 
