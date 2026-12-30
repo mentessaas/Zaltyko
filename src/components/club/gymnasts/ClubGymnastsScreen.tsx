@@ -59,6 +59,7 @@ export async function ClubGymnastsScreen({ scope, filters }: { scope: OwnerScope
           canMove: scope.member.role !== "coach" && isGroupClassEnrollmentEnabled(),
           timezones: Object.fromEntries(sites.map(({ id, timezone }) => [id, timezone ?? "Europe/Madrid"])),
           tools: { notes, levels },
+          club: scope.organization.name,
           edit: { country: (club.rows[0]?.country as string | undefined) ?? null },
         }}
         initial={initial}

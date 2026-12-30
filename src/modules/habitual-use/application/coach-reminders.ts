@@ -5,6 +5,7 @@ import { listTaken } from "@/modules/attendance/application/list-taken";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { getAppUrl } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { notPausedOn } from "@/modules/enrollments/application/not-paused";
 
 import {
   buildCoachReminderMessage,
@@ -138,6 +139,7 @@ export async function loadCoachSessionCandidatePage(input: {
         and e.status in ('active', 'trial')
         and e.starts_on <= (s.starts_at at time zone l.timezone)::date
         and (e.ends_on is null or e.ends_on > (s.starts_at at time zone l.timezone)::date)
+        and ${notPausedOn("e", sql`(s.starts_at at time zone l.timezone)::date`)}
     ) expected
     join zaltyko.session_staff ss
       on ss.organization_id = s.organization_id and ss.session_id = s.id

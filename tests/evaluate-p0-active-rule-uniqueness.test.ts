@@ -26,6 +26,7 @@ vi.mock("drizzle-orm", () => {
     strings,
     values,
   });
+  sql.raw = (text: string) => ({ text });
   return {
     and: (...conditions: unknown[]) => ({ op: "and", conditions }),
     asc: (field: { name: string }) => ({ op: "asc", field }),

@@ -22,7 +22,9 @@ import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
 import { LeaveClub } from "./LeaveClub";
+import { FamilyAccess } from "./FamilyAccess";
 import { MoveGroup } from "./MoveGroup";
+import { PauseGymnast } from "./PauseGymnast";
 import { SeparateFamily } from "./SeparateFamily";
 
 const HerGymnast = dynamic(() => import("../gymnast/HerGymnast").then((module) => module.HerGymnast));
@@ -40,6 +42,8 @@ export interface RecordScope {
   seesMoney?: boolean;
   /** Her data and those of her family can be changed here, with the country of the club to read a telephone. Not in the demo. */
   edit?: { country: string | null };
+  /** Its name, for the messages that she sends. */
+  club?: string;
   /** Time zone of each site, the open ones first: a group starts on the day it is there. */
   timezones: Record<string, string>;
   /** What can be written down about her. */
@@ -94,6 +98,7 @@ export function GymnastRecord({ scope, athleteId, known, groups, place, onOpen, 
     ageOf(record?.athlete.dateOfBirth ?? known?.dateOfBirth),
     names.length ? names.join(", ") : record || known ? "Sin grupo" : null,
     record && !record.athlete.isActive ? "ficha archivada" : null,
+    record?.groups.length && record.groups.every(({ status }) => status === "paused") ? "en pausa" : null,
   ].filter(Boolean);
   const cloth = look ? groupVars(look) : ({ "--group": "#26305e" } as React.CSSProperties);
   const onCloth = "text-club-paper [--club-focus-offset:3px] [--club-focus:#fff]";
@@ -307,6 +312,9 @@ function Facts({
                           ) : null}
                         </div>
                       ) : null}
+                      {scope.edit && adult.access && site ? (
+                        <FamilyAccess organizationId={scope.organizationId} locationId={site} club={scope.club} adult={adult} access={adult.access} readOnly={readOnly} onBusy={onMoving} onChanged={onChanged} />
+                      ) : null}
                       {scope.edit && scope.canPlace && record.athlete.isActive && site && !readOnly ? (
                         <EditAdult organizationId={scope.organizationId} locationId={site} adult={adult} country={scope.edit.country} onSaved={onChanged} />
                       ) : null}
@@ -385,6 +393,11 @@ function Facts({
               />
             ) : null}
             <JoinGroup record={record} scope={scope} groups={groups} onChanged={onChanged} />
+            {scope.edit && !readOnly ? (
+              <div className="mt-2.5">
+                <PauseGymnast key={record.athlete.athleteId} organizationId={scope.organizationId} record={record} onBusy={onMoving} onChanged={onChanged} />
+              </div>
+            ) : null}
           </>
         )}
       </Section>
