@@ -18,6 +18,7 @@ export function SeparateFamily({
   athleteId,
   girl,
   family,
+  another = false,
   onBusy,
   onDone,
 }: {
@@ -25,6 +26,8 @@ export function SeparateFamily({
   athleteId: string;
   girl: string;
   family: Family;
+  /** Already in another family: it is only leaving this one. */
+  another?: boolean;
   onBusy: (busy: boolean) => void;
   onDone: () => void;
 }) {
@@ -73,7 +76,7 @@ export function SeparateFamily({
           }}
           className="inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
         >
-          No son familia: separarlas
+          No son familia: separar
         </button>
       </div>
     );
@@ -83,7 +86,7 @@ export function SeparateFamily({
       <p ref={title} tabIndex={-1} className="font-semibold outline-none">
         ¿{girl} no es de la familia de {others}?
       </p>
-      {guardians.length > 1 ? (
+      {guardians.length > 1 && !another ? (
         <div className="grid gap-1.5">
           <span id={`going-${athleteId}`}>Quién se va con {girl}</span>
           <div role="group" aria-labelledby={`going-${athleteId}`} className="flex flex-wrap gap-1.5">
@@ -107,14 +110,21 @@ export function SeparateFamily({
       ) : null}
       <ul className="grid list-disc gap-1.5 pl-5">
         <li>
-          {leaving.length
+          {another
+            ? `${girl} sigue en su otra familia, y sus cuotas van con ella.`
+            : leaving.length
             ? `Las próximas cuotas de ${girl} van aparte, a nombre de ${(leaving.find(({ isPayer }) => isPayer) ?? leaving[0]!).name}.`
             : `Las próximas cuotas de ${girl} van aparte. Después añade aquí a su madre o su padre, que ahora no tiene a nadie apuntado.`}
         </li>
-        {leaving.some(({ isPayer }) => isPayer) ? <li>Tendrás que decir quién paga las de {others}.</li> : null}
+        {leaving.some(({ isPayer }) => isPayer) ? <li>Tendrás que decir quién paga las de {others}. Lo que ya debe esa persona sigue a su nombre, pero no podrá verlo en Zaltyko.</li> : null}
         {staying.length ? <li>{joinNames(staying.map(({ name }) => name))} ya no verá{staying.length > 1 ? "n" : ""} a {girl} en Zaltyko.</li> : null}
         <li>Lo que ya se ha cobrado o se debe se queda como está, en la familia de antes.</li>
       </ul>
+      {guardians.length === 1 && !another ? (
+        <p className="font-semibold">
+          {guardians[0]!.name} se queda con {others}. Si es de la familia de {girl}, hazlo desde la ficha de {others}.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="font-semibold text-club-due">
           {error}
@@ -143,7 +153,7 @@ export function SeparateFamily({
             );
           }}
         >
-          {busy ? "Un momento…" : again ? "Volver a intentarlo" : "Separarlas"}
+          {busy ? "Un momento…" : again ? "Volver a intentarlo" : "Separar las familias"}
         </ClubButton>
         <ClubButton
           tone="soft"

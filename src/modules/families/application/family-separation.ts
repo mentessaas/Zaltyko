@@ -4,6 +4,7 @@
  * - She never belonged there: her place moves with its dates, so the month that is prepared has one family for her and not two.
  * - What has already been charged stays where it is, in the name of who it was charged to. Nothing is charged twice: a month
  *   with her line is hers already, whatever the family (`assertAthletesNotBilled`).
+ * - In another family too: she only leaves this one, and nobody goes with her.
  * - The adults who go with her leave the other family. Their link there is closed and not deleted: old invoices need it.
  * - Somebody has to stay with the others, when there was anybody.
  * - Only owner or administrator with every site. It creates no account and sends nothing.
@@ -80,9 +81,23 @@ export async function separateFromFamily(command: z.input<typeof commandSchema>)
       throw new OperationalError("INVALID_RELATION", "Alguien tiene que quedarse con las demás gimnastas de esa familia.", 422);
     }
 
-    const newFamilyId = randomUUID();
-    await tx.execute(sql`insert into zaltyko.families (id, organization_id) values (${newFamilyId}::uuid, ${org})`);
-    await tx.execute(sql`update zaltyko.family_members set family_id = ${newFamilyId}::uuid, updated_at = now() where organization_id = ${org} and id = ${own.id}::uuid`);
+    const elsewhere = (
+      await tx.execute(sql`
+        select member.family_id::text as id from zaltyko.family_members as member
+        join zaltyko.families as family on family.organization_id = member.organization_id and family.id = member.family_id and family.is_active
+        where member.organization_id = ${org} and member.athlete_id = ${athleteId}::uuid and member.ends_on is null and member.id <> ${own.id}::uuid
+        order by member.starts_on, member.id limit 1
+      `)
+    ).rows[0] as { id: string } | undefined;
+    if (elsewhere && going.length) throw new OperationalError("INVALID_RELATION", "Ya tiene otra familia: sal de esta sin llevarte a nadie.", 422);
+
+    const newFamilyId = elsewhere?.id ?? randomUUID();
+    if (elsewhere) {
+      await tx.execute(sql`delete from zaltyko.family_members where organization_id = ${org} and id = ${own.id}::uuid`);
+    } else {
+      await tx.execute(sql`insert into zaltyko.families (id, organization_id) values (${newFamilyId}::uuid, ${org})`);
+      await tx.execute(sql`update zaltyko.family_members set family_id = ${newFamilyId}::uuid, updated_at = now() where organization_id = ${org} and id = ${own.id}::uuid`);
+    }
     if (going.length) {
       const who = sqlUuidArray(adults);
       await tx.execute(sql`

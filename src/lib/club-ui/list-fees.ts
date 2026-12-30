@@ -28,3 +28,13 @@ export function keepListFees(organizationId: string, found: ReadonlyArray<{ grou
     // Without room or permission she writes the fee, as always.
   }
 }
+
+/** She has set the fee of that group: what the list said is over. */
+export function forgetListFee(organizationId: string, group: string): void {
+  const { [group]: _done, ...rest } = readListFees(organizationId);
+  try {
+    if (_done) window.localStorage.setItem(key(organizationId), JSON.stringify(rest));
+  } catch {
+    // It stays: a group with a fee does not show it.
+  }
+}

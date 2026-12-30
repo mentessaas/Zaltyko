@@ -386,8 +386,8 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
 
       <Folded title={many(left.length, "línea que no se guardará", "líneas que no se guardarán")} items={left} />
       <Folded title={many(notes.length, "dato que no se guardará", "datos que no se guardarán")} items={notes} />
-      {rows.some(({ fee }) => fee) ? (
-        <p className="mt-4 rounded-2xl bg-club-fill px-4 py-3">Tu lista dice cuánto paga cada una. Te lo propondremos en Cobros, en este mismo aparato, cuando pongas la cuota de cada grupo.</p>
+      {rows.some(({ fee, group }) => group && fee && /\d/.test(fee)) ? (
+        <p className="mt-4 rounded-2xl bg-club-fill px-4 py-3">Tu lista trae las cuotas. Te las propondremos en Cobros, en este mismo aparato, cuando pongas la de cada grupo.</p>
       ) : null}
       {some && unused ? <p className="mt-4 rounded-2xl bg-club-fill px-4 py-3">{unused}</p> : null}
       {some && !pasting ? (

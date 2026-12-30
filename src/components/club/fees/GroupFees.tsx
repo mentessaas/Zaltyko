@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { nameKey } from "@/modules/athlete-import/domain/athlete-import-rows";
-import { readListFees, type ListFees } from "@/lib/club-ui/list-fees";
+import { forgetListFee, readListFees, type ListFees } from "@/lib/club-ui/list-fees";
 import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club-ui/request";
 import type { MonthlyFeeMember, MonthlyFeePreview, MonthlyFeeResult } from "@/modules/groups/domain/group-monthly-fee";
 import type { GroupFeeLine, GroupFees as Fees } from "@/modules/owner-directory/application/group-fees";
@@ -145,6 +145,8 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                     document.getElementById(`cuota-${group.groupId}`)?.focus();
                   }}
                   onSaved={(text) => {
+                    forgetListFee(organizationId, nameKey(group.name));
+                    setListed(readListFees(organizationId));
                     setOpen(null);
                     setSaid(text);
                     router.refresh();

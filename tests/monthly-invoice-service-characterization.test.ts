@@ -885,7 +885,8 @@ describe("getMonthlyInvoiceOptions: quote", () => {
     expect(paramsOf("readLocation")).toEqual([[ORG, LOC, true, 1]]);
     expect(paramsOf("readPricePlans")).toEqual([[ORG, true, "monthly", 200]]);
     expect(paramsOf("readEnrollments")).toEqual([
-      [true, ORG, LOC, "active", "pending", END, START, 200],
+      // The last four: who is billed already in a family she has left.
+      [true, ORG, LOC, "active", "pending", END, START, ORG, LOC, START, END, 200],
     ]);
     expect(paramsOf("readFamilyMembers")).toEqual([[ORG, ATH_A, ATH_B, END, START, 200]]);
     expect(paramsOf("readPriceAssignments")).toEqual([[ORG, ENR_A1, ENR_B1, END, START, 200]]);
@@ -927,6 +928,10 @@ describe("getMonthlyInvoiceOptions: quote", () => {
       "pending",
       end,
       `${servicePeriod}-01`,
+      ORG,
+      LOC,
+      `${servicePeriod}-01`,
+      end,
       200,
     ]);
   });
@@ -1581,8 +1586,8 @@ describe("getMonthlyInvoiceOptions: keyset pages and filter batches", () => {
     bulkWorld();
     await options();
     expect(paramsOf("readEnrollments")).toEqual([
-      [true, ORG, LOC, "active", "pending", END, START, PAGE_SIZE],
-      [true, ORG, LOC, "active", "pending", END, START, bulk[199]!.enrollmentId, PAGE_SIZE],
+      [true, ORG, LOC, "active", "pending", END, START, ORG, LOC, START, END, PAGE_SIZE],
+      [true, ORG, LOC, "active", "pending", END, START, ORG, LOC, START, END, bulk[199]!.enrollmentId, PAGE_SIZE],
     ]);
   });
 

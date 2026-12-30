@@ -99,13 +99,14 @@ function conceptsOf(family: FamilyPendingFees): string[] {
 }
 
 /** What to say to a family: what is late when something is, and otherwise all that it owes. */
-export function reminderText(family: FamilyPendingFees, clubName?: string): string {
+export function reminderText(family: FamilyPendingFees, { clubName, timezone }: { clubName?: string; timezone: string }): string {
   const who = family.payerName?.trim().split(/\s+/)[0];
   const late = family.charges.some(({ overdue }) => overdue);
   const charges = late ? family.charges.filter(({ overdue }) => overdue) : family.charges;
   const what = [...new Set(charges.map(({ name, servicePeriodStart }) => (name ? `«${name}»` : `la cuota de ${monthName(servicePeriodStart)}`)))];
-  const girls = joinNames([...new Set(charges.flatMap(({ athleteName }) => athleteName?.trim().split(/\s+/)[0] || []))]);
-  const day = longDay(charges.map(({ dueAt }) => dueAt).sort()[0]!);
+  const girls = joinNames([...new Map(charges.flatMap(({ athleteId, athleteName }) => (athleteId && athleteName ? [[athleteId, athleteName] as const] : []))).values()]);
+  // The last moment of that day, at the site.
+  const day = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: timezone }).format(new Date(charges.map(({ dueAt }) => dueAt).sort()[0]!));
   return [
     `Hola${who ? `, ${who}` : ""}.${clubName ? ` Te escribimos de ${clubName}.` : ""}`,
     `${late ? "Queda pendiente" : "Te recordamos"} ${joinNames(what)}${girls ? ` de ${girls}` : ""}: ${money(sum(charges, ({ outstandingCents }) => Number(outstandingCents)), family.currency)}.`,
@@ -364,10 +365,10 @@ export function ClubFees(props: ClubFeesProps) {
                       ({ chargeId, overdue }) => reminders.of[chargeId]?.can ?? (reminders.more && overdue)
                     )
                   : [];
-              // Who pays with an automatic charge is not asked for it.
-              const byItself = owes && reminders ? owes.charges.some(({ chargeId }) => ["automatic_collection", "in_progress"].includes(reminders.of[chargeId]?.why ?? "")) : false;
-              const phone = owes && !byItself ? props.phones?.[owes.familyId] : undefined;
-              const whatsapp = owes && phone ? whatsappHref(phone, reminderText(owes, props.clubName)) : null;
+              // Who pays with an automatic charge is not asked for it, nor who may be: it has to be known.
+              const byHand = Boolean(owes && reminders && owes.charges.every(({ chargeId }) => reminders.of[chargeId] && !["automatic_collection", "in_progress"].includes(reminders.of[chargeId]!.why ?? "")));
+              const phone = owes && byHand ? props.phones?.[owes.familyId] : undefined;
+              const whatsapp = owes && phone ? whatsappHref(phone, reminderText(owes, props)) : null;
               const lacks = owes && reminders && !remind.length && !whatsapp ? missing(owes.charges, reminders) : null;
               const note = owes && reminders && !remind.length ? reminderNote(owes.charges, reminders) : null;
               return (
@@ -526,7 +527,7 @@ export function ClubFees(props: ClubFeesProps) {
                       locationId={locationId}
                       chargeIds={remind.map(({ chargeId }) => chargeId)}
                       name={name}
-                      whatsapp={whatsapp ? { href: whatsapp, text: reminderText(owes, props.clubName) } : null}
+                      whatsapp={whatsapp ? { href: whatsapp, text: reminderText(owes, props) } : null}
                       settingsHref={`/owner/payments?${address()}&vista=detalle`}
                       onCancel={() => setOpen(null)}
                       onSent={(who) => finish(`Recordatorio enviado a ${who}.`)}

@@ -98,8 +98,8 @@ describe("mapeo de columnas", () => {
 describe("the column with what each one pays", () => {
   const at = (...headers: string[]) => monthlyFeeColumn(headers, deriveImportMapping(headers));
   it("is found by its title, and what is not each month is not taken for it", () => {
-    expect([at("Nombre", "Apellidos", "Cuota"), at("Nombre", "Mensualidad (€)"), at("Nombre", "Cuota mensual")]).toEqual([2, 1, 1]);
-    expect([at("Nombre", "Matrícula"), at("Nombre", "Cuota anual"), at("Nombre", "Cuota pagada"), at("Nombre", "Grupo")]).toEqual([null, null, null, null]);
+    expect([at("Nombre", "Apellidos", "Cuota"), at("Nombre", "Mensualidad (€)"), at("Nombre", "Cuota mensual"), at("Nombre", "Cuota", "Mensualidad")]).toEqual([2, 1, 1, 2]);
+    expect([at("Nombre", "Matrícula"), at("Nombre", "Cuota anual"), at("Nombre", "Cuota pagada"), at("Nombre", "Grupo"), at("Cuota inscripción", "Precio maillot", "Cuota federación")]).toEqual([null, null, null, null, null]);
   });
 });
 

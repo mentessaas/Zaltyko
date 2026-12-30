@@ -81,8 +81,10 @@ describe.skipIf(!disposablePgEnabled)("two families joined by mistake, on dispos
     const apart = await separateFromFamily(late.command({ adults: [eva] }));
     const lines = await db.execute(sql`select count(*)::int as n from zaltyko.invoice_lines as line join zaltyko.invoices as invoice on invoice.id = line.invoice_id where invoice.family_id = ${late.payer.familyId}::uuid`);
     expect(lines.rows[0]!.n).toBe(2);
-    const again = await late.money.quote(apart.familyId, late.month);
-    await expect(late.money.issue({ familyId: apart.familyId, familyPayerId: again.payers[0]!.familyPayerId }, late.month)).rejects.toMatchObject({ status: expect.toSatisfy((status: number) => status >= 409) });
+    // Nor is it offered: it would be refused for ever.
+    expect(await late.money.quote(apart.familyId, late.month)).toBeUndefined();
+    const next = new Date(Date.UTC(Number(late.month.slice(0, 4)), Number(late.month.slice(5)), 1)).toISOString().slice(0, 7);
+    expect(await late.money.quote(apart.familyId, next)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
     expect((await familyOf(noa)).length).toBe(1);
   });
 
@@ -119,8 +121,34 @@ describe.skipIf(!disposablePgEnabled)("two families joined by mistake, on dispos
     const [marta] = await adultsOf(payer.familyId);
     await db.execute(sql`insert into zaltyko.guardian_contacts (organization_id, guardian_id, kind, value, normalized_value, is_primary) values (${academy.organizationId}::uuid, ${marta}::uuid, 'phone', '+34600000000', '+34600000000', true)`);
     expect(await payerPhones(access, [payer.familyId])).toEqual({ [payer.familyId]: "+34600000000" });
-    await expect(payerPhones({ ...access, canSeeMoney: false }, [payer.familyId])).rejects.toMatchObject({ status: 403 });
+    for (const less of [{ canSeeMoney: false }, { canSeeFamily: false }]) expect(await payerPhones({ ...access, ...less }, [payer.familyId])).toEqual({});
     expect(await payerPhones({ ...access, organizationId: (await seedAcademy("PHONE OTHER")).organizationId }, [payer.familyId])).toEqual({});
+  });
+
+  it("does not send to one person what is of two, nor to who was before", async () => {
+    const { academy, money, payer, month } = await joined("TWO PAYERS");
+    const access = { organizationId: academy.organizationId, locationIds: academy.locationIds, wholeAcademy: true, isCoach: false, canSeeFamily: true, canSeeMoney: true };
+    const [marta] = await adultsOf(payer.familyId);
+    await db.execute(sql`insert into zaltyko.guardian_contacts (organization_id, guardian_id, kind, value, normalized_value, is_primary) values (${academy.organizationId}::uuid, ${marta}::uuid, 'phone', '+34600000000', '+34600000000', true)`);
+    await money.issue(payer, month);
+    const ana = await guardian(academy, payer.familyId, "Ana");
+    const who = randomUUID();
+    await db.execute(sql`insert into zaltyko.family_payers (id, organization_id, family_id, guardian_id, is_primary, starts_on) values (${who}::uuid, ${academy.organizationId}::uuid, ${payer.familyId}::uuid, ${ana}::uuid, false, '2026-09-01')`);
+    await db.execute(sql`update zaltyko.charges set family_payer_id = ${who}::uuid where id = (select id from zaltyko.charges where family_id = ${payer.familyId}::uuid order by id limit 1)`);
+    expect(await payerPhones(access, [payer.familyId])).toEqual({});
+    await db.execute(sql`update zaltyko.charges set family_payer_id = ${who}::uuid where family_id = ${payer.familyId}::uuid`);
+    expect(await payerPhones(access, [payer.familyId])).toEqual({});
+  });
+
+  it("only leaves this one when she has another", async () => {
+    const { academy, lia, noa, payer, marta, command } = await joined("ANOTHER");
+    const hers = randomUUID();
+    await db.execute(sql`insert into zaltyko.families (id, organization_id) values (${hers}::uuid, ${academy.organizationId}::uuid)`);
+    await db.execute(sql`insert into zaltyko.family_members (organization_id, family_id, athlete_id, relationship, starts_on) values (${academy.organizationId}::uuid, ${hers}::uuid, ${noa}::uuid, 'parent', '2026-09-01')`);
+    await guardian(academy, payer.familyId, "Pilar");
+    await expect(separateFromFamily(command({ adults: [marta] }))).rejects.toMatchObject({ status: 422 });
+    await expect(separateFromFamily(command())).resolves.toEqual({ familyId: hers, replayed: false });
+    expect([(await familyOf(noa)).map(({ id }) => id), (await familyOf(lia)).map(({ id }) => id)]).toEqual([[hers], [payer.familyId]]);
   });
 
   it("joins them again if that was the mistake", async () => {

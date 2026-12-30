@@ -263,7 +263,7 @@ describe("the gymnasts", () => {
     };
     start();
     await paste();
-    expect(screen.getByText(/Te lo propondremos en Cobros/)).toBeTruthy();
+    expect(screen.getByText(/Te las propondremos en Cobros/)).toBeTruthy();
     expect(screen.getByText(/No usamos la columna «Talla»/).textContent).not.toContain("Cobros");
     await accept();
     await saved();

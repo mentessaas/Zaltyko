@@ -329,7 +329,7 @@ function Facts({
           {scope.edit && scope.canPlace && !readOnly
             ? record.family.map((family) => (
                 <div key={record.family!.length > 1 ? family.familyId : record.athlete.athleteId} className="mt-2.5">
-                  <SeparateFamily organizationId={scope.organizationId} athleteId={record.athlete.athleteId} girl={record.athlete.givenName} family={family} onBusy={onMoving} onDone={onChanged} />
+                  <SeparateFamily organizationId={scope.organizationId} athleteId={record.athlete.athleteId} girl={record.athlete.givenName} family={family} another={record.family!.length > 1} onBusy={onMoving} onDone={onChanged} />
                 </div>
               ))
             : null}
