@@ -47,6 +47,7 @@ import {
   returnMemberAccess,
   takeMemberAccess,
 } from "@/modules/staff/application/member-access";
+import { giveInvitedClasses } from "@/modules/staff/application/invited-groups";
 import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
@@ -495,12 +496,16 @@ describe.skipIf(!disposablePgEnabled)("taking the access of somebody of the team
       const { accept } = await invited(c, [base.groupId]);
       expect(await given(c.organizationId)).toEqual([]);
       const { membership } = await acceptCanonicalTeamInvitation(accept);
+      // As the route does after answering.
+      const give = () => giveInvitedClasses({ memberId: membership.id, staffProfileId: membership.staffProfileId });
+      await give();
       expect(await given(c.organizationId)).toEqual([{ id: base.classId, who: membership.staffProfileId }]);
       const days = await db.execute(sql`select staff_profile_id::text as who from zaltyko.session_staff where session_id = ${day}::uuid`);
       expect(days.rows).toEqual([{ who: membership.staffProfileId }]);
       // Somebody takes her out: repeating the request does not put her back.
       await db.execute(sql`delete from zaltyko.class_template_staff where organization_id = ${c.organizationId}::uuid`);
       expect((await acceptCanonicalTeamInvitation(accept)).replayed).toBe(true);
+      await give();
       expect(await given(c.organizationId)).toEqual([]);
     });
 
@@ -513,6 +518,7 @@ describe.skipIf(!disposablePgEnabled)("taking the access of somebody of the team
       const again = await reissueCanonicalTeamInvitation({ organizationId: c.organizationId, actor: c.owner, invitationId: created.invitation.id, revision: created.invitation.revision, idempotencyKey: key() });
       await db.execute(sql`update zaltyko.class_templates set status = 'archived' where id = ${base.classId}::uuid`);
       const { membership } = await acceptCanonicalTeamInvitation({ userId, token: again.token!, idempotencyKey: key() });
+      await giveInvitedClasses({ memberId: membership.id, staffProfileId: membership.staffProfileId });
       expect((await given(c.organizationId)).map(({ id, who }) => [id, who]).sort()).toEqual([[mini.classId, marta.profileId], [mini.classId, membership.staffProfileId]].sort());
     });
 

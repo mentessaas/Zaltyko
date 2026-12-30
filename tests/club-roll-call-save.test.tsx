@@ -82,7 +82,7 @@ describe("the day of a coach", () => {
     render(<ClubToday {...props([nora(), base(), alevin()])} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Queda 1 clase/);
     expect(screen.getByRole("button", { name: /^Vera/ })).toBeTruthy();
-    const others = screen.getByText("Otra clase de hoy, que da otra persona").closest("details")!;
+    const others = screen.getByText("1 clase más, de otra persona").closest("details")!;
     expect(others.open).toBe(false);
     await user.click(others.querySelectorAll("button")[0]!);
     // She stands in for Nora: the list is there to take.
@@ -93,7 +93,7 @@ describe("the day of a coach", () => {
     render(<ClubToday {...props([nora()])} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hoy no tienes clases");
     expect(screen.queryByRole("button", { name: /^Olga/ })).toBeNull();
-    expect(screen.getByText("Otra clase de hoy, que da otra persona").closest("details")!.open).toBe(true);
+    expect(screen.getByText("1 clase más, de otra persona").closest("details")!.open).toBe(true);
   });
 });
 

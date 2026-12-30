@@ -7,7 +7,7 @@ import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { isRetryableDbConflict, retryableDbConflictError } from "@/modules/shared/infrastructure/retryable-db-conflict";
 import { appendAuditEntry, assertIdempotencyPayload, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
-import { assertInvitedGroups, giveInvitedClasses } from "./invited-groups";
+import { assertInvitedGroups } from "./invited-groups";
 import {
   canChangeMemberAccess, canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
   teamInvitationDelivery, teamInvitationIdSchema, teamInvitationTarget, teamInviterAuthorityFor,
@@ -557,10 +557,8 @@ async function linkTeamProfile(tx: Tx, row: InvitationRow, memberId: string): Pr
 export async function acceptCanonicalTeamInvitation(input: { userId: string; token: string; idempotencyKey: string }): Promise<TeamInvitationAcceptance> {
   teamTokenSchema.parse(input.token);
   const key = digest(teamIdempotencyKeySchema.parse(input.idempotencyKey));
-  let invitation: { organizationId: string; invitationId: string } | null = null;
-  const accepted = await teamTransaction<TeamInvitationAcceptance>(async tx => {
+  return teamTransaction(async tx => {
     const target = await tokenTarget(tx, input.token);
-    invitation = { organizationId: target.organization_id, invitationId: target.id };
     await lockCommand(tx, target.organization_id, `${input.userId}:team:${key}`);
     const row = await readInvitation(tx, target.organization_id, target.id, true);
     await assertTokenStillMatches(tx, row, input.token);
@@ -620,7 +618,4 @@ export async function acceptCanonicalTeamInvitation(input: { userId: string; tok
     await record(tx, { row: updated, userId: input.userId, key, operation: "accept", hash, memberId, locationIds: scopes.map(item => item.id), staffProfileId });
     return { membership: { id: memberId, role: row.role, status: "active", locationScopeMode: "selected", locations: scopes, staffProfileId }, replayed: false };
   });
-  // Apart from coming in: a class that has changed since does not leave her outside. Also when repeated, in case it was cut here.
-  if (invitation) await giveInvitedClasses({ ...(invitation as { organizationId: string; invitationId: string }), staffProfileId: accepted.membership.staffProfileId });
-  return accepted;
 }

@@ -48,7 +48,13 @@ export function InviteForm({
   const [sites, setSites] = useState<string[]>(invite.sites.length === 1 ? [invite.sites[0]!.id] : []);
   const [chosen, setChosen] = useState<string[]>([]);
   // Only who trains gives classes, and only those of her sites.
-  const offered = role === "coach" ? groups.filter(({ locationId }) => sites.includes(locationId)) : [];
+  const offered =
+    role === "coach" && invite.classes
+      ? groups
+          .filter(({ locationId }) => sites.includes(locationId))
+          // The same name may be in two of her sites.
+          .map((group) => (sites.length > 1 ? { ...group, name: `${group.name}, ${invite.sites.find(({ id: site }) => site === group.locationId)?.name ?? ""}` } : group))
+      : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef<{ body: string; value: string } | null>(null);
@@ -168,7 +174,7 @@ export function InviteForm({
             Sus grupos, si ya los sabes
           </span>
           <GroupPicker groups={offered} value={chosen} onChange={(groupId) => setChosen((all) => toggled(all, groupId))} labelledBy={`${id}-groups`} />
-          <p className="text-club-soft">Al entrar tendrá puestas las clases de esos grupos. Luego puedes cambiarlo en Horario.</p>
+          <p className="text-club-soft">Al entrar tendrá puestas las clases de esos grupos, si no tienen ya seis personas. Luego puedes cambiarlo en Horario.</p>
         </div>
       ) : null}
       {error ? (

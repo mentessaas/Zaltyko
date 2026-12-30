@@ -25,7 +25,7 @@ const TEAM: ClubTeam = {
   ],
   withoutAccess: [],
   invitations: [invitation()],
-  invite: { roles: ["coach", "manager"], sites: [{ id: "l", name: "Norte" }] },
+  invite: { roles: ["coach", "manager"], sites: [{ id: "l", name: "Norte" }], classes: true },
 };
 const academy = { organization: { id: "org", name: "Club Marea", legalName: null, countryCode: "ES", countryLabel: "España", defaultCurrency: "EUR", defaultTimezone: "Europe/Madrid", updatedAt: "2026-12-01T10:00:00.000000Z" }, programs: [], locations: [{ id: "l", name: "Norte", timezone: "Europe/Madrid", isActive: true }, { id: "old", name: "Vieja", timezone: "Europe/Madrid", isActive: false }], locationsTruncated: false, timezoneOptions: [], locationCapacity: {} } as unknown as ClubHomeProps["home"]["academy"];
 const props = (home: Partial<ClubHomeProps["home"]> = {}, extra: Partial<ClubHomeProps> = {}): ClubHomeProps => ({

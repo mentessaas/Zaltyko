@@ -200,9 +200,10 @@ export function ClubToday({
 
       {today.length ? <DayBoard classes={today} now={now} currentId={current?.id} onOpen={open} /> : null}
       {others.length ? (
-        <details className="mt-6" open={current?.ofOthers || !today.length || undefined}>
-          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-club-soft hover:text-club-ink">
-            {others.length === 1 ? "Otra clase de hoy, que da otra persona" : `Otras ${others.length} clases de hoy, que dan otras personas`}
+        <details className="group mt-6" open={current?.ofOthers || !today.length || undefined}>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold text-club-soft hover:text-club-ink [&::-webkit-details-marker]:hidden">
+            {others.length === 1 ? "1 clase más, de otra persona" : `${others.length} clases más, de otras personas`}
+            <ClubIcon name="siguiente" className="h-5 w-5 group-open:rotate-180" />
           </summary>
           <DayBoard classes={others} now={now} currentId={current?.id} onOpen={open} title="Las demás clases" />
         </details>

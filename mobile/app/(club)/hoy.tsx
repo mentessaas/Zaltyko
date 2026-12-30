@@ -184,7 +184,7 @@ export default function TodayScreen() {
               : `${longDate(now, zone)}, ${clock(now.toISOString(), zone)}`
         }
       >
-        {dayTitle(today, now)}
+        {!today.length && others.length ? 'Hoy no tienes clases' : dayTitle(today, now)}
       </Title>
       {asked && !classes.some(({ id }) => id === asked) ? (
         <Quiet text={data.keptAt ? 'Sin conexión no podemos abrir esa clase.' : 'Esa clase ya no está disponible.'} />
@@ -263,7 +263,7 @@ export default function TodayScreen() {
             today.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * 60) ? 'La tarde' : 'El día',
             today,
           ],
-          ['Las demás, que dan otras personas', others],
+          ['De otras personas', others],
         ] as const
       ).map(([title, items]) =>
         items.length ? (

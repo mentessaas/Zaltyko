@@ -33,13 +33,13 @@ function requestId(invitationId: string, classTemplateId: string): string {
 }
 
 /** Best effort, class by class and in the name of who invited her, with that person's permissions of now. */
-export async function giveInvitedClasses({ organizationId, invitationId, staffProfileId }: { organizationId: string; invitationId: string; staffProfileId: string }): Promise<void> {
+export async function giveInvitedClasses({ memberId: acceptedMemberId, staffProfileId }: { memberId: string; staffProfileId: string }): Promise<void> {
   try {
     const { rows } = await db.execute(sql`
-      select distinct link.class_template_id::text as "classTemplateId", inviter.id::text as "memberId", inviter.user_id::text as "userId"
+      select distinct invitation.organization_id::text as "organizationId", invitation.id::text as "invitationId", link.class_template_id::text as "classTemplateId", inviter.id::text as "memberId", inviter.user_id::text as "userId"
       from zaltyko.organization_member_invitations as invitation
       join zaltyko.organization_members as inviter
-        on inviter.organization_id = invitation.organization_id and inviter.id = invitation.invited_by_member_id
+        on inviter.organization_id = invitation.organization_id and inviter.id = invitation.invited_by_member_id and inviter.status = 'active'
       join zaltyko.audit_log as entry
         on entry.organization_id = invitation.organization_id and entry.target_id = invitation.id
        and entry.target_type = 'organization_member_invitation' and entry.action = 'team.invitation_invite'
@@ -50,10 +50,10 @@ export async function giveInvitedClasses({ organizationId, invitationId, staffPr
         on class.organization_id = link.organization_id and class.id = link.class_template_id and class.status = 'active'
       join zaltyko.organization_member_invitation_scopes as site
         on site.organization_id = invitation.organization_id and site.invitation_id = invitation.id and site.location_id = class.location_id
-      where invitation.organization_id = ${organizationId}::uuid and invitation.id = ${invitationId}::uuid and invitation.status = 'accepted'
-      order by 1
+      where invitation.accepted_member_id = ${acceptedMemberId}::uuid and invitation.status = 'accepted'
+      order by 3
     `);
-    for (const { classTemplateId, memberId, userId } of rows as Array<{ classTemplateId: string; memberId: string; userId: string }>) {
+    for (const { organizationId, invitationId, classTemplateId, memberId, userId } of rows as Array<{ organizationId: string; invitationId: string; classTemplateId: string; memberId: string; userId: string }>) {
       await giveClass({ organizationId, classTemplateId, staffProfileId, actor: { memberId, userId }, clientRequestId: requestId(invitationId, classTemplateId) });
     }
   } catch (error) {
@@ -66,7 +66,8 @@ async function giveClass(input: { organizationId: string; classTemplateId: strin
   for (const last of [false, true]) {
     const titulars = (await getClassTitularsByClass(db, { organizationId: input.organizationId, classTemplateIds: [input.classTemplateId] }))[input.classTemplateId] ?? [];
     const now = titulars.map((coach) => coach.staffProfileId);
-    if (now.includes(input.staffProfileId) || now.length >= MAX_COACHES_PER_ASSIGNMENT) return;
+    if (now.includes(input.staffProfileId)) return;
+    if (now.length >= MAX_COACHES_PER_ASSIGNMENT) return logger.warn("team.invited_class_full");
     try {
       await setClassCoaches({
         actor: input.actor,

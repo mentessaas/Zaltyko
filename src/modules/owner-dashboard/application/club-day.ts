@@ -47,9 +47,9 @@ export interface ClubClass {
 export async function getClubDayLooks(scope: OwnerScope) {
   const classes = await getClubDay({ scope });
   return new Map(
-    classes.map(({ id, name, look, startsAt, endsAt, timezone, place }) => [
+    classes.map(({ id, name, look, startsAt, endsAt, timezone, place, ofOthers }) => [
       id,
-      { name, look, startsAt, endsAt, timezone, place },
+      { name, look, startsAt, endsAt, timezone, place, ...(ofOthers ? { ofOthers } : {}) },
     ])
   );
 }
