@@ -64,8 +64,19 @@ export default async function FirstClubsPage() {
                 Al acabar no se cobra nada: pasas a Gratis y tus datos siguen ahí. Si tienes más de 30 gimnastas, lo ves todo, pero no
                 puedes cambiar nada hasta que archives las que sobran o contrates Club.
               </li>
+              <li>
+                De momento, Club solo se puede contratar con la sede fiscal en la Península o Baleares. Si la tuya está en otro sitio,
+                puedes usar los {FIRST_CLUBS_MONTHS} meses igual; después, tu club sigue en Gratis.
+              </li>
               <li>Cuando se den las {FIRST_CLUBS_PLACES} plazas, los demás clubes pueden probar Club 30 días, también sin tarjeta.</li>
             </ul>
+            <p className="mt-5 text-lg">
+              En lo demás valen las{" "}
+              <Link href="/terminos" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+                condiciones de Zaltyko
+              </Link>
+              .
+            </p>
           </Sheet>
         </section>
       )}
