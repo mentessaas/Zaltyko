@@ -65,8 +65,8 @@ export default async function FirstClubsPage() {
                 puedes cambiar nada hasta que archives las que sobran o contrates Club.
               </li>
               <li>
-                De momento, Club solo se puede contratar con la sede fiscal en la Península o Baleares. Si la tuya está en otro sitio,
-                puedes usar los {FIRST_CLUBS_MONTHS} meses igual; después, tu club sigue en Gratis.
+                Contratar Club todavía no está abierto. Cuando se abra, al principio será para clubes con la sede fiscal en la Península
+                o Baleares. Si la tuya está en otro sitio, puedes usar los {FIRST_CLUBS_MONTHS} meses igual; después, tu club sigue en Gratis.
               </li>
               <li>Cuando se den las {FIRST_CLUBS_PLACES} plazas, los demás clubes pueden probar Club 30 días, también sin tarjeta.</li>
             </ul>
