@@ -7,6 +7,7 @@ const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { feeEffects, firstMonth, GroupFees, type GroupFeesProps } from "@/components/club/fees/GroupFees";
+import { keepListFees } from "@/lib/club-ui/list-fees";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { resolveLeotards } from "@/lib/club-ui/design";
 import type { MonthlyFeePreview } from "@/modules/groups/domain/group-monthly-fee";
@@ -40,6 +41,7 @@ const user = userEvent.setup();
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   asked = [];
+  localStorage.clear();
   router.refresh.mockReset();
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
@@ -111,6 +113,24 @@ describe("what each group pays", () => {
     expect(within(rows[1]!).getByRole("button", { name: "Poner cuota: Mini" })).toBeTruthy();
     expect(within(rows[2]!).queryByRole("button")).toBeNull();
     expect(within(rows[2]!).getByRole("link", { name: "crea antes su clase: Nuevo" }).getAttribute("href")).toBe("/owner/calendar?organizationId=org");
+  });
+
+  it("proposes what her list said, and she still sees who it changes for", async () => {
+    keepListFees("org", [{ group: "mini", fee: "45 €" }, { group: "mini", fee: "45" }, { group: "base 3", fee: "99" }]);
+    answer = () => PREVIEW;
+    render(<GroupFees {...props()} />);
+    expect(plain((await screen.findByText(/^En tu lista:/)).textContent)).toBe("En tu lista: 45 €");
+    await user.click(screen.getByRole("button", { name: "Poner cuota: Mini" }));
+    expect(screen.getByLabelText(/^Cada mes/)).toHaveProperty("value", "45");
+    expect(asked).toEqual([]);
+  });
+
+  it("does not choose for her when her list has two prices for a group", async () => {
+    keepListFees("org", [{ group: "mini", fee: "45" }, { group: "mini", fee: "30" }, { group: "mini", fee: "consultar" }]);
+    render(<GroupFees {...props()} />);
+    expect(plain((await screen.findByText(/^En tu lista:/)).textContent)).toBe("En tu lista: 30 € y 45 €");
+    await user.click(screen.getByRole("button", { name: "Poner cuota: Mini" }));
+    expect(screen.getByLabelText(/^Cada mes/)).toHaveProperty("value", "");
   });
 
   it("does not save until she has seen who it changes for", async () => {

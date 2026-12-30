@@ -10,7 +10,8 @@ import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-sco
 import { getMonthFees, listPaidFees } from "@/modules/owner-directory/application/club-fees";
 import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
-import { listPendingFees } from "@/modules/owner-directory/application/pending-fees";
+import { directoryAccess } from "@/modules/owner-directory/application/access";
+import { listPendingFees, payerPhones } from "@/modules/owner-directory/application/pending-fees";
 import { getPaymentReminderOverview } from "@/modules/payment-reminders/application/service";
 import { arePaymentRemindersAvailable } from "@/modules/payment-reminders/application/storage";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
@@ -90,6 +91,10 @@ export async function ClubFeesScreen({
     // An extra: without it the screen works the same.
     offered ? listJoinedWithout(scope).catch((error: unknown) => (logger.error("Joined without enrolment failed", error), [])) : [],
   ]);
+  // An extra too: without it she is reminded by e-mail, as always.
+  const phones = filters.paid
+    ? {}
+    : await payerPhones(directoryAccess(scope), pending.items.map(({ familyId }) => familyId)).catch((error: unknown) => (logger.error("Club fees phones failed", error instanceof Error ? new Error(error.name) : undefined), {}));
   const sites = new Set(scope.selectedLocationId ? [scope.selectedLocationId] : scope.locations.map(({ id }) => id));
   const site = scope.locations.find(({ id }) => id === scope.selectedLocationId) ?? scope.locations[0];
   const timezone = site?.timezone ?? "Europe/Madrid";
@@ -115,6 +120,8 @@ export async function ClubFeesScreen({
           return look && sites.has(group.locationId) ? [{ groupId: group.id, name: group.name, look }] : [];
         })}
         reminders={reminders}
+        phones={phones}
+        clubName={scope.organization.name}
         groupFees={groupFees}
         things={things}
         joined={joined}

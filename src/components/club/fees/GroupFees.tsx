@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
+import { nameKey } from "@/modules/athlete-import/domain/athlete-import-rows";
+import { forgetListFee, readListFees, type ListFees } from "@/lib/club-ui/list-fees";
 import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club-ui/request";
 import type { MonthlyFeeMember, MonthlyFeePreview, MonthlyFeeResult } from "@/modules/groups/domain/group-monthly-fee";
 import type { GroupFeeLine, GroupFees as Fees } from "@/modules/owner-directory/application/group-fees";
@@ -35,6 +37,11 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
   const [open, setOpen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState("");
+  /** What her list said, read once here: the server does not know it. */
+  const [listed, setListed] = useState<ListFees>({});
+  useEffect(() => setListed(readListFees(organizationId)), [organizationId]);
+  const fromList = (group: GroupFeeLine) =>
+    group.fee ? [] : [...new Set((listed[nameKey(group.name)] ?? []).flatMap((text) => parseAmount(text, fees.currency) || []))].sort((a, b) => a - b);
   const status = useRef<HTMLParagraphElement>(null);
   const query = new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) });
   const several = Object.keys(siteNames).length > 1;
@@ -76,6 +83,9 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                       .filter(Boolean)
                       .join(", ")}
                   </span>
+                  {fromList(group).length ? (
+                    <span className="block text-[15px] text-club-soft">En tu lista: {joinNames(fromList(group).map((cents) => money(cents, fees.currency)))}</span>
+                  ) : null}
                   {group.needsReview ? (
                     <span className="block text-[15px] font-semibold">
                       Quien entre ahora no tendrá cuota. Vuelve a guardarla.
@@ -125,6 +135,7 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                 <FeeForm
                   organizationId={organizationId}
                   group={group}
+                  proposed={fromList(group).length === 1 ? fromList(group)[0] : undefined}
                   currency={group.fee?.currency ?? fees.currency}
                   onBusy={setSaving}
                   onCancel={(unsure) => {
@@ -134,6 +145,8 @@ export function GroupFees({ organizationId, locationId, fees, siteNames }: Group
                     document.getElementById(`cuota-${group.groupId}`)?.focus();
                   }}
                   onSaved={(text) => {
+                    forgetListFee(organizationId, nameKey(group.name));
+                    setListed(readListFees(organizationId));
                     setOpen(null);
                     setSaid(text);
                     router.refresh();
@@ -209,6 +222,7 @@ export function feeEffects({
 function FeeForm({
   organizationId,
   group,
+  proposed,
   currency,
   onBusy,
   onCancel,
@@ -216,6 +230,8 @@ function FeeForm({
 }: {
   organizationId: string;
   group: GroupFeeLine;
+  /** The only amount her list had for it. */
+  proposed?: number;
   currency: string;
   onBusy: (busy: boolean) => void;
   onCancel: (unsure: boolean) => void;
@@ -223,7 +239,7 @@ function FeeForm({
 }) {
   const id = useId();
   const url = `/api/v1/owner/groups/${group.groupId}/monthly-fee`;
-  const [text, setText] = useState(group.fee ? amountText(group.fee.amountCents) : "");
+  const [text, setText] = useState(group.fee ? amountText(group.fee.amountCents) : proposed ? amountText(proposed) : "");
   const [preview, setPreview] = useState<MonthlyFeePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

@@ -242,6 +242,17 @@ export async function readPeriodEnrollments(
         inArray(enrollments.status, ["active", "pending"]),
         lte(enrollments.startsOn, bounds.end),
         or(isNull(enrollments.endsOn), gte(enrollments.endsOn, bounds.start)),
+        // Her month is already in an invoice of a family she is no longer in: issuing it again would be refused. A class she has
+        // started since is still shown: it says from which month it counts.
+        sql`(${enrollments.startsOn} > ${bounds.start}::date or ${enrollments.athleteId} not in (
+          select coalesce(line.athlete_id, billed.athlete_id) from zaltyko.invoice_lines as line
+          join zaltyko.invoices as invoice on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id
+          left join zaltyko.enrollments as billed on billed.organization_id = line.organization_id and billed.id = line.enrollment_id
+          where line.organization_id = ${input.organizationId}::uuid and invoice.location_id = ${input.locationId}::uuid and line.line_type = 'monthly_fee'
+            and line.service_period_start = ${bounds.start}::date and line.service_period_end = ${bounds.end}::date
+            and coalesce(line.athlete_id, billed.athlete_id) is not null
+            and not exists (select 1 from zaltyko.family_members as member where member.organization_id = line.organization_id
+              and member.family_id = invoice.family_id and member.athlete_id = coalesce(line.athlete_id, billed.athlete_id))))`,
       ];
       if (cursor) conditions.push(gt(enrollments.id, cursor));
       if (input.onlyAthleteIds) {

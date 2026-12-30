@@ -5,13 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import type { DispatchResult, ReminderPreview } from "@/modules/payment-reminders/application/dispatch";
 
+import { cn } from "@/lib/utils";
+
 import { ClubButton } from "../controls";
 import { joinNames } from "../gymnasts/facts";
 
 interface RemindFormProps {
   organizationId: string;
   locationId: string | null;
+  /** Of what can be reminded by e-mail; empty when it cannot. */
   chargeIds: string[];
+  /** The message ready in WhatsApp, for who has a telephone. */
+  whatsapp?: { href: string; text: string } | null;
   /** Who pays. The address stays half hidden, as in the rest of the panel. */
   name: string;
   settingsHref: string;
@@ -24,11 +29,13 @@ export function RemindForm({
   organizationId,
   locationId,
   chargeIds,
+  whatsapp = null,
   name,
   settingsHref,
   onCancel,
   onSent,
 }: RemindFormProps) {
+  const byMail = chargeIds.length > 0;
   const [preview, setPreview] = useState<ReminderPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,6 +48,7 @@ export function RemindForm({
   });
 
   useEffect(() => {
+    if (!byMail) return;
     const controller = new AbortController();
     clubRequest<ReminderPreview>("/api/v1/owner/billing/payment-reminders/preview", {
       method: "POST",
@@ -56,7 +64,7 @@ export function RemindForm({
         if (!controller.signal.aborted) setError(errorText(cause));
       });
     return () => controller.abort();
-  }, [body, attempt]);
+  }, [body, attempt, byMail]);
   useEffect(() => {
     if (!preview) return;
     box.current?.focus({ preventScroll: true });
@@ -106,11 +114,23 @@ export function RemindForm({
             </div>
           ))}
         </div>
-      ) : error ? null : (
+      ) : error || !byMail ? null : (
         <p role="status" className="text-club-soft">
           Preparando el mensaje…
         </p>
       )}
+      {whatsapp ? (
+        <div className={cn("grid justify-items-start gap-2", byMail && "order-last border-t border-club-line pt-4")}>
+          <p className="text-club-soft">{byMail ? "O por WhatsApp, desde tu teléfono" : `WhatsApp para ${name}`}</p>
+          <p className="w-full break-words rounded-[14px] bg-club-bg p-3.5">{whatsapp.text}</p>
+          <ClubButton asChild tone={byMail ? "soft" : "go"} className={byMail ? "bg-club-bg" : undefined}>
+            <a href={whatsapp.href} target="_blank" rel="noopener noreferrer">
+              Abrirlo en WhatsApp
+            </a>
+          </ClubButton>
+          <p className="text-[15px] text-club-soft">Lo envías tú: aquí no quedará apuntado.</p>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="font-semibold text-club-due">
           {error}
@@ -121,7 +141,7 @@ export function RemindForm({
           <ClubButton disabled={busy} onClick={() => void send()}>
             {busy ? "Enviando…" : "Enviar por correo"}
           </ClubButton>
-        ) : error ? (
+        ) : error && byMail ? (
           <ClubButton
             tone="soft"
             className="bg-club-bg"
@@ -136,12 +156,12 @@ export function RemindForm({
         <ClubButton tone="ghost" onClick={onCancel}>
           Cancelar
         </ClubButton>
-        <a
+        {byMail ? <a
           href={settingsHref}
           className="ml-auto inline-flex min-h-11 items-center font-semibold text-club-soft underline-offset-4 hover:underline"
         >
           Cambiar el mensaje
-        </a>
+        </a> : null}
       </p>
     </div>
   );

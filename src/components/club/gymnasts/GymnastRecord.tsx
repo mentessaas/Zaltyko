@@ -23,6 +23,7 @@ import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHre
 import { GroupPicker } from "./GroupPicker";
 import { LeaveClub } from "./LeaveClub";
 import { MoveGroup } from "./MoveGroup";
+import { SeparateFamily } from "./SeparateFamily";
 
 const HerGymnast = dynamic(() => import("../gymnast/HerGymnast").then((module) => module.HerGymnast));
 const ProgressDialog = dynamic(() => import("../progress/ProgressDialog").then((module) => module.ProgressDialog));
@@ -325,6 +326,13 @@ function Facts({
               onAdded={onChanged}
             />
           ) : null}
+          {scope.edit && scope.canPlace && !readOnly
+            ? record.family.map((family) => (
+                <div key={record.family!.length > 1 ? family.familyId : record.athlete.athleteId} className="mt-2.5">
+                  <SeparateFamily organizationId={scope.organizationId} athleteId={record.athlete.athleteId} girl={record.athlete.givenName} family={family} another={record.family!.length > 1} onBusy={onMoving} onDone={onChanged} />
+                </div>
+              ))
+            : null}
         </Section>
       ) : null}
 
