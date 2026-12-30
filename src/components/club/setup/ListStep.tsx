@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { resolveLeotards, type Leotard as LeotardLook } from "@/lib/club-ui/design";
+import { keepListFees } from "@/lib/club-ui/list-fees";
 import { ClubRequestError, clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
 
 import { ClubDialog } from "../ClubDialog";
@@ -47,6 +48,7 @@ interface Preview {
   rows: ReadLine[];
   headers?: string[];
   mapping: Record<string, number | null>;
+  fees?: { header: number; byRow: Record<number, string> };
   previewToken: string;
   canConfirm: boolean;
   plan: { current: number; limit: number | null };
@@ -105,10 +107,10 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
       const body = new FormData();
       body.set("text", value);
       const preview = await clubRequest<Preview>(`${API}/preview?${query}`, { method: "POST", body });
-      const next = addToList(list, readList(preview.rows));
+      const next = addToList(list, readList(preview.rows, preview.fees?.byRow));
       setList(next);
       setPlan(preview.plan);
-      setUnused(unusedColumns(preview.headers ?? [], preview.mapping));
+      setUnused(unusedColumns(preview.headers ?? [], preview.mapping, preview.fees?.header));
       if (next.rows.length) {
         setText("");
         setPasting(false);
@@ -211,6 +213,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
         headers: { "idempotency-key": keyFor(previewToken) },
         body: form({ mapping: JSON.stringify(mapping), previewToken, legalBasisConfirmed: "true" }),
       });
+      keepListFees(organizationId, rows.map(({ group, fee }) => ({ group: plain(group), fee })));
       if (!skipped.length) return goToWeek();
       setRefused({
         saved: created.length,
@@ -383,6 +386,9 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
 
       <Folded title={many(left.length, "línea que no se guardará", "líneas que no se guardarán")} items={left} />
       <Folded title={many(notes.length, "dato que no se guardará", "datos que no se guardarán")} items={notes} />
+      {rows.some(({ fee }) => fee) ? (
+        <p className="mt-4 rounded-2xl bg-club-fill px-4 py-3">Tu lista dice cuánto paga cada una. Te lo propondremos en Cobros, en este mismo aparato, cuando pongas la cuota de cada grupo.</p>
+      ) : null}
       {some && unused ? <p className="mt-4 rounded-2xl bg-club-fill px-4 py-3">{unused}</p> : null}
       {some && !pasting ? (
         <p className="mt-3">

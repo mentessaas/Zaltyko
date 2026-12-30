@@ -111,7 +111,7 @@ describe("«¿Le cobras la matrícula?»", () => {
     await tap("Sí, apuntar 30 €");
     expect(screen.getByRole("alert").textContent).toBe("Toca quién la paga.");
     await user.click(hers);
-    expect(page()).toContain("Después no se pueden separar desde aquí.");
+    expect(page()).toContain("Si te equivocas, se separan desde su ficha.");
     await tap("Sí, apuntar 30 €");
     await screen.findByRole("heading", { name: "Matrícula apuntada" });
     expect(asked[0]!.body.payer).toEqual({ familyId: "f-moreno" });
@@ -132,7 +132,7 @@ describe("«¿Le cobras la matrícula?»", () => {
     await tap("Sí, apuntar 30 €");
     expect(screen.getByRole("alert").textContent).toBe("Toca quién la paga.");
     await tap("Pablo Prieto");
-    expect(page()).not.toContain("no se pueden separar");
+    expect(page()).not.toContain("se separan desde su ficha");
     await tap("Sí, apuntar 30 €");
     await screen.findByRole("heading", { name: "Matrícula apuntada" });
     expect(asked[0]!.body.payer).toEqual({ guardianId: "g2" });

@@ -20,7 +20,7 @@ import { EmptyStage } from "../EmptyStage";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton, Segmented } from "../controls";
 import { groupVars, Leotard } from "../Leotard";
-import { joinNames, longDay, money } from "../gymnasts/facts";
+import { joinNames, longDay, money, whatsappHref } from "../gymnasts/facts";
 import { askedOf, monthName } from "./amounts";
 import type { FeeFilters } from "./ClubFeesScreen";
 import { isThing, ThingTiles, UndoThing } from "./ExtraThings";
@@ -59,6 +59,9 @@ export interface ClubFeesProps {
   month: MonthFees;
   groups: FeeGroup[];
   reminders: FeeReminders | null;
+  /** Telephone of who pays, by family: to remind by WhatsApp. */
+  phones?: Readonly<Record<string, string>>;
+  clubName?: string;
   /** Each group can have its fee: there is a screen for it. */
   groupFees?: boolean;
   /** What has been charged besides the month; null where it is not offered. */
@@ -95,10 +98,26 @@ function conceptsOf(family: FamilyPendingFees): string[] {
   return [...sums].map(([what, cents]) => (sums.size > 1 ? `${what}: ${money(cents, family.currency)}` : what));
 }
 
+/** What to say to a family: what is late when something is, and otherwise all that it owes. */
+export function reminderText(family: FamilyPendingFees, clubName?: string): string {
+  const who = family.payerName?.trim().split(/\s+/)[0];
+  const late = family.charges.some(({ overdue }) => overdue);
+  const charges = late ? family.charges.filter(({ overdue }) => overdue) : family.charges;
+  const what = [...new Set(charges.map(({ name, servicePeriodStart }) => (name ? `«${name}»` : `la cuota de ${monthName(servicePeriodStart)}`)))];
+  const girls = joinNames([...new Set(charges.flatMap(({ athleteName }) => athleteName?.trim().split(/\s+/)[0] || []))]);
+  const day = longDay(charges.map(({ dueAt }) => dueAt).sort()[0]!);
+  return [
+    `Hola${who ? `, ${who}` : ""}.${clubName ? ` Te escribimos de ${clubName}.` : ""}`,
+    `${late ? "Queda pendiente" : "Te recordamos"} ${joinNames(what)}${girls ? ` de ${girls}` : ""}: ${money(sum(charges, ({ outstandingCents }) => Number(outstandingCents)), family.currency)}.`,
+    late ? `Se podía pagar hasta el ${day}.` : `Se puede pagar hasta el ${day}.`,
+    "Si ya lo has pagado, no hagas caso de este mensaje. ¡Gracias!",
+  ].join(" ");
+}
+
 /** What is missing to remind the family, which is put right in the record of the gymnast. */
 function missing(charges: FamilyPendingFees["charges"], { of: reminders }: FeeReminders): string | null {
   const why = new Set(charges.map(({ chargeId }) => reminders[chargeId]?.why));
-  if (why.has("no_email")) return "Falta su correo para recordarle";
+  if (why.has("no_email")) return "Falta su teléfono o su correo para recordarle";
   return why.has("no_payer") ? "Falta decir quién paga" : null;
 }
 
@@ -345,7 +364,11 @@ export function ClubFees(props: ClubFeesProps) {
                       ({ chargeId, overdue }) => reminders.of[chargeId]?.can ?? (reminders.more && overdue)
                     )
                   : [];
-              const lacks = owes && reminders && !remind.length ? missing(owes.charges, reminders) : null;
+              // Who pays with an automatic charge is not asked for it.
+              const byItself = owes && reminders ? owes.charges.some(({ chargeId }) => ["automatic_collection", "in_progress"].includes(reminders.of[chargeId]?.why ?? "")) : false;
+              const phone = owes && !byItself ? props.phones?.[owes.familyId] : undefined;
+              const whatsapp = owes && phone ? whatsappHref(phone, reminderText(owes, props.clubName)) : null;
+              const lacks = owes && reminders && !remind.length && !whatsapp ? missing(owes.charges, reminders) : null;
               const note = owes && reminders && !remind.length ? reminderNote(owes.charges, reminders) : null;
               return (
                 <li
@@ -439,7 +462,7 @@ export function ClubFees(props: ClubFeesProps) {
                     ) : null}
                     {owes && !readOnly ? (
                       <div className="flex w-full justify-end gap-1 lg:w-[252px]">
-                        {remind.length ? (
+                        {remind.length || whatsapp ? (
                           <ClubButton
                             tone="ghost"
                             className="lg:flex-none"
@@ -503,6 +526,7 @@ export function ClubFees(props: ClubFeesProps) {
                       locationId={locationId}
                       chargeIds={remind.map(({ chargeId }) => chargeId)}
                       name={name}
+                      whatsapp={whatsapp ? { href: whatsapp, text: reminderText(owes, props.clubName) } : null}
                       settingsHref={`/owner/payments?${address()}&vista=detalle`}
                       onCancel={() => setOpen(null)}
                       onSent={(who) => finish(`Recordatorio enviado a ${who}.`)}

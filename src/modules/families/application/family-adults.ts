@@ -155,7 +155,7 @@ export interface FamilyMatch {
 }
 
 /**
- * Joining two gymnasts in one family shares the fees and what each parent sees, and cannot be undone from any screen. A name and a
+ * Joining two gymnasts in one family shares the fees and what each parent sees, and is undone one by one (family-separation.ts). A name and a
  * telephone can be written by anybody in the public form, so it is asked, never supposed. That person may be in more than one family.
  */
 async function askIfSameFamily(tx: TransactionClient, organizationId: string, familyIds: readonly string[], adult: string): Promise<never> {

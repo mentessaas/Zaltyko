@@ -219,6 +219,26 @@ export async function pendingFeesByFamily(
   return { items: row.items, totals: row.totals, total: row.total, page: input.page, pageSize: input.pageSize };
 }
 
+/** The telephone of who pays the open charges of each family. Apart, so nobody else who reads what is owed carries it. */
+export async function payerPhones(access: DirectoryAccess, familyIds: readonly string[]): Promise<Record<string, string>> {
+  if (!access.canSeeMoney) throw new OperationalError("FORBIDDEN", "Solo la propiedad o la administración pueden ver las cuotas", 403);
+  if (!familyIds.length) return {};
+  const { rows } = await db.execute(sql`
+    select distinct on (charge.family_id) charge.family_id::text as "familyId", contact.value as phone
+    from zaltyko.charges as charge
+    join zaltyko.invoices as invoice on invoice.organization_id = charge.organization_id and invoice.id = charge.invoice_id
+    join zaltyko.family_payers as payer
+      on payer.organization_id = charge.organization_id and payer.id = coalesce(charge.family_payer_id, invoice.family_payer_id)
+    join zaltyko.guardian_contacts as contact
+      on contact.organization_id = payer.organization_id and contact.guardian_id = payer.guardian_id and contact.kind = 'phone' and contact.is_primary
+    where charge.organization_id = ${access.organizationId}::uuid and charge.status in ('due', 'partially_paid')
+      and invoice.status not in ('draft', 'void') and ${inSites(access, sql`charge.location_id`)}
+      and charge.family_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(familyIds)}::jsonb))
+    order by charge.family_id, charge.due_at desc
+  `);
+  return Object.fromEntries((rows as Array<{ familyId: string; phone: string }>).map(({ familyId, phone }) => [familyId, phone]));
+}
+
 export function listPendingFees(
   scope: OwnerScope,
   input: { page: number; pageSize: number; groupId?: string; extra?: ExtraFilter; monthOnly?: boolean }

@@ -717,3 +717,39 @@ describe("leaving the club and coming back", () => {
     expect(screen.queryByRole("button", { name: "Deja el club" })).toBeNull();
   });
 });
+
+describe("two families joined by mistake", () => {
+  const adult = (guardianId: string, name: string, isPayer = false) => ({ guardianId, name, relationship: "parent", isPayer, email: null, phone: null });
+  const shared = { familyId: "f1", sisters: [{ athleteId: "vera", name: "Vera Ruiz" }], guardians: [adult("pilar", "Pilar Vidal", true), adult("marta", "Marta Campos")] };
+  const open = async (family: AthleteRecord["family"]) => {
+    answers = [[/family$/, () => ({ familyId: "f2", replayed: false })], [/record/, () => record(NOA, { family })], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, canPlace: true, edit: { country: "ES" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Familia" });
+  };
+  const sent = () => asked.filter(({ url }) => url.endsWith("/family"));
+
+  it("says who goes with her and what changes, and somebody stays with the others", async () => {
+    await open([shared]);
+    await user.click(screen.getByRole("button", { name: "No son familia: separarlas" }));
+    expect(screen.getByText("¿Noa no es de la familia de Vera Ruiz?")).toBe(document.activeElement);
+    expect(screen.getByText(/ahora no tiene a nadie apuntado/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Marta Campos" }));
+    expect(screen.getByText(/van aparte, a nombre de Marta Campos/)).toBeTruthy();
+    expect(screen.getByText("Pilar Vidal ya no verá a Noa en Zaltyko.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pilar Vidal" }));
+    expect(screen.getByText("Tendrás que decir quién paga las de Vera Ruiz.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Separarlas" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Alguien tiene que quedarse con Vera Ruiz.");
+    expect(sent()).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Pilar Vidal" }));
+    await user.dblClick(screen.getByRole("button", { name: "Separarlas" }));
+    expect(await screen.findByText("Noa ya tiene su propia familia.")).toBeTruthy();
+    expect(sent().map(({ init }) => [init!.method, JSON.parse(String(init!.body))])).toEqual([["DELETE", { organizationId: "org", familyId: "f1", sisters: ["vera"], adults: ["marta"] }]]);
+  });
+
+  it("is not there for who shares it with nobody", async () => {
+    await open([{ ...shared, sisters: [] }]);
+    expect(screen.queryByRole("button", { name: /separarlas/ })).toBeNull();
+  });
+});

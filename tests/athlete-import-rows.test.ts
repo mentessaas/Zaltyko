@@ -10,6 +10,7 @@ import {
   athleteImportIssuesCsv,
   athleteImportTemplateCsv,
   deriveImportMapping,
+  monthlyFeeColumn,
   escapeCsvCell,
   mappingProblems,
   nameKey,
@@ -91,6 +92,14 @@ describe("mapeo de columnas", () => {
     expect(mappingProblems({ ...mapping, familyName: 7, dateOfBirth: 1, group: null }, 2)).toEqual([
       "La columna elegida para «Apellidos» no existe en el fichero.",
     ]);
+  });
+});
+
+describe("the column with what each one pays", () => {
+  const at = (...headers: string[]) => monthlyFeeColumn(headers, deriveImportMapping(headers));
+  it("is found by its title, and what is not each month is not taken for it", () => {
+    expect([at("Nombre", "Apellidos", "Cuota"), at("Nombre", "Mensualidad (€)"), at("Nombre", "Cuota mensual")]).toEqual([2, 1, 1]);
+    expect([at("Nombre", "Matrícula"), at("Nombre", "Cuota anual"), at("Nombre", "Cuota pagada"), at("Nombre", "Grupo")]).toEqual([null, null, null, null]);
   });
 });
 

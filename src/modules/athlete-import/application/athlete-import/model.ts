@@ -36,6 +36,8 @@ export type AthleteImportPreview = Readonly<{
   format: "csv" | "xlsx" | "text";
   headers: string[];
   mapping: AthleteImportMapping;
+  /** The column with what each one pays, as written, by row. Nothing is done with it here. */
+  fees?: Readonly<{ header: number; byRow: Readonly<Record<number, string>> }>;
   mappingProblems: string[];
   hiddenRows: number[];
   rows: AthleteImportPreviewRow[];
