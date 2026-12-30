@@ -5,10 +5,12 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,9 +27,21 @@ import { font, INK } from '@/lib/ui/theme';
 const WALL = LEOTARD_COLORS[6].light;
 const WAVE = LEOTARD_CUTS[2].path;
 
+/** The web tells her to come back here once she has her password, instead of opening her club there. */
+const FORGOTTEN = `/auth/forgot-password?next=${encodeURIComponent('/auth/redirect?origen=app')}`;
+
 /** The door: the same account as on the web. New clubs and forgotten passwords go through the web. */
 export default function SignInScreen() {
   const { top, bottom } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // «Abrir la app», pressed in the window of the web that is over this screen.
+  useEffect(() => {
+    const link = Linking.addEventListener('url', () => {
+      // Only iPhone can close it, and only while it is open.
+      if (process.env.EXPO_OS === 'ios') void WebBrowser.dismissBrowser().catch(() => undefined);
+    });
+    return () => link.remove();
+  }, []);
   const { signIn, trySample } = useSession();
   // What is typed stays in the phone's own fields: the screen is not painted again at each letter.
   const typed = useRef({ email: '', password: '' });
@@ -45,6 +59,8 @@ export default function SignInScreen() {
     ];
     return () => listeners.forEach((listener) => listener.remove());
   }, []);
+  // She takes what the words, the fields and the buttons leave, so that nothing falls off the screen.
+  const gymnast = Math.min(330, Math.max(170, height - top - bottom - (problem ? 620 : 550)));
   const enter = async () => {
     if (busy) return;
     const { email, password } = typed.current;
@@ -102,7 +118,7 @@ export default function SignInScreen() {
               accessibilityIgnoresInvertColors
               accessible={false}
               resizeMode="contain"
-              style={{ flex: 1, minHeight: 170, maxHeight: 330, width: '100%' }}
+              style={{ height: gymnast, width: '100%' }}
             />
           )}
           <View style={{ gap: 12 }}>
@@ -164,7 +180,7 @@ export default function SignInScreen() {
                 justifyContent: 'space-between',
               }}
             >
-              <Quiet title="He olvidado la contraseña" path="/auth/forgot-password" />
+              <Quiet title="He olvidado la contraseña" path={FORGOTTEN} />
               <Quiet title="Crear mi club" path="/auth/register?role=owner&origen=app" />
             </View>
             {writing ? null : (

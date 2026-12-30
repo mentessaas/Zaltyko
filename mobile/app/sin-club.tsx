@@ -34,16 +34,24 @@ export default function NoClubScreen() {
       <Words size={18} tone="soft">
         {trouble
           ? state.message
-          : `Si tu club ya usa Zaltyko, pide que te inviten a ${email ?? 'tu correo'} y abre el enlace del mensaje. Si el club es tuyo, créalo en la web.`}
+          : `Si tu club ya usa Zaltyko, pide que te inviten a ${email ?? 'tu correo'} y abre el enlace del mensaje. Si el club es tuyo, créalo en la web. ¿Entrenas por tu cuenta? Tu biblioteca y tus planes de clase también están en la web.`}
       </Words>
       <View style={{ gap: 8, paddingTop: 6 }}>
         <Button title="Volver a mirar" onPress={retry} />
         {trouble ? null : (
-          <Button
-            tone="soft"
-            title="Crear mi club en la web"
-            onPress={() => void WebBrowser.openBrowserAsync(webUrl('/owner/setup'))}
-          />
+          <>
+            <Button
+              tone="soft"
+              title="Crear mi club en la web"
+              onPress={() => void WebBrowser.openBrowserAsync(webUrl('/owner/setup'))}
+            />
+            {/* The account of a coach without a club lives on the web: the app only opens clubs and families. */}
+            <Button
+              tone="soft"
+              title="Mis planes de clase en la web"
+              onPress={() => void WebBrowser.openBrowserAsync(webUrl('/entrenadora'))}
+            />
+          </>
         )}
         <Button tone="ghost" title="Salir de la cuenta" onPress={() => void signOut()} />
       </View>

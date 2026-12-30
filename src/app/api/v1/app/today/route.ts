@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
 import { getClubPending } from "@/modules/owner-dashboard/application/club-pending";
+import { missingSetupStep } from "@/modules/owner-dashboard/application/club-setup";
 
 import { appRead, scopeOf } from "../read";
 
@@ -17,6 +18,8 @@ export async function GET(request: Request) {
       scope,
       sessionIds: [...new Set([sessionId, pending?.missingListId].flatMap((id) => id ?? []))],
     });
-    return { readAt, timezone: scope.locations[0]?.timezone ?? "Europe/Madrid", classes, pending };
+    // As on the web: only a club without a class to show can be half set up.
+    const setup = classes.length ? null : await missingSetupStep(scope);
+    return { readAt, timezone: scope.locations[0]?.timezone ?? "Europe/Madrid", classes, pending, setup };
   });
 }

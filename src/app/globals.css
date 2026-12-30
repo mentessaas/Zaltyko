@@ -350,6 +350,23 @@ body {
     scroll-margin-bottom: 4rem;
   }
 
+  /* `main` is focused by the skip link and by a tap on nothing: a ring around the whole page says nothing. */
+  main:focus-visible {
+    @apply ring-0 ring-offset-0;
+  }
+
+  /* Safari on iPhone gives these a width and a height of its own: two hours side by side ran over each other. */
+  input[type="date"],
+  input[type="time"],
+  input[type="month"],
+  input[type="datetime-local"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
   ::selection {
     background: #1E3FA8;
     color: white;

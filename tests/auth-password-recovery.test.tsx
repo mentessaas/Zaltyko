@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+
 import {
   cleanup,
   fireEvent,
@@ -113,6 +115,18 @@ describe("recuperación de contraseña", () => {
       expect(screen.queryByRole("link", { name: "Continuar" })).toBeNull();
       cleanup();
     }
+  });
+
+  it("si la pidió desde la app del móvil, la devuelve a la app", async () => {
+    // The address the app asks with: if one of the two changes alone, she ends up in the web again.
+    expect(readFileSync("mobile/app/entrar.tsx", "utf8")).toContain("encodeURIComponent('/auth/redirect?origen=app')");
+    render(<ResetPasswordForm nextPath="/auth/redirect?origen=app" />);
+    for (const label of ["Contraseña nueva", "Repite la contraseña"]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: "fixture-value-new" } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña nueva" }));
+    expect(await screen.findByRole("link", { name: "Abrir la app" })).toHaveAttribute("href", "zaltyko://entrar");
+    expect(screen.getByRole("link", { name: "Seguir en la web" })).toHaveAttribute("href", "/auth/redirect?origen=app");
   });
 
   it("avisa si ha pedido demasiados correos, sin decir si existe la cuenta", async () => {
