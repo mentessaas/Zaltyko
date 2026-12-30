@@ -247,7 +247,8 @@
     },
     "patchedDependencies": {
       "braces@3.0.3": "patches/braces@3.0.3.patch",
-      "chromium-bidi@17.0.2": "patches/chromium-bidi@17.0.2.patch"
+      "chromium-bidi@17.0.2": "patches/chromium-bidi@17.0.2.patch",
+      "next@15.5.29": "patches/next@15.5.29.patch"
     }
   }
 }

@@ -1,0 +1,13 @@
+diff --git a/dist/server/next-server.js b/dist/server/next-server.js
+index a92a83be389071b5e10b5e60c07dd42ad2236a29..e9b9e99201fe8410dd686122ca7dc2e0e7ad40d6 100644
+--- a/dist/server/next-server.js
++++ b/dist/server/next-server.js
+@@ -1314,7 +1314,7 @@ class NextNodeServer extends _baseserver.default {
+         // Injected in base-server.ts
+         const protocol = ((_req_headers_xforwardedproto = req.headers['x-forwarded-proto']) == null ? void 0 : _req_headers_xforwardedproto.includes('https')) ? 'https' : 'http';
+         // When there are hostname and port we build an absolute URL
+-        const initUrl = this.fetchHostname && this.port ? `${protocol}://${this.fetchHostname}:${this.port}${req.url}` : this.nextConfig.experimental.trustHostHeader ? `https://${req.headers.host || 'localhost'}${req.url}` : req.url;
++        const initUrl = this.nextConfig.experimental.trustHostHeader ? `https://${req.headers.host || 'localhost'}${req.url}` : this.fetchHostname && this.port ? `${protocol}://${this.fetchHostname}:${this.port}${req.url}` : req.url;
+         (0, _requestmeta.addRequestMeta)(req, 'initURL', initUrl);
+         (0, _requestmeta.addRequestMeta)(req, 'initQuery', {
+             ...parsedUrl.query

@@ -1,7 +1,17 @@
-node_modules
+# No key ever goes into an image: every file of variables stays out.
+.env*
+**/.env*
 .git
-.dockerignore
-Dockerfile
-.env
-dist
+.github
 .next
+**/node_modules
+**/*.log
+.vercel
+.playwright*
+coverage
+docs
+mobile
+playwright-report
+test-results
+tests
+vault
