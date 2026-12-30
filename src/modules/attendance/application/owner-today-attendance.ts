@@ -107,6 +107,13 @@ export async function readSessionRosters(
      and ar.enrollment_id = e.id
     where s.organization_id = ${organizationId}::uuid
       and s.id = any(${sqlUuidArray(sessionIds)})
+      -- Back from a pause, the classes she missed do not ask for her.
+      and (ar.status is not null or not exists (
+        select 1 from zaltyko.enrollment_pauses pause
+        where pause.organization_id = e.organization_id and pause.enrollment_id = e.id
+          and pause.starts_on <= (s.starts_at at time zone l.timezone)::date
+          and pause.ends_on > (s.starts_at at time zone l.timezone)::date
+      ))
     order by s.starts_at asc, s.id asc, p.family_name asc, p.given_name asc, e.id asc
     limit ${ROSTER_ROW_LIMIT}
   `);

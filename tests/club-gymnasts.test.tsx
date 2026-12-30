@@ -753,3 +753,40 @@ describe("two families joined by mistake", () => {
     expect(screen.queryByRole("button", { name: /separar/ })).toBeNull();
   });
 });
+
+describe("some weeks without coming", () => {
+  const months = (state: string, amountCents: number | null = null) => ({ state, amountCents });
+  const open = async (extra: Partial<AthleteRecord> = {}, preview: object = {}) => {
+    answers = [[/pause/, (_url, init) => (init?.method === "POST" ? { athleteId: "noa", replayed: false } : preview)], [/record/, () => record(NOA, extra)], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, edit: { country: "ES" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Entrena" });
+  };
+  const posts = () => asked.filter(({ url, init }) => url.includes("/pause") && init?.method === "POST").map(({ init }) => JSON.parse(String(init!.body)));
+
+  it("says what stops, with the fee, and does it once", async () => {
+    await open({}, { athleteId: "noa", to: "pause", groups: ["Base 3"], classes: ["Base tarde"], invoices: [{ locationId: "l", months: [
+      { month: "2026-12", before: months("goes_out", 4500), after: months("not_on_it") }, { month: "2027-01", before: months("goes_out", 4500), after: months("not_on_it") },
+    ] }] });
+    await user.click(screen.getByRole("button", { name: "No viene unas semanas" }));
+    expect(await screen.findByText("¿Noa deja de venir unas semanas?")).toBe(document.activeElement);
+    expect(screen.getByText("Desde hoy no sale en las listas de Base 3 y Base tarde. Se le guarda el sitio.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "prepárala antes" }).getAttribute("href")).toContain("servicePeriod=2026-12");
+    expect(screen.getByText("No se le prepara la cuota de enero si sigue en pausa.")).toBeTruthy();
+    expect(posts()).toEqual([]);
+    await user.dblClick(screen.getByRole("button", { name: "Sí, en pausa" }));
+    expect(await screen.findByText("Noa está en pausa.")).toBeTruthy();
+    expect(posts()).toEqual([{ organizationId: "org", to: "pause" }]);
+  });
+
+  it("offers coming back to who is paused, and says that the month is whole", async () => {
+    const paused = <T extends { status: string }>(all: T[]) => all.map((item) => ({ ...item, status: "paused" }));
+    const now = record(NOA);
+    await open({ groups: paused(now.groups) as AthleteRecord["groups"], classes: paused(now.classes).map((item) => ({ ...item, fee: { name: "Cuota", amountCents: 4500, currency: "EUR" } })) as AthleteRecord["classes"] }, { athleteId: "noa", to: "back", groups: ["Base 3"], classes: [], invoices: [{ locationId: "l", months: [{ month: "2026-12", before: months("not_on_it"), after: months("goes_out", 4500) }] }] });
+    expect(screen.getByText(/en pausa: guarda su sitio/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Vuelve a entrenar" }));
+    expect((await screen.findByText(/^Su cuota de diciembre sale entera/)).textContent!.replace(/\s/g, " ")).toBe("Su cuota de diciembre sale entera, 45 €.");
+    await user.click(screen.getByRole("button", { name: "Sí, vuelve" }));
+    await waitFor(() => expect(posts()).toEqual([{ organizationId: "org", to: "back" }]));
+  });
+});
