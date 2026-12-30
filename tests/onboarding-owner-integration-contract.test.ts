@@ -55,8 +55,8 @@ describe("ZAL-908 — contrato d0/d2/d7 integrado", () => {
   it("aplica locale fallback y escapa variables en todas las ventanas", () => {
     const english = getOnboardingOwnerCopy("d2", "en");
     const fallback = getOnboardingOwnerCopy("d2", "pt-BR");
-    expect(english.subject).toBe("The next step for your academy");
-    expect(fallback.subject).toBe("Siguiente paso para configurar tu academia");
+    expect(english.subject).toBe("Shall we carry on with your club?");
+    expect(fallback.subject).toBe("¿Seguimos con tu club?");
 
     const html = OnboardingOwnerTemplate({
       step: "d7",
@@ -68,11 +68,26 @@ describe("ZAL-908 — contrato d0/d2/d7 integrado", () => {
       preferencesUrl: "https://sandbox.zaltyko.com/preferences?token=abc",
       unsubscribeUrl: "https://sandbox.zaltyko.com/unsubscribe?token=abc",
     });
-    expect(html).toContain("Final setup reminder");
+    expect(html).toContain("Need a hand with your club?");
     expect(html).toContain("&lt;Owner&gt;");
     expect(html).toContain("A &amp; B");
     expect(html).toContain("Notification preferences");
-    expect(html).toContain("Unsubscribe from this sequence");
+    expect(html).toContain("Stop these emails");
+  });
+
+  it("habla de gimnasia en el botón, no con las etiquetas de la lista", () => {
+    const html = OnboardingOwnerTemplate({
+      step: "d0",
+      ownerFirstName: "Ana",
+      academyName: "Club",
+      nextStepKey: "add_5_athletes",
+      nextStepLabel: "Añade al menos 5 atletas",
+      nextStepUrl: "https://zaltyko.com/owner/athletes",
+      preferencesUrl: "https://zaltyko.com/preferences",
+      unsubscribeUrl: "https://zaltyko.com/unsubscribe",
+    });
+    expect(html).toContain("Apuntar a tus gimnastas");
+    expect(html).not.toMatch(/atletas|academia/i);
   });
 
   it("conecta academy_created, conserva el gate semántico y protege el cron", () => {

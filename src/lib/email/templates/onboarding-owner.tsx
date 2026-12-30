@@ -1,9 +1,6 @@
 import { escapeHtml } from "../escape-html";
-import {
-  pickLocalized,
-  resolveOwnerLocale,
-  type SupportedLocale,
-} from "@/lib/onboarding/template-helpers";
+import { resolveOwnerLocale, type SupportedLocale } from "@/lib/onboarding/template-helpers";
+import type { ChecklistKey } from "@/lib/onboarding-utils";
 
 export type OnboardingOwnerStep = "d0" | "d2" | "d7";
 
@@ -12,123 +9,124 @@ type Copy = {
   preheader: string;
   headline: string;
   intro: string;
-  cta: string;
   closing: string;
-  preferences: string;
-  unsubscribe: string;
-  completed: string;
 };
 
 const COPY: Record<OnboardingOwnerStep, Record<SupportedLocale, Copy>> = {
   d0: {
     es: {
-      subject: "Tu academia en Zaltyko ya está lista",
-      preheader: "Continúa desde la siguiente tarea pendiente.",
-      headline: "Tu academia está lista",
-      intro:
-        "Acabamos de crear tu panel. Esta es la siguiente tarea pendiente:",
-      cta: "Continuar",
-      closing: "Tu progreso queda guardado para cuando quieras retomarlo.",
-      preferences: "Preferencias de notificación",
-      unsubscribe: "Dar de baja esta secuencia",
-      completed: "Has completado todos los pasos de configuración inicial.",
+      subject: "Tu club ya está en Zaltyko",
+      preheader: "Empieza por una cosa pequeña.",
+      headline: "Tu club ya está dentro",
+      intro: "No hace falta hacerlo todo hoy. Empieza por esto:",
+      closing: "Lo que hagas se queda guardado. Sigue cuando tengas un rato.",
     },
     en: {
-      subject: "Your academy is ready in Zaltyko",
-      preheader: "Continue with the next pending task.",
-      headline: "Your academy is ready",
-      intro: "We have created your dashboard. Here is the next pending task:",
-      cta: "Continue",
-      closing: "Your progress is saved whenever you want to come back.",
-      preferences: "Notification preferences",
-      unsubscribe: "Unsubscribe from this sequence",
-      completed: "You have completed all initial setup steps.",
+      subject: "Your club is on Zaltyko",
+      preheader: "Start with one small thing.",
+      headline: "Your club is in",
+      intro: "No need to do it all today. Start with this:",
+      closing: "Everything you do is saved. Carry on when you have a moment.",
     },
   },
   d2: {
     es: {
-      subject: "Siguiente paso para configurar tu academia",
-      preheader: "Retoma la configuración donde la dejaste.",
-      headline: "Continúa donde lo dejaste",
-      intro: "Tu academia sigue esperándote con esta tarea pendiente:",
-      cta: "Continuar",
-      closing: "Tu progreso queda guardado y puedes retomarlo cuando quieras.",
-      preferences: "Preferencias de notificación",
-      unsubscribe: "Dar de baja esta secuencia",
-      completed: "Has completado todos los pasos de configuración inicial.",
+      subject: "¿Seguimos con tu club?",
+      preheader: "Te queda el siguiente paso.",
+      headline: "¿Seguimos?",
+      intro: "Entre clases hay poco tiempo, así que solo te proponemos una cosa:",
+      closing: "Son unos minutos, y lo que ya hiciste sigue ahí.",
     },
     en: {
-      subject: "The next step for your academy",
-      preheader: "Pick up setup where you left off.",
-      headline: "Continue where you left off",
-      intro: "Your academy is waiting with this pending task:",
-      cta: "Continue",
-      closing: "Your progress is saved whenever you want to come back.",
-      preferences: "Notification preferences",
-      unsubscribe: "Unsubscribe from this sequence",
-      completed: "You have completed all initial setup steps.",
+      subject: "Shall we carry on with your club?",
+      preheader: "Your next step is waiting.",
+      headline: "Shall we carry on?",
+      intro: "There is little time between classes, so here is just one thing:",
+      closing: "It takes a few minutes, and what you did is still there.",
     },
   },
   d7: {
     es: {
-      subject: "Último recordatorio de tu configuración",
-      preheader: "Cerramos esta secuencia; tu progreso seguirá guardado.",
-      headline: "Último recordatorio",
-      intro: "Esta es la última comunicación automática de esta secuencia:",
-      cta: "Continuar",
-      closing:
-        "Después de este correo no recibirás más recordatorios automáticos.",
-      preferences: "Preferencias de notificación",
-      unsubscribe: "Dar de baja esta secuencia",
-      completed: "Has completado todos los pasos de configuración inicial.",
+      subject: "¿Te echamos una mano con tu club?",
+      preheader: "Si algo se te ha atascado, escríbenos.",
+      headline: "¿Te echamos una mano?",
+      intro: "Si algo se te ha atascado, escríbenos y te ayudamos. Lo siguiente sería esto:",
+      closing: "Es el último correo de este tipo que te enviamos.",
     },
     en: {
-      subject: "Final setup reminder",
-      preheader: "This sequence is ending; your progress will stay saved.",
-      headline: "Final reminder",
-      intro: "This is the final automated message in this sequence:",
-      cta: "Continue",
-      closing:
-        "You will not receive more automated reminders after this email.",
-      preferences: "Notification preferences",
-      unsubscribe: "Unsubscribe from this sequence",
-      completed: "You have completed all initial setup steps.",
+      subject: "Need a hand with your club?",
+      preheader: "If something is in the way, write to us.",
+      headline: "Need a hand?",
+      intro: "If something is in the way, write to us and we will help. Next would be this:",
+      closing: "This is the last email of this kind we send you.",
     },
   },
 };
+
+const SHARED: Record<SupportedLocale, { hello: string; done: string; preferences: string; unsubscribe: string; about: string; help: string }> = {
+  es: {
+    hello: "Hola",
+    done: "Ya tienes lo básico preparado en",
+    preferences: "Preferencias de notificación",
+    unsubscribe: "No recibir más estos correos",
+    about: "Zaltyko, software para clubes de gimnasia.",
+    help: "¿Dudas? Escríbenos a",
+  },
+  en: {
+    hello: "Hi",
+    done: "You have the basics ready in",
+    preferences: "Notification preferences",
+    unsubscribe: "Stop these emails",
+    about: "Zaltyko, software for gymnastics clubs.",
+    help: "Questions? Write to us at",
+  },
+};
+
+/** The words of the gym for each pending task; the checklist labels speak of academies and athletes. */
+const BUTTON: Record<ChecklistKey, Record<SupportedLocale, string>> = {
+  add_5_athletes: { es: "Apuntar a tus gimnastas", en: "Add your gymnasts" },
+  create_first_group: { es: "Crear tu primer grupo", en: "Create your first group" },
+  setup_weekly_schedule: { es: "Poner el horario de la semana", en: "Set the week's timetable" },
+  invite_first_coach: { es: "Invitar a quien entrena contigo", en: "Invite who coaches with you" },
+  enable_payments: { es: "Preparar las cuotas", en: "Set up the fees" },
+  send_first_communication: { es: "Mandar un aviso a las familias", en: "Send a notice to families" },
+  login_again: { es: "Volver a tu club", en: "Back to your club" },
+};
+
+/** One leotard colour for each email (DESIGN.md): frambuesa, esmeralda, cielo. */
+const CLOTH: Record<OnboardingOwnerStep, string> = { d0: "#d11a57", d2: "#08754a", d7: "#0868b8" };
 
 export interface OnboardingOwnerTemplateInput {
   step: OnboardingOwnerStep;
   locale?: string | null;
   ownerFirstName: string;
   academyName: string;
+  nextStepKey?: string;
   nextStepLabel: string;
   nextStepUrl: string | null;
   preferencesUrl: string;
   unsubscribeUrl: string;
 }
 
-export function getOnboardingOwnerCopy(
-  step: OnboardingOwnerStep,
-  locale?: string | null
-): Copy {
+export function getOnboardingOwnerCopy(step: OnboardingOwnerStep, locale?: string | null): Copy {
   return COPY[step][resolveOwnerLocale(locale)];
 }
 
-export function getOnboardingOwnerSubject(
-  step: OnboardingOwnerStep,
-  locale?: string | null
-): string {
+export function getOnboardingOwnerSubject(step: OnboardingOwnerStep, locale?: string | null): string {
   return getOnboardingOwnerCopy(step, locale).subject;
 }
 
-export function OnboardingOwnerTemplate(
-  input: OnboardingOwnerTemplateInput
-): string {
-  const copy = getOnboardingOwnerCopy(input.step, input.locale);
+export function OnboardingOwnerTemplate(input: OnboardingOwnerTemplateInput): string {
+  const locale = resolveOwnerLocale(input.locale);
+  const copy = COPY[input.step][locale];
+  const shared = SHARED[locale];
   const esc = (value: string) => escapeHtml(value ?? "");
-  const cta = input.nextStepUrl
-    ? `<p><a href="${esc(input.nextStepUrl)}">${esc(copy.cta)}: ${esc(input.nextStepLabel)}</a></p>`
-    : `<p>${esc(copy.completed)} <strong>${esc(input.academyName)}</strong></p>`;
-  return `<!doctype html><html lang="${resolveOwnerLocale(input.locale)}"><head><meta charset="utf-8"><title>${esc(copy.subject)}</title></head><body><main><h1>${esc(copy.headline)}</h1><p>Hola <strong>${esc(input.ownerFirstName)}</strong>,</p><p>${esc(copy.intro)}</p>${cta}<p>${esc(copy.closing)}</p></main><footer><a href="${esc(input.preferencesUrl)}">${esc(copy.preferences)}</a> · <a href="${esc(input.unsubscribeUrl)}">${esc(copy.unsubscribe)}</a><p>Zaltyko · comunicación transaccional de onboarding para <strong>${esc(input.academyName)}</strong>.</p></footer></body></html>`;
+  const title = "font-family:Gabarito,'Trebuchet MS',Arial,sans-serif";
+  const label = BUTTON[input.nextStepKey as ChecklistKey]?.[locale] ?? input.nextStepLabel;
+  const name = input.ownerFirstName.trim();
+  const action = input.nextStepUrl
+    ? `<p style="margin:0 0 24px;font-size:17px;line-height:1.5">${esc(copy.intro)}</p><p style="margin:0 0 24px"><a href="${esc(input.nextStepUrl)}" style="display:inline-block;background:#2340d9;color:#ffffff;text-decoration:none;font-size:17px;font-weight:bold;padding:16px 24px;border-radius:14px">${esc(label)}</a></p>`
+    : `<p style="margin:0 0 24px;font-size:17px;line-height:1.5">${esc(shared.done)} <strong>${esc(input.academyName)}</strong>.</p>`;
+  const small = "font-size:13px;line-height:1.6;color:#5a5f80";
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(copy.subject)}</title></head><body style="margin:0;padding:0;background:#f1f1f7;font-family:Figtree,'Segoe UI',Arial,sans-serif;color:#161a3a"><div style="display:none;max-height:0;overflow:hidden">${esc(copy.preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f1f7"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:26px;overflow:hidden"><tr><td bgcolor="${CLOTH[input.step]}" style="background:${CLOTH[input.step]};padding:28px;color:#ffffff;border-radius:26px 26px 0 0"><p style="margin:0 0 20px;${title};font-size:20px;font-weight:bold">Zaltyko</p><h1 style="margin:0;${title};font-size:31px;line-height:1.15">${esc(copy.headline)}</h1><p style="margin:8px 0 0;font-size:16px">${esc(input.academyName)}</p></td></tr><tr><td style="padding:28px"><p style="margin:0 0 12px;font-size:17px">${shared.hello}${name ? ` ${esc(name)}` : ""},</p>${action}<p style="margin:0;font-size:15px;line-height:1.5;color:#5a5f80">${esc(copy.closing)}</p></td></tr></table><p style="margin:20px 0 0;${small}">${esc(shared.about)}<br>${esc(shared.help)} <a href="mailto:hola@zaltyko.com" style="color:#5a5f80">hola@zaltyko.com</a><br><a href="${esc(input.preferencesUrl)}" style="color:#5a5f80">${esc(shared.preferences)}</a> · <a href="${esc(input.unsubscribeUrl)}" style="color:#5a5f80">${esc(shared.unsubscribe)}</a></p></td></tr></table></body></html>`;
 }

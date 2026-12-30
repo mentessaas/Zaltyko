@@ -254,6 +254,7 @@ export async function sendOnboardingOwnerStep({
       locale: resolveOwnerLocale(gate.owner.ownerLanguage),
       ownerFirstName: gate.owner.ownerFirstName ?? "",
       academyName: gate.owner.academyName,
+      nextStepKey: next.done ? undefined : next.key,
       nextStepLabel: next.done ? "" : next.label,
       nextStepUrl: next.done || !nextUrl.url ? null : nextUrl.url,
       preferencesUrl:

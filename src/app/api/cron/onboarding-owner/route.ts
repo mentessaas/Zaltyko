@@ -12,17 +12,23 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const authError = requireCronAuth(request);
   if (authError) return authError;
+  // Without a step it runs both: the database scheduler only calls plain paths.
   const step = new URL(request.url).searchParams.get("step");
-  if (step !== "d2" && step !== "d7")
+  if (step !== null && step !== "d2" && step !== "d7")
     return apiError("INVALID_STEP", "step debe ser d2 o d7", 400);
-  try {
+  const run = async (which: "d2" | "d7") => {
     const execution = await runCronWithLease(
-      `cron:onboarding-owner:${step}`,
-      step === "d2" ? processOnboardingOwnerD2 : processOnboardingOwnerD7
+      `cron:onboarding-owner:${which}`,
+      which === "d2" ? processOnboardingOwnerD2 : processOnboardingOwnerD7
     );
     return execution.acquired
-      ? apiSuccess({ step, ...execution.value })
-      : apiSuccess({ step, skipped: true, reason: "ALREADY_RUNNING" });
+      ? { step: which, ...execution.value }
+      : { step: which, skipped: true, reason: "ALREADY_RUNNING" };
+  };
+  try {
+    return apiSuccess(
+      step ? await run(step) : { steps: [await run("d2"), await run("d7")] }
+    );
   } catch (error) {
     logger.error("onboarding-owner cron failed", error, { step });
     return apiError(
