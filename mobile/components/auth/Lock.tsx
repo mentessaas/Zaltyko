@@ -22,17 +22,20 @@ export function Lock({ children }: { children: ReactNode }) {
   // The sample club has nobody's data to guard.
   const inside = state.status === 'in' && !sample;
   const [door, setDoor] = useState<Door>('covered');
+  /** The last try did not open it: without a word it would look like a button that does nothing. */
+  const [failed, setFailed] = useState(false);
   const asking = useRef(false);
   const locked = useRef(false);
 
   const unlock = useCallback(async () => {
     if (asking.current) return;
     asking.current = true;
+    setFailed(false);
     if (await authenticate('Entra en Zaltyko')) {
       locked.current = false;
       await recordActiveNow().catch(() => undefined);
       setDoor('open');
-    }
+    } else setFailed(true);
     asking.current = false;
   }, []);
 
@@ -63,7 +66,7 @@ export function Lock({ children }: { children: ReactNode }) {
 
   const shut = inside && door !== 'open';
   const cover = shut ? (
-    <Cover locked={door === 'locked'} onOpen={() => void unlock()} onLeave={() => void signOut()} />
+    <Cover locked={door === 'locked'} failed={failed} onOpen={() => void unlock()} onLeave={() => void signOut()} />
   ) : null;
   return (
     <View style={{ flex: 1 }}>
@@ -82,7 +85,14 @@ export function Lock({ children }: { children: ReactNode }) {
   );
 }
 
-function Cover({ locked, onOpen, onLeave }: { locked: boolean; onOpen: () => void; onLeave: () => void }) {
+interface CoverProps {
+  locked: boolean;
+  failed: boolean;
+  onOpen: () => void;
+  onLeave: () => void;
+}
+
+function Cover({ locked, failed, onOpen, onLeave }: CoverProps) {
   const club = useClub();
   const [leaving, setLeaving] = useState(false);
   return (
@@ -104,8 +114,10 @@ function Cover({ locked, onOpen, onLeave }: { locked: boolean; onOpen: () => voi
           <Words accessibilityRole="header" weight="display" size={28} style={{ textAlign: 'center' }}>
             Zaltyko está cerrada
           </Words>
-          <Words tone="soft" style={{ textAlign: 'center' }}>
-            Ábrela con tu cara, tu huella o el código del móvil.
+          <Words accessibilityLiveRegion="polite" tone="soft" style={{ textAlign: 'center' }}>
+            {failed
+              ? 'No se ha podido comprobar que eres tú. Pulsa «Abrir» para probar otra vez.'
+              : 'Ábrela con tu cara, tu huella o el código del móvil.'}
           </Words>
           <View>
             <Button title="Abrir" onPress={onOpen} />
