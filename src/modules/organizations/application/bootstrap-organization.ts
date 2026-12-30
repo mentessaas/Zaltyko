@@ -27,7 +27,7 @@ import {
   type OperationalCurrency,
 } from "@/modules/organizations/domain/administrative-market-capabilities";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
-import { inspectLegacyAcademySchema } from "@/lib/auth/legacy-academy-access";
+import { inspectLegacyAcademySchema, legacyAcademyInUse } from "@/lib/auth/legacy-academy-access";
 import {
   appendAuditEntry,
   appendOutboxEvent,
@@ -297,6 +297,7 @@ export async function bootstrapOrganization(
             membership.user_id is not null
             or academy.owner_id = profile.id
           )
+          and ${legacyAcademyInUse(sql`academy`, sql`profile`)}
         limit 1
       `);
       if (legacyMembership.rows.length > 0) {

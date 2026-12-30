@@ -46,6 +46,16 @@ export async function inspectLegacyAcademySchema(
   );
 }
 
+/**
+ * An academy of the version before this one, as `academy`, seen by whoever is `profile` there. Without a single gymnast it holds
+ * nothing to lose, so it does not keep its owner from opening a club here: it stays where it is, and nothing in it is touched.
+ */
+export const legacyAcademyInUse = (academy: SQL, profile: SQL): SQL => sql`(
+  ${profile}.role::text not in ('owner', 'admin')
+  or exists (select 1 from public.athletes as gymnast where gymnast.academy_id = ${academy}.id)
+)`;
+
+/** Only the ones that are in use: see `legacyAcademyInUse`. */
 export async function findLegacyAcademyMemberships(
   userId: string,
   knownSchemaState?: LegacyAcademySchemaState
@@ -88,7 +98,8 @@ export async function findLegacyAcademyMemberships(
         or(
           eq(academies.ownerId, profiles.id),
           eq(memberships.userId, profiles.userId)
-        )
+        ),
+        legacyAcademyInUse(sql`${academies}`, sql`${profiles}`)
       )
     )
     .orderBy(asc(academies.createdAt), asc(academies.id))
