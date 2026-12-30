@@ -1078,7 +1078,7 @@ export function OwnerSaasBillingManager({
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-z-soft">
                     {trial.months
-                      ? "Por ser de los primeros clubes de la lista. Sin tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses."
+                      ? "Por ser de los 50 primeros clubes. Sin tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses."
                       : "Sin tarjeta y sin cobro automático al terminar. La prueba solo se activa cuando tú la solicitas."}
                   </p>
                 </div>

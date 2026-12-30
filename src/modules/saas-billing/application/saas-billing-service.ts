@@ -436,12 +436,12 @@ export async function startOwnerSaasTrial(input: {
       };
     }
 
-    // The six months of the first clubs of the list, instead of the thirty days.
+    // The six months of the first clubs, instead of the thirty days.
     await lockFirstClubs(tx);
     const firstClubs = await readFirstClubs(tx, { ...scope, at: now });
     if (firstClubs.state === "running") {
       return {
-        trialId: firstClubs.waitlistId,
+        trialId: scope.organizationId,
         startsAt: firstClubs.startsAt,
         endsAt: firstClubs.endsAt,
         entitlementRevision: firstClubs.revision,
@@ -504,7 +504,7 @@ export async function startOwnerSaasTrial(input: {
     }
     if (firstClubs.state === "open") {
       const endsAt = addUtcCalendarMonthsClamped(now, FIRST_CLUBS_MONTHS);
-      const sourceReference = firstClubsReference(firstClubs.waitlistId);
+      const sourceReference = firstClubsReference(scope.organizationId);
       const { revision } = await grantOrganizationEntitlement(tx, {
         organizationId: scope.organizationId,
         planCode: "starter",
@@ -526,7 +526,7 @@ export async function startOwnerSaasTrial(input: {
         after: { planCode: "starter", effectiveUntil: endsAt.toISOString() },
       });
       return {
-        trialId: firstClubs.waitlistId,
+        trialId: scope.organizationId,
         startsAt: now,
         endsAt,
         entitlementRevision: revision,

@@ -19,17 +19,17 @@ const CANDIDATES = ["20261229150000_club_waitlist_candidate.sql", "2026122919000
 );
 const DAY = 86_400_000;
 
-describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of the list, on disposable PostgreSQL", () => {
+describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs, on disposable PostgreSQL", () => {
   let before = false;
 
-  /** A club whose owner is on the list, unless it says otherwise. */
+  /** A club with a confirmed owner, and in the old waiting list only if it says so. */
   async function club(options: { listed?: boolean; confirmed?: boolean } = {}) {
     const { organizationId, owner } = await seedAcademy(`FIRST ${randomUUID().slice(0, 8)}`);
     const email = `ci-first-${owner.userId}@example.invalid`;
     // As somebody types it: the list keeps it in lower case.
     await db.execute(sql`update auth.users set email = ${email.toUpperCase()}, email_confirmed_at = ${options.confirmed === false ? null : new Date().toISOString()}::timestamptz where id = ${owner.userId}::uuid`);
     let waitlistId = "";
-    if (options.listed !== false) {
+    if (options.listed) {
       const { rows } = await db.execute(sql`insert into public.club_waitlist (email, club) values (${email}, 'Club CI') returning id::text as id`);
       waitlistId = String(rows[0]!.id);
     }
@@ -56,9 +56,9 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
     await emptyPlaces();
     before = (await db.execute(sql`select to_regclass('public.club_waitlist') is not null as there`)).rows[0]!.there === true;
     if (before) return;
-    // Without the list nobody is offered anything but the thirty days.
-    const { organizationId, owner } = await seedAcademy("FIRST NO LIST");
-    expect(await hasFirstClubsPlace({ organizationId, userId: owner.userId })).toBe(false);
+    // The offer does not need the old waiting list.
+    expect(await hasFirstClubsPlace(await club())).toBe(true);
+    expect(await listWaitingClubs()).toBeNull();
     expect(await eraseExpiredClubWaitlist()).toBe(0);
     for (const candidate of CANDIDATES) await db.execute(sql.raw(candidate));
   });
@@ -73,7 +73,7 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
     const one = await club();
     expect((await one.plan()).trial).toMatchObject({ eligible: true, months: 6 });
     const given = await one.start();
-    expect(given).toMatchObject({ trialId: one.waitlistId, replayed: false });
+    expect(given).toMatchObject({ trialId: one.organizationId, replayed: false });
     expect(days(given)).toBeGreaterThanOrEqual(181);
     expect(days(given)).toBeLessThanOrEqual(184);
 
@@ -92,7 +92,7 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
   });
 
   it("tells the super admin who waits and who has started", async () => {
-    const [one, two] = [await club(), await club()];
+    const [one, two] = [await club({ listed: true }), await club({ listed: true })];
     await one.start();
     const { given, clubs } = (await listWaitingClubs())!;
     expect(given).toBeGreaterThanOrEqual(1);
@@ -109,19 +109,17 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
     expect(rows).toEqual([{ actor: one.userId }]);
   });
 
-  it("gives the thirty days to whoever is not on the list or has not confirmed the address", async () => {
-    for (const other of [await club({ listed: false }), await club({ confirmed: false })]) {
-      expect((await other.plan()).trial).toMatchObject({ eligible: true, months: null });
-      const given = await other.start();
-      expect(given.trialId).not.toBe(other.waitlistId);
-      expect((await other.plan()).entitlement.source).toBe("trial");
-    }
+  it("gives the thirty days to whoever has not confirmed the address", async () => {
+    const other = await club({ confirmed: false });
+    expect((await other.plan()).trial).toMatchObject({ eligible: true, months: null });
+    await other.start();
+    expect((await other.plan()).entitlement.source).toBe("trial");
   });
 
   it("gives them to a club that had already used its thirty days", async () => {
-    const late = await club({ listed: false });
+    const late = await club({ confirmed: false });
     const month = await late.start();
-    await db.execute(sql`insert into public.club_waitlist (email, club) select lower(email), 'Club CI' from auth.users where id = ${late.userId}::uuid`);
+    await db.execute(sql`update auth.users set email_confirmed_at = now() where id = ${late.userId}::uuid`);
     const after = new Date(month.endsAt.getTime() + DAY);
     // Only what it is offered: the guard of the trial ends it with the clock of the database.
     expect((await late.plan(after)).trial).toMatchObject({ eligible: true, months: 6 });
@@ -136,12 +134,23 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
     expect((await one.plan(new Date(Date.now() + 2 * DAY))).trial).toMatchObject({ eligible: true, months: null });
   });
 
-  it("does not give one line of the list to two clubs", async () => {
-    const one = await club();
-    const two = await club({ listed: false });
-    await db.execute(sql`update auth.users set email = (select email from public.club_waitlist where id = ${one.waitlistId}::uuid) || ' ' where id = ${two.userId}::uuid`);
-    await one.start();
-    expect((await two.plan()).trial.months).toBeNull();
+  it("gives one place to each person, however many clubs she opens", async () => {
+    const [one, two] = [await club(), await club()];
+    // The same person is now the owner of both.
+    await db.execute(sql`update zaltyko.organization_members set user_id = ${one.userId}::uuid where organization_id = ${two.organizationId}::uuid and role = 'owner'`);
+    const second = { organizationId: two.organizationId, userId: one.userId };
+    expect(await hasFirstClubsPlace(second)).toBe(true);
+    // Both buttons at once: the lock lets one of them in.
+    await Promise.all([one.start(), startOwnerSaasTrial({ ...second, idempotencyKey: `ci-${randomUUID()}` })]);
+    const sources = await Promise.all([one, second].map(async (who) => (await getOwnerSaasBillingSnapshot({ organizationId: who.organizationId, userId: who.userId })).entitlement.source));
+    expect(sources.sort()).toEqual(["contract", "trial"]);
+  });
+
+  it("counts for the public pages the places that are really left", async () => {
+    vi.resetModules();
+    const { firstClubsPlacesLeft } = await import("@/modules/saas-billing/application/first-clubs");
+    const { rows } = await db.execute(sql`select count(distinct organization_id)::int as n from zaltyko.organization_entitlement_changes where source_reference like 'first-clubs:%'`);
+    expect(await firstClubsPlacesLeft()).toBe(FIRST_CLUBS_PLACES - Number(rows[0]!.n));
   });
 
   it("stops at fifty, also when the last two press at once", async () => {
@@ -158,7 +167,7 @@ describe.skipIf(!disposablePgEnabled)("six months of Club for the first clubs of
   }, 30_000);
 
   it("forgets who has waited more than six months, and nobody else", async () => {
-    const [old, recent] = [await club(), await club()];
+    const [old, recent] = [await club({ listed: true }), await club({ listed: true })];
     await db.execute(sql`update public.club_waitlist set created_at = now() - interval '6 months 1 day' where id = ${old.waitlistId}::uuid`);
     expect(await eraseExpiredClubWaitlist()).toBe(1);
     const { rows } = await db.execute(sql`select id::text as id from public.club_waitlist where id in (${old.waitlistId}::uuid, ${recent.waitlistId}::uuid)`);

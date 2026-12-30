@@ -10,13 +10,14 @@ import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { money } from "../gymnasts/facts";
+import { FirstClubsOffer, saleNoteBeside } from "./FirstClubsOffer";
 import { webWidth } from "./WebFrame";
 
 const [FREE, CLUB] = PUBLIC_PRODUCT_PLANS;
 const withVat = (cents: number) => money(quoteSpanishVat(cents).totalCents, "EUR");
 
 /** The two plans. Saying how many gymnasts there are points at one of them. */
-export function HomePrices({ saleNote }: { saleNote: string | null }) {
+export function HomePrices({ saleNote, placesLeft = null }: { saleNote: string | null; placesLeft?: number | null }) {
   const [gymnasts, setGymnasts] = useState(24);
   const id = useId();
   const free = gymnasts <= (FREE!.athleteLimit ?? 0);
@@ -25,6 +26,7 @@ export function HomePrices({ saleNote }: { saleNote: string | null }) {
       <h2 id="home-prices" className="text-balance text-[clamp(34px,4.6vw,58px)] font-bold !leading-[1.02]">
         Gratis para empezar
       </h2>
+      <FirstClubsOffer left={placesLeft} className="mt-4 max-w-[52ch] text-xl" />
       <div className="mt-6 flex items-end justify-between gap-6">
         <label htmlFor={id} className="pb-1 text-xl">
           ¿Cuántas gimnastas tenéis?
@@ -61,10 +63,10 @@ export function HomePrices({ saleNote }: { saleNote: string | null }) {
               Sin tope de gimnastas y con acceso para las familias. O {withVat(CLUB!.annualPriceEurCents!)} al año. IVA
               incluido en España peninsular y Baleares.
             </p>
-            {saleNote ? <p className="mt-3 text-[#c9cbe4]">{saleNote}</p> : null}
+            {saleNote ? <p className="mt-3 text-[#c9cbe4]">{saleNoteBeside(placesLeft, saleNote)}</p> : null}
           </div>
           <ClubButton asChild tone="onGroup" className="min-h-14 w-full text-lg">
-            <Link href={CLUB!.ctaHref}>Probar 30 días sin tarjeta</Link>
+            <Link href={CLUB!.ctaHref}>{placesLeft ? "Empezar sin tarjeta" : "Probar 30 días sin tarjeta"}</Link>
           </ClubButton>
         </Plan>
       </div>
