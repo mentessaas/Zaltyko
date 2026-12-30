@@ -18,11 +18,11 @@ export function WaitingClubs({ given, clubs }: { given: number; clubs: WaitingCl
   return (
     <section aria-labelledby="waiting-clubs" className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
       <h2 id="waiting-clubs" className="font-semibold">
-        Lista de los seis meses gratis
+        Seis meses gratis para los primeros clubes
       </h2>
       <p className="mt-1 text-sm text-white/70">
-        {clubs.length === 1 ? "1 club apuntado" : `${clubs.length} clubes apuntados`} · {given} de {FIRST_CLUBS_PLACES} plazas usadas. Los
-        meses empiezan solos cuando la directora entra con ese correo y pulsa el botón.
+        {given} de {FIRST_CLUBS_PLACES} plazas usadas. Los meses empiezan solos cuando la directora pulsa el botón al pegar su lista o en
+        «Plan y facturación». {clubs.length ? "Estos clubes se apuntaron cuando la web estaba en pausa:" : null}
       </p>
       {clubs.length ? (
         <ul className="mt-3 divide-y divide-white/10">

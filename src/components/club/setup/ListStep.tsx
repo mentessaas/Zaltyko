@@ -269,7 +269,7 @@ export function ListStep({ organizationId, clubName, sites, programs, hasGroups,
       {firstClub && !trying && !over ? (
         <div className="mb-5 rounded-2xl border border-club-line p-4">
           <p>
-            <b className="font-semibold">Tienes el plan Club gratis 6 meses</b> por ser de los primeros clubes de la lista. Sin
+            <b className="font-semibold">Tienes el plan Club gratis 6 meses</b> por ser de los 50 primeros clubes. Sin
             tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses.
           </p>
           <ClubButton tone="soft" disabled={busy !== null} onClick={() => void startTrial()} className="mt-3">

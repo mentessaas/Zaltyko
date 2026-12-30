@@ -14,6 +14,7 @@ import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
 
 import { Segmented } from "../controls";
 import { money } from "../gymnasts/facts";
+import { FirstClubsOffer, saleNoteBeside } from "./FirstClubsOffer";
 import { pageLook } from "./looks";
 import { webWidth } from "./WebFrame";
 import { WebHero } from "./WebPieces";
@@ -33,7 +34,7 @@ const included = (plan: (typeof PUBLIC_PRODUCT_PLANS)[number]) => [
 ];
 
 /** Two plans, the same words as in the previous page and the same prices. */
-export function WebPricing({ saleNote }: { saleNote: string | null }) {
+export function WebPricing({ saleNote, placesLeft = null }: { saleNote: string | null; placesLeft?: number | null }) {
   const [interval, setInterval] = useState<Interval>("month");
   return (
     <div id="planes">
@@ -42,10 +43,10 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
         id="pricing-title"
         look={pageLook("pricing-title")}
         title="Empieza gratis. Paga cuando el club crezca."
-        lede="Prueba Club 30 días sin tarjeta."
+        lede={placesLeft ? <FirstClubsOffer left={placesLeft} className="text-xl" /> : "Prueba Club 30 días sin tarjeta."}
         straight
       >
-        {saleNote ? <p className="font-semibold">{saleNote}</p> : null}
+        {saleNote ? <p className="font-semibold">{saleNoteBeside(placesLeft, saleNote)}</p> : null}
       </WebHero>
 
       <section aria-label="Planes" className={cn(webWidth, "py-7 lg:py-20")}>
@@ -136,14 +137,15 @@ export function WebPricing({ saleNote }: { saleNote: string | null }) {
                     club ? "bg-club-paper text-club-paper-ink" : "bg-club-go text-club-go-ink"
                   )}
                 >
-                  {club ? "Probar 30 días sin tarjeta" : "Crear mi club gratis"}
+                  {!club ? "Crear mi club gratis" : placesLeft ? "Empezar sin tarjeta" : "Probar 30 días sin tarjeta"}
                 </TrackedPlanLink>
               </li>
             );
           })}
         </ul>
         <p className="mt-6 max-w-[56ch] text-lg">
-          Al acabar los 30 días no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí. Si tienes más de 30
+          {placesLeft ? "Cuando no queden plazas, Club se prueba 30 días. " : null}
+          Al acabar {placesLeft ? "el tiempo gratis" : "los 30 días"} no se cobra nada solo: vuelves a Gratis y tus datos siguen ahí. Si tienes más de 30
           gimnastas, lo ves todo, pero no puedes cambiar nada hasta que archives las que sobran.
         </p>
         <p className="mt-4 max-w-[56ch] text-club-soft">

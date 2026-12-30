@@ -15,6 +15,7 @@ import { Schema } from "@/components/Schema";
 import { PRODUCT_PLAN_BY_CODE } from "@/lib/plans/catalog";
 import { quoteSpanishVat } from "@/modules/saas-billing/domain/spanish-vat";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
+import { firstClubsPlacesLeft } from "@/modules/saas-billing/application/first-clubs";
 
 const baseUrl = getPublicSiteUrl();
 
@@ -76,11 +77,11 @@ const pricingSchema = {
   },
 };
 
-export default function PricingPage() {
+export default async function PricingPage() {
   if (isNewUiEnabled()) {
     return (
       <WebFrame look={pageLook("pricing-title")} structuredData={<Schema json={pricingSchema} />}>
-        <WebPricing saleNote={CLUB_SALE_NOTE} />
+        <WebPricing saleNote={CLUB_SALE_NOTE} placesLeft={await firstClubsPlacesLeft()} />
         <WebClose
           id="pricing-close"
           title="¿Vienes de otro programa o de un Excel?"

@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.hoisted(() => {
   process.env.ZALTYKO_NEW_UI_ENABLED = "true";
 });
+const places = vi.hoisted(() => ({ left: null as number | null }));
+vi.mock("@/modules/saas-billing/application/first-clubs", () => ({ firstClubsPlacesLeft: async () => places.left }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/font/local", () => ({ default: () => ({ variable: "font" }) }));
 
@@ -70,15 +72,15 @@ const answers = CLUB_FAQS.map(({ answer }) => answer).join(" ");
 const guides = clubHelpCategories.flatMap(({ articles }) => articles);
 
 describe("the public home, redesigned", () => {
-  it("is only there with the switch on", () => {
+  it("is only there with the switch on", async () => {
     vi.stubEnv(NEW_UI_FLAG, "false");
-    render(<HomePage />);
+    render(await HomePage());
     expect(screen.queryByText("Pasa lista tocando a quien falta")).toBeNull();
     expect(publicFaqs()).toBe(ESSENTIAL_FAQS);
   });
 
-  it("says what it is, and leads to an account, the demo and the prices", () => {
-    render(<HomePage />);
+  it("says what it is, and leads to an account, the demo and the prices", async () => {
+    render(await HomePage());
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("El software de tu academia de gimnasia");
     const main = within(screen.getByRole("main"));
     expect(main.getAllByRole("link", { name: "Crear mi club gratis" })[0]!.getAttribute("href")).toMatch(/^\/auth\/register\?role=owner/);
@@ -91,7 +93,7 @@ describe("the public home, redesigned", () => {
   it("tells the whole story, already finished, without movement or scripts", async () => {
     draw.mockClear();
     vi.stubGlobal("IntersectionObserver", Seen);
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     // She comes in several steps: long enough for all of them.
     await act(() => new Promise((ok) => setTimeout(ok, 50)));
     const story = container.querySelector(".club-story")!;
@@ -101,8 +103,8 @@ describe("the public home, redesigned", () => {
     expect(draw).not.toHaveBeenCalled();
   });
 
-  it("has one heading and every message in the page that search engines get", () => {
-    const html = renderToStaticMarkup(<HomePage />);
+  it("has one heading and every message in the page that search engines get", async () => {
+    const html = renderToStaticMarkup(await HomePage());
     expect(html.match(/<h1[^>]*>([^<]*)<\/h1>/g)?.map((item) => item.replace(/<[^>]*>/g, ""))).toEqual(["El software de tu academia de gimnasia"]);
     for (const message of ["Pasa lista en tres toques", "Quién debe, cuánto y desde cuándo", "Tu Excel, convertido en club", "Sabes quién puede subir de nivel"]) {
       expect(html).toContain(`>${message}</h2>`);
@@ -120,7 +122,7 @@ describe("the public home, redesigned", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return (this.className.includes("club-story relative") ? { top: -scrolled, width: 1000, height: 5700 } : { top: 0, left: 0, width: 1000, height: 1000 }) as DOMRect;
     });
-    const { container } = render(<HomePage />);
+    const { container } = render(await HomePage());
     const to = async (where: number) => {
       scrolled = where;
       fireEvent.scroll(window);
@@ -153,8 +155,8 @@ describe("the public home, redesigned", () => {
     vi.useRealTimers();
   });
 
-  it("shows the same questions and answers as its structured data", () => {
-    const { container } = render(<HomePage />);
+  it("shows the same questions and answers as its structured data", async () => {
+    const { container } = render(await HomePage());
     const said = homeStructuredData({ description: "", url: "" }).faqPage.mainEntity;
     const seen = [...container.querySelectorAll("#main-content details")].map((item) => [item.querySelector("summary")!.textContent, item.querySelector("p")!.textContent]);
     expect(seen).toEqual(said.map(({ name, acceptedAnswer }) => [name, acceptedAnswer.text]));
@@ -186,7 +188,7 @@ describe("the pieces that can be tried", () => {
     moves(true);
     vi.stubGlobal("IntersectionObserver", Seen);
     draw.mockClear();
-    render(<PricingPage />);
+    render(await PricingPage());
     await waitFor(() => expect(screen.getByRole("button", { name: "Ver el mortal" })).toBeTruthy());
     await act(() => new Promise((ok) => setTimeout(ok, 300)));
     const before = draw.mock.calls.length;
@@ -276,15 +278,15 @@ describe("the price of Club", () => {
   it("comes with whether it can be paid for yet, on every page that gives it", async () => {
     expect(CLUB_SALE_NOTE).toMatch(/todavía no está abierto/);
     for (const Page of [HomePage, PricingPage, SpainPage, FaqPage]) {
-      const { container, unmount } = render(<Page />);
+      const { container, unmount } = render(await Page());
       expect(container.textContent).toMatch(/29\s€/);
       expect(container.textContent).toContain(CLUB_SALE_NOTE);
       unmount();
     }
   });
 
-  it("does not list as included what is not on yet, and says a list comes in for free", () => {
-    render(<PricingPage />);
+  it("does not list as included what is not on yet, and says a list comes in for free", async () => {
+    render(await PricingPage());
     const [free, club] = within(screen.getByRole("region", { name: "Planes" })).getAllByRole("listitem").filter((item) => item.querySelector("h2"));
     expect(free!.textContent).toContain("tu Excel");
     expect(club!.textContent).toMatch(/Más adelanteCobro automático de cuotas/);
@@ -294,6 +296,36 @@ describe("the price of Club", () => {
     render(<SpainPage />);
     expect(screen.getByText(/Canarias, Ceuta o Melilla, de momento tienes Gratis/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("sin letra pequeña");
+  });
+});
+
+describe("the offer of the first clubs", () => {
+  afterEach(() => {
+    places.left = null;
+  });
+
+  it("says the places that are left, on the home and on the prices", async () => {
+    places.left = 47;
+    for (const Page of [HomePage, PricingPage]) {
+      const { container, unmount } = render(await Page());
+      expect(container.textContent).toContain("Los 50 primeros clubes tienen Club gratis 6 meses. Quedan 47 plazas.");
+      expect(screen.getByRole("link", { name: "Cómo se consiguen" }).getAttribute("href")).toBe("/apuntate");
+      expect(screen.queryByRole("link", { name: "Probar 30 días sin tarjeta" })).toBeNull();
+      expect(container.textContent).toContain("Contratar Club todavía no está abierto.");
+      unmount();
+    }
+  });
+
+  it("is not on the page once there are none, or when it cannot be known", async () => {
+    for (const left of [0, null]) {
+      places.left = left;
+      for (const Page of [HomePage, PricingPage]) {
+        const { container, unmount } = render(await Page());
+        expect(container.textContent).not.toContain("primeros clubes");
+        expect(screen.getByRole("link", { name: "Probar 30 días sin tarjeta" })).toBeTruthy();
+        unmount();
+      }
+    }
   });
 });
 

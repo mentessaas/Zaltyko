@@ -3,25 +3,28 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 
+import { FIRST_CLUBS_MONTHS, FIRST_CLUBS_PLACES } from "../domain/first-clubs-offer";
+
 import { resolveEffectiveOrganizationEntitlement } from "./entitlement-service";
 
+export { FIRST_CLUBS_MONTHS, FIRST_CLUBS_PLACES };
+
 /**
- * Six months of Club for the first 50 clubs of the waiting list that open their
- * club and press the button (Elvis, 2026-12-29). No card, and then they go to
- * Gratis by themselves: it is a "contract" entitlement with an end, as the
+ * Six months of Club for the first 50 clubs that sign up and press the button.
+ * They were for the waiting list (Elvis, 2026-12-29), which closed empty: since
+ * 2026-12-30 they are for anybody, once for each person. No card, and then they
+ * go to Gratis by themselves: it is a "contract" entitlement with an end, as the
  * founder plans are. The history of entitlements is what counts the places, so
  * there is no other table to keep in step.
  */
-export const FIRST_CLUBS_PLACES = 50;
-export const FIRST_CLUBS_MONTHS = 6;
 const REFERENCE = "first-clubs:";
 
-export const firstClubsReference = (waitlistId: string) => `${REFERENCE}${waitlistId}`;
+export const firstClubsReference = (organizationId: string) => `${REFERENCE}${organizationId}`;
 
 export type FirstClubs =
   | { state: "none" }
-  | { state: "open"; waitlistId: string }
-  | { state: "running"; waitlistId: string; startsAt: Date; endsAt: Date; revision: number }
+  | { state: "open" }
+  | { state: "running"; startsAt: Date; endsAt: Date; revision: number }
   /** It ended, or the club went on to something else. It is given once. */
   | { state: "over" };
 
@@ -52,23 +55,17 @@ export async function readFirstClubs(
     if (!given.is_current || endsAt.getTime() <= input.at.getTime()) return { state: "over" };
     return {
       state: "running",
-      waitlistId: given.source_reference.slice(REFERENCE.length),
       startsAt: new Date(given.effective_from),
       endsAt,
       revision: Number(given.revision),
     };
   }
 
-  // The list only exists where the paused site was: anywhere else there is no offer.
-  const list = await client.execute(sql`select to_regclass('public.club_waitlist') is not null as found`);
-  if (!list.rows[0]?.found) return { state: "none" };
-
-  // The confirmed address of the account, read here and never taken from the browser. One place for each line of the list.
+  // The confirmed address of the account, read here and never taken from the browser.
   const place = (
     await client.execute(sql`
-      select w.id
+      select 1
       from auth.users u
-      join public.club_waitlist w on lower(w.email) = lower(btrim(u.email))
       where u.id = ${input.userId}::uuid
         and u.email_confirmed_at is not null
         -- Whoever had its months by hand does not have them twice.
@@ -76,18 +73,19 @@ export async function readFirstClubs(
           select 1 from zaltyko.organization_entitlement_changes c
           where c.organization_id = ${input.organizationId}::uuid and c.source = 'contract'
         )
+        -- One place for each person, however many clubs she opens.
         and not exists (
           select 1 from zaltyko.organization_entitlement_changes c
-          where c.source_reference = ${REFERENCE}::text || w.id::text
+          join zaltyko.organization_members m on m.organization_id = c.organization_id and m.role = 'owner'
+          where m.user_id = u.id and c.source_reference like ${`${REFERENCE}%`}
         )
         and (
           select count(distinct c.organization_id) from zaltyko.organization_entitlement_changes c
           where c.source_reference like ${`${REFERENCE}%`}
         ) < ${FIRST_CLUBS_PLACES}
-      limit 1
     `)
-  ).rows[0] as { id: string } | undefined;
-  return place ? { state: "open", waitlistId: place.id } : { state: "none" };
+  ).rows[0];
+  return place ? { state: "open" } : { state: "none" };
 }
 
 /** Only for a screen that offers it: when it cannot be known, the club sees what everybody sees. */
@@ -100,6 +98,42 @@ export async function hasFirstClubsPlace(input: { organizationId: string; userId
     });
   } catch {
     return false;
+  }
+}
+
+const readGiven = async () =>
+  Number(
+    (
+      await db.execute(sql`
+        select count(distinct organization_id)::int as n from zaltyko.organization_entitlement_changes where source_reference like ${`${REFERENCE}%`}
+      `)
+    ).rows[0]!.n
+  );
+
+let left: { places: number; until: number } | null = null;
+
+/**
+ * The places left, for the public pages: always the real number. Null when it
+ * cannot be known, and then the pages say nothing of the offer. A minute old at
+ * most; who has a place is decided when the button is pressed, not here.
+ */
+export async function firstClubsPlacesLeft(): Promise<number | null> {
+  if (left && left.until > Date.now()) return left.places;
+  const read = readGiven()
+    .then((given) => {
+      left = { places: Math.max(0, FIRST_CLUBS_PLACES - given), until: Date.now() + 60_000 };
+      return left.places;
+    })
+    .catch(() => null);
+  // The public pages never wait for the database.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), 800);
+  });
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -119,15 +153,17 @@ export interface WaitingClub {
 export async function listWaitingClubs(): Promise<{ given: number; clubs: WaitingClub[] } | null> {
   const list = await db.execute(sql`select to_regclass('public.club_waitlist') is not null as found`);
   if (!list.rows[0]?.found) return null;
-  const given = await db.execute(sql`
-    select count(distinct organization_id)::int as n from zaltyko.organization_entitlement_changes where source_reference like ${`${REFERENCE}%`}
-  `);
   const clubs = await db.execute(sql`
     select w.id::text as id, w.club, w.email, w.sports, w.country, w.gymnasts, w.need, w.created_at as "joinedAt",
-      exists (select 1 from zaltyko.organization_entitlement_changes c where c.source_reference = ${REFERENCE}::text || w.id::text) as started
+      exists (
+        select 1 from auth.users u
+        join zaltyko.organization_members m on m.user_id = u.id and m.role = 'owner'
+        join zaltyko.organization_entitlement_changes c on c.organization_id = m.organization_id
+        where lower(btrim(u.email)) = lower(w.email) and c.source_reference like ${`${REFERENCE}%`}
+      ) as started
     from public.club_waitlist w order by w.created_at limit 500
   `);
-  return { given: Number(given.rows[0]!.n), clubs: clubs.rows as unknown as WaitingClub[] };
+  return { given: await readGiven(), clubs: clubs.rows as unknown as WaitingClub[] };
 }
 
 /** Six months, as the privacy page says. The list also does it by itself, but only when somebody joins. */

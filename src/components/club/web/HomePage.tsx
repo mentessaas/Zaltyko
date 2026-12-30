@@ -17,7 +17,7 @@ const band = "py-14 lg:py-24";
 const heading = "text-balance text-[clamp(34px,4.6vw,58px)] font-bold !leading-[1.02]";
 
 /** The public home. Everything it shows is a real piece of the app, with an invented club. */
-export function HomePage() {
+export function HomePage({ placesLeft }: { placesLeft: number | null }) {
   return (
     <>
       <HomeStory />
@@ -61,7 +61,7 @@ export function HomePage() {
 
       {/* The same lime as the page of the prices, down to the end. */}
       <Room look={webLook("esmeralda", "diag")} className="pb-14 lg:pb-20">
-        <HomePrices saleNote={CLUB_SALE_NOTE} />
+        <HomePrices saleNote={CLUB_SALE_NOTE} placesLeft={placesLeft} />
 
         <section
           aria-labelledby="home-faq"

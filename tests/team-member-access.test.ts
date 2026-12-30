@@ -44,6 +44,7 @@ const WITHOUT_ASKING: Record<string, [reads: number, why: string]> = {
   "src/modules/coach-assignment/application/coach-assignment/warnings.ts": [1, "the sites of who was authorized in the same transaction"],
   "src/modules/assistant/application/people.ts": [1, "names to hide before a notice leaves, also of who left"],
   "src/modules/habitual-use/application/academy-journeys.ts": [1, "counts accounts that never had a club, for the super admin"],
+  "src/modules/saas-billing/application/first-clubs.ts": [2, "whether a person has had her free months, also in a club she has left: it opens nothing"],
   "src/modules/saas-billing/application/contract-confirmation-email.ts": [1, "the email of who signed that contract"],
   "src/modules/coach-account/application/coach-profile.ts": [2, "where she coaches or did, for her own curriculum: it opens nothing, and who answers has to be active"],
   "src/modules/data-rights/application/account-erasure.ts": [2, "erases an account, in whatever state it is"],

@@ -24,6 +24,7 @@ import { SkipLink } from "@/components/ui/skip-link";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { homeStructuredData } from "@/lib/launch/home-structured-data";
 import { getPublicSiteUrl } from "@/lib/seo/site-url";
+import { firstClubsPlacesLeft } from "@/modules/saas-billing/application/first-clubs";
 
 // Home «Magnesio sobre tapiz». El contenido sale del catálogo público del
 // lanzamiento (ESSENTIAL_FEATURES y ESSENTIAL_FAQS); el visible y los datos
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
   openGraph: { title: "Zaltyko", description, url: baseUrl, locale: "es_ES", type: "website" },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
   const schemas = (
     <>
       <Schema json={structuredData.softwareApplication} />
@@ -48,7 +49,7 @@ export default function HomePage() {
   if (isNewUiEnabled()) {
     return (
       <WebFrame structuredData={schemas}>
-        <ClubHomePage />
+        <ClubHomePage placesLeft={await firstClubsPlacesLeft()} />
       </WebFrame>
     );
   }
