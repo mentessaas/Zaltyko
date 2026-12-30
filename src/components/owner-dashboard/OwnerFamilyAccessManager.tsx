@@ -112,14 +112,15 @@ export function OwnerFamilyAccessManager({
     let result = await familyRequest<CommandResult>("/api/v1/owner/family-access", { organizationId, locationId, ...body });
     // La invitación masiva va por lotes de 20: se repite mientras quede gente.
     const total = { invited: 0, emailed: 0, skippedNoEmail: 0, skippedExisting: 0 };
-    for (let round = 0; round < 15; round += 1) {
+    for (let round = 0; round < 60; round += 1) {
       if (!result.ok || !result.data.counts) break;
       const counts = result.data.counts;
       total.invited += counts.invited;
       total.emailed += counts.emailed;
       total.skippedNoEmail = counts.skippedNoEmail;
       total.skippedExisting = counts.skippedExisting;
-      if (!counts.remaining || counts.invited === 0) break;
+      // Si no sale ningún correo, seguir dejaría a todas invitadas sin saberlo.
+      if (!counts.remaining || counts.invited === 0 || counts.emailed === 0) break;
       setMessage({ tone: "info", text: `Enviando invitaciones… ${total.invited} hasta ahora.` });
       result = await familyRequest<CommandResult>("/api/v1/owner/family-access", { organizationId, locationId, ...body });
     }

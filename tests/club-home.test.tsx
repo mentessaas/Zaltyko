@@ -454,7 +454,7 @@ describe("the families that sign in", () => {
     const batches = [{ invited: 20, emailed: 20, remaining: 10 }, { invited: 10, emailed: 9, remaining: 0 }];
     answer = (method) => (method === "POST" ? { action: "invite_all", replayed: false, link: null, emailSent: null, invitationId: null, counts: { skippedNoEmail: 3, skippedExisting: 7, ...batches.shift() } } : {});
     render(<ClubHome {...props({}, { families })} />);
-    expect(screen.getByText("5 de 40 personas ya entran a ver a su gimnasta")).toBeTruthy();
+    expect(screen.getByText("5 de 40 personas ya tienen acceso")).toBeTruthy();
     expect(screen.getByText("3 personas sin correo: no se les puede invitar")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Invitar a 30 personas" }));
     expect(screen.getByText("¿Invitar a 30 personas?")).toBe(document.activeElement);
@@ -464,6 +464,29 @@ describe("the families that sign in", () => {
     await waitFor(() => expect(said()).toContain("Invitadas 30 personas. Un correo no ha salido: mándale otro enlace desde la ficha de su gimnasta."));
     expect(sent().map(({ body }) => body)).toEqual(Array(2).fill({ organizationId: "org", locationId: "l", action: "invite_all", grantViewAthletes: true }));
     expect(new Set(sent().map(({ headers }) => headers["idempotency-key"])).size).toBe(2);
+  });
+
+  const counts = (invited: number, emailed: number, remaining: number) => ({ action: "invite_all", replayed: false, link: null, counts: { invited, emailed, remaining } });
+  const start = async (answers: unknown[]) => {
+    answer = (method) => (method === "POST" ? answers.shift() : {});
+    render(<ClubHome {...props({}, { families })} />);
+    await user.click(screen.getByRole("button", { name: "Invitar a 30 personas" }));
+    await user.click(screen.getByRole("button", { name: "Sí, invitar" }));
+  };
+
+  it("goes on with the same request when the answer is lost halfway", async () => {
+    await start([counts(20, 20, 10), new Error("no signal"), { ...counts(10, 0, 0), replayed: true }]);
+    await user.click(await screen.findByRole("button", { name: "Volver a intentarlo" }));
+    await waitFor(() => expect(said()).toContain("Invitadas 30 personas. No sabemos si han salido todos los correos"));
+    const keys = asked.filter(({ method }) => method === "POST").map(({ headers }) => headers["idempotency-key"]);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[2]);
+  });
+
+  it("stops when no e-mail leaves, instead of leaving everybody invited", async () => {
+    await start([counts(20, 0, 10)]);
+    await waitFor(() => expect(said()).toContain("Hemos parado: quedan 10 personas por invitar."));
+    expect(asked.filter(({ method }) => method === "POST")).toHaveLength(1);
   });
 
   it("is not there for who does not run it, nor in a club without families", () => {

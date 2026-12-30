@@ -636,7 +636,17 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
     // It was made without letting her see them, and it goes on like that.
     expect(now[lapsed.guardianId]).toMatchObject({ status: "pending", sees: false });
     expect(now[cancelled.guardianId]).toMatchObject({ status: "revoked" });
-    expect((await readFamilyAccessSummary({ ...scopeA(), actor: ownerA })).toInvite).toBe(0);
+    const after = await readFamilyAccessSummary({ ...scopeA(), actor: ownerA });
+    expect(after.toInvite).toBe(0);
+    // It counts the same people as the list.
+    const { guardians } = await listOwnerFamilyAccess({ ...scopeA(), actor: ownerA });
+    const of = (wanted: string) => guardians.filter(({ status }) => status === wanted).length;
+    expect(after).toMatchObject({ total: guardians.length, inside: of("linked"), waiting: of("pending") });
+    await expect(readFamilyAccessSummary({ ...scopeA(), actor: managerA })).rejects.toMatchObject({ status: 403 });
+    // Without the permission, a link that is made again loses it.
+    await db.execute(sql`update zaltyko.guardian_access_invitations set last_sent_at = null, created_at = now() - interval '9 days', expires_at = now() - interval '2 days' where guardian_id = ${fresh.guardianId}::uuid`);
+    await run({ action: "invite_all", grantViewAthletes: false });
+    expect((await readGuardiansAccess({ ...scopeA(), actor: ownerA, guardianIds: [fresh.guardianId] }))[fresh.guardianId]).toMatchObject({ status: "pending", sees: false });
   });
 
   it("retirar el acceso funciona con la bandera apagada; lo demás no", async () => {

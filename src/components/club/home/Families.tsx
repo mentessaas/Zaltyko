@@ -30,7 +30,7 @@ export function Families({
   const [asking, setAsking] = useState(false);
   /** They go a few at a time: how many are left after the last ones. */
   const [left, setLeft] = useState<number | null>(null);
-  const sum = useRef({ invited: 0, unsent: 0 });
+  const sum = useRef({ invited: 0, unsent: 0, unsure: false });
   const { busy, again, held, error, setError, send } = useSend();
   const title = useRef<HTMLParagraphElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -45,16 +45,19 @@ export function Families({
         const { invited = 0, emailed = 0, remaining = 0 } = counts ?? {};
         sum.current.invited += invited;
         // Said again after a lost answer, it no longer knows which e-mails left.
-        if (!replayed) sum.current.unsent += invited - emailed;
-        if (remaining && invited) return setLeft(remaining);
-        const { invited: all, unsent } = sum.current;
-        sum.current = { invited: 0, unsent: 0 };
+        if (replayed) sum.current.unsure = true;
+        else sum.current.unsent += invited - emailed;
+        // None of them left: something is wrong with the e-mail, and going on would leave everybody invited without knowing it.
+        const stopped = !replayed && invited > 0 && emailed === 0 && remaining > 0;
+        if (remaining && invited && !stopped) return setLeft(remaining);
+        const { invited: all, unsent, unsure } = sum.current;
+        sum.current = { invited: 0, unsent: 0, unsure: false };
         setLeft(null);
         setAsking(false);
         onSaved(
           !all
             ? "No quedaba nadie por invitar."
-            : `${all === 1 ? "Invitada" : "Invitadas"} ${people(all)}.${unsent ? ` ${unsent === 1 ? "Un correo no ha salido: mándale" : `${unsent} correos no han salido: mándales`} otro enlace desde la ficha de su gimnasta.` : ""}`
+            : `${all === 1 ? "Invitada" : "Invitadas"} ${people(all)}.${unsent ? ` ${unsent === 1 ? "Un correo no ha salido: mándale" : `${unsent} correos no han salido: mándales`} otro enlace desde la ficha de su gimnasta.` : ""}${unsure ? " No sabemos si han salido todos los correos: quien no lo reciba, que te lo diga." : ""}${stopped ? ` Hemos parado: quedan ${people(remaining)} por invitar. Vuelve a probar más tarde.` : ""}`
         );
       },
       () => {
@@ -68,13 +71,14 @@ export function Families({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, held]);
 
-  const sending = busy || left !== null;
+  // Without an answer it waits for her: the same request goes again, and then the rest.
+  const sending = busy || (left !== null && !again);
   return (
     <section aria-label="Familias">
       <h2 className="mb-3 text-2xl font-bold">Familias</h2>
       <p className="mb-3">
         <b className="font-semibold">
-          {inside ? `${inside} de ${people(total)} ya ${inside === 1 ? "entra" : "entran"}` : "Todavía no entra nadie"} a ver a su gimnasta
+          {inside ? `${inside} de ${people(total)} ya ${inside === 1 ? "tiene" : "tienen"} acceso` : "Todavía no tiene acceso nadie"}
         </b>
         {waiting ? <span className="block text-club-soft">{people(waiting)} con la invitación hecha, sin entrar</span> : null}
         {noEmail ? <span className="block text-club-soft">{people(noEmail)} sin correo: no se {noEmail === 1 ? "le" : "les"} puede invitar</span> : null}
@@ -86,7 +90,7 @@ export function Families({
           </p>
           <ul className="grid list-disc gap-1.5 pl-5">
             <li>A cada una le llega un correo con su enlace, que vale 7 días.</li>
-            <li>Verá el horario, la asistencia y los avisos de su gimnasta. Quien paga, también las cuotas.</li>
+            <li>Verá el horario, la asistencia y los avisos de su gimnasta. Quien paga, también las cuotas. Si a alguien le limitaste lo que ve, sigue igual.</li>
             <li>No va a quien le quitaste el acceso o le anulaste la invitación.</li>
           </ul>
           {error ? (
