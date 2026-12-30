@@ -58,6 +58,7 @@ const sections: LegalSection[] = [
             ["Cobrar Club y hacer las facturas", "El contrato y la ley de impuestos", "6 años desde la última factura"],
             ["Guardar la prueba de lo que aceptaste y contrataste", "Nuestro interés en poder demostrarlo", "5 años desde que termina el contrato"],
             ["Avisarte de cambios, incidencias y pagos", "El contrato contigo", "Mientras tengas cuenta"],
+            ["Ayudarte a empezar cuando abres un club: un correo al crearlo y otros dos, a los 2 y a los 7 días", "Nuestro interés en que puedas usarlo; puedes darte de baja en cada correo", "Hasta que te des de baja o pasen esos 7 días"],
             ["Responder a quien nos escribe", "Nuestro interés en contestar, o el contrato si ya eres cliente", "6 meses desde el último contacto, si no te haces cliente"],
             ["Atender un aviso sobre un contenido", "La ley y nuestro interés en contestar", "2 años desde que se cierra"],
             ["Proteger el servicio de abusos y saber qué se hizo", "Nuestro interés en que sea seguro", "Mientras el club tenga cuenta"],
