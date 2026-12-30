@@ -64,11 +64,16 @@ export interface ClubPending {
   missingListId: string | null;
   owed: { currency: string; families: number; cents: number }[] | null;
 }
+/** What a club that has just begun needs before its first list. */
+export type SetupStep = 'lista' | 'horario';
+
 export interface Today {
   readAt: string;
   timezone: string;
   classes: ClubClass[];
   pending: ClubPending | null;
+  /** Only for who can do it. A server from before does not send it. */
+  setup?: SetupStep | null;
 }
 
 /* The week: GET /api/v1/app/week */

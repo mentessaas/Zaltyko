@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { FAMILY_INVITATION_PATH } from "@/lib/auth/family-invitation-fragment";
 
 const INVITATION_PATHS = ["/staff/accept", FAMILY_INVITATION_PATH];
+/** Written by `mobile/app/entrar.tsx`. */
+const APP_NEXT_PATH = "/auth/redirect?origen=app";
 
 export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
   const [password, setPassword] = useState("");
@@ -16,6 +18,8 @@ export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  /** She asked from the app of the phone: her club is there, and this window is easy to take for it. */
+  const fromApp = nextPath === APP_NEXT_PATH;
   /** The invitation waits in the other tab: its secret is not here, so there is nothing to continue to. */
   const fromInvitation = INVITATION_PATHS.includes(nextPath);
 
@@ -90,6 +94,16 @@ export function ResetPasswordForm({ nextPath }: { nextPath: string }) {
               Vuelve a tu invitación: sigue abierta en la otra pestaña. Si la cerraste, toca otra vez el enlace que te
               pasó tu club.
             </p>
+          ) : fromApp ? (
+            <>
+              <p className="text-sm">Vuelve a la app de Zaltyko y entra con tu correo y la contraseña nueva.</p>
+              <Button asChild className="w-full">
+                <a href="zaltyko://entrar">Abrir la app</a>
+              </Button>
+              <Link href={nextPath} className="block text-center text-sm font-semibold text-zaltyko-indigo hover:underline">
+                Seguir en la web
+              </Link>
+            </>
           ) : (
             <Button asChild className="w-full">
               <Link href={nextPath}>Continuar</Link>

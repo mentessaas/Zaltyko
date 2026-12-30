@@ -8,6 +8,7 @@ import { Icon } from '@/components/club/Icon';
 import { Cloth, Leotard } from '@/components/club/Leotard';
 import { Landed, Notice, OtherReasons, Rack, SaveBar } from '@/components/club/RollCall';
 import { Loading, Quiet, Screen, Title, Trouble } from '@/components/club/Screen';
+import { StartCard } from '@/components/club/StartCard';
 import { useToday } from '@/lib/api/queries';
 import { type SaveNotice, useRollCalls } from '@/lib/attendance/use-roll-calls';
 import { useCurrentClub, useWho } from '@/lib/auth/SessionProvider';
@@ -246,6 +247,8 @@ export default function TodayScreen() {
             />
           )}
         </Cloth>
+      ) : data.setup && !classes.length ? (
+        <StartCard step={data.setup} organizationId={seat.organizationId} onBack={refresh} />
       ) : (
         <Quiet
           text={

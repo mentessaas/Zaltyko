@@ -7,6 +7,7 @@ import { Dots, Words } from '@/components/club/controls';
 import { Icon } from '@/components/club/Icon';
 import { Leotard } from '@/components/club/Leotard';
 import { Edges, Loading, Quiet, Title, TopBar, Trouble } from '@/components/club/Screen';
+import { StartCard } from '@/components/club/StartCard';
 import { SitePicker } from '@/components/club/SitePicker';
 import { TAB_BAR } from '@/components/club/TabBar';
 import { useGymnasts } from '@/lib/api/queries';
@@ -45,6 +46,8 @@ export default function GymnastsScreen() {
     (data?.groups ?? []).flatMap(({ groupId: id, look }) => (look ? [[id, look] as const] : []))
   );
   const menu = Math.max(bottom, 10) + TAB_BAR;
+  // The same people as `canSetUp` on the server; with a site chosen, the others may have gymnasts.
+  const bringsThemIn = ['owner', 'admin'].includes(seat.role) && seat.wholeClub && !siteId;
 
   const chip = (id: string | undefined, name: string, count?: number, look?: Look) => {
     const on = groupId === id;
@@ -168,6 +171,8 @@ export default function GymnastsScreen() {
             <Trouble error={list.error} onRetry={() => void list.refetch()} />
           ) : !data ? (
             <Loading />
+          ) : bringsThemIn && !q && !groupId ? (
+            <StartCard step="lista" organizationId={seat.organizationId} onBack={() => void list.refetch()} />
           ) : (
             <Quiet text={q ? `No hay nadie que se llame «${q}».` : 'Todavía no hay gimnastas aquí.'} />
           )
