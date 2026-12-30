@@ -63,7 +63,7 @@ export function JoinedEvent({
   const back = event.own
     ? {
         href: `/owner/eventos/${event.ownEventId}?${query}`,
-        label: "Volver a vuestro evento",
+        label: "Volver a tu evento",
       }
     : { href: `/owner/eventos?${query}`, label: "Eventos" };
 
@@ -90,10 +90,10 @@ export function JoinedEvent({
         <Piece
           title={
             going.length
-              ? `${over ? "Llevasteis" : cancelled ? "Ibais a llevar" : "Lleváis"} ${gymnasts(event.going || going.length)}`
+              ? `${over ? "Llevaste" : cancelled ? "Ibas a llevar" : "Llevas"} ${gymnasts(event.going || going.length)}`
               : over || cancelled
                 ? "No llevasteis a nadie"
-                : "Todavía no lleváis a nadie"
+                : "Todavía no llevas a nadie"
           }
         >
           {named.length ? (
@@ -148,7 +148,7 @@ export function JoinedEvent({
                 : over
                   ? `Los nombres se borran ${NAMES_DAYS} días después del evento.`
                   : taking
-                    ? `Elige a quién lleváis de vuestra lista. ${event.own ? "Van a la misma lista que el resto." : `${poster.organiser} dirá quién entra.`}`
+                    ? `Elige a quién llevas de tu lista. ${event.own ? "Van a la misma lista que el resto." : `${poster.organiser} dirá quién entra.`}`
                     : open
                       ? "Quien dirige el club, o lleva la administración, puede apuntar gimnastas."
                       : "Ahora no se puede apuntar a nadie más. Habla con quien lo organiza."}
@@ -200,7 +200,7 @@ export function JoinedEvent({
           named.length ? (
             <p className="mt-4 font-medium">
               {event.paid
-                ? `${poster.organiser} ha apuntado que ya habéis pagado.`
+                ? `${poster.organiser} ha apuntado que ya has pagado.`
                 : `Son ${money(amountOf(inside, poster), poster.currency)}. Se paga a ${poster.organiser}, no por aquí.`}
             </p>
           ) : null}
@@ -226,9 +226,9 @@ export function JoinedEvent({
 
         {event.own ? null : (
           <p className="max-w-[72ch] px-5 py-3 text-[15px] sm:px-7 lg:px-9">
-            {poster.organiser} ve solo lo que mandáis: nombre, apellidos, año,
+            {poster.organiser} ve solo lo que mandas: nombre, apellidos, año,
             categoría, equipo o conjunto, quién entrena y quién puntúa. Los
-            demás clubes no ven vuestra lista ni vosotros la suya. En Zaltyko se
+            demás clubes no ven tu lista ni tú la suya. En Zaltyko se
             borra {NAMES_DAYS} días después.
           </p>
         )}
@@ -270,7 +270,7 @@ function Judge({
   return (
     <Piece
       title={
-        judge ? "Quién puntúa de vuestro club" : "Falta decir quién puntúa"
+        judge ? "Quién puntúa de tu club" : "Falta decir quién puntúa"
       }
     >
       {may ? (
@@ -477,8 +477,8 @@ function Entry({
           onNo={() => setAsking(null)}
           onYes={() => act("forget", "Nombre borrado.")}
         >
-          Se borra de este evento, para vosotros y para quien organiza. No se
-          puede deshacer. En su ficha de vuestro club no cambia nada.
+          Se borra de este evento, para ti y para quien organiza. No se
+          puede deshacer. En su ficha de tu club no cambia nada.
         </Sure>
       ) : null}
     </li>

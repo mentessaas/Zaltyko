@@ -42,6 +42,7 @@ export default function RecordScreen() {
 }
 
 function Record({ record }: { record: AthleteRecord }) {
+  const timezone = useCurrentClub().sites[0]?.timezone;
   const { athlete, groups, classes, attendance, family, fees, levels } = record;
   const look = groups.map((group) => group.look).find(Boolean) ?? PLAIN;
   const age = ageOf(athlete.dateOfBirth);
@@ -152,7 +153,7 @@ function Record({ record }: { record: AthleteRecord }) {
                     {whose}
                   </Words>
                   <Words tone={overdue ? 'due' : 'soft'}>
-                    {overdue ? `Venció el ${longDay(since)}` : `Hasta el ${longDay(since)}`}
+                    {overdue ? `Venció el ${longDay(since, timezone)}` : `Hasta el ${longDay(since, timezone)}`}
                   </Words>
                 </View>
                 <Words weight="display" size={24} tone={overdue ? 'due' : 'ink'}>
@@ -203,7 +204,7 @@ function Record({ record }: { record: AthleteRecord }) {
               {attendance.recent.slice(0, 5).map(({ sessionId, startsAt, className, status }) => (
                 <Line key={sessionId}>
                   <Words style={{ flex: 1 }}>
-                    {longDay(startsAt)}, {className}
+                    {longDay(startsAt, timezone)}, {className}
                   </Words>
                   <Words tone={status === 'absent' ? 'due' : 'soft'}>{CAME[status]}</Words>
                 </Line>

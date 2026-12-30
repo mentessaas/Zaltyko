@@ -85,7 +85,7 @@ export function changeText(
 
 /** What she sends to the group of WhatsApp of the clubs. The link goes on a line of its own. */
 export const inviteText = (poster: EventPoster, link: string) =>
-  `${EVENT_KINDS[poster.kind]}: ${poster.title}\n${whenText(poster)}\n${poster.place}\n\nPodéis apuntar gimnastas hasta el ${dayAndMonth(poster.closesOn)} desde aquí:\n${link}`;
+  `${EVENT_KINDS[poster.kind]}: ${poster.title}\n${whenText(poster)}\n${poster.place}\n\nSe pueden apuntar gimnastas hasta el ${dayAndMonth(poster.closesOn)} desde aquí:\n${link}`;
 
 const CHANGED: Record<ChangedField, string> = {
   title: "el nombre",

@@ -188,11 +188,11 @@ export async function sendEmailWithLogging(options: SendEmailOptions): Promise<b
   } catch (error: unknown) {
     const providerError =
       error instanceof Error && error.message.startsWith("BREVO_API_ERROR:") ? error.message : null;
-    // A refused key or too many requests: nothing left, so the same message may
+    // A refused key, no credits or too many requests: nothing left, so the same message may
     // be tried again and the failed row gives its unique key back. Any other
     // failure keeps it: the message could have left (5xx, network) or will
     // never be accepted (4xx).
-    let retryable = Boolean(dedupeKey) && /^BREVO_API_ERROR:(401|403|429)$/.test(providerError ?? "");
+    let retryable = Boolean(dedupeKey) && /^BREVO_API_ERROR:(401|402|403|429)$/.test(providerError ?? "");
     if (retryable) {
       // A cron that runs every few minutes must not try all day.
       const failures = await db

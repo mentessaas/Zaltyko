@@ -92,7 +92,7 @@ describe("shared email API acceptance", () => {
     expect(state.updated[0]).not.toHaveProperty("sentAt"); expect(state.send).toHaveBeenCalledTimes(1);
   });
   it.each([
-    [401, true], [403, true], [429, true], [400, false], [500, false], [503, false],
+    [401, true], [402, true], [403, true], [429, true], [400, false], [500, false], [503, false],
   ])("a %i from the provider lets the same message be tried again: %s", async (code, retryable) => {
     state.send.mockRejectedValue(new Error(`BREVO_API_ERROR:${code}`));
     await expect(sendEmailWithLogging(options)).rejects.toThrow();

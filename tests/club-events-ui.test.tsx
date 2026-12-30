@@ -904,7 +904,7 @@ describe("the club that goes", () => {
       screen.getByRole("region", { name: "Ha cambiado el lugar" }).textContent
     ).toContain("Dos (antes, Uno)");
     expect(
-      screen.getByRole("region", { name: "Lleváis 1 gimnasta" })
+      screen.getByRole("region", { name: "Llevas 1 gimnasta" })
     ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Mandar lo de ahora" })

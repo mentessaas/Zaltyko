@@ -135,7 +135,7 @@ export function OrganisedEvent({
   const bringOwn =
     may && event.taking && !event.ownParticipationId ? (
       <ClubButton tone="soft" onClick={() => void own()}>
-        Apuntar gimnastas de vuestro club
+        Apuntar gimnastas de tu club
       </ClubButton>
     ) : null;
 
@@ -214,7 +214,7 @@ export function OrganisedEvent({
           >
             {alive ? (
               <p className="mt-2 max-w-[56ch]">
-                Pasa el enlace por el grupo donde ya estáis los clubes. Cada uno
+                Pasa el enlace por el grupo donde ya están los clubes. Cada uno
                 entra con su cuenta, apunta a sus gimnastas y aquí dices quién
                 entra.
               </p>
@@ -288,7 +288,7 @@ export function OrganisedEvent({
           <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />
           {may && !poster.logoUrl ? (
             <p className="mt-4 max-w-[60ch] text-club-soft">
-              Vuestro logo sale en el cartel si lo subís en{" "}
+              Tu logo sale en el cartel si lo subes en{" "}
               <Link
                 href={`/owner/settings?organizationId=${organizationId}`}
                 className="font-semibold underline underline-offset-4"
@@ -752,7 +752,7 @@ function Clubs({
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <p className="min-w-0 flex-1 basis-56">
                   <b className="block break-words font-semibold">
-                    {club.own ? `${club.name} (el vuestro)` : club.name}
+                    {club.own ? `${club.name} (el tuyo)` : club.name}
                   </b>
                   <span className="text-[15px] text-club-soft">
                     {inside
@@ -779,7 +779,7 @@ function Clubs({
                     <Link
                       href={`/owner/eventos/apuntado/${club.id}?${new URLSearchParams({ organizationId })}`}
                     >
-                      Ver vuestra lista
+                      Ver tu lista
                     </Link>
                   </ClubButton>
                 ) : mayWrite ? (
@@ -1055,7 +1055,7 @@ function ShareLink({
           Pásalo a los clubes
         </h2>
         <p>
-          Sirve el mismo para todos: pégalo en el grupo donde ya estáis. Se
+          Sirve el mismo para todos: pégalo en el grupo de los clubes. Se
           pueden apuntar hasta el {dayText(event.poster.closesOn)}. Quien lo
           abra ve el cartel, nunca quién va.
         </p>

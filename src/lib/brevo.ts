@@ -90,7 +90,9 @@ export const sendEmail = async ({
   if (!response.ok) {
     // El body del proveedor puede repetir destinatarios o contenido. No lo
     // propagamos a logs ni al ledger de email.
-    throw new Error(`BREVO_API_ERROR:${response.status}`);
+    // Only this code is read: without credits, or with those of the day used up, it is refused now and may go tomorrow.
+    const refusal = (await response.json().catch(() => null)) as { code?: unknown } | null;
+    throw new Error(`BREVO_API_ERROR:${refusal?.code === "not_enough_credits" ? 402 : response.status}`);
   }
 
   const payload = (await response.json().catch(() => null)) as { messageId?: string } | null;

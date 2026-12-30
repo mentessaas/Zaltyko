@@ -96,7 +96,7 @@ export function macroHeadline({ plan }: MacroSeason, today: string): string {
   if (reqs.some(({ open }) => open)) return `${level.name}: los requisitos los compones tú`;
   const ready = reqs.filter(({ late }) => !late).length;
   // Written by the club: they are its own, and not the requirements of any federation.
-  if (level.own) return ready === reqs.length ? `${level.name}, con todo lo de vuestra lista a tiempo` : `${level.name}: a tiempo, ${ready} de los ${reqs.length} de vuestra lista`;
+  if (level.own) return ready === reqs.length ? `${level.name}, con todo lo de tu lista a tiempo` : `${level.name}: a tiempo, ${ready} de los ${reqs.length} de tu lista`;
   return ready === reqs.length ? `${level.name}, con sus ${ready} requisitos a tiempo` : `${level.name}: ${ready} de ${reqs.length} requisitos a tiempo`;
 }
 

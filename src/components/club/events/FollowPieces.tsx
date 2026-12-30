@@ -217,7 +217,7 @@ export function JoinPiece({
         </div>
       ) : null}
       <p>
-        {poster.organiser} verá que vais. Después eliges qué gimnastas y ves lo
+        {poster.organiser} verá que vas. Después eliges qué gimnastas y ves lo
         que se manda antes de mandarlo.
       </p>
       <ClubButton

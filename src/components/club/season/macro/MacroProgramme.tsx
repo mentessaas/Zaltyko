@@ -173,8 +173,8 @@ export function MacroProgramme({
       <h2 className="text-[26px] font-bold lg:text-[32px]">{level.own ? "Lo que pide su nivel" : sport === "gr" ? "Lo que pide su categoría" : "Requisitos del programa, por aparato"}</h2>
       {level.own ? (
         <p className="mt-2 max-w-[76ch] font-semibold print:hidden">
-          {isOurs(sport, answers.own!, answers.asks) ? "Esta lista es de Zaltyko, para que no empieces de cero. " : "Esta lista es la de vuestro club. "}
-          Con tu reglamento delante, quita lo que no pida y añade lo que falte. La hacéis una vez: sirve para los demás grupos del mismo nivel.
+          {isOurs(sport, answers.own!, answers.asks) ? "Esta lista es de Zaltyko, para que no empieces de cero. " : "Esta lista es la de tu club. "}
+          Con tu reglamento delante, quita lo que no pida y añade lo que falte. La haces una vez: sirve para los demás grupos del mismo nivel.
         </p>
       ) : null}
       <p className="mt-2 max-w-[76ch] print:hidden">
