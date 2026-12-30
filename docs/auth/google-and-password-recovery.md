@@ -90,7 +90,7 @@ then and the new one after, a used link says so, and asking for the email of som
 
 `supabase/templates/confirmation.html` ("Confirma tu correo para entrar en Zaltyko") and `supabase/templates/recovery.html` ("Cambia tu contraseña de
 Zaltyko") are the text of the production emails. They are set by hand in Supabase (Authentication, Emails): these files are the copy to compare with.
-Only the words change: the link is still `{{ .ConfirmationURL }}`, which the PKCE callback needs, so it has to be opened on the device it was asked from.
+**Replaced on 2026-12-30** by the two of `candidates/` (last section). Only the words change: the link is still `{{ .ConfirmationURL }}`, which the PKCE callback needs, so it has to be opened on the device it was asked from.
 
 Set in production and checked the same day: both reach a Gmail inbox in seconds, in Spanish. After saving, Supabase keeps sending the previous text for
 up to ten minutes. The other emails (access link of a confirmed account, invitation, change of address) are still the English ones of Supabase. The
@@ -105,7 +105,8 @@ because Brevo does not count zaltyko.com as an authenticated domain, although DK
   when the email was asked for (it did before too, and the page now says "unos minutos").
 - Checked that day in production with a link that does not exist: Supabase accepts going back to `/auth/callback` with the seal, and refuses another site.
 - `/auth/confirm` no longer confirms with a GET. It shows a button in `/confirmar-correo`.
-- **Not applied, only with Elvis's yes:** `supabase/templates/candidates/confirmation.html` and `recovery.html`. They point to that button, so the
-  scanner of a mailbox neither confirms an account nor uses up the link, and the link works on any device and for an hour instead of five minutes. To apply them: publish this change first, then
-  Supabase, Authentication, Emails, paste both, send one of each to an own address and open it. To go back, paste the ones of `supabase/templates/`.
-  Both were tried with Supabase Auth 2.188.1 on a local computer, not in staging or production.
+- **Set in production on 2026-12-30, with Elvis's yes:** `supabase/templates/candidates/confirmation.html` (21:27) and `recovery.html` (21:36). They
+  point to that button, so the scanner of a mailbox neither confirms an account nor uses up the link, and the link works on any device and for an hour
+  instead of five minutes. Why that day: a real sign-up confirmed the address but opened no session, because the link of before only signs in on the
+  browser that asked for it. Both were then proved from a phone, from the form to the session and to the new password. To go back, paste the ones of
+  `supabase/templates/` in Supabase, Authentication, Emails: they were identical to the live ones.

@@ -13,6 +13,7 @@ import { recordActiveNow } from '@/lib/biometrics';
 import { cancelReminders } from '@/lib/reminders';
 
 import { askAgainAfterNo, settleIn } from './seats';
+import { signInWords } from './sign-in-words';
 import { forgetSession, supabase } from './supabase';
 
 /** Who used this phone last: with no signal an old session cannot be renewed, and her lists are still hers. */
@@ -200,13 +201,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       signIn: async (email, password) => {
         const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (!data.user) {
-          return error?.name === 'AuthRetryableFetchError'
-            ? 'No hay conexión. Vuelve a intentarlo cuando la tengas.'
-            : error?.code === 'email_not_confirmed'
-              ? 'Antes tienes que confirmar tu correo: te enviamos un mensaje al crear la cuenta.'
-              : 'El correo o la contraseña no coinciden.';
-        }
+        if (!data.user) return signInWords(error);
         const who = { id: data.user.id, email: data.user.email ?? null };
         await AsyncStorage.setItem(WHO, JSON.stringify(who)).catch(() => undefined);
         // She has just written her password: her face is not asked for as well.
