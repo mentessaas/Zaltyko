@@ -40,7 +40,7 @@
 
 ## Antes de encenderlo
 
-Aplicar las dos candidatas; comprobar los clubs que ya hay; el texto legal de la cuenta personal; captcha del registro en Supabase. Detalle en el ADR.
+Aplicar las dos candidatas; comprobar los clubs que ya hay; publicar el texto legal de la cuenta personal (`/terminos` §15 y `/politica-privacidad` §3 y §4, escrito por una IA el 30-12-2026 y no leído por ningún abogado; al publicarlo, `LEGAL_TEXTS_DATE` es ese día); captcha del registro en Supabase. Detalle en el ADR.
 Hecho: quien acepta una invitación con una cuenta anterior demuestra que es ella (ADR-0037).
 
 ## Lo que falta de la fase 2

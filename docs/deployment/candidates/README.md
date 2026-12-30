@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228180000_club_events_candidate.sql` | `3e13ec6c5e7083f207bbd7fa0e7f7a991b03db2ddc006407a04e52e08ca3e599` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
+| `20261228180000_club_events_candidate.sql` | `3e13ec6c5e7083f207bbd7fa0e7f7a991b03db2ddc006407a04e52e08ca3e599` | Aplicada en staging y, el 30-12-2026, en producción, con el sí de Elvis para cada una |
 
 Six tables in `zaltyko`, new and empty, with row level security forced and nothing for direct clients (ADR-0038 and 0039):
 `club_events`, `club_event_categories`, `club_event_changes`, `club_event_clubs`, `club_event_entries` and `club_event_scores`. No row that exists
@@ -22,7 +22,7 @@ To undo it, with no event open: drop the six tables, the ones of scores and entr
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261228210000_club_event_saves_candidate.sql` | `e724067fb28e64e9d4925434865162b680f3d26bbb5f65404b3008f62769b6a6` | Aplicada en staging el 28-12-2026, con el sí de Elvis. No aplicada en producción |
+| `20261228210000_club_event_saves_candidate.sql` | `e724067fb28e64e9d4925434865162b680f3d26bbb5f65404b3008f62769b6a6` | Aplicada en staging y, el 30-12-2026, en producción, con el sí de Elvis para cada una |
 
 One table, `zaltyko.club_event_saves`, new and empty, with row level security forced and nothing for direct clients (ADR-0041): which events an account
 follows. It goes after `20261228180000_club_events_candidate.sql` and stops without it. Deploy the code that knows it first: the return of data of an
@@ -121,7 +121,7 @@ and a policy that asks who the person is, not only of which club.
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261227160000_group_seasons_candidate.sql` | `39b4694e18b5f9c44a0b3b8a086876390598384c63d5eedf4d145d7433955115` | Aplicada solo en staging el 27-12-2026, con la autorización de Elvis. En producción, no |
+| `20261227160000_group_seasons_candidate.sql` | `39b4694e18b5f9c44a0b3b8a086876390598384c63d5eedf4d145d7433955115` | Aplicada en staging y, el 30-12-2026, en producción, con el sí de Elvis para cada una |
 
 Adds one table, `zaltyko.group_seasons`: one row for each group that has a season, with what
 its coach answered (docs/producto/temporada-del-grupo.md): level, days, dates, holidays, how
@@ -245,8 +245,8 @@ To undo it: `alter table zaltyko.groups drop column color, drop column leotard_c
 | `20261224120000_user_notices_candidate.sql` | `50dfe466fde6238f5c6a95d3ee1d1a66723c75b40d09522cffaad6fd76745261` | Aplicada en staging y en producción el 24-12-2026 (autorización de Elvis). La campana (`docs/producto/campana.md`): una tabla nueva, sin tocar lo que hay |
 | `20261224130000_family_answers_candidate.sql` | `ff1ba34944950f740a3dc66f9c38abe9d2db0e18044c141177d9b7d9324556ee` | Aplicada en staging y en producción el 24-12-2026 (autorización de Elvis). Avisos con «Sí» o «No» (`docs/producto/avisos-con-respuesta.md`): dos tablas nuevas y dos comprobaciones de `family_notices` que ahora admiten más. Exige la de avisos de las familias |
 | `20261224160000_assistant_candidate.sql` | `b046859db17aa602165bcf75f686523b8b0c797bb4648128fbfed5d30408f2ba` | Aplicada en staging el 24-12-2026 y en producción el 25-12-2026 (autorización de Elvis). El ayudante (`docs/producto/ayudante.md`): dos tablas nuevas, una de ellas en `zaltyko_domain_private`, sin tocar lo que hay |
-| `20261224170000_coach_accounts_candidate.sql` | `475bcbdc468f1101ff0f061f69349a4a59f839bdd96e800ea20cc8586919596e` | Aplicada solo en staging el 24-12-2026 con el sí de Elvis; en producción, sin aplicar. La cuenta propia de la entrenadora (`docs/producto/cuenta-de-entrenadora.md`, ADR-0036): dos tablas nuevas de la persona, sin tocar lo que hay |
-| `20261224200000_coach_profile_candidate.sql` | `0e2184201b2c8c64a2dee023d0a28b0a1e00235233bebe5bfd0711b1903e99cb` | Aplicada solo en staging el 25-12-2026 con el sí de Elvis; en producción, sin aplicar. El perfil de la entrenadora (ADR-0036, parte B): `coach_profile_entries`, lo que cuenta de sí misma y los trabajos que confirma la dirección de un club, y `club_checks`, qué clubs ha comprobado Zaltyko. Va después de `20261224170000`. Tablas nuevas, RLS forzada y sin permisos para clientes directos. Sin ella no hay perfil y todo lo demás sigue igual. |
+| `20261224170000_coach_accounts_candidate.sql` | `475bcbdc468f1101ff0f061f69349a4a59f839bdd96e800ea20cc8586919596e` | Aplicada en staging y, el 30-12-2026, en producción, con el sí de Elvis para cada una (la cuenta de entrenadora sigue apagada: los eventos necesitan `club_checks`). La cuenta propia de la entrenadora (`docs/producto/cuenta-de-entrenadora.md`, ADR-0036): dos tablas nuevas de la persona, sin tocar lo que hay |
+| `20261224200000_coach_profile_candidate.sql` | `0e2184201b2c8c64a2dee023d0a28b0a1e00235233bebe5bfd0711b1903e99cb` | Aplicada en staging y, el 30-12-2026, en producción, con el sí de Elvis para cada una (la cuenta de entrenadora sigue apagada: los eventos necesitan `club_checks`). El perfil de la entrenadora (ADR-0036, parte B): `coach_profile_entries`, lo que cuenta de sí misma y los trabajos que confirma la dirección de un club, y `club_checks`, qué clubs ha comprobado Zaltyko. Va después de `20261224170000`. Tablas nuevas, RLS forzada y sin permisos para clientes directos. Sin ella no hay perfil y todo lo demás sigue igual. |
 
 Adds the nullable column `zaltyko.groups.monthly_price_plan_id`, a key to a plan
 of the same academy, and its partial index (ADR-0033). No row changes and no new

@@ -42,6 +42,7 @@ const sections: LegalSection[] = [
         ],
       },
       "Avatar opcional: si entrenas o diriges una academia y haces un dibujo de ti en «Tu avatar», guardamos en tu cuenta lo que eliges: si es de mujer o de hombre, peinado, color de pelo, tono de piel, gafas, cara, y el color y el dibujo del chándal. No es una foto, no tiene que parecerse a ti y no lo usamos para deducir nada sobre ti. Te ve así quien gestiona el equipo de tus academias; las familias y otras academias, no. Es voluntario: lo guardamos con tu consentimiento hasta que lo borres, y puedes hacerlo cuando quieras en esa misma página. Si se elimina tu cuenta, se elimina con ella.",
+      "Cuenta propia de quien entrena, cuando estén abiertas: tu nombre, qué entrenas, tu país y, si la pones, tu zona; tus planes de clase; y los trabajos, titulaciones, cursos y competiciones que cuentes. Solo lo ves tú. Si le pides a un club que confirme que trabajaste allí, su dirección ve tu nombre y las fechas que ya tiene, y en el registro de ese club queda que lo pediste y qué contestó. No escribas ahí datos de gimnastas.",
     ],
   },
   {
@@ -53,6 +54,7 @@ const sections: LegalSection[] = [
           head: ["Para qué", "Por qué podemos", "Cuánto tiempo"],
           rows: [
             ["Crear tu cuenta y darte el servicio", "El contrato contigo", "Mientras tengas cuenta"],
+            ["Darte tu espacio propio si entrenas", "El contrato contigo", "Hasta que lo borres"],
             ["Cobrar Club y hacer las facturas", "El contrato y la ley de impuestos", "6 años desde la última factura"],
             ["Guardar la prueba de lo que aceptaste y contrataste", "Nuestro interés en poder demostrarlo", "5 años desde que termina el contrato"],
             ["Avisarte de cambios, incidencias y pagos", "El contrato contigo", "Mientras tengas cuenta"],
