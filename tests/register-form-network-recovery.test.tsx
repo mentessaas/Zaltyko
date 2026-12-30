@@ -199,6 +199,46 @@ describe("registro Owner ante fallos de red", () => {
     });
   });
 
+  // With confirmation by e-mail on, Supabase answers a known address with a made-up user
+  // that has no identities, and sends nothing.
+  it("dice que el correo ya tiene cuenta en vez de mandar a esperar un correo que no sale", async () => {
+    const user = userEvent.setup();
+    signUp.mockResolvedValueOnce({
+      data: { user: { id: "made-up-user", identities: [] }, session: null },
+      error: null,
+    });
+    render(<RegisterForm ownerEntry ownerConsentPolicyVersion={ownerConsentPolicyVersion} />);
+    await completeOwnerRegistration(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    await waitFor(() =>
+      expect(pushToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: expect.stringContaining("ya tiene cuenta"),
+          variant: "error",
+        })
+      )
+    );
+    expect(pushToast).toHaveBeenCalledOnce();
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Crear cuenta" })).toBeEnabled();
+  });
+
+  it("manda a revisar el correo cuando la cuenta sí es nueva", async () => {
+    const user = userEvent.setup();
+    signUp.mockResolvedValueOnce({
+      data: { user: { id: "synthetic-user", identities: [{ id: "email" }] }, session: null },
+      error: null,
+    });
+    render(<RegisterForm ownerEntry ownerConsentPolicyVersion={ownerConsentPolicyVersion} />);
+    await completeOwnerRegistration(user);
+
+    await user.click(screen.getByRole("button", { name: "Crear cuenta" }));
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/auth/login?registered=1"));
+  });
+
   it("mantiene el POST de perfil existente para otros roles", async () => {
     const user = userEvent.setup();
     signUp.mockResolvedValueOnce({
