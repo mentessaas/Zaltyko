@@ -15,6 +15,7 @@ interface Adult {
   name: string;
   email: string | null;
   phone: string | null;
+  isPayer: boolean;
 }
 
 /** Somebody of her family signs in to see her: give it, send it again, take it back. */
@@ -39,7 +40,7 @@ export function FamilyAccess({
   onBusy: (busy: boolean) => void;
   onChanged: () => void;
 }) {
-  const { guardianId, name, email, phone } = adult;
+  const { guardianId, name, email, phone, isPayer } = adult;
   const { status, sees, invitation } = access;
   const [asking, setAsking] = useState<Action | null>(null);
   /** The link is only shown this once. */
@@ -49,6 +50,7 @@ export function FamilyAccess({
   const box = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLParagraphElement>(null);
   const answer = useRef<HTMLParagraphElement>(null);
+  const now = useRef<HTMLParagraphElement>(null);
   const last = useRef<Action>("invite");
   useEffect(() => {
     if (asking || link) title.current?.focus();
@@ -89,12 +91,16 @@ export function FamilyAccess({
       },
       (done) => {
         setAsking(null);
-        if (done.link) setLink({ url: done.link, emailed: done.emailSent === true });
-        else setSaid(action === "revoke" ? "Invitación anulada: su enlace ya no sirve." : action === "remove_access" ? `${first} ya no puede entrar.` : `La invitación ya está hecha. Si no le llega, envíasela otra vez.`);
+        // Read again when she has finished with it: the link is not shown twice.
+        if (done.link) return setLink({ url: done.link, emailed: done.emailSent === true });
+        setSaid(action === "revoke" ? "Invitación anulada: su enlace ya no sirve." : action === "remove_access" ? `${first} ya no puede entrar.` : `La invitación ya está hecha. Si no le llega, envíasela otra vez.`);
         onChanged();
       },
       // It is no longer as it was when it was looked at.
-      () => onChanged()
+      () => {
+        setAsking(null);
+        onChanged();
+      }
     );
 
   const problem = error ? (
@@ -137,6 +143,8 @@ export function FamilyAccess({
             onClick={() => {
               setLink(null);
               setSaid("");
+              onChanged();
+              requestAnimationFrame(() => now.current?.focus());
             }}
           >
             Hecho
@@ -153,14 +161,14 @@ export function FamilyAccess({
     const words: Record<Action, { title: string; lines: string[]; yes: string }> = {
       invite: {
         title: `¿Darle acceso a ${first}?`,
-        lines: [`Le llega un correo a ${email} con un enlace para entrar.`, seen(sees, girls)],
+        lines: [`Le llega un correo a ${email} con un enlace para entrar.`, seen(sees, girls, isPayer)],
         yes: "Sí, darle acceso",
       },
-      resend: { title: `¿Mandarle otro enlace a ${first}?`, lines: [`Le llega otro correo a ${email}. El enlace de antes deja de servir.`, seen(sees, girls)], yes: "Sí, mandarlo" },
+      resend: { title: `¿Mandarle otro enlace a ${first}?`, lines: [`Le llega otro correo a ${email}. El enlace de antes deja de servir.`, seen(sees, girls, isPayer)], yes: "Sí, mandarlo" },
       revoke: { title: `¿Anular la invitación de ${first}?`, lines: ["El enlace que tiene deja de servir. No recibe ningún aviso."], yes: "Sí, anularla" },
       remove_access: {
         title: `¿Quitarle el acceso a ${first}?`,
-        lines: [`Deja de ver a ${girls || "sus gimnastas"} y de recibir los avisos del club. Sigue apuntada como familia.`, "No recibe ningún aviso. Se lo puedes volver a dar."],
+        lines: [`Deja de ver a ${girls || "sus gimnastas"} y de recibir los avisos del club. Sigue en su familia.`, "No recibe ningún aviso. Se lo puedes volver a dar."],
         yes: "Sí, quitárselo",
       },
     };
@@ -193,7 +201,9 @@ export function FamilyAccess({
   const sent = invitation?.sentAt ? ` el ${longDay(invitation.sentAt)}` : "";
   const state = {
     linked: sees ? `Tiene acceso: ve a ${girls || "sus gimnastas"}` : "Tiene acceso, sin ver a las gimnastas",
-    pending: `Invitación mandada${sent}: todavía no ha entrado`,
+    pending: invitation?.otherEmail && email
+      ? "Su correo ha cambiado y el enlace de antes ya no le sirve: mándale otro"
+      : `${sent ? `Invitación mandada${sent}` : "Tiene su enlace"}: todavía no ha entrado`,
     expired: "Su invitación ha caducado sin que entrara",
     revoked: "No tiene acceso",
     removed: "No tiene acceso",
@@ -206,12 +216,13 @@ export function FamilyAccess({
   );
   return (
     <div ref={box} className="grid justify-items-start gap-2">
-      <p className="text-club-soft">
+      <p ref={now} tabIndex={-1} className="text-club-soft outline-none">
         {state}.{!email && !["linked", "pending"].includes(status) ? " Para dárselo hace falta su correo." : ""}
       </p>
       <p ref={answer} role="status" tabIndex={-1} className="rounded-2xl bg-club-fill px-4 py-3 outline-none empty:hidden">
         {said}
       </p>
+      {problem}
       <p className="flex flex-wrap gap-2 empty:hidden">
         {!readOnly && email && ["revoked", "removed", "not_invited"].includes(status) ? button("invite", "Darle acceso", "soft") : null}
         {!readOnly && email && invitation ? button("resend", "Mandarle otro enlace", "soft") : null}
@@ -222,7 +233,10 @@ export function FamilyAccess({
   );
 }
 
-const seen = (sees: boolean, girls: string) =>
-  sees ? `Verá el horario, la asistencia y los avisos de ${girls || "sus gimnastas"}.` : "Entrará sin ver a las gimnastas, como lo tenías puesto.";
+/** Who pays sees the fees either way. */
+const seen = (sees: boolean, girls: string, pays: boolean) =>
+  sees
+    ? `Verá el horario, la asistencia y los avisos de ${girls || "sus gimnastas"}${pays ? ", y las cuotas" : ""}.`
+    : `Entrará sin ver a las gimnastas, como lo tenías puesto.${pays ? " Las cuotas sí las verá." : ""}`;
 
 const Box = ({ children }: { children: ReactNode }) => <div className="grid gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">{children}</div>;

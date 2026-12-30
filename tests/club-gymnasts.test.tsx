@@ -817,7 +817,7 @@ describe("somebody of her family signs in", () => {
     await open({});
     await user.click(screen.getByRole("button", { name: "Darle acceso: Marta Campos" }));
     expect(screen.getByText("¿Darle acceso a Marta?")).toBe(document.activeElement);
-    expect(screen.getByText("Verá el horario, la asistencia y los avisos de Noa y Vera.")).toBeTruthy();
+    expect(screen.getByText("Verá el horario, la asistencia y los avisos de Noa y Vera, y las cuotas.")).toBeTruthy();
     expect(sent()).toEqual([]);
     await user.dblClick(screen.getByRole("button", { name: "Sí, darle acceso" }));
     expect(await screen.findByText("Le hemos mandado a Marta un correo con su enlace.")).toBeTruthy();
@@ -837,14 +837,28 @@ describe("somebody of her family signs in", () => {
   });
 
   it("sends another link or cancels it while she has not signed in, keeping what the club chose", async () => {
-    await open({ status: "pending", sees: false, invitation: { id: "i", revision: 3, sentAt: "2026-12-28T10:00:00Z" } });
+    await open({ status: "pending", sees: false, invitation: { id: "i", revision: 3, sentAt: "2026-12-28T10:00:00Z", otherEmail: false } });
     expect(screen.getByText("Invitación mandada el 28 de diciembre: todavía no ha entrado.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" }));
-    expect(screen.getByText("Entrará sin ver a las gimnastas, como lo tenías puesto.")).toBeTruthy();
+    expect(screen.getByText("Entrará sin ver a las gimnastas, como lo tenías puesto. Las cuotas sí las verá.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
     await user.click(screen.getByRole("button", { name: "Anular la invitación: Marta Campos" }));
     await user.click(screen.getByRole("button", { name: "Sí, anularla" }));
     await waitFor(() => expect(sent()).toEqual([{ organizationId: "org", locationId: "l", action: "revoke", invitationId: "i", revision: 3 }]));
+  });
+
+  it("lets her go on when the club has to wait before sending another", async () => {
+    await open({ status: "pending", invitation: { id: "i", revision: 3, sentAt: null, otherEmail: false } }, {}, new Response(JSON.stringify({ ok: false, message: "Espera 10 minutos antes de enviar otra." }), { status: 409, headers: { "content-type": "application/json" } }));
+    expect(screen.getByText("Tiene su enlace: todavía no ha entrado.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" }));
+    await user.click(screen.getByRole("button", { name: "Sí, mandarlo" }));
+    expect((await screen.findByText("Espera 10 minutos antes de enviar otra.")).getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" })).toBeTruthy();
+  });
+
+  it("says that the link no longer works after another e-mail is written", async () => {
+    await open({ status: "pending", invitation: { id: "i", revision: 3, sentAt: null, otherEmail: true } });
+    expect(screen.getByText("Su correo ha cambiado y el enlace de antes ya no le sirve: mándale otro.")).toBeTruthy();
   });
 
   it("asks for her e-mail first, and lets nobody be invited without it", async () => {

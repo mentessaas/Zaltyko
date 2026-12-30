@@ -123,6 +123,7 @@ const GUIDES: Record<string, Partial<Pick<HelpArticle, "title" | "summary">> & P
       "La dirección lo ve todo.",
       "Las entrenadoras ven Hoy, Horario y las gimnastas de su sede. Nunca las cuotas.",
       "Cada familia ve a su gimnasta y a nadie más.",
+      "Para que una madre o un padre entre, abre la ficha de su gimnasta y en «Familia» pulsa «Darle acceso».",
       "Para invitar a alguien, entra en Club y pulsa «Invitar al equipo».",
     ],
   },

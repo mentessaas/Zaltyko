@@ -42,6 +42,12 @@ portal no muestra «Avisos» y guardar una sustitución no avisa a nadie.
 - Solo la dirección, la administración o la coordinación con acceso a todas
   las sedes gestionan el acceso: una familia no pertenece a una sola sede.
 
+- **Desde la ficha de la gimnasta (30-12-2026)**: en «Familia», cada adulto dice si tiene acceso, con «Darle acceso», «Mandarle otro enlace»,
+  «Anular la invitación» y «Quitarle el acceso». Antes de confirmar dice qué verá. Son las mismas reglas y el mismo comando
+  (`FamilyAccess.tsx`, `readGuardiansAccess`). «Invitar a todas» y elegir si alguien entra sin ver a las gimnastas siguen en `/owner/familias`.
+- **Sin ver a las gimnastas** se cumple al aceptar, diga lo que diga antes su vínculo, y lo que estaba limitado sigue limitado al volver a
+  darle acceso.
+
 ### Aceptación (`/familia/aceptar`)
 
 La familia abre el enlace, entra o crea su cuenta con ese mismo correo, revisa
