@@ -41,6 +41,7 @@ function toClass({ date }: TodaySnapshot, session: SnapshotSession): ClubClass {
     locationId: "",
     place: club?.place ?? "",
     coachNames: [],
+    ofOthers: club?.ofOthers,
     gymnasts: session.athletes.map(({ id, name }) => ({
       id,
       athleteId: "",
