@@ -54,6 +54,18 @@ describe.skipIf(!disposablePgEnabled)("somebody with a club of the version befor
     await expect(start()).rejects.toMatchObject({ status: 409, details: { reason: "legacy-academy-link-required" } });
   });
 
+  it("is no way round for a club that Zaltyko stopped, nor for who may not sign in", async () => {
+    const [stopped, held, person, shut] = [await oldClub(), await oldClub(), await oldClub(), await oldClub()];
+    await db.execute(sql`update public.academies set is_suspended = true where id = ${stopped.academyId}::uuid`);
+    await db.execute(sql`update public.academies set status = 'fraud_hold' where id = ${held.academyId}::uuid`);
+    await db.execute(sql`update public.profiles set is_suspended = true where user_id = ${person.userId}::uuid`);
+    await db.execute(sql`update public.profiles set can_login = false where user_id = ${shut.userId}::uuid`);
+    for (const { userId, start } of [stopped, held, person, shut]) {
+      expect(await findLegacyAcademyMemberships(userId)).toHaveLength(1);
+      await expect(start()).rejects.toMatchObject({ status: 409 });
+    }
+  });
+
   it("changes nothing for a coach of an old club", async () => {
     const { userId, start } = await oldClub("coach");
     expect(await findLegacyAcademyMemberships(userId)).toHaveLength(1);
