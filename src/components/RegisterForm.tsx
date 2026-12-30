@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
+import { authErrorWords } from "@/lib/auth/auth-error-words";
 import { checkPwnedPassword, PWNED_PASSWORD_MESSAGE } from "@/lib/security/pwned-password";
 import { getRegistrationContinuationPath } from "@/lib/auth/registration-paths";
 import { getNextRegistrationRoleIndex } from "@/lib/auth/registration-role-navigation";
@@ -221,7 +222,7 @@ export function RegisterForm({
       if (error) {
         toast.pushToast({
           title: "No pudimos crear la cuenta",
-          description: error.message,
+          description: authErrorWords(error),
           variant: "error",
         });
         return;
@@ -386,7 +387,7 @@ export function RegisterForm({
       if (error) {
         toast.pushToast({
           title: "Error al continuar con Google",
-          description: error.message,
+          description: authErrorWords(error),
           variant: "error",
         });
         setGoogleLoading(false);

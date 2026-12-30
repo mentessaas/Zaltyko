@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { useNewUi } from "@/lib/club-ui/new-ui";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
+import { authErrorWords } from "@/lib/auth/auth-error-words";
 import { getSafeAuthNextPath } from "@/lib/auth/safe-next-path";
 import { useHydrated } from "@/lib/auth/use-hydrated";
 
@@ -170,7 +171,7 @@ export function LoginForm({
           title: "Error al iniciar sesión",
           description: profileSetupRetry
             ? "No pudimos verificar el acceso. Revisa el correo y la contraseña e inténtalo de nuevo."
-            : error.message,
+            : authErrorWords(error),
           variant: "error",
         });
       } else if (profileSetupRetry) {
@@ -280,7 +281,7 @@ export function LoginForm({
       if (error) {
         toast.pushToast({
           title: "Error al enviar enlace mágico",
-          description: error.message,
+          description: authErrorWords(error),
           variant: "error",
         });
       } else {
@@ -316,7 +317,7 @@ export function LoginForm({
       if (error) {
         toast.pushToast({
           title: "Error al iniciar sesión con Google",
-          description: error.message,
+          description: authErrorWords(error),
           variant: "error",
         });
         setGoogleLoading(false);
