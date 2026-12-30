@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import type { TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { getClassTitularsByClass, setClassCoaches } from "@/modules/coach-assignment/application/coach-assignment-service";
 import { MAX_COACHES_PER_ASSIGNMENT } from "@/modules/coach-assignment/domain/coach-assignment";
@@ -14,17 +13,6 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
  * The groups chosen when a coach is invited. Nobody can be named in a class without an account, so they wait in the entry the
  * invitation leaves in the audit log (append-only, ids alone) and her classes are given when she comes in.
  */
-export async function assertInvitedGroups(tx: TransactionClient, input: { organizationId: string; locationIds: string[]; groupIds: string[] }): Promise<void> {
-  if (!input.groupIds.length) return;
-  const found = await tx.execute(sql`
-    select count(*)::int as count from zaltyko.groups
-    where organization_id = ${input.organizationId}::uuid and id = any(${sqlUuidArray(input.groupIds)})
-      and location_id = any(${sqlUuidArray(input.locationIds)}) and status = 'active'
-  `);
-  if (found.rows[0]?.count !== input.groupIds.length) {
-    throw new OperationalError("INVALID_RELATION", "Alguno de esos grupos ya no está en sus sedes. Vuelve a elegirlos.", 422);
-  }
-}
 
 /** The same request for the same class every time: once done it is not done again, not even after somebody takes her out. */
 function requestId(invitationId: string, classTemplateId: string): string {

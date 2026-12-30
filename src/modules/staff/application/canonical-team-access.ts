@@ -7,7 +7,6 @@ import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { isRetryableDbConflict, retryableDbConflictError } from "@/modules/shared/infrastructure/retryable-db-conflict";
 import { appendAuditEntry, assertIdempotencyPayload, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
-import { assertInvitedGroups } from "./invited-groups";
 import {
   canChangeMemberAccess, canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
   teamInvitationDelivery, teamInvitationIdSchema, teamInvitationTarget, teamInviterAuthorityFor,
@@ -17,6 +16,7 @@ import {
   type TeamInvitationTarget, type TeamInviterAuthority, type TeamLocation, type TeamMemberRole, type TeamMemberStatus,
 } from "@/modules/staff/domain/team-access-contract";
 import { assertOrganizationOperationalWritable, getOrganizationUsage } from "@/modules/saas-billing/application/organization-usage";
+import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { assertCanonicalTeamAccessSchema } from "@/modules/staff/application/canonical-team-access-schema";
 import { mailboxProofRequired, needsMailboxProof, readInvitedAccount, type InvitedAccount } from "@/modules/staff/application/invited-account";
 
@@ -395,6 +395,19 @@ export async function listCanonicalTeamAccess(input: OwnerInput): Promise<TeamAc
 
 function targetFingerprint(target: TeamInvitationTarget) {
   return target.kind === "existing" ? { staffProfileId: target.staffProfileId } : { givenName: target.givenName, familyName: target.familyName };
+}
+
+/** Active groups of the sites she is invited to. Her classes are given when she comes in: invited-groups.ts. */
+async function assertInvitedGroups(tx: Tx, input: { organizationId: string; locationIds: string[]; groupIds: string[] }): Promise<void> {
+  if (!input.groupIds.length) return;
+  const found = await tx.execute(sql`
+    select count(*)::int as count from zaltyko.groups
+    where organization_id = ${input.organizationId}::uuid and id = any(${sqlUuidArray(input.groupIds)})
+      and location_id = any(${sqlUuidArray(input.locationIds)}) and status = 'active'
+  `);
+  if (found.rows[0]?.count !== input.groupIds.length) {
+    throw new OperationalError("INVALID_RELATION", "Alguno de esos grupos ya no está en sus sedes. Vuelve a elegirlos.", 422);
+  }
 }
 
 export async function createCanonicalTeamInvitation(input: CommandInput & { email: string; role: "manager" | "coach"; locationIds: string[]; staffProfileId?: string | null; givenName?: string | null; familyName?: string | null; groupIds?: string[] | null }): Promise<TeamInvitationResult> {
