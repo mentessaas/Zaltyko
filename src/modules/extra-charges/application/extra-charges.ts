@@ -22,6 +22,8 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 import { appendAuditEntry, appendOutboxEvent, assertIdempotencyPayload, findOutboxEvent, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
+import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
+import { assertAmounts } from "@/modules/shared/application/assert-amounts";
 
 import { AT_ONCE, cleanName, EXTRA_KINDS, EXTRA_LINE_TYPE, type ExtraGymnast, type ExtraKind, linesOf, MAX_CENTS, NAME_MAX } from "../domain/extra-charge";
 import { readEnrolment } from "./enrolment";
@@ -172,7 +174,8 @@ export async function listExtraThings(scope: OwnerScope): Promise<ExtraThing[]> 
 }
 
 const actor = operationalActorSchema.strict();
-const money = z.number().int().min(1).max(MAX_CENTS);
+/** What fits. The limit of the currency of the club comes with the club, in `prepareInTx`. */
+const money = z.number().int().min(1).max(HARD_MAX_CENTS);
 export const extraNameSchema = z.string().max(400).transform(cleanName).pipe(z.string().min(1).max(NAME_MAX).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)));
 const siteSchema = z.guid().nullable();
 export const prepareExtraSchema = z
@@ -184,11 +187,11 @@ export const prepareExtraSchema = z
     name: extraNameSchema,
     cents: money,
     returningCents: money.nullable(),
-    federationCents: z.number().int().min(0).max(MAX_CENTS).nullable(),
+    federationCents: z.number().int().min(0).max(HARD_MAX_CENTS).nullable(),
     dueDate: z.iso.date(),
     athleteIds: z.array(z.guid()).min(1).max(AT_ONCE).refine((all) => new Set(all.map((id) => id.toLowerCase())).size === all.length),
     /** What she saw. If it is no longer that, somebody else changed something meanwhile. */
-    expectedCents: z.number().int().min(1).max(MAX_CENTS * AT_ONCE),
+    expectedCents: z.number().int().min(1).max(HARD_MAX_CENTS * AT_ONCE),
   })
   .strict()
   .refine(({ kind, federationCents }) => kind === "licence" || federationCents === null);
@@ -221,6 +224,8 @@ export async function prepareInTx(tx: TransactionClient, input: z.output<typeof 
   const commandFingerprint = print({ ...asked, athleteIds: [...asked.athleteIds].map((id) => id.toLowerCase()).sort() });
   await lockCommand(tx, organizationId, idempotencyKey);
 
+  const currency = await currencyOf(tx, organizationId);
+  assertAmounts(currency, MAX_CENTS, asked.cents, asked.returningCents, asked.federationCents);
   const athletes = sqlUuidArray(asked.athleteIds);
   const found = await readGymnasts(tx, organizationId, { athletes, site: at(hers) });
   if (found.length !== asked.athleteIds.length) throw changed();
@@ -254,7 +259,6 @@ export async function prepareInTx(tx: TransactionClient, input: z.output<typeof 
     const at = `${one.familyId} ${one.locationId}${each ? ` ${one.athleteId}` : ""}`;
     bills.set(at, [...(bills.get(at) ?? []), one]);
   }
-  const currency = await currencyOf(tx, organizationId);
   for (const [at, girls] of [...bills].sort(([one], [other]) => one.localeCompare(other))) {
     const { familyId, familyPayerId, locationId } = girls[0]!;
     const key = `extra:${print([idempotencyKey, at]).slice(0, 48)}`;

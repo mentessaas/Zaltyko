@@ -18,8 +18,9 @@ import { todayIn } from "@/modules/scheduling/domain/calendar";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { findOutboxEvent, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
+import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
 
-import { type JoinCharged, type JoinedWithout, type JoinQuestion, MAX_CENTS } from "../domain/extra-charge";
+import { type JoinCharged, type JoinedWithout, type JoinQuestion } from "../domain/extra-charge";
 import { enrolmentSince, readEnrolment } from "./enrolment";
 import { isExtraChargesOffered } from "./extra-charge-storage";
 import { at, changed, currencyOf, EVENT, extraNameSchema, offered, prepareInTx, readGymnasts } from "./extra-charges";
@@ -117,7 +118,7 @@ export const chargeJoiningSchema = z
     locationId: z.guid().nullable(),
     athleteId: z.guid(),
     name: extraNameSchema,
-    cents: z.number().int().min(1).max(MAX_CENTS),
+    cents: z.number().int().min(1).max(HARD_MAX_CENTS),
     dueDate: z.iso.date(),
     /** Null: who pays is already written down. Otherwise, an adult of her family, the family of her sisters or somebody new. */
     payer: z.union([z.object({ guardianId: z.guid() }).strict(), z.object({ familyId: z.guid() }).strict(), z.object({ name: adultName, phone, sameFamily }).strict()]).nullable(),

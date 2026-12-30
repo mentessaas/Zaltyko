@@ -115,7 +115,9 @@ describe("alta owner greenfield", () => {
 
     await completeRequiredFields(user);
     await user.selectOptions(timezone, "America/Argentina/Cordoba");
-    // Sin moneda no se envía nada.
+    // Se propone la del país; sin ninguna no se envía nada.
+    expect(screen.getByLabelText("Moneda de las cuotas")).toHaveValue("ARS");
+    await user.selectOptions(screen.getByLabelText("Moneda de las cuotas"), "");
     await user.click(
       screen.getByRole("button", { name: "Crear espacio de dirección" })
     );
@@ -134,7 +136,7 @@ describe("alta owner greenfield", () => {
     });
   });
 
-  it("preselecciona la única zona horaria de un país y exige la moneda", async () => {
+  it("preselecciona la única zona horaria de un país y propone su moneda, que se puede cambiar", async () => {
     const user = userEvent.setup();
     mockFetch.mockResolvedValueOnce({
       ok: true,
@@ -147,7 +149,7 @@ describe("alta owner greenfield", () => {
     expect(screen.getByLabelText("Zona horaria de la primera sede")).toHaveValue(
       "Europe/Paris"
     );
-    expect(screen.getByLabelText("Moneda de las cuotas")).toHaveValue("");
+    expect(screen.getByLabelText("Moneda de las cuotas")).toHaveValue("EUR");
     await user.selectOptions(screen.getByLabelText("Moneda de las cuotas"), "MXN");
     await completeRequiredFields(user);
     await user.click(

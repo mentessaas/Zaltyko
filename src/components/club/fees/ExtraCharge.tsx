@@ -25,6 +25,7 @@ import {
   slices,
   wasHere,
 } from "@/modules/extra-charges/domain/extra-charge";
+import { maxCentsIn } from "@/modules/organizations/domain/currencies";
 import type { FamilyAdult } from "@/modules/families/application/family-adults";
 
 import { ClubIcon } from "../ClubIcon";
@@ -156,7 +157,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
     if (first) return { at: "price", say: first };
     const second = returning === null ? null : priceProblem(returning, less, currency);
     if (second) return { at: "returning", say: second };
-    if (kind === "licence" && federation.trim() && (toFederation === null || toFederation > MAX_CENTS)) return { at: "federation", say: "Eso no es un precio. Escríbelo así: 50 o 50,50." };
+    if (kind === "licence" && federation.trim() && (toFederation === null || toFederation > maxCentsIn(currency, MAX_CENTS))) return { at: "federation", say: "Eso no es un precio. Escríbelo así: 50 o 50,50." };
     if (!chosen.size) return { at: "groups", say: "Toca los grupos que lo pagan." };
     if (!going.length)
       return { at: "groups", say: !inGroups.length ? "No hay nadie en esos grupos." : !missing.length ? `Todas ${words.already}.` : can.length ? "Has quitado a todas." : "Falta decir quién paga." };

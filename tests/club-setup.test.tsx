@@ -141,13 +141,14 @@ describe("the club", () => {
     expect(asked[1]!.body).toEqual(asked[0]!.body);
   });
 
-  it("asks a club of another country for its money, and says what it does not have yet", async () => {
+  it("asks a club of another country for what its country does not say, and says what it does not have yet", async () => {
     start({ policyVersion: "v1", requiresAcceptance: false });
     await fill();
     fireEvent.change(screen.getByLabelText("País"), { target: { value: "AR" } });
-    expect(screen.getByText(/planes de pago y las funciones propias de tu país todavía no/)).toBeTruthy();
+    expect(screen.getByText(/plan de pago y las funciones propias de tu país todavía no/)).toBeTruthy();
+    expect((screen.getByLabelText("Moneda de las cuotas") as HTMLSelectElement).value).toBe("ARS");
     await user.click(screen.getByRole("button", { name: "Seguir" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/zona horaria|moneda/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/zona horaria/);
     expect(asked).toEqual([]);
   });
 

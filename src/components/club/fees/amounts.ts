@@ -1,4 +1,5 @@
 import { MAX_CENTS } from "@/modules/extra-charges/domain/extra-charge";
+import { maxCentsIn } from "@/modules/organizations/domain/currencies";
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
 
 import { money } from "../gymnasts/facts";
@@ -16,7 +17,7 @@ export const waysToPay = (currency: string) => (currency === "EUR" ? WITH_BIZUM 
 
 /** Why what is written is not a price, or null when it is. */
 export const priceProblem = (text: string, cents: number | null, currency: string): string | null =>
-  !text.trim() ? "Escribe cuánto es." : cents === null || cents <= 0 ? "Eso no es un precio. Escríbelo así: 30 o 30,50." : cents > MAX_CENTS ? `Como mucho, ${money(MAX_CENTS, currency)}.` : null;
+  !text.trim() ? "Escribe cuánto es." : cents === null || cents <= 0 ? "Eso no es un precio. Escríbelo así: 30 o 30,50." : cents > maxCentsIn(currency, MAX_CENTS) ? `Como mucho, ${money(maxCentsIn(currency, MAX_CENTS), currency)}.` : null;
 
 /** "45", "45,50", "1.250" or "1,250.00": cents, or null when it is not an amount. */
 export function parseAmount(text: string, currency = "EUR"): number | null {

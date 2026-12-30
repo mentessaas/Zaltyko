@@ -1,3 +1,4 @@
+import { localeOf } from "@/modules/organizations/domain/currencies";
 import type { JoinFee } from "@/modules/groups/domain/join-fee";
 import type { AthleteRecord } from "@/modules/owner-directory/application/athlete-record";
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
@@ -6,9 +7,9 @@ import type { AthleteListItem } from "@/modules/owner-directory/application/list
 /** Read by the page and by the browser: it cannot live in a "use client" file. */
 export const GYMNASTS_PAGE = 100;
 
-/** Whole amounts without cents, as each country writes them: "376 €", "$1,250". */
+/** Whole amounts without cents, as each country writes them: "376 €", "$1,250", "$ 150.000". */
 export const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat(currency === "MXN" ? "es-MX" : "es-ES", {
+  new Intl.NumberFormat(localeOf(currency), {
     style: "currency",
     currency,
     minimumFractionDigits: cents % 100 ? 2 : 0,

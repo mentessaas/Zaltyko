@@ -24,7 +24,7 @@ const MORE = [
   ["Avisos que se contestan", "Escribes a un grupo y cada familia responde Sí o No. Ves quién falta por contestar."],
   ["Tu semana", "Una cosa que hacer por tu club, a quién llamar o qué falta, con el mensaje ya escrito."],
   ["Un ayudante, si lo enciendes", "Le cuentas qué quieres decir y escribe el aviso con inteligencia artificial. Tú lo corriges y lo envías."],
-  ["Varias sedes", "Cada una con su hora local, en euros o en pesos mexicanos."],
+  ["Varias sedes", "Cada una con su hora local, y las cuotas en la moneda de tu país."],
   ["Nada se apunta dos veces", "Si pulsas dos veces o se corta la conexión, Zaltyko lo reconoce."],
   ["Tus datos son tuyos", "Los descargas cuando quieras. Si te vas, cierras el club y se borra todo a los 30 días."],
 ] as const;

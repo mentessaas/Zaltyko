@@ -1,4 +1,5 @@
 /* Copy of src/components/club/gymnasts/facts.ts: edit it there and run `npm run sync:club`. */
+import { localeOf } from "./currencies";
 import type { JoinFee } from "./contracts";
 import type { AthleteRecord } from "./contracts";
 import type { FamilyPendingFees, PendingCharge } from "./contracts";
@@ -7,9 +8,9 @@ import type { AthleteListItem } from "./contracts";
 /** Read by the page and by the browser: it cannot live in a "use client" file. */
 export const GYMNASTS_PAGE = 100;
 
-/** Whole amounts without cents, as each country writes them: "376 €", "$1,250". */
+/** Whole amounts without cents, as each country writes them: "376 €", "$1,250", "$ 150.000". */
 export const money = (cents: number, currency: string) =>
-  new Intl.NumberFormat(currency === "MXN" ? "es-MX" : "es-ES", {
+  new Intl.NumberFormat(localeOf(currency), {
     style: "currency",
     currency,
     minimumFractionDigits: cents % 100 ? 2 : 0,

@@ -1,17 +1,18 @@
 import { z } from "zod";
 
 import type { InvoiceMonth } from "@/modules/billing/domain/invoice-outlook";
+import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
 
-/** Up to 100,000.00 a month: a typo is caught before it reaches a family. */
+/** Up to 100,000.00 € a month, or as much in the currency of the club: a typo is caught before it reaches a family. */
 export const MAX_MONTHLY_FEE_CENTS = 10_000_000;
 
 /** `GET .../monthly-fee?organizationId=&amountCents=` */
 export const monthlyFeePreviewSchema = z
-  .object({ organizationId: z.guid(), amountCents: z.coerce.number().int().positive().max(MAX_MONTHLY_FEE_CENTS) })
+  .object({ organizationId: z.guid(), amountCents: z.coerce.number().int().positive().max(HARD_MAX_CENTS) })
   .strict();
 /** Body of `PUT .../monthly-fee` */
 export const monthlyFeeRequestSchema = z
-  .object({ organizationId: z.guid(), amountCents: z.number().int().positive().max(MAX_MONTHLY_FEE_CENTS) })
+  .object({ organizationId: z.guid(), amountCents: z.number().int().positive().max(HARD_MAX_CENTS) })
   .strict();
 export type MonthlyFeeRequest = z.infer<typeof monthlyFeeRequestSchema>;
 

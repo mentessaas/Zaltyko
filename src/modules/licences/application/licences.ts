@@ -24,6 +24,8 @@ import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, appendOutboxEvent, assertIdempotencyPayload, findOutboxEvent, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
+import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
+import { assertAmounts } from "@/modules/shared/application/assert-amounts";
 
 import { familyMessages, KIND_MAX, type Licence, LICENCE_STATES, type LicencePrices, LICENCES_AT_ONCE, licenceYear, MAX_KINDS, type Paper, PAPERS, PAPERS_OF } from "../domain/licence";
 import { areLicencesOffered } from "./licence-storage";
@@ -223,7 +225,7 @@ export async function getLicenceBook(scope: OwnerScope, wanted?: number): Promis
 }
 
 const actor = operationalActorSchema.strict();
-const price = z.number().int().min(0).max(MAX_CENTS);
+const price = z.number().int().min(0).max(HARD_MAX_CENTS);
 const kindName = z.string().max(200).transform(cleanName).pipe(z.string().min(1).max(KIND_MAX).refine((value) => !/[\u0000-\u001f\u007f]/u.test(value)));
 const unique = (all: readonly string[]) => new Set(all.map((one) => one.toLowerCase())).size === all.length;
 export const prepareLicencesSchema = z
@@ -263,6 +265,7 @@ export async function prepareLicences(command: z.input<typeof prepareCommand>): 
       const org = sql`${organizationId}::uuid`;
       await lockCommand(tx, organizationId, idempotencyKey);
       await assertRunsTheClub(tx, { organizationId, actor: who });
+      assertAmounts(await currencyOf(tx, organizationId), MAX_CENTS, input.clubCents, input.coaches?.federationCents, ...input.kinds.flatMap(({ familyCents, federationCents }) => [familyCents, federationCents]));
       const commandFingerprint = print(input);
       const prior = await findOutboxEvent(tx, { organizationId, eventName: PREPARED, idempotencyKey });
       if (prior) {

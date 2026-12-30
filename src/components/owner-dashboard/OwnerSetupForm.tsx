@@ -20,6 +20,7 @@ import {
   type OperationalCurrency,
 } from "@/modules/organizations/domain/administrative-market-capabilities";
 import { COUNTRY_OPTIONS } from "@/modules/organizations/domain/country-catalog";
+import { currencyOfCountry } from "@/modules/organizations/domain/currencies";
 
 const FULL_MARKET_OPTIONS = Object.values(ADMINISTRATIVE_MARKET_REGISTRY);
 const GENERAL_MARKET_OPTIONS = COUNTRY_OPTIONS.filter(
@@ -303,7 +304,7 @@ export function OwnerSetupForm({
               onChange={(event) => {
                 const nextCountry = event.target.value;
                 setCountryCode(nextCountry);
-                setCurrency("");
+                setCurrency(currencyOfCountry(nextCountry) ?? "");
                 setTimezone(
                   resolveAdministrativeMarket(nextCountry)?.defaultTimezone ??
                     ""
@@ -398,10 +399,8 @@ export function OwnerSetupForm({
                 id="owner-setup-currency-help"
                 className="text-sm leading-6 text-z-soft"
               >
-                Por ahora las cuotas se registran en euros o en pesos
-                mexicanos. Zaltyko no convierte importes: elige la moneda en la
-                que quieras llevar las cuentas. Otras monedas llegarán más
-                adelante.
+                Elige la moneda en la que llevas las cuentas del club. Zaltyko
+                no convierte importes.
               </p>
             </div>
           )}

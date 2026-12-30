@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import {
@@ -13,6 +13,7 @@ import {
   type CoachAccount,
 } from "@/modules/coach-account/domain/coach-account";
 import { COUNTRY_OPTIONS } from "@/modules/organizations/domain/country-catalog";
+import { countryFromClock } from "@/modules/organizations/domain/country-from-clock";
 import { PLAN_DISCIPLINES, type PlanDiscipline } from "@/modules/session-plans/domain/session-plan";
 
 import { ClubButton } from "../controls";
@@ -33,6 +34,12 @@ export function CoachAccountForm({ account, name = "" }: { account: CoachAccount
   const [said, setSaid] = useState("");
   const [error, setError] = useState("");
   const alert = useRef<HTMLParagraphElement>(null);
+  // A new one begins with the country of her phone.
+  const isNew = account === null;
+  useEffect(() => {
+    const here = isNew ? countryFromClock(Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
+    if (here) setCountry(here.code);
+  }, [isNew]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
