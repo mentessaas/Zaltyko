@@ -165,6 +165,24 @@ const sections: LegalSection[] = [
       "Se aplica la ley española. Un club consumidor puede reclamar en los juzgados de su domicilio. En los demás casos son competentes los juzgados del domicilio de Zaltyko.",
     ],
   },
+  {
+    title: "15. La cuenta propia de quien entrena",
+    paragraphs: [
+      "Esto vale cuando estas cuentas estén abiertas en Zaltyko. Quien entrena puede tener un espacio suyo, sin club, para guardar sus planes de clase, su experiencia y sus titulaciones y sacar su currículum. Es gratis. El contrato es entre esa persona y nosotros, no con ningún club.",
+      {
+        list: [
+          "Es para personas adultas: al abrirla dices que lo eres.",
+          "Lo que escribes es tuyo y se queda contigo aunque cambies de club. No pongas nombres ni datos de gimnastas, familias ni compañeras.",
+          "En tu currículum respondes tú de lo que cuentas. Nosotros no comprobamos títulos, cursos ni trabajos. «Confirmado por» un club solo quiere decir que su dirección contestó que sí, con las fechas que tiene en Zaltyko.",
+          "El certificado de delitos sexuales no se guarda aquí. Lo pide y lo custodia cada club.",
+          "Usar un plan tuyo en la clase de un club deja allí una copia, que es del club.",
+          "Puedes borrar tu espacio cuando quieras en «Tu cuenta», sin dar explicaciones. Lo que ya esté en un club no cambia.",
+          "Podemos parar una cuenta que incumpla gravemente estas condiciones. Avisamos antes, salvo que la urgencia o la ley lo impidan.",
+        ],
+      },
+      "También valen para ti los apartados 1, 9, 12 y 14, y tienes los derechos que la ley da a los consumidores. Si cambiamos algo importante, te avisamos por correo al menos 30 días antes.",
+    ],
+  },
 ];
 
 export const metadata: Metadata = {
