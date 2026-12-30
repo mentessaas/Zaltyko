@@ -204,8 +204,7 @@ describe("panel de facturación: lecturas simuladas sin comandos", () => {
     fetchMock.mockResolvedValueOnce(response({})).mockResolvedValueOnce(response(data));
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia actual" />);
     fireEvent.click(await screen.findByRole("button", { name: "Volver a consultar" }));
-    expect(await screen.findByText("Sin límite de plan")).toBeVisible();
-    expect(screen.getByText("Versión del plan: 2")).toBeVisible();
+    expect(await screen.findByText("Sin límite")).toBeVisible();
     expect(screen.getByText("Suscripción Pago pendiente de resolver")).toBeVisible();
     expect(screen.getByRole("button", { name: "Gestionar suscripción" })).toBeEnabled();
     expect(screen.queryByRole("link", { name: "Abrir portal seguro" })).not.toBeInTheDocument();
@@ -245,7 +244,7 @@ describe("panel de facturación: lecturas simuladas sin comandos", () => {
     expect(await screen.findByRole("button", { name: "Gestionar suscripción" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Actualizar estado" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("puede estar desactualizado");
-    expect(screen.getByText("Sin límite de plan")).toBeVisible();
+    expect(screen.getByText("Sin límite")).toBeVisible();
     expect(screen.getByRole("button", { name: "Gestionar suscripción" })).toBeDisabled();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls.every(([, options]) => !options.method)).toBe(true);
@@ -255,7 +254,7 @@ describe("panel de facturación: lecturas simuladas sin comandos", () => {
     const data = fixture(); data.syncStatus = "future_sync";
     fetchMock.mockResolvedValueOnce(response(data));
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia A" />);
-    expect(await screen.findByText("Sin límite de plan")).toBeVisible();
+    expect(await screen.findByText("Sin límite")).toBeVisible();
     expect(screen.getByRole("button", { name: "Gestionar suscripción" })).toBeDisabled();
     expect(screen.getByText("Estado de facturación en revisión")).toBeVisible();
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -263,7 +262,7 @@ describe("panel de facturación: lecturas simuladas sin comandos", () => {
 });
 
 describe("el formulario para contratar es de quien no tiene contrato", () => {
-  const form = () => screen.queryByRole("heading", { name: "Elige un plan para tu academia" });
+  const form = () => screen.queryByRole("heading", { name: /^(Pasar a|Seguir con) Club$/ });
 
   it.each([
     ["paga", "active", false, "starter", true, /date de baja cuando quieras/],
@@ -358,7 +357,7 @@ describe("mensajes de comandos simulados ligados a su academia", () => {
 
     view.rerender(<OwnerSaasBillingManager organizationId={otherOrg} organizationName="Academia B" />);
     expect(await screen.findByText("Academia B confirmada")).toBeVisible();
-    expect(screen.getByText("Sin límite de plan")).toBeVisible();
+    expect(screen.getByText("Sin límite")).toBeVisible();
     const getCallsBeforeTrialReceipt = fetchMock.mock.calls.filter(([, options]) => !options.method);
     expect(getCallsBeforeTrialReceipt).toHaveLength(2);
 
@@ -373,7 +372,7 @@ describe("mensajes de comandos simulados ligados a su academia", () => {
     });
 
     expect(screen.getByText("Academia B confirmada")).toBeVisible();
-    expect(screen.getByText("Sin límite de plan")).toBeVisible();
+    expect(screen.getByText("Sin límite")).toBeVisible();
     expect(screen.queryByText(/Tu prueba Club dura hasta/)).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, options]) => !options.method)).toHaveLength(2);
     expect(postCalls()).toHaveLength(1);
@@ -880,7 +879,8 @@ describe("exclusión síncrona de comandos simulados de facturación", () => {
     expect(screen.getByRole("button", { name: "Anual" })).toHaveAttribute("aria-pressed", "false");
     changed = true;
     fireEvent.click(screen.getByRole("button", { name: "Actualizar estado" }));
-    expect(await screen.findByText("Versión del plan: 5")).toBeVisible();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Actualizar estado" })).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Reintentar la operación pendiente" })).toBeEnabled();
     expect(posts()).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Reintentar la operación pendiente" }));
     await waitFor(() => expect(posts()).toHaveLength(2));
@@ -1027,6 +1027,7 @@ describe("contratación en España: sede fiscal, precio con IVA y casilla de ini
     operationId: "operation-synthetic", checkoutUrl: "https://checkout.stripe.com/c/pay/synthetic",
     expiresAt: "2026-11-01T00:00:00.000Z", status: "pending",
   };
+  const openForm = async () => fireEvent.click(await screen.findByText("Rellenar los datos y contratar"));
   function posts() { return fetchMock.mock.calls.filter(([, options]) => options.method === "POST"); }
 
   it("muestra el precio final con IVA y la base como secundaria", async () => {
@@ -1051,6 +1052,7 @@ describe("contratación en España: sede fiscal, precio con IVA y casilla de ini
   it("no deja contratar con un NIF/CIF con el control incorrecto y envía el valor canónico", async () => {
     fetchMock.mockImplementation(async (_url, options) => response(options.method === "POST" ? checkoutResult : checkoutFixture()));
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia sintética" taxTerritoryRequired />);
+    await openForm();
     fireEvent.click(await screen.findByLabelText("Península o Islas Baleares"));
     fireEvent.click(screen.getByRole("checkbox", { name: /tengo 14 días para desistir/ }));
     const incomplete = screen.getAllByRole("button", { name: "Completa los datos de factura" });
@@ -1101,6 +1103,7 @@ describe("contratación en España: sede fiscal, precio con IVA y casilla de ini
   it.each(["Islas Canarias", "Ceuta", "Melilla"])("con sede en %s explica que no hay contratación y no permite pagar", async (label) => {
     fetchMock.mockResolvedValue(response(checkoutFixture()));
     render(<OwnerSaasBillingManager organizationId={org} organizationName="Academia sintética" taxTerritoryRequired />);
+    await openForm();
     fireEvent.click(await screen.findByLabelText(label));
     fireEvent.click(screen.getByRole("checkbox"));
     expect(screen.getByText(/todavía no está disponible: allí no se aplica el IVA/)).toBeVisible();

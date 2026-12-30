@@ -209,7 +209,7 @@ export function OwnerAcademyDataExport({
         </h2>
         <p className="mt-2 text-sm leading-6 text-z-soft">
           Descarga en un archivo las gimnastas, las familias, los grupos, las clases, las listas y las cuotas de tu club. Sirve para
-          llevártelos a otro programa (formato JSON) y dentro dice qué incluye y qué no. Descargarlo no cambia ni borra nada.
+          llevártelos a otro programa y dentro dice qué incluye y qué no. Descargarlo no cambia ni borra nada.
         </p>
       </div>
 

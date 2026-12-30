@@ -64,12 +64,14 @@ export async function issueMonthlyInvoice(
       actor: input.actor,
       allowedRoles: financialRoles,
     });
-    const { dueAt } = await lockIssuanceScope(tx, input, bounds);
+    const { dueAt, familyAthleteIds } = await lockIssuanceScope(tx, input, bounds);
+    // Only her family is quoted: with the whole site, a month of N families cost N times N.
+    const quoted = { ...input, onlyAthleteIds: familyAthleteIds };
 
     const keyReplay = await replayByIdempotencyKey(tx, input, dueAt);
     if (keyReplay) return keyReplay;
 
-    const beforeLockOptions = await buildMonthlyInvoiceOptions(tx, input);
+    const beforeLockOptions = await buildMonthlyInvoiceOptions(tx, quoted);
     const candidate = beforeLockOptions.families.find(
       (family) => family.familyId === input.familyId
     );
@@ -87,7 +89,7 @@ export async function issueMonthlyInvoice(
       candidate.enrollments.map((item) => item.enrollmentId).sort()
     );
 
-    const options = await buildMonthlyInvoiceOptions(tx, input);
+    const options = await buildMonthlyInvoiceOptions(tx, quoted);
     const family = options.families.find(
       (item) => item.familyId === input.familyId
     );

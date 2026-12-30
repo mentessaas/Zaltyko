@@ -145,7 +145,7 @@ describe("aviso de territorio no cubierto", () => {
     for (const territory of ["canarias", "ceuta", "melilla"] as const) {
       const notice = spanishTaxTerritoryCheckoutNotice(territory)!;
       expect(notice).toContain("todavía no está disponible");
-      expect(notice).toContain("plan Free");
+      expect(notice).toContain("plan Gratis");
       expect(notice).not.toMatch(/pronto|pr[oó]ximamente|en breve|\b20\d{2}\b/i);
     }
   });
