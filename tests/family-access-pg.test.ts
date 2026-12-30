@@ -35,6 +35,7 @@ import {
   acceptFamilyInvitation,
   inspectFamilyInvitation,
   listOwnerFamilyAccess,
+  readGuardiansAccess,
   runFamilyAccessCommand,
 } from "@/modules/family-access/application/guardian-invitations";
 import {
@@ -307,6 +308,8 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
   it("solo la dirección con todas las sedes gestiona el acceso; otra academia, nunca", async () => {
     await expect(listOwnerFamilyAccess({ ...scopeA(), actor: managerA })).rejects.toMatchObject({ code: "LOCATION_SCOPE_DENIED", status: 403 });
     await expect(listOwnerFamilyAccess({ ...scopeA(), actor: ownerB })).rejects.toMatchObject({ status: 403 });
+    // Also from the record of a gymnast.
+    for (const actor of [managerA, ownerB]) await expect(readGuardiansAccess({ ...scopeA(), actor, guardianIds: [ana.guardianId] })).rejects.toMatchObject({ status: 403 });
     await expect(runFamilyAccessCommand({ actor: ownerB, idempotencyKey: key(), command: { ...scopeA(), action: "invite", guardianId: ana.guardianId, grantViewAthletes: true } }))
       .rejects.toMatchObject({ status: 403 });
     // Un tutor de otra academia no existe para A.
@@ -341,6 +344,10 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
       where g.id = ${ana.guardianId}::uuid`);
     expect(linked.rows).toEqual([{ auth_user_id: userAna, can_view_athletes: true }]);
     const list = await listOwnerFamilyAccess({ ...scopeA(), actor: ownerA });
+    // One by one it says the same as the list, and nothing of who is not of this club.
+    const record = await readGuardiansAccess({ ...scopeA(), actor: ownerA, guardianIds: [...list.guardians.map(({ guardianId }) => guardianId), randomUUID()] });
+    expect(Object.keys(record).sort()).toEqual(list.guardians.map(({ guardianId }) => guardianId).sort());
+    for (const { guardianId, status, athletes } of list.guardians) expect(record[guardianId]).toMatchObject({ status, athletes });
     expect(list.guardians.find((row) => row.guardianId === ana.guardianId)).toMatchObject({ status: "linked", canViewAthletes: true, athletes: ["Ana Prueba"] });
     expect(list.guardians.find((row) => row.guardianId === noMailGuardian)).toMatchObject({ status: "not_invited", email: null, actions: { invite: false }, contactLocationId: a.locationId });
     expect(list.guardians.find((row) => row.guardianId === ana.guardianId)?.contactLocationId).toBeNull();
@@ -408,7 +415,7 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
       .rejects.toMatchObject({ code: "INVALID_STATE_TRANSITION", status: 409 });
     // Reenviar enseguida: espera obligatoria.
     await expect(runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "resend", invitationId: first.invitationId!, revision: 1 } }))
-      .rejects.toMatchObject({ status: 429 });
+      .rejects.toMatchObject({ status: 409 });
     await db.execute(sql`update zaltyko.guardian_access_invitations set expires_at = now() - interval '1 minute', last_sent_at = now() - interval '1 hour'
       where id = ${first.invitationId}::uuid`);
     await expect(acceptFamilyInvitation({ userId: userBea, token: t1 })).rejects.toMatchObject({ status: 404 });
@@ -426,7 +433,7 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
 
     // Espera por tutor entre envíos aceptados, también tras revocar.
     await expect(runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "invite", guardianId: bea.guardianId, grantViewAthletes: true } }))
-      .rejects.toMatchObject({ status: 429 });
+      .rejects.toMatchObject({ status: 409 });
     await db.execute(sql`update zaltyko.guardian_access_invitations set last_sent_at = now() - interval '1 hour' where guardian_id = ${bea.guardianId}::uuid`);
     // Nueva invitación y, antes de aceptarla, la academia corrige el correo.
     const third = await runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "invite", guardianId: bea.guardianId, grantViewAthletes: true } });
@@ -596,6 +603,20 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
     expect(link.rows).toEqual([{ can_view_athletes: false }]);
     const audit = await db.execute(sql`select after from zaltyko.audit_log where target_id = ${invited.invitationId}::uuid and action = 'family_access.invitation_accept'`);
     expect((audit.rows[0] as { after: { grantedLinks: number } }).after.grantedLinks).toBe(0);
+  });
+
+  it("without the permission to see gymnasts she does not see them, whatever her link said, and what is limited stays so", async () => {
+    const email = `ci-fam-dora-${randomUUID()}@example.invalid`;
+    const dora = await family(a.organizationId, "Dora", "Madre Dora", email);
+    const link = async () => (await db.execute(sql`select bool_or(can_view_athletes) as sees from zaltyko.family_guardians where guardian_id = ${dora.guardianId}::uuid`)).rows[0]!.sees;
+    const access = async () => (await readGuardiansAccess({ ...scopeA(), actor: ownerA, guardianIds: [dora.guardianId] }))[dora.guardianId]!;
+    await db.execute(sql`update zaltyko.family_guardians set can_view_athletes = true where guardian_id = ${dora.guardianId}::uuid`);
+    const invited = await runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "invite", guardianId: dora.guardianId, grantViewAthletes: false } });
+    expect(await access()).toMatchObject({ status: "pending", sees: false, invitation: { otherEmail: false } });
+    await acceptFamilyInvitation({ userId: await authUser(email), token: tokenOf(invited.link!) });
+    expect(await link()).toBe(false);
+    await runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "remove_access", guardianId: dora.guardianId } });
+    expect(await access()).toMatchObject({ status: "removed", sees: false });
   });
 
   it("retirar el acceso funciona con la bandera apagada; lo demás no", async () => {

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { getAppUrl } from "@/lib/env";
@@ -98,6 +98,8 @@ type GuardianRow = {
   auth_user_id: string | null;
   email: string | null;
   athletes: string[] | null;
+  /** Those she may see today. */
+  seen: string[] | null;
   can_view: boolean;
 };
 
@@ -117,17 +119,55 @@ type InvitationRow = {
   expired: boolean;
 };
 
+/** The access of one adult, as her daughter's record shows it. */
+export type GuardianAccess = {
+  status: GuardianPortalStatus;
+  /** Whom she sees in the portal; without access, whom she would: every gymnast of her families. */
+  athletes: string[];
+  /** False when the club chose that she signs in without seeing them. */
+  sees: boolean;
+  /** `otherEmail`: her e-mail has changed since, so that link no longer lets her in. */
+  invitation: { id: string; revision: number; sentAt: string | null; otherEmail: boolean } | null;
+};
+
+/** The access of these adults, for who runs it: the same check as the list. Whoever has no active family is not in the answer. */
+export async function readGuardiansAccess(input: {
+  organizationId: string;
+  locationId: string;
+  actor: OperationalActor;
+  guardianIds: readonly string[];
+}): Promise<Record<string, GuardianAccess>> {
+  if (!input.guardianIds.length) return {};
+  return familyAccessTransaction(async (tx) => {
+    await assertFamilyManager(tx, { ...input, allSites: true });
+    const found: GuardianRow[] = [];
+    for (const id of input.guardianIds) found.push(...(await rows<GuardianRow>(tx, guardiansQuery(input.organizationId, id))));
+    const latest = await latestInvitations(tx, input.organizationId, found.map((row) => row.guardian_id));
+    const now = new Date();
+    return Object.fromEntries(
+      found.map((row): [string, GuardianAccess] => {
+        const { status, invitation, athletes, canViewAthletes } = accessRow(row, latest.get(row.guardian_id), now);
+        return [
+          row.guardian_id,
+          {
+            status,
+            athletes: status === "linked" && canViewAthletes ? (row.seen ?? []) : athletes,
+            // What was limited stays limited when access is given back.
+            sees: status === "linked" || status === "removed" ? canViewAthletes : (invitation?.grantViewAthletes ?? true),
+            invitation: invitation && ["pending", "expired"].includes(status) ? { id: invitation.id, revision: invitation.revision, sentAt: invitation.lastSentAt, otherEmail: latest.get(row.guardian_id)!.normalized_email !== row.email } : null,
+          },
+        ];
+      })
+    );
+  });
+}
+
 /**
  * Tutores de la academia con al menos un vínculo activo a una familia activa
  * que hoy tiene una gimnasta activa. Correo: el principal de guardian_contacts.
  */
 function guardiansQuery(organizationId: string, guardianId?: string) {
-  return sql`
-    select g.id::text as guardian_id, p.given_name, p.family_name, g.auth_user_id::text,
-      (select c.normalized_value from zaltyko.guardian_contacts c
-        where c.organization_id=g.organization_id and c.guardian_id=g.id and c.kind='email' and c.is_primary
-        limit 1) as email,
-      array(
+  const girls = (only: SQL) => sql`array(
         select distinct coalesce(nullif(btrim(ap.preferred_name),''), ap.given_name) || ' ' || ap.family_name
         from zaltyko.family_guardians fg
         join zaltyko.families f on f.organization_id=fg.organization_id and f.id=fg.family_id and f.is_active
@@ -136,9 +176,16 @@ function guardiansQuery(organizationId: string, guardianId?: string) {
           and (fm.ends_on is null or fm.ends_on >= (now() at time zone o.default_timezone)::date)
         join zaltyko.athletes a on a.organization_id=fm.organization_id and a.id=fm.athlete_id and a.is_active
         join zaltyko.people ap on ap.organization_id=a.organization_id and ap.id=a.person_id
-        where fg.organization_id=g.organization_id and fg.guardian_id=g.id and fg.is_active
+        where fg.organization_id=g.organization_id and fg.guardian_id=g.id and fg.is_active ${only}
         order by 1
-      ) as athletes,
+      )`;
+  return sql`
+    select g.id::text as guardian_id, p.given_name, p.family_name, g.auth_user_id::text,
+      (select c.normalized_value from zaltyko.guardian_contacts c
+        where c.organization_id=g.organization_id and c.guardian_id=g.id and c.kind='email' and c.is_primary
+        limit 1) as email,
+      ${girls(sql``)} as athletes,
+      ${girls(sql`and fg.can_view_athletes`)} as seen,
       exists (select 1 from zaltyko.family_guardians fg2
         where fg2.organization_id=g.organization_id and fg2.guardian_id=g.id and fg2.is_active and fg2.can_view_athletes) as can_view
     from zaltyko.guardians g
@@ -317,24 +364,19 @@ function grantLinksSnapshot(organizationId: string, guardianId: string, grant: b
  * de nuevo: nadie puede inundar un buzón desde /owner.
  */
 async function assertGuardianCooldown(tx: Tx, organizationId: string, guardianId: string): Promise<void> {
+  if (await guardianInCooldown(tx, organizationId, guardianId)) {
+    // 409: it says no to this one. A 429 says nothing about an earlier attempt, and the screen would wait for its answer.
+    throw new OperationalError("INVALID_STATE_TRANSITION", `Acabamos de enviar una invitación a esta familia. Espera ${FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES} minutos antes de enviar otra.`, 409);
+  }
+}
+
+async function guardianInCooldown(tx: Tx, organizationId: string, guardianId: string): Promise<boolean> {
   const recent = await rows<{ recent: boolean }>(tx, sql`select exists (
       select 1 from zaltyko.guardian_access_invitations
       where organization_id=${organizationId}::uuid and guardian_id=${guardianId}::uuid
         and last_sent_at > clock_timestamp() - make_interval(mins => ${FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES})
     ) as recent`);
-  if (recent[0]?.recent) {
-    throw new OperationalError("INVALID_STATE_TRANSITION", `Acabamos de enviar una invitación a esta familia. Espera ${FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES} minutos antes de enviar otra.`, 429);
-  }
-}
-
-async function guardianInCooldown(tx: Tx, organizationId: string, guardianId: string): Promise<boolean> {
-  try {
-    await assertGuardianCooldown(tx, organizationId, guardianId);
-    return false;
-  } catch (error) {
-    if (error instanceof OperationalError && error.status === 429) return true;
-    throw error;
-  }
+  return recent[0]?.recent === true;
 }
 
 async function createInvitation(tx: Tx, input: {
@@ -664,6 +706,11 @@ export async function acceptFamilyInvitation(input: { userId: string; token: str
         and fg.organization_id=i.organization_id and fg.guardian_id=i.guardian_id
         and fg.id=g.id and fg.updated_at=g.updated_at and fg.is_active and not fg.can_view_athletes
       returning fg.id::text`) : [];
+    // And without it, she does not see them, whatever the link said before.
+    if (!row.grant_view_athletes) {
+      await tx.execute(sql`update zaltyko.family_guardians set can_view_athletes=false, updated_at=clock_timestamp()
+        where organization_id=${row.organization_id}::uuid and guardian_id=${row.guardian_id}::uuid and is_active and can_view_athletes`);
+    }
     const consumed = await rows<{ id: string }>(tx, sql`update zaltyko.guardian_access_invitations
       set status='accepted', accepted_by_user_id=${input.userId}::uuid, accepted_at=clock_timestamp(),
         revision=revision+1, updated_at=clock_timestamp()

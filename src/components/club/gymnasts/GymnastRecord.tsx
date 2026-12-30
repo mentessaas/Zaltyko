@@ -22,6 +22,7 @@ import { joinedText, type Joined } from "./AddGymnast";
 import { ageOf, joinNames, lastMarks, longDay, owedBy, scheduleText, whatsappHref } from "./facts";
 import { GroupPicker } from "./GroupPicker";
 import { LeaveClub } from "./LeaveClub";
+import { FamilyAccess } from "./FamilyAccess";
 import { MoveGroup } from "./MoveGroup";
 import { PauseGymnast } from "./PauseGymnast";
 import { SeparateFamily } from "./SeparateFamily";
@@ -41,6 +42,8 @@ export interface RecordScope {
   seesMoney?: boolean;
   /** Her data and those of her family can be changed here, with the country of the club to read a telephone. Not in the demo. */
   edit?: { country: string | null };
+  /** Its name, for the messages that she sends. */
+  club?: string;
   /** Time zone of each site, the open ones first: a group starts on the day it is there. */
   timezones: Record<string, string>;
   /** What can be written down about her. */
@@ -308,6 +311,9 @@ function Facts({
                             </ClubButton>
                           ) : null}
                         </div>
+                      ) : null}
+                      {scope.edit && adult.access && site ? (
+                        <FamilyAccess organizationId={scope.organizationId} locationId={site} club={scope.club} adult={adult} access={adult.access} readOnly={readOnly} onBusy={onMoving} onChanged={onChanged} />
                       ) : null}
                       {scope.edit && scope.canPlace && record.athlete.isActive && site && !readOnly ? (
                         <EditAdult organizationId={scope.organizationId} locationId={site} adult={adult} country={scope.edit.country} onSaved={onChanged} />
