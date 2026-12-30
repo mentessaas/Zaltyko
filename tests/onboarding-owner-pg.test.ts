@@ -7,7 +7,9 @@ vi.mock("@/lib/email/email-service", () => ({
   sendEmailWithLogging: async (options: { to: string; html: string; dedupeKey?: string }) => (sent.push(options), true),
 }));
 
+import { POST as unsubscribe } from "@/app/api/unsubscribe/route";
 import { db } from "@/db";
+import { hasMarketingOptOut } from "@/lib/email/marketing-consent";
 import { processOnboardingOwnerStep, sendOnboardingOwnerStep } from "@/lib/onboarding-owner-integration";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
@@ -44,6 +46,19 @@ describe.skipIf(!disposablePgEnabled)("welcome emails of a club of the new sign-
     const run = await processOnboardingOwnerStep("d2");
     delete process.env.ONBOARDING_OWNER_SEQUENCE_ENABLED;
     expect(run.scanned).toBeGreaterThanOrEqual(1);
+  });
+
+  it("leaving from the email stops this sequence and nothing else", async () => {
+    await send();
+    const link = mine()[0]!.html.match(/\/unsubscribe\?token=([^"]+)"/)![1]!;
+    const answer = await unsubscribe(
+      new Request("http://localhost/api/unsubscribe", { method: "POST", body: JSON.stringify({ token: decodeURIComponent(link) }) }) as never,
+      {} as never
+    );
+    expect(answer.status).toBe(200);
+    expect(await send()).toMatchObject({ outcome: "skipped", reason: "LEFT_THIS_SEQUENCE" });
+    // The common sender asks this of every other email.
+    expect(await hasMarketingOptOut(ownerEmail())).toBe(false);
   });
 
   it("says nothing to a club that was closed", async () => {

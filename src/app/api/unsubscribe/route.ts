@@ -88,7 +88,8 @@ export const POST = withRateLimit(
         400
       );
     }
-    if (result.payload.purpose !== "unsubscribe") {
+    const sequenceOnly = result.payload.purpose === "unsubscribe_onboarding";
+    if (!sequenceOnly && result.payload.purpose !== "unsubscribe") {
       return apiError(
         "WRONG_PURPOSE",
         "Este enlace es para cambiar preferencias, no para darse de baja.",
@@ -119,8 +120,8 @@ export const POST = withRateLimit(
         academyId: null,
         userId: null,
         toEmail: email,
-        subject: "Baja de comunicaciones transaccionales confirmada",
-        template: "unsubscribe_confirmation",
+        subject: sequenceOnly ? "Baja de los correos de bienvenida confirmada" : "Baja de comunicaciones transaccionales confirmada",
+        template: sequenceOnly ? "onboarding_unsubscribe" : "unsubscribe_confirmation",
         status: "sent",
         sentAt: new Date(),
         metadata: {

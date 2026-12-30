@@ -89,14 +89,20 @@ export async function sendOnboardingOwnerStep({
   try {
     const club = await readOwnerContext(organizationId);
     if (!club) return { outcome: "skipped", reason: "NO_OPEN_CLUB_OR_OWNER" };
+    const left = await db.execute(sql`
+      select 1 from email_logs
+      where lower(to_email) = ${club.email.trim().toLowerCase()} and template = 'onboarding_unsubscribe' and status = 'sent'
+      limit 1
+    `);
+    if (left.rows.length) return { outcome: "skipped", reason: "LEFT_THIS_SEQUENCE" };
     const next = nextPending(club, organizationId);
-    const link = (purpose: "preferences" | "unsubscribe") => {
+    const link = (purpose: "preferences" | "unsubscribe_onboarding", path: string) => {
       const signed = new URL(
         buildSignedEmailLinkUrl({
           email: club.email,
           purpose,
           appUrl: "https://zaltyko.com",
-          path: `/${purpose}`,
+          path,
           nowMs: now.getTime(),
         }).url
       );
@@ -111,8 +117,8 @@ export async function sendOnboardingOwnerStep({
         academyName: club.clubName,
         nextStepKey: next?.key,
         nextStepUrl: next ? buildHttpsUrlInAllowlist(next.path) : null,
-        preferencesUrl: link("preferences"),
-        unsubscribeUrl: link("unsubscribe"),
+        preferencesUrl: link("preferences", "/preferences"),
+        unsubscribeUrl: link("unsubscribe_onboarding", "/unsubscribe"),
       }),
       template: "onboarding-owner",
       dedupeKey: `onboarding-owner:${organizationId}:${step}`,
