@@ -21,8 +21,8 @@ export function isFamilyAccessFlagOn(env: NodeJS.ProcessEnv = process.env): bool
 export const FAMILY_INVITATION_TTL_DAYS = 7;
 /** Tiempo mínimo entre dos envíos del mismo enlace (reenviar). */
 export const FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES = 10;
-/** Máximo de invitaciones de una invitación masiva. */
-export const FAMILY_BULK_INVITATION_LIMIT = 200;
+/** Invitaciones de cada envío de la invitación masiva: se mandan una a una dentro de la petición, y la pantalla repite. */
+export const FAMILY_BULK_INVITATION_LIMIT = 20;
 /** Máximo de familias destinatarias de un aviso. */
 export const FAMILY_NOTICE_RECIPIENT_LIMIT = 2_000;
 
@@ -154,6 +154,9 @@ export function guardianPortalStatus(input: {
 }
 
 /** Acciones que la academia puede pedir en cada estado. */
+/** Who «invite_all» reaches, when there is an e-mail. */
+export const invitedWithEverybody = (status: GuardianPortalStatus) => status === "not_invited" || status === "expired";
+
 export function guardianPortalActions(status: GuardianPortalStatus, hasEmail: boolean) {
   return {
     invite: hasEmail && ["not_invited", "revoked", "removed"].includes(status),

@@ -9,6 +9,7 @@ import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
 import {
   GUARDIAN_PORTAL_STATUS_LABELS,
   guardianPortalActions,
+  invitedWithEverybody,
   type GuardianPortalStatus,
 } from "@/modules/family-access/domain/family-access-contract";
 
@@ -86,7 +87,7 @@ export function OwnerFamilyAccessManager({
     };
   }), [serverGuardians, savedEmails, removeOnly]);
 
-  const invitable = useMemo(() => guardians.filter((guardian) => guardian.actions.invite), [guardians]);
+  const invitable = useMemo(() => guardians.filter((guardian) => guardian.email && invitedWithEverybody(guardian.status)), [guardians]);
   const withoutEmail = useMemo(() => guardians.filter((guardian) => !guardian.email).length, [guardians]);
 
   function toggleContacts(guardianId: string) {

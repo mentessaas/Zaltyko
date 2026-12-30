@@ -35,6 +35,7 @@ import {
   acceptFamilyInvitation,
   inspectFamilyInvitation,
   listOwnerFamilyAccess,
+  readFamilyAccessSummary,
   readGuardiansAccess,
   runFamilyAccessCommand,
 } from "@/modules/family-access/application/guardian-invitations";
@@ -617,6 +618,25 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
     expect(await link()).toBe(false);
     await runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), action: "remove_access", guardianId: dora.guardianId } });
     expect(await access()).toMatchObject({ status: "removed", sees: false });
+  });
+
+  it("inviting everybody reaches who was never invited and whose link expired, never who the club said no to", async () => {
+    const one = async (name: string) => ({ ...(await family(a.organizationId, name, `Madre ${name}`, `ci-fam-${name}-${randomUUID()}@example.invalid`)), name });
+    const [fresh, lapsed, cancelled] = [await one("nueva"), await one("tarde"), await one("anulada")];
+    const run = (command: object) => runFamilyAccessCommand({ actor: ownerA, idempotencyKey: key(), command: { ...scopeA(), ...command } });
+    await run({ action: "invite", guardianId: lapsed.guardianId, grantViewAthletes: false });
+    const no = await run({ action: "invite", guardianId: cancelled.guardianId, grantViewAthletes: true });
+    await run({ action: "revoke", invitationId: no.invitationId, revision: 1 });
+    await db.execute(sql`update zaltyko.guardian_access_invitations set last_sent_at = null, created_at = now() - interval '9 days', expires_at = now() - interval '2 days' where guardian_id = ${lapsed.guardianId}::uuid`);
+    const before = await readFamilyAccessSummary({ ...scopeA(), actor: ownerA });
+    const { counts } = await run({ action: "invite_all", grantViewAthletes: true });
+    expect(counts).toMatchObject({ invited: before.toInvite, emailed: before.toInvite, remaining: 0 });
+    const now = await readGuardiansAccess({ ...scopeA(), actor: ownerA, guardianIds: [fresh, lapsed, cancelled].map(({ guardianId }) => guardianId) });
+    expect(now[fresh.guardianId]).toMatchObject({ status: "pending", sees: true });
+    // It was made without letting her see them, and it goes on like that.
+    expect(now[lapsed.guardianId]).toMatchObject({ status: "pending", sees: false });
+    expect(now[cancelled.guardianId]).toMatchObject({ status: "revoked" });
+    expect((await readFamilyAccessSummary({ ...scopeA(), actor: ownerA })).toInvite).toBe(0);
   });
 
   it("retirar el acceso funciona con la bandera apagada; lo demás no", async () => {

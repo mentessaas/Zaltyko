@@ -17,6 +17,7 @@ import {
 import { sha256Hex } from "@/modules/family-access/domain/family-access-hash";
 import {
   FAMILY_BULK_INVITATION_LIMIT,
+  invitedWithEverybody,
   FAMILY_INVITATION_RESEND_COOLDOWN_MINUTES,
   FAMILY_INVITATION_TTL_DAYS,
   familyAccessCommandSchema,
@@ -322,6 +323,29 @@ export async function listOwnerFamilyAccess(input: {
   }, { allowWhenFlagOff: input.removeOnly === true });
 }
 
+/** How many adults of the families sign in, in whole numbers and nobody's name. */
+export type FamilyAccessSummary = {
+  total: number;
+  inside: number;
+  /** With a link that still works. */
+  waiting: number;
+  /** Never invited, or with a link that expired: «invite_all» reaches them. */
+  toInvite: number;
+  noEmail: number;
+};
+
+export async function readFamilyAccessSummary(input: { organizationId: string; locationId: string; actor: OperationalActor }): Promise<FamilyAccessSummary> {
+  const { guardians } = await listOwnerFamilyAccess(input);
+  const count = (test: (row: OwnerGuardianAccessRow) => boolean) => guardians.filter(test).length;
+  return {
+    total: guardians.length,
+    inside: count(({ status }) => status === "linked"),
+    waiting: count(({ status }) => status === "pending"),
+    toInvite: count(({ status, email }) => email !== null && invitedWithEverybody(status)),
+    noEmail: count(({ status, email }) => email === null && status !== "linked" && status !== "pending"),
+  };
+}
+
 type PendingEmail = { email: string; token: string; expiresAt: Date; invitationId: string };
 
 async function readGuardian(tx: Tx, organizationId: string, guardianId: string, lock: boolean): Promise<GuardianRow> {
@@ -402,6 +426,29 @@ async function createInvitation(tx: Tx, input: {
   const row = inserted[0];
   if (!row) throw new OperationalError("FEATURE_NOT_AVAILABLE", "No se pudo crear la invitación.", 503);
   return { email: input.guardian.email, token, expiresAt: new Date(row.expires_at), invitationId: row.id };
+}
+
+/**
+ * Reenviar rota el token (el enlace anterior deja de valer), renueva la
+ * caducidad, toma el correo principal actual del tutor y vuelve a fijar los
+ * vínculos que la academia ve ahora.
+ */
+async function renewInvitation(tx: Tx, input: {
+  organizationId: string;
+  guardian: GuardianRow;
+  invitation: Pick<InvitationRow, "id" | "grant_view_athletes">;
+  actor: OperationalActor;
+}): Promise<PendingEmail> {
+  const { organizationId, guardian, invitation } = input;
+  const token = randomBytes(32).toString("base64url");
+  const updated = await rows<{ expires_at: string | Date }>(tx, sql`update zaltyko.guardian_access_invitations
+    set token_sha256=${sha256Hex(token)}, normalized_email=${guardian.email}, invited_by_member_id=${input.actor.memberId}::uuid,
+      grant_links=${grantLinksSnapshot(organizationId, guardian.guardian_id, invitation.grant_view_athletes)},
+      expires_at=clock_timestamp() + make_interval(days => ${FAMILY_INVITATION_TTL_DAYS}),
+      revision=revision+1, updated_at=clock_timestamp()
+    where organization_id=${organizationId}::uuid and id=${invitation.id}::uuid and status='pending' returning expires_at`);
+  if (!updated[0] || !guardian.email) throw conflict("La invitación ya no está pendiente.");
+  return { email: guardian.email, token, expiresAt: new Date(updated[0].expires_at), invitationId: invitation.id };
 }
 
 async function audit(tx: Tx, input: {
@@ -517,12 +564,19 @@ export async function runFamilyAccessCommand(input: {
       for (const guardian of guardians) {
         if (!guardian.email) { skippedNoEmail += 1; continue; }
         const last = latest.get(guardian.guardian_id);
-        if (guardian.auth_user_id || last?.status === "pending") { skippedExisting += 1; continue; }
+        // To everybody at once goes only who was never invited, or let her link expire. Whoever the club took the access from, or
+        // whose invitation it cancelled, is a decision about one person: from her daughter's record.
+        const lapsed = last?.status === "pending" && last.expired ? last : null;
+        if (guardian.auth_user_id || (last && !lapsed)) { skippedExisting += 1; continue; }
         // Lotes pequeños: el resto se invita en la siguiente llamada.
         if (mails.length >= FAMILY_BULK_INVITATION_LIMIT) { remaining += 1; continue; }
         await tx.execute(sql`select id from zaltyko.guardians where organization_id=${command.organizationId}::uuid and id=${guardian.guardian_id}::uuid for update`);
         if (await guardianInCooldown(tx, command.organizationId, guardian.guardian_id)) { skippedExisting += 1; continue; }
-        mails.push(await createInvitation(tx, { organizationId: command.organizationId, guardian, actor: input.actor, grantViewAthletes: command.grantViewAthletes }));
+        mails.push(
+          lapsed
+            ? await renewInvitation(tx, { organizationId: command.organizationId, guardian, invitation: lapsed, actor: input.actor })
+            : await createInvitation(tx, { organizationId: command.organizationId, guardian, actor: input.actor, grantViewAthletes: command.grantViewAthletes })
+        );
       }
       const counts = { invited: mails.length, emailed: 0, skippedNoEmail, skippedExisting, remaining };
       const stored = { action: command.action, invitationId: null, emailSent: null, counts };
@@ -538,21 +592,11 @@ export async function runFamilyAccessCommand(input: {
       if (guardian.auth_user_id) throw conflict("Este tutor ya tiene acceso al portal.");
       if (!guardian.email) throw conflict("El tutor ya no tiene un correo principal. Añádelo antes de reenviar.");
       await assertGuardianCooldown(tx, command.organizationId, guardian.guardian_id);
-      const token = randomBytes(32).toString("base64url");
-      // Reenviar rota el token (el enlace anterior deja de valer), renueva la
-      // caducidad, toma el correo principal actual del tutor y vuelve a fijar
-      // los vínculos que la academia ve ahora.
-      const updated = await rows<{ expires_at: string | Date }>(tx, sql`update zaltyko.guardian_access_invitations
-        set token_sha256=${sha256Hex(token)}, normalized_email=${guardian.email}, invited_by_member_id=${input.actor.memberId}::uuid,
-          grant_links=${grantLinksSnapshot(command.organizationId, guardian.guardian_id, invitation.grant_view_athletes)},
-          expires_at=clock_timestamp() + make_interval(days => ${FAMILY_INVITATION_TTL_DAYS}),
-          revision=revision+1, updated_at=clock_timestamp()
-        where organization_id=${command.organizationId}::uuid and id=${invitation.id}::uuid returning expires_at`);
-      const mail = { email: guardian.email, token, expiresAt: new Date(updated[0]!.expires_at), invitationId: invitation.id };
+      const mail = await renewInvitation(tx, { organizationId: command.organizationId, guardian, invitation, actor: input.actor });
       mails.push(mail);
       const stored = { action: command.action, invitationId: invitation.id, emailSent: null };
       await audit(tx, { organizationId: command.organizationId, actor: input.actor, action: "family_access.invitation_resend", targetType: "guardian_access_invitation", targetId: invitation.id, key, requestHash, result: stored, after: { revision: invitation.revision + 1 } });
-      return { ...stored, replayed: false, link: familyInvitationUrl(getAppUrl(), token) };
+      return { ...stored, replayed: false, link: familyInvitationUrl(getAppUrl(), mail.token) };
     }
 
     if (command.action === "revoke") {
