@@ -604,6 +604,40 @@ export async function revokeAuthorization(
 }
 
 /**
+ * Lo que esa cuenta dejó preparado para pagar automáticamente, en cualquier
+ * academia y también con filas de pagadora ya cerradas (al separar una
+ * familia, el método se queda en la fila antigua). Sin bloquear.
+ */
+export async function listPaymentTargetsOfUser(
+  executor: Executor,
+  userId: string
+): Promise<Array<{ kind: "authorization" | "attempt"; id: string; organizationId: string; accountRowId: string }>> {
+  // unbounded-read-ok: one method and a few unfinished forms for each family that this person pays.
+  const result = await executor.execute(sql`
+    select 'authorization' as "kind", a.id::text as "id", a.organization_id::text as "organizationId",
+           a.payment_provider_account_id::text as "accountRowId"
+      from zaltyko.family_payment_authorizations a
+      join zaltyko.family_payers fp on fp.organization_id = a.organization_id and fp.id = a.family_payer_id
+      join zaltyko.guardians g on g.organization_id = fp.organization_id and g.id = fp.guardian_id
+     where g.auth_user_id = ${userId}::uuid
+       and a.status = 'active'::zaltyko.payment_authorization_status
+    union all
+    select 'attempt', s.id::text, s.organization_id::text, s.payment_provider_account_id::text
+      from zaltyko.family_payment_setup_attempts s
+      join zaltyko.guardians g on g.organization_id = s.organization_id and g.id = s.guardian_id
+     where g.auth_user_id = ${userId}::uuid
+       and s.status = 'open'
+     order by 3, 1, 2
+  `);
+  return (result.rows as Array<Record<string, unknown>>).map((row) => ({
+    kind: row.kind === "attempt" ? "attempt" : "authorization",
+    id: String(row.id),
+    organizationId: String(row.organizationId),
+    accountRowId: String(row.accountRowId),
+  }));
+}
+
+/**
  * Autorizaciones activas de la academia en esa cuenta conectada, con el
  * nombre de la persona pagadora (para el panel de la academia).
  */

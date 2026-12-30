@@ -6,7 +6,7 @@ import { buildMacroSeason, eventIn, macroAnswersSchema, sameDay, withEvent, type
 import { answersOf, draftOf, seasonAnswersSchema } from "@/modules/group-season/domain/answers";
 
 const poster: EventPoster = {
-  kind: "competition", discipline: "gaf", title: "II Trofeo; Marea, «peques»", organiser: "Club Marea", logoUrl: null, startsOn: "2027-02-27", endsOn: "2027-02-28",
+  kind: "competition", discipline: "gaf", title: "II Trofeo; Marea, «peques»", organiser: "Club Marea", organiserCountry: "España", logoUrl: null, startsOn: "2027-02-27", endsOn: "2027-02-28",
   startsAt: "09:30", place: "Pabellón Marea, pista 2", closesOn: "2027-02-10", priceCents: null, teamPriceCents: null, currency: "EUR", places: null, clubPlaces: null,
   asksJudge: false, details: null, contact: "Marta, 612 345 678", categories: [],
 };

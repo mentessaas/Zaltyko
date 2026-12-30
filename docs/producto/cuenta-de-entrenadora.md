@@ -40,12 +40,12 @@
 
 ## Antes de encenderlo
 
-Aplicar las dos candidatas; comprobar los clubs que ya hay; que quien acepta una invitación con una cuenta anterior tenga que demostrar que es ella; el texto
-legal de la cuenta personal; captcha del registro en Supabase. Detalle en el ADR.
+Aplicar las dos candidatas; comprobar los clubs que ya hay; el texto legal de la cuenta personal; captcha del registro en Supabase. Detalle en el ADR.
+Hecho: quien acepta una invitación con una cuenta anterior demuestra que es ella (ADR-0037).
 
 ## Lo que falta de la fase 2
 
-Enseñar el perfil a otros (interruptor aparte, espera el texto legal); las tandas 2 y 3 de rítmica, equilibrios y rotaciones (parte D; `docs/producto/biblioteca-de-elementos.md`, «Rítmica»).
+Enseñar el perfil a otros (interruptor aparte, espera el texto legal). La parte D, la rítmica, está completa (`docs/producto/biblioteca-de-elementos.md`, «Rítmica»).
 
 ## Pruebas
 

@@ -56,7 +56,7 @@ drop `is_organization_being_erased(uuid)`, `is_account_needed(uuid)` and `organi
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261229100000_federation_licences_candidate.sql` | `572cdb329194385b44e89af4eccde218057b0d8919a81a0c62e51e0e71d46099` | Sin aplicar en ningún entorno |
+| `20261229100000_federation_licences_candidate.sql` | `572cdb329194385b44e89af4eccde218057b0d8919a81a0c62e51e0e71d46099` | Aplicada en staging y en producción el 29-12-2026, con el sí de Elvis para cada una |
 
 Adds one table, `zaltyko.federation_licences`: for each year, who needs a licence, of which kind,
 what is missing to ask for it and whether it has arrived (docs/producto/licencias.md). No paper is

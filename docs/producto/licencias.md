@@ -2,7 +2,7 @@
 
 Who needs a licence this year, what is in the way of asking for it, which ones can be asked for now and how much goes to the federation. Behind
 `ZALTYKO_LICENCES_ENABLED`, `ZALTYKO_EXTRA_CHARGES_ENABLED` and `ZALTYKO_NEW_UI_ENABLED`, and only where the table of the candidate
-`20261229100000_federation_licences_candidate.sql` exists. Off by default. Elvis approved the sample on 2026-12-28.
+`20261229100000_federation_licences_candidate.sql` exists (staging and production since 2026-12-29). Off by default. Elvis approved the sample on 2026-12-28.
 Code: `src/modules/licences/`, `src/components/club/licences/`, `/owner/licencias`, `POST`, `PATCH` and `DELETE /api/v1/owner/licences`, `POST /api/v1/owner/licences/tell`.
 
 ## How a licence works

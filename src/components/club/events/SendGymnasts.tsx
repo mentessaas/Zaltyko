@@ -19,7 +19,12 @@ import { ClubDialog } from "../ClubDialog";
 import { ClubButton, GroupChip } from "../controls";
 import { Cloth, groupVars, Leotard } from "../Leotard";
 import { fieldClass } from "../schedule/fields";
-import { categoryText, EVENT_LOOKS, gymnasts as gymnastsText } from "./words";
+import {
+  categoryText,
+  EVENT_LOOKS,
+  gymnasts as gymnastsText,
+  organiserText,
+} from "./words";
 
 interface Pick {
   categoryId: string;
@@ -442,11 +447,21 @@ export function SendGymnasts({
               "Van a la lista de vuestro evento."
             ) : (
               <>
-                Lo recibe <b>{poster.organiser}</b>, para «{poster.title}». Nada
+                Lo recibe <b>{organiserText(poster)}</b>, para «{poster.title}». Nada
                 más sale de {clubName}.
               </>
             )}
           </p>
+          {event.abroad ? (
+            <p className="rounded-[18px] bg-club-fill p-4">
+              {poster.organiserCountry
+                ? "Ese club está fuera de la Unión Europea."
+                : "No sabemos en qué país está ese club: pregúntaselo."}{" "}
+              {poster.organiserCountry
+                ? "Antes de mandar los nombres, comprueba que la ley te lo permite."
+                : "Si es fuera de la Unión Europea, comprueba antes que la ley te permite mandar los nombres."}
+            </p>
+          ) : null}
           <ul className="rounded-[18px] bg-club-fill px-4 py-1">
             {chosen.map((one) => (
               <li

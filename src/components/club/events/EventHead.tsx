@@ -18,6 +18,7 @@ import {
   kindText,
   dayText,
   EVENT_LOOKS,
+  organiserText,
   priceText,
   whenText,
 } from "./words";
@@ -125,7 +126,7 @@ export function EventHead({
       </h1>
       <p className="mt-3 max-w-[56ch] text-lg leading-snug lg:text-xl">
         {whenText(poster)}. {poster.place}.
-        {by ? ` Lo organiza ${poster.organiser}.` : ""}
+        {by ? ` Lo organiza ${organiserText(poster)}.` : ""}
       </p>
       {children ? (
         <div className="mt-6 flex flex-wrap items-center gap-2 print:hidden">

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { areTablesExact, rows } from "@/modules/coach-account/application/coach-account";
+import { COUNTRY_OPTIONS } from "@/modules/organizations/domain/country-catalog";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError, type OperationalErrorCode } from "@/modules/shared/domain/operational-error";
 
@@ -184,6 +185,7 @@ export interface EventRow {
   id: string;
   organization_id: string;
   organiser: string;
+  organiser_country: string | null;
   checked: boolean;
   kind: EventKind;
   discipline: EventDiscipline | null;
@@ -219,7 +221,7 @@ export interface EventRow {
 export async function readEvent(client: DatabaseClient, where: SQL): Promise<EventRow | null> {
   const [event] = await rows<EventRow>(
     client,
-    sql`select e.id::text, e.organization_id::text, o.name as organiser, ${isChecked(sql`e.organization_id`)} as checked,
+    sql`select e.id::text, e.organization_id::text, o.name as organiser, upper(o.country_code) as organiser_country, ${isChecked(sql`e.organization_id`)} as checked,
         e.kind, e.discipline, e.title, e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text,
         e.price_cents, e.team_price_cents, e.team_counts, e.currency, e.places, e.club_places, e.asks_judge, e.details, e.contact, e.status, e.link_token, e.revision,
         e.order_published_at is not null as order_published, e.results_published_at is not null as results_published,
@@ -273,11 +275,17 @@ export async function readCategories(client: DatabaseClient, eventId: string): P
 }
 
 /** The hours of each category are part of the order: whoever has the link does not read them before it is published. */
+/** The European Economic Area: names may be sent there with the same law (contrato-datos, 13). */
+const SAME_LAW = new Set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK".split(" "));
+/** From here to there the club has to look first at whether it may send them. Not knowing where the other is counts too. */
+export const leavesItsLaw = (from: string | null, to: string | null): boolean => from !== null && SAME_LAW.has(from) && !(to !== null && SAME_LAW.has(to));
+
 export const toPoster = (event: EventRow, categories: EventCategory[], logoUrl: string | null): EventPoster => ({
   kind: event.kind,
   discipline: event.discipline,
   title: event.title,
   organiser: event.organiser,
+  organiserCountry: COUNTRY_OPTIONS.find(({ code }) => code === event.organiser_country)?.name ?? null,
   logoUrl,
   startsOn: event.starts_on,
   endsOn: event.ends_on,

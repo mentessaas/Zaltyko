@@ -118,3 +118,7 @@ export const kindText = ({
   discipline,
 }: Pick<EventPoster, "kind" | "discipline">) =>
   `${EVENT_KINDS[kind]}${discipline ? `, ${DISCIPLINES[discipline].toLocaleLowerCase("es")}` : ""}`;
+
+/** «Club Marea (España)»: whoever sends names knows where they go. */
+export const organiserText = ({ organiser, organiserCountry }: Pick<EventPoster, "organiser" | "organiserCountry">): string =>
+  organiserCountry ? `${organiser} (${organiserCountry})` : organiser;
