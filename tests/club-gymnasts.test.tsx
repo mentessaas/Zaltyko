@@ -802,3 +802,54 @@ describe("some weeks without coming", () => {
     await waitFor(() => expect(posts()).toEqual([{ organizationId: "org", to: "back" }]));
   });
 });
+
+describe("somebody of her family signs in", () => {
+  const access = (extra: object = {}) => ({ status: "not_invited", athletes: ["Noa Campos", "Vera Ruiz"], sees: true, invitation: null, ...extra });
+  const open = async (hers: object, adult: object = {}, answer: unknown = { action: "invite", replayed: false, link: "https://zaltyko.test/familia/aceptar#token=abc", emailSent: true, invitationId: "i" }) => {
+    answers = [[/family-access/, () => answer], [/record/, () => record(NOA, { family: [{ familyId: "f", guardians: [{ guardianId: "g", name: "Marta Campos", relationship: "guardian", isPayer: true, email: "marta@example.invalid", phone: "+34600111222", access: access(hers), ...adult }] }] } as Partial<AthleteRecord>)], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, club: "Club Alameda", edit: { country: "ES" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Familia" });
+  };
+  const sent = () => asked.filter(({ url }) => url.includes("family-access")).map(({ init }) => JSON.parse(String(init!.body)));
+
+  it("gives it once, saying first what she will see, and shows the link this once", async () => {
+    await open({});
+    await user.click(screen.getByRole("button", { name: "Darle acceso: Marta Campos" }));
+    expect(screen.getByText("¿Darle acceso a Marta?")).toBe(document.activeElement);
+    expect(screen.getByText("Verá el horario, la asistencia y los avisos de Noa y Vera.")).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await user.dblClick(screen.getByRole("button", { name: "Sí, darle acceso" }));
+    expect(await screen.findByText("Le hemos mandado a Marta un correo con su enlace.")).toBeTruthy();
+    expect(sent()).toEqual([{ organizationId: "org", locationId: "l", action: "invite", guardianId: "g", grantViewAthletes: true }]);
+    const href = decodeURIComponent(screen.getByRole("link", { name: "Pasarlo por WhatsApp" }).getAttribute("href")!);
+    expect(href).toContain("seguir a Noa y Vera en Club Alameda: https://zaltyko.test/familia/aceptar#token=abc");
+    await user.click(screen.getByRole("button", { name: "Hecho" }));
+    expect(screen.queryByLabelText("Enlace de Marta Campos")).toBeNull();
+  });
+
+  it("says when the e-mail did not leave", async () => {
+    await open({}, { phone: null }, { action: "invite", replayed: false, link: "https://zaltyko.test/x", emailSent: false, invitationId: "i" });
+    await user.click(screen.getByRole("button", { name: "Darle acceso: Marta Campos" }));
+    await user.click(screen.getByRole("button", { name: "Sí, darle acceso" }));
+    expect(await screen.findByText("El correo a Marta no ha salido. Pásale tú el enlace.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Pasarlo por WhatsApp" })).toBeNull();
+  });
+
+  it("sends another link or cancels it while she has not signed in, keeping what the club chose", async () => {
+    await open({ status: "pending", sees: false, invitation: { id: "i", revision: 3, sentAt: "2026-12-28T10:00:00Z" } });
+    expect(screen.getByText("Invitación mandada el 28 de diciembre: todavía no ha entrado.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" }));
+    expect(screen.getByText("Entrará sin ver a las gimnastas, como lo tenías puesto.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Anular la invitación: Marta Campos" }));
+    await user.click(screen.getByRole("button", { name: "Sí, anularla" }));
+    await waitFor(() => expect(sent()).toEqual([{ organizationId: "org", locationId: "l", action: "revoke", invitationId: "i", revision: 3 }]));
+  });
+
+  it("asks for her e-mail first, and lets nobody be invited without it", async () => {
+    await open({}, { email: null });
+    expect(screen.getByText("No tiene acceso. Para dárselo hace falta su correo.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Darle acceso/ })).toBeNull();
+  });
+});

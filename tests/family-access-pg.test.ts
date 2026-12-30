@@ -35,6 +35,7 @@ import {
   acceptFamilyInvitation,
   inspectFamilyInvitation,
   listOwnerFamilyAccess,
+  readGuardiansAccess,
   runFamilyAccessCommand,
 } from "@/modules/family-access/application/guardian-invitations";
 import {
@@ -307,6 +308,8 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
   it("solo la dirección con todas las sedes gestiona el acceso; otra academia, nunca", async () => {
     await expect(listOwnerFamilyAccess({ ...scopeA(), actor: managerA })).rejects.toMatchObject({ code: "LOCATION_SCOPE_DENIED", status: 403 });
     await expect(listOwnerFamilyAccess({ ...scopeA(), actor: ownerB })).rejects.toMatchObject({ status: 403 });
+    // Also from the record of a gymnast.
+    for (const actor of [managerA, ownerB]) await expect(readGuardiansAccess({ ...scopeA(), actor, guardianIds: [ana.guardianId] })).rejects.toMatchObject({ status: 403 });
     await expect(runFamilyAccessCommand({ actor: ownerB, idempotencyKey: key(), command: { ...scopeA(), action: "invite", guardianId: ana.guardianId, grantViewAthletes: true } }))
       .rejects.toMatchObject({ status: 403 });
     // Un tutor de otra academia no existe para A.
@@ -341,6 +344,10 @@ describe.skipIf(!disposablePgEnabled)("acceso de familias y avisos en PostgreSQL
       where g.id = ${ana.guardianId}::uuid`);
     expect(linked.rows).toEqual([{ auth_user_id: userAna, can_view_athletes: true }]);
     const list = await listOwnerFamilyAccess({ ...scopeA(), actor: ownerA });
+    // One by one it says the same as the list, and nothing of who is not of this club.
+    const record = await readGuardiansAccess({ ...scopeA(), actor: ownerA, guardianIds: [...list.guardians.map(({ guardianId }) => guardianId), randomUUID()] });
+    expect(Object.keys(record).sort()).toEqual(list.guardians.map(({ guardianId }) => guardianId).sort());
+    for (const { guardianId, status, athletes } of list.guardians) expect(record[guardianId]).toMatchObject({ status, athletes });
     expect(list.guardians.find((row) => row.guardianId === ana.guardianId)).toMatchObject({ status: "linked", canViewAthletes: true, athletes: ["Ana Prueba"] });
     expect(list.guardians.find((row) => row.guardianId === noMailGuardian)).toMatchObject({ status: "not_invited", email: null, actions: { invite: false }, contactLocationId: a.locationId });
     expect(list.guardians.find((row) => row.guardianId === ana.guardianId)?.contactLocationId).toBeNull();

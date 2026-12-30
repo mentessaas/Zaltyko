@@ -117,6 +117,47 @@ type InvitationRow = {
   expired: boolean;
 };
 
+/** The access of one adult, as her daughter's record shows it. */
+export type GuardianAccess = {
+  status: GuardianPortalStatus;
+  /** Whom she sees, or would see, in the portal: every gymnast of her families. */
+  athletes: string[];
+  /** False when the club chose that she signs in without seeing them. */
+  sees: boolean;
+  invitation: { id: string; revision: number; sentAt: string | null } | null;
+};
+
+/** The access of these adults, for who runs it: the same check as the list. Whoever has no active family is not in the answer. */
+export async function readGuardiansAccess(input: {
+  organizationId: string;
+  locationId: string;
+  actor: OperationalActor;
+  guardianIds: readonly string[];
+}): Promise<Record<string, GuardianAccess>> {
+  if (!input.guardianIds.length) return {};
+  return familyAccessTransaction(async (tx) => {
+    await assertFamilyManager(tx, { ...input, allSites: true });
+    const found: GuardianRow[] = [];
+    for (const id of input.guardianIds) found.push(...(await rows<GuardianRow>(tx, guardiansQuery(input.organizationId, id))));
+    const latest = await latestInvitations(tx, input.organizationId, found.map((row) => row.guardian_id));
+    const now = new Date();
+    return Object.fromEntries(
+      found.map((row): [string, GuardianAccess] => {
+        const { status, invitation, athletes, canViewAthletes } = accessRow(row, latest.get(row.guardian_id), now);
+        return [
+          row.guardian_id,
+          {
+            status,
+            athletes,
+            sees: status === "linked" ? canViewAthletes : (invitation?.grantViewAthletes ?? true),
+            invitation: invitation && ["pending", "expired"].includes(status) ? { id: invitation.id, revision: invitation.revision, sentAt: invitation.lastSentAt } : null,
+          },
+        ];
+      })
+    );
+  });
+}
+
 /**
  * Tutores de la academia con al menos un vínculo activo a una familia activa
  * que hoy tiene una gimnasta activa. Correo: el principal de guardian_contacts.

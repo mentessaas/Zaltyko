@@ -3,6 +3,9 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { Leotard as ClubLeotard } from "@/lib/club-ui/design";
 import type { GymnastLook } from "@/lib/gymnast-avatar/look";
+import { logger } from "@/lib/logger";
+import { type GuardianAccess, readGuardiansAccess } from "@/modules/family-access/application/guardian-invitations";
+import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-access-contract";
 import { getClubAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -75,6 +78,8 @@ export type AthleteRecord = {
       isPayer: boolean;
       email: string | null;
       phone: string | null;
+      /** Absent while families cannot sign in to the club. */
+      access?: GuardianAccess;
     }>;
   }>;
   /** What her families owe. Absent when the member may not see money. */
@@ -144,6 +149,22 @@ async function familyIdsOf(access: DirectoryAccess, athleteId: string): Promise<
     limit 20
   `);
   return result.rows.map((row) => String(row.id));
+}
+
+type Families = NonNullable<AthleteRecord["family"]>;
+
+/** Who of them signs in. Without it the rest of the record still opens. */
+async function withAccess(families: Families, at: { organizationId: string; locationId?: string; actor: { userId: string; memberId: string } }): Promise<Families> {
+  const { locationId } = at;
+  if (!locationId || !isFamilyAccessFlagOn()) return families;
+  try {
+    const guardianIds = [...new Set(families.flatMap(({ guardians }) => guardians.map(({ guardianId }) => guardianId)))];
+    const found = await readGuardiansAccess({ ...at, locationId, guardianIds });
+    return families.map((family) => ({ ...family, guardians: family.guardians.map((adult) => ({ ...adult, access: found[adult.guardianId] })) }));
+  } catch (error) {
+    logger.warn("club.record_family_access_failed", { errorName: error instanceof Error ? error.name : "unknown" });
+    return families;
+  }
 }
 
 async function readLevels(
@@ -259,7 +280,15 @@ export async function getAthleteRecord(
   for (const mark of attendance) counts[mark.status] += 1;
   const trainsAt = [...new Set([...groups, ...classes].map((item) => item.locationId))];
   const [family, fees, levels, looks, avatar] = await Promise.all([
-    access.canSeeFamily ? readFamily(access, input.athleteId) : null,
+    access.canSeeFamily
+      ? readFamily(access, input.athleteId).then((families) =>
+          withAccess(families, {
+            organizationId: access.organizationId,
+            locationId: trainsAt[0] ?? scope.selectedLocationId ?? scope.locations[0]?.id,
+            actor: { userId: input.userId, memberId: scope.member.id },
+          })
+        )
+      : null,
     access.canSeeMoney
       ? familyIdsOf(access, input.athleteId).then((familyIds) =>
           pendingFeesByFamily(access, { page: 1, pageSize: 20, familyIds })
