@@ -1,3 +1,16 @@
+diff --git a/dist/build/index.js b/dist/build/index.js
+index 217c8f9556077c5a84d77ccf00d98ee9ac3d319d..8e9e388b6913aca8b71a5fc3897bcb851a59211b 100644
+--- a/dist/build/index.js
++++ b/dist/build/index.js
+@@ -1418,7 +1418,7 @@ async function build(dir, reactProductionProfiling = false, debugOutput = false,
+                         experimental: {
+                             ...config.experimental,
+                             cacheHandlers: normalizedCacheHandlers,
+-                            trustHostHeader: _ciinfo.hasNextSupport,
++                            trustHostHeader: _ciinfo.hasNextSupport || config.experimental.trustHostHeader === true,
+                             isExperimentalCompile: isCompileMode
+                         }
+                     },
 diff --git a/dist/server/next-server.js b/dist/server/next-server.js
 index a92a83be389071b5e10b5e60c07dd42ad2236a29..e9b9e99201fe8410dd686122ca7dc2e0e7ad40d6 100644
 --- a/dist/server/next-server.js

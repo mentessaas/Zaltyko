@@ -24,6 +24,9 @@ describe("a server of our own", () => {
     // Without it every change is refused with «Origen de la solicitud no válido». A new version of Next needs the patch again.
     const server = readFileSync(createRequire(import.meta.url).resolve("next/dist/server/next-server.js"), "utf8");
     expect(server).toContain("const initUrl = this.nextConfig.experimental.trustHostHeader ? `https://${req.headers.host");
+    // And the build does not drop the setting on its way to the packaged server.
+    const build = readFileSync(createRequire(import.meta.url).resolve("next/dist/build/index.js"), "utf8");
+    expect(build).toContain("trustHostHeader: _ciinfo.hasNextSupport || config.experimental.trustHostHeader === true");
   });
 
   it("leaves every file of keys out of the image", () => {
