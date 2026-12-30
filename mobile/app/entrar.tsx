@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +29,7 @@ const WAVE = LEOTARD_CUTS[2].path;
 /** The door: the same account as on the web. New clubs and forgotten passwords go through the web. */
 export default function SignInScreen() {
   const { top, bottom } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { signIn, trySample } = useSession();
   // What is typed stays in the phone's own fields: the screen is not painted again at each letter.
   const typed = useRef({ email: '', password: '' });
@@ -45,6 +47,8 @@ export default function SignInScreen() {
     ];
     return () => listeners.forEach((listener) => listener.remove());
   }, []);
+  // She takes what the words, the fields and the buttons leave, so that nothing falls off the screen.
+  const gymnast = Math.min(330, Math.max(170, height - top - bottom - (problem ? 620 : 550)));
   const enter = async () => {
     if (busy) return;
     const { email, password } = typed.current;
@@ -102,7 +106,7 @@ export default function SignInScreen() {
               accessibilityIgnoresInvertColors
               accessible={false}
               resizeMode="contain"
-              style={{ flex: 1, minHeight: 170, maxHeight: 330, width: '100%' }}
+              style={{ height: gymnast, width: '100%' }}
             />
           )}
           <View style={{ gap: 12 }}>
