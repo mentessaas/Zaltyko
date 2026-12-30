@@ -7,6 +7,7 @@ import type { OperationalActor } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { isRetryableDbConflict, retryableDbConflictError } from "@/modules/shared/infrastructure/retryable-db-conflict";
 import { appendAuditEntry, assertIdempotencyPayload, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
+import { assertInvitedGroups, giveInvitedClasses } from "./invited-groups";
 import {
   canChangeMemberAccess, canManageTeamInvitation, createTeamInvitationSchema, teamIdempotencyKeySchema, teamInvitableRoles,
   teamInvitationDelivery, teamInvitationIdSchema, teamInvitationTarget, teamInviterAuthorityFor,
@@ -301,7 +302,7 @@ async function priorReceipt(tx: Tx, input: { organizationId: string; userId: str
   return prior;
 }
 
-async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: string; operation: string; hash: string; memberId?: string; locationIds?: string[]; staffProfileId?: string }): Promise<void> {
+async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: string; operation: string; hash: string; memberId?: string; locationIds?: string[]; staffProfileId?: string; groupIds?: string[] }): Promise<void> {
   const { row } = input;
   const owners = await query<{ count: number }>(tx, sql`select count(*)::int as count from zaltyko.organization_members
     where organization_id=${row.organization_id}::uuid and role='owner' and status='active'`);
@@ -314,6 +315,7 @@ async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: 
     actorUserId: input.userId, action: `team.invitation_${input.operation}`, targetType: "organization_member_invitation",
     targetId: row.id, idempotencyKey: `team_${digest(`${input.userId}:${input.key}`)}`, after: { status: row.status, revision: row.revision,
       ...(input.memberId ? { memberId: input.memberId } : {}) }, metadata: { locationIds: input.locationIds ?? [],
+      ...(input.groupIds?.length ? { groupIds: input.groupIds } : {}),
       ...(input.staffProfileId ? { staffProfileId: input.staffProfileId } : {}) } });
 }
 
@@ -395,11 +397,12 @@ function targetFingerprint(target: TeamInvitationTarget) {
   return target.kind === "existing" ? { staffProfileId: target.staffProfileId } : { givenName: target.givenName, familyName: target.familyName };
 }
 
-export async function createCanonicalTeamInvitation(input: CommandInput & { email: string; role: "manager" | "coach"; locationIds: string[]; staffProfileId?: string | null; givenName?: string | null; familyName?: string | null }): Promise<TeamInvitationResult> {
+export async function createCanonicalTeamInvitation(input: CommandInput & { email: string; role: "manager" | "coach"; locationIds: string[]; staffProfileId?: string | null; givenName?: string | null; familyName?: string | null; groupIds?: string[] | null }): Promise<TeamInvitationResult> {
   const parsed = createTeamInvitationSchema.parse({ organizationId: input.organizationId, email: input.email, role: input.role, locationIds: input.locationIds,
-    staffProfileId: input.staffProfileId, givenName: input.givenName, familyName: input.familyName });
+    staffProfileId: input.staffProfileId, givenName: input.givenName, familyName: input.familyName, groupIds: input.groupIds });
+  const groupIds = parsed.groupIds ?? [];
   const target = teamInvitationTarget(parsed);
-  const command = ownerCommand(input, "invite", { email: parsed.email, role: parsed.role, locationIds: parsed.locationIds, ...targetFingerprint(target) });
+  const command = ownerCommand(input, "invite", { email: parsed.email, role: parsed.role, locationIds: parsed.locationIds, ...targetFingerprint(target), ...(groupIds.length ? { groupIds } : {}) });
   return teamTransaction(async tx => {
     const authority = await lockOwnerCommand(tx, input, command.key);
     const prior = await priorReceipt(tx, { organizationId: input.organizationId, userId: input.actor.userId, ...command });
@@ -409,6 +412,7 @@ export async function createCanonicalTeamInvitation(input: CommandInput & { emai
     await assertPlanWritable(tx, input.organizationId);
     await assertFreeTeamSeatAvailable(tx, input.organizationId, null);
     await explicitLocations(tx, input.organizationId, parsed.locationIds);
+    await assertInvitedGroups(tx, { organizationId: input.organizationId, locationIds: parsed.locationIds, groupIds });
     if (target.kind === "existing") await assertLinkableProfile(tx, input.organizationId, target.staffProfileId, null);
     const duplicate = await tx.execute(sql`select id from zaltyko.organization_member_invitations
       where organization_id=${input.organizationId}::uuid and normalized_email=${parsed.email} and status='pending'`);
@@ -423,7 +427,7 @@ export async function createCanonicalTeamInvitation(input: CommandInput & { emai
     for (const locationId of parsed.locationIds) await tx.execute(sql`insert into zaltyko.organization_member_invitation_scopes
       (organization_id,invitation_id,location_id) values (${input.organizationId}::uuid,${id}::uuid,${locationId}::uuid)`);
     const row = await readInvitation(tx, input.organizationId, id);
-    await record(tx, { row, userId: input.actor.userId, ...command, locationIds: parsed.locationIds,
+    await record(tx, { row, userId: input.actor.userId, ...command, locationIds: parsed.locationIds, groupIds,
       ...(target.kind === "existing" ? { staffProfileId: target.staffProfileId } : {}) });
     return { invitation: await invitationDto(tx, row), token, replayed: false, delivery: teamInvitationDelivery() };
   });
@@ -553,8 +557,10 @@ async function linkTeamProfile(tx: Tx, row: InvitationRow, memberId: string): Pr
 export async function acceptCanonicalTeamInvitation(input: { userId: string; token: string; idempotencyKey: string }): Promise<TeamInvitationAcceptance> {
   teamTokenSchema.parse(input.token);
   const key = digest(teamIdempotencyKeySchema.parse(input.idempotencyKey));
-  return teamTransaction(async tx => {
+  let invitation: { organizationId: string; invitationId: string } | null = null;
+  const accepted = await teamTransaction<TeamInvitationAcceptance>(async tx => {
     const target = await tokenTarget(tx, input.token);
+    invitation = { organizationId: target.organization_id, invitationId: target.id };
     await lockCommand(tx, target.organization_id, `${input.userId}:team:${key}`);
     const row = await readInvitation(tx, target.organization_id, target.id, true);
     await assertTokenStillMatches(tx, row, input.token);
@@ -614,4 +620,7 @@ export async function acceptCanonicalTeamInvitation(input: { userId: string; tok
     await record(tx, { row: updated, userId: input.userId, key, operation: "accept", hash, memberId, locationIds: scopes.map(item => item.id), staffProfileId });
     return { membership: { id: memberId, role: row.role, status: "active", locationScopeMode: "selected", locations: scopes, staffProfileId }, replayed: false };
   });
+  // Apart from coming in: a class that has changed since does not leave her outside. Also when repeated, in case it was cut here.
+  if (invitation) await giveInvitedClasses({ ...(invitation as { organizationId: string; invitationId: string }), staffProfileId: accepted.membership.staffProfileId });
+  return accepted;
 }

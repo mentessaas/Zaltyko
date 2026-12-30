@@ -38,6 +38,8 @@ export interface ClubClass {
   /** Where it is: the room, the site, or both when the club has several sites. */
   place: string;
   coachNames: string[];
+  /** For a coach: it is given to somebody else. One given to nobody may be hers, so it is not marked. */
+  ofOthers?: boolean;
   gymnasts: ClubGymnast[];
 }
 
@@ -142,6 +144,7 @@ export async function getClubDay(input: { scope: OwnerScope; sessionIds?: readon
 
   const severalSites = locationIds.length > 1;
   return rows.flatMap((row) => {
+    const given = coaches?.get(row.id.toLowerCase());
     const group = row.groups?.length === 1 ? row.groups[0]! : null;
     // The leotard of the first group when the class joins several.
     const look = looks.get(row.groups?.[0]?.id ?? row.class_id) ?? looks.get(row.class_id);
@@ -161,7 +164,8 @@ export async function getClubDay(input: { scope: OwnerScope; sessionIds?: readon
           ? `${row.location_name}, ${row.space_name}`
           : row.space_name
         : row.location_name,
-      coachNames: coaches?.get(row.id.toLowerCase())?.coachNames ?? [],
+      coachNames: given?.coachNames ?? [],
+      ...(scope.member.role === "coach" && given?.coachNames.length && !given.assignedToViewer ? { ofOthers: true } : {}),
       gymnasts: gymnasts.get(row.id) ?? [],
     };
   });

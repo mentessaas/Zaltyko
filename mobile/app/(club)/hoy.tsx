@@ -84,13 +84,15 @@ export default function TodayScreen() {
   const calls = useRollCalls({ userId, organizationId: seat.organizationId, classes: data?.classes ?? NONE, refresh });
   useEffect(() => {
     // At each read and after each list, also the ones that wait on this phone.
-    if (dataUpdatedAt) void planReminders(calls.classes).catch(() => undefined);
+    if (dataUpdatedAt) void planReminders(calls.classes.filter((item) => !item.ofOthers)).catch(() => undefined);
   }, [calls.classes, dataUpdatedAt]);
   const zone = data?.timezone ?? 'Europe/Madrid';
   // What the phone kept says "today" of the day it was read.
   const dated = (item: ClubClass) => ({ ...item, today: classDay(item, now) === 'Hoy' });
   const classes = calls.classes.map(dated);
-  const today = classes.filter((item) => item.today);
+  // A coach has her classes; those of the others stay below, for the day she stands in for one.
+  const today = classes.filter((item) => item.today && !item.ofOthers);
+  const others = classes.filter((item) => item.today && item.ofOthers);
   const current = classes.find(({ id }) => id === (chosen ?? asked)) ?? firstToOpen(today, now);
   const currentId = current?.id ?? null;
 
@@ -120,7 +122,7 @@ export default function TodayScreen() {
     setTapped(id);
     calls.mark(current.id, id, value);
   };
-  const next = current ? nextAfter(today, current, now) : undefined;
+  const next = current && !current.ofOthers ? nextAfter(today, current, now) : undefined;
   // Not twice on the same screen: the open class, or the one that it offers after it.
   const missing = classes.find(
     (item) =>
@@ -246,40 +248,48 @@ export default function TodayScreen() {
         </Cloth>
       ) : (
         <Quiet
-          text="El día que haya clase, aquí podrás pasar lista."
+          text={
+            others.length
+              ? 'Hoy no te toca. Si vas a cubrir a alguien, abre su clase aquí abajo.'
+              : 'El día que haya clase, aquí podrás pasar lista.'
+          }
           action={<Button tone="ink" title="Ver el horario" onPress={() => router.navigate('/horario')} />}
         />
       )}
 
-      {today.length ? (
-        <Part
-          title={
-            today.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * 60)
-              ? 'La tarde'
-              : 'El día'
-          }
-        >
-          <View style={{ gap: 4 }}>
-            {today.map((item) => {
-              const late = missesList(item, now);
-              const unsent = calls.noticeOf(item)?.kind === 'waiting';
-              return (
-                <ClassBlock
-                  key={item.id}
-                  look={item.look}
-                  hour={clock(item.startsAt, item.timezone)}
-                  name={item.name}
-                  flag={unsent ? 'Sin enviar' : late ? classStatus(item, now) : undefined}
-                  detail={late ? '' : classStatus(item, now)}
-                  worn={['saved', 'cancelled'].includes(classState(item, now))}
-                  current={item.id === currentId}
-                  onPress={() => open(item)}
-                />
-              );
-            })}
-          </View>
-        </Part>
-      ) : null}
+      {(
+        [
+          [
+            today.every((item) => minutesOfDay(new Date(item.startsAt), item.timezone) >= 14 * 60) ? 'La tarde' : 'El día',
+            today,
+          ],
+          ['Las demás, que dan otras personas', others],
+        ] as const
+      ).map(([title, items]) =>
+        items.length ? (
+          <Part key={title} title={title}>
+            <View style={{ gap: 4 }}>
+              {items.map((item) => {
+                const late = missesList(item, now);
+                const unsent = calls.noticeOf(item)?.kind === 'waiting';
+                return (
+                  <ClassBlock
+                    key={item.id}
+                    look={item.look}
+                    hour={clock(item.startsAt, item.timezone)}
+                    name={item.name}
+                    flag={unsent ? 'Sin enviar' : late ? classStatus(item, now) : undefined}
+                    detail={late ? '' : classStatus(item, now)}
+                    worn={['saved', 'cancelled'].includes(classState(item, now))}
+                    current={item.id === currentId}
+                    onPress={() => open(item)}
+                  />
+                );
+              })}
+            </View>
+          </Part>
+        ) : null
+      )}
 
       {data.pending ? <Pending pending={data.pending} missing={missing} now={now} onOpen={open} /> : null}
     </Screen>

@@ -75,6 +75,28 @@ const user = userEvent.setup();
 const tap = (name: string) => user.click(screen.getByRole("button", { name: new RegExp(`^${name}.*: `) }));
 const save = () => user.click(screen.getByRole("button", { name: /^Guardar/ }));
 
+describe("the day of a coach", () => {
+  const nora = () => lesson("Mini", -30, 50, ["Olga Rey"], { ofOthers: true, coachNames: ["Nora"] });
+
+  it("opens and counts her classes, with the others below", async () => {
+    render(<ClubToday {...props([nora(), base(), alevin()])} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Queda 1 clase/);
+    expect(screen.getByRole("button", { name: /^Vera/ })).toBeTruthy();
+    const others = screen.getByText("Otra clase de hoy, que da otra persona").closest("details")!;
+    expect(others.open).toBe(false);
+    await user.click(others.querySelectorAll("button")[0]!);
+    // She stands in for Nora: the list is there to take.
+    expect(await screen.findByRole("button", { name: /^Olga/ })).toBeTruthy();
+  });
+
+  it("says that today is not hers instead of opening the class of another", () => {
+    render(<ClubToday {...props([nora()])} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hoy no tienes clases");
+    expect(screen.queryByRole("button", { name: /^Olga/ })).toBeNull();
+    expect(screen.getByText("Otra clase de hoy, que da otra persona").closest("details")!.open).toBe(true);
+  });
+});
+
 describe("taking the list on Hoy", () => {
   it("saves the whole class in one go, and nothing before", async () => {
     render(<ClubToday {...props([base(), alevin()])} />);

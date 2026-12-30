@@ -210,6 +210,24 @@ describe("the team", () => {
     expect(document.body.innerHTML).not.toContain(token);
   });
 
+  it("offers her groups to who trains, not to who coordinates", async () => {
+    answer = () => ({ token: "T".repeat(43), replayed: false, invitation: { email: "luz@example.invalid" } });
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Invitar a Luz Rey" }));
+    const hers = () => screen.queryByRole("group", { name: "Sus grupos, si ya los sabes" });
+    await user.click(within(hers()!).getByRole("button", { name: "Mini" }));
+    await user.click(within(hers()!).getByRole("button", { name: "Base 3" }));
+    await user.click(within(hers()!).getByRole("button", { name: "Base 3" }));
+    expect(within(hers()!).getByRole("button", { name: "Mini", pressed: true })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Coordina" }));
+    expect(hers()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Entrena" }));
+    await user.type(screen.getByLabelText("Correo con el que va a entrar"), "luz@example.invalid");
+    await user.click(screen.getByRole("button", { name: "Crear su enlace" }));
+    await screen.findByRole("heading", { name: "El enlace de Luz Rey" });
+    expect(asked[0]!.body).toMatchObject({ role: "coach", groupIds: ["mini"] });
+  });
+
   it("invites who is already in the team by her own record", async () => {
     answer = () => ({ token: "T".repeat(43), replayed: false, invitation: { email: "luz@example.invalid" } });
     render(<ClubHome {...props()} />);

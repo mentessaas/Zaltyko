@@ -80,7 +80,10 @@ export function ClubToday({
       setChosen(null);
     },
   });
-  const today = calls.classes.filter((item) => item.today);
+  const all = calls.classes.filter((item) => item.today);
+  // A coach has her classes; those of the others stay below, for the day she stands in for one.
+  const today = all.filter((item) => !item.ofOthers);
+  const others = all.filter((item) => item.ofOthers);
   const [editing, setEditing] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const onScreen = useRef<string | null>(null);
@@ -120,7 +123,7 @@ export function ClubToday({
   return (
     <>
       <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-0.5 lg:mb-[22px]">
-        <h1 className="text-balance text-[31px] font-bold lg:text-[40px]">{dayTitle(today, now)}</h1>
+        <h1 className="text-balance text-[31px] font-bold lg:text-[40px]">{!today.length && others.length ? "Hoy no tienes clases" : dayTitle(today, now)}</h1>
         <p className="text-club-soft">
           {longDate(now, timezone)}, {clock(now.toISOString(), timezone)}
         </p>
@@ -145,7 +148,7 @@ export function ClubToday({
             saving={calls.isSaving(current.id)}
             changed={calls.hasTaps(current.id)}
             notice={calls.noticeOf(current)}
-            next={nextAfter(today, current, now)}
+            next={current.ofOthers ? undefined : nextAfter(today, current, now)}
             onMark={(gymnastId, mark) => calls.mark(current.id, gymnastId, mark)}
             onSave={() => {
               const { id } = current;
@@ -172,7 +175,7 @@ export function ClubToday({
       ) : (
         <EmptyStage
           of="hoy"
-          title={setup ? (setup.step === "lista" ? "Trae a tus gimnastas" : "¿Cuándo entrena cada grupo?") : "Hoy se descansa"}
+          title={others.length ? "Hoy no te toca" : setup ? (setup.step === "lista" ? "Trae a tus gimnastas" : "¿Cuándo entrena cada grupo?") : "Hoy se descansa"}
           actions={
             <ClubButton asChild>
               {setup ? (
@@ -188,12 +191,22 @@ export function ClubToday({
               ? setup.step === "lista"
                 ? "Pega tu lista de gimnastas y aquí tendrás la primera lista para pasar."
                 : "Pon los días y las horas de tus grupos y aquí tendrás la primera lista para pasar."
-              : "El día que haya clase, aquí podrás pasar lista."}
+              : others.length
+                ? "Si vas a cubrir a alguien, abre su clase aquí abajo."
+                : "El día que haya clase, aquí podrás pasar lista."}
           </p>
         </EmptyStage>
       )}
 
       {today.length ? <DayBoard classes={today} now={now} currentId={current?.id} onOpen={open} /> : null}
+      {others.length ? (
+        <details className="mt-6" open={current?.ofOthers || !today.length || undefined}>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-club-soft hover:text-club-ink">
+            {others.length === 1 ? "Otra clase de hoy, que da otra persona" : `Otras ${others.length} clases de hoy, que dan otras personas`}
+          </summary>
+          <DayBoard classes={others} now={now} currentId={current?.id} onOpen={open} title="Las demás clases" />
+        </details>
+      ) : null}
 
       {pending ? <Pending pending={pending} missing={missing} now={now} links={links} onOpen={open} /> : null}
 

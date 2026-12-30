@@ -5,7 +5,8 @@ import { Leotard } from "../Leotard";
 
 interface GroupPickerProps {
   groups: ReadonlyArray<Pick<AthleteList["groups"][number], "groupId" | "name" | "look">>;
-  value: string | null;
+  /** Several when more than one may be chosen. */
+  value: string | null | readonly string[];
   onChange: (groupId: string) => void;
   /** Says what the choice is for; read aloud. */
   labelledBy: string;
@@ -23,7 +24,7 @@ export function GroupPicker({ groups, value, onChange, labelledBy }: GroupPicker
         <button
           key={group.groupId}
           type="button"
-          aria-pressed={group.groupId === value}
+          aria-pressed={Array.isArray(value) ? value.includes(group.groupId) : group.groupId === value}
           onClick={() => onChange(group.groupId)}
           className="grid justify-items-center gap-1.5 rounded-2xl bg-club-fill px-1.5 py-2.5 text-center text-sm font-semibold leading-tight aria-pressed:shadow-[inset_0_0_0_3px_var(--club-ink)]"
         >
