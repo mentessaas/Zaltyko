@@ -22,10 +22,10 @@ export function familyQuestion({ adult, families }: FamilyMatch): string {
   return `${adult} ya está en el club${one!.gymnasts.length ? `, con ${names(one!.gymnasts)}` : ""}. ¿Es la misma familia?`;
 }
 
-/** What sharing a family changes, before she says yes: nobody can take it back from a screen. */
+/** What sharing a family changes, before she says yes. */
 export function familyMeans({ families }: FamilyMatch, girl: string): string {
   const payer = families.length === 1 ? families[0]!.payer : null;
-  return `${families.length === 1 ? "Si lo es" : "Si va con una"}, sus cuotas irán juntas${payer ? `, las paga ${payer}` : ""} y quien ya entra en Zaltyko por esa familia verá también a ${girl}. Después no se pueden separar desde aquí.`;
+  return `${families.length === 1 ? "Si lo es" : "Si va con una"}, sus cuotas irán juntas${payer ? `, las paga ${payer}` : ""} y quien ya entra en Zaltyko por esa familia verá también a ${girl}. Si te equivocas, se separan desde su ficha.`;
 }
 
 /** Each family by who is in it, and the one that is none of them. */

@@ -334,7 +334,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
             {said("who")}
             {families.some(({ familyId }) => familyId === chosen) ? (
               <p className="text-[15px] text-club-soft">
-                Será la misma familia: sus cuotas irán juntas, y quien ya entra en Zaltyko por ella verá también a {girl.givenName}. Después no se pueden separar desde aquí.
+                Será la misma familia: sus cuotas irán juntas, y quien ya entra en Zaltyko por ella verá también a {girl.givenName}. Si te equivocas, se separan desde su ficha.
               </p>
             ) : null}
           </div>

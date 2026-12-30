@@ -219,6 +219,34 @@ export async function pendingFeesByFamily(
   return { items: row.items, totals: row.totals, total: row.total, page: input.page, pageSize: input.pageSize };
 }
 
+/**
+ * The telephone of who pays what each family owes. Apart, so nobody else who reads what is owed carries it. Nothing when two people
+ * pay: the message has one total. A telephone is a contact of the family, so it needs every site, as in the record.
+ */
+export async function payerPhones(access: DirectoryAccess, familyIds: readonly string[]): Promise<Record<string, string>> {
+  if (!access.canSeeMoney || !access.canSeeFamily || !familyIds.length) return {};
+  const { rows } = await db.execute(sql`
+    with payer as (
+      select charge.family_id, min(who.guardian_id::text)::uuid as guardian_id
+      from zaltyko.charges as charge
+      join zaltyko.invoices as invoice on invoice.organization_id = charge.organization_id and invoice.id = charge.invoice_id
+      left join zaltyko.family_payers as who
+        on who.organization_id = charge.organization_id and who.id = coalesce(charge.family_payer_id, invoice.family_payer_id)
+      where charge.organization_id = ${access.organizationId}::uuid and charge.status in ('due', 'partially_paid')
+        and invoice.status not in ('draft', 'void') and ${inSites(access, sql`charge.location_id`)}
+        and charge.family_id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(familyIds)}::jsonb))
+      group by charge.family_id
+      having count(distinct who.guardian_id) = 1 and count(*) = count(who.guardian_id)
+    )
+    select payer.family_id::text as "familyId", contact.value as phone
+    from payer
+    join zaltyko.guardians as guardian on guardian.organization_id = ${access.organizationId}::uuid and guardian.id = payer.guardian_id and guardian.is_active
+    join zaltyko.guardian_contacts as contact
+      on contact.organization_id = guardian.organization_id and contact.guardian_id = guardian.id and contact.kind = 'phone' and contact.is_primary
+  `);
+  return Object.fromEntries((rows as Array<{ familyId: string; phone: string }>).map(({ familyId, phone }) => [familyId, phone]));
+}
+
 export function listPendingFees(
   scope: OwnerScope,
   input: { page: number; pageSize: number; groupId?: string; extra?: ExtraFilter; monthOnly?: boolean }

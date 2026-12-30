@@ -66,6 +66,8 @@ export type AthleteRecord = {
   /** Absent when the member may not see families. */
   family?: Array<{
     familyId: string;
+    /** Who else is in it. The demo says nothing. */
+    sisters?: Array<{ athleteId: string; name: string }>;
     guardians: Array<{
       guardianId: string;
       name: string;
@@ -98,6 +100,12 @@ async function readFamily(access: DirectoryAccess, athleteId: string): Promise<N
   )`;
   const result = await db.execute(sql`
     select family.id::text as "familyId",
+      coalesce((select jsonb_agg(jsonb_build_object('athleteId', other.athlete_id, 'name', ${displayName(sql.raw("girl"))}) order by girl.given_name, girl.family_name, other.athlete_id)
+        from zaltyko.family_members as other
+        join zaltyko.athletes as sister on sister.organization_id = other.organization_id and sister.id = other.athlete_id
+        join zaltyko.people as girl on girl.organization_id = sister.organization_id and girl.id = sister.person_id
+        where other.organization_id = family.organization_id and other.family_id = family.id and other.ends_on is null
+          and other.athlete_id <> ${athleteId}::uuid), '[]'::jsonb) as sisters,
       coalesce(jsonb_agg(jsonb_build_object(
         'guardianId', guardian.id, 'name', ${displayName(sql.raw("person"))}, 'relationship', link.relationship,
         'isPayer', exists (
@@ -120,7 +128,7 @@ async function readFamily(access: DirectoryAccess, athleteId: string): Promise<N
     where member.organization_id = ${access.organizationId}::uuid
       and member.athlete_id = ${athleteId}::uuid
       and (member.ends_on is null or member.ends_on >= current_date)
-    group by family.id
+    group by family.organization_id, family.id
     order by family.id
     limit 20
   `);

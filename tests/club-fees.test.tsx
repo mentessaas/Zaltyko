@@ -7,7 +7,7 @@ const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/owner/payments" }));
 
 import { amountText, parseAmount, splitPayment } from "@/components/club/fees/amounts";
-import { ClubFees, type ClubFeesProps } from "@/components/club/fees/ClubFees";
+import { ClubFees, reminderText, type ClubFeesProps } from "@/components/club/fees/ClubFees";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 import { resolveLeotards } from "@/lib/club-ui/design";
 import type { FamilyPendingFees, PendingCharge } from "@/modules/owner-directory/application/pending-fees";
@@ -254,12 +254,55 @@ describe("reminding", () => {
     // What can be put right leads to where it is.
     const without = { can: false, why: "no_email" as const, last: null };
     view.rerender(<ClubFees {...props({ reminders: { more: false, of: { c1: without, c2: without } } })} />);
-    expect(screen.getByRole("link", { name: "Falta su correo para recordarle" }).getAttribute("href")).toBe("/owner/athletes?organizationId=org&athleteId=Alma");
+    expect(screen.getByRole("link", { name: "Falta su teléfono o su correo para recordarle" }).getAttribute("href")).toBe("/owner/athletes?organizationId=org&athleteId=Alma");
     view.rerender(<ClubFees {...props({ reminders: null })} />);
     expect(screen.queryByRole("button", { name: /Recordar/ })).toBeNull();
     // In a big club not everything is read: the message itself will say.
     view.rerender(<ClubFees {...props({ reminders: { more: true, of: {} } })} />);
     expect(screen.getByRole("button", { name: "Recordar a Pilar Vidal" })).toBeTruthy();
+  });
+});
+
+describe("reminding by WhatsApp", () => {
+  const phones = { vidal: "+34 600 000 000" };
+  const link = () => screen.getByRole("link", { name: "Abrirlo en WhatsApp" }).getAttribute("href")!;
+
+  it("has the message ready for who has no e-mail, with what is late and nothing else, and sends nothing itself", async () => {
+    const without = { can: false, why: "no_email" as const, last: null };
+    render(<ClubFees {...props({ phones, clubName: "Club Marea", reminders: { more: false, of: { c1: without, c2: without, c3: without } } })} />);
+    expect(screen.queryByText(/para recordarle/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Recordar a Pilar Vidal" }));
+    const url = new URL(link());
+    expect(url.origin + url.pathname).toBe("https://wa.me/34600000000");
+    expect(url.searchParams.get("text")!.replace(/\s/g, " ")).toBe(
+      "Hola, Pilar. Te escribimos de Club Marea. Queda pendiente la cuota de diciembre de Alma Vidal y Noa Vidal: 90 €. Se podía pagar hasta el 5 de diciembre. Si ya lo has pagado, no hagas caso de este mensaje. ¡Gracias!"
+    );
+    expect(screen.queryByRole("button", { name: "Enviar por correo" })).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("goes beside the e-mail when there are both", async () => {
+    answer = () => ({ samples: [{ recipient: "p***@example.invalid", chargeCount: 2, subject: "Cuota pendiente", text: "Hola, Pilar" }] });
+    render(<ClubFees {...props({ phones })} />);
+    await user.click(screen.getByRole("button", { name: "Recordar a Pilar Vidal" }));
+    expect(await screen.findByRole("button", { name: "Enviar por correo" })).toBeTruthy();
+    expect(link()).toContain("wa.me/34600000000");
+  });
+
+  it("is not for who pays with an automatic charge, nor for a telephone without its country", () => {
+    const itself = { can: false, why: "automatic_collection" as const, last: null };
+    const view = render(<ClubFees {...props({ phones, reminders: { more: false, of: { c1: itself, c2: itself, c3: itself } } })} />);
+    expect(screen.queryByRole("button", { name: /Recordar/ })).toBeNull();
+    view.rerender(<ClubFees {...props({ phones: { vidal: "600000000" }, reminders: null })} />);
+    expect(screen.queryByRole("button", { name: /Recordar/ })).toBeNull();
+    // Not known if it is charged by itself: it is not offered.
+    view.rerender(<ClubFees {...props({ phones, reminders: { more: true, of: {} } })} />);
+    expect(screen.queryByRole("link", { name: /WhatsApp/ })).toBeNull();
+  });
+
+  it("says the last day as it is at the club, not in Madrid", () => {
+    const family = { ...VIDAL, charges: [charge("m", "Alma", 4500, "2027-01-01", false, { dueAt: "2027-01-06T05:59:59Z" })] };
+    expect(reminderText(family, { timezone: "America/Mexico_City" })).toContain("hasta el 5 de enero");
   });
 });
 
