@@ -227,6 +227,12 @@ export function RegisterForm({
         });
         return;
       }
+      // With confirmation by e-mail on, a known address is no error: Supabase answers with
+      // a made-up user without identities and sends nothing. Nobody should wait for that e-mail.
+      if (!data.session && data.user?.identities?.length === 0) {
+        refuse("email", "Ese correo ya tiene cuenta", authErrorWords({ code: "user_already_exists" }));
+        return;
+      }
       signupPhase = "account_created";
 
       // Signed in, the next screen says what comes now; a notice on top of it covers its button.
