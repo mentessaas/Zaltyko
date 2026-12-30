@@ -172,6 +172,7 @@ describe.skipIf(!disposablePgEnabled)("gymnast list, record, fees and search on 
     expect(body.family).toEqual([
       {
         familyId: mine.perez.familyId,
+        sisters: expect.any(Array),
         guardians: [expect.objectContaining({ name: "Marta Tutora", isPayer: true, email: "marta-MIA@example.invalid", phone: "+34600112233" })],
       },
     ]);

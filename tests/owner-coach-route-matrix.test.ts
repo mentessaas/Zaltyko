@@ -206,6 +206,8 @@ const deniedCases: DeniedCase[] = [
   { route: "owner/athlete-intake/route.ts", method: "GET", area: "gimnastas", load: () => import("@/app/api/v1/owner/athlete-intake/route"), path: (t) => `/api/v1/owner/athlete-intake${query({ organizationId: t.organizationId })}` },
   { route: "owner/athletes/[athleteId]/route.ts", method: "GET", area: "gimnastas", load: () => import("@/app/api/v1/owner/athletes/[athleteId]/route"), params: { athleteId: e }, path: (t) => `/api/v1/owner/athletes/${e}${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
   { route: "owner/athletes/[athleteId]/archive/route.ts", method: "POST", area: "gimnastas", load: () => import("@/app/api/v1/owner/athletes/[athleteId]/archive/route"), params: { athleteId: e }, path: () => `/api/v1/owner/athletes/${e}/archive`, body: (t) => ({ organizationId: t.organizationId, locationId: t.locationId }) },
+  { route: "owner/athletes/[athleteId]/pause/route.ts", method: "GET", area: "gimnastas", load: () => import("@/app/api/v1/owner/athletes/[athleteId]/pause/route"), params: { athleteId: e }, path: (t) => `/api/v1/owner/athletes/${e}/pause${query({ organizationId: t.organizationId, to: "pause" })}` },
+  { route: "owner/athletes/[athleteId]/pause/route.ts", method: "POST", area: "gimnastas", load: () => import("@/app/api/v1/owner/athletes/[athleteId]/pause/route"), params: { athleteId: e }, path: () => `/api/v1/owner/athletes/${e}/pause`, body: (t) => ({ organizationId: t.organizationId, to: "pause" }) },
   { route: "owner/athletes/[athleteId]/archive/route.ts", method: "DELETE", area: "gimnastas", load: () => import("@/app/api/v1/owner/athletes/[athleteId]/archive/route"), params: { athleteId: e }, path: () => `/api/v1/owner/athletes/${e}/archive`, body: (t) => ({ organizationId: t.organizationId, locationId: t.locationId }) },
   { route: "owner/families/options/route.ts", method: "GET", area: "gimnastas", load: () => import("@/app/api/v1/owner/families/options/route"), path: (t) => `/api/v1/owner/families/options${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
   { route: "owner/guardians/[guardianId]/contacts/route.ts", method: "GET", area: "gimnastas", load: () => import("@/app/api/v1/owner/guardians/[guardianId]/contacts/route"), params: { guardianId: e }, path: (t) => `/api/v1/owner/guardians/${e}/contacts${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
@@ -739,6 +741,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   // Who pays and the adults of a family: owner or admin with every site, checked again in the transaction (tests/family-adults-*.test.ts).
   "POST owner/families/payers/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },
+  "DELETE owner/athletes/[athleteId]/family/route.ts": { guard: "resolveOwnerScope" },
   // What is charged besides the month: owner or administrator with each site, checked again in the transaction (tests/extra-charges-*.test.ts).
   "POST owner/extra-charges/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   // The register of federation licences: owner or administrator with every site, checked again in the transaction (tests/licences-*.test.ts).

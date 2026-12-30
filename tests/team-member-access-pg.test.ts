@@ -40,12 +40,15 @@ import {
   acceptCanonicalTeamInvitation,
   createCanonicalTeamInvitation,
   listCanonicalTeamAccess,
+  reissueCanonicalTeamInvitation,
 } from "@/modules/staff/application/canonical-team-access";
 import {
   previewMemberAccess,
   returnMemberAccess,
   takeMemberAccess,
 } from "@/modules/staff/application/member-access";
+import { giveInvitedClasses } from "@/modules/staff/application/invited-groups";
+import { getClubDay } from "@/modules/owner-dashboard/application/club-day";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
 import { type Actor, seedAcademy } from "./helpers/group-class-fixture";
@@ -458,5 +461,93 @@ describe.skipIf(!disposablePgEnabled)("taking the access of somebody of the team
     expect(seen(after.withoutAccess)).toEqual([["Marta Gil", "give"], ["Luz Gil", "give"]]);
     // Coordination still sees hers, and nobody else's.
     expect(seen((await team(nora)).withoutAccess)).toEqual([["Marta Gil", "give"]]);
+  });
+
+  describe("the groups chosen when she is invited", () => {
+    /** Invited in the name of `actor`, with an account that can accept. */
+    async function invited(c: Awaited<ReturnType<typeof club>>, groupIds: string[], extra: { actor?: Actor; role?: "coach" | "manager"; locationIds?: string[] } = {}) {
+      const userId = randomUUID();
+      const email = `ci-${userId}@example.invalid`;
+      await db.execute(sql`insert into auth.users (id, email, email_confirmed_at, created_at) values (${userId}::uuid, ${email}, now(), now() + interval '1 hour')`);
+      await db.execute(sql`insert into auth.identities (provider_id, user_id, identity_data, provider)
+        values (${userId}, ${userId}::uuid, ${JSON.stringify({ sub: userId, email })}::jsonb, 'email')`);
+      const created = await createCanonicalTeamInvitation({
+        organizationId: c.organizationId, actor: extra.actor ?? c.owner, email, role: extra.role ?? "coach", locationIds: extra.locationIds ?? [c.north],
+        givenName: "Eva", familyName: "Sanz", groupIds, idempotencyKey: key(),
+      });
+      return { userId, created, accept: { userId, token: created.token!, idempotencyKey: key() } };
+    }
+    async function groups(c: Awaited<ReturnType<typeof club>>) {
+      const add = async (name: string, locationId: string) => {
+        const [groupId, classId] = [await c.group(name, { locationId }), await c.classTemplate(name, { locationId })];
+        await c.link(groupId, classId);
+        return { groupId, classId };
+      };
+      return { base: await add("Base", c.north), mini: await add("Mini", c.north), sur: await add("Sur", c.south) };
+    }
+    const given = async (organizationId: string) =>
+      (await db.execute(sql`select class_template_id::text as id, staff_profile_id::text as who from zaltyko.class_template_staff
+        where organization_id = ${organizationId}::uuid`)).rows;
+
+    it("gives her their classes and the days to come when she comes in, and never again", async () => {
+      const c = await club("HER GROUPS");
+      const { base } = await groups(c);
+      const day = await c.session(base.classId, later(3));
+      const { accept } = await invited(c, [base.groupId]);
+      expect(await given(c.organizationId)).toEqual([]);
+      const { membership } = await acceptCanonicalTeamInvitation(accept);
+      // As the route does after answering.
+      const give = () => giveInvitedClasses({ memberId: membership.id, staffProfileId: membership.staffProfileId });
+      await give();
+      expect(await given(c.organizationId)).toEqual([{ id: base.classId, who: membership.staffProfileId }]);
+      const days = await db.execute(sql`select staff_profile_id::text as who from zaltyko.session_staff where session_id = ${day}::uuid`);
+      expect(days.rows).toEqual([{ who: membership.staffProfileId }]);
+      // Somebody takes her out: repeating the request does not put her back.
+      await db.execute(sql`delete from zaltyko.class_template_staff where organization_id = ${c.organizationId}::uuid`);
+      expect((await acceptCanonicalTeamInvitation(accept)).replayed).toBe(true);
+      await give();
+      expect(await given(c.organizationId)).toEqual([]);
+    });
+
+    it("lets her in when a class has gone, beside who already gives it, and keeps them in a new link", async () => {
+      const c = await club("HER GROUPS LATER");
+      const { base, mini } = await groups(c);
+      const marta = await c.person("Marta", "coach", c.north);
+      await db.execute(sql`insert into zaltyko.class_template_staff (organization_id, class_template_id, staff_profile_id) values (${c.organizationId}::uuid, ${mini.classId}::uuid, ${marta.profileId}::uuid)`);
+      const { userId, created } = await invited(c, [base.groupId, mini.groupId]);
+      const again = await reissueCanonicalTeamInvitation({ organizationId: c.organizationId, actor: c.owner, invitationId: created.invitation.id, revision: created.invitation.revision, idempotencyKey: key() });
+      await db.execute(sql`update zaltyko.class_templates set status = 'archived' where id = ${base.classId}::uuid`);
+      const { membership } = await acceptCanonicalTeamInvitation({ userId, token: again.token!, idempotencyKey: key() });
+      await giveInvitedClasses({ memberId: membership.id, staffProfileId: membership.staffProfileId });
+      expect((await given(c.organizationId)).map(({ id, who }) => [id, who]).sort()).toEqual([[mini.classId, marta.profileId], [mini.classId, membership.staffProfileId]].sort());
+    });
+
+    it("refuses groups of another site and of another academy, and for who coordinates", async () => {
+      const c = await club("NOT HER GROUPS");
+      const [{ base, sur }, other] = [await groups(c), await groups(await club("STRANGE GROUPS"))];
+      for (const id of [sur.groupId, other.base.groupId]) await expect(invited(c, [id])).rejects.toMatchObject({ status: 422 });
+      await expect(invited(c, [base.groupId], { role: "manager" })).rejects.toThrow();
+    });
+  });
+
+  it("tells a coach in Hoy which classes somebody else gives, and only a coach", async () => {
+    const c = await club("HERS");
+    const [marta, nora] = [await c.person("Marta", "coach", c.north), await c.person("Nora", "coach", c.north)];
+    // Around now: a class of today at the site whatever the hour this runs.
+    const at = new Date();
+    const add = async (title: string, ...who: string[]) => {
+      const classId = await c.classTemplate(title);
+      await c.link(await c.group(title), classId);
+      const id = await c.session(classId, at);
+      await c.name(id, ...who);
+      return id;
+    };
+    const [hers, both, others, nobody] = [await add("Suya", marta.profileId), await add("De las dos", marta.profileId, nora.profileId), await add("De Nora", nora.profileId), await add("De nadie")];
+    const seen = async (actor: Actor) => {
+      const scope = await resolveOwnerScope({ userId: actor.userId, organizationId: c.organizationId, surface: "coach_operations" });
+      return Object.fromEntries((await getClubDay({ scope })).map((item) => [item.id, item.ofOthers === true]));
+    };
+    expect(await seen(marta)).toEqual({ [hers]: false, [both]: false, [others]: true, [nobody]: false });
+    expect(Object.values(await seen(c.owner))).toEqual([false, false, false, false]);
   });
 });

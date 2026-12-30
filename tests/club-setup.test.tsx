@@ -13,6 +13,8 @@ import { ListStep } from "@/components/club/setup/ListStep";
 import { WeekStep } from "@/components/club/setup/WeekStep";
 import { resolveLeotards } from "@/lib/club-ui/design";
 
+import { readListFees } from "@/lib/club-ui/list-fees";
+
 const ORG = "a0000000-0000-4000-8000-000000000001";
 const receipt = { organizationId: ORG, locationId: "a0000000-0000-4000-8000-000000000002", memberId: "a0000000-0000-4000-8000-000000000003" };
 const line = (row: number, givenName: string, familyName: string, group: string | null, extra: Partial<ReadLine> = {}): ReadLine => ({
@@ -250,6 +252,23 @@ describe("the gymnasts", () => {
     start();
     await paste();
     expect(screen.getByText(/No usamos las columnas «Cuota» y «Talla»/).textContent).toContain("Lo que paga cada grupo lo pones después, en Cobros.");
+  });
+
+  it("keeps what her list says that each one pays, to propose it in Cobros, and nothing else of anybody", async () => {
+    localStorage.clear();
+    const before = answer;
+    answer = (call) => {
+      const data = before(call);
+      return call.url.includes("/preview") ? { ...(data as object), headers: ["Nombre", "Cuota", "Talla"], mapping: { givenName: 0 }, fees: { header: 1, byRow: { 1: "45 €", 2: "45", 3: "30,50" } } } : data;
+    };
+    start();
+    await paste();
+    expect(screen.getByText(/Te las propondremos en Cobros/)).toBeTruthy();
+    expect(screen.getByText(/No usamos la columna «Talla»/).textContent).not.toContain("Cobros");
+    await accept();
+    await saved();
+    expect(readListFees(ORG)).toEqual({ "base 1": ["45 €", "45"], "ritmica mini": ["30,50"] });
+    expect(JSON.stringify({ ...localStorage })).not.toMatch(/Ana|García/);
   });
 
   it("shows them by group, creates the groups and only then saves them", async () => {

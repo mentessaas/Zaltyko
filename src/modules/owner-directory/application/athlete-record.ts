@@ -3,6 +3,9 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { Leotard as ClubLeotard } from "@/lib/club-ui/design";
 import type { GymnastLook } from "@/lib/gymnast-avatar/look";
+import { logger } from "@/lib/logger";
+import { type GuardianAccess, readGuardiansAccess } from "@/modules/family-access/application/guardian-invitations";
+import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-access-contract";
 import { getClubAvatar } from "@/modules/gymnast-avatar/application/gymnast-avatar-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -66,6 +69,8 @@ export type AthleteRecord = {
   /** Absent when the member may not see families. */
   family?: Array<{
     familyId: string;
+    /** Who else is in it. The demo says nothing. */
+    sisters?: Array<{ athleteId: string; name: string }>;
     guardians: Array<{
       guardianId: string;
       name: string;
@@ -73,6 +78,8 @@ export type AthleteRecord = {
       isPayer: boolean;
       email: string | null;
       phone: string | null;
+      /** Absent while families cannot sign in to the club. */
+      access?: GuardianAccess;
     }>;
   }>;
   /** What her families owe. Absent when the member may not see money. */
@@ -98,6 +105,12 @@ async function readFamily(access: DirectoryAccess, athleteId: string): Promise<N
   )`;
   const result = await db.execute(sql`
     select family.id::text as "familyId",
+      coalesce((select jsonb_agg(jsonb_build_object('athleteId', other.athlete_id, 'name', ${displayName(sql.raw("girl"))}) order by girl.given_name, girl.family_name, other.athlete_id)
+        from zaltyko.family_members as other
+        join zaltyko.athletes as sister on sister.organization_id = other.organization_id and sister.id = other.athlete_id
+        join zaltyko.people as girl on girl.organization_id = sister.organization_id and girl.id = sister.person_id
+        where other.organization_id = family.organization_id and other.family_id = family.id and other.ends_on is null
+          and other.athlete_id <> ${athleteId}::uuid), '[]'::jsonb) as sisters,
       coalesce(jsonb_agg(jsonb_build_object(
         'guardianId', guardian.id, 'name', ${displayName(sql.raw("person"))}, 'relationship', link.relationship,
         'isPayer', exists (
@@ -120,7 +133,7 @@ async function readFamily(access: DirectoryAccess, athleteId: string): Promise<N
     where member.organization_id = ${access.organizationId}::uuid
       and member.athlete_id = ${athleteId}::uuid
       and (member.ends_on is null or member.ends_on >= current_date)
-    group by family.id
+    group by family.organization_id, family.id
     order by family.id
     limit 20
   `);
@@ -136,6 +149,22 @@ async function familyIdsOf(access: DirectoryAccess, athleteId: string): Promise<
     limit 20
   `);
   return result.rows.map((row) => String(row.id));
+}
+
+type Families = NonNullable<AthleteRecord["family"]>;
+
+/** Who of them signs in. Without it the rest of the record still opens. */
+async function withAccess(families: Families, at: { organizationId: string; locationId?: string; actor: { userId: string; memberId: string } }): Promise<Families> {
+  const { locationId } = at;
+  if (!locationId || !isFamilyAccessFlagOn()) return families;
+  try {
+    const guardianIds = [...new Set(families.flatMap(({ guardians }) => guardians.map(({ guardianId }) => guardianId)))];
+    const found = await readGuardiansAccess({ ...at, locationId, guardianIds });
+    return families.map((family) => ({ ...family, guardians: family.guardians.map((adult) => ({ ...adult, access: found[adult.guardianId] })) }));
+  } catch (error) {
+    logger.warn("club.record_family_access_failed", { errorName: error instanceof Error ? error.name : "unknown" });
+    return families;
+  }
 }
 
 async function readLevels(
@@ -251,7 +280,15 @@ export async function getAthleteRecord(
   for (const mark of attendance) counts[mark.status] += 1;
   const trainsAt = [...new Set([...groups, ...classes].map((item) => item.locationId))];
   const [family, fees, levels, looks, avatar] = await Promise.all([
-    access.canSeeFamily ? readFamily(access, input.athleteId) : null,
+    access.canSeeFamily
+      ? readFamily(access, input.athleteId).then((families) =>
+          withAccess(families, {
+            organizationId: access.organizationId,
+            locationId: trainsAt[0] ?? scope.selectedLocationId ?? scope.locations[0]?.id,
+            actor: { userId: input.userId, memberId: scope.member.id },
+          })
+        )
+      : null,
     access.canSeeMoney
       ? familyIdsOf(access, input.athleteId).then((familyIds) =>
           pendingFeesByFamily(access, { page: 1, pageSize: 20, familyIds })

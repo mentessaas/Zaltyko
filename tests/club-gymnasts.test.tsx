@@ -717,3 +717,153 @@ describe("leaving the club and coming back", () => {
     expect(screen.queryByRole("button", { name: "Deja el club" })).toBeNull();
   });
 });
+
+describe("two families joined by mistake", () => {
+  const adult = (guardianId: string, name: string, isPayer = false) => ({ guardianId, name, relationship: "parent", isPayer, email: null, phone: null });
+  const shared = { familyId: "f1", sisters: [{ athleteId: "vera", name: "Vera Ruiz" }], guardians: [adult("pilar", "Pilar Vidal", true), adult("marta", "Marta Campos")] };
+  const open = async (family: AthleteRecord["family"]) => {
+    answers = [[/family$/, () => ({ familyId: "f2", replayed: false })], [/record/, () => record(NOA, { family })], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, canPlace: true, edit: { country: "ES" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Familia" });
+  };
+  const sent = () => asked.filter(({ url }) => url.endsWith("/family"));
+
+  it("says who goes with her and what changes, and somebody stays with the others", async () => {
+    await open([shared]);
+    await user.click(screen.getByRole("button", { name: "No son familia: separar" }));
+    expect(screen.getByText("¿Noa no es de la familia de Vera Ruiz?")).toBe(document.activeElement);
+    expect(screen.getByText(/ahora no tiene a nadie apuntado/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Marta Campos" }));
+    expect(screen.getByText(/van aparte, a nombre de Marta Campos/)).toBeTruthy();
+    expect(screen.getByText("Pilar Vidal ya no verá a Noa en Zaltyko.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Pilar Vidal" }));
+    expect(screen.getByText(/^Tendrás que decir quién paga las de Vera Ruiz\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Separar las familias" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Alguien tiene que quedarse con Vera Ruiz.");
+    expect(sent()).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Pilar Vidal" }));
+    await user.dblClick(screen.getByRole("button", { name: "Separar las familias" }));
+    expect(await screen.findByText("Noa ya tiene su propia familia.")).toBeTruthy();
+    expect(sent().map(({ init }) => [init!.method, JSON.parse(String(init!.body))])).toEqual([["DELETE", { organizationId: "org", familyId: "f1", sisters: ["vera"], adults: ["marta"] }]]);
+  });
+
+  it("is not there for who shares it with nobody", async () => {
+    await open([{ ...shared, sisters: [] }]);
+    expect(screen.queryByRole("button", { name: /separar/ })).toBeNull();
+  });
+});
+
+describe("some weeks without coming", () => {
+  const months = (state: string, amountCents: number | null = null) => ({ state, amountCents });
+  const open = async (extra: Partial<AthleteRecord> = {}, preview: object = {}) => {
+    answers = [[/pause/, (_url, init) => (init?.method === "POST" ? { athleteId: "noa", replayed: false } : preview)], [/record/, () => record(NOA, extra)], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, edit: { country: "ES" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Entrena" });
+  };
+  const posts = () => asked.filter(({ url, init }) => url.includes("/pause") && init?.method === "POST").map(({ init }) => JSON.parse(String(init!.body)));
+
+  it("says what stops, with the fee, and does it once", async () => {
+    await open({}, { athleteId: "noa", to: "pause", groups: ["Base 3"], classes: ["Base tarde"], invoices: [{ locationId: "l", months: [
+      { month: "2026-12", before: months("goes_out", 4500), after: months("not_on_it") }, { month: "2027-01", before: months("goes_out", 4500), after: months("not_on_it") },
+    ] }] });
+    await user.click(screen.getByRole("button", { name: "No viene unas semanas" }));
+    expect(await screen.findByText("¿Noa deja de venir unas semanas?")).toBe(document.activeElement);
+    expect(screen.getByText("Desde hoy no sale en las listas de Base 3 y Base tarde. Se le guarda el sitio.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "prepárala antes" }).getAttribute("href")).toContain("servicePeriod=2026-12");
+    expect(screen.getByText("No se le prepara la cuota de enero si sigue en pausa.")).toBeTruthy();
+    expect(posts()).toEqual([]);
+    await user.dblClick(screen.getByRole("button", { name: "Sí, en pausa" }));
+    expect(await screen.findByText("Noa está en pausa.")).toBeTruthy();
+    expect(posts()).toEqual([{ organizationId: "org", to: "pause" }]);
+  });
+
+  it("with one class paused and another going on, offers both and says which", async () => {
+    const one = (name: string, status: "paused" | "active") => ({ enrollmentId: name, classTemplateId: name, name, locationId: "l", status, startsOn: "2026-09-01", schedule: [] });
+    await open({ classes: [one("Viernes", "paused"), one("Lunes", "active")] as AthleteRecord["classes"] }, { athleteId: "noa", to: "pause", groups: [], classes: ["Lunes"], stays: [{ name: "Ballet", startsOn: null }, { name: "Sábado", startsOn: "2027-01-08" }] });
+    expect(screen.getByText("En pausa en Viernes.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Vuelve a entrenar" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "No viene unas semanas" }));
+    expect((await screen.findByText(/^Ballet no se pausa/)).textContent).toBe("Ballet no se pausa: está de prueba.");
+    expect(screen.getByText(/^Sábado no se pausa/).textContent).toBe("Sábado no se pausa: empieza el 8 de enero.");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "No viene unas semanas" })).toBe(document.activeElement));
+  });
+
+  it("offers coming back to who is paused, and says that the month is whole", async () => {
+    const paused = <T extends { status: string }>(all: T[]) => all.map((item) => ({ ...item, status: "paused" }));
+    const now = record(NOA);
+    await open({ groups: paused(now.groups) as AthleteRecord["groups"], classes: [{ enrollmentId: "e", classTemplateId: "c", name: "Base tarde", locationId: "l", status: "paused", startsOn: "2026-09-01", schedule: [], fee: { name: "Cuota", amountCents: 4500, currency: "EUR" } }] }, { athleteId: "noa", to: "back", groups: ["Base 3"], classes: [], invoices: [{ locationId: "l", months: [{ month: "2026-12", before: months("not_on_it"), after: months("goes_out", 4500) }] }] });
+    expect(screen.getByText(/en pausa: guarda su sitio/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Vuelve a entrenar" }));
+    expect((await screen.findByText(/^Su cuota de diciembre sale entera/)).textContent!.replace(/\s/g, " ")).toBe("Su cuota de diciembre sale entera, 45 €.");
+    await user.click(screen.getByRole("button", { name: "Sí, vuelve" }));
+    await waitFor(() => expect(posts()).toEqual([{ organizationId: "org", to: "back" }]));
+  });
+});
+
+describe("somebody of her family signs in", () => {
+  const access = (extra: object = {}) => ({ status: "not_invited", athletes: ["Noa Campos", "Vera Ruiz"], sees: true, invitation: null, ...extra });
+  const open = async (hers: object, adult: object = {}, answer: unknown = { action: "invite", replayed: false, link: "https://zaltyko.test/familia/aceptar#token=abc", emailSent: true, invitationId: "i" }) => {
+    answers = [[/family-access/, () => answer], [/record/, () => record(NOA, { family: [{ familyId: "f", guardians: [{ guardianId: "g", name: "Marta Campos", relationship: "guardian", isPayer: true, email: "marta@example.invalid", phone: "+34600111222", access: access(hers), ...adult }] }] } as Partial<AthleteRecord>)], [/athletes\?/, () => list([NOA])]];
+    render(<ClubGymnasts {...props({ scope: { ...props().scope, club: "Club Alameda", edit: { country: "ES" } } })} />);
+    await user.click(screen.getByRole("button", { name: /Noa Campos/ }));
+    await screen.findByRole("heading", { name: "Familia" });
+  };
+  const sent = () => asked.filter(({ url }) => url.includes("family-access")).map(({ init }) => JSON.parse(String(init!.body)));
+
+  it("gives it once, saying first what she will see, and shows the link this once", async () => {
+    await open({});
+    await user.click(screen.getByRole("button", { name: "Darle acceso: Marta Campos" }));
+    expect(screen.getByText("¿Darle acceso a Marta?")).toBe(document.activeElement);
+    expect(screen.getByText("Verá el horario, la asistencia y los avisos de Noa y Vera, y las cuotas.")).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await user.dblClick(screen.getByRole("button", { name: "Sí, darle acceso" }));
+    expect(await screen.findByText("Le hemos mandado a Marta un correo con su enlace.")).toBeTruthy();
+    expect(sent()).toEqual([{ organizationId: "org", locationId: "l", action: "invite", guardianId: "g", grantViewAthletes: true }]);
+    const href = decodeURIComponent(screen.getByRole("link", { name: "Pasarlo por WhatsApp" }).getAttribute("href")!);
+    expect(href).toContain("seguir a Noa y Vera en Club Alameda: https://zaltyko.test/familia/aceptar#token=abc");
+    await user.click(screen.getByRole("button", { name: "Hecho" }));
+    expect(screen.queryByLabelText("Enlace de Marta Campos")).toBeNull();
+  });
+
+  it("says when the e-mail did not leave", async () => {
+    await open({}, { phone: null }, { action: "invite", replayed: false, link: "https://zaltyko.test/x", emailSent: false, invitationId: "i" });
+    await user.click(screen.getByRole("button", { name: "Darle acceso: Marta Campos" }));
+    await user.click(screen.getByRole("button", { name: "Sí, darle acceso" }));
+    expect(await screen.findByText("El correo a Marta no ha salido. Pásale tú el enlace.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Pasarlo por WhatsApp" })).toBeNull();
+  });
+
+  it("sends another link or cancels it while she has not signed in, keeping what the club chose", async () => {
+    await open({ status: "pending", sees: false, invitation: { id: "i", revision: 3, sentAt: "2026-12-28T10:00:00Z", otherEmail: false } });
+    expect(screen.getByText("Invitación mandada el 28 de diciembre: todavía no ha entrado.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" }));
+    expect(screen.getByText("Entrará sin ver a las gimnastas, como lo tenías puesto. Las cuotas sí las verá.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Anular la invitación: Marta Campos" }));
+    await user.click(screen.getByRole("button", { name: "Sí, anularla" }));
+    await waitFor(() => expect(sent()).toEqual([{ organizationId: "org", locationId: "l", action: "revoke", invitationId: "i", revision: 3 }]));
+  });
+
+  it("lets her go on when the club has to wait before sending another", async () => {
+    await open({ status: "pending", invitation: { id: "i", revision: 3, sentAt: null, otherEmail: false } }, {}, new Response(JSON.stringify({ ok: false, message: "Espera 10 minutos antes de enviar otra." }), { status: 409, headers: { "content-type": "application/json" } }));
+    expect(screen.getByText("Tiene su enlace: todavía no ha entrado.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" }));
+    await user.click(screen.getByRole("button", { name: "Sí, mandarlo" }));
+    expect((await screen.findByText("Espera 10 minutos antes de enviar otra.")).getAttribute("role")).toBe("alert");
+    expect(screen.getByRole("button", { name: "Mandarle otro enlace: Marta Campos" })).toBeTruthy();
+  });
+
+  it("says that the link no longer works after another e-mail is written", async () => {
+    await open({ status: "pending", invitation: { id: "i", revision: 3, sentAt: null, otherEmail: true } });
+    expect(screen.getByText("Su correo ha cambiado y el enlace de antes ya no le sirve: mándale otro.")).toBeTruthy();
+  });
+
+  it("asks for her e-mail first, and lets nobody be invited without it", async () => {
+    await open({}, { email: null });
+    expect(screen.getByText("No tiene acceso. Para dárselo hace falta su correo.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Darle acceso/ })).toBeNull();
+  });
+});

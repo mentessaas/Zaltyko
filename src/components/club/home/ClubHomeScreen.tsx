@@ -2,6 +2,8 @@ import { logger } from "@/lib/logger";
 import { getClubHome } from "@/modules/owner-dashboard/application/club-home";
 import { listJobQuestions } from "@/modules/coach-account/application/coach-profile";
 import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
+import { readFamilyAccessSummary } from "@/modules/family-access/application/guardian-invitations";
+import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-access-contract";
 import { listSeasonGroups } from "@/modules/group-season/application/season-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
@@ -20,7 +22,9 @@ export async function ClubHomeScreen({
   inviting?: boolean;
   newGroup?: boolean;
 }) {
-  const [home, canWrite, questions, seasons] = await Promise.all([
+  const { member, organization, locations } = scope;
+  const locationId = locations[0]?.id;
+  const [home, canWrite, questions, seasons, families] = await Promise.all([
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
     listJobQuestions({ organizationId: scope.organization.id, userId }),
@@ -29,6 +33,15 @@ export async function ClubHomeScreen({
       logger.error("club_home.seasons_failed", error instanceof Error ? new Error(error.name) : undefined);
       return null;
     }),
+    // The same who may give the access. Without it the club opens the same.
+    locationId && member.role !== "coach" && member.locationScopeMode === "all" && isFamilyAccessFlagOn()
+      ? readFamilyAccessSummary({ organizationId: organization.id, locationId, actor: { userId, memberId: member.id } })
+          .then((summary) => ({ ...summary, locationId }))
+          .catch((error: unknown) => {
+            logger.warn("club_home.families_failed", { errorName: error instanceof Error ? error.name : "unknown" });
+            return null;
+          })
+      : null,
   ]);
   return (
     <ClubShell
@@ -47,6 +60,7 @@ export async function ClubHomeScreen({
         canWrite={canWrite}
         questions={questions}
         seasons={seasons}
+        families={families}
       />
     </ClubShell>
   );

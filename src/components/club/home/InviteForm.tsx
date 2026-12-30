@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { clubRequest, commandKey, errorText } from "@/lib/club-ui/request";
-import type { ClubTeam, TeamPerson } from "@/modules/owner-dashboard/application/club-home";
+import type { ClubTeam, HomeGroup, TeamPerson } from "@/modules/owner-dashboard/application/club-home";
 import type { TeamInvitationResult, TeamInvitationRole } from "@/modules/staff/domain/team-access-contract";
 
 import { ClubButton, Segmented } from "../controls";
+import { GroupPicker } from "../gymnasts/GroupPicker";
 import { fieldClass, toggled } from "../schedule/fields";
 
 interface InviteFormProps {
@@ -14,6 +15,7 @@ interface InviteFormProps {
   /** Somebody already in the team, without an account. */
   person: TeamPerson | null;
   invite: NonNullable<ClubTeam["invite"]>;
+  groups: readonly HomeGroup[];
   onClose: () => void;
   onLink: (name: string, token: string, email: string) => void;
   /** It was created in an earlier attempt whose answer was lost: its link is only shown once. */
@@ -33,6 +35,7 @@ export function InviteForm({
   organizationId,
   person,
   invite,
+  groups,
   onClose,
   onLink,
   onWithoutLink,
@@ -43,6 +46,15 @@ export function InviteForm({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TeamInvitationRole>("coach");
   const [sites, setSites] = useState<string[]>(invite.sites.length === 1 ? [invite.sites[0]!.id] : []);
+  const [chosen, setChosen] = useState<string[]>([]);
+  // Only who trains gives classes, and only those of her sites.
+  const offered =
+    role === "coach" && invite.classes
+      ? groups
+          .filter(({ locationId }) => sites.includes(locationId))
+          // The same name may be in two of her sites.
+          .map((group) => (sites.length > 1 ? { ...group, name: `${group.name}, ${invite.sites.find(({ id: site }) => site === group.locationId)?.name ?? ""}` } : group))
+      : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef<{ body: string; value: string } | null>(null);
@@ -51,6 +63,7 @@ export function InviteForm({
     event.preventDefault();
     if (busy) return;
     if (!sites.length) return setError("Elige en qué sede.");
+    const hers = offered.map(({ groupId }) => groupId).filter((groupId) => chosen.includes(groupId)).sort();
     const givenName = names.givenName.trim();
     const familyName = names.familyName.trim();
     const body = JSON.stringify({
@@ -58,6 +71,7 @@ export function InviteForm({
       email: email.trim().toLowerCase(),
       role,
       locationIds: [...sites].sort(),
+      ...(hers.length ? { groupIds: hers } : {}),
       ...(person ? { staffProfileId: person.staffProfileId } : { givenName, familyName }),
     });
     if (key.current?.body !== body) key.current = { body, value: commandKey("club-invite") };
@@ -152,6 +166,15 @@ export function InviteForm({
               </button>
             ))}
           </div>
+        </div>
+      ) : null}
+      {offered.length ? (
+        <div className="grid gap-1.5">
+          <span id={`${id}-groups`} className="font-semibold">
+            Sus grupos, si ya los sabes
+          </span>
+          <GroupPicker groups={offered} value={chosen} onChange={(groupId) => setChosen((all) => toggled(all, groupId))} labelledBy={`${id}-groups`} />
+          <p className="text-club-soft">Al entrar tendrá puestas las clases de esos grupos, si no tienen ya seis personas. Luego puedes cambiarlo en Horario.</p>
         </div>
       ) : null}
       {error ? (

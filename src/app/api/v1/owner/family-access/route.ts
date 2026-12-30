@@ -6,6 +6,9 @@ import {
   withFamilyManager,
 } from "@/app/api/v1/family-access-route-helpers";
 
+/** Inviting everybody sends twenty e-mails, one after another. */
+export const maxDuration = 60;
+
 /**
  * Comandos de la academia sobre el acceso de familias al portal: invitar a un
  * tutor o a todos los que tienen correo, reenviar, revocar y retirar acceso.

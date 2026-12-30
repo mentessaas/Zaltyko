@@ -25,7 +25,7 @@ const TEAM: ClubTeam = {
   ],
   withoutAccess: [],
   invitations: [invitation()],
-  invite: { roles: ["coach", "manager"], sites: [{ id: "l", name: "Norte" }] },
+  invite: { roles: ["coach", "manager"], sites: [{ id: "l", name: "Norte" }], classes: true },
 };
 const academy = { organization: { id: "org", name: "Club Marea", legalName: null, countryCode: "ES", countryLabel: "España", defaultCurrency: "EUR", defaultTimezone: "Europe/Madrid", updatedAt: "2026-12-01T10:00:00.000000Z" }, programs: [], locations: [{ id: "l", name: "Norte", timezone: "Europe/Madrid", isActive: true }, { id: "old", name: "Vieja", timezone: "Europe/Madrid", isActive: false }], locationsTruncated: false, timezoneOptions: [], locationCapacity: {} } as unknown as ClubHomeProps["home"]["academy"];
 const props = (home: Partial<ClubHomeProps["home"]> = {}, extra: Partial<ClubHomeProps> = {}): ClubHomeProps => ({
@@ -208,6 +208,24 @@ describe("the team", () => {
     expect(await screen.findByText("Copiado. Pégalo en su conversación.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Hecho" }));
     expect(document.body.innerHTML).not.toContain(token);
+  });
+
+  it("offers her groups to who trains, not to who coordinates", async () => {
+    answer = () => ({ token: "T".repeat(43), replayed: false, invitation: { email: "luz@example.invalid" } });
+    render(<ClubHome {...props()} />);
+    await user.click(screen.getByRole("button", { name: "Invitar a Luz Rey" }));
+    const hers = () => screen.queryByRole("group", { name: "Sus grupos, si ya los sabes" });
+    await user.click(within(hers()!).getByRole("button", { name: "Mini" }));
+    await user.click(within(hers()!).getByRole("button", { name: "Base 3" }));
+    await user.click(within(hers()!).getByRole("button", { name: "Base 3" }));
+    expect(within(hers()!).getByRole("button", { name: "Mini", pressed: true })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Coordina" }));
+    expect(hers()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Entrena" }));
+    await user.type(screen.getByLabelText("Correo con el que va a entrar"), "luz@example.invalid");
+    await user.click(screen.getByRole("button", { name: "Crear su enlace" }));
+    await screen.findByRole("heading", { name: "El enlace de Luz Rey" });
+    expect(asked[0]!.body).toMatchObject({ role: "coach", groupIds: ["mini"] });
   });
 
   it("invites who is already in the team by her own record", async () => {
@@ -426,5 +444,55 @@ describe("the rest of the club", () => {
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(said()).toContain("Datos del club guardados."));
     expect(asked[0]!.body).toEqual({ organizationId: "org", expectedUpdatedAt: "2026-12-01T10:00:00.000000Z", name: "Club Marea Alta", legalName: null });
+  });
+});
+
+describe("the families that sign in", () => {
+  const families = { total: 40, inside: 5, waiting: 2, toInvite: 30, noEmail: 3, locationId: "l" };
+
+  it("invites them a few at a time, and says how it ended", async () => {
+    const batches = [{ invited: 20, emailed: 20, remaining: 10 }, { invited: 10, emailed: 9, remaining: 0 }];
+    answer = (method) => (method === "POST" ? { action: "invite_all", replayed: false, link: null, emailSent: null, invitationId: null, counts: { skippedNoEmail: 3, skippedExisting: 7, ...batches.shift() } } : {});
+    render(<ClubHome {...props({}, { families })} />);
+    expect(screen.getByText("5 de 40 personas ya tienen acceso")).toBeTruthy();
+    expect(screen.getByText("3 personas sin correo: no se les puede invitar")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Invitar a 30 personas" }));
+    expect(screen.getByText("¿Invitar a 30 personas?")).toBe(document.activeElement);
+    const sent = () => asked.filter(({ url }) => url === "/api/v1/owner/family-access");
+    expect(sent()).toHaveLength(0);
+    await user.dblClick(screen.getByRole("button", { name: "Sí, invitar" }));
+    await waitFor(() => expect(said()).toContain("Invitadas 30 personas. Un correo no ha salido: mándale otro enlace desde la ficha de su gimnasta."));
+    expect(sent().map(({ body }) => body)).toEqual(Array(2).fill({ organizationId: "org", locationId: "l", action: "invite_all", grantViewAthletes: true }));
+    expect(new Set(sent().map(({ headers }) => headers["idempotency-key"])).size).toBe(2);
+  });
+
+  const counts = (invited: number, emailed: number, remaining: number) => ({ action: "invite_all", replayed: false, link: null, counts: { invited, emailed, remaining } });
+  const start = async (answers: unknown[]) => {
+    answer = (method) => (method === "POST" ? answers.shift() : {});
+    render(<ClubHome {...props({}, { families })} />);
+    await user.click(screen.getByRole("button", { name: "Invitar a 30 personas" }));
+    await user.click(screen.getByRole("button", { name: "Sí, invitar" }));
+  };
+
+  it("goes on with the same request when the answer is lost halfway", async () => {
+    await start([counts(20, 20, 10), new Error("no signal"), { ...counts(10, 0, 0), replayed: true }]);
+    await user.click(await screen.findByRole("button", { name: "Volver a intentarlo" }));
+    await waitFor(() => expect(said()).toContain("Invitadas 30 personas. No sabemos si han salido todos los correos"));
+    const keys = asked.filter(({ method }) => method === "POST").map(({ headers }) => headers["idempotency-key"]);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[2]);
+  });
+
+  it("stops when no e-mail leaves, instead of leaving everybody invited", async () => {
+    await start([counts(20, 0, 10)]);
+    await waitFor(() => expect(said()).toContain("Hemos parado: quedan 10 personas por invitar."));
+    expect(asked.filter(({ method }) => method === "POST")).toHaveLength(1);
+  });
+
+  it("is not there for who does not run it, nor in a club without families", () => {
+    const { rerender } = render(<ClubHome {...props()} />);
+    expect(screen.queryByRole("heading", { name: "Familias" })).toBeNull();
+    rerender(<ClubHome {...props({}, { families: { ...families, total: 0 } })} />);
+    expect(screen.queryByRole("heading", { name: "Familias" })).toBeNull();
   });
 });

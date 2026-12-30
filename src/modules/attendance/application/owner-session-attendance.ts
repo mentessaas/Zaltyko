@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { notSuspended } from "@/lib/authz/not-suspended";
@@ -16,6 +16,7 @@ import {
   staffProfiles,
 } from "@/db/zaltyko-schema";
 import type { DatabaseClient } from "@/lib/db-transactions";
+import { notPausedOn } from "@/modules/enrollments/application/not-paused";
 import { MAX_CLASS_CAPACITY } from "@/modules/scheduling/domain/class-capacity";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -281,7 +282,8 @@ export async function loadOwnerSessionAttendanceRoster(
         eq(enrollments.classTemplateId, access.session.classTemplateId),
         inArray(enrollments.status, ["active", "trial"]),
         lte(enrollments.startsOn, effectiveDate),
-        or(isNull(enrollments.endsOn), gt(enrollments.endsOn, effectiveDate))
+        or(isNull(enrollments.endsOn), gt(enrollments.endsOn, effectiveDate)),
+        or(isNotNull(attendanceRecords.status), notPausedOn("enrollments", sql`${effectiveDate}::date`))
       )
     )
     .orderBy(people.familyName, people.givenName)

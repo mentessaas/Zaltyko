@@ -29,6 +29,12 @@ function inactiveAthleteIds(input: { organizationId: string; locationIds: string
       and e.status = 'active'
       and e.starts_on <= ${input.today}::date - ${INACTIVE_ATHLETE_DAYS}::int
       and (e.ends_on is null or e.ends_on > ${input.today}::date)
+      -- She has just come back from a pause.
+      and not exists (
+        select 1 from zaltyko.enrollment_pauses as pause
+        where pause.organization_id = e.organization_id and pause.enrollment_id = e.id
+          and pause.ends_on > ${input.today}::date - ${INACTIVE_ATHLETE_DAYS}::int
+      )
       and exists (
         select 1
         from zaltyko.sessions s

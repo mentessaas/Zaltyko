@@ -1,7 +1,7 @@
 /**
  * Turns the classified rows into the preview the Owner reviews.
  */
-import type { AthleteImportMapping } from "../../domain/athlete-import-rows";
+import { monthlyFeeColumn, type AthleteImportMapping } from "../../domain/athlete-import-rows";
 import type { ParsedImportFile } from "../athlete-import-file";
 import type { AthleteImportPreview, Classified, ImportContext } from "./model";
 
@@ -58,11 +58,15 @@ export function buildPreview(
   const newTutorKeys = new Set(
     created.filter((plan) => !plan.existingFamilyId && plan.row.guardian).map((plan) => plan.newFamilyKey)
   );
+  const fee = monthlyFeeColumn(file.headers, mapping);
   const statuses = classified.map((item) => item.preview.status);
   return {
     format: file.format,
     headers: file.headers,
     mapping,
+    ...(fee === null
+      ? {}
+      : { fees: { header: fee, byRow: Object.fromEntries(file.rows.flatMap(({ row, cells }) => (cells[fee]?.trim() ? [[row, cells[fee].trim().slice(0, 40)]] : []))) } }),
     mappingProblems: [],
     hiddenRows: file.hiddenRows,
     rows: classified.map((item) => item.preview),

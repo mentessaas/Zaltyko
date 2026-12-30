@@ -28,6 +28,8 @@ export interface ListRow extends Omit<ReadLine["values"], "group"> {
   id: number;
   /** Empty: in no group yet. */
   group: string;
+  /** What her list says that she pays, as written. */
+  fee?: string;
 }
 
 export interface Left {
@@ -52,7 +54,7 @@ export const groupName = (written: string) => {
   return name.length === 1 ? `Grupo ${name}` : name;
 };
 
-export function readList(lines: readonly ReadLine[]): {
+export function readList(lines: readonly ReadLine[], fees: Readonly<Record<number, string>> = {}): {
   rows: ListRow[];
   /** Lines that will not be saved, with why. */
   left: Left[];
@@ -74,7 +76,7 @@ export function readList(lines: readonly ReadLine[]): {
       });
       continue;
     }
-    rows.push({ id: row, ...values, group: groupName(values.group ?? "") });
+    rows.push({ id: row, ...values, group: groupName(values.group ?? ""), ...(fees[row] ? { fee: fees[row] } : {}) });
     for (const { code, message } of issues) if (NOT_STORED.has(code)) notes.push({ row, name, why: message });
   }
   // "base-1" and "Base 1" are the same group: the first spelling stays.
@@ -89,8 +91,8 @@ export function readList(lines: readonly ReadLine[]): {
 }
 
 /** What her list has and is not kept, said once and not line by line. */
-export function unusedColumns(headers: readonly string[], mapping: Readonly<Record<string, number | null>>): string | null {
-  const used = new Set(Object.values(mapping));
+export function unusedColumns(headers: readonly string[], mapping: Readonly<Record<string, number | null>>, fee?: number): string | null {
+  const used = new Set([...Object.values(mapping), fee ?? null]);
   const names = headers.flatMap((title, index) => (title.trim() && !used.has(index) ? [title.trim()] : []));
   if (!names.length) return null;
   const said = names.map((name) => `«${name.slice(0, 40)}»`);

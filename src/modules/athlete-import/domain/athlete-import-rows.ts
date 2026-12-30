@@ -86,6 +86,15 @@ const HEADER_SYNONYMS: Readonly<Record<AthleteImportField, readonly string[]>> =
   guardianRelationship: ["parentesco", "relacion", "relacion con la gimnasta"],
 };
 
+/** What she pays each month, by the title of its column. It is not stored: it is only proposed as the fee of her group. */
+export function monthlyFeeColumn(headers: readonly string[], mapping: AthleteImportMapping): number | null {
+  const used = new Set(Object.values(mapping));
+  const other = /anual|trimestr|matricul|licencia|pagad|debe|pendiente|inscrip|feder|maillot|equipa|seguro|socio|competic/u;
+  const find = (said: RegExp) => headers.findIndex((header, position) => !used.has(position) && said.test(normalizeHeader(header)) && !other.test(normalizeHeader(header)));
+  // «Mensualidad» says it; «Precio» may.
+  return [/\bmensual/u, /\bcuotas?\b/u, /\b(?:precio|tarifa|importe)\b/u].map(find).find((index) => index >= 0) ?? null;
+}
+
 export type AthleteImportMapping = Readonly<Record<AthleteImportField, number | null>>;
 
 export type Relationship = "parent" | "legal_guardian" | "foster_guardian" | "other";

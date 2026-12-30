@@ -16,6 +16,7 @@ import {
   type TeamInvitationTarget, type TeamInviterAuthority, type TeamLocation, type TeamMemberRole, type TeamMemberStatus,
 } from "@/modules/staff/domain/team-access-contract";
 import { assertOrganizationOperationalWritable, getOrganizationUsage } from "@/modules/saas-billing/application/organization-usage";
+import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { assertCanonicalTeamAccessSchema } from "@/modules/staff/application/canonical-team-access-schema";
 import { mailboxProofRequired, needsMailboxProof, readInvitedAccount, type InvitedAccount } from "@/modules/staff/application/invited-account";
 
@@ -301,7 +302,7 @@ async function priorReceipt(tx: Tx, input: { organizationId: string; userId: str
   return prior;
 }
 
-async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: string; operation: string; hash: string; memberId?: string; locationIds?: string[]; staffProfileId?: string }): Promise<void> {
+async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: string; operation: string; hash: string; memberId?: string; locationIds?: string[]; staffProfileId?: string; groupIds?: string[] }): Promise<void> {
   const { row } = input;
   const owners = await query<{ count: number }>(tx, sql`select count(*)::int as count from zaltyko.organization_members
     where organization_id=${row.organization_id}::uuid and role='owner' and status='active'`);
@@ -314,6 +315,7 @@ async function record(tx: Tx, input: { row: InvitationRow; userId: string; key: 
     actorUserId: input.userId, action: `team.invitation_${input.operation}`, targetType: "organization_member_invitation",
     targetId: row.id, idempotencyKey: `team_${digest(`${input.userId}:${input.key}`)}`, after: { status: row.status, revision: row.revision,
       ...(input.memberId ? { memberId: input.memberId } : {}) }, metadata: { locationIds: input.locationIds ?? [],
+      ...(input.groupIds?.length ? { groupIds: input.groupIds } : {}),
       ...(input.staffProfileId ? { staffProfileId: input.staffProfileId } : {}) } });
 }
 
@@ -395,11 +397,25 @@ function targetFingerprint(target: TeamInvitationTarget) {
   return target.kind === "existing" ? { staffProfileId: target.staffProfileId } : { givenName: target.givenName, familyName: target.familyName };
 }
 
-export async function createCanonicalTeamInvitation(input: CommandInput & { email: string; role: "manager" | "coach"; locationIds: string[]; staffProfileId?: string | null; givenName?: string | null; familyName?: string | null }): Promise<TeamInvitationResult> {
+/** Active groups of the sites she is invited to. Her classes are given when she comes in: invited-groups.ts. */
+async function assertInvitedGroups(tx: Tx, input: { organizationId: string; locationIds: string[]; groupIds: string[] }): Promise<void> {
+  if (!input.groupIds.length) return;
+  const found = await tx.execute(sql`
+    select count(*)::int as count from zaltyko.groups
+    where organization_id = ${input.organizationId}::uuid and id = any(${sqlUuidArray(input.groupIds)})
+      and location_id = any(${sqlUuidArray(input.locationIds)}) and status = 'active'
+  `);
+  if (found.rows[0]?.count !== input.groupIds.length) {
+    throw new OperationalError("INVALID_RELATION", "Alguno de esos grupos ya no está en sus sedes. Vuelve a elegirlos.", 422);
+  }
+}
+
+export async function createCanonicalTeamInvitation(input: CommandInput & { email: string; role: "manager" | "coach"; locationIds: string[]; staffProfileId?: string | null; givenName?: string | null; familyName?: string | null; groupIds?: string[] | null }): Promise<TeamInvitationResult> {
   const parsed = createTeamInvitationSchema.parse({ organizationId: input.organizationId, email: input.email, role: input.role, locationIds: input.locationIds,
-    staffProfileId: input.staffProfileId, givenName: input.givenName, familyName: input.familyName });
+    staffProfileId: input.staffProfileId, givenName: input.givenName, familyName: input.familyName, groupIds: input.groupIds });
+  const groupIds = parsed.groupIds ?? [];
   const target = teamInvitationTarget(parsed);
-  const command = ownerCommand(input, "invite", { email: parsed.email, role: parsed.role, locationIds: parsed.locationIds, ...targetFingerprint(target) });
+  const command = ownerCommand(input, "invite", { email: parsed.email, role: parsed.role, locationIds: parsed.locationIds, ...targetFingerprint(target), ...(groupIds.length ? { groupIds } : {}) });
   return teamTransaction(async tx => {
     const authority = await lockOwnerCommand(tx, input, command.key);
     const prior = await priorReceipt(tx, { organizationId: input.organizationId, userId: input.actor.userId, ...command });
@@ -409,6 +425,7 @@ export async function createCanonicalTeamInvitation(input: CommandInput & { emai
     await assertPlanWritable(tx, input.organizationId);
     await assertFreeTeamSeatAvailable(tx, input.organizationId, null);
     await explicitLocations(tx, input.organizationId, parsed.locationIds);
+    await assertInvitedGroups(tx, { organizationId: input.organizationId, locationIds: parsed.locationIds, groupIds });
     if (target.kind === "existing") await assertLinkableProfile(tx, input.organizationId, target.staffProfileId, null);
     const duplicate = await tx.execute(sql`select id from zaltyko.organization_member_invitations
       where organization_id=${input.organizationId}::uuid and normalized_email=${parsed.email} and status='pending'`);
@@ -423,7 +440,7 @@ export async function createCanonicalTeamInvitation(input: CommandInput & { emai
     for (const locationId of parsed.locationIds) await tx.execute(sql`insert into zaltyko.organization_member_invitation_scopes
       (organization_id,invitation_id,location_id) values (${input.organizationId}::uuid,${id}::uuid,${locationId}::uuid)`);
     const row = await readInvitation(tx, input.organizationId, id);
-    await record(tx, { row, userId: input.actor.userId, ...command, locationIds: parsed.locationIds,
+    await record(tx, { row, userId: input.actor.userId, ...command, locationIds: parsed.locationIds, groupIds,
       ...(target.kind === "existing" ? { staffProfileId: target.staffProfileId } : {}) });
     return { invitation: await invitationDto(tx, row), token, replayed: false, delivery: teamInvitationDelivery() };
   });
