@@ -2,6 +2,7 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { insightRuleVersions } from "@/db/zaltyko-schema";
+import { notPausedOn } from "@/modules/enrollments/application/not-paused";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import type { EvaluationActor } from "@/modules/shared/application/actor";
 import {
@@ -293,6 +294,7 @@ export async function evaluateP0Insights(input: {
     from zaltyko.sessions s join zaltyko.enrollments e on e.organization_id = s.organization_id
       and e.location_id = s.location_id and e.class_template_id = s.class_template_id and e.status = 'active'
       and e.starts_on <= s.starts_at::date and (e.ends_on is null or e.ends_on >= s.starts_at::date)
+      and ${notPausedOn("e", sql`s.starts_at::date`)}
     left join zaltyko.attendance_records ar on ar.organization_id = s.organization_id and ar.session_id = s.id
     where s.organization_id = ${input.organizationId} and s.location_id = ${input.locationId}
       and s.status = 'completed' and s.ends_at <= ${new Date(watermark.getTime() - threshold(rules.get("incomplete_attendance")?.config ?? {}, "hoursAfterSession", 12) * 3600000)}

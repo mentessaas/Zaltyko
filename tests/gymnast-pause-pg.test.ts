@@ -6,8 +6,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { db } from "@/db";
+import { getOwnerSessionAttendance } from "@/modules/attendance/application/owner-session-attendance";
 import { readSessionRosters } from "@/modules/attendance/application/owner-today-attendance";
 import { changeGymnastPause, previewGymnastPause } from "@/modules/groups/application/gymnast-pause-service";
+import { countInactiveAthletes } from "@/modules/habitual-use/application/inactive-athletes";
+import { getOwnerAttentionItems } from "@/modules/owner-dashboard/application/attention-items";
+import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { getOwnerCalendar } from "@/modules/scheduling/application/calendar-sessions";
 import { GROUP_CLASS_ENROLLMENT_ENV_FLAG } from "@/modules/groups/domain/group-class-enrollment";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
@@ -73,14 +78,35 @@ describe.skipIf(!disposablePgEnabled)("a gymnast who stops coming some weeks, on
     expect(await money.quote(payer.familyId, month)).toMatchObject({ canIssue: true, totalAmountCents: 4500 });
   });
 
-  it("does not ask for her in the lists of the days she was away", async () => {
-    const { academy, monday, lucia, enrollmentId, ask } = await training("AWAY");
+  it("does not ask for her, anywhere, on the days she was away", async () => {
+    const { academy, money, monday, lucia, enrollmentId, ask } = await training("AWAY");
     const [before, away, today] = [await session(academy, monday, -9), await session(academy, monday, -3), await session(academy, monday, 0)];
     await changeGymnastPause({ ...ask("pause"), idempotencyKey: commandKey() });
     expect(await readSessionRosters(academy.organizationId, [today])).toEqual([]);
     await db.execute(sql`update zaltyko.enrollment_pauses set starts_on = ${addDays(academy.today, -6)} where enrollment_id = ${enrollmentId}::uuid`);
     await changeGymnastPause({ ...ask("back"), idempotencyKey: commandKey() });
     expect((await readSessionRosters(academy.organizationId, [before, away, today])).map(({ session_id, athlete_id }) => [session_id, athlete_id])).toEqual([[before, lucia], [today, lucia]]);
+
+    const at = { organizationId: academy.organizationId, locationId: academy.locationIds[0]!, userId: academy.owner.userId };
+    expect(await getOwnerSessionAttendance({ ...at, sessionId: away })).toEqual([]);
+    expect(await getOwnerSessionAttendance({ ...at, sessionId: before })).toHaveLength(1);
+    const scope = await resolveOwnerScope({ userId: at.userId, organizationId: at.organizationId });
+    const { sessions } = await getOwnerCalendar({ scope, from: addDays(academy.today, -9), to: academy.today });
+    expect(Object.fromEntries(sessions.map(({ id, expectedAthletes }) => [id, expectedAthletes]))).toEqual({ [before]: 1, [away]: 0, [today]: 1 });
+    // A list that nobody can take is not a list that is missing. Today's may have ended or not.
+    const { unrecordedSessions } = await getOwnerAttentionItems({ scope, includeFinancials: false });
+    expect(unrecordedSessions.latest?.sessionId).not.toBe(away);
+    expect(unrecordedSessions.count).toBeLessThanOrEqual(1);
+
+    // The others were marked while she was away: she is not somebody who has stopped coming.
+    const mate = await academy.athlete("Marta");
+    const mates = await money.enroll(mate, monday);
+    await db.execute(sql`insert into zaltyko.attendance_records (organization_id, location_id, session_id, enrollment_id, athlete_id, status, recorded_by_member_id, recorded_at)
+      values (${academy.organizationId}::uuid, ${at.locationId}::uuid, ${away}::uuid, ${mates}::uuid, ${mate}::uuid, 'present', ${academy.owner.memberId}::uuid, now() - interval '3 days')`);
+    const inactive = () => countInactiveAthletes({ organizationId: academy.organizationId, locationIds: [...academy.locationIds], now: new Date(), today: academy.today });
+    expect(await inactive()).toBe(0);
+    await db.execute(sql`delete from zaltyko.enrollment_pauses where enrollment_id = ${enrollmentId}::uuid`);
+    expect(await inactive()).toBe(1);
   });
 
   it("goes on only with what is still there", async () => {
@@ -89,7 +115,20 @@ describe.skipIf(!disposablePgEnabled)("a gymnast who stops coming some weeks, on
     await money.enroll(lucia, friday);
     await changeGymnastPause({ ...ask("pause"), idempotencyKey: commandKey() });
     await db.execute(sql`update zaltyko.class_templates set effective_to = ${addDays(academy.today, -1)} where id = ${monday}::uuid`);
-    expect(await previewGymnastPause(ask("back"))).toMatchObject({ groups: ["Base"], classes: ["Viernes"] });
+    expect(await previewGymnastPause(ask("back"))).toMatchObject({ groups: ["Base"], classes: ["Viernes"], over: ["Lunes"] });
+    await changeGymnastPause({ ...ask("back"), idempotencyKey: commandKey() });
+    // Nothing is left paused: her record does not say so for ever.
+    expect(String((await states(lucia))!.classes).split(",").sort()).toEqual(["active", "completed"]);
+    await expect(previewGymnastPause(ask("back"))).rejects.toMatchObject({ status: 404 });
+    expect(await previewGymnastPause(ask("pause"))).toMatchObject({ classes: ["Viernes"] });
+  });
+
+  it("says what it cannot pause: a class that starts later, or one she is trying", async () => {
+    const { academy, money, lucia, ask } = await training("LATER");
+    const starts = addDays(academy.today, 9);
+    await money.enroll(lucia, await academy.classTemplate("Viernes"), { from: starts });
+    await money.enroll(lucia, await academy.classTemplate("Ballet"), { status: "trial" });
+    expect(await previewGymnastPause(ask("pause"))).toMatchObject({ classes: ["Lunes"], stays: [{ name: "Ballet", startsOn: null }, { name: "Viernes", startsOn: starts }] });
   });
 
   it("is for who manages her site, says no money to a manager, and nobody else", async () => {

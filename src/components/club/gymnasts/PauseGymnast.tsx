@@ -11,7 +11,7 @@ import type { AthleteRecord } from "@/modules/owner-directory/application/athlet
 import { ClubButton } from "../controls";
 import { monthName } from "../fees/amounts";
 import { useSend } from "../use-send";
-import { joinNames, money } from "./facts";
+import { joinNames, longDay, money } from "./facts";
 
 /** Some weeks without coming, or back again: she sees what happens and then says yes. */
 export function PauseGymnast({
@@ -27,13 +27,16 @@ export function PauseGymnast({
 }) {
   const { athleteId, givenName } = record.athlete;
   const open = [...record.groups, ...record.classes];
-  const to: PauseWay = open.some(({ status }) => status === "paused") ? "back" : "pause";
+  const paused = open.filter(({ status }) => status === "paused");
+  const going = open.filter(({ status }) => status === "active");
+  const ways: PauseWay[] = [...(paused.length ? ["back" as const] : []), ...(going.length ? ["pause" as const] : [])];
   const [preview, setPreview] = useState<GymnastPausePreview | null>(null);
   const [looking, setLooking] = useState(false);
   const [said, setSaid] = useState("");
   const { busy, again, held, error, setError, send } = useSend();
   const title = useRef<HTMLParagraphElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const openers = useRef<HTMLDivElement>(null);
+  const asked = useRef<PauseWay>("pause");
   const answer = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (preview) title.current?.focus();
@@ -56,11 +59,12 @@ export function PauseGymnast({
       {error}
     </p>
   ) : null;
-  if (!preview && !open.some((item) => item.status === (to === "back" ? "paused" : "active"))) return said ? status : null;
+  if (!preview && !ways.length) return said ? status : null;
 
   const url = `/api/v1/owner/athletes/${encodeURIComponent(athleteId)}/pause`;
-  async function look() {
+  async function look(to: PauseWay) {
     if (looking) return;
+    asked.current = to;
     setLooking(true);
     setError("");
     setSaid("");
@@ -74,18 +78,23 @@ export function PauseGymnast({
 
   if (!preview) {
     return (
-      <div className="grid justify-items-start gap-2.5">
+      <div ref={openers} className="grid justify-items-start gap-2.5">
         {status}
-        {to === "back" ? <p>{givenName} está en pausa: guarda su sitio y no sale en las listas.</p> : null}
+        {paused.length && !said ? (
+          <p>{going.length ? `En pausa en ${joinNames([...new Set(paused.map(({ name }) => name))])}.` : `${givenName} está en pausa: guarda su sitio y no sale en las listas.`}</p>
+        ) : null}
         {problem}
-        <ClubButton ref={opener} tone="soft" aria-disabled={looking} onClick={() => void look()}>
-          {looking ? "Mirando…" : to === "back" ? "Vuelve a entrenar" : "No viene unas semanas"}
-        </ClubButton>
+        {ways.map((to) => (
+          <ClubButton key={to} data-way={to} tone="soft" aria-disabled={looking} onClick={() => void look(to)}>
+            {looking && asked.current === to ? "Mirando…" : to === "back" ? "Vuelve a entrenar" : "No viene unas semanas"}
+          </ClubButton>
+        ))}
       </div>
     );
   }
   const currency = record.classes.find(({ fee }) => fee)?.fee?.currency;
   const names = joinNames([...new Set([...preview.groups, ...preview.classes])]);
+  const over = [...new Set(preview.over ?? [])];
   const pausing = preview.to === "pause";
   return (
     <div className="grid gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">
@@ -93,7 +102,19 @@ export function PauseGymnast({
         {pausing ? `¿${givenName} deja de venir unas semanas?` : `¿${givenName} vuelve hoy?`}
       </p>
       <ul className="grid list-disc gap-1.5 pl-5">
-        <li>{pausing ? `Desde hoy no sale en las listas de ${names}. Se le guarda el sitio.` : `Desde hoy vuelve a ${names}.`}</li>
+        {pausing ? (
+          <li>Desde hoy no sale en las listas de {names}. Se le guarda el sitio.</li>
+        ) : names ? (
+          <li>Desde hoy vuelve a {names}.</li>
+        ) : (
+          <li>Lo que tenía ya ha terminado. Después, ponla en un grupo.</li>
+        )}
+        {(preview.stays ?? []).map(({ name, startsOn }, at) => (
+          <li key={at} className="font-semibold">
+            {name} no se pausa: {startsOn ? `empieza el ${longDay(`${startsOn}T12:00:00Z`)}` : "está de prueba"}.
+          </li>
+        ))}
+        {names && over.length ? <li>{joinNames(over)} ya {over.length > 1 ? "han terminado y salen" : "ha terminado y sale"} de su ficha.</li> : null}
         {(preview.invoices ?? []).flatMap(({ locationId, months }) =>
           months.map((month, at) => (
             <Fee key={`${locationId}:${month.month}`} month={month} now={at === 0} pausing={pausing} currency={currency} href={`/owner/monthly-invoices?${new URLSearchParams({ organizationId, locationId, servicePeriod: month.month })}`} />
@@ -131,7 +152,7 @@ export function PauseGymnast({
           onClick={() => {
             setPreview(null);
             setError("");
-            requestAnimationFrame(() => opener.current?.focus());
+            requestAnimationFrame(() => openers.current?.querySelector<HTMLElement>(`[data-way=${asked.current}]`)?.focus());
           }}
         >
           Cancelar
@@ -164,6 +185,17 @@ function Fee({ month: { month, before, after }, now, pausing, currency, href }: 
         ) : (
           " si sigue en pausa."
         )}
+      </li>
+    );
+  }
+  if (after.state === "not_on_it") {
+    return (
+      <li>
+        No entra en la cuota de {name}.{" "}
+        <Link href={href} className="font-semibold underline underline-offset-4">
+          Míralo en Cobros
+        </Link>
+        .
       </li>
     );
   }

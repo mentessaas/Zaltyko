@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { listTaken } from "@/modules/attendance/application/list-taken";
 import { countNewTrialRequests } from "@/modules/admissions/application/admission-attention";
+import { notPausedOn } from "@/modules/enrollments/application/not-paused";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 
@@ -62,6 +63,7 @@ export async function getOwnerAttentionItems(input: {
       and e.status in ('active', 'trial')
       and e.starts_on <= ${dateSql}
       and (e.ends_on is null or e.ends_on > ${dateSql})
+      and ${notPausedOn("e", dateSql)}
   )`;
 
   const [sessionResult, classResult, invoiceResult, newTrialRequests] = await Promise.all([

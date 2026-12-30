@@ -55,6 +55,7 @@ const GUIDES: Record<string, Partial<Pick<HelpArticle, "title" | "summary">> & P
       "Antes de confirmar ves en qué listas sale y cuánto pagará.",
       "Si va a entrenar en los dos, pulsa «Añadir a otro grupo».",
       "Si solo deja el grupo y no pasa a otro, pulsa «A ninguno, solo lo deja».",
+      "Si no viene unas semanas, por una lesión o un viaje, pulsa «No viene unas semanas»: guarda su sitio y no sale en las listas. Al volver, «Vuelve a entrenar».",
       "Si se va del club, baja del todo en su ficha y pulsa «Deja el club»: se guarda su historial y puede volver.",
     ],
   },

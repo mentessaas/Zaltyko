@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { markedByClub } from "@/modules/attendance/application/list-taken";
 import { logger } from "@/lib/logger";
 import { getSessionCoachSummaries } from "@/modules/coach-assignment/application/coach-assignment-service";
+import { notPausedOn } from "@/modules/enrollments/application/not-paused";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import type { CalendarRange } from "@/modules/scheduling/domain/calendar";
@@ -148,6 +149,7 @@ export async function getOwnerCalendar(input: {
             and e.status in ('active', 'trial')
             and e.starts_on <= (s.starts_at at time zone l.timezone)::date
             and (e.ends_on is null or e.ends_on > (s.starts_at at time zone l.timezone)::date)
+            and ${notPausedOn("e", sql`(s.starts_at at time zone l.timezone)::date`)}
         )::int as expected_athletes,
         (
           select count(*)
