@@ -172,7 +172,7 @@ export default function GymnastsScreen() {
           ) : !data ? (
             <Loading />
           ) : bringsThemIn && !q && !groupId ? (
-            <StartCard step="lista" organizationId={seat.organizationId} onBack={() => void list.refetch()} />
+            <StartCard step="lista" organizationId={seat.organizationId} />
           ) : (
             <Quiet text={q ? `No hay nadie que se llame «${q}».` : 'Todavía no hay gimnastas aquí.'} />
           )

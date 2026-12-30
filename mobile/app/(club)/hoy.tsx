@@ -248,7 +248,7 @@ export default function TodayScreen() {
           )}
         </Cloth>
       ) : data.setup && !classes.length ? (
-        <StartCard step={data.setup} organizationId={seat.organizationId} onBack={refresh} />
+        <StartCard step={data.setup} organizationId={seat.organizationId} />
       ) : (
         <Quiet
           text={

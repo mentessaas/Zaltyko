@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { webUrl } from '@/lib/api/client';
+import { queryClient } from '@/lib/api/queries';
 import { LEOTARD_COLORS, LEOTARD_CUTS } from '@/lib/club-design';
 import type { SetupStep } from '@/lib/club/contracts';
 import { INK } from '@/lib/ui/theme';
@@ -23,22 +24,14 @@ const SAY = {
 } as const;
 
 /** A club that has just begun: what is missing before the first list, as on the web. */
-export function StartCard({
-  step,
-  organizationId,
-  onBack,
-}: {
-  step: SetupStep;
-  organizationId: string;
-  /** Back from the web: what she did there is read again. */
-  onBack: () => void;
-}) {
+export function StartCard({ step, organizationId }: { step: SetupStep; organizationId: string }) {
   const say = SAY[step];
   const open = async () => {
     await WebBrowser.openBrowserAsync(
       webUrl(`/owner/setup?${new URLSearchParams({ organizationId, paso: step }).toString()}`)
     );
-    onBack();
+    // Back from the web: every screen changes with her first gymnasts, not only the one with this card.
+    void queryClient.invalidateQueries();
   };
   return (
     <View
