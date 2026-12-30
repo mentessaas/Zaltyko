@@ -5,6 +5,8 @@ import { LEGACY_PUBLIC_REDIRECTS } from "./src/lib/launch/legacy-public-redirect
 import { LEGACY_APP_REDIRECTS } from "./src/lib/launch/legacy-app-redirects.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+/** A server of our own, behind a proxy that ends TLS and only lets through the hosts of Zaltyko. */
+const isSelfHosted = process.env.ZALTYKO_SELF_HOSTED === "true";
 const isSandboxPreviewBuild =
   process.env.VERCEL_ENV === "preview" &&
   process.env.ZALTYKO_SANDBOX_PREVIEW_BRANCH === "codex/fix-f84-build-hang-20261019" &&
@@ -38,8 +40,8 @@ const nextConfig = {
   // production, the delivery preview and the synthetic E2E never ship them.
   pageExtensions:
     process.env.NODE_ENV === "development" ? ["dev.ts", "ts", "tsx", "mdx"] : ["ts", "tsx", "mdx"],
-  // Deshabilitar exportación estática (la app es completamente dinámica)
-  output: undefined, // No usar 'export', usar modo estándar de Next.js
+  // Outside Vercel the build is one folder with its own server (docs/deployment/self-hosting.md).
+  output: isSelfHosted ? "standalone" : undefined,
   outputFileTracingRoot: resolve(__dirname),
   outputFileTracingIncludes: {
     "/*": ["./certs/supabase-root-ca.crt"],
@@ -178,6 +180,9 @@ const nextConfig = {
       "@radix-ui/react-icons",
       "date-fns/locale",
     ],
+    // Without it `request.url` says https://0.0.0.0:3000, and every check of the origin of a request fails.
+    // Next only turns it on in Vercel; patches/next@15.5.29.patch makes it count in its own server.
+    ...(isSelfHosted ? { trustHostHeader: true } : {}),
   },
 };
 

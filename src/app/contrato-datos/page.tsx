@@ -144,7 +144,7 @@ const sections: LegalSection[] = [
           head: ["Empresa", "Para qué", "Dónde", "Garantía si sale de Europa"],
           rows: [
             ["Supabase (Singapur)", "Base de datos, cuentas y archivos", "Estocolmo", "Cláusulas tipo"],
-            ["Vercel (Estados Unidos)", "Hacer funcionar la web", "El programa se ejecuta en Estocolmo; la empresa puede tratar datos en Estados Unidos", "Marco de Privacidad de Datos y cláusulas tipo"],
+            ["Hetzner (Alemania)", "El servidor donde funciona la web", "Helsinki, en la Unión Europea", "No sale de Europa"],
             ["Upstash (Estados Unidos)", "Limitar abusos. Recibe identificadores técnicos, no fichas", "Estados Unidos", "Marco de Privacidad de Datos y cláusulas tipo"],
             ["Brevo (Francia)", "Enviar los correos del club: invitaciones, avisos y recordatorios", "Unión Europea", "Para algunas empresas que usa: Marco de Privacidad de Datos o cláusulas tipo"],
             ["Hostinger (Chipre)", "Nuestro buzón hola@zaltyko.com, si tu club nos escribe con datos", "Francia y Alemania", "Cláusulas tipo"],

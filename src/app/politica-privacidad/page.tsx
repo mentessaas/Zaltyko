@@ -83,7 +83,7 @@ const sections: LegalSection[] = [
           head: ["Empresa", "Para qué", "Dónde"],
           rows: [
             ["Supabase", "Base de datos, cuentas y archivos", "Estocolmo"],
-            ["Vercel", "Hacer funcionar la web", "Estocolmo y Estados Unidos"],
+            ["Hetzner", "El servidor donde funciona la web", "Helsinki"],
             ["Upstash", "Limitar abusos", "Estados Unidos"],
             ["Brevo", "Enviar correos", "Unión Europea"],
             ["Hostinger", "Nuestro correo hola@zaltyko.com", "Francia y Alemania"],

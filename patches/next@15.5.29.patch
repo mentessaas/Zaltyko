@@ -1,0 +1,35 @@
+diff --git a/dist/build/index.js b/dist/build/index.js
+index 217c8f9556077c5a84d77ccf00d98ee9ac3d319d..8e9e388b6913aca8b71a5fc3897bcb851a59211b 100644
+--- a/dist/build/index.js
++++ b/dist/build/index.js
+@@ -1418,7 +1418,7 @@ async function build(dir, reactProductionProfiling = false, debugOutput = false,
+                         experimental: {
+                             ...config.experimental,
+                             cacheHandlers: normalizedCacheHandlers,
+-                            trustHostHeader: _ciinfo.hasNextSupport,
++                            trustHostHeader: _ciinfo.hasNextSupport || config.experimental.trustHostHeader === true,
+                             isExperimentalCompile: isCompileMode
+                         }
+                     },
+diff --git a/dist/server/next-server.js b/dist/server/next-server.js
+index a92a83be389071b5e10b5e60c07dd42ad2236a29..b1cd029fae1f6aece297f5d5410673cb4418a260 100644
+--- a/dist/server/next-server.js
++++ b/dist/server/next-server.js
+@@ -1189,7 +1189,7 @@ class NextNodeServer extends _baseserver.default {
+             // For middleware to "fetch" we must always provide an absolute URL
+             const query = (0, _querystring.urlQueryToSearchParams)(params.parsed.query).toString();
+             const locale = (0, _requestmeta.getRequestMeta)(params.request, 'locale');
+-            url = `${(0, _requestmeta.getRequestMeta)(params.request, 'initProtocol')}://${this.fetchHostname || 'localhost'}:${this.port}${locale ? `/${locale}` : ''}${params.parsed.pathname}${query ? `?${query}` : ''}`;
++            url = `${this.nextConfig.experimental.trustHostHeader ? `https://${params.request.headers.host || 'localhost'}` : `${(0, _requestmeta.getRequestMeta)(params.request, 'initProtocol')}://${this.fetchHostname || 'localhost'}:${this.port}`}${locale ? `/${locale}` : ''}${params.parsed.pathname}${query ? `?${query}` : ''}`;
+         }
+         if (!url.startsWith('http')) {
+             throw Object.defineProperty(new Error('To use middleware you must provide a `hostname` and `port` to the Next.js Server'), "__NEXT_ERROR_CODE", {
+@@ -1314,7 +1314,7 @@ class NextNodeServer extends _baseserver.default {
+         // Injected in base-server.ts
+         const protocol = ((_req_headers_xforwardedproto = req.headers['x-forwarded-proto']) == null ? void 0 : _req_headers_xforwardedproto.includes('https')) ? 'https' : 'http';
+         // When there are hostname and port we build an absolute URL
+-        const initUrl = this.fetchHostname && this.port ? `${protocol}://${this.fetchHostname}:${this.port}${req.url}` : this.nextConfig.experimental.trustHostHeader ? `https://${req.headers.host || 'localhost'}${req.url}` : req.url;
++        const initUrl = this.nextConfig.experimental.trustHostHeader ? `https://${req.headers.host || 'localhost'}${req.url}` : this.fetchHostname && this.port ? `${protocol}://${this.fetchHostname}:${this.port}${req.url}` : req.url;
+         (0, _requestmeta.addRequestMeta)(req, 'initURL', initUrl);
+         (0, _requestmeta.addRequestMeta)(req, 'initQuery', {
+             ...parsedUrl.query
