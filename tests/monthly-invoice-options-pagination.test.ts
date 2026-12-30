@@ -93,6 +93,8 @@ function collectNodes(value: unknown, op?: string): Condition[] {
 
 function compilePredicate(condition: unknown): (row: FixtureRow) => boolean {
   if (!condition || typeof condition !== "object") return () => true;
+  // Written by hand in SQL: this pretend database does not read it, and none of its rows depends on it.
+  if (!("op" in condition)) return () => true;
   const node = condition as Condition;
   if (node.op === "and" || node.op === "or") {
     const predicates = node.args.map(compilePredicate);
