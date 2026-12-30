@@ -461,7 +461,7 @@ describe.skipIf(!disposablePgEnabled)("Events between clubs on disposable Postgr
     const id = await createEvent(organiser.actor, { ...poster(), clientRequestId: request });
     expect(await createEvent(organiser.actor, { ...poster(), clientRequestId: request })).toBe(id);
     const { linkToken, categories, revision } = await getOrganised(organiser.actor, id);
-    expect(await readPoster(linkToken!)).toMatchObject({ taking: true, poster: { organiser: organiser.name, title: "Amistoso de invierno" } });
+    expect(await readPoster(linkToken!)).toMatchObject({ taking: true, poster: { organiser: organiser.name, organiserCountry: "España", title: "Amistoso de invierno" } });
     const participation = await joins(guest, organiser, linkToken!, [await guest.gymnast("Vera"), await guest.gymnast("Wen")]);
     const own = await joinEvent(organiser.actor, { eventId: id });
     await actAsJoined(organiser.actor, own, { action: "send", organizationId: organiser.organizationId, confirm: confirm(organiser), coachId: null, team: null, gymnasts: [{ athleteId: await organiser.gymnast("Xana"), categoryId: categories[0].id, birthYear: null }] });

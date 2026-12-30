@@ -169,6 +169,8 @@ export interface EventPoster {
   discipline: EventDiscipline | null;
   title: string;
   organiser: string;
+  /** Where that club is, in Spanish; null when it is not known. */
+  organiserCountry: string | null;
   /** Its logo, by a link of minutes; null when it has none. */
   logoUrl: string | null;
   startsOn: string;

@@ -65,6 +65,7 @@ const poster: EventPoster = {
   discipline: "gaf",
   title: "Amistoso de primavera",
   organiser: "Club Marea",
+  organiserCountry: "España",
   logoUrl: null,
   startsOn: "2027-03-13",
   endsOn: "2027-03-13",
@@ -122,6 +123,7 @@ const joined = (more: Partial<Joined> = {}): Joined => ({
   open: true,
   taking: true,
   own: false,
+  abroad: false,
   ownEventId: null,
   confirmed: false,
   paid: false,
@@ -767,6 +769,23 @@ describe("the club that goes", () => {
         },
       ],
     ]);
+  });
+  it("says in which country they will be, and warns when it is under another law", () => {
+    const review = (more: Partial<Joined>) => {
+      cleanup();
+      show({ confirmed: true, ...more });
+      press("Apuntar gimnastas");
+      press(/Alma Vidal/);
+      press("Seguir con 1 gimnasta");
+    };
+    review({});
+    expect(screen.getByText("Club Marea (España)")).toBeTruthy();
+    expect(screen.queryByText(/Unión Europea/)).toBeNull();
+    review({ abroad: true, poster: { ...poster, organiserCountry: "México" } });
+    expect(screen.getByText("Club Marea (México)")).toBeTruthy();
+    expect(screen.getByText(/está fuera de la Unión Europea\. Antes de mandar/)).toBeTruthy();
+    review({ abroad: true, poster: { ...poster, organiserCountry: null } });
+    expect(screen.getByText(/No sabemos en qué país está ese club/)).toBeTruthy();
   });
   it("a refusal of the server stays in the window with what she had chosen", async () => {
     vi.stubGlobal(

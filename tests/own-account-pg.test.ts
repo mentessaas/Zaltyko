@@ -4,9 +4,11 @@ import { sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ erase: vi.fn(), files: vi.fn(), account: vi.fn() }));
+const mocks = vi.hoisted(() => ({ erase: vi.fn(), files: vi.fn(), account: vi.fn(), payments: vi.fn() }));
 vi.mock("@/modules/data-rights/application/erase-files", () => ({ removeFiles: mocks.files }));
 vi.mock("@/lib/supabase/admin-operations", () => ({ deleteAuthUserIfPresent: mocks.account }));
+// It has its own suite too (family-payment-methods-pg.test.ts).
+vi.mock("@/modules/family-payment-methods/application/family-payment-methods-service", () => ({ stopFamilyPaymentsOfUser: mocks.payments }));
 // The engine has its own suite (account-erasure-pg.test.ts): here, who may start it.
 vi.mock("@/modules/data-rights/application/account-erasure", async (original) => ({
   ...(await original<typeof import("@/modules/data-rights/application/account-erasure")>()),
@@ -44,7 +46,12 @@ describe.skipIf(!disposablePgEnabled)("who may erase her own account, on disposa
     mocks.files.mockRejectedValueOnce(new Error("storage"));
     await expect(deleteAuthAccount(coach.userId)).rejects.toThrow("storage");
     expect(mocks.account).not.toHaveBeenCalled();
+    // Nor while she would go on paying.
+    mocks.payments.mockRejectedValueOnce(new Error("payments"));
+    await expect(deleteAuthAccount(coach.userId)).rejects.toThrow("payments");
+    expect(mocks.account).not.toHaveBeenCalled();
     await deleteAuthAccount(coach.userId);
+    expect(mocks.payments).toHaveBeenLastCalledWith({ userId: coach.userId, actorUserId: coach.userId });
     expect(mocks.files).toHaveBeenLastCalledWith(coach.userId);
     expect(mocks.account).toHaveBeenCalledWith(coach.userId);
   });

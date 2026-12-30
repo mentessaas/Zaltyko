@@ -66,6 +66,7 @@ import {
   insertSetupAttempt,
   isCurrentFamilyPayer,
   listActiveAuthorizationsForOrganization,
+  listPaymentTargetsOfUser,
   loadOrganizationName,
   lockActiveAuthorization,
   lockActiveAuthorizationById,
@@ -434,7 +435,7 @@ function actorUserIdOf(actor: ChangeActor): string | null {
 async function revokeLockedAuthorization(
   tx: TransactionClient,
   authorization: StoredAuthorization,
-  input: ChangeActor & { reason: "requested" | "replaced" | ProviderRevocationReason; now: Date }
+  input: ChangeActor & { reason: "requested" | "replaced" | "account_erased" | ProviderRevocationReason; now: Date }
 ): Promise<void> {
   await revokeAuthorization(tx, {
     organizationId: authorization.organizationId,
@@ -1246,6 +1247,54 @@ export async function revokeFamilyPaymentMethod(
     authorization: revoked,
   });
   return { outcome: "revoked" };
+}
+
+/**
+ * La persona borra su cuenta: deja de pagar automáticamente en todas sus
+ * academias y lo que tuviera a medias ya no se puede activar. Va antes de
+ * borrar la cuenta, mientras aún se sabe qué tutora es; si falla, lanza y la
+ * cuenta no se borra.
+ *
+ * Solo exige que existan las tablas: ni bandera ni entorno, porque quien se va
+ * no puede quedarse pagando. Desligar en Stripe sí respeta los cerrojos de
+ * entorno y, si falla, la revocación se mantiene (como en las demás).
+ */
+export async function stopFamilyPaymentsOfUser(
+  input: { userId: string; actorUserId: string | null; now?: Date },
+  deps?: FamilyPaymentMethodsDeps
+): Promise<{ revoked: number }> {
+  const userId = z.string().uuid().parse(input.userId);
+  const now = input.now ?? new Date();
+  if (!(await isFamilyPaymentMethodsStorageAvailable())) return { revoked: 0 };
+
+  const revoked: StoredAuthorization[] = [];
+  for (const target of await listPaymentTargetsOfUser(db, userId)) {
+    const { organizationId, accountRowId, id } = target;
+    const authorization = await db.transaction(async (tx) => {
+      if (!(await lockOrganizationForPaymentMethods(tx, organizationId))) return null;
+      if (target.kind === "attempt") {
+        await markSetupAttemptAbandoned(tx, { organizationId, attemptId: id, now });
+        return null;
+      }
+      const active = await lockActiveAuthorizationById(tx, { organizationId, accountRowId, authorizationId: id });
+      if (!active) return null;
+      await revokeLockedAuthorization(tx, active, {
+        ...(input.actorUserId ? { actor: "family" as const, actorUserId: input.actorUserId } : { actor: "system" as const }),
+        reason: "account_erased",
+        now,
+      });
+      return active;
+    });
+    if (authorization) revoked.push(authorization);
+  }
+  if (revoked.length && (await loadRevocationGate()).open) {
+    for (const authorization of revoked) {
+      const account = await findConnectAccountForOrganization(db, authorization.organizationId, ENVIRONMENT);
+      if (account?.id !== authorization.paymentProviderAccountId) continue;
+      await detachAfterRevocation(gatewayFrom(deps), { connectedAccount: account.providerAccountReference, authorization });
+    }
+  }
+  return { revoked: revoked.length };
 }
 
 /** Propiedad, o administración con acceso a todas las sedes (como la Fase 1). */

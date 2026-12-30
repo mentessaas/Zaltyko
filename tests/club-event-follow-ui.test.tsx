@@ -24,7 +24,7 @@ import type { EventPoster } from "@/modules/club-events/domain/club-event";
 const ORG = "a0000000-0000-4000-8000-000000000001";
 const TOKEN = "t".repeat(43);
 const poster: EventPoster = {
-  kind: "competition", discipline: "gaf", title: "Trofeo Marea", organiser: "Club Marea", logoUrl: null, startsOn: "2027-03-13", endsOn: "2027-03-13", startsAt: "10:00",
+  kind: "competition", discipline: "gaf", title: "Trofeo Marea", organiser: "Club Marea", organiserCountry: "España", logoUrl: null, startsOn: "2027-03-13", endsOn: "2027-03-13", startsAt: "10:00",
   place: "Pabellón Marea", closesOn: "2027-02-28", priceCents: null, teamPriceCents: null, currency: "EUR", places: null, clubPlaces: null, asksJudge: false, details: null,
   contact: "Marta, 612 345 678 o marta@club.es", categories: [],
 };

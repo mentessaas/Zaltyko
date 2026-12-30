@@ -31,6 +31,7 @@ import {
   eventByLink,
   lockOwnClub,
   notFound,
+  leavesItsLaw,
   organiserLogo,
   readCategories,
   readChanges,
@@ -416,6 +417,8 @@ export interface JoinedEvent {
   taking: boolean;
   /** The club that organises is this one. */
   own: boolean;
+  /** Who organises is under another law: look first at whether the names may be sent. */
+  abroad: boolean;
   ownEventId: string | null;
   confirmed: boolean;
   paid: boolean;
@@ -492,9 +495,10 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
       : [],
   ]);
   const poster = toPoster(event, categories, await organiserLogo(event));
-  const [{ going: goingNow }] = await rows<{ going: number }>(
+  const [{ going: goingNow, country }] = await rows<{ going: number; country: string | null }>(
     db,
-    sql`select count(distinct athlete_id)::int as going from zaltyko.club_event_entries
+    sql`select count(distinct athlete_id)::int as going, (select upper(country_code) from zaltyko.organizations where id=${actor.organizationId}::uuid) as country
+      from zaltyko.club_event_entries
       where event_club_id=${participation.id}::uuid and organization_id=${actor.organizationId}::uuid and status in ('sent','accepted')`
   );
   return {
@@ -506,6 +510,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
     open,
     taking,
     own,
+    abroad: !own && leavesItsLaw(country, event.organiser_country),
     ownEventId: own ? event.id : null,
     confirmed: isConfirmed(participation, event),
     paid: participation.paid,

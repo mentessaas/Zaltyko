@@ -81,8 +81,8 @@ Publishing them is one step with three parts, with the yes of Elvis:
    `update zaltyko.owner_signup_consent_policy set policy_version='v3-<day>', rollout_at=now() where singleton;`
 3. An email to each club that was already there (one, on 2026-12-28). The mail of the texts of 28 December has not gone out yet: one mail can tell both.
 
-Known gap: neither the link nor the screen that sends says in which country the organiser is, so the contract tells the club to ask. Show it before a club
-outside the European Union is checked.
+The link and the screen that sends say in which country the organiser is. A club of the European Economic Area that sends names out of it, or to a club whose
+country is not known, reads before sending them that it has to look first at whether the law lets it (contract, §13).
 
 ## Files
 

@@ -14,11 +14,14 @@ import {
   revokeFamilyPaymentMethod,
   revokeFamilyPaymentMethodByOwner,
   startFamilyPaymentSetup,
+  stopFamilyPaymentsOfUser,
 } from "@/modules/family-payment-methods/application/family-payment-methods-service";
 import { isFamilyPaymentMethodsStorageAvailable } from "@/modules/family-payment-methods/application/storage";
 import { FAMILY_PAYMENT_CONSENT_VERSION, type PaymentMethodKind } from "@/modules/family-payment-methods/domain/consent";
 import type { FamilyPaymentGateway } from "@/modules/family-payment-methods/infrastructure/stripe-family-gateway";
 import { isConnectOnboardingStorageAvailable } from "@/modules/payments-connect/application/storage";
+
+import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
 
 /**
  * Pago automático de cuotas (cobro automático, Fase 2) sobre PostgreSQL
@@ -29,49 +32,7 @@ import { isConnectOnboardingStorageAvailable } from "@/modules/payments-connect/
  * permisos, el preflight que rechaza reinstalar y la detección de
  * almacenamiento antes y después.
  */
-const disposablePgEnabled =
-  process.env.ZALTYKO_PG_INTEGRATION === "1" &&
-  process.env.GITHUB_ACTIONS === "true" &&
-  process.env.RUNNER_OS === "Linux" &&
-  process.env.NODE_ENV === "test";
 const describeDisposablePg = describe.skipIf(process.env.ZALTYKO_PG_INTEGRATION !== "1");
-
-function assertDisposableTarget() {
-  const connection = process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL;
-  let target: URL;
-  try {
-    target = new URL(connection ?? "");
-  } catch {
-    throw new Error("The disposable PostgreSQL target is invalid");
-  }
-  if (
-    !disposablePgEnabled ||
-    !["postgres:", "postgresql:"].includes(target.protocol) ||
-    !["127.0.0.1", "localhost", "::1"].includes(target.hostname) ||
-    target.username !== "supabase_admin" ||
-    !target.password ||
-    !target.port ||
-    target.pathname !== "/postgres" ||
-    [process.env.DATABASE_URL, process.env.DATABASE_URL_POOL, process.env.DATABASE_URL_DIRECT].some(
-      (value) => value !== connection
-    )
-  ) {
-    throw new Error("Disposable GitHub Linux loopback Postgres is required");
-  }
-  for (const name of [
-    "SUPABASE_ACCESS_TOKEN",
-    "SUPABASE_DB_PASSWORD",
-    "SUPABASE_DB_URL",
-    "SUPABASE_PROJECT_REF",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "E2E_TARGET_SUPABASE_PROJECT_REF",
-    "STRIPE_SAAS_TEST_SECRET_KEY",
-    "STRIPE_SAAS_LIVE_SECRET_KEY",
-    "VERCEL_TOKEN",
-  ]) {
-    if (process.env[name]) throw new Error("External credentials are forbidden");
-  }
-}
 
 const readCandidate = (name: string) =>
   readFileSync(resolve(process.cwd(), `docs/deployment/candidates/${name}`), "utf8");
@@ -93,7 +54,7 @@ async function failureOf(statement: Promise<unknown>) {
  * El candidato abre su propia transacción (`begin; … commit;`). Si falla a
  * mitad, la conexión queda en una transacción abortada; por eso se ejecuta en
  * una conexión propia que se cierra al terminar y nunca vuelve al pool de
- * `db`. Solo se llama después de assertDisposableTarget().
+ * `db`. Solo se llama después de assertDisposablePostgres().
  */
 async function runOnOwnConnection(text: string): Promise<void> {
   const client = new Client({ connectionString: process.env.ZALTYKO_PG_INTEGRATION_DATABASE_URL });
@@ -112,7 +73,7 @@ describeDisposablePg("family payment methods candidate schema", () => {
   let candidateInstalledHere = false;
 
   beforeAll(async () => {
-    assertDisposableTarget();
+    assertDisposablePostgres();
     // Antes del candidato la función está dormida.
     expect(await isFamilyPaymentMethodsStorageAvailable()).toBe(false);
 
@@ -479,7 +440,7 @@ describeDisposablePg("servicio de pago automático en Postgres desechable", () =
   }
 
   beforeAll(async () => {
-    assertDisposableTarget();
+    assertDisposablePostgres();
     if (!(await isConnectOnboardingStorageAvailable())) {
       await db.execute(sql.raw(connectOnboardingCandidate()));
       connectOnboardingInstalledHere = true;
@@ -685,6 +646,35 @@ describeDisposablePg("servicio de pago automático en Postgres desechable", () =
        order by occurred_at, id
     `);
     expect(actors.rows).toEqual([{ actor: "family" }, { actor: "owner" }]);
+  });
+
+  it("quien borra su cuenta deja de pagar, también con la fila de pagadora cerrada, y lo que dejó a medias no se activa", async () => {
+    const academy = await createReadyAcademy("Borrar cuenta");
+    const tutor = await createTutor(academy, { payer: true, givenName: "Irene", familyName: "Soto" });
+    const other = await createReadyAcademy("Borrar cuenta otra");
+    const stays = await createTutor(other, { payer: true, givenName: "Paula", familyName: "Gil" });
+    const gateway = stripeDouble();
+    const base = { userId: tutor.userId, organizationId: academy.organizationId, familyId: academy.familyId };
+    const saved = await startFamilyPaymentSetup(startInput(academy, tutor), { gateway });
+    await completeFamilyPaymentSetup({ ...base, setupIntentId: saved.setupIntentId }, { gateway });
+    const half = await startFamilyPaymentSetup(startInput(academy, tutor), { gateway });
+    const kept = await startFamilyPaymentSetup(startInput(other, stays), { gateway });
+    await completeFamilyPaymentSetup(
+      { userId: stays.userId, organizationId: other.organizationId, familyId: other.familyId, setupIntentId: kept.setupIntentId },
+      { gateway }
+    );
+    await db.execute(sql`update zaltyko.family_payers set ends_on = current_date - 1 where id = ${tutor.familyPayerId}::uuid`);
+
+    const input = { userId: tutor.userId, actorUserId: tutor.userId };
+    expect(await stopFamilyPaymentsOfUser(input, { gateway })).toEqual({ revoked: 1 });
+    expect(await stopFamilyPaymentsOfUser(input, { gateway })).toEqual({ revoked: 0 });
+    expect(gateway.detachPaymentMethod).toHaveBeenCalledTimes(1);
+    expect((await authorizationRows(academy.organizationId)).map((row) => row.status)).toEqual(["revoked"]);
+    expect((await authorizationRows(other.organizationId)).map((row) => row.status)).toEqual(["active"]);
+    const attempts = await db.execute(sql`
+      select status from zaltyko.family_payment_setup_attempts where provider_setup_reference = ${half.setupIntentId}
+    `);
+    expect(attempts.rows).toEqual([{ status: "abandoned" }]);
   });
 
   it("otro tutor no pagador de la familia y un tutor de otra academia reciben 404", async () => {

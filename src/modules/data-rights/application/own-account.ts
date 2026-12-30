@@ -5,6 +5,7 @@ import { withTransaction } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { deleteAuthUserIfPresent } from "@/lib/supabase/admin-operations";
 import { withoutQuestions } from "@/modules/coach-account/application/coach-profile";
+import { stopFamilyPaymentsOfUser } from "@/modules/family-payment-methods/application/family-payment-methods-service";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import { AccountErasureError, eraseUserAccount, type AccountErasurePreparation } from "./account-erasure";
@@ -23,8 +24,9 @@ export async function eraseAccount(input: {
     eraseUserAccount(
       {
         transaction: withTransaction,
-        // The photos first: after the account is gone she cannot ask for it again.
+        // The photos and the automatic payment first: after the account is gone nobody knows whose they were.
         deleteAuthAccount: async (userId) => {
+          await stopFamilyPaymentsOfUser({ userId, actorUserId: input.actorUserId });
           await removeFiles(userId);
           await deleteAuthUserIfPresent(userId);
         },
