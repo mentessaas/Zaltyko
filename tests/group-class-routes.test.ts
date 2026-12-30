@@ -253,7 +253,7 @@ describe("the director's one-step commands", () => {
     expect((await write()).status).toBe(404);
   });
 
-  it.each(["0", "-100", "45.5", "", "10000001"])("does not take %j as a monthly fee", async (amountCents) => {
+  it.each(["0", "-100", "45.5", "", "2000000001"])("does not take %j as a monthly fee", async (amountCents) => {
     expect((await previewAmount(request(`monthly-fee?${query({ amountCents })}`), context)).status).toBe(400);
   });
 });
