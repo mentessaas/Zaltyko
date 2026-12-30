@@ -1,6 +1,6 @@
 import { escapeHtml } from "../escape-html";
 import { resolveOwnerLocale, type SupportedLocale } from "@/lib/onboarding/template-helpers";
-import type { ChecklistKey } from "@/lib/onboarding-utils";
+import type { NextPendingKey } from "@/lib/onboarding-owner-integration";
 
 export type OnboardingOwnerStep = "d0" | "d2" | "d7";
 
@@ -82,15 +82,13 @@ const SHARED: Record<SupportedLocale, { hello: string; done: string; preferences
   },
 };
 
-/** The words of the gym for each pending task; the checklist labels speak of academies and athletes. */
-const BUTTON: Record<ChecklistKey, Record<SupportedLocale, string>> = {
-  add_5_athletes: { es: "Apuntar a tus gimnastas", en: "Add your gymnasts" },
-  create_first_group: { es: "Crear tu primer grupo", en: "Create your first group" },
-  setup_weekly_schedule: { es: "Poner el horario de la semana", en: "Set the week's timetable" },
-  invite_first_coach: { es: "Invitar a quien entrena contigo", en: "Invite who coaches with you" },
-  enable_payments: { es: "Preparar las cuotas", en: "Set up the fees" },
-  send_first_communication: { es: "Mandar un aviso a las familias", en: "Send a notice to families" },
-  login_again: { es: "Volver a tu club", en: "Back to your club" },
+/** What the button says for each thing still to do. */
+const BUTTON: Record<NextPendingKey, Record<SupportedLocale, string>> = {
+  gymnasts: { es: "Apuntar a tus gimnastas", en: "Add your gymnasts" },
+  group: { es: "Crear tu primer grupo", en: "Create your first group" },
+  timetable: { es: "Poner el horario de la semana", en: "Set the week's timetable" },
+  list: { es: "Pasar tu primera lista", en: "Take your first register" },
+  team: { es: "Invitar a quien entrena contigo", en: "Invite who coaches with you" },
 };
 
 /** One leotard colour for each email (DESIGN.md): frambuesa, esmeralda, cielo. */
@@ -101,8 +99,7 @@ export interface OnboardingOwnerTemplateInput {
   locale?: string | null;
   ownerFirstName: string;
   academyName: string;
-  nextStepKey?: string;
-  nextStepLabel: string;
+  nextStepKey?: NextPendingKey;
   nextStepUrl: string | null;
   preferencesUrl: string;
   unsubscribeUrl: string;
@@ -122,7 +119,7 @@ export function OnboardingOwnerTemplate(input: OnboardingOwnerTemplateInput): st
   const shared = SHARED[locale];
   const esc = (value: string) => escapeHtml(value ?? "");
   const title = "font-family:Gabarito,'Trebuchet MS',Arial,sans-serif";
-  const label = BUTTON[input.nextStepKey as ChecklistKey]?.[locale] ?? input.nextStepLabel;
+  const label = input.nextStepKey ? BUTTON[input.nextStepKey][locale] : "";
   const name = input.ownerFirstName.trim();
   const action = input.nextStepUrl
     ? `<p style="margin:0 0 24px;font-size:17px;line-height:1.5">${esc(copy.intro)}</p><p style="margin:0 0 24px"><a href="${esc(input.nextStepUrl)}" style="display:inline-block;background:#2340d9;color:#ffffff;text-decoration:none;font-size:17px;font-weight:bold;padding:16px 24px;border-radius:14px">${esc(label)}</a></p>`
