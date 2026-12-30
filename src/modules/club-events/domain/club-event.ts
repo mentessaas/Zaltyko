@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
+
 import { DISCIPLINES, PROGRAMME_MAX, type EventDiscipline } from "./competition";
 
 /**
@@ -108,8 +110,8 @@ const poster = {
     .nullable(),
   place: line(200, "Di dónde es."),
   closesOn: day("Pon hasta qué día se pueden apuntar."),
-  priceCents: z.number().int().min(1).max(PRICE_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable(),
-  teamPriceCents: z.number().int().min(1).max(PRICE_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable().default(null),
+  priceCents: z.number().int().min(1).max(HARD_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable(),
+  teamPriceCents: z.number().int().min(1).max(HARD_MAX_CENTS, "Ese precio es demasiado alto. Míralo.").nullable().default(null),
   places: z.number().int().min(1).max(PLACES_MAX).nullable(),
   clubPlaces: z.number().int().min(1).max(CLUB_ENTRIES_MAX).nullable().default(null),
   asksJudge: z.boolean().default(false),

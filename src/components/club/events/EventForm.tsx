@@ -595,7 +595,7 @@ export function EventForm({
               <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                 <Field
                   {...field("priceCents")}
-                  label={`Precio por gimnasta (${currency === "MXN" ? "$" : "€"})`}
+                  label={`Precio por gimnasta (${currency === "EUR" ? "€" : currency})`}
                   inputMode="decimal"
                   value={price}
                   onChange={setPrice}
@@ -605,7 +605,7 @@ export function EventForm({
                 {discipline === "gr" ? (
                   <Field
                     {...field("teamPriceCents")}
-                    label={`Precio por conjunto (${currency === "MXN" ? "$" : "€"})`}
+                    label={`Precio por conjunto (${currency === "EUR" ? "€" : currency})`}
                     inputMode="decimal"
                     value={teamPrice}
                     onChange={setTeamPrice}

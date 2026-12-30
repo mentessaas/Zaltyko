@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
   isOperationalCurrency,
@@ -19,6 +19,8 @@ import {
 } from "@/modules/organizations/domain/administrative-market-capabilities";
 import { COMPLEMENTARY_ACTIVITY_LABELS } from "@/modules/organizations/domain/academy-offerings";
 import { COUNTRY_OPTIONS } from "@/modules/organizations/domain/country-catalog";
+import { countryFromClock } from "@/modules/organizations/domain/country-from-clock";
+import { currencyOfCountry } from "@/modules/organizations/domain/currencies";
 
 import { ClubButton } from "../controls";
 import { fieldClass, toggled } from "../schedule/fields";
@@ -51,11 +53,14 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
   const [timezone, setTimezone] = useState<string>(ADMINISTRATIVE_MARKET_REGISTRY.ES.defaultTimezone ?? "");
   const [site, setSite] = useState("Sede principal");
   const [accepted, setAccepted] = useState(false);
+  /** Her own answer, or the one of an earlier try, is never written over. */
+  const answered = useRef(false);
   const { pending, error, setError, activeRetryRequest, restorePending, persistenceNotice, retry, create } =
     useOwnerBootstrap({
       ownerUserId,
       onReset: (kept) => {
         if (!kept) return;
+        answered.current = true;
         setName(kept.organizationName);
         setTrains([kept.primaryDiscipline, ...kept.additionalDisciplines, ...kept.complementaryActivities]);
         setCountry(kept.countryCode);
@@ -67,6 +72,16 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
       onCreated: (organizationId) =>
         router.replace(`/owner/setup?${new URLSearchParams({ organizationId, paso: "lista" })}`),
     });
+  // Whoever is not in Spain begins with her country chosen, by the clock of her phone.
+  useEffect(() => {
+    if (restorePending || answered.current) return;
+    answered.current = true;
+    const here = countryFromClock(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (!here) return;
+    setCountry(here.code);
+    setTimezone(here.timezone);
+    setCurrency(currencyOfCountry(here.code) ?? "");
+  }, [restorePending]);
   const market = resolveAdministrativeMarket(country);
   const locked = pending || restorePending || activeRetryRequest !== null;
   const general = market?.tier === "general";
@@ -174,7 +189,7 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
                 onChange={(event) => {
                   setError(null);
                   setCountry(event.target.value);
-                  setCurrency("");
+                  setCurrency(currencyOfCountry(event.target.value) ?? "");
                   setTimezone(resolveAdministrativeMarket(event.target.value)?.defaultTimezone ?? "");
                 }}
                 className={fieldClass}
@@ -248,8 +263,8 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
               </p>
             ) : general ? (
               <p>
-                Puedes empezar con el plan Gratis. Los planes de pago y las funciones propias de tu país todavía no
-                están disponibles.
+                Puedes llevar gimnastas, clases y cuotas. Contratar el plan de pago y las funciones propias de tu país
+                todavía no están disponibles.
               </p>
             ) : null}
           </div>

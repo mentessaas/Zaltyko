@@ -1,4 +1,5 @@
 import { findCountryOption } from "@/modules/organizations/domain/country-catalog";
+import { CURRENCIES, type ClubCurrency } from "@/modules/organizations/domain/currencies";
 
 /** Mercados completos: con funciones específicas de su país y disciplina. */
 export type AdministrativeMarketCode = "ES" | "MX";
@@ -17,13 +18,12 @@ export type SportCoverageMode =
   | "general_country_identity";
 
 /** Monedas en las que hoy se registran cuotas. No hay conversión entre ellas. */
-export const OPERATIONAL_CURRENCIES = ["EUR", "MXN"] as const;
-export type OperationalCurrency = (typeof OPERATIONAL_CURRENCIES)[number];
+export type OperationalCurrency = ClubCurrency;
+export const OPERATIONAL_CURRENCIES = Object.keys(CURRENCIES) as [OperationalCurrency, ...OperationalCurrency[]];
 
-export const OPERATIONAL_CURRENCY_LABELS: Record<OperationalCurrency, string> = {
-  EUR: "Euro (EUR)",
-  MXN: "Peso mexicano (MXN)",
-};
+export const OPERATIONAL_CURRENCY_LABELS = Object.fromEntries(
+  Object.entries(CURRENCIES).map(([code, { label }]) => [code, label])
+) as Record<OperationalCurrency, string>;
 
 export interface AdministrativeMarketCapability {
   countryCode: string;

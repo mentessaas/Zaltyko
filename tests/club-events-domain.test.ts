@@ -78,7 +78,7 @@ describe("what is written of an event", () => {
     expect(
       createEventSchema.safeParse({ ...good, priceCents: 1_500_000 }).success
     ).toBe(true);
-    expect(wrong({ priceCents: 10_000_001 })).toBe(
+    expect(wrong({ priceCents: 2_000_000_001 })).toBe(
       "Ese precio es demasiado alto. Míralo."
     );
     expect(wrong({ categories: [] })).toBe("Pon al menos una categoría.");

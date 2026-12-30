@@ -124,6 +124,15 @@ describe.skipIf(!disposablePgEnabled)("the director's one-step commands on dispo
       return { academy, money, groupId, monday, friday, ana, bea, eva, other };
     }
 
+    it("has a limit in the currency of the club", async () => {
+      const { academy, groupId } = await groupOfThree("limit");
+      await expect(preview(fee(academy, groupId, 10_000_001))).rejects.toMatchObject({ code: "AMOUNT_TOO_HIGH" });
+      await expect(setGroupMonthlyFee(fee(academy, groupId, 10_000_001))).rejects.toMatchObject({ code: "AMOUNT_TOO_HIGH" });
+      await db.execute(sql`update zaltyko.organizations set default_currency = 'COP' where id = ${academy.organizationId}::uuid`);
+      // 250.000 pesos, a usual month in Colombia.
+      expect(await preview(fee(academy, groupId, 25_000_000))).toMatchObject({ amountCents: 25_000_000, currency: "COP" });
+    });
+
     it("gives it to who pays nothing, leaves who pays another and makes this month's invoice possible", async () => {
       const { academy, money, groupId, ana, bea, eva, other } = await groupOfThree("amount");
       const thisMonth = monthStart(academy.today);

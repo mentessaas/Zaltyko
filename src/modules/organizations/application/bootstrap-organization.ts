@@ -134,7 +134,7 @@ function resolveMarketSettings(input: {
   if (!defaultCurrency) {
     throw new OperationalError(
       "INVALID_RELATION",
-      "Selecciona la moneda en la que registrarás las cuotas (EUR o MXN).",
+      "Selecciona la moneda en la que registrarás las cuotas.",
       422
     );
   }

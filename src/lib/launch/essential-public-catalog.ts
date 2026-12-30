@@ -205,8 +205,8 @@ export const IMPLEMENTED_HIGHLIGHTS = [
   {
     id: "sedes",
     title: "Cada sede, a su hora",
-    featureName: "Zona horaria por sede y moneda de la academia (EUR o MXN)",
-    text: "Cada sede tiene su zona horaria y la academia trabaja en euros o en pesos mexicanos (EUR o MXN). Las sesiones y los vencimientos de las cuotas usan la hora local de la sede.",
+    featureName: "Zona horaria por sede y moneda de la academia (euros, dólares y monedas de Latinoamérica)",
+    text: "Cada sede tiene su zona horaria y la academia lleva sus cuotas en una moneda: euros, dólares, pesos mexicanos u otra de Latinoamérica. No se convierten importes. Las sesiones y los vencimientos de las cuotas usan la hora local de la sede.",
     evidence: { route: "zona horaria de la sede y moneda de la academia", files: ["supabase/migrations/20261006131000_add_organization_default_currency.sql", "src/modules/billing/domain/calendar-due-date.ts"] },
   },
   {

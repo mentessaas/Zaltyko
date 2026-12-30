@@ -16,6 +16,7 @@ const FILES = {
   'components/club/schedule/week.ts': 'lib/club/week.ts',
   'components/club/family/words.ts': 'lib/club/family-words.ts',
   'modules/scheduling/domain/calendar.ts': 'lib/club/calendar.ts',
+  'modules/organizations/domain/currencies.ts': 'lib/club/currencies.ts',
   'modules/family-portal/domain/local-date.ts': 'lib/club/local-date.ts',
   'lib/offline-attendance/queue.ts': 'lib/attendance/queue.ts',
   'lib/offline-attendance/types.ts': 'lib/attendance/types.ts',
@@ -24,6 +25,7 @@ const FILES = {
 const IMPORTS = [
   [/"@\/modules\/scheduling\/domain\/calendar"/g, '"./calendar"'],
   [/"@\/modules\/family-portal\/domain\/local-date"/g, '"./local-date"'],
+  [/"@\/modules\/organizations\/domain\/currencies"/g, '"./currencies"'],
   [/"@\/modules\/[^"]+"/g, '"./contracts"'],
   [/"\.\.\/today\/day"/g, '"./day"'],
   [/"@\/lib\/club-ui\/design"/g, '"@/lib/club-design"'],

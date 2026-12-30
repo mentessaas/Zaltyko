@@ -459,7 +459,7 @@ describe("organization bootstrap canonical sport profiles", () => {
       await expect(
         bootstrapOrganization({
           ...franceCommand,
-          defaultCurrency: "USD" as never,
+          defaultCurrency: "JPY" as never,
         })
       ).rejects.toBeDefined();
 

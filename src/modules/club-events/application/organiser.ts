@@ -10,8 +10,10 @@ import { rows } from "@/modules/coach-account/application/coach-account";
 import { clubPlanDisciplines } from "@/modules/session-plans/application/club-disciplines";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry } from "@/modules/shared/infrastructure/transactional-records";
+import { assertAmounts } from "@/modules/shared/application/assert-amounts";
 
 import {
+  PRICE_MAX_CENTS,
   CATEGORIES_MAX,
   changesOf,
   DECIDE_MAX,
@@ -123,6 +125,7 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
     );
     if (!may.checked) throw new OperationalError("FEATURE_NOT_AVAILABLE", NOT_CHECKED, 403);
     if (may.events >= EVENTS_MAX) throw conflict("CAPACITY_FULL", `Tienes ${EVENTS_MAX} eventos abiertos. Cancela alguno antes de crear otro.`);
+    assertAmounts(club.currency, PRICE_MAX_CENTS, input.priceCents, input.teamPriceCents);
     await assertDates(tx, input, club.timeZone);
     const [created] = await rows<{ id: string }>(
       tx,
@@ -190,6 +193,7 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
     const event = await lockEvent(tx, actor, eventId);
     isAlive(event);
     if (event.revision !== input.revision) throw changedMeanwhile();
+    assertAmounts(event.currency, PRICE_MAX_CENTS, input.priceCents, input.teamPriceCents);
     if (event.discipline !== input.discipline) {
       const [begun] = await rows(
         tx,

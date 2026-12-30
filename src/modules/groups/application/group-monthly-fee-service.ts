@@ -40,9 +40,10 @@ import {
   findOutboxEvent,
   lockCommand,
 } from "@/modules/shared/infrastructure/transactional-records";
+import { assertAmounts } from "@/modules/shared/application/assert-amounts";
 
 import type { MonthlyFeeMember, MonthlyFeePreview, MonthlyFeeRefusal, MonthlyFeeResult } from "../domain/group-monthly-fee";
-import { monthlyFeeRequestSchema } from "../domain/group-monthly-fee";
+import { MAX_MONTHLY_FEE_CENTS, monthlyFeeRequestSchema } from "../domain/group-monthly-fee";
 import { derivedKey, loadGroupClasses } from "./group-class-enrollment-service";
 import { isGroupFeeAvailable, loadGroupFee, setGroupFee } from "./group-fee-service";
 import { assertGroupAccess } from "./group-membership-service";
@@ -142,6 +143,7 @@ async function planFee(tx: TransactionClient, input: Scope, intent: "read" | "wr
       where location.organization_id = ${org} and location.id = ${group.locationId}::uuid
     `)
   ).rows[0] as { today: string; currency: string };
+  assertAmounts(site.currency, MAX_MONTHLY_FEE_CENTS, amountCents);
   const { today } = site;
   const thisMonth = monthStart(today);
 

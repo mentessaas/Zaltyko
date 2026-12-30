@@ -8,6 +8,7 @@ import { clubRequest, ClubRequestError, commandKey, errorText } from "@/lib/club
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { cn } from "@/lib/utils";
 import { cleanName, DAYS_TO_PAY, later, MAX_CENTS, sameThing, slices } from "@/modules/extra-charges/domain/extra-charge";
+import { maxCentsIn } from "@/modules/organizations/domain/currencies";
 import type { LicenceBook, LicenceGymnast, PreparedLicences } from "@/modules/licences/application/licences";
 import { KIND_MAX, LICENCES_AT_ONCE, MAX_KINDS } from "@/modules/licences/domain/licence";
 
@@ -103,7 +104,7 @@ export function PrepareLicences({ organizationId, book, groups, listHref }: { or
 
   const priceProblem = (text: string) => {
     const cents = priceOf(text);
-    return !text.trim() ? "Escribe cuánto es. Si no cuesta nada, pon 0." : cents === null ? "Eso no es un precio. Escríbelo así: 30 o 30,50." : cents > MAX_CENTS ? `Como mucho, ${money(MAX_CENTS, currency)}.` : null;
+    return !text.trim() ? "Escribe cuánto es. Si no cuesta nada, pon 0." : cents === null ? "Eso no es un precio. Escríbelo así: 30 o 30,50." : cents > maxCentsIn(currency, MAX_CENTS) ? `Como mucho, ${money(maxCentsIn(currency, MAX_CENTS), currency)}.` : null;
   };
   function problem(): { at: string; say: string } | null {
     if (!total) return { at: "who", say: "Elige quién la necesita." };

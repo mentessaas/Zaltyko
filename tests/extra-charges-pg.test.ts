@@ -103,6 +103,20 @@ describe.skipIf(!disposablePgEnabled)("what a club charges besides the month, on
     expect((await getExtraOptions(await scope(club.owner, club.locationIds[1]!)))!.gymnasts.map(({ name }) => name)).toEqual(["Sara Sur"]);
   });
 
+  it("has a limit in the currency of the club", async () => {
+    const much = (cents: number) => ask([girls.nora], { name: "Campus", cents, expectedCents: cents });
+    await expect(prepareExtraCharges(much(500_001))).rejects.toMatchObject({ code: "AMOUNT_TOO_HIGH" });
+    expect(await lines("Campus")).toEqual([]);
+    // The same club, if it kept its accounts in Colombian pesos: 250.000 is what a month costs there.
+    const inPesos = (code: string) => db.execute(sql`update zaltyko.organizations set default_currency = ${code} where id = ${other.organizationId}::uuid`);
+    await inPesos("COP");
+    const rosa = await other.athlete("Rosa", "Rey");
+    await other.existingMembership(await other.group("Bogotá"), rosa);
+    await family(other, [rosa], { name: "Paz", email: "paz-x@example.invalid", phone: "+573001234567" });
+    expect(await prepareExtraCharges({ ...ask([rosa], { name: "Campus", cents: 25_000_000, expectedCents: 25_000_000 }), organizationId: other.organizationId, actor: other.owner })).toMatchObject({ totalCents: 25_000_000 });
+    await inPesos("EUR");
+  });
+
   it("writes down what each family owes, its sisters together, and asking twice is the same request", async () => {
     const command = ask([girls.vega, girls.martina, girls.nora]);
     const [one, again] = [await prepareExtraCharges(command), await prepareExtraCharges(command)];
