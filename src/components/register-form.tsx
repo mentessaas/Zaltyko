@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isValidEmail, normalizeEmail } from "@/lib/validation/email-utils";
+import { authErrorWords } from "@/lib/auth/auth-error-words";
 import { useToast } from "@/components/ui/toast-provider";
 import { logger } from "@/lib/logger";
 
@@ -77,7 +78,7 @@ export default function RegisterForm() {
     if (error) {
       toast.pushToast({
         title: "Error al registrar",
-        description: error.message,
+        description: authErrorWords(error),
         variant: "error",
       });
       logger.error("Error al registrar la cuenta:", error.message);
