@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { StageHeader } from "@/components/club/EmptyStage";
-import { kindText, whenText } from "@/components/club/events/words";
+import { whenText } from "@/components/club/events/words";
+import { EVENT_KINDS } from "@/modules/club-events/domain/club-event";
 import { OPEN_EVENT_PATH, SEEN_BY } from "@/modules/club-events/domain/open-event";
 import { listForReview } from "@/modules/club-events/application/open";
 import { listPagesForReview } from "@/modules/club-page/application/club-page";
@@ -35,7 +36,7 @@ export default async function AdminPublicPages() {
                   {event.hidden ? event.title : <Link href={`${OPEN_EVENT_PATH}/${event.id}`} className="underline underline-offset-4">{event.title}</Link>}
                 </p>
                 <p className="break-words text-club-soft">
-                  {kindText(event)}. {whenText(event)}. {event.organiser}
+                  {EVENT_KINDS[event.kind]}. {whenText(event)}. {event.organiser}
                   {event.checked ? ", club comprobado" : event.organizationId ? ", club sin comprobar" : ", entrenadora"}. Lo ve: {SEEN_BY[event.seenBy][0].toLowerCase()}.
                   {event.hidden ? " Retirado." : pending ? " Sin mirar." : ""}
                 </p>
