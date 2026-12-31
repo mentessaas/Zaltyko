@@ -926,7 +926,7 @@ export function OwnerSaasBillingManager({
                 </p>
                 <ClubButton
                   tone="soft"
-                  className="mt-3"
+                  className="mt-3 justify-self-start"
                   onClick={refresh}
                   disabled={busyAction !== null}
                 >
@@ -1128,7 +1128,7 @@ export function OwnerSaasBillingManager({
                         {/* Precio final para consumidores (art. 20 TRLGDCU): IVA incluido. */}
                         <p className="mt-5 font-club-display text-[40px] font-bold leading-none">
                           {formatPriceWithVat(code, interval)}
-                          <span className="ml-2 text-base font-semibold text-club-soft">
+                          <span className="mt-2 block text-base font-semibold leading-snug text-club-soft">
                             {priceSubtitle(code, interval)}, IVA incluido
                           </span>
                         </p>

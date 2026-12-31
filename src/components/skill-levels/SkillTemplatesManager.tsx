@@ -110,7 +110,7 @@ export function SkillTemplatesManager({
   }, [load]);
 
   const library = libraryHref ? (
-    <ClubButton asChild tone="ghost" className="max-sm:px-0">
+    <ClubButton asChild tone="ghost" className="px-0">
       <Link href={libraryHref} className="underline">
         Ver los elementos
       </Link>
