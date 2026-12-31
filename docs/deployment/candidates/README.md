@@ -12,6 +12,7 @@ An error in the function lets the person in. `tests/signup-guard-pg.test.ts` app
 
 After applying it, nothing happens until it is chosen in Supabase, Authentication > Hooks > Before User Created (Postgres, schema `zaltyko`).
 Then: one real sign-up, and the eleventh of an hour, which has to read the words of `src/lib/auth/auth-error-words.ts`.
+Walked on staging on 31-12-2026 with the hook on: ten accounts in, the eleventh refused with 429 from the page and straight to Supabase, and signing in untouched.
 To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then drop the function and the table.
 
 ## 2026-12-28 — Events between clubs
