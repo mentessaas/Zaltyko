@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+import { FamilyFees } from "@/components/club/family/FamilyFees";
 import { GroupFees } from "@/components/club/fees/GroupFees";
 import { MonthFees, type MonthFeesProps } from "@/components/club/fees/MonthFees";
 import { billsOf, type SeasonGroup } from "@/components/club/fees/SeasonRows";
@@ -152,5 +153,29 @@ describe("the instalments among the fees of the month", () => {
     const many = Array.from({ length: 130 }, (_, at) => `g${at}`);
     const bills = billsOf([{ ...GROUP, once: [], due: [{ ...GROUP.due[0]!, athleteIds: many }] }], new Set());
     expect(bills.map(({ athleteIds }) => athleteIds.length)).toEqual([60, 60, 10]);
+  });
+});
+
+describe("what the family sees of its course", () => {
+  const screenOf = (coming: Parameters<typeof FamilyFees>[0]["coming"]) =>
+    render(
+      <FamilyFees
+        academies={[{ organizationId: "o", organizationName: "Club Prueba", timezone: "Europe/Madrid", fees: [{ invoiceId: "i", reference: "r", status: "issued", currency: "EUR", totalCents: 24_300, paidCents: 0, refundedCents: 0, pendingCents: 24_300, dueAt: "2026-10-15T21:59:00Z", periodStart: null, periodEnd: null, label: "Curso 2026-27, plazo 1 de 3" }] } as never]}
+        owners={{}} automaticPayments={{}} automaticCollection={{}} automaticCollectionModes={{ open: false } as never} sepaCollectsAutomatically={false} receiptLinks={{}} coming={coming} now={new Date("2026-10-02T10:00:00Z")}
+      />
+    );
+
+  it("lists what is to come with its day, and never adds it to what is owed", () => {
+    screenOf({ o: [{ athleteId: "a", name: "Alma Ruiz", season: "2026-27", currency: "EUR", coming: [{ at: 1, of: 3, dueOn: "2027-01-20", cents: 24_100 }, { at: 2, of: 3, dueOn: "2027-04-15", cents: 24_100 }] }] });
+    const text = plain(document.body.textContent);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Quedan 243\s€ por pagar$/);
+    expect(text).toContain("Los próximos plazos de Alma");
+    expect(text).toContain("Del curso 2026-27. Todavía no hay que pagarlos.");
+    expect(text).toMatch(/El 20 de enero de 2027Plazo 2 de 3241 €El 15 de abril de 2027Plazo 3 de 3241 €/);
+  });
+
+  it("says nothing where nobody pays by the course", () => {
+    screenOf({});
+    expect(document.body.textContent).not.toMatch(/próximo/);
   });
 });
