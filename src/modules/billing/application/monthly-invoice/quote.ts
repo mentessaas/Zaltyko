@@ -5,6 +5,7 @@
  */
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { withoutSeasonPayers } from "@/modules/season-fees/application/agreed";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 
@@ -58,7 +59,8 @@ export async function buildMonthlyInvoiceOptions(
 
   const location = await readActiveLocation(tx, input);
   const plans = await readMonthlyPricePlans(tx, input);
-  const periodRows = await readPeriodEnrollments(tx, input, bounds);
+  // A group that pays its course in instalments has no fee of the month.
+  const periodRows = await withoutSeasonPayers(tx, input.organizationId, input.servicePeriod, await readPeriodEnrollments(tx, input, bounds));
 
   const athleteIds = [...new Set(periodRows.map((row) => row.athleteId))];
   const memberRows = await readAthleteFamilyMemberships(

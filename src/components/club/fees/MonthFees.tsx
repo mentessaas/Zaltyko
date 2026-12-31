@@ -11,11 +11,12 @@ import { cn } from "@/lib/utils";
 
 import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
-import { EmptyStage } from "../EmptyStage";
+import { EmptyStage, StageHeader } from "../EmptyStage";
 import { ClubButton } from "../controls";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 import { monthName } from "./amounts";
+import { billKey, billsOf, sendBill, type SeasonBill, type SeasonGroup, SeasonHeld, SeasonRows } from "./SeasonRows";
 import { type FamilyToAsk, WhoPays } from "./WhoPays";
 import { lastDueDate, monthAway, monthKey, usualDueDate, type HeldFamily, type Month, type ReadyFamily } from "./month";
 
@@ -34,6 +35,8 @@ export interface MonthFeesProps {
   groupFees: boolean;
   /** The adults of each family without who pays. Absent for who cannot say it: she has only some of the sites. */
   adults?: Record<string, FamilyToAsk["adults"]>;
+  /** The groups that pay their course in instalments, with what falls in this month. */
+  season?: SeasonGroup[];
 }
 
 const ISSUE = "/api/v1/owner/billing/monthly-invoices/issue";
@@ -66,7 +69,9 @@ const dayNow = (today: string) => {
   return here > today ? here : today;
 };
 
-function totalsOf(families: readonly ReadyFamily[]): string {
+const amountsOf = (bills: readonly SeasonBill[]) => bills.map(({ currency, cents, athleteIds }) => ({ currency, cents: cents * athleteIds.length }));
+
+function totalsOf(families: ReadonlyArray<Pick<ReadyFamily, "currency" | "cents">>): string {
   const totals = new Map<string, number>();
   for (const { currency, cents } of families) totals.set(currency, (totals.get(currency) ?? 0) + cents);
   return joinNames([...totals].map(([currency, cents]) => money(cents, currency)));
@@ -74,7 +79,7 @@ function totalsOf(families: readonly ReadyFamily[]): string {
 
 /** The fees of a month for every family at once. Preparing charges nobody: it writes down what each one owes. */
 export function MonthFees(props: MonthFeesProps) {
-  const { organizationId, locationId, sites, period, today, month, looks, groupFees, adults } = props;
+  const { organizationId, locationId, sites, period, today, month, looks, groupFees, adults, season = [] } = props;
   const router = useRouter();
   const id = useId();
   const policy = useOwnerPlanPolicy(organizationId);
@@ -108,6 +113,18 @@ export function MonthFees(props: MonthFeesProps) {
   }, []);
 
   const name = monthName(`${period}-01`);
+  /** Groups left out, and who pays the whole course at once. */
+  const [seasonOut, setSeasonOut] = useState<ReadonlySet<string>>(new Set());
+  const [once, setOnce] = useState<ReadonlySet<string>>(new Set());
+  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+  const flip = (set: ReadonlySet<string>, id: string) => {
+    const next = new Set(set);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  };
+  const unsent = billsOf(season, once).filter((bill) => !sent.has(billKey(bill)));
+  const seasonGroups = season.filter(({ groupId }) => unsent.some((bill) => bill.groupId === groupId));
+  const bills = unsent.filter(({ groupId }) => !seasonOut.has(groupId));
   const ready = month.ready.filter(({ familyId }) => !made.has(familyId));
   const chosen = ready.filter(({ familyId }) => !out.has(familyId));
   const warned = chosen.filter(({ notes }) => notes.length).length;
@@ -116,8 +133,22 @@ export function MonthFees(props: MonthFeesProps) {
     : month.held.flatMap(({ key, who, payer }): FamilyToAsk[] =>
         payer && adults?.[key]?.length ? [{ familyId: key, who, adults: adults[key] }] : []
       );
+  // Whoever has only an instalment is not in the fees of the month: she is asked here as well.
+  if (!readOnly)
+    for (const { name: girl, familyId } of season.flatMap(({ held }) => held)) {
+      if (!familyId || !adults?.[familyId]?.length) continue;
+      const there = toAsk.find((family) => family.familyId === familyId);
+      if (!there) toAsk.push({ familyId, who: girl, adults: adults[familyId] });
+      else if (!there.who.includes(girl)) there.who = joinNames([there.who, girl]);
+    }
   const last = lastDueDate(period, today);
-  const prepared = month.done.length + made.size > 0;
+  const plazos = bills.reduce((sum, { athleteIds }) => sum + athleteIds.length, 0);
+  const toPrepare = chosen.length + plazos;
+  const prepared = month.done.length + made.size + sent.size > 0;
+  /** Only groups that pay by the course, and nothing of theirs is left to prepare in this month. */
+  const quiet = !prepared && season.length > 0 && !month.held.length && !month.later.length && !season.some(({ held }) => held.length);
+  const falls = season.some((group) => group.falls);
+  const after = season.flatMap(({ next }) => next ?? []).sort()[0];
   const nextMonth = monthAway(period, 1);
   const nextName = monthName(`${nextMonth}-01`);
   /** A club that starts at the end of a month: nobody pays this one and there is nothing to put right, so the next one is what is due. */
@@ -126,23 +157,11 @@ export function MonthFees(props: MonthFeesProps) {
   const to = (change: { period?: string; site?: string }) =>
     `/owner/monthly-invoices?${new URLSearchParams({ organizationId, locationId: change.site ?? locationId, servicePeriod: change.period ?? period })}`;
 
-  /** One family: null when it is done, or why the server says no. It throws when there is no way to know. */
-  async function prepareOne(family: ReadyFamily): Promise<string | null> {
+  /** One request: null when it is done, or why the server says no. It throws when there is no way to know. */
+  async function insist(ask: () => Promise<unknown>): Promise<string | null> {
     for (let tries = 0; ; tries += 1) {
       try {
-        await clubRequest(ISSUE, {
-          method: "POST",
-          headers: { "content-type": "application/json", "idempotency-key": monthKey(period, family, dueDate) },
-          body: JSON.stringify({
-            organizationId,
-            locationId,
-            familyId: family.familyId,
-            familyPayerId: family.payerId,
-            servicePeriod: period,
-            dueDate,
-            quoteHash: family.hash,
-          }),
-        });
+        await ask();
         return null;
       } catch (cause) {
         const said = cause instanceof ClubRequestError ? cause : null;
@@ -157,47 +176,85 @@ export function MonthFees(props: MonthFeesProps) {
       }
     }
   }
+  const prepareOne = (family: ReadyFamily) =>
+    insist(() =>
+      clubRequest(ISSUE, {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": monthKey(period, family, dueDate) },
+        body: JSON.stringify({
+          organizationId,
+          locationId,
+          familyId: family.familyId,
+          familyPayerId: family.payerId,
+          servicePeriod: period,
+          dueDate,
+          quoteHash: family.hash,
+        }),
+      })
+    );
 
   async function prepare() {
-    if (progress || !chosen.length) return;
+    if (progress || !(chosen.length + bills.length)) return;
     const from = dayNow(today);
-    if (!dueDate || dueDate < from || dueDate > last)
+    if (chosen.length && (!dueDate || dueDate < from || dueDate > last))
       return setError(`Elige hasta qué día se puede pagar, entre hoy y el ${longDay(last)}.`);
     setError("");
     setSaid("");
     const done: ReadyFamily[] = [];
-    const refused = new Map<string, ReadyFamily[]>();
+    const refused = new Map<string, string[]>();
+    const refuse = (why: string, who: string) => refused.set(why, [...(refused.get(why) ?? []), who]);
+    const of = chosen.length + bills.length;
     let count = 0;
     let stopped = "";
     for (const family of chosen) {
       if (!alive.current) return;
-      setProgress({ at: count++, of: chosen.length, waiting: false });
+      setProgress({ at: count++, of, waiting: false });
       try {
         const why = await prepareOne(family);
-        if (why) refused.set(why, [...(refused.get(why) ?? []), family]);
+        if (why) refuse(why, girlsOf(family));
         else done.push(family);
       } catch (cause) {
         stopped = `Se ha parado en la de ${girlsOf(family)}. ${errorText(cause)} Al volver a pulsar, sigue donde estaba: ninguna sale dos veces.`;
         break;
       }
     }
+    const went: SeasonBill[] = [];
+    for (const bill of stopped ? [] : bills) {
+      if (!alive.current) return;
+      setProgress({ at: count++, of, waiting: false });
+      try {
+        const why = await insist(() => sendBill(organizationId, locationId, period, bill));
+        if (why) refuse(why, bill.what);
+        else went.push(bill);
+      } catch (cause) {
+        stopped = `Se ha parado en ${bill.what}. ${errorText(cause)} Al volver a pulsar, sigue donde estaba: ninguna sale dos veces.`;
+        break;
+      }
+    }
     if (!alive.current) return;
     setProgress(null);
+    setSent((before) => new Set([...before, ...went.map(billKey)]));
     setMade((before) => new Set([...before, ...done.map(({ familyId }) => familyId)]));
     setError(
       [
         stopped,
         ...[...refused].map(
-          ([why, families]) =>
-            `${families.length === 1 ? "No ha salido la" : "No han salido las"} de ${joinNames(families.map(girlsOf))}. ${why}`
+          ([why, who]) =>
+            `${who.length === 1 ? "No ha salido la" : "No han salido las"} de ${joinNames(who)}. ${why}`
         ),
       ]
         .filter(Boolean)
         .join(" ")
     );
-    if (done.length) {
+    if (done.length + went.length) {
+      const instalments = went.reduce((sum, { athleteIds }) => sum + athleteIds.length, 0);
       setSaid(
-        `${done.length} ${done.length === 1 ? "cuota preparada" : "cuotas preparadas"}: ${totalsOf(done)}, hasta el ${longDay(dueDate)}.`
+        [
+          done.length ? `${done.length} ${done.length === 1 ? "cuota preparada" : "cuotas preparadas"}: ${totalsOf(done)}, hasta el ${longDay(dueDate)}.` : "",
+          instalments ? `${instalments} ${instalments === 1 ? "plazo del curso preparado" : "plazos del curso preparados"}: ${totalsOf(amountsOf(went))}.` : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
       );
       requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
     }
@@ -206,8 +263,14 @@ export function MonthFees(props: MonthFeesProps) {
 
   return (
     <>
-      <h1 className="text-[31px] font-bold lg:text-[40px]">Cuotas de {name}</h1>
-      <nav aria-label="Otro mes" className="mb-4 mt-1 flex flex-wrap gap-x-5">
+      {ready.length + seasonGroups.length ? (
+        <StageHeader of="cobros" title={`Cuotas de ${name}`}>
+          <p className="mt-2 max-w-[34ch] text-lg leading-snug">Míralas, y prepáralas todas con un botón.</p>
+        </StageHeader>
+      ) : (
+        <h1 className="text-[31px] font-bold lg:text-[40px]">Cuotas de {name}</h1>
+      )}
+      <nav aria-label="Otro mes" className="mb-4 mt-2 flex flex-wrap gap-x-5">
         {[monthAway(period, -1), monthAway(period, 1)]
           .filter((other) => other <= monthAway(today.slice(0, 7), 1))
           .map((other) => (
@@ -238,14 +301,20 @@ export function MonthFees(props: MonthFeesProps) {
         {said}
       </ClubNotice>
 
-      {ready.length ? (
+      {ready.length + seasonGroups.length ? (
         <>
           <section aria-labelledby={`${id}-sum`} className="rounded-[24px] bg-club-fill p-5 lg:p-7">
             <h2 id={`${id}-sum`} className="text-[27px] font-bold lg:text-[34px]">
-              {chosen.length ? totalsOf(chosen) : "Ninguna elegida"}
+              {chosen.length + bills.length ? totalsOf([...chosen, ...amountsOf(bills)]) : "Ninguna elegida"}
             </h2>
             <p className="mt-1 max-w-[60ch] text-club-soft">
-              {chosen.length === 1 ? "1 familia" : `${chosen.length} familias`}. Prepararlas no cobra a nadie: deja
+              {[
+                ready.length ? (chosen.length === 1 ? "1 familia" : `${chosen.length} familias`) : "",
+                bills.length ? `${plazos} ${plazos === 1 ? "plazo" : "plazos"} del curso` : "",
+              ]
+                .filter(Boolean)
+                .join(" y ")}
+              . Prepararlas no cobra a nadie: deja
               apuntado lo que debe cada una. Una vez preparada, la cuota del mes ya no cambia.
               {warned ? ` ${warned === 1 ? "Una lleva" : `${warned} llevan`} un aviso: míralo abajo antes.` : ""}
             </p>
@@ -253,6 +322,7 @@ export function MonthFees(props: MonthFeesProps) {
               <p className="mt-4 font-semibold">Con el plan actual puedes verlas, pero no prepararlas.</p>
             ) : (
               <div className="mt-4 flex flex-wrap items-end gap-3">
+                {ready.length ? (
                 <label className="grid gap-1.5 font-semibold">
                   Se puede pagar hasta el
                   <input
@@ -265,18 +335,19 @@ export function MonthFees(props: MonthFeesProps) {
                     className="min-h-12 rounded-[14px] border-0 bg-club-bg px-4 text-base font-normal"
                   />
                 </label>
+                ) : null}
                 <ClubButton
                   className="w-full sm:w-auto"
-                  aria-disabled={progress !== null || !chosen.length}
+                  aria-disabled={progress !== null || !toPrepare}
                   onClick={() => void prepare()}
                 >
                   {progress
                     ? `Preparando ${progress.at + 1} de ${progress.of}…`
-                    : !chosen.length
+                    : !toPrepare
                       ? "Preparar"
-                      : chosen.length === 1
+                      : toPrepare === 1
                         ? "Preparar 1 cuota"
-                        : `Preparar ${chosen.length} cuotas`}
+                        : `Preparar ${toPrepare} cuotas`}
                 </ClubButton>
               </div>
             )}
@@ -301,6 +372,16 @@ export function MonthFees(props: MonthFeesProps) {
               </p>
             ) : null}
           </section>
+          <SeasonRows
+            groups={seasonGroups}
+            out={seasonOut}
+            once={once}
+            locked={readOnly || progress !== null}
+            onToggle={(groupId) => setSeasonOut(flip(seasonOut, groupId))}
+            onOnce={(athleteId) => setOnce(flip(once, athleteId))}
+          />
+          {ready.length ? (
+          <>
           <p className="mt-6 text-club-soft">
             {readOnly
               ? "Lo que pagaría cada familia."
@@ -335,6 +416,8 @@ export function MonthFees(props: MonthFeesProps) {
               />
             ))}
           </ul>
+          </>
+          ) : null}
         </>
       ) : toAsk.length && !prepared ? (
         <WhoPays organizationId={organizationId} period={period} families={toAsk} stage />
@@ -342,7 +425,9 @@ export function MonthFees(props: MonthFeesProps) {
         <EmptyStage
           of="cobros"
           title={
-            !prepared
+            quiet
+              ? falls ? `Las cuotas de ${name} están preparadas` : `En ${name} no toca ningún plazo`
+              : !prepared
               ? starts
                 ? `Las cuotas empiezan en ${starts}`
                 : `Todavía no hay cuotas de ${name} que preparar`
@@ -355,15 +440,17 @@ export function MonthFees(props: MonthFeesProps) {
               {starts && !prepared ? (
                 <Link href={to({ period: nextMonth })}>Ir a las cuotas de {starts}</Link>
               ) : (
-                <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
-                  {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
+                <Link href={`/owner/payments?${at}${!prepared && !quiet && groupFees ? "&vista=cuotas" : ""}`}>
+                  {prepared || quiet || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
                 </Link>
               )}
             </ClubButton>
           }
         >
           <p>
-            {prepared
+            {quiet
+              ? after ? `El siguiente plazo del curso es en ${monthName(`${after}-01`)}.` : "Este curso no quedan más plazos."
+              : prepared
               ? "En Cobros ves quién debe y apuntas quién ha pagado."
               : starts
                 ? `En ${name} no paga nadie. Si a alguna gimnasta le falta su cuota, lo verás en ${starts}.`
@@ -380,6 +467,7 @@ export function MonthFees(props: MonthFeesProps) {
       {toAsk.length && (ready.length || prepared) ? (
         <WhoPays organizationId={organizationId} period={period} families={toAsk} stage={false} />
       ) : null}
+      <SeasonHeld groups={season} asked={new Set(toAsk.map(({ familyId }) => familyId))} href={`/owner/athletes?${new URLSearchParams({ organizationId })}`} />
       <Held
         {...props}
         month={{ ...month, held: month.held.filter(({ key }) => !toAsk.some(({ familyId }) => familyId === key)) }}

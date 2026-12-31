@@ -19,21 +19,15 @@ export const isRedrawn = (pathname: string | null) => REDRAWN.some((path) => pat
 export const currentTab = (pathname: string | null): string =>
   ADMIN_TABS.slice(0, 3).find(({ href }) => isSuperAdminNavigationActive(pathname, href))?.href ?? "/super-admin/mas";
 
-/** What is behind «Más». `about` says what it is for, or why it is not to be trusted. */
-const GROUPS: ReadonlyArray<{ title: string; about?: string; keys: readonly string[] }> = [
+/** What is behind «Más». */
+const GROUPS: ReadonlyArray<{ title: string; keys: readonly string[] }> = [
   { title: "Personas", keys: ["users", "directory"] },
   { title: "Contenido", keys: ["public-pages", "element-library", "content-notices", "competition"] },
   { title: "Cómo va Zaltyko", keys: ["usage", "logs", "settings"] },
-  {
-    title: "De antes",
-    about: "Leen el sistema antiguo: los clubes de ahora no salen aquí, y sus números no son los de hoy.",
-    keys: ["academies", "public-academies", "billing", "support"],
-  },
 ];
 
 export interface AdminGroup {
   title: string;
-  about?: string;
   items: NavigationItem[];
 }
 
@@ -41,9 +35,8 @@ export interface AdminGroup {
 export function adminGroups(items: NavigationItem[]): AdminGroup[] {
   const placed = new Set(GROUPS.flatMap(({ keys }) => keys));
   return [
-    ...GROUPS.map(({ title, about, keys }) => ({
+    ...GROUPS.map(({ title, keys }) => ({
       title,
-      about,
       items: keys.flatMap((key) => items.find((item) => item.key === key) ?? []),
     })),
     { title: "Lo demás", items: items.filter(({ key }) => !placed.has(key)) },
