@@ -35,7 +35,7 @@ export async function deliverBookingMail(bookingId: string, now = new Date()): P
       const view = await readBooking(due.key, now);
       if (!view) return false;
       const sent = await sendOnce({
-        key: `trial-booking:${bookingId}:${due.mail}:${due.version}`, purpose: "transactional", to: due.to, template: `trial-booking-${due.mail}`,
+        key: `trial-booking:${bookingId}:${due.mail}:${due.version}`, soon: true, purpose: "transactional", to: due.to, template: `trial-booking-${due.mail}`,
         ...bookingMail(due.mail, view, bookingUrl(due.key)),
       });
       // Only what was sent: meanwhile there may be something else to say.
