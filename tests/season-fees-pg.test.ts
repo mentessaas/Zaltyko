@@ -11,7 +11,8 @@ import { db } from "@/db";
 import { getMonthlyInvoiceOptions } from "@/modules/billing/application/monthly-invoice-service";
 import { forgetExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
 import { undoExtraCharges } from "@/modules/extra-charges/application/extra-charges";
-import { prepareSeason, readSeasonFees, readSeasonMonth, saveSeasonFee } from "@/modules/season-fees/application/season-fees";
+import { readSeasonFees } from "@/modules/season-fees/application/agreed";
+import { prepareSeason, readSeasonMonth, saveSeasonFee } from "@/modules/season-fees/application/season-fees";
 import type { SeasonFee } from "@/modules/season-fees/domain/season-fee";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";

@@ -2,7 +2,7 @@ import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-sco
 import type { GroupFees as Fees } from "@/modules/owner-directory/application/group-fees";
 import { db } from "@/db";
 import { readCourse } from "@/modules/club-rules/application/club-rules";
-import { isSeasonFeesOffered, readSeasonFees } from "@/modules/season-fees/application/season-fees";
+import { isSeasonFeesOffered, readSeasonFees } from "@/modules/season-fees/application/agreed";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 
 import { ClubShell } from "../ClubShell";

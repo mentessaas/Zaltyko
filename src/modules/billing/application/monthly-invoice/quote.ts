@@ -5,7 +5,7 @@
  */
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
-import { withoutSeasonPayers } from "@/modules/season-fees/application/season-fees";
+import { withoutSeasonPayers } from "@/modules/season-fees/application/agreed";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 
