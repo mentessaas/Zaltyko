@@ -228,7 +228,7 @@ module.exports = {
         const braceRange = minimatchMajor === 3
           ? "^1.1.21"
           : minimatchMajor >= 9
-            ? "^5.0.12"
+            ? "^5.1.6"
             : undefined;
         if (braceRange && bumped.dependencies?.["brace-expansion"] !== braceRange) {
           bumped.dependencies = { ...bumped.dependencies, "brace-expansion": braceRange };
