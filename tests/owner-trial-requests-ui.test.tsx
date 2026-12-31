@@ -111,6 +111,14 @@ describe("bandeja de solicitudes", () => {
     expect(screen.getByRole("button", { name: "Ya he hablado con Ana Pérez" })).toBeInTheDocument();
   });
 
+  it("pasa de las que esperan a las cerradas, y pide solo esas", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page() }));
+    renderWorkspace();
+    fireEvent.click(await screen.findByText(/^Cerradas/));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(String(fetchMock.mock.calls[1]![0])).toContain("view=closed&page=1");
+  });
+
   it("activa el enlace cuando no existe", async () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { ok: true, data: page({ links: [] }) }))

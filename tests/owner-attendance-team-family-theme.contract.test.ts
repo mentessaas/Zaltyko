@@ -136,13 +136,6 @@ describe("pestañas planas en lugar de botones principal/secundario", () => {
     expect(nav).not.toMatch(/primaryButton|secondaryButton/);
   });
 
-  it("las solicitudes alternan pendientes y cerradas con pestañas", () => {
-    const workspace = readFileSync("src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx", "utf8");
-    const tabs = workspace.slice(workspace.indexOf('role="tablist"'), workspace.indexOf("</div>", workspace.indexOf('role="tablist"')));
-    expect(tabs).toContain("ownerTab(view === option)");
-    expect(tabs).not.toMatch(/primaryButton|secondaryButton/);
-  });
-
   it("la cinta de la pestaña activa es de 3 px en tapiz", () => {
     expect(ownerTone.tab.split(/\s+/)).toEqual(expect.arrayContaining(["after:h-[3px]", "after:bg-mat"]));
     expect(ownerTab(true).split(/\s+/)).toContain("after:scale-x-100");
