@@ -6,6 +6,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { JoinedSummary } from "@/modules/club-events/application/joined";
 import type { SavedSummary } from "@/modules/club-events/application/follow";
+import type { OpenSummary } from "@/modules/club-events/application/open";
 import type { OrganisedSummary } from "@/modules/club-events/application/organiser";
 
 import { ClubButton } from "../controls";
@@ -14,6 +15,7 @@ import { EventCard, NextEvent, type EventCardProps } from "./EventHead";
 import type { EventDiscipline } from "@/modules/club-events/domain/competition";
 
 import { EventForm } from "./EventForm";
+import { ShownEvents } from "./MyEvents";
 import { savedCard } from "./SavedEvents";
 import { clubs, gymnasts } from "./words";
 
@@ -30,6 +32,8 @@ export interface EventsHomeProps {
   joined: JoinedSummary[];
   /** What whoever looks at it follows, and the club does not go to. */
   saved?: SavedSummary[];
+  /** What other clubs and coaches show; null, the open events are off. */
+  shown?: OpenSummary[] | null;
 }
 
 const HELLO =
@@ -47,6 +51,7 @@ export function EventsHome({
   organised,
   joined,
   saved = [],
+  shown = null,
 }: EventsHomeProps) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -90,11 +95,11 @@ export function EventsHome({
     .filter(isPast)
     .sort((a, b) => (a.event.startsOn > b.event.startsOn ? -1 : 1));
   const create =
-    mayWrite && checked ? (
+    mayWrite && (checked || shown) ? (
       <ClubButton onClick={() => setCreating(true)}>Crear un evento</ClubButton>
     ) : null;
   const ask =
-    mayWrite && !checked ? (
+    mayWrite && !checked && !shown ? (
       <ClubButton asChild tone={all.length ? "soft" : "go"}>
         <a href={HELLO}>Escribir a Zaltyko</a>
       </ClubButton>
@@ -151,6 +156,7 @@ export function EventsHome({
           {ask}
         </div>
       ) : null}
+      <ShownEvents events={shown ?? []} />
       {past.length ? (
         <section aria-labelledby="events-past" className="mt-12">
           <h2 id="events-past" className="mb-4 text-2xl font-bold">
@@ -167,6 +173,7 @@ export function EventsHome({
           currency={currency}
           today={today}
           event={null}
+          opens={Boolean(shown)}
           onClose={() => setCreating(false)}
           onSaved={(id) => router.push(`/owner/eventos/${id}?${query}`)}
         />
