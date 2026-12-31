@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 
+import { ClubButton } from "@/components/club/controls";
+import { cn } from "@/lib/utils";
+
 function defaultUntil() {
   const date = new Date();
   date.setUTCMonth(date.getUTCMonth() + 3);
@@ -48,7 +51,7 @@ export function FounderPlanForm({
         tone: "ok",
         text: payload?.data?.replayed
           ? "Ya lo tenía."
-          : `${organizationName} tiene Club hasta el ${effectiveUntil}.`,
+          : `${organizationName} tiene Club hasta el ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(effectiveUntil))}.`,
       });
       router.refresh();
     } catch {
@@ -59,8 +62,8 @@ export function FounderPlanForm({
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3 border-t border-white/10 pt-4">
-      <label className="grid gap-1 text-xs text-white/70" htmlFor={`${id}-until`}>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 font-semibold" htmlFor={`${id}-until`}>
         Hasta
         <input
           id={`${id}-until`}
@@ -68,18 +71,14 @@ export function FounderPlanForm({
           required
           value={effectiveUntil}
           onChange={(event) => setEffectiveUntil(event.target.value)}
-          className="min-h-11 rounded-lg border border-white/20 bg-white/10 px-3 text-sm text-white"
+          className="min-h-12 rounded-[14px] bg-club-fill px-3.5 font-normal"
         />
       </label>
-      <button
-        type="submit"
-        disabled={busy}
-        className="min-h-11 rounded-lg bg-white px-4 text-sm font-semibold text-zaltyko-navy disabled:opacity-50"
-      >
-        {busy ? "Un momento…" : "Regalar el plan Club"}
-      </button>
+      <ClubButton type="submit" tone="soft" disabled={busy}>
+        {busy ? "Un momento…" : "Regalar Club"}
+      </ClubButton>
       {message ? (
-        <p role={message.tone === "error" ? "alert" : "status"} className={`w-full text-sm ${message.tone === "error" ? "text-rose-300" : "text-emerald-300"}`}>
+        <p role={message.tone === "error" ? "alert" : "status"} className={cn("w-full font-semibold", message.tone === "error" && "text-club-due")}>
           {message.text}
         </p>
       ) : null}
