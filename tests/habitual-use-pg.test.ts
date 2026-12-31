@@ -19,6 +19,7 @@ import { localDate, localParts } from "@/modules/habitual-use/domain/local-time"
 import { loadOwnerDigestMetrics } from "@/modules/habitual-use/application/owner-weekly-digest";
 import { isUsageStorageAvailable, resetUsageStorageCache } from "@/modules/habitual-use/application/storage";
 import { recordFamilyPortalView, recordStaffVisit } from "@/modules/habitual-use/application/usage-events";
+import { loadDeskClubs, loadDeskMessages, loadDeskWeek, noteClub, noteMessage } from "@/modules/admin-desk/application/desk";
 import { countAccountsWithoutClub, loadAcademyJourneys } from "@/modules/habitual-use/application/academy-journeys";
 import { loadAcademyActivity, loadUsageWeeks } from "@/modules/habitual-use/application/usage-metrics";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -225,6 +226,46 @@ describeDisposablePg("uso habitual sobre PostgreSQL desechable", () => {
     const userId = randomUUID();
     await db.execute(sql`insert into auth.users (id, email, created_at) values (${userId}::uuid, ${`ci-alone-${userId}@example.invalid`}, now())`);
     expect(await countAccountsWithoutClub(db, since)).toBe(before + 1);
+  });
+
+  it("el panel de quien lleva Zaltyko dice de quién es cada club, cuándo entró y qué se apuntó de él", async () => {
+    const find = async (viewer: string) => (await loadDeskClubs(viewer)).find(({ id }) => id === fixture.organizationId)!;
+    const nobody = randomUUID();
+    const first = await find(nobody);
+    expect(first).toMatchObject({ mine: false, note: null, plan: { code: "free" }, athletes: 2, owner: { email: `ci-habitual-owner-${fixture.ownerUserId}@example.invalid` } });
+    expect((await find(fixture.ownerUserId)).mine).toBe(true);
+
+    await db.execute(sql`update auth.users set last_sign_in_at = '2099-01-01T10:00:00Z' where id = ${fixture.ownerUserId}::uuid`);
+    expect((await find(nobody)).lastSeenAt.toISOString()).toBe("2099-01-01T10:00:00.000Z");
+    await db.execute(sql`update auth.users set last_sign_in_at = null where id = ${fixture.ownerUserId}::uuid`);
+
+    // The last thing said is what counts, and it says it for this club only.
+    const note = (state: "mine" | "written" | "real", organizationId = fixture.organizationId) => noteClub({ organizationId, state, actorUserId: nobody });
+    expect(await note("mine")).toBe(true);
+    expect((await find(nobody)).mine).toBe(true);
+    expect(await note("real")).toBe(true);
+    expect(await find(fixture.ownerUserId)).toMatchObject({ mine: false, note: { state: "real" } });
+    expect(await note("written")).toBe(true);
+    expect((await find(nobody)).note?.state).toBe("written");
+    expect(await note("written", randomUUID())).toBe(false);
+
+    const leadId = randomUUID();
+    const messageId = randomUUID();
+    await db.execute(sql`insert into public.leads (id, email) values (${leadId}::uuid, ${`ci-${leadId}@example.invalid`})`);
+    await db.execute(sql`insert into public.lead_interactions (id, lead_id, submission_id, name, email, reason, source, message) values (${messageId}::uuid, ${leadId}::uuid, ${randomUUID()}::uuid, 'CI', 'ci@example.invalid', 'support', 'ci', 'Hola')`);
+    const waiting = async () => (await loadDeskWeek(new Date())).messages;
+    const before = await waiting();
+    expect((await loadDeskMessages()).find(({ id }) => id === messageId)).toMatchObject({ answered: false, text: "Hola" });
+    expect(await noteMessage({ messageId, answered: true, actorUserId: nobody })).toBe(true);
+    expect((await loadDeskMessages()).find(({ id }) => id === messageId)?.answered).toBe(true);
+    expect(await waiting()).toBe(before - 1);
+    expect(await noteMessage({ messageId, answered: false, actorUserId: nobody })).toBe(true);
+    expect(await waiting()).toBe(before);
+    expect(await noteMessage({ messageId: randomUUID(), answered: true, actorUserId: nobody })).toBe(false);
+
+    const week = await loadDeskWeek(new Date());
+    await db.execute(sql`insert into public.email_logs (to_email, subject, status) values ('ci@example.invalid', 'CI no salió', 'failed')`);
+    expect(await loadDeskWeek(new Date())).toMatchObject({ mailsFailed: week.mailsFailed + 1, lastMailFailed: "CI no salió" });
   });
 
   it("elige sesiones con equipo asignado y sede en su alcance, con la zona de la sede", async () => {
