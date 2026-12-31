@@ -10,7 +10,6 @@ import {
   type TemplateProgressView,
 } from "@/modules/skill-levels/domain/skill-levels";
 
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 
 /**
  * Progreso de una gimnasta frente a una plantilla de niveles, de solo lectura.
@@ -19,14 +18,14 @@ import { ownerUi } from "@/components/owner-dashboard/owner-ui";
  * en servidor y en cliente.
  */
 
-const statusChip: Record<ElementStatus, string> = {
-  not_started: ownerUi.chip,
-  in_progress: ownerUi.chipAccent,
-  achieved: ownerUi.chipSuccess,
+const statusTone: Record<ElementStatus, string> = {
+  not_started: "text-club-soft",
+  in_progress: "font-semibold",
+  achieved: "font-semibold text-club-go",
 };
 
 export function ElementStatusChip({ status }: { status: ElementStatus }) {
-  return <span className={statusChip[status]}>{elementStatusLabels[status]}</span>;
+  return <span className={`shrink-0 text-[15px] ${statusTone[status]}`}>{elementStatusLabels[status]}</span>;
 }
 
 export function ProgressMeter({ percent, label }: { percent: number; label: string }) {
@@ -38,9 +37,9 @@ export function ProgressMeter({ percent, label }: { percent: number; label: stri
       aria-valuemax={100}
       aria-valuenow={value}
       aria-label={label}
-      className={ownerUi.meterTrack}
+      className="h-2.5 overflow-hidden rounded-full bg-club-fill-2"
     >
-      <div className="h-full rounded-sm bg-z-brand-500" style={{ width: `${value}%` }} />
+      <div className="h-full rounded-full bg-club-go" style={{ width: `${value}%` }} />
     </div>
   );
 }
@@ -52,9 +51,9 @@ function formatDate(value: string): string {
 }
 
 function levelStateLabel(level: LevelStateView): string {
-  if (level.passed) return `Superado el ${formatDate(level.passed.passedOn)}`;
-  if (level.current) return "Nivel actual";
-  return "Pendiente";
+  if (level.passed) return `Pasado el ${formatDate(level.passed.passedOn)}`;
+  if (level.current) return "En este está";
+  return "Le falta";
 }
 
 export function SkillTemplateProgress({
@@ -77,28 +76,28 @@ export function SkillTemplateProgress({
     <section className="grid gap-4" aria-label={`Progreso en ${progress.template.name}`}>
       <div className="grid gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <Heading className="min-w-0 break-words font-display text-lg font-black uppercase leading-none text-z-ink">
+          <Heading className="min-w-0 break-words text-2xl font-bold">
             {progress.template.name}
           </Heading>
-          <p className={ownerUi.help}>{skillDisciplineLabels[progress.template.discipline]}</p>
+          <p className="text-club-soft">{skillDisciplineLabels[progress.template.discipline]}</p>
         </div>
         <ProgressMeter percent={progress.overallPercent} label={`Progreso total en ${progress.template.name}`} />
-        <p className={ownerUi.help}>
+        <p className="text-club-soft">
           {progress.finished
-            ? "Todos los niveles superados."
+            ? "Ha pasado todos los niveles."
             : current
-              ? `Trabaja en «${current.name}» · ${progress.overallPercent} % del recorrido`
-              : "Esta plantilla no tiene niveles activos."}
-          {progress.readyToPass && current ? ` · Listo para pasar de nivel.` : ""}
-          {progress.template.archived ? " · Plantilla archivada." : ""}
+              ? `Trabaja ${current.name}. Lleva el ${progress.overallPercent} % de todo.`
+              : "Aquí no hay niveles todavía."}
+          {progress.readyToPass && current ? " Puede pasar de nivel." : ""}
+          {progress.template.archived ? " Estos niveles ya no se usan." : ""}
         </p>
       </div>
 
       {progress.apparatus.length > 1 ? (
-        <ul className="flex flex-wrap gap-2" aria-label="Elementos conseguidos por aparato">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1" aria-label="Elementos conseguidos por aparato">
           {progress.apparatus.map((entry) => (
-            <li key={entry.apparatus ?? "general"} className={ownerUi.chip}>
-              {apparatusLabel(entry.apparatus)}: {entry.achieved}/{entry.total}
+            <li key={entry.apparatus ?? "general"} >
+              <b className="font-semibold">{apparatusLabel(entry.apparatus)}</b> {entry.achieved} de {entry.total}
             </li>
           ))}
         </ul>
@@ -109,43 +108,38 @@ export function SkillTemplateProgress({
           <details
             key={level.id}
             open={level.current}
-            className={`${ownerUi.listItem} group`}
+            className="rounded-[22px] border border-club-line px-5"
           >
-            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0 break-words font-semibold text-z-ink">{level.name}</span>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className={level.passed ? ownerUi.chipSuccess : level.current ? ownerUi.chipAccent : ownerUi.chip}>
-                  {levelStateLabel(level)}
-                </span>
-                <span className={ownerUi.help}>
-                  {level.completion.achievedRequired}/{level.completion.requiredElements} obligatorios
-                </span>
+            <summary className="flex min-h-[64px] cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-3">
+              <span className="min-w-0 break-words font-club-display text-lg font-bold">{level.name}</span>
+              <span className="text-[15px] text-club-soft">
+                {levelStateLabel(level)}, {level.completion.achievedRequired} de {level.completion.requiredElements}
               </span>
             </summary>
-            <div className="mt-3 grid gap-3">
-              {level.description ? <p className={ownerUi.help}>{level.description}</p> : null}
+            <div className="grid gap-3 pb-5">
+              {level.description ? <p className="text-club-soft">{level.description}</p> : null}
               <ProgressMeter percent={level.completion.percent} label={`Progreso en ${level.name}`} />
               {level.elements.length === 0 ? (
-                <p className={ownerUi.muted}>Este nivel todavía no tiene elementos.</p>
+                <p className="text-club-soft">Este nivel todavía no tiene elementos.</p>
               ) : (
                 <ul className="grid gap-2">
                   {level.elements.map((element) => (
-                    <li key={element.id} className="grid gap-2 border-t border-z-line pt-2 first:border-t-0 first:pt-0">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
+                    <li key={element.id} className="grid justify-items-start gap-2 border-t border-club-line pt-3 first:border-t-0 first:pt-0">
+                      <div className="flex w-full items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="break-words text-sm font-semibold text-z-ink">{element.name}</p>
-                          <p className={ownerUi.help}>
+                          <p className="break-words font-semibold">{element.name}</p>
+                          <p className="text-[15px] text-club-soft">
                             {apparatusLabel(element.apparatus)}
-                            {element.required ? "" : " · Opcional"}
+                            {element.required ? "" : ", opcional"}
                             {element.state.status === "achieved" && element.state.achievedOn
-                              ? ` · ${formatDate(element.state.achievedOn)}`
+                              ? `, ${formatDate(element.state.achievedOn)}`
                               : ""}
                             {element.state.evaluatedByName && element.state.status !== "not_started"
-                              ? ` · ${element.state.evaluatedByName}`
+                              ? `, ${element.state.evaluatedByName}`
                               : ""}
                           </p>
                         </div>
-                        <ElementStatusChip status={element.state.status} />
+                        {renderElementActions ? null : <ElementStatusChip status={element.state.status} />}
                       </div>
                       {renderElementActions ? renderElementActions(element, level) : null}
                     </li>
@@ -153,7 +147,7 @@ export function SkillTemplateProgress({
                 </ul>
               )}
               {level.passed && diplomaHrefFor ? (
-                <a href={diplomaHrefFor(level.passed.id)} className={ownerUi.textLink} target="_blank" rel="noreferrer">
+                <a href={diplomaHrefFor(level.passed.id)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" target="_blank" rel="noreferrer">
                   Ver diploma de «{level.name}»
                 </a>
               ) : null}

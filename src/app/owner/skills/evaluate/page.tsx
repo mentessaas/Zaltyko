@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { ClubIcon } from "@/components/club/ClubIcon";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { SkillRosterEvaluator } from "@/components/skill-levels/SkillRosterEvaluator";
-import { PageHeader } from "@/components/ui/page-header";
 import { isCoachRole } from "@/modules/owner-dashboard/domain/coach-access";
+
+import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
 
 import { requireSkillsScope } from "../_lib/skills-scope";
 
@@ -44,34 +45,35 @@ export default async function OwnerSkillsEvaluatePage({
   const organizationId = scope.organization.id;
   const context = new URLSearchParams({ organizationId, locationId }).toString();
 
+  const look = source.data.groupId ? ((await getAcademyLooks(organizationId)).get(source.data.groupId) ?? null) : null;
+
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={organizationId}
       organizationName={scope.organization.name}
       locationId={locationId}
     >
-      <main className={ownerUi.page}>
-        <Link href={source.data.sessionId ? `/owner/attendance?${context}` : `/owner/skills?${context}`} className={ownerUi.backLink}>
-          ← {source.data.sessionId ? "Volver a la clase" : "Volver a Niveles y progresión"}
-        </Link>
-        <PageHeader
-          title="Evaluar niveles"
-          description="Elige los elementos, marca las gimnastas y guarda de una vez."
-          className={`${ownerUi.pageHeader} mt-3`}
-        />
-        <SkillRosterEvaluator
-          organizationId={organizationId}
-          locationId={locationId}
-          source={
-            source.data.groupId
-              ? { kind: "group", id: source.data.groupId }
-              : { kind: "session", id: source.data.sessionId! }
-          }
-          initialTemplateId={source.data.templateId ?? null}
-          chooseHref={isCoachRole(scope.member.role) ? null : `/owner/skills?${context}`}
-        />
-      </main>
+      <Link
+        href={source.data.sessionId ? `/owner/attendance?${context}` : `/owner/skills?${context}`}
+        className="mb-1 inline-flex min-h-11 items-center gap-2 font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
+      >
+        <ClubIcon name="siguiente" className="rotate-90" />
+        {source.data.sessionId ? "Volver a la clase" : "Volver a los niveles"}
+      </Link>
+      <SkillRosterEvaluator
+        organizationId={organizationId}
+        locationId={locationId}
+        source={
+          source.data.groupId
+            ? { kind: "group", id: source.data.groupId }
+            : { kind: "session", id: source.data.sessionId! }
+        }
+        initialTemplateId={source.data.templateId ?? null}
+        look={look}
+        chooseHref={isCoachRole(scope.member.role) ? null : `/owner/skills?${context}`}
+      />
     </OwnerWorkspacePageShell>
   );
 }
