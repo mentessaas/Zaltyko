@@ -43,8 +43,6 @@ const PAGE_HEADER_SCREENS = [
   "src/components/owner-dashboard/OwnerEnrollmentsManager.tsx",
   "src/components/owner-dashboard/OwnerGroupsManager.tsx",
   "src/components/owner-dashboard/OwnerMonthlyInvoiceWorkspace.tsx",
-  "src/components/owner-dashboard/OwnerSaasBillingManager.tsx",
-  "src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx",
   "src/app/familia/page.tsx",
   "src/app/familia/cuotas/page.tsx",
   "src/app/familia/gimnastas/[athleteId]/page.tsx",

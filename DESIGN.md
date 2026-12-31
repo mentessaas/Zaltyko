@@ -154,4 +154,4 @@ Type: Gabarito for titles and names on cloth, Figtree for everything else. Page 
 
 ## Not redrawn yet
 
-They work and wear the type, the colours and the shapes through `club-old`, but they are still forms: Plan y facturación, Solicitudes and the whole super admin. `tests/fixtures/old-brand-files.json` lists their files. Redraw one when you have to touch it for real.
+They work and wear the type, the colours and the shapes through `club-old`, but they are still forms: the whole super admin. `tests/fixtures/old-brand-files.json` lists their files. Redraw one when you have to touch it for real.

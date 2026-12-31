@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+
+import { fieldClass } from "@/components/club/schedule/fields";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { resourceCapacityLabel } from "./owner-saas-presentation";
 import { decodeOwnerUsage, type OwnerUsage, type UsageResource } from "./owner-plan-usage-response";
@@ -229,7 +231,7 @@ export function OwnerPlanUsage({ organizationId, compact = false }: { organizati
   }, []);
 
   if (compact) return usage?.readOnly ? (
-    <aside role="status" className="border-b border-ochre-line bg-ochre-wash px-5 py-4 text-sm text-ochre-ink">
+    <aside role="status" className="bg-club-fill px-5 py-3 text-club-ink">
       <strong>Academia en solo lectura.</strong> Superas los límites de {usage.planCode}. Los datos se conservan. <Link className="underline font-bold" href={`/owner/subscription?organizationId=${organizationId}#regularizar`}>Archivar excedente o contratar un plan suficiente</Link>.
     </aside>
   ) : error ? <div className="px-5 py-2 text-sm"><p role="status">{error}</p><button type="button" className="min-h-11 px-4 font-semibold underline" onClick={() => setRefresh(value => value + 1)}>Volver a consultar el uso</button></div> : null;
@@ -239,23 +241,23 @@ export function OwnerPlanUsage({ organizationId, compact = false }: { organizati
     const count = (name: Resource) => usage.resources.find(item => item.resource === name)?.current ?? 0;
     const of = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     const full = usage.resources.filter(item => resourceCapacityLabel(item.current, item.limit, item.excess)).map(item => labels[item.resource].toLowerCase());
-    return <p id="regularizar" className="mt-3 text-sm text-z-soft" role="status">
+    return <p id="regularizar" className="text-club-soft" role="status">
       {notice ? `${notice} ` : ""}Ahora tienes {of(count("athletes"), "gimnasta", "gimnastas")}, {of(count("groups"), "grupo", "grupos")} y {of(count("classes"), "clase", "clases")}. Tu club cabe en el plan.
       {full.length ? <strong className="block">Límite alcanzado: {full.join(", ")}. Para añadir más hay que archivar alguna ficha o tener el plan Club.</strong> : null}
     </p>;
   }
 
-  return <section id="regularizar" className="rounded-[12px] mt-6 border border-z-line bg-white p-5 sm:p-6" aria-label="Uso del plan">
-    <h2 className="font-display text-xl font-bold">Uso del plan</h2>
+  return <section id="regularizar" className="rounded-[26px] border border-club-line p-5 sm:p-7" aria-label="Uso del plan">
+    <h2 className="text-2xl font-bold">Uso del plan</h2>
       {usage ? <>
       <p className="mt-3" role="status">{usage.readOnly ? "Tus datos están guardados. La academia está en solo lectura: archiva lo que te sobra o elige un plan mayor. La consulta y la gestión de la suscripción siguen disponibles." : "Tu academia cabe en el plan."}</p>
       <ul className="my-4 grid gap-2 sm:grid-cols-3">{usage.resources.map(item => <li key={item.resource}>{labels[item.resource]}: <strong>{item.current} / {item.limit ?? "sin límite"}</strong>{resourceCapacityLabel(item.current, item.limit, item.excess) ? ` · ${resourceCapacityLabel(item.current, item.limit, item.excess)}` : ""}</li>)}</ul>
-      <p className="text-sm text-z-soft">Archivar no borra fichas, cuotas ni asistencia histórica. La saca de sus grupos e inscripciones abiertas y, si es una clase, cancela sus sesiones futuras. Las fichas archivadas dejan de estar activas. No se hacen cargos ni devoluciones.</p>
-      <label className="mt-4 block font-semibold">Qué quieres archivar<select className="ml-3 min-h-11 rounded border p-2" value={selectedResourceHasExcess ? resource : ""} disabled={archiveLocked || resourcesWithExcess.length === 0} onChange={event => { setResource(event.target.value as Resource); setAfter(null); setSelected(null); setConfirmed(false); clearArchiveNotice(); }}>
+      <p className="max-w-[64ch] text-club-soft">Archivar no borra fichas, cuotas ni asistencia histórica. La saca de sus grupos e inscripciones abiertas y, si es una clase, cancela sus sesiones futuras. Las fichas archivadas dejan de estar activas. No se hacen cargos ni devoluciones.</p>
+      <label className="mt-4 block font-semibold">Qué quieres archivar<select className={`mt-1.5 ${fieldClass}`} value={selectedResourceHasExcess ? resource : ""} disabled={archiveLocked || resourcesWithExcess.length === 0} onChange={event => { setResource(event.target.value as Resource); setAfter(null); setSelected(null); setConfirmed(false); clearArchiveNotice(); }}>
         {resourcesWithExcess.length === 0 ? <option value="">No hay nada que archivar</option> : resourcesWithExcess.map(item => <option key={item.resource} value={item.resource}>{labels[item.resource]} · te sobran {item.excess}</option>)}
       </select></label>
       {selectedResourceHasExcess ? usage.items.length > 0 ? (
-        <ul className="mt-4 max-h-80 overflow-auto divide-y">{usage.items.map(item => <li key={item.id} className="flex items-center justify-between gap-3 py-2"><span>{item.name}</span><button type="button" className="min-h-11 rounded border px-4 font-semibold" aria-label={`Elegir para archivar: ${item.name}`} disabled={archiveLocked} onClick={event => { archiveTriggerRef.current = event.currentTarget; setSelected(item); setConfirmed(false); clearArchiveNotice(); }}>Elegir para archivar</button></li>)}</ul>
+        <ul className="mt-4 max-h-80 divide-y divide-club-line overflow-auto">{usage.items.map(item => <li key={item.id} className="flex items-center justify-between gap-3 py-2"><span>{item.name}</span><button type="button" className="min-h-12 rounded-[14px] bg-club-fill px-4 font-semibold hover:bg-club-fill-2 disabled:opacity-55" aria-label={`Elegir para archivar: ${item.name}`} disabled={archiveLocked} onClick={event => { archiveTriggerRef.current = event.currentTarget; setSelected(item); setConfirmed(false); clearArchiveNotice(); }}>Elegir para archivar</button></li>)}</ul>
       ) : <p className="mt-4" role="status">No hay fichas activas que archivar.</p> : <p className="mt-4" role="status">No te sobra nada en esta academia. Las fichas y su historial se conservan; puedes consultar el uso, revisar la suscripción o contratar un plan suficiente.</p>}
       {usage.next ? <button type="button" className="min-h-11 px-4 underline" disabled={archiveLocked} onClick={() => setAfter(usage.next)}>Siguientes fichas</button> : null}
       {after ? <button type="button" className="min-h-11 px-4 underline" disabled={archiveLocked} onClick={() => setAfter(null)}>Volver al principio</button> : null}
@@ -265,7 +267,7 @@ export function OwnerPlanUsage({ organizationId, compact = false }: { organizati
       {archiveRecovery.organizationId !== organizationId || archiveRecovery.status === "loading" ? <p className="mt-3" role="status">Comprobando si quedó un archivo pendiente antes de permitir otro…</p> : null}
       {archiveSelection ? (
         <fieldset
-          className="rounded-[12px] mt-4 border border-ochre-line p-4"
+          className="mt-4 min-w-0 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]"
           disabled={busy}
           aria-busy={busy}
           onKeyDown={event => {
@@ -283,12 +285,12 @@ export function OwnerPlanUsage({ organizationId, compact = false }: { organizati
             Entiendo que se cerrará su operativa y se conservará el historial.
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="min-h-11 rounded border px-5 font-semibold" disabled={archiveLocked} onClick={cancelSelection}>Cancelar selección</button>
-            <button type="button" className="min-h-11 rounded bg-z-ink px-5 font-bold text-white disabled:opacity-50" disabled={(!confirmed && !pendingInThisOrganization) || busy || !archiveRecoveryReady} onClick={() => void archive()}>{busy ? "Archivando…" : pendingInThisOrganization ? "Reintentar el mismo archivo" : "Confirmar archivo"}</button>
+            <button type="button" className="min-h-12 rounded-[14px] px-4 font-bold underline-offset-4 hover:underline" disabled={archiveLocked} onClick={cancelSelection}>Cancelar selección</button>
+            <button type="button" className="min-h-12 rounded-[14px] bg-club-go px-5 font-bold text-club-go-ink disabled:opacity-55" disabled={(!confirmed && !pendingInThisOrganization) || busy || !archiveRecoveryReady} onClick={() => void archive()}>{busy ? "Archivando…" : pendingInThisOrganization ? "Reintentar el mismo archivo" : "Confirmar archivo"}</button>
           </div>
         </fieldset>
       ) : null}
     {pendingArchive && !pendingInThisOrganization ? <p className="mt-3" role="status">Hay un archivo pendiente de confirmar en otra academia. Vuelve a esa academia antes de iniciar otro archivo en esta página.</p> : null}
-    {error ? <div className="mt-3"><p role="alert">{error}</p><button type="button" className="mt-2 min-h-11 rounded border px-4 font-semibold" disabled={busy} onClick={() => setRefresh(value => value + 1)}>Volver a consultar el uso</button></div> : null}
+    {error ? <div className="mt-3"><p role="alert">{error}</p><button type="button" className="mt-2 min-h-12 rounded-[14px] bg-club-fill px-4 font-bold hover:bg-club-fill-2 disabled:opacity-55" disabled={busy} onClick={() => setRefresh(value => value + 1)}>Volver a consultar el uso</button></div> : null}
   </section>;
 }

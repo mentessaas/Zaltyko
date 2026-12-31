@@ -38,7 +38,6 @@ const FILES = [
   "src/components/owner-dashboard/OwnerEnrollmentList.tsx",
   "src/components/owner-dashboard/OwnerEnrollmentCreateForm.tsx",
   "src/components/owner-dashboard/owner-enrollment-ui.ts",
-  "src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx",
   "src/components/owner-dashboard/OwnerOperationalReadOnlyNotice.tsx",
   "src/components/owner-dashboard/owner-ui.ts",
   "src/components/owner-dashboard/OwnerPlanCheckNote.tsx",
@@ -135,13 +134,6 @@ describe("pestañas planas en lugar de botones principal/secundario", () => {
     expect(nav).toContain("ownerTone.tabList");
     expect(nav).toContain("ownerTab(location.id === data.locationId)");
     expect(nav).not.toMatch(/primaryButton|secondaryButton/);
-  });
-
-  it("las solicitudes alternan pendientes y cerradas con pestañas", () => {
-    const workspace = readFileSync("src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx", "utf8");
-    const tabs = workspace.slice(workspace.indexOf('role="tablist"'), workspace.indexOf("</div>", workspace.indexOf('role="tablist"')));
-    expect(tabs).toContain("ownerTab(view === option)");
-    expect(tabs).not.toMatch(/primaryButton|secondaryButton/);
   });
 
   it("la cinta de la pestaña activa es de 3 px en tapiz", () => {
