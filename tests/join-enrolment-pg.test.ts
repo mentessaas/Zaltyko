@@ -13,7 +13,8 @@ import { forgetExtraChargesInstalled } from "@/modules/extra-charges/application
 import { getExtraOptions, prepareExtraCharges } from "@/modules/extra-charges/application/extra-charges";
 import { chargeJoining, getJoinQuestion, listJoinedWithout } from "@/modules/extra-charges/application/joining";
 import { EXTRA_CHARGES_FLAG } from "@/modules/extra-charges/config";
-import { proposedName, seasonStart } from "@/modules/extra-charges/domain/extra-charge";
+import { seasonOf, SPANISH_COURSE } from "@/modules/club-rules/domain/course";
+import { proposedName } from "@/modules/extra-charges/domain/extra-charge";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
@@ -231,12 +232,12 @@ describe.skipIf(!disposablePgEnabled)("the enrolment of a girl who joins, on dis
   });
 
   it("follows the name the club gave it this season, and leaves the one of last season behind", async () => {
-    const march = `${seasonStart(club.today)}-03-10`;
+    const march = `${seasonOf(club.today, SPANISH_COURSE).from.slice(0, 4)}-03-10`;
     const only = (day: string, called: string) =>
       db.execute(sql`update zaltyko.extra_charges set name = ${called}, created_at = ${day}::date where organization_id = ${club.organizationId}::uuid and athlete_id = ${vega}::uuid`);
     await db.execute(sql`delete from zaltyko.extra_charges where organization_id = ${club.organizationId}::uuid and athlete_id <> ${vega}::uuid`);
     const girl = await joins("Nueva", "Temporada Hoy");
-    await only(`${seasonStart(club.today)}-07-02`, "Inscripción del curso");
+    await only(`${seasonOf(club.today, SPANISH_COURSE).from.slice(0, 4)}-07-02`, "Inscripción del curso");
     expect(await question(girl)).toMatchObject({ name: "Inscripción del curso" });
     // «Cobrar otra cosa» begins with that name too: with another, everybody would be charged again.
     expect((await getExtraOptions(await scope()))!.enrolmentName).toBe("Inscripción del curso");

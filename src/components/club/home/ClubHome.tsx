@@ -6,6 +6,8 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 
 import { useOwnerPlanPolicy } from "@/components/owner-dashboard/owner-plan-usage-store";
 import type { JobQuestion } from "@/modules/coach-account/domain/coach-profile";
+import { monthWord } from "@/modules/club-rules/domain/course";
+import type { ClubRulesView } from "@/modules/club-rules/domain/rules";
 import type { FamilyAccessSummary } from "@/modules/family-access/application/guardian-invitations";
 import type { ClubHome as Home, ClubPart } from "@/modules/owner-dashboard/application/club-home";
 
@@ -18,6 +20,7 @@ import { AcademyForm } from "./AcademyForm";
 import { JobQuestions } from "./JobQuestions";
 import { NewGroup } from "./NewGroup";
 import { Families } from "./Families";
+import { courseText, RulesForm } from "./RulesForm";
 import { Team } from "./Team";
 import { Wardrobe } from "./Wardrobe";
 
@@ -38,6 +41,8 @@ export interface ClubHomeProps {
   seasons?: ReadonlyMap<string, boolean> | null;
   /** Who of the families signs in. Null for who does not run it. */
   families?: (FamilyAccessSummary & { locationId: string }) | null;
+  /** What the club has its own way. Null when it is not offered to her. */
+  rules?: ClubRulesView | null;
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -47,11 +52,11 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, questions = [], seasons = null, families = null }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, questions = [], seasons = null, families = null, rules = null }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
-  const [open, setOpen] = useState<"group" | "academy" | null>(newGroup && !readOnly && home.programs.length && home.sites.length ? "group" : null);
+  const [open, setOpen] = useState<"group" | "academy" | "rules" | null>(newGroup && !readOnly && home.programs.length && home.sites.length ? "group" : null);
   const [group, setGroup] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [refreshing, startRefresh] = useTransition();
@@ -67,7 +72,7 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
     refresh();
     requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
   };
-  const ask = (dialog: "group" | "academy") => {
+  const ask = (dialog: "group" | "academy" | "rules") => {
     setSaid("");
     setOpen(dialog);
   };
@@ -181,6 +186,19 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
               </ClubButton>
             </Part>
           ) : null}
+          {rules ? (
+            <Part title="Cómo trabaja tu club">
+              <dl className="mb-3 grid gap-2">
+                <Fact name="El curso">{courseText(rules)}</Fact>
+                {rules.rules.course ?? rules.proposed ? <Fact name="Preguntamos quién sigue en">{monthWord((rules.rules.course ?? rules.proposed)!.ask)}</Fact> : null}
+              </dl>
+              {readOnly ? null : (
+                <ClubButton tone="soft" onClick={() => ask("rules")}>
+                  Cambiarlo a tu manera
+                </ClubButton>
+              )}
+            </Part>
+          ) : null}
           {jumps.length ? (
             <Part title="Ajustes">
               <ul>
@@ -232,6 +250,14 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
             onSaved={saved}
           />
         ) : null}
+      </ClubDialog>
+      <ClubDialog
+        open={open === "rules"}
+        onClose={() => setOpen(null)}
+        label="Cómo trabaja tu club"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {rules ? <RulesForm organizationId={organizationId} view={rules} onClose={() => setOpen(null)} onSaved={saved} /> : null}
       </ClubDialog>
     </>
   );

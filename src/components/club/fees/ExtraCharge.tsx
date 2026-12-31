@@ -109,9 +109,9 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
   const words = KINDS[kind];
-  const { currency } = options;
+  const { currency, course } = options;
   const last = options.last[kind];
-  const [name, setName] = useState(() => (kind === "enrolment" ? options.enrolmentName : undefined) ?? proposedName(kind, today));
+  const [name, setName] = useState(() => (kind === "enrolment" ? options.enrolmentName : undefined) ?? proposedName(kind, today, course));
   const [naming, setNaming] = useState(Boolean(words.ask));
   const [price, setPrice] = useState(last ? amountText(last.cents) : "");
   const [returning, setReturning] = useState<string | null>(null);
@@ -145,9 +145,9 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const less = returning === null ? null : parseAmount(returning, currency);
   const toFederation = kind === "licence" && federation.trim() ? parseAmount(federation, currency) : null;
   const priced = cents !== null && cents > 0 && (returning === null || (less !== null && less > 0));
-  const total = (some: readonly ExtraGymnast[]) => linesOf(some, { cents: cents ?? 0, returningCents: less }, today).reduce((sum, line) => sum + line.cents, 0);
+  const total = (some: readonly ExtraGymnast[]) => linesOf(some, { cents: cents ?? 0, returningCents: less }, today, course).reduce((sum, line) => sum + line.cents, 0);
   const families = new Set(going.map(({ familyId }) => familyId)).size;
-  const old = going.filter(({ since }) => wasHere(since, today)).length;
+  const old = going.filter(({ since }) => wasHere(since, today, course)).length;
   const lookOf = ({ groupIds }: ExtraGymnast) => groups.find(({ groupId }) => groupIds.includes(groupId))?.look;
   const cobros = `/owner/payments?${at}`;
 
