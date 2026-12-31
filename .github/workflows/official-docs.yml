@@ -4,8 +4,8 @@ name: Official documents
 # docs/producto/documentos-oficiales.md says what to do with it.
 on:
   schedule:
-    # Twice a week: what is kept from one look to the next is deleted after seven days without being used.
-    - cron: "20 6 * * 1,4"
+    # Every evening: GitHub may start it hours late, and Hermes reads what it says at 04:40 in Madrid.
+    - cron: "20 19 * * *"
   workflow_dispatch:
 
 permissions:
