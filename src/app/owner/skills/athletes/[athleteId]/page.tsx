@@ -3,10 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
+import { ClubIcon } from "@/components/club/ClubIcon";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { SkillAthletePanel } from "@/components/skill-levels/SkillAthletePanel";
-import { PageHeader } from "@/components/ui/page-header";
 
 import { requireSkillsScope } from "../../_lib/skills-scope";
 
@@ -32,26 +31,23 @@ export default async function OwnerSkillsAthletePage({
     searchParams: await searchParams,
   });
   const organizationId = scope.organization.id;
-  const context = new URLSearchParams({ organizationId, locationId }).toString();
 
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={organizationId}
       organizationName={scope.organization.name}
       locationId={locationId}
     >
-      <main className={ownerUi.page}>
-        <Link href={`/owner/skills?${context}`} className={ownerUi.backLink}>
-          ← Volver a Niveles y progresión
-        </Link>
-        <PageHeader
-          title="Niveles de la gimnasta"
-          description="Marca el estado de cada elemento, pasa de nivel e imprime el diploma."
-          className={`${ownerUi.pageHeader} mt-3`}
-        />
-        <SkillAthletePanel organizationId={organizationId} locationId={locationId} athleteId={athleteId.data} />
-      </main>
+      <Link
+        href={`/owner/athletes?${new URLSearchParams({ organizationId, athleteId: athleteId.data })}`}
+        className="mb-1 inline-flex min-h-11 items-center gap-2 font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
+      >
+        <ClubIcon name="siguiente" className="rotate-90" />
+        Su ficha
+      </Link>
+      <SkillAthletePanel organizationId={organizationId} locationId={locationId} athleteId={athleteId.data} />
     </OwnerWorkspacePageShell>
   );
 }
