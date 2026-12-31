@@ -21,19 +21,22 @@ import {
   type EventPoster,
 } from "@/modules/club-events/domain/club-event";
 
+import type { OpenFacts } from "@/modules/club-events/application/shared";
+
 import { ClubButton } from "../controls";
 import { EmptyStage } from "../EmptyStage";
 import { Sheet, WebFrame, webWidth } from "../web/WebFrame";
 import { webLook } from "../web/looks";
 import { EventHead, PosterFacts } from "./EventHead";
 import { AskAndCalendar, JoinPiece, Section } from "./FollowPieces";
+import { NotChecked } from "./OpenEvent";
 import { EVENT_LOOKS } from "./words";
 
 type State =
   | { at: "looking" }
   | { at: "gone" }
   | { at: "failed"; why: string }
-  | { at: "poster"; poster: EventPoster; taking: boolean };
+  | { at: "poster"; poster: EventPoster; taking: boolean; open?: OpenFacts };
 const LOGIN = `/auth/login?${new URLSearchParams({ next: EVENT_LINK_PATH })}`;
 
 /** Whoever has the link sees the poster, follows the event or, running a club, enters it. Nothing here says who else goes. */
@@ -71,7 +74,11 @@ export function EventDoor({
     if (!link.current) return setState({ at: "gone" });
     let active = true;
     setState({ at: "looking" });
-    clubRequest<{ poster: EventPoster; taking: boolean }>(
+    clubRequest<{
+      poster: EventPoster;
+      taking: boolean;
+      open?: OpenFacts;
+    }>(
       "/api/public/event-poster",
       {
         method: "POST",
@@ -159,9 +166,14 @@ export function EventDoor({
               state={state.taking ? null : "Inscripción cerrada"}
               by
             />
+            {state.open && !state.open.checked ? (
+              <div className="mt-3 lg:mt-4">
+                <NotChecked byCoach={state.open.byCoach} />
+              </div>
+            ) : null}
             <div className="mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:mt-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-4">
               <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:order-last lg:gap-4">
-                <Sheet>
+                {state.open && (!state.open.forClubs || !state.open.checked) ? null : <Sheet>
                   <JoinPiece
                     poster={state.poster}
                     taking={state.taking}
@@ -174,14 +186,23 @@ export function EventDoor({
                       )
                     }
                   />
-                </Sheet>
+                </Sheet>}
                 <Sheet>
-                  <Section title="¿Solo quieres seguirlo?">
+                  <Section
+                    title={
+                      state.open?.forPeople
+                        ? "¿Vas a ir, o quieres seguirlo?"
+                        : "¿Solo quieres seguirlo?"
+                    }
+                  >
                     {saves ? (
                       <>
                         <p>
                           Guárdalo y verás si cambia el día, la hora o el lugar.{" "}
                           {state.poster.organiser} no sabrá que lo has guardado.
+                          {state.open?.forPeople
+                            ? " Desde ahí también te apuntas y descargas los documentos."
+                            : null}
                         </p>
                         {signedIn ? (
                           <ClubButton

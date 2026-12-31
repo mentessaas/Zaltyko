@@ -10,15 +10,20 @@ import { CHANGE_WORDS, NAMES_DAYS, SAVED_EVENTS_PATH, type ChangedField, type Ev
 import { SAVES_MAX } from "../domain/follow";
 import {
   areClubEventsAvailable,
+  areOpenEventsAvailable,
   conflict,
   eventByLink,
-  isChecked,
+  isReadable,
   notFound,
+  openFacts,
   organiserLogo,
+  organiserName,
   readCategories,
   readEvent,
   toPoster,
   type EventChange,
+  type EventRow,
+  type OpenFacts,
 } from "./shared";
 
 /**
@@ -42,16 +47,17 @@ export async function areEventSavesAvailable(ttlMs = 30_000): Promise<boolean> {
   }
 }
 
-/** Only with a link that works. Saving it again with the new link brings it back, and what changed counts from then. */
-export async function saveEvent(userId: string, token: string): Promise<string> {
+/** Only one that she may read: with a link that works, or because its organiser shows it (`way`). Saving it again brings it back. */
+export async function saveEvent(userId: string, way: string | ((tx: TransactionClient) => Promise<EventRow | null>)): Promise<string> {
   if (!(await areEventSavesAvailable())) throw notFound();
+  const read = typeof way === "string" ? (tx: TransactionClient) => eventByLink(tx, way) : way;
   return db.transaction(async (tx) => {
-    const found = await eventByLink(tx, token);
+    const found = await read(tx);
     if (!found) throw notFound();
     // The organiser may be taking the link away: after the wait it is read again, so that no save is left with one that was cut.
     await rows(tx, sql`select 1 from zaltyko.club_events where id=${found.id}::uuid for share`);
-    const event = await eventByLink(tx, token);
-    if (!event) throw notFound();
+    const event = await read(tx);
+    if (!event || event.id !== found.id) throw notFound();
     await rows(tx, sql`select pg_advisory_xact_lock(hashtextextended(${`club-event-saves:${userId}`}, 0))`);
     const [{ others }] = await rows<{ others: number }>(
       tx,
@@ -100,6 +106,7 @@ export interface SavedSummary {
 /** `withoutClub`: not those that this club organises or goes to, which it already has in its list. */
 export async function listSaved(userId: string, withoutClub: string | null = null): Promise<SavedSummary[]> {
   if (!(await areEventSavesAvailable())) return [];
+  const open = await areOpenEventsAvailable();
   const day = sql`(clock_timestamp() at time zone e.time_zone)::date`;
   // unbounded-read-ok: at most SAVES_MAX of one person.
   const found = await rows<{
@@ -107,13 +114,13 @@ export async function listSaved(userId: string, withoutClub: string | null = nul
     place: string; closes_on: string; status: EventStatus; over: boolean; taking: boolean; changed: boolean;
   }>(
     db,
-    sql`select e.id::text, e.kind, e.title, o.name as organiser, (s.cut_at is null and ${isChecked(sql`e.organization_id`)}) as readable,
+    sql`select e.id::text, e.kind, e.title, ${organiserName(sql`e`, sql`o`)} as organiser, (s.cut_at is null and ${isReadable(sql`e`, open)}) as readable,
         e.starts_on::text, e.ends_on::text, to_char(e.starts_at, 'HH24:MI') as starts_at, e.place, e.closes_on::text, e.status,
         ${day} > e.ends_on as over, (e.status='open' and ${day} <= e.closes_on) as taking,
         exists (select 1 from zaltyko.club_event_changes c where c.event_id=e.id and c.created_at >= s.created_at) as changed
-      from zaltyko.club_event_saves s join zaltyko.club_events e on e.id=s.event_id join zaltyko.organizations o on o.id=e.organization_id
+      from zaltyko.club_event_saves s join zaltyko.club_events e on e.id=s.event_id left join zaltyko.organizations o on o.id=e.organization_id
       where s.user_id=${userId}::uuid and ${day} <= e.ends_on + ${sql.raw(String(NAMES_DAYS))}
-        and (${withoutClub}::uuid is null or (e.organization_id<>${withoutClub}::uuid
+        and (${withoutClub}::uuid is null or (e.organization_id is distinct from ${withoutClub}::uuid
           and not exists (select 1 from zaltyko.club_event_clubs c where c.event_id=e.id and c.organization_id=${withoutClub}::uuid)))
       order by e.starts_on, e.id`
   );
@@ -136,6 +143,8 @@ export interface SavedEvent {
   taking: boolean;
   /** Since she saved it. */
   changes: EventChange[];
+  /** Only with the open events on. */
+  open?: OpenFacts;
 }
 
 /** `null`: she does not follow it, or it is over long ago. `cut`: she did, and has to ask for the new link. */
@@ -149,7 +158,7 @@ export async function getSaved(userId: string, eventId: string): Promise<SavedEv
   );
   const event = saved && (await readEvent(db, sql`e.id=${eventId}::uuid`));
   if (!saved || !event) return null;
-  if (saved.cut || !event.checked) return { cut: true, organiser: event.organiser };
+  if (saved.cut || !event.readable) return { cut: true, organiser: event.organiser };
   const [categories, logo, changes] = await Promise.all([
     readCategories(db, event.id),
     organiserLogo(event),
@@ -159,7 +168,7 @@ export async function getSaved(userId: string, eventId: string): Promise<SavedEv
         where event_id=${eventId}::uuid and created_at >= ${saved.since}::timestamptz order by created_at desc, id desc limit 40`
     ),
   ]);
-  return { id: event.id, poster: toPoster(event, categories, logo), status: event.status, over: event.over, taking: event.taking && Boolean(event.link_token), changes };
+  return { id: event.id, poster: toPoster(event, categories, logo), status: event.status, over: event.over, taking: event.taking && Boolean(event.link_token), changes, ...((await areOpenEventsAvailable()) ? { open: openFacts(event) } : {}) };
 }
 
 /** Where a club of hers has this event, for who hears of a change and does not follow it herself. */
@@ -207,8 +216,9 @@ export async function announceEventChange(eventId: string, what: ChangedField[] 
   try {
     const event = await readEvent(db, sql`e.id=${eventId}::uuid`);
     if (!event) return;
-    // A club that is no longer checked reaches nobody who does not go: they cannot open it either.
-    const saves = event.checked && (await areEventSavesAvailable());
+    // One that they can no longer open reaches nobody who does not go.
+    const saves = event.readable && (await areEventSavesAvailable());
+    const people = event.readable && (await areOpenEventsAvailable());
     const cancelled = what === "cancelled";
     const words = cancelled ? [] : what.map((field) => CHANGE_WORDS[field].toLocaleLowerCase("es"));
     await announce({
@@ -219,8 +229,9 @@ export async function announceEventChange(eventId: string, what: ChangedField[] 
       href: `${SAVED_EVENTS_PATH}/${eventId}`,
       event: [eventId, String(event.revision)],
       to: sql`select m.user_id from zaltyko.club_event_clubs c join zaltyko.organization_members m on m.organization_id=c.organization_id
-          where c.event_id=${eventId}::uuid and c.organization_id<>${event.organization_id}::uuid and m.status='active' and m.role in ('owner','admin') and m.location_scope_mode='all'
-        ${saves ? sql`union select s.user_id from zaltyko.club_event_saves s where s.event_id=${eventId}::uuid and s.cut_at is null` : sql``}`,
+          where c.event_id=${eventId}::uuid and c.organization_id is distinct from ${event.organization_id}::uuid and m.status='active' and m.role in ('owner','admin') and m.location_scope_mode='all'
+        ${saves ? sql`union select s.user_id from zaltyko.club_event_saves s where s.event_id=${eventId}::uuid and s.cut_at is null` : sql``}
+        ${people ? sql`union select p.user_id from zaltyko.club_event_people p where p.event_id=${eventId}::uuid` : sql``}`,
       except: by,
       most: TOLD_MOST,
     });

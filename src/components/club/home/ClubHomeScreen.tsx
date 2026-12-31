@@ -11,6 +11,7 @@ import { listSeasonGroups } from "@/modules/group-season/application/season-serv
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { isSkillLevelsAvailableForPage } from "@/modules/skill-levels/application/skill-level-service";
 
+import { areClubPagesAvailable, mayEditClubPage } from "@/modules/club-page/application/club-page";
 import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 
 import { ClubShell } from "../ClubShell";
@@ -32,7 +33,7 @@ export async function ClubHomeScreen({
 }) {
   const { member, organization, locations } = scope;
   const locationId = locations[0]?.id;
-  const [home, canWrite, levels, questions, seasons, families, rules, trials] = await Promise.all([
+  const [home, canWrite, levels, questions, seasons, families, rules, trials, page] = await Promise.all([
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
     scope.member.role === "coach" ? false : isSkillLevelsAvailableForPage(db),
@@ -59,6 +60,7 @@ export async function ClubHomeScreen({
         })
       : null,
     isTrialBookingOffered(),
+    mayEditClubPage(scope) && areClubPagesAvailable(),
   ]);
   return (
     <ClubShell
@@ -82,6 +84,7 @@ export async function ClubHomeScreen({
         rules={rules}
         trials={trials}
         openTrials={openTrials}
+        page={page}
       />
     </ClubShell>
   );
