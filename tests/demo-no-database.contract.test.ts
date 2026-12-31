@@ -50,6 +50,8 @@ const ALLOWED_RUNTIME_IMPORTS: readonly RegExp[] = [
   /^@\/modules\/gymnast-avatar\/domain\/gymnast-avatar$/,
   // The week, the season, the class and the library: the rules that write them, all pure.
   /^@\/modules\/(?:business-week|group-season|element-library|session-plans)\/domain\//,
+  // The course of a club: months and dates, pure.
+  /^@\/modules\/club-rules\/domain\/course$/,
   // Canal de medición público que ya usa /pricing: sin datos personales.
   /^@\/lib\/growth\/client$/,
 ];
