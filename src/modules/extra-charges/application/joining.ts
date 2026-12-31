@@ -21,7 +21,7 @@ import { withoutPersonalData } from "@/modules/shared/infrastructure/without-per
 import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
 
 import { type JoinCharged, type JoinedWithout, type JoinQuestion } from "../domain/extra-charge";
-import { enrolmentSince, readEnrolment } from "./enrolment";
+import { readEnrolment, type Enrolment } from "./enrolment";
 import { isExtraChargesOffered } from "./extra-charge-storage";
 import { at, changed, currencyOf, EVENT, extraNameSchema, offered, prepareInTx, readGymnasts } from "./extra-charges";
 
@@ -31,9 +31,9 @@ const KIND = "enrolment";
 const INSIST_DAYS = 30;
 
 /** She has this one, or another of this season: a club may have one for the school and one for who competes. */
-const has = (organizationId: string, name: string, today: string) => sql`exists (select 1 from zaltyko.extra_charges as extra
+const has = (organizationId: string, { name, opens }: Pick<Enrolment, "name" | "opens">) => sql`exists (select 1 from zaltyko.extra_charges as extra
   where extra.organization_id = ${organizationId}::uuid and extra.kind = ${KIND} and extra.athlete_id = athlete.id
-    and (lower(extra.name) = lower(${name}) or extra.created_at >= ${enrolmentSince(today)}::date))`;
+    and (lower(extra.name) = lower(${name}) or extra.created_at >= ${opens}::date))`;
 
 /** Whoever pays for girls who train here with her same two surnames. One surname alone is too common to say anything. */
 async function sameSurnames(executor: Executor, organizationId: string, athleteId: string): Promise<JoinQuestion["families"]> {
@@ -71,7 +71,7 @@ export async function getJoinQuestion(scope: OwnerScope, athleteId: string): Pro
   const today = todayOf(scope, her.locationId);
   const enrolment = await readEnrolment(db, organizationId, today);
   if (!enrolment) return null;
-  const already = await db.execute(sql`select 1 from zaltyko.athletes as athlete where athlete.organization_id = ${organizationId}::uuid and athlete.id = ${athleteId}::uuid and ${has(organizationId, enrolment.name, today)}`);
+  const already = await db.execute(sql`select 1 from zaltyko.athletes as athlete where athlete.organization_id = ${organizationId}::uuid and athlete.id = ${athleteId}::uuid and ${has(organizationId, enrolment)}`);
   if (already.rows.length) return null;
   // The list of a club brings her adults without saying who pays: it is one of them, and there is no other family to look for.
   const adults = her.familyId && !her.payerName ? (await adultsWithoutPayer(db, organizationId, [her.familyId]))[her.familyId] : [];
@@ -96,7 +96,7 @@ export async function listJoinedWithout(scope: OwnerScope): Promise<JoinedWithou
     select athlete.id::text as id, coalesce(nullif(btrim(person.preferred_name), ''), person.given_name) as given from zaltyko.athletes as athlete
     join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
     where athlete.organization_id = ${organizationId}::uuid and athlete.is_active
-      and athlete.created_at > greatest(${enrolment.firstAt}::timestamptz, now() - make_interval(days => ${INSIST_DAYS})) and not ${has(organizationId, enrolment.name, today)}
+      and athlete.created_at > greatest(${enrolment.firstAt}::timestamptz, now() - make_interval(days => ${INSIST_DAYS})) and not ${has(organizationId, enrolment)}
     limit 500
   `);
   const given = new Map((rows as Array<{ id: string; given: string }>).map((one) => [one.id, one.given]));
