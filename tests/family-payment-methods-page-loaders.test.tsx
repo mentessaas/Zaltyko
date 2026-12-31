@@ -60,8 +60,8 @@ vi.mock("@/modules/family-access/application/guardian-invitations", () => ({
 vi.mock("@/components/owner-dashboard/OwnerWorkspacePageShell", () => ({
   OwnerWorkspacePageShell: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
-vi.mock("@/components/owner-dashboard/OwnerFamilyAccessManager", () => ({
-  OwnerFamilyAccessManager: () => null,
+vi.mock("@/components/club/families/ClubFamilies", () => ({
+  ClubFamilies: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
 vi.mock("@/components/owner-dashboard/OwnerFamilyNoticesPanel", () => ({
   OwnerFamilyNoticesPanel: () => null,
@@ -293,7 +293,7 @@ describe("/owner/familias: panel de pago automático", () => {
 
     const html = await renderOwnerPage();
 
-    expect(html).toContain("Familias y avisos");
+    expect(html).toContain("Escribe a las familias");
     expect(html).not.toContain("panel-pago-automatico");
     expect(logger.warn).toHaveBeenCalledWith(expect.any(String), {
       organizationId: ORGANIZATION_ID,

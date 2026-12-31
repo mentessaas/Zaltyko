@@ -57,6 +57,7 @@ export default async function OwnerAthleteImportPage({
 
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={scope.organization.id}
       organizationName={scope.organization.name}
@@ -64,7 +65,6 @@ export default async function OwnerAthleteImportPage({
     >
       <OwnerAthleteImportWorkspace
         organizationId={scope.organization.id}
-        organizationName={scope.organization.name}
       />
     </OwnerWorkspacePageShell>
   );

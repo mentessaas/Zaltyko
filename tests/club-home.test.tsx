@@ -432,7 +432,7 @@ describe("the rest of the club", () => {
     render(<ClubHome {...props({ team: null, plan: null, academy: null }, { role: "manager" })} />);
     for (const name of ["Equipo", "Tu plan", "Datos del club"]) expect(screen.queryByRole("region", { name })).toBeNull();
     expect(screen.queryByRole("link", { name: /Sedes|Descargar/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Acceso y avisos de las familias" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Acceso de las familias" })).toBeTruthy();
   });
 
   it("changes the name with the version it read", async () => {

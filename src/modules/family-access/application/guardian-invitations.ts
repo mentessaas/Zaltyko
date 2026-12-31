@@ -75,11 +75,17 @@ export type OwnerGuardianAccessRow = {
    * familia está hoy inscrita o en un grupo activo de alguna sede.
    */
   contactLocationId: string | null;
+  /** She pays the fees of a family: she sees them whatever else she may see. */
+  pays: boolean;
+  /** The same, as the record of her gymnast shows it. */
+  access: GuardianAccess;
 };
 
 export type OwnerFamilyAccessList = {
   guardians: OwnerGuardianAccessRow[];
   truncated: boolean;
+  /** Where the club is: telephones are written there without a prefix. */
+  country: string | null;
 };
 
 export type FamilyAccessCommandResult = {
@@ -102,6 +108,7 @@ type GuardianRow = {
   /** Those she may see today. */
   seen: string[] | null;
   can_view: boolean;
+  pays: boolean;
 };
 
 type InvitationRow = {
@@ -146,19 +153,7 @@ export async function readGuardiansAccess(input: {
     const latest = await latestInvitations(tx, input.organizationId, found.map((row) => row.guardian_id));
     const now = new Date();
     return Object.fromEntries(
-      found.map((row): [string, GuardianAccess] => {
-        const { status, invitation, athletes, canViewAthletes } = accessRow(row, latest.get(row.guardian_id), now);
-        return [
-          row.guardian_id,
-          {
-            status,
-            athletes: status === "linked" && canViewAthletes ? (row.seen ?? []) : athletes,
-            // What was limited stays limited when access is given back.
-            sees: status === "linked" || status === "removed" ? canViewAthletes : (invitation?.grantViewAthletes ?? true),
-            invitation: invitation && ["pending", "expired"].includes(status) ? { id: invitation.id, revision: invitation.revision, sentAt: invitation.lastSentAt, otherEmail: latest.get(row.guardian_id)!.normalized_email !== row.email } : null,
-          },
-        ];
-      })
+      found.map((row): [string, GuardianAccess] => [row.guardian_id, accessRow(row, latest.get(row.guardian_id), now).access])
     );
   });
 }
@@ -199,7 +194,11 @@ function guardiansQuery(organizationId: string, guardianId?: string) {
       ${girls(sql``)} as athletes,
       ${girls(sql`and fg.can_view_athletes`)} as seen,
       exists (select 1 from zaltyko.family_guardians fg2
-        where fg2.organization_id=g.organization_id and fg2.guardian_id=g.id and fg2.is_active and fg2.can_view_athletes) as can_view
+        where fg2.organization_id=g.organization_id and fg2.guardian_id=g.id and fg2.is_active and fg2.can_view_athletes) as can_view,
+      exists (select 1 from zaltyko.family_payers payer
+        where payer.organization_id=g.organization_id and payer.guardian_id=g.id and payer.is_primary
+          and payer.starts_on <= (now() at time zone o.default_timezone)::date
+          and (payer.ends_on is null or payer.ends_on >= (now() at time zone o.default_timezone)::date)) as pays
     from zaltyko.guardians g
     join zaltyko.organizations o on o.id=g.organization_id
     join zaltyko.people p on p.organization_id=g.organization_id and p.id=g.person_id
@@ -271,6 +270,7 @@ function accessRow(guardian: GuardianRow, invitation: InvitationRow | undefined,
     latestInvitation: invitation ? { status: invitation.status, expiresAt: iso(invitation.expires_at) } : null,
     now,
   });
+  const kept = invitation && ["pending", "expired"].includes(status) ? invitation : null;
   return {
     guardianId: guardian.guardian_id,
     name: `${guardian.given_name} ${guardian.family_name}`.trim(),
@@ -290,6 +290,16 @@ function accessRow(guardian: GuardianRow, invitation: InvitationRow | undefined,
     linkedSince: guardian.auth_user_id !== null && invitation?.status === "accepted" && invitation.accepted_at ? iso(invitation.accepted_at) : null,
     canViewAthletes: guardian.can_view,
     contactLocationId: guardian.email === null ? contactLocationId : null,
+    pays: guardian.pays,
+    access: {
+      status,
+      athletes: (status === "linked" && guardian.can_view ? guardian.seen : guardian.athletes) ?? [],
+      // What was limited stays limited when access is given back.
+      sees: status === "linked" || status === "removed" ? guardian.can_view : (invitation?.grant_view_athletes ?? true),
+      invitation: kept
+        ? { id: kept.id, revision: kept.revision, sentAt: kept.last_sent_at ? iso(kept.last_sent_at) : null, otherEmail: kept.normalized_email !== guardian.email }
+        : null,
+    },
   };
 }
 
@@ -308,6 +318,8 @@ export async function listOwnerFamilyAccess(input: {
     const kept = guardians.slice(0, MAX_GUARDIANS);
     const latest = await latestInvitations(tx, input.organizationId, kept.map((row) => row.guardian_id));
     const now = new Date();
+    const [club] = await rows<{ country: string }>(tx, sql`select country_code as country from zaltyko.organizations where id=${input.organizationId}::uuid`);
+    const country = club?.country ?? null;
     if (input.removeOnly) {
       return {
         guardians: kept
@@ -315,6 +327,7 @@ export async function listOwnerFamilyAccess(input: {
           .filter((row) => row.status === "linked")
           .map((row) => ({ ...row, actions: { invite: false, resend: false, revoke: false, removeAccess: true } })),
         truncated,
+        country,
       };
     }
     const anchors = await contactLocations(tx, input.organizationId, input.locationId,
@@ -322,6 +335,7 @@ export async function listOwnerFamilyAccess(input: {
     return {
       guardians: kept.map((row) => accessRow(row, latest.get(row.guardian_id), now, anchors.get(row.guardian_id) ?? null)),
       truncated,
+      country,
     };
   }, { allowWhenFlagOff: input.removeOnly === true });
 }

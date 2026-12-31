@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
+
 import { Switch } from "@/components/ui/switch";
 import type {
   OwnerFamilyCollectionSwitch,
@@ -236,28 +236,28 @@ export function OwnerFamilyPaymentMethodsPanel({
   }
 
   return (
-    <section id="pago-automatico-familias" className={ownerUi.card} aria-labelledby="pago-automatico-familias-title">
-      <h2 id="pago-automatico-familias-title" className={ownerUi.sectionTitle}>Pago automático de las familias</h2>
-      <p className={`${ownerUi.help} mt-2`}>Revocar no anula los cobros ya enviados.</p>
+    <section id="pago-automatico-familias" className="mt-10 rounded-[26px] border border-club-line p-5 sm:p-7" aria-labelledby="pago-automatico-familias-title">
+      <h2 id="pago-automatico-familias-title" className="text-2xl font-bold">Pago automático de las familias</h2>
+      <p className={`text-club-soft mt-2`}>Revocar no anula los cobros ya enviados.</p>
       {collection ? (
-        <p className={`${ownerUi.help} mt-1`}>
+        <p className={`text-club-soft mt-1`}>
           Con «Cobrar automáticamente» encendido, las próximas cuotas de la familia se cobran solas. Al apagarlo, no se cobra ninguna cuota más de forma automática. {SENT_CONTINUE}
         </p>
       ) : null}
       {collection && !collection.available ? (
-        <p className={`${ownerUi.noticeWarning} mt-4`}>
+        <p className={`rounded-2xl bg-club-fill px-4 py-3 mt-4`}>
           Cuando se active, el cobro automático estará incluido en Club sin coste adicional.
         </p>
       ) : null}
 
       {message ? (
-        <p role={message.tone === "error" ? "alert" : "status"} className={`${message.tone === "error" ? ownerUi.noticeError : ownerUi.noticeInfo} mt-4`}>
+        <p role={message.tone === "error" ? "alert" : "status"} className={`${message.tone === "error" ? "font-semibold text-club-due" : "font-semibold"} mt-4`}>
           {message.text}
         </p>
       ) : null}
 
       {methods.length === 0 ? (
-        <p className={`${ownerUi.muted} mt-5`}>Ninguna familia ha guardado todavía un método de pago.</p>
+        <p className={`text-club-soft mt-5`}>Ninguna familia ha guardado todavía un método de pago.</p>
       ) : (
         <ul className="mt-5 space-y-3">
           {methods.map((method) => {
@@ -280,20 +280,20 @@ export function OwnerFamilyPaymentMethodsPanel({
             // encender (sí apagar, si ya estaba encendido).
             const familyCollectable = collectableRow !== undefined;
             return (
-              <li key={method.authorizationId} className={ownerUi.listItem}>
+              <li key={method.authorizationId} className="border-t border-club-line py-4 first:border-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-z-ink">{method.payerName}</p>
+                    <p className="font-semibold">{method.payerName}</p>
                     <p className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className={ownerTone.chipOutline}>{METHOD_LABELS[method.method]}</span>
-                      {since ? <span className={ownerUi.help}>{since}</span> : null}
+                      <span className="font-semibold">{METHOD_LABELS[method.method]}</span>
+                      {since ? <span className="text-club-soft">{since}</span> : null}
                     </p>
-                    {sepaManual ? <p className={`${ownerUi.help} mt-1`}>{SEPA_MANUAL_NOTICE}</p> : null}
+                    {sepaManual ? <p className={`text-club-soft mt-1`}>{SEPA_MANUAL_NOTICE}</p> : null}
                   </div>
                   {confirming !== method.authorizationId ? (
                     <button
                       type="button"
-                      className={ownerTone.dangerOutlineButton}
+                      className="min-h-12 rounded-[14px] px-3.5 font-medium text-club-soft underline-offset-4 hover:underline disabled:opacity-55"
                       disabled={busy}
                       aria-label={
                         sepaManual
@@ -325,7 +325,7 @@ export function OwnerFamilyPaymentMethodsPanel({
                       onCheckedChange={(checked) => void setAutomatic(method, checked)}
                     />
                     {preference.requiresConfirmation ? (
-                      <p className={`${ownerTone.inlineWarning} mt-1`}>
+                      <p className={`font-semibold mt-1`}>
                         Cambió el plan de la academia: vuelve a encenderlo si quieres seguir cobrando automáticamente a esta familia.
                       </p>
                     ) : null}
@@ -333,7 +333,7 @@ export function OwnerFamilyPaymentMethodsPanel({
                 ) : null}
                 {confirming === method.authorizationId ? (
                   <div
-                    className={`${ownerUi.subtlePanel} mt-3`}
+                    className={`rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)] mt-3`}
                     role="group"
                     aria-label={
                       sepaManual
@@ -342,19 +342,19 @@ export function OwnerFamilyPaymentMethodsPanel({
                     }
                   >
                     {sepaManual ? (
-                      <p className="text-sm text-z-ink">
+                      <p >
                         ¿Quitar la domiciliación guardada de {method.payerName}? Tendrá que volver a guardarla si quiere usarla más adelante. Sus cuotas se siguen pagando como siempre.
                       </p>
                     ) : (
-                      <p className="text-sm text-z-ink">
+                      <p >
                         ¿Dejar de cobrar automáticamente a {method.payerName}? Tendrá que volver a guardar su método de pago si quiere pagar así otra vez. Revocar no anula los cobros ya enviados.
                       </p>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" className={ownerTone.dangerButton} disabled={busy} aria-busy={busy || undefined} onClick={() => void revoke(method)}>
+                      <button type="button" className="min-h-12 rounded-[14px] bg-club-due px-5 font-bold text-club-bg disabled:opacity-55" disabled={busy} aria-busy={busy || undefined} onClick={() => void revoke(method)}>
                         {busy ? "Guardando…" : sepaManual ? "Sí, quitar la domiciliación" : "Sí, dejar de cobrar"}
                       </button>
-                      <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => setConfirming(null)}>
+                      <button type="button" className="min-h-12 rounded-[14px] bg-club-fill px-5 font-bold disabled:opacity-55" disabled={busy} onClick={() => setConfirming(null)}>
                         Cancelar
                       </button>
                     </div>

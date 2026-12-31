@@ -16,6 +16,7 @@ export function Families({
   locationId,
   families,
   readOnly,
+  bare = false,
   onSaved,
   onFailed,
 }: {
@@ -23,6 +24,8 @@ export function Families({
   locationId: string;
   families: FamilyAccessSummary;
   readOnly: boolean;
+  /** Only the button and what it asks: the page says the rest. */
+  bare?: boolean;
   onSaved: (text: string) => void;
   onFailed: () => void;
 }) {
@@ -74,9 +77,9 @@ export function Families({
   // Without an answer it waits for her: the same request goes again, and then the rest.
   const sending = busy || (left !== null && !again);
   return (
-    <section aria-label="Familias">
-      <h2 className="mb-3 text-2xl font-bold">Familias</h2>
-      <p className="mb-3">
+    <section aria-label={bare ? "Invitar a las familias" : "Familias"}>
+      {bare ? null : <h2 className="mb-3 text-2xl font-bold">Familias</h2>}
+      <p className={bare ? "hidden" : "mb-3"}>
         <b className="font-semibold">
           {inside ? `${inside} de ${people(total)} ya ${inside === 1 ? "tiene" : "tienen"} acceso` : "Todavía no tiene acceso nadie"}
         </b>
@@ -121,15 +124,17 @@ export function Families({
       ) : (
         <p className="flex flex-wrap items-center gap-2">
           {toInvite && !readOnly ? (
-            <ClubButton ref={opener} tone="soft" onClick={() => setAsking(true)}>
+            <ClubButton ref={opener} tone={bare ? "go" : "soft"} onClick={() => setAsking(true)}>
               Invitar a {people(toInvite)}
             </ClubButton>
           ) : null}
-          <ClubButton asChild tone="ghost">
-            <Link href={`/owner/familias?${new URLSearchParams({ organizationId })}`} className="underline">
-              Ver quiénes son
-            </Link>
-          </ClubButton>
+          {bare ? null : (
+            <ClubButton asChild tone="ghost">
+              <Link href={`/owner/familias?${new URLSearchParams({ organizationId })}`} className="underline">
+                Ver quiénes son
+              </Link>
+            </ClubButton>
+          )}
         </p>
       )}
     </section>
