@@ -1,5 +1,19 @@
 # Candidatos SQL: aplicados y pendientes de autorización
 
+## 2026-12-31 — A brake for robots at sign-up
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261231160000_signup_guard_candidate.sql` | `93245156d5f564286d2eb0171f5c867a09d5c5cf3074aade5f02c63ace52da54` | Sin aplicar: necesita el sí de Elvis para staging y otro para producción |
+
+One table, `zaltyko.signup_attempts`, and one function, `zaltyko.before_user_created`, that Supabase asks before it creates an account: ten an hour
+from one connection, without counting who has an open invitation or comes from Google. It keeps a fingerprint of the connection for one day.
+An error in the function lets the person in. `tests/signup-guard-pg.test.ts` applies it and tries it.
+
+After applying it, nothing happens until it is chosen in Supabase, Authentication > Hooks > Before User Created (Postgres, schema `zaltyko`).
+Then: one real sign-up, and the eleventh of an hour, which has to read the words of `src/lib/auth/auth-error-words.ts`.
+To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then drop the function and the table.
+
 ## 2026-12-28 — Events between clubs
 
 | Candidata | SHA-256 | Estado |
