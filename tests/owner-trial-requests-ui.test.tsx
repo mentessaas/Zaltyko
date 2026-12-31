@@ -119,6 +119,14 @@ describe("bandeja de solicitudes", () => {
     expect(String(fetchMock.mock.calls[1]![0])).toContain("view=closed&page=1");
   });
 
+  it("con las reservas encendidas no dice que esperan respuesta ni que no reciben correo", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page() }));
+    render(<OwnerTrialRequestsWorkspace organizationId={ORG} organizationName="Club Centro" locations={[{ id: SITE, name: "Sede Centro" }]} initialLocationId={null} books />);
+    expect(await screen.findByRole("heading", { level: 1, name: /famil.+ quieren? probar/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No les llega ningún correo/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Cambiar grupos, precio y qué traer" })).toBeInTheDocument();
+  });
+
   it("activa el enlace cuando no existe", async () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { ok: true, data: page({ links: [] }) }))

@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import {
-  trialRequestShareUrl,
-  type TrialRequestStatus,
-} from "@/modules/admissions/domain/trial-request";
+import { trialRequestShareUrl, type TrialRequestStatus } from "@/modules/admissions/domain/trial-request";
 
 import { clubLine, EXPERIENCE_WORDS, type ClubBooking } from "@/modules/trial-booking/domain/booking";
 import { whatsappHref } from "@/components/club/gymnasts/facts";
@@ -60,10 +57,7 @@ type RequestPage = {
   links: AdmissionLink[];
   canManage: boolean;
 };
-type LoadState =
-  | { kind: "loading" }
-  | { kind: "ready"; data: RequestPage }
-  | { kind: "error"; message: string };
+type LoadState = { kind: "loading" } | { kind: "ready"; data: RequestPage } | { kind: "error"; message: string };
 
 const dateFormatter = new Intl.DateTimeFormat("es-ES", {
   day: "numeric",
@@ -167,8 +161,16 @@ export function OwnerTrialRequestsWorkspace({
         body: JSON.stringify({ organizationId, ...body }),
       });
       if (!response.ok) {
-        const problem = (await response.clone().json().catch(() => null)) as { type?: unknown; errors?: unknown } | null;
-        const found = familyMatch({ kind: String(problem?.type ?? "").split("/").pop()!, errors: problem?.errors });
+        const problem = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { type?: unknown; errors?: unknown } | null;
+        const found = familyMatch({
+          kind: String(problem?.type ?? "")
+            .split("/")
+            .pop()!,
+          errors: problem?.errors,
+        });
         if (found) {
           setMatch({ id: busyKey, found, body });
           return false;
@@ -267,6 +269,51 @@ export function OwnerTrialRequestsWorkspace({
     ? "Con tu enlace las familias reservan solas su clase de prueba, o esperan plaza si el grupo está lleno."
     : "Con tu enlace las familias te piden una clase de prueba, y llegan aquí.";
 
+  // With nobody waiting, the button on top is the one that turns it on: it is not said twice.
+  const onTop = !main && !waiting;
+  const used = linkSlots.filter(({ locationId: site }) => (site === null ? !onTop || linkOf(null) : linkOf(site)));
+  const unused = data?.canManage ? linkSlots.filter(({ locationId: site }) => site !== null && !linkOf(site)) : [];
+  const linkRow = (slot: (typeof linkSlots)[number]) => {
+    const link = linkOf(slot.locationId);
+    const url = urlOf(slot.locationId);
+    const key = `link:${slot.locationId ?? "all"}`;
+    return (
+      <li key={key} className="grid gap-2 border-t border-club-line py-4 first:border-0">
+        <p className="font-semibold">
+          {slot.label}
+          {url ? null : <span className="font-normal text-club-soft">. {link ? "Apagado: ahora no recibe solicitudes" : "Sin activar"}</span>}
+        </p>
+        {url ? <input readOnly value={url} aria-label={`Enlace: ${slot.label}`} onFocus={(event) => event.target.select()} className={fieldClass} /> : null}
+        <p className="flex flex-wrap gap-1.5">
+          {share(slot.locationId, "soft")}
+          {data?.canManage && url ? (
+            <ClubButton
+              tone="ghost"
+              className="font-medium text-club-soft"
+              disabled={busy}
+              aria-label={`Apagar el enlace: ${slot.label}`}
+              onClick={() => void manageLink(slot.locationId, "disable")}
+            >
+              Apagarlo
+            </ClubButton>
+          ) : null}
+          {data?.canManage && link ? (
+            <ClubButton
+              tone="ghost"
+              className="font-medium text-club-soft"
+              disabled={busy}
+              aria-label={`Hacer otro enlace: ${slot.label}`}
+              onClick={() => void manageLink(slot.locationId, "regenerate")}
+            >
+              Hacer otro
+            </ClubButton>
+          ) : null}
+        </p>
+        {problemOf(key)}
+      </li>
+    );
+  };
+
   return (
     <>
       <ClubNotice onClose={() => setNotice(null)}>{notice}</ClubNotice>
@@ -298,9 +345,11 @@ export function OwnerTrialRequestsWorkspace({
         <StageHeader
           of="gimnastas"
           title={
-            data.counts.new
-              ? `${data.counts.new === 1 ? "Una familia espera" : `${data.counts.new} familias esperan`} tu respuesta`
-              : `${waiting === 1 ? "Una familia" : `${waiting} familias`} con la prueba a medias`
+            books
+              ? `${waiting === 1 ? "Una familia quiere" : `${waiting} familias quieren`} probar`
+              : data.counts.new
+                ? `${data.counts.new === 1 ? "Una familia espera" : `${data.counts.new} familias esperan`} tu respuesta`
+                : `${waiting === 1 ? "Una familia" : `${waiting} familias`} con la prueba a medias`
           }
         >
           <p className="mt-2 max-w-[44ch] text-lg leading-snug">Contéstales. Cuando se queden, creas su ficha sin volver a escribir nada.</p>
@@ -325,6 +374,7 @@ export function OwnerTrialRequestsWorkspace({
               disabled={busy}
               onChange={(next) => {
                 setView(next);
+                setNotice(null);
                 setPage(1);
               }}
             />
@@ -349,13 +399,18 @@ export function OwnerTrialRequestsWorkspace({
           </div>
 
           {data.items.length === 0 ? (
-            view === "closed" ? <p className="py-6 text-club-soft">Todavía no hay ninguna cerrada.</p> : null
+            view === "closed" ? (
+              <p className="py-6 text-club-soft">Todavía no hay ninguna cerrada.</p>
+            ) : null
           ) : (
             <ul className="mt-3 grid gap-3">
               {data.items.map((item) => {
                 const first = item.contactName.split(" ")[0];
                 const whatsapp = item.contactPhone
-                  ? whatsappHref(item.contactPhone, `Hola, ${first}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día te viene bien?`)
+                  ? whatsappHref(
+                      item.contactPhone,
+                      `Hola, ${first}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día te viene bien?`
+                    )
                   : null;
                 const open = item.status === "new" || item.status === "contacted";
                 return (
@@ -375,7 +430,12 @@ export function OwnerTrialRequestsWorkspace({
                       </p>
                     </div>
                     {item.booking && !item.anonymized && item.status !== "converted" ? (
-                      <Booked name={item.athleteGivenName} booking={item.booking} busy={busy} onYes={() => void mutate(item, "booking", { version: item.booking!.version })} />
+                      <Booked
+                        name={item.athleteGivenName}
+                        booking={item.booking}
+                        busy={busy}
+                        onYes={() => void mutate(item, "booking", { version: item.booking!.version })}
+                      />
                     ) : null}
                     {item.anonymized ? null : (
                       <>
@@ -409,12 +469,22 @@ export function OwnerTrialRequestsWorkspace({
                     {convertingId === item.id ? null : problemOf(item.id)}
                     <p className="flex flex-wrap gap-1.5 border-t border-club-line pt-3 empty:hidden">
                       {open && data.canManage ? (
-                        <ClubButton tone={item.status === "contacted" ? "go" : "soft"} disabled={busy} aria-label={`Crear la ficha de ${item.athleteGivenName}`} onClick={() => setConvertingId(item.id)}>
+                        <ClubButton
+                          tone={item.status === "contacted" ? "go" : "soft"}
+                          disabled={busy}
+                          aria-label={`Crear la ficha de ${item.athleteGivenName}`}
+                          onClick={() => setConvertingId(item.id)}
+                        >
                           Se queda: crear su ficha
                         </ClubButton>
                       ) : null}
                       {item.status === "new" ? (
-                        <ClubButton tone="soft" disabled={busy} aria-label={`Ya he hablado con ${item.contactName}`} onClick={() => void mutate(item, "status", { status: "contacted" })}>
+                        <ClubButton
+                          tone="soft"
+                          disabled={busy}
+                          aria-label={`Ya he hablado con ${item.contactName}`}
+                          onClick={() => void mutate(item, "status", { status: "contacted" })}
+                        >
                           Ya he hablado
                         </ClubButton>
                       ) : null}
@@ -431,11 +501,22 @@ export function OwnerTrialRequestsWorkspace({
                       ) : null}
                       {item.status === "declined" && !item.anonymized ? (
                         <>
-                          <ClubButton tone="soft" disabled={busy} aria-label={`Volver a abrir la de ${item.athleteGivenName}`} onClick={() => void mutate(item, "status", { status: "contacted" })}>
+                          <ClubButton
+                            tone="soft"
+                            disabled={busy}
+                            aria-label={`Volver a abrir la de ${item.athleteGivenName}`}
+                            onClick={() => void mutate(item, "status", { status: "contacted" })}
+                          >
                             Volver a abrirla
                           </ClubButton>
                           {data.canManage ? (
-                            <ClubButton tone="ghost" className="font-medium text-club-soft" disabled={busy} aria-label={`Borrar los datos de ${item.athleteGivenName}`} onClick={() => setErasing(item)}>
+                            <ClubButton
+                              tone="ghost"
+                              className="font-medium text-club-soft"
+                              disabled={busy}
+                              aria-label={`Borrar los datos de ${item.athleteGivenName}`}
+                              onClick={() => setErasing(item)}
+                            >
                               Borrar sus datos
                             </ClubButton>
                           ) : null}
@@ -443,7 +524,9 @@ export function OwnerTrialRequestsWorkspace({
                       ) : null}
                       {item.status === "converted" && data.canManage ? (
                         <ClubButton asChild tone="soft">
-                          <Link href={`/owner/athletes?${new URLSearchParams({ organizationId, ...(item.convertedAthleteId ? { athleteId: item.convertedAthleteId } : {}) })}`}>
+                          <Link
+                            href={`/owner/athletes?${new URLSearchParams({ organizationId, ...(item.convertedAthleteId ? { athleteId: item.convertedAthleteId } : {}) })}`}
+                          >
                             Ponerla en un grupo
                           </Link>
                         </ClubButton>
@@ -468,49 +551,31 @@ export function OwnerTrialRequestsWorkspace({
             </nav>
           ) : null}
 
-          <section aria-labelledby="trial-share-title" className="mt-10">
-            <h2 id="trial-share-title" className="mb-1 text-2xl font-bold">
-              Tu enlace para las familias
-            </h2>
-            <p className="max-w-[60ch] text-club-soft">{how} No les llega ningún correo ni se abre ninguna cuenta.</p>
-            {books && data.canManage ? (
-              <ClubButton asChild tone="ghost" className="px-0">
-                <Link href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "pruebas" })}`} className="underline">
-                  Cambiar grupos, precio y qué traer
-                </Link>
-              </ClubButton>
-            ) : null}
-            <ul className="mt-2">
-              {linkSlots.map((slot) => {
-                const link = linkOf(slot.locationId);
-                const url = urlOf(slot.locationId);
-                const key = `link:${slot.locationId ?? "all"}`;
-                return (
-                  <li key={key} className="grid gap-2 border-t border-club-line py-4 first:border-0">
-                    <p className="font-semibold">
-                      {slot.label}
-                      {url ? null : <span className="font-normal text-club-soft">. {link ? "Apagado: ahora no recibe solicitudes" : "Sin activar"}</span>}
-                    </p>
-                    {url ? <input readOnly value={url} aria-label={`Enlace: ${slot.label}`} onFocus={(event) => event.target.select()} className={fieldClass} /> : null}
-                    <p className="flex flex-wrap gap-1.5">
-                      {share(slot.locationId, "soft")}
-                      {data.canManage && url ? (
-                        <ClubButton tone="ghost" className="font-medium text-club-soft" disabled={busy} aria-label={`Apagar el enlace: ${slot.label}`} onClick={() => void manageLink(slot.locationId, "disable")}>
-                          Apagarlo
-                        </ClubButton>
-                      ) : null}
-                      {data.canManage && link ? (
-                        <ClubButton tone="ghost" className="font-medium text-club-soft" disabled={busy} aria-label={`Hacer otro enlace: ${slot.label}`} onClick={() => void manageLink(slot.locationId, "regenerate")}>
-                          Hacer otro
-                        </ClubButton>
-                      ) : null}
-                    </p>
-                    {problemOf(key)}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          {used.length || unused.length || books ? (
+            <section aria-labelledby="trial-share-title" className="mt-10">
+              <h2 id="trial-share-title" className="mb-1 text-2xl font-bold">
+                Tu enlace para las familias
+              </h2>
+              <p className="max-w-[60ch] text-club-soft">
+                {how}
+                {books ? "" : " No les llega ningún correo ni se abre ninguna cuenta."}
+              </p>
+              {books && data.canManage ? (
+                <ClubButton asChild tone="ghost" className="px-0">
+                  <Link href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "pruebas" })}`} className="underline">
+                    Cambiar grupos, precio y qué traer
+                  </Link>
+                </ClubButton>
+              ) : null}
+              <ul className="mt-2">{used.map(linkRow)}</ul>
+              {unused.length ? (
+                <details className="mt-1">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Un enlace para cada sede</summary>
+                  <ul>{unused.map(linkRow)}</ul>
+                </details>
+              ) : null}
+            </section>
+          ) : null}
         </>
       ) : null}
 
@@ -536,7 +601,12 @@ export function OwnerTrialRequestsWorkspace({
                 {problemOf(converting.id)}
                 <p className="flex flex-wrap gap-2">
                   {familyAnswers(match.found).map(({ label, sameFamily }, at, all) => (
-                    <ClubButton key={label} tone={all.length === 2 && !at ? "go" : "soft"} disabled={busy} onClick={() => void convert(converting, { ...match.body, sameFamily })}>
+                    <ClubButton
+                      key={label}
+                      tone={all.length === 2 && !at ? "go" : "soft"}
+                      disabled={busy}
+                      onClick={() => void convert(converting, { ...match.body, sameFamily })}
+                    >
                       {label}
                     </ClubButton>
                   ))}
@@ -558,7 +628,16 @@ export function OwnerTrialRequestsWorkspace({
               </label>
               <label className="grid gap-1.5 font-semibold">
                 Quién responde por ella, con su apellido
-                <input name="contactName" required minLength={2} maxLength={200} autoComplete="off" defaultValue={converting.contactName} className={fieldClass} disabled={busy} />
+                <input
+                  name="contactName"
+                  required
+                  minLength={2}
+                  maxLength={200}
+                  autoComplete="off"
+                  defaultValue={converting.contactName}
+                  className={fieldClass}
+                  disabled={busy}
+                />
               </label>
               <label className="grid gap-1.5 font-semibold">
                 Qué es de ella
@@ -584,7 +663,12 @@ export function OwnerTrialRequestsWorkspace({
           </div>
         ) : null}
       </ClubDialog>
-      <ClubDialog open={erasing !== null} onClose={() => (busy ? undefined : setErasing(null))} label="Borrar sus datos" className="m-auto max-h-[calc(100dvh-24px)]">
+      <ClubDialog
+        open={erasing !== null}
+        onClose={() => (busy ? undefined : setErasing(null))}
+        label="Borrar sus datos"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
         {erasing ? (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
             <h2 className="break-words text-[28px] font-bold">¿Borrar los datos de {erasing.athleteGivenName}?</h2>
