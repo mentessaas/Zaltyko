@@ -2917,7 +2917,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
     await expect(planLink).toBeVisible();
     await planLink.click();
     await expect(page).toHaveURL(new RegExp(`/owner/subscription\\?organizationId=${result.organizationId}$`));
-    const exportHeading = page.getByRole("heading", { name: "Datos de tu academia", exact: true });
+    const exportHeading = page.getByRole("heading", { name: "Los datos de tu club", exact: true });
     const exportButton = page.getByRole("button", { name: "Descargar mis datos", exact: true });
     for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1280, height: 900 }]) {
       await page.setViewportSize(viewport);
