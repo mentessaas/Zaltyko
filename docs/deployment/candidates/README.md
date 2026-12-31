@@ -18,7 +18,7 @@ To undo it: switch the hook off **first** (a hook without its function refuses e
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261231150000_trial_bookings_candidate.sql` | `4f3b2690dccc9f62bba5f57999e9ad92bda79fb07b9dbec8afddf0319a2f4829` | No aplicada en ningún entorno |
+| `20261231150000_trial_bookings_candidate.sql` | `4f3b2690dccc9f62bba5f57999e9ad92bda79fb07b9dbec8afddf0319a2f4829` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
 
 One table, `zaltyko.trial_bookings`, new and empty, with row level security forced and nothing for direct clients (docs/producto/reservar-prueba.md). It names
 nobody: it hangs from `admission_requests` and goes with it. Deploy the code that knows it first: the return of data of an academy stops at a table it does not know.

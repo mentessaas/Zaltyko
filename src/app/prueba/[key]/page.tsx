@@ -9,7 +9,7 @@ import { bookingTitle } from "@/modules/trial-booking/domain/booking";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Tu clase de prueba | Zaltyko",
+  title: "Tu clase de prueba",
   description: "Cómo está tu reserva y cómo cambiarla.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
