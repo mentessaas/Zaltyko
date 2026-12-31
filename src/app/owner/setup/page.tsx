@@ -41,9 +41,12 @@ export default async function OwnerSetupPage({
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
+  const asked = stepSchema.safeParse(await searchParams);
+  // A link of an email keeps its step through the sign-in.
+  if ((authError || !user) && asked.success) redirect(`/auth/login?next=${encodeURIComponent(`/owner/setup?${new URLSearchParams(asked.data)}`)}`);
   if (authError || !user) redirect("/auth/login?next=/owner/setup");
 
-  const next = isNewUiEnabled() ? stepSchema.safeParse(await searchParams) : null;
+  const next = isNewUiEnabled() ? asked : null;
   if (next?.success) {
     const { organizationId, paso } = next.data;
     let scope: Awaited<ReturnType<typeof resolveOwnerScope>>;
