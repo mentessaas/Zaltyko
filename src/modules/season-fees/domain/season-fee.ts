@@ -125,3 +125,19 @@ export function nextMonth(fees: readonly SeasonFee[], made: readonly string[], p
   const months = fees.flatMap((fee) => fee.instalments.flatMap(({ dueOn }, at) => (dueOn.slice(0, 7) >= period && !there.has(instalmentName(fee, at).toLowerCase()) ? [dueOn.slice(0, 7)] : [])));
   return months.sort()[0] ?? null;
 }
+
+/** An instalment that is still to come: the family sees it before it is written down. */
+export interface ComingInstalment {
+  /** From 0. */
+  at: number;
+  of: number;
+  dueOn: string;
+  cents: number;
+}
+
+/** What a gymnast has ahead: from today on, without what is written down already (that is a fee as any other) and nothing if she paid at once. */
+export function comingFor(fee: SeasonFee, { since, has }: Pick<Payer, "since" | "has">, today: string): ComingInstalment[] {
+  const mine = has.filter((name) => isOfSeason(name, fee.season)).map(numberIn);
+  if (mine.includes(null)) return [];
+  return fee.instalments.flatMap(({ dueOn, cents: each }, at) => (dueOn >= today && !mine.includes(at + 1) && (fee.joining === "all" || since <= dueOn) ? [{ at, of: fee.instalments.length, dueOn, cents: each }] : []));
+}
