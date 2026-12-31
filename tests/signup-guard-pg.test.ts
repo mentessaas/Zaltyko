@@ -23,7 +23,7 @@ async function ask(ip: string | null, email = `ci-${randomUUID()}@example.invali
   const event = JSON.stringify({ metadata: { ip_address: ip }, user: { email, app_metadata: { provider } } });
   return db.transaction(async (tx) => {
     await tx.execute(sql`set local role supabase_auth_admin`);
-    return (await tx.execute(sql`select zaltyko.before_user_created(${event}::jsonb) as answer`)).rows[0]!.answer;
+    return (await tx.execute(sql`select zaltyko_signup.before_user_created(${event}::jsonb) as answer`)).rows[0]!.answer;
   });
 }
 const times = async (n: number, ip: string) => {
@@ -44,8 +44,7 @@ describe.skipIf(!disposablePgEnabled)("the brake for robots at sign-up, on dispo
   });
   afterAll(async () => {
     if (!disposablePgEnabled) return;
-    await db.execute(sql`drop function if exists zaltyko.before_user_created(jsonb)`);
-    await db.execute(sql`drop table if exists zaltyko.signup_attempts`);
+    await db.execute(sql`drop schema if exists zaltyko_signup cascade`);
     if (familyInstalledHere)
       await db.execute(sql`drop table zaltyko.guardian_notification_preferences, zaltyko.family_notice_recipients,
         zaltyko.family_notices, zaltyko.guardian_access_invitations`);
@@ -55,7 +54,7 @@ describe.skipIf(!disposablePgEnabled)("the brake for robots at sign-up, on dispo
     expect(await times(10, "203.0.113.1")).toEqual(Array(10).fill({}));
     expect(await ask("203.0.113.1")).toEqual(REFUSED);
     expect(await ask("203.0.113.2")).toEqual({});
-    await db.execute(sql`update zaltyko.signup_attempts set attempted_at = now() - interval '61 minutes'`);
+    await db.execute(sql`update zaltyko_signup.attempts set attempted_at = now() - interval '61 minutes'`);
     expect(await ask("203.0.113.1")).toEqual({});
   });
 
@@ -91,18 +90,18 @@ describe.skipIf(!disposablePgEnabled)("the brake for robots at sign-up, on dispo
     expect(await ask("not an address")).toEqual({});
     expect(await ask(null)).toEqual({});
     await ask("203.0.113.5");
-    const rows = JSON.stringify((await db.execute(sql`select * from zaltyko.signup_attempts`)).rows);
+    const rows = JSON.stringify((await db.execute(sql`select * from zaltyko_signup.attempts`)).rows);
     expect(rows).not.toContain("203.0.113");
-    await db.execute(sql`update zaltyko.signup_attempts set attempted_at = now() - interval '25 hours'`);
+    await db.execute(sql`update zaltyko_signup.attempts set attempted_at = now() - interval '25 hours'`);
     await ask("203.0.113.6");
-    expect((await db.execute(sql`select count(*)::int as n from zaltyko.signup_attempts`)).rows[0]!.n).toBe(1);
+    expect((await db.execute(sql`select count(*)::int as n from zaltyko_signup.attempts`)).rows[0]!.n).toBe(1);
   });
 
   it("is closed to whoever is not Supabase", async () => {
     for (const role of ["anon", "authenticated"]) {
       const { rows } = await db.execute(sql`
-        select has_function_privilege(${role}, 'zaltyko.before_user_created(jsonb)', 'execute') as asks,
-          has_table_privilege(${role}, 'zaltyko.signup_attempts', 'select') as reads`);
+        select has_function_privilege(${role}, 'zaltyko_signup.before_user_created(jsonb)', 'execute') as asks,
+          has_table_privilege(${role}, 'zaltyko_signup.attempts', 'select') as reads`);
       expect(rows[0]).toEqual({ asks: false, reads: false });
     }
   });

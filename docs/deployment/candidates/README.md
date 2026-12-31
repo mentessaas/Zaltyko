@@ -4,16 +4,16 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261231160000_signup_guard_candidate.sql` | `93245156d5f564286d2eb0171f5c867a09d5c5cf3074aade5f02c63ace52da54` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, sin aplicar |
+| `20261231160000_signup_guard_candidate.sql` | `6e07763595017db8365d5f2bd47b0d7f1aa23436e6f82df55b417caca7b9e962` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, sin aplicar |
 
-One table, `zaltyko.signup_attempts`, and one function, `zaltyko.before_user_created`, that Supabase asks before it creates an account: ten an hour
+A schema of its own, `zaltyko_signup`, with one table, `attempts`, and one function, `before_user_created`, that Supabase asks before it creates an account: ten an hour
 from one connection, without counting who has an open invitation or comes from Google. It keeps a fingerprint of the connection for one day.
 An error in the function lets the person in. `tests/signup-guard-pg.test.ts` applies it and tries it.
 
-After applying it, nothing happens until it is chosen in Supabase, Authentication > Hooks > Before User Created (Postgres, schema `zaltyko`).
+After applying it, nothing happens until it is chosen in Supabase, Authentication > Hooks > Before User Created (Postgres, schema `zaltyko_signup`).
 Then: one real sign-up, and the eleventh of an hour, which has to read the words of `src/lib/auth/auth-error-words.ts`.
 Walked on staging on 31-12-2026 with the hook on: ten accounts in, the eleventh refused with 429 from the page and straight to Supabase, and signing in untouched.
-To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then drop the function and the table.
+To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then `drop schema zaltyko_signup cascade`.
 
 ## 2026-12-28 — Events between clubs
 
