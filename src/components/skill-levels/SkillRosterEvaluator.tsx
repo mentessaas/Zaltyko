@@ -396,7 +396,7 @@ function RosterContent({
               <>
                 <p className="flex flex-wrap gap-1.5">
                   {MARK_ACTIONS.map((action) => (
-                    <ClubButton key={action.status} tone={action.tone} className="px-4" disabled={busy} onClick={() => void mark(action.status)}>
+                    <ClubButton key={action.status} tone={action.tone} className={action.tone === "ghost" ? "px-1 font-medium text-club-soft" : "px-4"} disabled={busy} onClick={() => void mark(action.status)}>
                       {busy && action.status === "achieved" ? "Guardando…" : elementStatusLabels[action.status]}
                     </ClubButton>
                   ))}
