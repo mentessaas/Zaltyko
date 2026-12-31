@@ -159,7 +159,7 @@ describe("the rest", () => {
   it("speaks of the school year only where it goes from September to June, and of a Spanish law only in Spain", () => {
     const may = { ...factsOf(LEVANTE, "2027-05-10") };
     expect(find(may, "renovar")).toBeDefined();
-    expect(find({ ...may, country: "AR" }, "renovar")).toBeUndefined();
+    expect(find({ ...may, country: "CO", course: null }, "renovar")).toBeUndefined();
     const january = { ...base, country: "MX", groups: base.groups.map((group) => ({ ...group, taken: 4 })) };
     expect(find(january, "amiga")!.sources.some(({ kind }) => kind === "ley")).toBe(false);
   });
