@@ -259,13 +259,6 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
     roles: ["super_admin"],
   },
   {
-    key: "dashboard",
-    label: "Inicio",
-    icon: LayoutDashboard,
-    href: "/super-admin/dashboard",
-    roles: ["super_admin"],
-  },
-  {
     key: "users",
     label: "Usuarios",
     icon: Users,
@@ -281,7 +274,7 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
   },
   {
     key: "public-academies",
-    label: "Academias Públicas",
+    label: "Academias públicas",
     icon: Globe,
     href: "/super-admin/academies/public",
     roles: ["super_admin"],
@@ -294,13 +287,6 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
     roles: ["super_admin"],
   },
   {
-    key: "contact-requests",
-    label: "Solicitudes",
-    icon: MessageSquare,
-    href: "/super-admin/solicitudes",
-    roles: ["super_admin"],
-  },
-  {
     key: "competition",
     label: "Competencia",
     icon: Radar,
@@ -309,7 +295,7 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
   },
   {
     key: "usage",
-    label: "Uso",
+    label: "Uso por semana",
     icon: BarChart3,
     href: "/super-admin/uso",
     roles: ["super_admin"],
@@ -325,16 +311,9 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
   {
     // Avisos sobre contenido del formulario público (ADR-0029 §8.1 y §8.2).
     key: "content-notices",
-    label: "Avisos",
+    label: "Avisos sobre contenido",
     icon: FileText,
     href: "/super-admin/avisos",
-    roles: ["super_admin"],
-  },
-  {
-    key: "founder-plans",
-    label: "Clubes comprobados",
-    icon: CreditCard,
-    href: "/super-admin/fundadores",
     roles: ["super_admin"],
   },
   {
@@ -353,7 +332,7 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
   },
   {
     key: "logs",
-    label: "Logs",
+    label: "Registros",
     icon: ScrollText,
     href: "/super-admin/logs",
     roles: ["super_admin"],
