@@ -287,6 +287,14 @@ const SUPER_ADMIN_NAV: NavigationDefinition[] = [
     roles: ["super_admin"],
   },
   {
+    // Open events and pages of clubs (ADR-0042).
+    key: "public-pages",
+    label: "Eventos y fichas",
+    icon: BookOpen,
+    href: "/super-admin/eventos",
+    roles: ["super_admin"],
+  },
+  {
     // Avisos sobre contenido del formulario público (ADR-0029 §8.1 y §8.2).
     key: "content-notices",
     label: "Avisos sobre contenido",
