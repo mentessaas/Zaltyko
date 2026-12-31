@@ -38,5 +38,6 @@ async function slotOf(key: string, soon: boolean, now: Date): Promise<string | n
 export async function sendOnce({ key, soon = false, ...message }: Omit<SendEmailOptions, "dedupeKey"> & { key: string; soon?: boolean }): Promise<boolean> {
   if (await hasGoneOut(`${key}:`)) return true;
   const slot = await slotOf(key, soon, new Date());
-  return slot ? sendEmailWithLogging({ ...message, dedupeKey: `${key}:${slot}` }) : false;
+  if (!slot) return false;
+  return sendEmailWithLogging({ ...message, dedupeKey: `${key}:${slot}` });
 }
