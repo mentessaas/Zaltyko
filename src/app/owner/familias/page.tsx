@@ -3,15 +3,16 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
-import { OwnerFamilyAccessManager } from "@/components/owner-dashboard/OwnerFamilyAccessManager";
+import { StageHeader } from "@/components/club/EmptyStage";
+import { ClubFamilies } from "@/components/club/families/ClubFamilies";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
 import { OwnerFamilyNoticesPanel } from "@/components/owner-dashboard/OwnerFamilyNoticesPanel";
 import {
   OwnerFamilyPaymentMethodsPanel,
   type OwnerFamilyPaymentMethod,
 } from "@/components/owner-dashboard/OwnerFamilyPaymentMethodsPanel";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -36,8 +37,8 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Familias y avisos | Zaltyko",
-  description: "Da acceso al portal a las familias y avísales de cambios en las sesiones.",
+  title: "Familias | Zaltyko",
+  description: "Quién de las familias entra a ver a su gimnasta.",
   robots: { index: false, follow: false },
 };
 
@@ -155,60 +156,70 @@ export default async function OwnerFamiliesPage({
   const actor = { userId: user.id, memberId: scope.member.id };
   const input = { organizationId: scope.organization.id, locationId, actor };
   const allSites = scope.member.locationScopeMode === "all";
+  const inClub = new URLSearchParams({ organizationId: scope.organization.id });
+  // Writing to them has a page of its own since the answers are on; until then it is done here, as before.
+  const writesApart = fullMode && scope.member.role !== "coach" && isNewUiEnabled() && (await areFamilyAnswersAvailable());
 
   if (!fullMode && !allSites) notFound();
+  // Who has only some sites came here to write.
+  if (!allSites && writesApart) redirect(`/owner/avisos?${inClub}`);
   const [access, notices, paymentMethods] = await Promise.all([
     allSites ? listOwnerFamilyAccess({ ...input, removeOnly: !fullMode }) : Promise.resolve(null),
-    fullMode ? getOwnerNoticesBundle(input) : Promise.resolve(null),
+    fullMode && !writesApart ? getOwnerNoticesBundle(input) : Promise.resolve(null),
     allSites ? loadFamilyPaymentMethods(user.id, scope.organization.id) : Promise.resolve(null),
   ]);
   const collectionSwitches = paymentMethods
     ? await loadCollectionSwitches(user.id, scope.organization.id, paymentMethods)
     : null;
+  const rest = (
+    <>
+      {paymentMethods ? (
+        <OwnerFamilyPaymentMethodsPanel
+          organizationId={scope.organization.id}
+          methods={paymentMethods}
+          sepaCollectsAutomatically={isFamilyAutomaticSepaCollectionFlagEnabled()}
+          {...(collectionSwitches ? { collection: collectionSwitches } : {})}
+        />
+      ) : null}
+      {notices ? (
+        <div className="club-old mt-10">
+          <OwnerFamilyNoticesPanel organizationId={scope.organization.id} bundle={notices} />
+        </div>
+      ) : null}
+    </>
+  );
 
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={scope.organization.id}
       organizationName={scope.organization.name}
       locationId={scope.selectedLocationId}
     >
-      <main className={ownerUi.page}>
-        <PageHeader
-          title="Familias y avisos"
-          description="Invita a las familias al portal y avísales cuando cambie o se cancele una sesión. Sin grupo de WhatsApp: cada familia ve solo lo de sus gimnastas."
-          className={ownerUi.pageHeader}
-        />
-        <div className="space-y-8">
-          {!fullMode ? (
-            <p className={ownerUi.noticeWarning}>
-              Las invitaciones y los avisos están desactivados. Desde aquí solo puedes retirar el acceso al portal a las familias que ya lo tienen.
-            </p>
-          ) : null}
-          {access ? (
-            <OwnerFamilyAccessManager
-              organizationId={scope.organization.id}
-              locationId={locationId}
-              guardians={access.guardians}
-              truncated={access.truncated}
-              removeOnly={!fullMode}
-            />
-          ) : (
-            <p className={ownerUi.noticeInfo}>
-              El acceso de las familias al portal lo gestiona quien tiene acceso a todas las sedes de la academia.
-            </p>
-          )}
-          {paymentMethods ? (
-            <OwnerFamilyPaymentMethodsPanel
-              organizationId={scope.organization.id}
-              methods={paymentMethods}
-              sepaCollectsAutomatically={isFamilyAutomaticSepaCollectionFlagEnabled()}
-              {...(collectionSwitches ? { collection: collectionSwitches } : {})}
-            />
-          ) : null}
-          {notices ? <OwnerFamilyNoticesPanel organizationId={scope.organization.id} bundle={notices} /> : null}
-        </div>
-      </main>
+      {access ? (
+        <ClubFamilies
+          organizationId={scope.organization.id}
+          locationId={locationId}
+          club={scope.organization.name}
+          country={access.country}
+          timezone={scope.locations.find(({ id }) => id === locationId)?.timezone ?? undefined}
+          guardians={access.guardians}
+          truncated={access.truncated}
+          removeOnly={!fullMode}
+          noticesHref={writesApart ? `/owner/avisos?${inClub}` : null}
+          gymnastsHref={`/owner/athletes?${inClub}`}
+        >
+          {rest}
+        </ClubFamilies>
+      ) : (
+        <>
+          <StageHeader of="familia" title="Escribe a las familias">
+            <p className="mt-2 max-w-[44ch] text-lg leading-snug">Darles acceso es cosa de quien lleva todas las sedes del club.</p>
+          </StageHeader>
+          {rest}
+        </>
+      )}
     </OwnerWorkspacePageShell>
   );
 }
