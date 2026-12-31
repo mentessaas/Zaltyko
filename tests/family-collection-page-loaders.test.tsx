@@ -71,7 +71,7 @@ vi.mock("@/components/owner-dashboard/OwnerWorkspacePageShell", () => ({
 }));
 // /owner/settings
 vi.mock("@/components/owner-dashboard/OwnerAcademySettingsManager", () => ({
-  OwnerAcademySettingsManager: () => null,
+  OwnerAcademySettingsManager: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
 vi.mock("@/components/owner-dashboard/OwnerStripeConnectCard", () => ({
   OwnerStripeConnectCard: ({ children }: { children?: ReactNode }) => <div>tarjeta-cobro-automatico{children}</div>,

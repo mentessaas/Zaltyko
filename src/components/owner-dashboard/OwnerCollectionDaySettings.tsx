@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { ownerField, ownerUi } from "./owner-ui";
+import { ClubButton } from "@/components/club/controls";
+import { fieldClass } from "@/components/club/schedule/fields";
 import type { CollectionSettings } from "@/modules/family-collection/application/collection-settings-service";
 
 // Cobro automático de cuotas (Fase 3, P2): «Día de cobro» de la academia,
@@ -111,38 +112,38 @@ export function OwnerCollectionDaySettings({
 
   return (
     <section aria-labelledby={`${idPrefix}-title`} className="grid gap-3">
-      <h3 id={`${idPrefix}-title`} className={ownerUi.label}>
+      <h3 id={`${idPrefix}-title`} className="text-xl font-bold">
         Día de cobro
       </h3>
       <fieldset className="grid gap-2" disabled={busy}>
         <legend className="sr-only">Cuándo se cobra cada cuota</legend>
-        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-z-line bg-white px-3 py-2">
+        <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] bg-club-fill px-4 py-2">
           <input
             type="radio"
             name={`${idPrefix}-mode`}
             value="due"
             checked={mode === "due"}
             onChange={() => setMode("due")}
-            className="size-4 accent-z-brand-500"
+            className="size-5 accent-[var(--club-go)]"
           />
-          <span className="text-sm font-semibold text-z-ink">El día que vence cada cuota</span>
+          <span className="font-semibold">El día que vence cada cuota</span>
         </label>
-        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-z-line bg-white px-3 py-2">
+        <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[14px] bg-club-fill px-4 py-2">
           <input
             type="radio"
             name={`${idPrefix}-mode`}
             value="fixed"
             checked={mode === "fixed"}
             onChange={() => setMode("fixed")}
-            className="size-4 accent-z-brand-500"
+            className="size-5 accent-[var(--club-go)]"
           />
-          <span className="text-sm font-semibold text-z-ink">Un día fijo del mes</span>
+          <span className="font-semibold">Un día fijo del mes</span>
         </label>
       </fieldset>
 
       {mode === "fixed" ? (
         <div className="grid gap-2">
-          <label htmlFor={daySelectId} className={ownerUi.label}>
+          <label htmlFor={daySelectId} className="font-semibold">
             Día del mes
           </label>
           <select
@@ -151,7 +152,7 @@ export function OwnerCollectionDaySettings({
             disabled={busy}
             aria-describedby={notesId}
             onChange={(event) => setDay(Number(event.target.value))}
-            className={`${ownerField} max-w-40`}
+            className={`${fieldClass} max-w-40`}
           >
             {DAYS.map((value) => (
               <option key={value} value={value}>
@@ -159,34 +160,33 @@ export function OwnerCollectionDaySettings({
               </option>
             ))}
           </select>
-          <ul id={notesId} className={`${ownerUi.help} grid gap-1`}>
+          <ul id={notesId} className="grid gap-1 text-club-soft">
             <li>En los meses que no tienen ese día, se cobra el último día del mes.</li>
             <li>{FIXED_DAY_AFTER_DUE_NOTE}</li>
           </ul>
         </div>
       ) : null}
 
-      <p className={ownerUi.help}>{FEES_NOTE}</p>
+      <p className="text-club-soft">{FEES_NOTE}</p>
 
       {message ? (
         <p
           role={message.tone === "error" ? "alert" : "status"}
-          className={message.tone === "error" ? ownerUi.noticeError : ownerUi.noticeInfo}
+          className={message.tone === "error" ? "font-semibold text-club-due" : "font-semibold"}
         >
           {message.text}
         </p>
       ) : null}
 
       <div>
-        <button
-          type="button"
-          className={ownerUi.secondaryButton}
+        <ClubButton
+          tone="soft"
           disabled={busy || unchanged}
           aria-busy={busy || undefined}
           onClick={() => void save()}
         >
           {busy ? "Guardando…" : "Guardar día de cobro"}
-        </button>
+        </ClubButton>
       </div>
     </section>
   );

@@ -9,6 +9,8 @@ import { db } from "@/db";
 import { isAthleteProgressAvailableForPage } from "@/modules/athlete-progress/application/athlete-progress-service";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { mergedScreenHref } from "@/lib/club-ui/merged-screens";
 import { createClient } from "@/lib/supabase/server";
 import { getOwnerGroupsPageData } from "@/modules/groups/application/group-management-service";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -40,6 +42,7 @@ export default async function OwnerGroupsPage({
   if (!user) redirect("/auth/login?next=/owner/groups");
 
   const raw = await searchParams;
+  if (isNewUiEnabled()) redirect(mergedScreenHref("groups", raw));
   const query = querySchema.safeParse({
     organizationId:
       typeof raw.organizationId === "string" ? raw.organizationId : undefined,

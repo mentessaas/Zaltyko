@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
+import { redirect } from "next/navigation";
 
 import { db } from "@/db";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { listCheckedClubs } from "@/modules/coach-account/application/coach-profile";
 import { listWaitingClubs } from "@/modules/saas-billing/application/first-clubs";
 
@@ -43,6 +45,8 @@ function formatDate(value: string | null) {
 }
 
 export default async function FounderPlansPage() {
+  // Its two jobs, the gift and the check, are now in the record of each club.
+  if (isNewUiEnabled()) redirect("/super-admin/clubes");
   const result = await db.execute(sql`
     select
       organization.id,
