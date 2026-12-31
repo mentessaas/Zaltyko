@@ -123,13 +123,13 @@ function missing(charges: FamilyPendingFees["charges"], { of: reminders }: FeeRe
 }
 
 /** Why the family cannot be reminded now, in one short line. */
-function reminderNote(charges: FamilyPendingFees["charges"], { of: reminders }: FeeReminders): string | null {
+function reminderNote(charges: FamilyPendingFees["charges"], { of: reminders }: FeeReminders, timezone: string): string | null {
   const states = charges.flatMap(({ chargeId }) => reminders[chargeId] ?? []);
   const last = states
     .flatMap(({ last: at }) => at ?? [])
     .sort()
     .at(-1);
-  if (states.some(({ why }) => why === "recently_reminded") && last) return `Recordado el ${longDay(last)}`;
+  if (states.some(({ why }) => why === "recently_reminded") && last) return `Recordado el ${longDay(last, timezone)}`;
   if (states.some(({ why }) => why === "automatic_collection")) return "Se cobra sola";
   if (states.some(({ why }) => why === "in_progress")) return "Se está enviando";
   return null;
@@ -358,7 +358,7 @@ export function ClubFees(props: ClubFeesProps) {
               const children = owes ? athletesOf(owes) : (family as PaidFamily).athletes;
               const what = open?.key === key ? open.what : null;
               const name = family.payerName ?? "Sin pagador";
-              const when = owes ? since(owes) : paidOn(family as PaidFamily);
+              const when = owes ? since(owes, props.timezone) : paidOn(family as PaidFamily, props.timezone);
               const remind =
                 owes && reminders
                   ? owes.charges.filter(
@@ -370,7 +370,7 @@ export function ClubFees(props: ClubFeesProps) {
               const phone = owes && byHand ? props.phones?.[owes.familyId] : undefined;
               const whatsapp = owes && phone ? whatsappHref(phone, reminderText(owes, props)) : null;
               const lacks = owes && reminders && !remind.length && !whatsapp ? missing(owes.charges, reminders) : null;
-              const note = owes && reminders && !remind.length ? reminderNote(owes.charges, reminders) : null;
+              const note = owes && reminders && !remind.length ? reminderNote(owes.charges, reminders, props.timezone) : null;
               return (
                 <li
                   key={key}
@@ -510,6 +510,7 @@ export function ClubFees(props: ClubFeesProps) {
                   {what === "paid" ? (
                     <WrittenPayments
                       organizationId={organizationId}
+                      timezone={props.timezone}
                       locationId={locationId}
                       familyId={family.familyId}
                       readOnly={readOnly}
@@ -589,12 +590,12 @@ export function ClubFees(props: ClubFeesProps) {
   );
 }
 
-function since(family: FamilyPendingFees): string {
+function since(family: FamilyPendingFees, timezone: string): string {
   const overdue = Number(family.overdueCents);
   const later = Number(family.outstandingCents) - overdue;
   const paid = Number(family.paidCents);
   return [
-    overdue > 0 ? `Desde el ${longDay(family.oldestDueAt)}` : `Vence el ${longDay(family.oldestDueAt)}`,
+    overdue > 0 ? `Desde el ${longDay(family.oldestDueAt, timezone)}` : `Vence el ${longDay(family.oldestDueAt, timezone)}`,
     overdue > 0 && later > 0 ? `y ${money(later, family.currency)} más por vencer` : "",
     paid > 0 ? `ya ha pagado ${money(paid, family.currency)}` : "",
   ]
@@ -602,4 +603,4 @@ function since(family: FamilyPendingFees): string {
     .join(", ");
 }
 
-const paidOn = (family: PaidFamily) => (family.lastPaidAt ? `Pagada el ${longDay(family.lastPaidAt)}` : "Pagada");
+const paidOn = (family: PaidFamily, timezone: string) => (family.lastPaidAt ? `Pagada el ${longDay(family.lastPaidAt, timezone)}` : "Pagada");

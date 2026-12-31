@@ -29,7 +29,7 @@ export function HomePrices({ saleNote, placesLeft = null }: { saleNote: string |
       <FirstClubsOffer left={placesLeft} className="mt-4 max-w-[52ch] text-xl" />
       <div className="mt-6 flex items-end justify-between gap-6">
         <label htmlFor={id} className="pb-1 text-xl">
-          ¿Cuántas gimnastas tenéis?
+          ¿Cuántas gimnastas hay en tu club?
         </label>
         <p className="font-club-display text-[clamp(56px,7vw,88px)] font-extrabold tabular-nums leading-none tracking-[-0.04em]">
           {gymnasts}

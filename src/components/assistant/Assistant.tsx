@@ -165,7 +165,7 @@ export function Assistant(props: AssistantProps) {
       </div>
       <footer className="mt-14 border-t border-club-fill-2 pt-4 text-club-soft">
         <p>
-          Este mes lo habéis usado {status.uses} de {status.limit} veces. Puede equivocarse: léelo antes de darlo por bueno.
+          Este mes tu club lo ha usado {status.uses} de {status.limit} veces. Puede equivocarse: léelo antes de darlo por bueno.
         </p>
         {may.withdraw ? (
           <ClubButton tone="ghost" className="-ml-3.5 underline" disabled={busy} onClick={() => void turn(null)}>

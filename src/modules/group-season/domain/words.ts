@@ -53,7 +53,7 @@ export function headline(request: SeasonRequest, season: Season): string {
 /** What she should know before trusting it. */
 export function seasonNotes(request: SeasonRequest, season: Season): string[] {
   const notes: string[] = [];
-  if (season.later.length) notes.push("A lo que no llega le faltan pasos antes. El curso que viene se sigue desde donde lo dejéis.");
+  if (season.later.length) notes.push("A lo que no llega le faltan pasos antes. El curso que viene se sigue desde donde se quede.");
   if (season.warnings.includes("horas")) {
     notes.push(`Son ${String(season.hours).replace(".", ",")} horas a la semana y la más pequeña tiene ${request.youngest} años. Los médicos de USA Gymnastics aconsejan no pasar de tantas horas como años.`);
   }

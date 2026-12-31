@@ -22,7 +22,8 @@ import { logger } from "../logger";
 // son secretos dedicados opcionales y no estan en el schema de env.ts.
 // El caller puede inyectarlos via dotenv/.env.local sin tocar el schema.
 
-export type EmailLinkPurpose = "unsubscribe" | "preferences";
+/** `unsubscribe_onboarding` leaves only the welcome emails; `unsubscribe` leaves everything not needed for the service. */
+export type EmailLinkPurpose = "unsubscribe" | "unsubscribe_onboarding" | "preferences";
 
 export interface SignedEmailLinkPayload {
   email: string;
@@ -159,7 +160,7 @@ export function verifyEmailLinkToken(token: string, nowMs = Date.now()): VerifyR
     const parsed = JSON.parse(canonicalJson) as SignedEmailLinkPayload;
     if (
       typeof parsed.email !== "string" ||
-      (parsed.purpose !== "unsubscribe" && parsed.purpose !== "preferences") ||
+      !["unsubscribe", "unsubscribe_onboarding", "preferences"].includes(parsed.purpose) ||
       typeof parsed.expiresAt !== "number" ||
       typeof parsed.nonce !== "string"
     ) {

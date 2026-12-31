@@ -148,7 +148,7 @@ describe("the list of a level", () => {
 
   it("is another one in another level, and hers again when she comes back", async () => {
     render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers: compete("own-gaf" as never, { own, asks: hers }), revision: 4 } })} />);
-    expect(screen.getByText("Con la lista de vuestro club.")).toBeTruthy();
+    expect(screen.getByText("Con la lista de tu club.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cambiar los datos" }));
     const form = within(screen.getByRole("dialog"));
     expect(form.getByText(/La lista es la que este grupo ya tiene/)).toBeTruthy();
@@ -174,7 +174,7 @@ describe("the list of a level", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preparar la temporada" }));
     const form = within(screen.getByRole("dialog"));
     fireEvent.click(levels(form).getByRole("button", { name: "Nivel 7" }));
-    expect(form.getByText(/La lista es la de Nivel 7 tarde, que ya tenéis hecha para este nivel/)).toBeTruthy();
+    expect(form.getByText(/La lista es la de Nivel 7 tarde, que ya tienes hecha para este nivel/)).toBeTruthy();
     fireEvent.change(form.getByLabelText("Día que compiten"), { target: { value: "2027-05-15" } });
     fireEvent.click(form.getByRole("button", { name: "Guardar y ver el año" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
@@ -204,7 +204,7 @@ describe("the macrocycle of each sport", () => {
   it("of a women's level that the club writes: it has no competition routines, and their address opens the year", () => {
     const answers = compete("own-gaf" as never, { own: { name: "Nivel 7", stage: 5, five: false }, asks: startingAsks("gaf", 5) });
     render(<GroupSeason {...props(["gaf"], { country: "US", saved: { answers, revision: 4 }, showing: "routines" })} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Nivel 7.*vuestra lista/);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Nivel 7.*tu lista/);
     expect(screen.queryByRole("link", { name: "Los ejercicios" })).toBeNull();
     expect(screen.getByText("elementos, en los cuatro aparatos")).toBeTruthy();
     expect(screen.queryByText("Nota D que se prepara")).toBeNull();

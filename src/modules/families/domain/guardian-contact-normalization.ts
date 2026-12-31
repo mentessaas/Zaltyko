@@ -41,8 +41,11 @@ export function normalizeOwnerGuardianContact(
 
 /**
  * How the telephones of a country are written inside it: its prefix, and what a whole number looks like. Only countries where a
- * number of its own cannot be mistaken for anything else; in the others the prefix has to be written.
+ * number of its own cannot be mistaken for anything else; in the others the prefix has to be written. Argentina is one of them: its
+ * mobiles need a 9 after the prefix that nobody writes, and a landline looks the same.
  */
+/** Ten figures: neither the area nor the number begin with 0 or 1. */
+const NORTH = /^[2-9]\d{2}[2-9]\d{6}$/u;
 const INSIDE: Readonly<Record<string, readonly [prefix: string, whole: RegExp, withPrefix?: RegExp]>> = {
   ES: ["34", /^[6-9]\d{8}$/u],
   MX: ["52", /^[1-9]\d{9}$/u],
@@ -50,16 +53,37 @@ const INSIDE: Readonly<Record<string, readonly [prefix: string, whole: RegExp, w
   CL: ["56", /^[2-9]\d{8}$/u],
   // A landline of Peru could be anything without its prefix; with it, it is whole.
   PE: ["51", /^9\d{8}$/u, /^(?:9\d{8}|[1-8]\d{7})$/u],
+  US: ["1", NORTH],
+  CA: ["1", NORTH],
+  PR: ["1", NORTH],
+  DO: ["1", NORTH],
+  // From here, only mobiles without the prefix: a landline is shorter or looks like one of another place.
+  EC: ["593", /^9\d{8}$/u, /^\d{8,9}$/u],
+  VE: ["58", /^4[12]\d{8}$/u, /^\d{10}$/u],
+  UY: ["598", /^9\d{7}$/u, /^\d{8}$/u],
+  PY: ["595", /^9\d{8}$/u, /^\d{8,9}$/u],
+  BO: ["591", /^[67]\d{7}$/u, /^\d{8}$/u],
+  CU: ["53", /^[56]\d{7}$/u, /^\d{8}$/u],
+  // Eight figures and no code of area.
+  CR: ["506", /^[2-8]\d{7}$/u],
+  GT: ["502", /^[2-7]\d{7}$/u],
+  SV: ["503", /^[2-7]\d{7}$/u],
+  HN: ["504", /^[2-9]\d{7}$/u],
+  NI: ["505", /^[2-8]\d{7}$/u],
+  PA: ["507", /^6\d{7}$/u, /^\d{7,8}$/u],
 };
+/** Where a number is dialled inside the country with a 0 before it, that goes away with the prefix. */
+const WITH_ZERO: ReadonlySet<string> = new Set(["EC", "PY", "UY", "VE"]);
 
 /**
  * A telephone as people write it in a list («612 34 56 78», «0034 612…», two in the same cell), with the prefix it is stored with.
  * `country` is the one the club has said it is in. Null when the number is not whole: nothing is made up.
  */
-export function readWrittenPhone(written: string, country: string | null): string | null {
-  for (const one of written.split(/[/;,|]|\s[yo]\s/u)) {
+export function readWrittenPhone(text: string, country: string | null): string | null {
+  for (const one of text.split(/[/;,|]|\s[yo]\s/u)) {
     // Mexico wrote its mobiles «+52 1 55…» until 2019: that 1 is no longer dialled.
-    const number = one.replace(/[\s().\-–]/gu, "").replace(/^00/u, "+").replace(/^\+521(?=\d{10}$)/u, "+52");
+    const written = one.replace(/[\s().\-–]/gu, "").replace(/^00/u, "+").replace(/^\+521(?=\d{10}$)/u, "+52");
+    const number = country && WITH_ZERO.has(country) ? written.replace(/^0/u, "") : written;
     const inside = country ? INSIDE[country] : undefined;
     const whole = inside?.[1].test(number)
       ? `+${inside[0]}${number}`

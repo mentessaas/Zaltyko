@@ -108,8 +108,12 @@ export function scheduleText(schedule: AthleteRecord["classes"][number]["schedul
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export const longDay = (iso: string) =>
-  new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(new Date(iso));
+/**
+ * "5 de enero". A day alone («2027-01-05») is that day everywhere. A moment needs the clock of the club: what is due at
+ * the end of the 5th in Bogotá is already the 6th in Madrid.
+ */
+export const longDay = (iso: string, timeZone = "Europe/Madrid") =>
+  new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: iso.length === 10 ? "UTC" : timeZone }).format(new Date(iso));
 
 /** Only with its country prefix: guessing one could write to a stranger. */
 /** With `text`, the message is already written and she only has to send it. */

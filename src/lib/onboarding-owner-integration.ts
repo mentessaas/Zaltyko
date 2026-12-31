@@ -1,304 +1,139 @@
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+/**
+ * The welcome emails of a club owner: when the club is created, two days later
+ * and seven days later. What is still to do is read from what the club has.
+ */
+import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import {
-  academies,
-  authUsers,
-  emailLogs,
-  onboardingChecklistItems,
-  profiles,
-  userPreferences,
-} from "@/db/schema";
-import {
-  CHECKLIST_DEFINITIONS,
-  CHECKLIST_KEYS,
-  type ChecklistKey,
-} from "@/lib/onboarding-utils";
-import { isAcademyBlockedFromSending } from "@/lib/academy-status";
-import {
-  buildHttpsUrlInAllowlist,
-  buildNextStepUrl,
-  ONBOARDING_OWNER_DONE_KEY,
-  type OnboardingOwnerStepKey,
-} from "@/lib/email/allowlist";
-import { buildSignedEmailLinkUrl } from "@/lib/onboarding/email-link-token";
-import { resolveOwnerLocale } from "@/lib/onboarding/template-helpers";
+import { buildHttpsUrlInAllowlist } from "@/lib/email/allowlist";
+import { sendEmailWithLogging } from "@/lib/email/email-service";
 import {
   OnboardingOwnerTemplate,
   getOnboardingOwnerSubject,
   type OnboardingOwnerStep,
 } from "@/lib/email/templates/onboarding-owner";
-import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { isTest } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { buildSignedEmailLinkUrl } from "@/lib/onboarding/email-link-token";
 
-export type NextPendingResult =
-  | { done: true }
-  | { done: false; key: ChecklistKey; label: string; description: string };
+export type NextPendingKey = "gymnasts" | "group" | "timetable" | "list" | "team";
+
 export const ONBOARDING_OWNER_THRESHOLDS = {
   d2: { target: 48 * 60 * 60 * 1000, tolerance: 2 * 60 * 60 * 1000 },
   d7: { target: 7 * 24 * 60 * 60 * 1000, tolerance: 6 * 60 * 60 * 1000 },
 } as const;
 
-export function buildOnboardingOwnerDedupeKey(
-  academyId: string,
-  step: OnboardingOwnerStep
-): string {
-  return `onboarding-owner:${academyId}:${step}`;
+interface OwnerContext {
+  clubName: string;
+  email: string;
+  name: string | null;
+  hasGymnasts: boolean;
+  hasGroups: boolean;
+  hasTimetable: boolean;
+  hasList: boolean;
+  hasTeam: boolean;
 }
 
-export async function getNextPending(
-  academyId: string
-): Promise<NextPendingResult> {
-  const rows = await db
-    .select({
-      key: onboardingChecklistItems.key,
-      label: onboardingChecklistItems.label,
-      description: onboardingChecklistItems.description,
-      status: onboardingChecklistItems.status,
-    })
-    .from(onboardingChecklistItems)
-    .where(eq(onboardingChecklistItems.academyId, academyId))
-    .orderBy(asc(onboardingChecklistItems.createdAt))
-    .limit(CHECKLIST_KEYS.length);
-  // Solo claves conocidas cuentan como pendientes: una fila con key
-  // desconocido se salta (no cierra la secuencia por error de datos).
-  const row = rows.find(
-    (candidate) =>
-      candidate.status === "pending" &&
-      CHECKLIST_KEYS.includes(candidate.key as ChecklistKey)
-  );
-  if (!row) return { done: true };
-  return {
-    done: false,
-    key: row.key as ChecklistKey,
-    label:
-      row.label ||
-      CHECKLIST_DEFINITIONS.find((d) => d.key === row.key)?.label ||
-      row.key,
-    description: row.description ?? "",
-  };
+/** Null when the club is closed or has no active owner with an address. */
+export async function readOwnerContext(organizationId: string): Promise<OwnerContext | null> {
+  const result = await db.execute(sql`
+    select club.name as "clubName", u.email,
+      coalesce(to_jsonb(u) -> 'raw_user_meta_data' ->> 'full_name', to_jsonb(u) -> 'raw_user_meta_data' ->> 'name') as name,
+      exists (select 1 from zaltyko.athletes where organization_id = club.id) as "hasGymnasts",
+      exists (select 1 from zaltyko.groups where organization_id = club.id and status = 'active') as "hasGroups",
+      exists (select 1 from zaltyko.class_templates where organization_id = club.id and status = 'active') as "hasTimetable",
+      exists (select 1 from zaltyko.attendance_records where organization_id = club.id and recorded_by_member_id is not null) as "hasList",
+      (select count(*) from zaltyko.organization_members where organization_id = club.id and status = 'active') > 1 as "hasTeam"
+    from zaltyko.organizations as club
+    join zaltyko.organization_members as owner
+      on owner.organization_id = club.id and owner.role = 'owner' and owner.status = 'active'
+    join auth.users as u on u.id = owner.user_id
+    where club.id = ${organizationId}::uuid and club.status in ('trial', 'active') and u.email is not null
+    order by owner.created_at
+    limit 1
+  `);
+  return (result.rows[0] as unknown as OwnerContext | undefined) ?? null;
 }
 
-export function resolveOnboardingOwnerNextStepUrl(
-  next: NextPendingResult,
-  academyId: string
-): { ok: boolean; url?: string | null; reason?: string } {
-  if (next.done) {
-    // Secuencia completa: email final sin enlace de siguiente paso.
-    return { ok: true, url: null };
-  }
-  return buildNextStepUrl({ stepKey: next.key, academyId });
-}
-
-async function readOwnerContext(academyId: string) {
-  const [row] = await db
-    .select({
-      academyId: academies.id,
-      tenantId: academies.tenantId,
-      academyName: academies.name,
-      ownerId: academies.ownerId,
-      ownerProfileId: profiles.id,
-      ownerFirstName: profiles.name,
-      ownerUserId: profiles.userId,
-      ownerEmail: authUsers.email,
-      ownerLanguage: userPreferences.language,
-    })
-    .from(academies)
-    .innerJoin(profiles, eq(profiles.id, academies.ownerId))
-    .innerJoin(authUsers, eq(authUsers.id, profiles.userId))
-    .leftJoin(userPreferences, eq(userPreferences.userId, profiles.id))
-    .where(eq(academies.id, academyId))
-    .limit(1);
-  return row ?? null;
-}
-
-async function hasUnsubscribed(ownerEmail: string): Promise<boolean> {
-  const [row] = await db
-    .select({ id: emailLogs.id })
-    .from(emailLogs)
-    .where(
-      and(
-        eq(emailLogs.toEmail, ownerEmail),
-        eq(emailLogs.template, "unsubscribe_confirmation"),
-        eq(emailLogs.status, "sent")
-      )
-    )
-    .orderBy(desc(emailLogs.createdAt))
-    .limit(1);
-  return Boolean(row);
-}
-
-async function writeSkipLog(
-  academyId: string,
-  ownerEmail: string,
-  step: OnboardingOwnerStep,
-  dedupeKey: string,
-  reason: string
-) {
-  await db
-    .insert(emailLogs)
-    .values({
-      academyId,
-      tenantId: null,
-      userId: null,
-      toEmail: ownerEmail || "unknown@zaltyko.invalid",
-      subject: getOnboardingOwnerSubject(step),
-      template: "onboarding-owner",
-      status: "skipped",
-      idempotencyKey: dedupeKey,
-      metadata: { step, reason },
-    })
-    .onConflictDoNothing();
-}
-
-export async function evaluateOnboardingOwnerGate(
-  academyId: string,
-  step: OnboardingOwnerStep
-) {
-  const owner = await readOwnerContext(academyId);
-  if (!owner?.ownerEmail)
-    return { eligible: false, reason: "OWNER_OR_EMAIL_MISSING" as const };
-  const semantic = await isAcademyBlockedFromSending(academyId);
-  if (semantic.blocked)
-    return {
-      eligible: false,
-      reason: `ACADEMY_${semantic.reason?.toUpperCase() ?? "BLOCKED"}`,
-      owner,
-    };
-  if (await hasUnsubscribed(owner.ownerEmail))
-    return { eligible: false, reason: "OWNER_UNSUBSCRIBED", owner };
-  const next = await getNextPending(academyId);
-  const url = resolveOnboardingOwnerNextStepUrl(next, academyId);
-  if (!url.ok)
-    return {
-      eligible: false,
-      reason: `NEXT_STEP_URL_INVALID:${url.reason}`,
-      owner,
-    };
-  return { eligible: true, owner, next, step };
+/** One thing at a time, in the order a club is set up. Null when the basics are there. */
+export function nextPending(club: OwnerContext, organizationId: string): { key: NextPendingKey; path: string } | null {
+  const setup = (step: string) => `/owner/setup?${new URLSearchParams({ organizationId, paso: step })}`;
+  if (!club.hasGymnasts) return { key: "gymnasts", path: setup("lista") };
+  if (!club.hasGroups) return { key: "group", path: setup("lista") };
+  if (!club.hasTimetable) return { key: "timetable", path: setup("horario") };
+  if (!club.hasList) return { key: "list", path: "/owner" };
+  if (!club.hasTeam) return { key: "team", path: "/owner/club" };
+  return null;
 }
 
 export interface SendOnboardingOwnerStepResult {
   outcome: "sent" | "skipped" | "disabled" | "test_mode";
   reason?: string;
-  dedupeKey: string;
-  nextStepKey?: OnboardingOwnerStepKey;
+  nextStepKey?: NextPendingKey | "done";
 }
 
 export async function sendOnboardingOwnerStep({
-  academyId,
+  organizationId,
   step,
-  now = new Date(),
   force = false,
+  now = new Date(),
 }: {
-  academyId: string;
+  organizationId: string;
   step: OnboardingOwnerStep;
-  now?: Date;
   force?: boolean;
+  now?: Date;
 }): Promise<SendOnboardingOwnerStepResult> {
-  const dedupeKey = buildOnboardingOwnerDedupeKey(academyId, step);
   if (!force && process.env.ONBOARDING_OWNER_SEQUENCE_ENABLED !== "true")
-    return {
-      outcome: "disabled",
-      reason: "SEQUENCE_DISABLED_BY_ENV",
-      dedupeKey,
-    };
-  if (!force && isTest())
-    return { outcome: "test_mode", reason: "TEST_ENV", dedupeKey };
-  const gate = await evaluateOnboardingOwnerGate(academyId, step);
-  if (!gate.eligible || !gate.owner) {
-    await writeSkipLog(
-      academyId,
-      gate.owner?.ownerEmail ?? "",
-      step,
-      dedupeKey,
-      gate.reason ?? "NOT_ELIGIBLE"
-    );
-    return { outcome: "skipped", reason: gate.reason, dedupeKey };
-  }
-  // Estrechar ownerEmail (authUsers.email es nullable): el gate valida
-  // elegibilidad pero TS no propaga el estrechamiento hasta aqui.
-  const ownerEmail = gate.owner.ownerEmail;
-  if (!ownerEmail) {
-    await writeSkipLog(academyId, "", step, dedupeKey, "OWNER_EMAIL_MISSING");
-    return { outcome: "skipped", reason: "OWNER_EMAIL_MISSING", dedupeKey };
-  }
-  const next = gate.next ?? (await getNextPending(academyId));
-  const stepKey = next.done ? ONBOARDING_OWNER_DONE_KEY : next.key;
-  const nextUrl = resolveOnboardingOwnerNextStepUrl(next, academyId);
-  if (!nextUrl.ok)
-    return {
-      outcome: "skipped",
-      reason: `NEXT_STEP_URL_INVALID:${nextUrl.reason}`,
-      dedupeKey,
-    };
+    return { outcome: "disabled", reason: "SEQUENCE_DISABLED_BY_ENV" };
+  if (!force && isTest()) return { outcome: "test_mode", reason: "TEST_ENV" };
   try {
-    const appUrl = new URL(nextUrl.url ?? "https://zaltyko.com").origin;
-    const preferences = buildSignedEmailLinkUrl({
-      email: ownerEmail,
-      purpose: "preferences",
-      appUrl,
-      path: "/preferences",
-      nowMs: now.getTime(),
-    }).url;
-    const unsubscribe = buildSignedEmailLinkUrl({
-      email: ownerEmail,
-      purpose: "unsubscribe",
-      appUrl,
-      path: "/unsubscribe",
-      nowMs: now.getTime(),
-    }).url;
-    const html = OnboardingOwnerTemplate({
-      step,
-      locale: resolveOwnerLocale(gate.owner.ownerLanguage),
-      ownerFirstName: gate.owner.ownerFirstName ?? "",
-      academyName: gate.owner.academyName,
-      nextStepLabel: next.done ? "" : next.label,
-      nextStepUrl: next.done || !nextUrl.url ? null : nextUrl.url,
-      preferencesUrl:
-        buildHttpsUrlInAllowlist(
-          new URL(preferences).pathname + new URL(preferences).search
-        ) ?? preferences,
-      unsubscribeUrl:
-        buildHttpsUrlInAllowlist(
-          new URL(unsubscribe).pathname + new URL(unsubscribe).search
-        ) ?? unsubscribe,
-    });
+    const club = await readOwnerContext(organizationId);
+    if (!club) return { outcome: "skipped", reason: "NO_OPEN_CLUB_OR_OWNER" };
+    const left = await db.execute(sql`
+      select 1 from email_logs
+      where lower(to_email) = ${club.email.trim().toLowerCase()} and template = 'onboarding_unsubscribe' and status = 'sent'
+      limit 1
+    `);
+    if (left.rows.length) return { outcome: "skipped", reason: "LEFT_THIS_SEQUENCE" };
+    const next = nextPending(club, organizationId);
+    const link = (purpose: "preferences" | "unsubscribe_onboarding", path: string) => {
+      const signed = new URL(
+        buildSignedEmailLinkUrl({
+          email: club.email,
+          purpose,
+          appUrl: "https://zaltyko.com",
+          path,
+          nowMs: now.getTime(),
+        }).url
+      );
+      return buildHttpsUrlInAllowlist(signed.pathname + signed.search) ?? signed.toString();
+    };
     const sent = await sendEmailWithLogging({
-      to: ownerEmail,
-      subject: getOnboardingOwnerSubject(step, gate.owner.ownerLanguage),
-      html,
-      template: "onboarding-owner",
-      academyId,
-      tenantId: gate.owner.tenantId,
-      userId: gate.owner.ownerProfileId,
-      dedupeKey,
-      metadata: {
+      to: club.email,
+      subject: getOnboardingOwnerSubject(step),
+      html: OnboardingOwnerTemplate({
         step,
-        stepKey,
-        nextStepUrl: nextUrl.url,
-        locale: resolveOwnerLocale(gate.owner.ownerLanguage),
-        sentAt: now.toISOString(),
-      },
+        ownerFirstName: club.name?.trim().split(/\s+/)[0] ?? "",
+        academyName: club.clubName,
+        nextStepKey: next?.key,
+        nextStepUrl: next ? buildHttpsUrlInAllowlist(next.path) : null,
+        preferencesUrl: link("preferences", "/preferences"),
+        unsubscribeUrl: link("unsubscribe_onboarding", "/unsubscribe"),
+      }),
+      template: "onboarding-owner",
+      dedupeKey: `onboarding-owner:${organizationId}:${step}`,
+      metadata: { step, organizationId, stepKey: next?.key ?? "done" },
     });
     return sent
-      ? { outcome: "sent", dedupeKey, nextStepKey: stepKey }
-      : { outcome: "skipped", reason: "DUPLICATE_OR_GATE_REJECTED", dedupeKey };
+      ? { outcome: "sent", nextStepKey: next?.key ?? "done" }
+      : { outcome: "skipped", reason: "DUPLICATE_OR_GATE_REJECTED" };
   } catch (error) {
-    logger.error(`onboarding-owner ${step} failed closed`, error, {
-      academyId,
-      dedupeKey,
-    });
-    return { outcome: "skipped", reason: "DELIVERY_NOT_CONFIGURED", dedupeKey };
+    logger.error(`onboarding-owner ${step} failed closed`, error, { organizationId });
+    return { outcome: "skipped", reason: "DELIVERY_FAILED" };
   }
 }
 
-export function enqueueOnboardingOwnerD0(args: {
-  academyId: string;
-  now?: Date;
-  force?: boolean;
-}) {
+export function enqueueOnboardingOwnerD0(args: { organizationId: string; force?: boolean }) {
   return sendOnboardingOwnerStep({ ...args, step: "d0" });
 }
 
@@ -307,28 +142,21 @@ export async function processOnboardingOwnerStep(step: "d2" | "d7") {
     return { scanned: 0, sent: 0, skipped: 0, disabled: true };
   const now = new Date();
   const { target, tolerance } = ONBOARDING_OWNER_THRESHOLDS[step];
-  const candidates = await db
-    .select({ id: academies.id })
-    .from(academies)
-    .where(
-      and(
-        gte(academies.createdAt, new Date(now.getTime() - target - tolerance)),
-        lte(academies.createdAt, new Date(now.getTime() - target + tolerance))
-      )
-    )
-    .limit(500);
+  const at = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const { rows } = await db.execute(sql`
+    select id from zaltyko.organizations
+    where status in ('trial', 'active')
+      and created_at between ${at(target + tolerance)}::timestamptz and ${at(target - tolerance)}::timestamptz
+    limit 500
+  `);
   let sent = 0;
   let skipped = 0;
-  for (const academy of candidates) {
-    const result = await sendOnboardingOwnerStep({
-      academyId: academy.id,
-      step,
-      now,
-    });
+  for (const row of rows) {
+    const result = await sendOnboardingOwnerStep({ organizationId: String(row.id), step, now });
     if (result.outcome === "sent") sent += 1;
     if (result.outcome === "skipped") skipped += 1;
   }
-  return { scanned: candidates.length, sent, skipped, disabled: false };
+  return { scanned: rows.length, sent, skipped, disabled: false };
 }
 
 export const processOnboardingOwnerD2 = () => processOnboardingOwnerStep("d2");

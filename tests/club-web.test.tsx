@@ -213,7 +213,7 @@ describe("the pieces that can be tried", () => {
   it("points at the plan that fits, with the limit of the catalog", () => {
     render(<HomePrices saleNote={null} />);
     const yours = () => screen.getByText("Este es el tuyo").closest("article")!.querySelector("h3")!.textContent;
-    const slider = screen.getByLabelText("¿Cuántas gimnastas tenéis?");
+    const slider = screen.getByLabelText("¿Cuántas gimnastas hay en tu club?");
     fireEvent.change(slider, { target: { value: "30" } });
     expect(yours()).toBe("Gratis");
     fireEvent.change(slider, { target: { value: "31" } });

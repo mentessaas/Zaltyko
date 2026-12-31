@@ -74,7 +74,7 @@ export function MacroScreen({
     sport === "gr"
       ? ["Dificultad corporal", decimal(dScore(plan, "DB").points!), "en cada ejercicio, con lo que llega a tiempo"]
       : level.own
-        ? ["Vuestra lista", String(judged(plan).length), `elementos, en ${allApps(plan).replace(/^de /, "")}`]
+        ? ["Tu lista", String(judged(plan).length), `elementos, en ${allApps(plan).replace(/^de /, "")}`]
         : [
           "Nota D que se prepara",
           fixed ? decimal(scores.reduce((sum, one) => sum + one.points!, 0)) : sport === "gam" ? `${decimal(scores.reduce((sum, one) => sum + (one.points ?? 0), 0))} + salto` : "RC + VD",
@@ -101,7 +101,7 @@ export function MacroScreen({
         </h1>
         <p className="relative mt-3 text-lg print:text-sm">{about}</p>
         <p className="relative print:text-sm">
-          {level.own ? (isOurs(sport, season.answers.own!, season.answers.asks) ? "Con la lista de Zaltyko, sin cambiar todavía." : "Con la lista de vuestro club.") : `${level.by === "fmg" ? MEXICO_DOCUMENT.text : DOCUMENT[sport]}, página ${level.page}.`}
+          {level.own ? (isOurs(sport, season.answers.own!, season.answers.asks) ? "Con la lista de Zaltyko, sin cambiar todavía." : "Con la lista de tu club.") : `${level.by === "fmg" ? MEXICO_DOCUMENT.text : DOCUMENT[sport]}, página ${level.page}.`}
         </p>
         <dl className="relative mt-6 grid gap-x-7 gap-y-4 sm:grid-cols-3 print:mt-3 print:grid-cols-3">
           {facts.map(([name, value, unit]) => (
@@ -238,7 +238,7 @@ const sourcesOf = (level: Level): readonly Source[] => {
   const [programme, ...rest] = SOURCES[sportOf(level)];
   if (level.own) {
     const { id, page } = figClassAt(sportOf(level), level.stage ?? 0, level.group);
-    return [["La lista con la que empieza el nivel: lo que pide una clase parecida, y en qué orden se aprende.", "Es para cualquier país. Lo que pide vuestro nivel está en vuestro reglamento.", `FIG, programa por edades, clase ${id}, página ${page}`, `${FIG_MANUAL[sportOf(level)]}#page=${page}`], ...rest];
+    return [["La lista con la que empieza el nivel: lo que pide una clase parecida, y en qué orden se aprende.", "Es para cualquier país. Lo que pide tu nivel está en tu reglamento.", `FIG, programa por edades, clase ${id}, página ${page}`, `${FIG_MANUAL[sportOf(level)]}#page=${page}`], ...rest];
   }
   return [level.by === "fmg" ? ([programme![0], "La copia es de la asociación de Ciudad de México.", MEXICO_DOCUMENT.text, MEXICO_DOCUMENT.href] as const) : programme!, ...rest];
 };

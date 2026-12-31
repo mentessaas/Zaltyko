@@ -62,7 +62,7 @@ export function SeasonClassDialog({
                 {draft.free}
                 <span className="text-sm font-medium"> min</span>
               </span>
-              Libres, para lo vuestro
+              Libres, para lo tuyo
             </h3>
           </section>
         ) : null}

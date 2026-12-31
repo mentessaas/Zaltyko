@@ -12,7 +12,7 @@ vi.mock("@/components/owner-dashboard/use-owner-bootstrap", async (original) => 
 
 import { ClubStep } from "@/components/club/setup/ClubStep";
 import { parseAmount, priceProblem } from "@/components/club/fees/amounts";
-import { money } from "@/components/club/gymnasts/facts";
+import { longDay, money } from "@/components/club/gymnasts/facts";
 import { MAX_CENTS } from "@/modules/extra-charges/domain/extra-charge";
 import { resolveAdministrativeMarket } from "@/modules/organizations/domain/administrative-market-capabilities";
 import { countryFromClock } from "@/modules/organizations/domain/country-from-clock";
@@ -59,7 +59,7 @@ describe("a new club of America", () => {
   it("begins in Mexico, with its pesos and its hour, and without touching anything else", async () => {
     clock("America/Tijuana");
     start();
-    expect(await screen.findByText(/Entrenáis en México/)).toBeTruthy();
+    expect(await screen.findByText(/En México, en/)).toBeTruthy();
     expect(await send()).toMatchObject({ countryCode: "MX", defaultCurrency: "MXN", timezone: "America/Tijuana" });
   });
   it("begins in Colombia, with its currency proposed", async () => {
@@ -98,5 +98,17 @@ describe("the amounts of each currency", () => {
       expect(money(4_500_000, currency)).toMatch(/45/);
     }
     expect(money(125_000, "MXN")).toBe("$1,250");
+  });
+});
+
+describe("the day something is due or was", () => {
+  it("is the day of the club, not the one of Madrid", () => {
+    // The end of the 5th and a class at seven in the evening, in Bogotá.
+    expect(longDay("2027-01-06T04:59:59.999Z", "America/Bogota")).toBe("5 de enero");
+    expect(longDay("2027-01-08T00:00:00Z", "America/Bogota")).toBe("7 de enero");
+    expect(longDay("2027-01-05T22:59:59.999Z", "Europe/Madrid")).toBe("5 de enero");
+  });
+  it("is itself when it comes alone, in any place", () => {
+    for (const zone of ["America/Tijuana", "Europe/Madrid", undefined]) expect(longDay("2027-01-05", zone)).toBe("5 de enero");
   });
 });

@@ -40,6 +40,7 @@ function UnsubscribeInner() {
 
   const [status, setStatus] = useState<Status>("idle");
   const [email, setEmail] = useState<string | null>(null);
+  const [sequenceOnly, setSequenceOnly] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,6 +59,7 @@ function UnsubscribeInner() {
         if (cancelled) return;
         if (res.ok && body?.ok && body.data && typeof body.data.email === "string") {
           setEmail(body.data.email);
+          setSequenceOnly(body.data.purpose === "unsubscribe_onboarding");
           setStatus("idle");
         } else {
           setStatus("error");
@@ -124,10 +126,14 @@ function UnsubscribeInner() {
 
       {email && status !== "success" ? (
         <>
-          <p>
-            Te mandaremos un correo para confirmarlo. Si solo quieres recibir menos,{" "}
-            <a href={`/preferences?token=${encodeURIComponent(token)}`}>elige qué correos quieres</a>.
-          </p>
+          {sequenceOnly ? (
+            <p>Dejarás de recibir los correos para poner en marcha tu club. Los demás te seguirán llegando.</p>
+          ) : (
+            <p>
+              Te mandaremos un correo para confirmarlo. Si solo quieres recibir menos,{" "}
+              <a href={`/preferences?token=${encodeURIComponent(token)}`}>elige qué correos quieres</a>.
+            </p>
+          )}
           {errorMessage ? (
             <p role="alert" className="mt-3 font-semibold text-club-due">
               {errorMessage}
@@ -146,8 +152,10 @@ function UnsubscribeInner() {
 
       {status === "success" ? (
         <p role="status">
-          Solo te llegarán los correos necesarios para usar el servicio: cobros, seguridad y enlaces para entrar. Si ha sido un
-          error, <Link href="/contact">escríbenos</Link>.
+          {sequenceOnly
+            ? "No te enviaremos más correos de puesta en marcha. Los avisos de tu club te siguen llegando."
+            : "Solo te llegarán los correos necesarios para usar el servicio: cobros, seguridad y enlaces para entrar."}{" "}
+          Si ha sido un error, <Link href="/contact">escríbenos</Link>.
         </p>
       ) : null}
     </EntryShell>

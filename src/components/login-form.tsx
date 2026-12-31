@@ -349,7 +349,7 @@ export function LoginForm({
       <AuthPageShell
         title="Hola de nuevo"
         description="Entra para gestionar gimnastas, sesiones, cobros y comunicación de tu academia."
-        brief="Dirección, entrenadoras y familias entráis por aquí."
+        brief="Dirección, entrenadoras y familias entran por aquí."
         footer={
           profileSetupRetry ? (
             "Tu cuenta ya está creada. Confirma tu sesión y continúa la configuración; no necesitas registrarte otra vez."

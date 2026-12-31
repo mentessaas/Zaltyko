@@ -23,6 +23,7 @@ export function FamilyAccess({
   organizationId,
   locationId,
   club,
+  timezone,
   adult,
   access,
   readOnly,
@@ -33,6 +34,7 @@ export function FamilyAccess({
   locationId: string;
   /** Its name, for the message. */
   club?: string;
+  timezone?: string;
   adult: Adult;
   access: GuardianAccess;
   /** The plan lets nothing new in: what takes access away goes on. */
@@ -198,7 +200,7 @@ export function FamilyAccess({
     );
   }
 
-  const sent = invitation?.sentAt ? ` el ${longDay(invitation.sentAt)}` : "";
+  const sent = invitation?.sentAt ? ` el ${longDay(invitation.sentAt, timezone)}` : "";
   const state = {
     linked: sees ? `Tiene acceso: ve a ${girls || "sus gimnastas"}` : "Tiene acceso, sin ver a las gimnastas",
     pending: invitation?.otherEmail && email
