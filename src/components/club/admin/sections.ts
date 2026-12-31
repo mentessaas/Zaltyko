@@ -12,7 +12,7 @@ export const ADMIN_TABS = [
 ] as const satisfies ReadonlyArray<{ href: string; label: string; icon: IconName }>;
 
 /** Already on the new look. The others were written in white on dark, and keep their night until they are redrawn. */
-const REDRAWN = ["/super-admin/dashboard", "/super-admin/clubes", "/super-admin/solicitudes", "/super-admin/mas"];
+const REDRAWN = ["/super-admin/dashboard", "/super-admin/clubes", "/super-admin/solicitudes", "/super-admin/mas", "/super-admin/eventos"];
 export const isRedrawn = (pathname: string | null) => REDRAWN.some((path) => pathname === path || pathname?.startsWith(`${path}/`));
 
 /** Which tab she is under: what is in none of the first three hangs from «Más». */
@@ -22,7 +22,7 @@ export const currentTab = (pathname: string | null): string =>
 /** What is behind «Más». */
 const GROUPS: ReadonlyArray<{ title: string; keys: readonly string[] }> = [
   { title: "Personas", keys: ["users", "directory"] },
-  { title: "Contenido", keys: ["element-library", "content-notices", "competition"] },
+  { title: "Contenido", keys: ["public-pages", "element-library", "content-notices", "competition"] },
   { title: "Cómo va Zaltyko", keys: ["usage", "logs", "settings"] },
 ];
 
