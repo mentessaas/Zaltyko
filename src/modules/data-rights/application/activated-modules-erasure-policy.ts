@@ -36,6 +36,7 @@ export type ActivatedModule =
   | "family_answers"
   | "assistant"
   | "group_season"
+  | "trial_booking"
   | "extra_charges"
   | "licences"
   | "element_library";
@@ -184,6 +185,8 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   // Her federation licence of each year (candidate 20261229100000, not applied): of her, not of the accounts. What her family owed for it
   // is an extra charge, above. No paper is kept, only whether one was missing.
   policy("federation_licences", "licences", "values", "cascade_delete", "set_null", "not_linked"),
+  // The trial that a family booked (candidate 20261231150000, not applied). It names nobody and goes with its request.
+  policy("trial_bookings", "trial_booking", "values", "not_linked", "not_linked", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
   // sin aplicar). No cuelga de ninguna gimnasta. Dar de baja a una integrante
   // deja vacía su autoría (set null de su columna); al suprimir la cuenta, la
