@@ -16,6 +16,8 @@ import { calendarDueDateToUtc } from "@/modules/billing/domain/calendar-due-date
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { directoryAccess, displayName, inSites } from "@/modules/owner-directory/application/access";
+import { readCourse } from "@/modules/club-rules/application/club-rules";
+import type { Course } from "@/modules/club-rules/domain/course";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 import { operationalActorSchema } from "@/modules/shared/application/actor";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -55,6 +57,8 @@ export interface ExtraOptions {
   /** The last price of each kind, to begin with. */
   last: Partial<Record<ExtraKind, { cents: number; federationCents: number | null }>>;
   currency: string;
+  /** The one of the club: it says who was already here last season. */
+  course: Course;
 }
 
 /** The sites of the screen: what she sees there is what she charges or takes back, and nothing of another site. Null: the whole club. */
@@ -122,7 +126,7 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
   const access = directoryAccess(scope);
   if (!access.canSeeMoney || !(await isExtraChargesOffered())) return null;
   const org = sql`${access.organizationId}::uuid`;
-  const [gymnasts, has, last, currency, enrolment] = await Promise.all([
+  const [gymnasts, has, last, currency, course, enrolment] = await Promise.all([
     readGymnasts(db, access.organizationId, { site: (column) => inSites(access, column) }),
     db.execute(sql`
       select kind, lower(name) as name, jsonb_agg(athlete_id) as "athleteIds" from zaltyko.extra_charges
@@ -136,6 +140,7 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
       order by extra.kind, extra.created_at desc, line.unit_amount_cents desc
     `),
     currencyOf(db, access.organizationId),
+    readCourse(db, access.organizationId),
     readEnrolment(db, access.organizationId, todayIn(scope.locations[0]?.timezone ?? "Europe/Madrid")),
   ]);
   const here = new Set(gymnasts.map(({ athleteId }) => athleteId));
@@ -145,6 +150,7 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
     has: (has.rows as unknown as ExtraOptions["has"]).map((thing) => ({ ...thing, athleteIds: thing.athleteIds.filter((id) => here.has(id)) })).filter(({ athleteIds }) => athleteIds.length),
     last: Object.fromEntries((last.rows as unknown as Array<{ kind: ExtraKind; cents: number; federationCents: number | null }>).map(({ kind, ...price }) => [kind, price])),
     currency,
+    course,
   };
 }
 
@@ -249,7 +255,7 @@ export async function prepareInTx(tx: TransactionClient, input: z.output<typeof 
   const latest = new Date(Date.parse(`${today}T00:00:00Z`) + LAST_DAY * 86_400_000).toISOString().slice(0, 10);
   if (asked.dueDate < today) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha ya ha pasado.", 422);
   if (asked.dueDate > latest) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha está muy lejos. Mira el año.", 422);
-  const cents = new Map(linesOf(found, asked, today).map((line) => [line.athleteId, line.cents]));
+  const cents = new Map(linesOf(found, asked, today, await readCourse(tx, organizationId)).map((line) => [line.athleteId, line.cents]));
   const totalCents = [...cents.values()].reduce((sum, one) => sum + one, 0);
   if (totalCents !== asked.expectedCents) throw changed();
 
