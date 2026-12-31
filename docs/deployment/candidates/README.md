@@ -41,6 +41,22 @@ nobody: it hangs from `admission_requests` and goes with it. Deploy the code tha
 Runtime compatibility: without it, or with `ZALTYKO_TRIAL_BOOKING_ENABLED` off, the link of the club opens the form of always, `/prueba/…` answers 404 and the job does
 nothing. To undo it, unschedule `zaltyko-trial-bookings` and drop the table.
 
+## 2026-12-31 — Open events and the page of a club
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261231200000_open_events_candidate.sql` | `fd43870984deae3c0e340c56b9d5988186e1b2f9775b83b5abae79e75e6ed620` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
+| `20261231210000_club_pages_candidate.sql` | `4fa45434931fbdcd2399916e45ef2f962c598d1dc7539b90649feb1a8289084b` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
+
+Each one with its own yes (ADR-0042). The first adds eight columns to `club_events`, where `organization_id` stops being compulsory, one key to
+`club_event_changes`, three tables (`club_event_people`, `club_event_files`, `club_event_trash`) and the private bucket `event-files`. Events that exist stay
+as they are. **Publish the code that knows it first**: the one before does not find the events with these columns. The second adds one table, `club_pages`.
+Row level security is forced and direct clients have nothing. `tests/open-events-pg.test.ts` and `tests/club-pages-pg.test.ts` apply them and try them.
+
+Runtime compatibility: without them, or with `ZALTYKO_OPEN_EVENTS_ENABLED` and `ZALTYKO_CLUB_PAGE_ENABLED` off, everything is as before. To undo the second,
+drop its table. To undo the first, with no event of a coach left: empty the bucket, drop the three tables and the function, the columns and the key, and put
+back the two `not null`.
+
 ## 2026-12-28 — Events between clubs
 
 | Candidata | SHA-256 | Estado |

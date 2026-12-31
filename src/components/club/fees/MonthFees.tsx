@@ -545,7 +545,7 @@ function FamilyRow({
             {girlsOf(family)}
           </b>
           <span className="block break-words text-[15px] text-club-soft">
-            {out ? "No se prepara" : `Paga ${payerName}`}
+            {out ? "No se prepara" : `Paga ${payerName}${family.lessCents ? `. ${money(family.lessCents, currency)} menos por hermanas` : ""}`}
           </span>
         </span>
         <b className={cn("shrink-0 font-club-display text-[21px] font-bold", out && "text-club-soft line-through")}>

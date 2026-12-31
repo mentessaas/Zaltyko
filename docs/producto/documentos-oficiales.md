@@ -13,7 +13,7 @@ end with its year (a programme, statutes), seen by whoever marks it; the page sa
 
 ## What it is made of
 
-`src/modules/official-docs/links.json`: 177 links in 23 countries and the FIG, each one opened on `checkedOn`. **Only the title, what it is for in
+`src/modules/official-docs/links.json`: 215 links in 23 countries and the FIG, each one opened on `checkedOn`. **Only the title, what it is for in
 our words, and the address: never a copy of a document (ADR-0029).** `links.ts` reads them; `tests/official-docs.test.ts` checks them.
 
 **USA Gymnastics is apart.** Its terms do not let a program read, copy or watch its pages, and its programmes cannot be summarised. So its links
@@ -21,13 +21,16 @@ go to the sections of its site and not to each file, and nothing of ours looks a
 
 ## Who keeps it up to date
 
-1. **It looks by itself, on Mondays and Thursdays.** `.github/workflows/official-docs.yml` runs `scripts/official-docs/check.mjs`: it opens every
+1. **It looks by itself, every evening.** `.github/workflows/official-docs.yml` runs `scripts/official-docs/check.mjs`: it opens every
    link, one at a time in each site, and compares it with the last time. Of a PDF, also in Drive, it compares the file; of a page, the documents that it
    links to; and when there are none, its words, but only of programmes, rules, codes and calendars. A page that is not the same twice in a minute
    changes by itself, and is not news; of the rest, which have news every day, it only says whether they open. A site that refuses programs is left alone and is not called broken. What does not open is said once, the second time in a row.
 2. **When something has changed, it opens an issue** (`[docs] Official documents to review`), or adds to the one that is open. With no news it says
    nothing. It cannot write in the code nor in Zaltyko.
-3. **An agent reads the issue and prepares the change**, and a review lets it in. What it has to do, in this order:
+3. **Hermes, an agent on our server, looks for new editions every night** (since 31 December 2026): each country once a week, in the three sports, and
+   whatever step 2 has flagged. It leaves proposals with their evidence; it has no key of GitHub and cannot change anything here.
+4. **Claude Code reads the proposals and the issue, opens each document and prepares the change.** Nothing is merged nor published without Elvis's yes.
+   What it has to do, in this order:
    - Open the document that has changed, and look for the new edition of the ones «of a past year» on the page of who publishes it.
    - Change `links.json`: address, title, edition, `checkedOn`. When the new edition is out, take `stillValid` away. Prefer the page where a federation
      puts the new one each year to the file of one year. An address that no longer exists is replaced, not left there.

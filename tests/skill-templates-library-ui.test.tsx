@@ -153,6 +153,10 @@ const shortOnly: CatalogSearchResult = {
   elements: [{ ...search.elements[0]!, id: CAT_SHORT, shortName: "Y", name: "Yurchenko de prueba" }],
 };
 
+// jsdom has no dialogs of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+
 const fetchMock = vi.fn<typeof fetch>();
 let uuid = 0;
 
@@ -185,10 +189,14 @@ function routeFetch(
   });
 }
 
+/** An element is opened first, to see it, and then added. */
+const add = async () => fireEvent.click(await screen.findByRole("button", { name: "Añadir este" }));
+
 async function openEditor() {
   render(<SkillTemplatesManager organizationId={ORG} locationId={SITE} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
-  await screen.findByRole("heading", { name: "Editar plantilla" });
+  fireEvent.click(await screen.findByRole("button", { name: "Cambiar GAF · Salto" }));
+  // The first level opens by itself: its elements are in sight.
+  await screen.findByRole("button", { name: "Escribir uno" });
 }
 
 function putBody() {
@@ -218,8 +226,8 @@ describe("plantillas de niveles con la biblioteca", () => {
     routeFetch(true);
     await openEditor();
 
-    fireEvent.click(screen.getByRole("button", { name: "Añadir desde la biblioteca" }));
-    const dialog = await screen.findByRole("dialog", { name: "Añadir desde la biblioteca" });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir de la biblioteca" }));
+    const dialog = await screen.findByRole("dialog", { name: "Elige un elemento" });
     // Filtrado por la disciplina de la plantilla y el aparato que comparte el nivel.
     await waitFor(() => {
       const searchCall = fetchMock.mock.calls.find(([input]) => String(input).startsWith("/api/v1/owner/element-library?"));
@@ -230,22 +238,19 @@ describe("plantillas de niveles con la biblioteca", () => {
       expect(params.get("discipline")).toBe("artistic_female");
       expect(params.get("apparatus")).toBe("vault");
     });
-    expect(await within(dialog).findByText("Pie de atribución de prueba.")).toBeTruthy();
     fireEvent.click(await within(dialog).findByRole("button", { name: /Rondada ½/ }));
+    await add();
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const names = screen.getAllByLabelText("Elemento") as HTMLInputElement[];
-    expect(names.map((input) => input.value)).toEqual([
-      "Rondada de la academia",
-      "Paloma de la academia",
-      "Carrera y batida",
-      "Rondada ½",
-    ]);
+    expect(["Rondada de la academia", "Paloma de la academia", "Carrera y batida"].every((name) => screen.queryByText(name))).toBe(true);
+    // The one just added is the one that is open.
+    const added = screen.getByLabelText("Elemento") as HTMLInputElement;
+    expect(added.value).toBe("Rondada ½");
     // El nombre sigue siendo de la academia: se puede cambiar.
-    fireEvent.change(names[3]!, { target: { value: "Rondada con medio giro (base)" } });
-    expect(screen.getAllByText("De la biblioteca")).toHaveLength(1);
+    fireEvent.change(added, { target: { value: "Rondada con medio giro (base)" } });
+    expect(screen.getAllByText(/, de la biblioteca$/)).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
     const sent = putBody().levels[0]!.elements;
     expect(sent).toHaveLength(4);
@@ -270,22 +275,22 @@ describe("plantillas de niveles con la biblioteca", () => {
       levels: [{ ...base.levels[0]!, elements: [{ id: E_PLAIN, name: "Rodar el aro", apparatus: "hoop", description: null, required: true }] }],
     });
     await openEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Añadir desde la biblioteca" }));
-    const dialog = await screen.findByRole("dialog", { name: "Añadir desde la biblioteca" });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir de la biblioteca" }));
+    const dialog = await screen.findByRole("dialog", { name: "Elige un elemento" });
     const option = await within(dialog).findByRole("button", { name: /Corza/ });
     expect(option.querySelector("[data-symbol=rgj_stag]")).toBeTruthy();
     // Hay una sola lista: no se pregunta por el aparato.
     expect(within(dialog).queryByLabelText("Aparato")).toBeNull();
     fireEvent.click(option);
+    await add();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    const [written, added] = screen.getAllByLabelText("Aparato") as HTMLSelectElement[];
-    expect([...written!.options].map((one) => one.value)).toContain("");
-    expect(added!.value).toBe("hoop");
-    expect(added!.disabled).toBe(false);
-    expect([...added!.options].map((one) => one.value)).toEqual(["body", "rope", "hoop", "ball", "clubs", "ribbon"]);
-    fireEvent.change(added!, { target: { value: "ribbon" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    const added = screen.getByLabelText("Aparato") as HTMLSelectElement;
+    expect(added.value).toBe("hoop");
+    expect(added.disabled).toBe(false);
+    expect([...added.options].map((one) => one.value)).toEqual(["body", "rope", "hoop", "ball", "clubs", "ribbon"]);
+    fireEvent.change(added, { target: { value: "ribbon" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
     expect(putBody().levels[0]!.elements[1]).toMatchObject({ name: "Corza", apparatus: "ribbon", catalogElementId: CAT_VAULT });
   });
@@ -293,13 +298,12 @@ describe("plantillas de niveles con la biblioteca", () => {
   it("si el nombre corto tiene menos de 2 caracteres, el elemento se añade con el nombre completo", async () => {
     routeFetch(true, shortOnly);
     await openEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Añadir desde la biblioteca" }));
-    const dialog = await screen.findByRole("dialog", { name: "Añadir desde la biblioteca" });
-    expect(await within(dialog).findByText("1 elemento")).toBeTruthy();
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Yurchenko de prueba/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Añadir de la biblioteca" }));
+    const dialog = await screen.findByRole("dialog", { name: "Elige un elemento" });
+    fireEvent.click(await within(dialog).findByText("Y"));
+    await add();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const names = screen.getAllByLabelText("Elemento") as HTMLInputElement[];
-    expect(names.at(-1)!.value).toBe("Yurchenko de prueba");
+    expect((screen.getByLabelText("Elemento") as HTMLInputElement).value).toBe("Yurchenko de prueba");
   });
 
   it("avisa de los enlaces retirados o de una edición anterior y solo actualiza el enlace si se pide", async () => {
@@ -310,17 +314,17 @@ describe("plantillas de niveles con la biblioteca", () => {
     expect(screen.getByText("Edición anterior")).toBeTruthy();
     // Aviso de aparato distinto (p. ej., cambiado con la biblioteca apagada).
     expect(screen.getAllByText("El aparato no coincide con el de la biblioteca")).toHaveLength(1);
-    // «Actualizar enlace» solo aparece con un elemento de la edición nueva, con nombre propio.
-    const update = screen.getAllByRole("button", { name: /^Actualizar enlace/ });
-    expect(update).toHaveLength(1);
-    expect(update[0]!.getAttribute("aria-label")).toBe("Actualizar enlace de Paloma de la academia");
+    // Only the one with a replacement in the new edition can take it, and keeps its own name.
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar Rondada de la academia" }));
+    expect(screen.queryByRole("button", { name: /^Actualizar enlace/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Quitar enlace de Rondada de la academia" })).toBeTruthy();
-    fireEvent.click(update[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar Paloma de la academia" }));
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar enlace de Paloma de la academia" }));
     expect(screen.queryByText("Edición anterior")).toBeNull();
     expect(screen.queryByText("El aparato no coincide con el de la biblioteca")).toBeNull();
-    expect(screen.getByText("De la biblioteca")).toBeTruthy();
+    expect(screen.getByText(/, de la biblioteca$/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
     const sent = putBody().levels[0]!.elements;
     expect(sent[0]).not.toHaveProperty("catalogElementId");
@@ -332,8 +336,9 @@ describe("plantillas de niveles con la biblioteca", () => {
     routeFetch(false);
     await openEditor();
 
-    expect(screen.getByRole("button", { name: "Añadir elemento" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Añadir desde la biblioteca" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Escribir uno" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Añadir de la biblioteca" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar Paloma de la academia" }));
     expect(screen.queryByRole("button", { name: /^Actualizar enlace/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Quitar enlace/ })).toBeNull();
     expect(screen.getByText("Ya no está en la biblioteca")).toBeTruthy();

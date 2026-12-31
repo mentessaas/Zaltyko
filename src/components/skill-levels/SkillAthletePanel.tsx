@@ -12,7 +12,10 @@ import {
   type TemplateProgressView,
 } from "@/modules/skill-levels/domain/skill-levels";
 
-import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
+import { ClubButton, Segmented } from "@/components/club/controls";
+import { ClubNotice } from "@/components/club/ClubNotice";
+import { StageHeader } from "@/components/club/EmptyStage";
+import { fieldClass } from "@/components/club/schedule/fields";
 
 import {
   diplomaHref,
@@ -46,7 +49,6 @@ export function SkillAthletePanel({
   locationId: string;
   athleteId: string;
 }) {
-  const headingId = useId();
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [notice, setNotice] = useState("");
   const [requestedTemplateId, setRequestedTemplateId] = useState<string | null>(null);
@@ -75,37 +77,34 @@ export function SkillAthletePanel({
     [load]
   );
 
+  const name = state.status === "ready" ? state.data.athlete.name : "";
   return (
-    <section aria-labelledby={headingId} className="grid gap-4">
-      <h2 id={headingId} className={ownerUi.sectionTitle}>
-        Niveles y progresión
-      </h2>
-      <div role="status" aria-live="polite">
-        {notice ? <p className={ownerUi.noticeInfo}>{notice}</p> : null}
+    <section aria-label="Niveles">
+      <ClubNotice onClose={() => setNotice("")}>{notice}</ClubNotice>
+      <StageHeader of="gimnastas" title={name ? `Lo que ya le sale a ${name.split(" ")[0]}` : "Sus niveles"}>
+        {name ? <p className="mt-2 text-lg">{name}</p> : null}
+      </StageHeader>
+      <div className="mt-6">
+        {state.status === "loading" ? (
+          <p className="text-club-soft" role="status">
+            Un momento…
+          </p>
+        ) : null}
+        {state.status === "unavailable" ? <p>{SKILL_UNAVAILABLE_MESSAGE}</p> : null}
+        {state.status === "error" ? (
+          <div className="grid justify-items-start gap-3">
+            <p role="alert" className="font-semibold text-club-due">
+              {state.message}
+            </p>
+            <ClubButton tone="soft" onClick={() => void load()}>
+              Volver a intentarlo
+            </ClubButton>
+          </div>
+        ) : null}
+        {state.status === "ready" ? (
+          <AthleteSkillsContent scope={scope} athleteId={athleteId} data={state.data} onSaved={afterWrite} onPickTemplate={setRequestedTemplateId} />
+        ) : null}
       </div>
-      {state.status === "loading" ? (
-        <p className={ownerUi.muted} role="status">
-          Cargando niveles…
-        </p>
-      ) : null}
-      {state.status === "unavailable" ? <p className={ownerTone.noticeWarning}>{SKILL_UNAVAILABLE_MESSAGE}</p> : null}
-      {state.status === "error" ? (
-        <div className={`${ownerUi.noticeError} grid gap-3`}>
-          <p role="alert">{state.message}</p>
-          <button type="button" className={ownerUi.secondaryButton} onClick={() => void load()}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
-      {state.status === "ready" ? (
-        <AthleteSkillsContent
-          scope={scope}
-          athleteId={athleteId}
-          data={state.data}
-          onSaved={afterWrite}
-          onPickTemplate={setRequestedTemplateId}
-        />
-      ) : null}
     </section>
   );
 }
@@ -126,23 +125,20 @@ function AthleteSkillsContent({
   const writable = data.canWrite && !data.readOnly;
   const shownIds = new Set(data.templates.map((entry) => entry.template.id));
   const pickable = data.availableTemplates.filter((template) => !shownIds.has(template.id));
-  const pickId = useId();
   return (
     <div className="grid gap-6">
       {data.athlete.archived ? (
-        <p className={ownerTone.noticeWarning}>Ficha archivada: el progreso es de solo lectura.</p>
+        <p className="font-semibold">Ya no está en el club: sus niveles se pueden mirar, pero no cambiar.</p>
       ) : null}
       {data.readOnly && !data.athlete.archived ? (
-        <p className={ownerTone.noticeWarning}>
-          La academia está en solo lectura: puedes consultar, pero no evaluar ni pasar de nivel.
-        </p>
+        <p className="font-semibold">Tu club pasa de lo que incluye su plan: se puede mirar, pero no apuntar.</p>
       ) : null}
 
       {data.templates.length === 0 ? (
-        <p className={ownerUi.muted}>
+        <p>
           {data.availableTemplates.length === 0
             ? "El club todavía no ha puesto sus niveles. La dirección los elige una vez para todos los grupos."
-            : "Todavía no hay progreso registrado. Elige una plantilla para empezar a evaluar."}
+            : "Todavía no hay nada apuntado. Elige con qué niveles empieza."}
         </p>
       ) : null}
 
@@ -158,26 +154,23 @@ function AthleteSkillsContent({
       ))}
 
       {pickable.length > 0 ? (
-        <div className={`${ownerUi.subtlePanel} grid gap-2`}>
-          <label htmlFor={pickId} className={ownerUi.label}>
-            Evaluar con otra plantilla
-          </label>
+        <label className="grid gap-1.5 font-semibold">
+          {data.templates.length ? "Mirar también otros niveles" : "Con qué niveles"}
           <select
-            id={pickId}
-            className={ownerUi.field}
+            className={fieldClass}
             defaultValue=""
             onChange={(event) => {
               if (event.target.value) onPickTemplate(event.target.value);
             }}
           >
-            <option value="">Elige una plantilla…</option>
+            <option value="">Elige</option>
             {pickable.map((template) => (
               <option key={template.id} value={template.id}>
                 {template.name}
               </option>
             ))}
           </select>
-        </div>
+        </label>
       ) : null}
     </div>
   );
@@ -225,7 +218,7 @@ function TemplateBlock({
       levelId: level.id,
     });
     setBusyKey(null);
-    if (result.status === "ok") await onSaved(`Nivel «${level.name}» superado. Ya puedes imprimir el diploma.`);
+    if (result.status === "ok") await onSaved(`Ha pasado «${level.name}». Ya puedes imprimir su diploma.`);
     else setError(result.status === "unavailable" ? SKILL_UNAVAILABLE_MESSAGE : result.message);
   }
 
@@ -237,20 +230,13 @@ function TemplateBlock({
         renderElementActions={
           writable
             ? (element) => (
-                <div role="group" aria-label={`Estado de ${element.name}`} className="flex flex-wrap gap-2">
-                  {ELEMENT_STATUSES.map((status) => (
-                    <button
-                      key={status}
-                      type="button"
-                      className={element.state.status === status ? ownerUi.primaryButton : ownerUi.secondaryButton}
-                      aria-pressed={element.state.status === status}
-                      disabled={busyKey !== null}
-                      onClick={() => void setStatus(element, status)}
-                    >
-                      {elementStatusLabels[status]}
-                    </button>
-                  ))}
-                </div>
+                <Segmented<ElementStatus>
+                  label={`Estado de ${element.name}`}
+                  options={ELEMENT_STATUSES.map((value) => ({ value, label: elementStatusLabels[value] }))}
+                  value={element.state.status}
+                  disabled={busyKey !== null}
+                  onChange={(status) => void setStatus(element, status)}
+                />
               )
             : undefined
         }
@@ -258,20 +244,15 @@ function TemplateBlock({
           writable
             ? (level) =>
                 level.current && progress.readyToPass ? (
-                  <button
-                    type="button"
-                    className={ownerUi.brandButton}
-                    disabled={busyKey !== null}
-                    onClick={() => void passLevel(level)}
-                  >
-                    {busyKey === level.id ? "Guardando…" : `Pasar de nivel: ${level.name}`}
-                  </button>
+                  <ClubButton className="justify-self-start" disabled={busyKey !== null} onClick={() => void passLevel(level)}>
+                    {busyKey === level.id ? "Guardando…" : `Pasa ${level.name}`}
+                  </ClubButton>
                 ) : null
             : undefined
         }
       />
       {error ? (
-        <p role="alert" className={ownerUi.noticeError}>
+        <p role="alert" className="font-semibold text-club-due">
           {error}
         </p>
       ) : null}

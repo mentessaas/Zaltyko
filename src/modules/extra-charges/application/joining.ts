@@ -23,7 +23,9 @@ import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
 import { type JoinCharged, type JoinedWithout, type JoinQuestion } from "../domain/extra-charge";
 import { readEnrolment, type Enrolment } from "./enrolment";
 import { isExtraChargesOffered } from "./extra-charge-storage";
-import { at, changed, currencyOf, EVENT, extraNameSchema, offered, prepareInTx, readGymnasts } from "./extra-charges";
+import { less } from "@/modules/sister-discount/domain/sister-discount";
+
+import { at, changed, currencyOf, enrolmentPercents, EVENT, extraNameSchema, offered, prepareInTx, readGymnasts } from "./extra-charges";
 
 type Executor = Pick<TransactionClient, "execute">;
 const KIND = "enrolment";
@@ -78,7 +80,8 @@ export async function getJoinQuestion(scope: OwnerScope, athleteId: string): Pro
   // Several pay and none is the main one: that is put right in her family, not here.
   if (!adults) return null;
   const [currency, families] = await Promise.all([currencyOf(db, organizationId), her.familyId ? [] : sameSurnames(db, organizationId, athleteId)]);
-  return { name: enrolment.name, cents: enrolment.cents, currency, today, payer: her.payerName, adults, families };
+  const percentOff = her.familyId ? (await enrolmentPercents(db, organizationId, today, [her.familyId])).get(athleteId) : undefined;
+  return { name: enrolment.name, cents: less(enrolment.cents, percentOff), ...(percentOff ? { percentOff } : {}), currency, today, payer: her.payerName, adults, families };
 }
 
 /**

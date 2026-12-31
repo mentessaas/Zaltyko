@@ -14,8 +14,9 @@ import {
 } from "@/modules/athlete-import/domain/athlete-import-rows";
 
 import { athleteImportTemplateXlsx } from "./athlete-import-template";
-import { ownerTone, ownerUi } from "./owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
+import { ClubButton } from "@/components/club/controls";
+import { StageHeader } from "@/components/club/EmptyStage";
+import { fieldClass } from "@/components/club/schedule/fields";
 
 const PREVIEW_ENDPOINT = "/api/v1/owner/athlete-import/preview";
 const CONFIRM_ENDPOINT = "/api/v1/owner/athlete-import/confirm";
@@ -67,20 +68,6 @@ type ImportResult = {
   replayed: boolean;
 };
 
-const STATUS_LABELS: Record<RowStatus, string> = {
-  create: "Se crea",
-  error: "Error",
-  duplicate: "Duplicada",
-  skipped: "No se importa",
-};
-
-const STATUS_CLASSES: Record<RowStatus, string> = {
-  create: ownerTone.chipSuccess,
-  error: ownerTone.chipError,
-  duplicate: ownerTone.chipWarning,
-  skipped: ownerTone.chipWarning,
-};
-
 async function readProblem(response: Response, fallback: string): Promise<string> {
   const payload = (await response.json().catch(() => null)) as { detail?: unknown } | null;
   return typeof payload?.detail === "string" ? payload.detail : fallback;
@@ -105,10 +92,8 @@ function newKey(): string {
 
 export function OwnerAthleteImportWorkspace({
   organizationId,
-  organizationName,
 }: {
   organizationId: string;
-  organizationName: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -129,22 +114,19 @@ export function OwnerAthleteImportWorkspace({
     [preview]
   );
 
-  async function requestPreview(nextMapping: AthleteImportMapping | null) {
-    if (!file) {
-      setError("Elige primero un fichero CSV o Excel (.xlsx).");
-      return;
-    }
+  async function requestPreview(nextMapping: AthleteImportMapping | null, source = file) {
+    if (!source) return;
     setBusy(true);
     setError("");
     setResult(null);
     try {
       const form = new FormData();
-      form.set("file", file);
+      form.set("file", source);
       if (nextMapping) form.set("mapping", JSON.stringify(nextMapping));
       const response = await fetch(`${PREVIEW_ENDPOINT}${query}`, { method: "POST", body: form });
       if (!response.ok) {
         setPreview(null);
-        setError(await readProblem(response, "No se pudo leer el fichero. Revísalo e inténtalo de nuevo."));
+        setError(await readProblem(response, "No hemos podido leer el archivo. Míralo y vuelve a elegirlo."));
         return;
       }
       const payload = (await response.json()) as { data: AthleteImportPreviewResponse };
@@ -152,7 +134,7 @@ export function OwnerAthleteImportWorkspace({
       setMapping(payload.data.mapping);
       setMappingDirty(false);
     } catch {
-      setError("No hay conexión con Zaltyko. Inténtalo de nuevo.");
+      setError("No hay conexión. Vuelve a intentarlo cuando la recuperes.");
     } finally {
       setBusy(false);
     }
@@ -177,14 +159,14 @@ export function OwnerAthleteImportWorkspace({
         body: form,
       });
       if (!response.ok) {
-        setError(await readProblem(response, "No se pudo completar la importación. No se ha creado nada."));
+        setError(await readProblem(response, "No se ha podido hacer. No se ha añadido a nadie."));
         return;
       }
       const payload = (await response.json()) as { data: ImportResult };
       setResult(payload.data);
     } catch {
       setError(
-        "No se recibió la respuesta. Vuelve a pulsar «Importar»: se repite la misma operación y no se duplicará nada."
+        "Se ha cortado la conexión. Vuelve a pulsar «Añadir»: nadie saldrá dos veces."
       );
     } finally {
       setBusy(false);
@@ -198,111 +180,203 @@ export function OwnerAthleteImportWorkspace({
   }
 
   const summary = preview?.summary;
+  const gymnastsHref = `/owner/athletes?organizationId=${encodeURIComponent(organizationId)}`;
+  const girls = (count: number) => plural(count, "gimnasta", "gimnastas");
+  const readable = preview && preview.mappingProblems.length === 0 ? preview : null;
+  // Without that column nobody has it: saying it of each one would hide what is worth a look.
+  const worth = (code: string) => code !== "RELATIONSHIP_DEFAULT" || mapping?.guardianRelationship != null;
+  const noted = (readable?.rows ?? [])
+    .map((row) => ({ ...row, issues: row.issues.filter(({ code }) => worth(code)) }))
+    .filter((row) => row.status === "create" && row.issues.length > 0);
 
-  return (
-    <main className={ownerUi.page}>
-      <Link href={`/owner/athletes?organizationId=${encodeURIComponent(organizationId)}`} className={ownerUi.backLink}>
-        ← Gimnastas
-      </Link>
-      <PageHeader
-        title="Importar gimnastas"
-        description={`Sube tu Excel o CSV con las gimnastas de ${organizationName} y, si quieres, sus tutores y su grupo. Verás una vista previa con lo que se va a crear antes de guardar nada.`}
-        className={`${ownerUi.pageHeader} mt-3`}
+  /** Choosing the file is asking for it to be read: there is nothing else to press. */
+  const picker = (label: string, tone: string) => (
+    <label
+      aria-disabled={busy}
+      className={`inline-flex min-h-12 cursor-pointer items-center rounded-[14px] px-5 font-bold focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-club-ink aria-disabled:opacity-55 ${tone}`}
+    >
+      {busy && !preview ? "Leyendo…" : label}
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        disabled={busy}
+        className="sr-only"
+        onChange={(event) => {
+          const chosen = event.target.files?.[0] ?? null;
+          // The same file again, already put right in Excel, is also a choice.
+          event.target.value = "";
+          if (!chosen) return;
+          setFile(chosen);
+          setPreview(null);
+          setMapping(null);
+          setResult(null);
+          setConfirmKey(null);
+          setLegalConfirmed(false);
+          setError("");
+          void requestPreview(null, chosen);
+        }}
       />
+    </label>
+  );
+  const problem = error ? (
+    <p role="alert" className="mt-5 font-semibold text-club-due">
+      {error}
+    </p>
+  ) : null;
 
-      <section className={`${ownerUi.card} grid gap-4`} aria-labelledby="athlete-import-file">
-        <h2 id="athlete-import-file" className={ownerUi.sectionTitle}>
-          1. Fichero
-        </h2>
-        <p className={ownerUi.muted}>
-          Columnas obligatorias: nombre y apellidos. Opcionales: fecha de nacimiento (DD/MM/AAAA), grupo y
-          datos del tutor. Máximo 1.000 filas y 2 MB.
-        </p>
-        <p className={ownerUi.muted}>
-          <strong>Teléfono:</strong> como lo tengas, «612 34 56 78» o <code>+34612345678</code>. Si es de otro país, con su
-          prefijo. Uno incompleto no deja fuera a la gimnasta: entra sin él y te decimos cuál es.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className={ownerUi.secondaryButton}
-            onClick={() => download("plantilla-gimnastas-zaltyko.csv", athleteImportTemplateCsv())}
-          >
-            Descargar plantilla CSV
-          </button>
-          <button
-            type="button"
-            className={ownerUi.secondaryButton}
-            onClick={() =>
-              void athleteImportTemplateXlsx().then(
-                (bytes) =>
-                  download(
-                    "plantilla-gimnastas-zaltyko.xlsx",
-                    bytes,
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                  ),
-                () => setError("No se pudo generar la plantilla de Excel. Usa la plantilla CSV.")
-              )
-            }
-          >
-            Descargar plantilla Excel
-          </button>
-        </div>
-        <label className="grid gap-2">
-          <span className={ownerUi.label}>Fichero CSV o Excel (.xlsx)</span>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            className={ownerUi.field}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
-              setPreview(null);
-              setMapping(null);
-              setResult(null);
-              setConfirmKey(null);
-              setLegalConfirmed(false);
-              setError("");
-            }}
-          />
-        </label>
-        <div>
-          <button
-            type="button"
-            className={ownerUi.primaryButton}
-            disabled={!file || busy}
-            onClick={() => void requestPreview(null)}
-          >
-            Ver vista previa
-          </button>
-        </div>
-      </section>
+  if (result) {
+    return (
+      <>
+        <StageHeader of="gimnastas" title={result.created.length ? `${girls(result.created.length)} ya ${result.created.length === 1 ? "está" : "están"} en tu club` : "No se ha añadido a nadie"}>
+          <ClubButton asChild className="mt-4">
+            <Link href={gymnastsHref}>Ver a tus gimnastas</Link>
+          </ClubButton>
+        </StageHeader>
+        {result.skipped.length > 0 ? (
+          <section role="status" aria-labelledby="athlete-import-left" className="mt-8">
+            <h2 id="athlete-import-left" className="mb-1 text-2xl font-bold">
+              {result.skipped.length === 1 ? "Una se ha quedado fuera" : `${result.skipped.length} se han quedado fuera`}
+            </h2>
+            <ul>
+              {result.skipped.map((item) => (
+                <li key={item.row} className="border-t border-club-line py-3 first:border-0">
+                  <b className="block break-words font-semibold">{nameOf(preview?.rows.find(({ row }) => row === item.row)?.values) || `Fila ${item.row}`}</b>
+                  {item.message}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </>
+    );
+  }
 
-      {error ? (
-        <p role="alert" className={`mt-5 ${ownerTone.noticeError}`}>
-          {error}
+  if (!preview || !mapping || !summary) {
+    return (
+      <>
+        <StageHeader of="gimnastas" title="Trae tu lista de Excel">
+          <p className="mt-2 max-w-[44ch] text-lg leading-snug">Primero te enseñamos lo que hemos leído. No se guarda nada hasta que digas que sí.</p>
+          <div className="mt-4">{picker("Elegir el archivo", "bg-club-go text-club-go-ink")}</div>
+        </StageHeader>
+        <p role="status" className="sr-only">
+          {busy ? "Leyendo tu archivo…" : ""}
+        </p>
+        {problem}
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-8 lg:grid-cols-2">
+          <section aria-labelledby="athlete-import-what">
+            <h2 id="athlete-import-what" className="mb-2 text-2xl font-bold">
+              Qué tiene que llevar
+            </h2>
+            <ul className="grid list-disc gap-1.5 pl-5">
+              <li>Su nombre y sus apellidos. Lo demás es opcional.</li>
+              <li>Si las tienes: su fecha de nacimiento, su grupo y el nombre, correo y teléfono de su madre o su padre.</li>
+              <li>El teléfono, como lo tengas. Si es de otro país, con su prefijo.</li>
+              <li>Hasta 1.000 gimnastas en cada archivo, de Excel (.xlsx) o CSV.</li>
+            </ul>
+          </section>
+          <section aria-labelledby="athlete-import-template">
+            <h2 id="athlete-import-template" className="mb-2 text-2xl font-bold">
+              ¿No tienes una lista?
+            </h2>
+            <p className="mb-3">Descarga esta hoja, rellénala y elígela aquí.</p>
+            <p className="flex flex-wrap items-center gap-2">
+              <ClubButton
+                tone="soft"
+                onClick={() =>
+                  void athleteImportTemplateXlsx().then(
+                    (bytes) =>
+                      download(
+                        "plantilla-gimnastas-zaltyko.xlsx",
+                        bytes,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                      ),
+                    () => setError("No hemos podido preparar la hoja de Excel. Prueba con la de CSV.")
+                  )
+                }
+              >
+                Hoja de Excel
+              </ClubButton>
+              <ClubButton tone="ghost" onClick={() => download("plantilla-gimnastas-zaltyko.csv", athleteImportTemplateCsv())}>
+                En CSV
+              </ClubButton>
+            </p>
+          </section>
+        </div>
+      </>
+    );
+  }
+
+  const left = summary.total - summary.toCreate;
+  return (
+    <>
+      <StageHeader
+        of="gimnastas"
+        title={!readable ? "No encontramos alguna columna" : summary.toCreate ? `Vas a añadir ${girls(summary.toCreate)}` : "No hay nadie que añadir"}
+      >
+        {readable ? (
+          <p className="mt-2 max-w-[48ch] text-lg leading-snug" data-testid="athlete-import-summary">
+            {[
+              summary.newFamilies ? `con ${plural(summary.newFamilies, "familia nueva", "familias nuevas")}` : "",
+              summary.groupMemberships ? `${summary.groupMemberships} ${summary.groupMemberships === 1 ? "va" : "van"} a su grupo` : "",
+              left ? `${left} de ${summary.total} ${left === 1 ? "se queda" : "se quedan"} fuera` : "",
+            ]
+              .filter(Boolean)
+              .join(", ")
+              .replace(/^./, (letter) => letter.toUpperCase())
+              .concat(".")
+              .replace(/^\.$/, "Está todo bien.")}
+          </p>
+        ) : (
+          <p className="mt-2 max-w-[44ch] text-lg leading-snug">Dinos abajo en qué columna de tu archivo está cada cosa.</p>
+        )}
+        {file ? <p className="mt-2 break-all">{file.name}</p> : null}
+      </StageHeader>
+      {problem}
+
+      {readable?.plan.readOnly ? (
+        <p role="alert" className="mt-5 font-semibold text-club-due">
+          Tu club pasa de lo que incluye su plan. Hay que arreglarlo antes de añadir a nadie.{" "}
+          <Link href={`/owner/subscription?organizationId=${encodeURIComponent(organizationId)}`} className="underline">
+            Ver el plan
+          </Link>
+        </p>
+      ) : null}
+      {readable && !readable.plan.readOnly && readable.plan.limit !== null ? (
+        <p className="mt-5 text-club-soft">
+          En tu plan caben {readable.plan.limit} gimnastas y ya tienes {readable.plan.current}.
+        </p>
+      ) : null}
+      {preview.hiddenRows.length > 0 ? (
+        <p role="note" className="mt-5 rounded-2xl bg-club-fill px-4 py-3">
+          {preview.hiddenRows.length === 1 ? "Hay una fila escondida" : `Hay ${preview.hiddenRows.length} filas escondidas`} en tu Excel y no {preview.hiddenRows.length === 1 ? "se añade" : "se añaden"}:{" "}
+          {preview.hiddenRows.slice(0, 20).join(", ")}
+          {preview.hiddenRows.length > 20 ? "…" : ""}. Si las quieres, enséñalas en Excel y vuelve a elegir el archivo.
         </p>
       ) : null}
 
-      {preview && mapping ? (
-        <section className={`${ownerUi.card} mt-5 grid gap-4`} aria-labelledby="athlete-import-mapping">
-          <h2 id="athlete-import-mapping" className={ownerUi.sectionTitle}>
-            2. Columnas
-          </h2>
-          <p className={ownerUi.muted}>Revisa qué columna de tu fichero corresponde a cada dato.</p>
+      <details open={!readable || mappingDirty || undefined} className="mt-5 rounded-[26px] border border-club-line px-5 sm:px-6">
+        <summary className="flex min-h-14 cursor-pointer items-center font-semibold">¿Algo está en otra columna?</summary>
+        <div className="grid gap-4 pb-5">
+          {preview.mappingProblems.length > 0 ? (
+            <ul role="alert" className="grid gap-1 font-semibold text-club-due">
+              {preview.mappingProblems.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          ) : null}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ATHLETE_IMPORT_FIELDS.map((field) => (
-              <label key={field} className="grid gap-1">
-                <span className={ownerUi.label}>
-                  {ATHLETE_IMPORT_FIELD_LABELS[field]}
-                  {REQUIRED_IMPORT_FIELDS.includes(field) ? " (obligatoria)" : ""}
-                </span>
+              <label key={field} className="grid gap-1.5 font-semibold">
+                {ATHLETE_IMPORT_FIELD_LABELS[field]}
                 <select
-                  className={ownerUi.field}
+                  className={fieldClass}
                   value={mapping[field] === null ? "" : String(mapping[field])}
+                  required={REQUIRED_IMPORT_FIELDS.includes(field)}
+                  disabled={busy}
                   onChange={(event) => updateMapping(field, event.target.value)}
                 >
-                  <option value="">— Sin columna —</option>
+                  <option value="">No la tengo</option>
                   {preview.headers.map((header, index) => (
                     <option key={`${header}-${index}`} value={String(index)}>
                       {header || `Columna ${index + 1}`}
@@ -312,100 +386,28 @@ export function OwnerAthleteImportWorkspace({
               </label>
             ))}
           </div>
-          {preview.mappingProblems.length > 0 ? (
-            <ul role="alert" className={`grid gap-1 ${ownerTone.noticeError}`}>
-              {preview.mappingProblems.map((problem) => (
-                <li key={problem}>{problem}</li>
-              ))}
-            </ul>
-          ) : null}
           {mappingDirty ? (
-            <div>
-              <button
-                type="button"
-                className={ownerUi.primaryButton}
-                disabled={busy}
-                onClick={() => void requestPreview(mapping)}
-              >
-                Actualizar vista previa
-              </button>
-            </div>
+            <p>
+              <ClubButton disabled={busy} onClick={() => void requestPreview(mapping)}>
+                {busy ? "Leyendo…" : "Leerlo otra vez"}
+              </ClubButton>
+            </p>
           ) : null}
-        </section>
-      ) : null}
+        </div>
+      </details>
 
-      {preview && summary && preview.mappingProblems.length === 0 ? (
-        <section className={`${ownerUi.card} mt-5 grid gap-4`} aria-labelledby="athlete-import-preview">
-          <h2 id="athlete-import-preview" className={ownerUi.sectionTitle}>
-            3. Vista previa
-          </h2>
-          <p className={ownerUi.muted} data-testid="athlete-import-summary">
-            {plural(summary.total, "fila", "filas")}: se crearán {plural(summary.toCreate, "gimnasta", "gimnastas")},{" "}
-            {plural(summary.newFamilies, "familia", "familias")}, {plural(summary.newTutors, "tutor", "tutores")} y{" "}
-            {plural(summary.groupMemberships, "alta en grupo", "altas en grupos")}.{" "}
-            {plural(summary.errors, "fila con errores", "filas con errores")},{" "}
-            {plural(summary.duplicates, "duplicada", "duplicadas")} y{" "}
-            {plural(summary.skipped, "que no se importa", "que no se importan")}.
-          </p>
-          {preview.plan.limit !== null ? (
-            <p className={ownerUi.help}>
-              Tu plan admite {preview.plan.limit} gimnastas y ya tienes {preview.plan.current}.
-            </p>
-          ) : null}
-          {preview.hiddenRows.length > 0 ? (
-            <p role="note" className={ownerTone.noticeWarning}>
-              Las filas ocultas o filtradas del Excel no se importan ({preview.hiddenRows.length}):{" "}
-              {preview.hiddenRows.slice(0, 20).join(", ")}
-              {preview.hiddenRows.length > 20 ? "…" : ""}. Muéstralas en el Excel si quieres importarlas.
-            </p>
-          ) : null}
-          <details className={ownerUi.subtlePanel}>
-            <summary className="cursor-pointer text-sm font-semibold text-z-ink">Qué significa cada resultado</summary>
-            <dl className="mt-3 grid gap-2 text-sm">
-              <div>
-                <dt className="font-semibold">Se crea</dt>
-                <dd>La fila es válida y se dará de alta al confirmar.</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Error</dt>
-                <dd>Falta un dato o no es válido. Corrígelo en el fichero y vuelve a subirlo.</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Duplicada</dt>
-                <dd>
-                  Ya existe en la academia, o se repite en el fichero, una gimnasta con el mismo nombre y la misma
-                  fecha de nacimiento (o sin fecha para distinguirlas). No se crea otra.
-                </dd>
-              </div>
-              <div>
-                <dt className="font-semibold">No se importa</dt>
-                <dd>Es válida, pero su grupo está lleno o supera el límite de tu plan.</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Aviso</dt>
-                <dd>Se importa, pero conviene revisar lo que indica.</dd>
-              </div>
-              <div>
-                <dt className="font-semibold">Familia y tutor</dt>
-                <dd>
-                  Las hermanas con el mismo email o teléfono de tutor comparten familia. Si el tutor ya está en la
-                  academia con el mismo nombre, se usa su familia. Sin tutor se crea una familia incompleta, como en
-                  el alta manual.
-                </dd>
-              </div>
-            </dl>
-          </details>
-          {preview.plan.readOnly ? (
-            <p role="alert" className={ownerTone.noticeWarning}>
-              La academia está en solo lectura porque supera los límites del plan. No se puede importar hasta
-              regularizarla desde Plan.
-            </p>
-          ) : null}
+      {readable ? (
+        <>
           {problemRows.length > 0 ? (
-            <div>
-              <button
-                type="button"
-                className={ownerUi.secondaryButton}
+            <section aria-labelledby="athlete-import-left" className="mt-8">
+              <h2 id="athlete-import-left" className="mb-1 text-2xl font-bold">
+                {problemRows.length === 1 ? "Una se queda fuera" : `${problemRows.length} se quedan fuera`}
+              </h2>
+              <p className="text-club-soft">Puedes añadir a las demás ahora, arreglar estas en tu archivo y volver a elegirlo: nadie se repite.</p>
+              <Rows rows={problemRows} />
+              <ClubButton
+                tone="soft"
+                className="mt-2"
                 onClick={() =>
                   download(
                     "filas-a-revisar.csv",
@@ -419,124 +421,97 @@ export function OwnerAthleteImportWorkspace({
                   )
                 }
               >
-                Descargar filas a revisar
-              </button>
-            </div>
+                Descargar solo estas
+              </ClubButton>
+            </section>
           ) : null}
-          <div className="overflow-x-auto">
-            <table className={`${ownerTone.table} min-w-[720px]`}>
-              <caption className="sr-only">Filas del fichero y lo que se hará con cada una</caption>
-              <thead>
-                <tr className={ownerTone.tableHeadRow}>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Fila</th>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Gimnasta</th>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Nacimiento</th>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Grupo</th>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Tutor</th>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Resultado</th>
-                  <th scope="col" className={ownerTone.tableHeadCell}>Detalle</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((row) => (
-                  <tr key={row.row} className={ownerTone.tableRow}>
-                    <td className={`${ownerTone.tableCell} tabular-nums`}>{row.row}</td>
-                    <td className={ownerTone.tableCell}>
-                      {row.values.givenName} {row.values.familyName}
-                    </td>
-                    <td className={ownerTone.tableCell}>{row.values.dateOfBirth ?? "—"}</td>
-                    <td className={ownerTone.tableCell}>{row.values.group ?? "—"}</td>
-                    <td className={ownerTone.tableCell}>{row.values.guardianName ?? "—"}</td>
-                    <td className={ownerTone.tableCell}>
-                      <span className={STATUS_CLASSES[row.status]}>
-                        {STATUS_LABELS[row.status]}
-                      </span>
-                    </td>
-                    <td className={ownerTone.tableCell}>
-                      {row.issues.length > 0 ? (
-                        <ul className="grid gap-1">
-                          {row.issues.map((item) => (
-                            <li
-                              key={`${item.code}-${item.field ?? ""}`}
-                              className={item.severity === "error" ? ownerTone.errorText : ownerTone.warningText}
-                            >
-                              {item.severity === "error" ? "Error: " : "Aviso: "}
-                              {item.message}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!result ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex w-full items-start gap-2 text-sm text-z-ink">
+          {noted.length > 0 ? (
+            <section aria-labelledby="athlete-import-noted" className="mt-8">
+              <h2 id="athlete-import-noted" className="mb-1 text-2xl font-bold">
+                Entran, pero míralas
+              </h2>
+              <Rows rows={noted} />
+            </section>
+          ) : null}
+          {summary.toCreate ? (
+            <details className="mt-8 rounded-[26px] border border-club-line px-5 sm:px-6">
+              <summary className="flex min-h-14 cursor-pointer items-center font-semibold">Ver a las {summary.toCreate} que entran</summary>
+              <div className="pb-3">
+                <Rows rows={readable.rows.filter((row) => row.status === "create")} quiet />
+              </div>
+            </details>
+          ) : null}
+
+          <section aria-label="Añadirlas" className="mt-8 grid justify-items-start gap-4 rounded-[26px] bg-club-fill p-5 sm:p-6">
+            {summary.toCreate ? (
+              <label className="flex min-h-11 cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
-                  className="mt-1 h-4 w-4 accent-mat"
+                  className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--club-go)]"
                   checked={legalConfirmed}
+                  disabled={busy}
                   onChange={(event) => setLegalConfirmed(event.target.checked)}
                 />
-                <span>
-                  Declaro que tengo base legal para tratar estos datos y que he informado a las familias.
-                </span>
+                <span>Declaro que tengo base legal para tratar estos datos y que he informado a las familias.</span>
               </label>
-              <button
-                type="button"
-                className={ownerUi.primaryButton}
-                disabled={!preview.canConfirm || mappingDirty || busy || !legalConfirmed}
-                onClick={() => void confirmImport()}
-              >
-                Importar {plural(summary.toCreate, "gimnasta", "gimnastas")}
-              </button>
-              {mappingDirty ? (
-                <span className={ownerUi.help}>Actualiza la vista previa antes de importar.</span>
+            ) : null}
+            <p className="flex flex-wrap items-center gap-2">
+              {summary.toCreate ? (
+                <ClubButton
+                  disabled={!preview.canConfirm || mappingDirty || busy || !legalConfirmed}
+                  onClick={() => void confirmImport()}
+                >
+                  {busy ? "Un momento…" : `Añadir ${girls(summary.toCreate)}`}
+                </ClubButton>
               ) : null}
-              {!legalConfirmed && preview.canConfirm ? (
-                <span className={ownerUi.help}>Marca la declaración para poder importar.</span>
-              ) : null}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+              {picker("Elegir otro archivo", "bg-club-bg text-club-ink")}
+            </p>
+            {mappingDirty ? (
+              <p className="text-club-soft">Has cambiado una columna: pulsa antes «Leerlo otra vez».</p>
+            ) : !legalConfirmed && preview.canConfirm && summary.toCreate ? (
+              <p className="text-club-soft">Marca la casilla para poder añadirlas.</p>
+            ) : null}
+          </section>
+        </>
+      ) : (
+        <p className="mt-5">{picker("Elegir otro archivo", "bg-club-fill text-club-ink")}</p>
+      )}
+    </>
+  );
+}
 
-      {result ? (
-        <section
-          role="status"
-          className={`${ownerUi.card} mt-5 grid gap-3`}
-          aria-labelledby="athlete-import-result"
-        >
-          <h2 id="athlete-import-result" className={ownerUi.sectionTitle}>
-            Importación completada
-          </h2>
-          <p className={ownerUi.muted}>
-            Gimnastas creadas: {result.created.length}. Filas no importadas: {result.skipped.length}.
+const nameOf = (values: PreviewRow["values"] | undefined) => (values ? `${values.givenName} ${values.familyName}`.trim() : "");
+
+/** Who each row is, and what happens with her. */
+function Rows({ rows, quiet = false }: { rows: readonly PreviewRow[]; quiet?: boolean }) {
+  return (
+    <ul>
+      {rows.map(({ row, values, issues }) => (
+        <li key={row} className="border-t border-club-line py-3 first:border-0">
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <b className="break-words text-[17px] font-semibold">
+              {nameOf(values) || "Sin nombre"}
+            </b>
+            <span className="text-club-soft">fila {row}</span>
           </p>
-          {result.skipped.length > 0 ? (
-            <ul className="grid gap-1 text-sm">
-              {result.skipped.map((item) => (
-                <li key={item.row}>
-                  Fila {item.row}: {item.message}
-                </li>
+          <p className="break-words text-club-soft">
+            {[
+              values.dateOfBirth ? `nació el ${values.dateOfBirth.split("-").reverse().join("/")}` : "",
+              values.group ?? "",
+              values.guardianName ? `con ${values.guardianName}` : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
+          {quiet
+            ? null
+            : issues.map((item) => (
+                <p key={`${item.code}-${item.field ?? ""}`} className={item.severity === "error" ? "font-semibold text-club-due" : "font-semibold"}>
+                  {item.message}
+                </p>
               ))}
-            </ul>
-          ) : null}
-          <div>
-            <Link
-              href={`/owner/athletes?organizationId=${encodeURIComponent(organizationId)}`}
-              className={ownerUi.textLink}
-            >
-              Ir a Gimnastas
-            </Link>
-          </div>
-        </section>
-      ) : null}
-    </main>
+        </li>
+      ))}
+    </ul>
   );
 }

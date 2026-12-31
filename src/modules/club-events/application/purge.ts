@@ -5,6 +5,7 @@ import { rows } from "@/modules/coach-account/application/coach-account";
 
 import { NAMES_DAYS } from "../domain/club-event";
 import { eraseOldSaves } from "./follow";
+import { eraseOldOpenEvents } from "./open";
 
 /**
  * The daily run: thirty days after an event, or once it is cancelled, the names go away. It looks at the tables and not at
@@ -36,5 +37,6 @@ export async function eraseEventNames(): Promise<{ events: number; entries: numb
   });
   // After the names, which matter more.
   await eraseOldSaves();
+  await eraseOldOpenEvents();
   return done;
 }

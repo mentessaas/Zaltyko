@@ -25,6 +25,8 @@ import {
   PERSONAL_ACCOUNT_TABLES,
   PERSONAL_AVATAR_TABLES,
   PERSONAL_EVENT_SAVES_TABLES,
+  PERSONAL_OPEN_EVENTS_TABLES,
+  OPTIONAL_CLUB_PAGE_EXPORT_TABLES,
   PERSONAL_PROFILE_TABLES,
   OPTIONAL_TEAM_ACCESS_EXPORT_TABLES,
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
@@ -279,6 +281,7 @@ describe("inventario de derechos de datos frente al SQL", () => {
     ...PERSONAL_PROFILE_TABLES.map((table) => table.table),
     ...PERSONAL_AVATAR_TABLES.map((table) => table.table),
     ...PERSONAL_EVENT_SAVES_TABLES.map((table) => table.table),
+    ...PERSONAL_OPEN_EVENTS_TABLES.map((table) => table.table),
     ...OPTIONAL_INCLUDED_EXPORT_TABLES.map((table) => table.name),
   ];
 
@@ -410,6 +413,30 @@ describe("inventario de derechos de datos frente al SQL", () => {
       { columns: ["event_id"], target: "zaltyko.club_events", action: "cascade" },
     ]);
     expect(OPTIONAL_INCLUDED_EXPORT_TABLES.some(({ name }) => (name as string) === save.table)).toBe(false);
+  });
+
+  it("an open event and its documents say no club, and go with the event or with the account (ADR-0042)", () => {
+    const file = "docs/deployment/candidates/20261231200000_open_events_candidate.sql";
+    const candidate = parseCreateTables(file, "zaltyko");
+    expect([...candidate.keys()].sort()).toEqual(PERSONAL_OPEN_EVENTS_TABLES.map(({ table }) => table).sort());
+    for (const { table, columns } of PERSONAL_OPEN_EVENTS_TABLES) {
+      expect([...columns].sort(), table).toEqual([...candidate.get(table)!.columns].sort());
+      for (const { target, action } of candidate.get(table)!.foreignKeys) {
+        expect(["zaltyko.club_events", "auth.users"], table).toContain(target);
+        expect(action, table).toBe("cascade");
+      }
+    }
+    const added = [...read(file).matchAll(/^\s+add column ([a-z_]+) /gm)].map(([, name]) => name);
+    expect([...OPTIONAL_CLUB_EVENTS_EXPORT_TABLES[0].laterCandidateColumns]).toEqual(added);
+  });
+
+  it("the page of a club goes with the club and is counted as its own (ADR-0042)", () => {
+    const candidate = parseCreateTables("docs/deployment/candidates/20261231210000_club_pages_candidate.sql", "zaltyko");
+    const [page] = OPTIONAL_CLUB_PAGE_EXPORT_TABLES;
+    expect([...candidate.keys()]).toEqual([page.table]);
+    expect([...page.columns].sort()).toEqual([...candidate.get(page.table)!.columns].sort());
+    expect(candidate.get(page.table)!.foreignKeys).toEqual([{ columns: ["organization_id"], target: "zaltyko.organizations", action: "cascade" }]);
+    expect(OPTIONAL_EXPORT_MODULE_GROUPS).toContain(OPTIONAL_CLUB_PAGE_EXPORT_TABLES);
   });
 
   it("declara el recuento de los intentos de cobro automático con exactamente las columnas del candidato", () => {

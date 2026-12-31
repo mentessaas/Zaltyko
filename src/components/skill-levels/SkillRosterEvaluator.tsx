@@ -15,7 +15,12 @@ import {
   type SkillTemplateSummary,
 } from "@/modules/skill-levels/domain/skill-levels";
 
-import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
+import { ClubButton } from "@/components/club/controls";
+import { ClubNotice } from "@/components/club/ClubNotice";
+import { StageHeader } from "@/components/club/EmptyStage";
+import { Cloth, groupVars } from "@/components/club/Leotard";
+import { fieldClass } from "@/components/club/schedule/fields";
+import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 
 import {
   athleteSheetHref,
@@ -36,11 +41,16 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; data: SkillRosterView };
 
-const MARK_ACTIONS: ReadonlyArray<{ status: ElementStatus; className: string }> = [
-  { status: "in_progress", className: ownerUi.secondaryButton },
-  { status: "achieved", className: ownerUi.primaryButton },
-  { status: "not_started", className: ownerUi.secondaryButton },
+const MARK_ACTIONS: ReadonlyArray<{ status: ElementStatus; tone: "go" | "soft" | "ghost" }> = [
+  { status: "achieved", tone: "go" },
+  { status: "in_progress", tone: "soft" },
+  { status: "not_started", tone: "ghost" },
 ];
+
+const errorText = "font-semibold text-club-due";
+/** Something to tap on and off: an element, or a gymnast. */
+const CHIP =
+  "inline-flex min-h-12 max-w-full items-center gap-2 rounded-[14px] bg-club-fill px-4 py-2 text-left font-semibold hover:bg-club-fill-2 aria-pressed:bg-club-ink aria-pressed:text-club-bg";
 
 /**
  * Evaluación rápida de un grupo o de una clase: se eligen los elementos de un
@@ -55,6 +65,7 @@ export function SkillRosterEvaluator({
   source,
   initialTemplateId,
   chooseHref,
+  look = null,
 }: {
   organizationId: string;
   locationId: string;
@@ -62,6 +73,8 @@ export function SkillRosterEvaluator({
   initialTemplateId: string | null;
   /** Where the levels of the club are chosen, for who may do it. */
   chooseHref?: string | null;
+  /** The leotard of the group; a class of several has none. */
+  look?: LeotardLook | null;
 }) {
   const scope = useMemo<SkillScope>(() => ({ organizationId, locationId }), [organizationId, locationId]);
   const [templates, setTemplates] = useState<SkillTemplateSummary[] | null>(null);
@@ -112,18 +125,26 @@ export function SkillRosterEvaluator({
     [load]
   );
 
+  const label = state.status === "ready" ? state.data.label : "";
+  const title = label ? `¿Qué le sale a ${label}?` : "¿Qué les sale ya?";
   return (
-    <section className="grid gap-5" aria-label="Evaluación de niveles">
-      {templates?.length === 0 ? null : (
-        <div className={`${ownerUi.subtlePanel} grid gap-2`}>
-          <label htmlFor={templateSelectId} className={ownerUi.label}>
-            Plantilla de niveles
-          </label>
+    <section aria-label="Lo que les sale">
+      <ClubNotice onClose={() => setNotice("")}>{notice}</ClubNotice>
+      {look ? (
+        <header style={groupVars(look)} className="club-edge relative isolate overflow-clip rounded-[26px] bg-group p-5 text-club-paper sm:p-8 lg:rounded-[30px]">
+          <Cloth look={look} />
+          <h1 className="relative max-w-[18ch] break-words text-[31px] font-bold !leading-[1.05] lg:text-[44px]">{title}</h1>
+        </header>
+      ) : (
+        <StageHeader of="gimnastas" title={title} />
+      )}
+      {(templates?.length ?? 0) > 1 ? (
+        <label className="mt-5 grid gap-1.5 font-semibold">
+          Con qué niveles
           <select
             id={templateSelectId}
-            className={ownerUi.field}
+            className={fieldClass}
             value={templateId ?? ""}
-            disabled={!templates || templates.length === 0}
             onChange={(event) => {
               setNotice("");
               setTemplateId(event.target.value || null);
@@ -131,37 +152,35 @@ export function SkillRosterEvaluator({
           >
             {(templates ?? []).map((template) => (
               <option key={template.id} value={template.id}>
-                {template.name} · {skillDisciplineLabels[template.discipline]}
+                {template.name}, {skillDisciplineLabels[template.discipline].toLowerCase()}
               </option>
             ))}
           </select>
-        </div>
-      )}
+        </label>
+      ) : null}
 
-      <div role="status" aria-live="polite">
-        {notice ? <p className={ownerUi.noticeInfo}>{notice}</p> : null}
+      <div className="mt-6">
+        {state.status === "loading" ? (
+          <p className="text-club-soft" role="status">
+            Un momento…
+          </p>
+        ) : null}
+        {state.status === "unavailable" ? <p>{SKILL_UNAVAILABLE_MESSAGE}</p> : null}
+        {state.status === "error" ? (
+          <div className="grid justify-items-start gap-3">
+            <p role="alert" className={errorText}>
+              {state.message}
+            </p>
+            <ClubButton tone="soft" onClick={() => void load()}>
+              Volver a intentarlo
+            </ClubButton>
+          </div>
+        ) : null}
+        {state.status === "ready" && state.data.template.id === "" ? <NoLevels chooseHref={chooseHref} /> : null}
+        {state.status === "ready" && state.data.template.id !== "" ? (
+          <RosterContent key={state.data.template.id} scope={scope} data={state.data} onSaved={afterWrite} />
+        ) : null}
       </div>
-
-      {state.status === "loading" ? (
-        <p className={ownerUi.muted} role="status">
-          Cargando gimnastas…
-        </p>
-      ) : null}
-      {state.status === "unavailable" ? <p className={ownerTone.noticeWarning}>{SKILL_UNAVAILABLE_MESSAGE}</p> : null}
-      {state.status === "error" ? (
-        <div className={`${ownerUi.noticeError} grid gap-3`}>
-          <p role="alert">{state.message}</p>
-          <button type="button" className={ownerUi.secondaryButton} onClick={() => void load()}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
-      {state.status === "ready" && state.data.template.id === "" ? (
-        <NoLevels chooseHref={chooseHref} />
-      ) : null}
-      {state.status === "ready" && state.data.template.id !== "" ? (
-        <RosterContent key={state.data.template.id} scope={scope} data={state.data} onSaved={afterWrite} />
-      ) : null}
     </section>
   );
 }
@@ -169,16 +188,16 @@ export function SkillRosterEvaluator({
 /** A club without levels: who can choose them goes there, and a coach knows whom to ask. */
 export function NoLevels({ chooseHref }: { chooseHref?: string | null }) {
   return (
-    <div className={`${ownerUi.subtlePanel} grid justify-items-start gap-3`}>
+    <div className="grid justify-items-start gap-3 rounded-2xl bg-club-fill p-4">
       <p>
         {chooseHref
           ? "Tu club todavía no tiene niveles. Se eligen una vez, los de la federación o los tuyos, y valen para todos los grupos."
           : "El club todavía no ha puesto sus niveles. Díselo a la dirección: se eligen una vez para todos los grupos."}
       </p>
       {chooseHref ? (
-        <Link href={chooseHref} className={ownerUi.primaryButton}>
-          Elegir los niveles
-        </Link>
+        <ClubButton asChild>
+          <Link href={chooseHref}>Elegir los niveles</Link>
+        </ClubButton>
       ) : null}
     </div>
   );
@@ -218,8 +237,7 @@ function RosterContent({
   const [achievedOn, setAchievedOn] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const levelSelectId = useId();
-  const dateId = useId();
+  const id = useId();
 
   const level = template.levels.find((entry) => entry.id === levelId) ?? template.levels[0] ?? null;
   const allAthleteIds = athletes.map((athlete) => athlete.id);
@@ -269,252 +287,206 @@ function RosterContent({
 
   const ready = athletes.filter((athlete) => athlete.readyToPass);
 
+  const chosen = selectedElements.length > 0 && selectedAthletes.length > 0;
   return (
-    <div className="grid gap-6">
-      {data.readOnly ? (
-        <p className={ownerTone.noticeWarning}>
-          La academia está en solo lectura: puedes consultar el progreso, pero no evaluar ni pasar de nivel.
-        </p>
-      ) : null}
-      {template.archived ? <p className={ownerTone.noticeWarning}>Plantilla archivada: solo lectura.</p> : null}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+      {data.readOnly ? <p className="font-semibold">Tu club pasa de lo que incluye su plan: se puede mirar, pero no apuntar.</p> : null}
+      {template.archived ? <p className="font-semibold">Estos niveles ya no se usan: solo se pueden mirar.</p> : null}
+      {data.truncated ? <p>Salen las {athletes.length} primeras gimnastas.</p> : null}
+      {athletes.length === 0 ? <p>Todavía no hay ninguna gimnasta aquí.</p> : null}
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={ownerUi.sectionTitle}>{data.label}</h2>
-        <p className={ownerUi.help}>
-          {athletes.length} gimnastas · {skillDisciplineLabels[template.discipline]}
-        </p>
-      </div>
-      {data.truncated ? (
-        <p className={ownerTone.noticeWarning}>Hay más gimnastas de las que se muestran: se ven las primeras {athletes.length}.</p>
-      ) : null}
-
-      {athletes.length === 0 ? <p className={ownerUi.muted}>No hay gimnastas inscritas ni en un grupo activo.</p> : null}
-
-      {athletes.length > 0 && level ? (
-        <div className="grid gap-5">
-          {writable ? (
-            <div className={`${ownerUi.card} grid gap-4`}>
-              <div className="grid gap-2">
-                <label htmlFor={levelSelectId} className={ownerUi.label}>
-                  1. Nivel y elementos
-                </label>
-                <select
-                  id={levelSelectId}
-                  className={ownerUi.field}
-                  value={level.id}
-                  onChange={(event) => {
-                    setLevelId(event.target.value);
-                    setSelectedElements([]);
-                  }}
-                >
-                  {template.levels.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </select>
-                {level.elements.length === 0 ? (
-                  <p className={ownerUi.muted}>Este nivel todavía no tiene elementos.</p>
-                ) : (
-                  <fieldset className="grid gap-1">
-                    <legend className="sr-only">Elementos del nivel {level.name}</legend>
-                    {level.elements.map((element) => (
-                      <label
-                        key={element.id}
-                        className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-z-line bg-white px-3 py-2"
-                      >
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 shrink-0 accent-[#1E3FA8]"
-                          checked={selectedElements.includes(element.id)}
-                          onChange={() => setSelectedElements((list) => toggle(list, element.id))}
-                        />
-                        <span className="min-w-0">
-                          <span className="block break-words text-sm font-semibold text-z-ink">{element.name}</span>
-                          <span className={ownerUi.help}>
-                            {apparatusLabel(element.apparatus)}
-                            {element.required ? "" : " · Opcional"}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
-              </div>
-
-              <fieldset className="grid gap-1">
-                <legend className={`${ownerUi.label} mb-1`}>
-                  2. Gimnastas ({selectedAthletes.length} de {athletes.length})
-                </legend>
-                <div className="mb-1 flex flex-wrap gap-2">
+      {athletes.length > 0 && level && writable ? (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+          {template.levels.length > 1 ? (
+            <label className="grid gap-1.5 font-semibold">
+              Nivel
+              <select
+                className={fieldClass}
+                value={level.id}
+                disabled={busy}
+                onChange={(event) => {
+                  setLevelId(event.target.value);
+                  setSelectedElements([]);
+                }}
+              >
+                {template.levels.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <div role="group" aria-labelledby={`${id}-elements`}>
+            <h2 id={`${id}-elements`} className="mb-2.5 text-2xl font-bold">
+              Toca lo que ha salido
+            </h2>
+            {level.elements.length === 0 ? (
+              <p className="text-club-soft">Este nivel todavía no tiene elementos.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {level.elements.map((element) => (
                   <button
+                    key={element.id}
                     type="button"
-                    className={ownerUi.secondaryButton}
-                    onClick={() => setSelectedAthletes(selectedAthletes.length === athletes.length ? [] : allAthleteIds)}
+                    aria-pressed={selectedElements.includes(element.id)}
+                    disabled={busy}
+                    onClick={() => setSelectedElements((list) => toggle(list, element.id))}
+                    className={CHIP}
                   >
-                    {selectedAthletes.length === athletes.length ? "Quitar todas" : "Seleccionar todas"}
-                  </button>
-                </div>
-                {athletes.map((athlete) => {
-                  const single = selectedElements.length === 1 ? statusOf(new Map(Object.entries(athlete.statuses)), selectedElements[0]!) : null;
-                  return (
-                    <label
-                      key={athlete.id}
-                      className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-z-line bg-white px-3 py-2"
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 shrink-0 accent-[#1E3FA8]"
-                        checked={selectedAthletes.includes(athlete.id)}
-                        onChange={() => setSelectedAthletes((list) => toggle(list, athlete.id))}
-                      />
-                      <span className="min-w-0 flex-1 break-words text-sm font-semibold text-z-ink">{athlete.name}</span>
-                      {single ? <span className={ownerUi.chip}>{elementStatusLabels[single]}</span> : null}
-                    </label>
-                  );
-                })}
-              </fieldset>
-
-              <div className="grid gap-3">
-                <p className={ownerUi.label}>3. Marcar como</p>
-                <div className="flex flex-wrap gap-2">
-                  {MARK_ACTIONS.map((action) => (
-                    <button
-                      key={action.status}
-                      type="button"
-                      className={action.className}
-                      disabled={busy || selectedElements.length === 0 || selectedAthletes.length === 0}
-                      onClick={() => void mark(action.status)}
-                    >
-                      {busy ? "Guardando…" : elementStatusLabels[action.status]}
-                    </button>
-                  ))}
-                </div>
-                <details>
-                  <summary className={`${ownerUi.textLink} cursor-pointer`}>Fecha del logro (por defecto, hoy)</summary>
-                  <div className="mt-2 grid max-w-xs gap-1">
-                    <label htmlFor={dateId} className={ownerUi.smallLabel}>
-                      Solo se usa al marcar «Conseguido»
-                    </label>
-                    <input
-                      id={dateId}
-                      type="date"
-                      className={ownerUi.field}
-                      value={achievedOn}
-                      max={new Date().toISOString().slice(0, 10)}
-                      onChange={(event) => setAchievedOn(event.target.value)}
-                    />
-                  </div>
-                </details>
-                {error ? (
-                  <p role="alert" className={ownerUi.noticeError}>
-                    {error}
-                  </p>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
-          {ready.length > 0 && writable ? (
-            <div className={`${ownerUi.card} grid gap-3`}>
-              <h3 className={ownerUi.sectionTitle}>Listas para pasar de nivel</h3>
-              <ul className="grid gap-2">
-                {ready.map((athlete) => {
-                  const current = template.levels.find((entry) => entry.id === athlete.currentLevelId);
-                  return (
-                    <li key={athlete.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="min-w-0 break-words text-sm font-semibold text-z-ink">
-                        {athlete.name} · {current?.name}
+                    <span className="min-w-0">
+                      <span className="block break-words leading-snug">{element.name}</span>
+                      <span className="block text-sm font-medium">
+                        {apparatusLabel(element.apparatus)}
+                        {element.required ? "" : ", opcional"}
                       </span>
-                      <button
-                        type="button"
-                        className={ownerUi.brandButton}
-                        disabled={busy}
-                        onClick={() => void passLevel(athlete)}
-                      >
-                        Pasar de nivel
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div role="group" aria-labelledby={`${id}-girls`}>
+            <h2 id={`${id}-girls`} className="mb-2.5 text-2xl font-bold">
+              ¿A quién?
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              {athletes.length > 1 ? (
+                <button
+                  type="button"
+                  aria-pressed={selectedAthletes.length === athletes.length}
+                  disabled={busy}
+                  onClick={() => setSelectedAthletes(selectedAthletes.length === athletes.length ? [] : allAthleteIds)}
+                  className={CHIP}
+                >
+                  A todas
+                </button>
+              ) : null}
+              {athletes.map((athlete) => {
+                const single = selectedElements.length === 1 ? statusOf(new Map(Object.entries(athlete.statuses)), selectedElements[0]!) : null;
+                return (
+                  <button
+                    key={athlete.id}
+                    type="button"
+                    aria-pressed={selectedAthletes.includes(athlete.id)}
+                    disabled={busy}
+                    onClick={() => setSelectedAthletes((list) => toggle(list, athlete.id))}
+                    className={CHIP}
+                  >
+                    <span className="min-w-0">
+                      <span className="block break-words leading-snug">{athlete.name}</span>
+                      {single && single !== "not_started" ? <span className="block text-sm font-medium">{elementStatusLabels[single]}</span> : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          ) : null}
-
-          <ProgressTable scope={scope} data={data} />
+          </div>
+          <div
+            role="group"
+            aria-label="Apuntar"
+            className="sticky bottom-[calc(var(--club-tabs-height,0px)+10px)] z-20 grid gap-2 rounded-[22px] bg-club-bg p-3 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2030]"
+          >
+            {error ? (
+              <p role="alert" className={errorText}>
+                {error}
+              </p>
+            ) : null}
+            {chosen ? (
+              <>
+                <p className="flex flex-wrap gap-1.5">
+                  {MARK_ACTIONS.map((action) => (
+                    <ClubButton key={action.status} tone={action.tone} className={action.tone === "ghost" ? "px-1 font-medium text-club-soft" : "px-4"} disabled={busy} onClick={() => void mark(action.status)}>
+                      {busy && action.status === "achieved" ? "Guardando…" : elementStatusLabels[action.status]}
+                    </ClubButton>
+                  ))}
+                </p>
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center font-medium text-club-soft">¿Fue otro día?</summary>
+                  <label className="grid max-w-xs gap-1.5 pb-1 font-semibold">
+                    El día que lo consiguió
+                    <input type="date" className={fieldClass} value={achievedOn} max={new Date().toISOString().slice(0, 10)} onChange={(event) => setAchievedOn(event.target.value)} />
+                  </label>
+                </details>
+              </>
+            ) : (
+              <p className="px-1 text-club-soft">Toca algún elemento y a quién le sale.</p>
+            )}
+          </div>
         </div>
       ) : null}
+
+      {ready.length > 0 && writable ? (
+        <section aria-labelledby={`${id}-ready`}>
+          <h2 id={`${id}-ready`} className="mb-1 text-2xl font-bold">
+            Pueden pasar de nivel
+          </h2>
+          <ul>
+            {ready.map((athlete) => {
+              const current = template.levels.find((entry) => entry.id === athlete.currentLevelId);
+              return (
+                <li key={athlete.id} className="flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-club-line py-2.5 first:border-0">
+                  <p className="min-w-[160px] flex-1">
+                    <b className="block break-words text-[17px] font-semibold leading-snug">{athlete.name}</b>
+                    <span className="text-club-soft">Tiene todo lo de {current?.name}</span>
+                  </p>
+                  <ClubButton tone="soft" aria-label={`Pasar de nivel a ${athlete.name}`} disabled={busy} onClick={() => void passLevel(athlete)}>
+                    Pasar de nivel
+                  </ClubButton>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {athletes.length > 0 && level ? <Progress scope={scope} data={data} /> : null}
     </div>
   );
 }
 
-/** Progreso por nivel de cada gimnasta: superado, o porcentaje de obligatorios conseguidos. */
-function ProgressTable({ scope, data }: { scope: SkillScope; data: SkillRosterView }) {
+/** Where each one is: the level she works on and how much of it she has. */
+function Progress({ scope, data }: { scope: SkillScope; data: SkillRosterView }) {
   const { template, athletes } = data;
   return (
-    <div className={`${ownerUi.cardFlush}`}>
-      <div className={ownerUi.cardHeader}>
-        <h3 className={ownerUi.sectionTitle}>Progreso del grupo</h3>
-      </div>
-      <div className="overflow-x-auto">
-        <table className={ownerTone.table}>
-          <caption className="sr-only">Progreso por nivel de cada gimnasta en {template.name}</caption>
-          <thead>
-            <tr className={ownerTone.tableHeadRow}>
-              <th scope="col" className={ownerTone.tableHeadCell}>
-                Gimnasta
-              </th>
-              {template.levels.map((level) => (
-                <th key={level.id} scope="col" className={ownerTone.tableHeadCell}>
-                  {level.name}
-                </th>
-              ))}
-              <th scope="col" className={ownerTone.tableHeadCell}>
-                Total
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {athletes.map((athlete) => {
-              const statuses = new Map(Object.entries(athlete.statuses) as Array<[string, ElementStatus]>);
-              return (
-                <tr key={athlete.id} className={ownerTone.tableRow}>
-                  <th scope="row" className={`${ownerTone.tableCell} font-semibold text-z-ink`}>
-                    <Link href={athleteSheetHref(scope, athlete.id)} className={ownerUi.textLink}>
-                      {athlete.name}
-                    </Link>
-                  </th>
-                  {template.levels.map((level) => {
-                    const passed = athlete.passedLevelIds.includes(level.id);
-                    const completion = computeLevelCompletion(
-                      {
-                        id: level.id,
-                        position: level.position,
-                        elements: level.elements.map((element) => ({ id: element.id, required: element.required })),
-                      },
-                      statuses
-                    );
-                    return (
-                      <td key={level.id} className={ownerTone.tableCell}>
-                        {passed ? (
-                          <span className={ownerUi.chipSuccess}>Superado</span>
-                        ) : (
-                          <span className={athlete.currentLevelId === level.id ? ownerUi.chipAccent : ownerUi.help}>
-                            {completion.requiredElements === 0 ? "—" : `${completion.percent} %`}
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className={`${ownerTone.tableCell} min-w-28`}>
-                    <ProgressMeter percent={athlete.overallPercent} label={`Total de ${athlete.name}`} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <section aria-labelledby="skills-progress-title">
+      <h2 id="skills-progress-title" className="mb-1 text-2xl font-bold">
+        Cómo va cada una
+      </h2>
+      <ul>
+        {athletes.map((athlete) => {
+          const statuses = new Map(Object.entries(athlete.statuses) as Array<[string, ElementStatus]>);
+          const current = template.levels.find(({ id }) => id === athlete.currentLevelId);
+          const { percent, requiredElements } = current
+            ? computeLevelCompletion(
+                { id: current.id, position: current.position, elements: current.elements.map(({ id, required }) => ({ id, required })) },
+                statuses
+              )
+            : { percent: 100, requiredElements: 0 };
+          const passed = athlete.passedLevelIds.length;
+          return (
+            <li key={athlete.id} className="border-t border-club-line first:border-0">
+              <Link href={athleteSheetHref(scope, athlete.id)} className="grid min-h-[68px] gap-x-6 gap-y-1.5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                <span className="min-w-0">
+                  <b className="block break-words text-[17px] font-semibold leading-snug underline-offset-4 hover:underline">{athlete.name}</b>
+                  <span className="block text-[15px] text-club-soft">
+                    {current ? `Trabaja ${current.name}` : "Tiene todos los niveles"}
+                    {passed ? `. ${passed === 1 ? "Ha pasado 1" : `Ha pasado ${passed}`}` : ""}
+                  </span>
+                </span>
+                {current && requiredElements ? (
+                  <span className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1">
+                      <ProgressMeter percent={percent} label={`${current.name}: ${athlete.name}`} />
+                    </span>
+                    <span className="w-12 shrink-0 text-right font-semibold tabular-nums">{percent} %</span>
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

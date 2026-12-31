@@ -31,6 +31,18 @@ source:
 - «Tu semana» y la temporada de la matrícula dejan de suponer el curso de España. Un país que no conocemos no recibe ninguno: se pregunta.
 - Interruptor `ZALTYKO_CLUB_RULES_ENABLED`, apagado en todas partes. Sin SQL. `docs/producto/reglas-del-club.md`.
 
+## 2026-12-31 — Las pantallas de dirección que quedaban por redibujar
+
+Elvis aprobó el aspecto de Equipo y quitar Grupos, Clases e Inscripciones («Sí, sigue así»). Sin SQL y sin banderas nuevas.
+
+- **Redibujadas:** Equipo (PR 610), Ajustes (613), Familias e Importar (614), Niveles y la biblioteca (615), Plan y facturación (616) y Solicitudes.
+- **Sin repetir:** invitar al equipo se hace solo en Club; escribir a las familias, solo en Avisos; el nombre del club, solo en Club. `/owner/groups`,
+  `/owner/classes` y `/owner/enrollments` llevan a Club, Horario y Gimnastas (`src/lib/club-ui/merged-screens.ts`). Su código sigue para la interfaz
+  antigua, que es la que recorre la prueba E2E local: quitarlo es otra tarea.
+- **Nuevo en la ficha de la gimnasta:** apuntarla a una clase suelta con su cuota, dejar una sola clase y activar un sitio que solo estaba guardado.
+- **Una sola biblioteca:** el club usa la de la entrenadora, con su nota y las temporadas de sus grupos. Ya no se filtra por el valor del elemento.
+- Queda con el aspecto antiguo el superadministrador.
+
 ## 2026-12-28 — Seguir un evento sin ir (apagado)
 
 - Quien abre el enlace de un evento y no va a apuntar a nadie puede guardarlo, pedir información a quien organiza (WhatsApp, correo o teléfono del cartel) y

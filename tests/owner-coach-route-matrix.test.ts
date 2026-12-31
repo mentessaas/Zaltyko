@@ -744,6 +744,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/camps/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/camps/http.ts" },
   "POST owner/camps/[campId]/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/camps/http.ts" },
   "POST owner/camps/[campId]/signups/[signupId]/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/camps/http.ts" },
+  "PUT owner/club-page/route.ts": { guard: "resolveOwnerScope" },
   // Who pays and the adults of a family: owner or admin with every site, checked again in the transaction (tests/family-adults-*.test.ts).
   "POST owner/families/payers/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },
@@ -752,6 +753,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/extra-charges/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   // The register of federation licences: owner or administrator with every site, checked again in the transaction (tests/licences-*.test.ts).
   // The course in instalments: the same door, and the group and the site checked again in the transaction (tests/season-fees*.test.ts).
+  "PUT owner/sister-discount/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "POST owner/season-fees/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "PUT owner/groups/[groupId]/season-fee/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "POST owner/licences/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
@@ -817,6 +819,12 @@ const outsideOwnerSurface: Record<string, string> = {
   "GET notices/route.ts": "cada cuenta lee su propia campana",
   "POST events/saved/route.ts": "cada cuenta guarda para sí un evento cuyo enlace secreto tiene (ADR-0041)",
   "DELETE events/saved/[eventId]/route.ts": "cada cuenta quita un evento de los suyos (el SQL filtra por la persona)",
+  "POST events/open/route.ts": "una entrenadora con cuenta abre un curso o una exhibición suyos, sin gimnastas (ADR-0042, tests/open-events-pg.test.ts)",
+  "PUT events/open/[eventId]/route.ts": "solo quien lo abrió por su cuenta lo cambia; para el resto, 404",
+  "POST events/open/[eventId]/route.ts": "cada persona se apunta, lo guarda o se quita ella; cancelar y abrirlo a otros, solo quien lo organiza",
+  "POST events/open/[eventId]/files/route.ts": "solo quien organiza el evento sube documentos; para el resto, 404",
+  "DELETE events/open/[eventId]/files/route.ts": "solo quien organiza el evento quita documentos; para el resto, 404",
+  "GET events/files/[fileId]/route.ts": "un documento, para quien puede ver su evento; para el resto, 404",
   "POST notices/read/route.ts": "cada cuenta marca como leída su propia campana",
   "POST family/payment-methods/route.ts": "la persona pagadora guarda o deja de usar su pago automático",
   "POST family/automatic-payment/authentication/route.ts": "la persona pagadora confirma con su banco el cobro de su cuota",

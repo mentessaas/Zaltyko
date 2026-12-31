@@ -48,7 +48,7 @@ export const ANSWERS: Record<HelpFor, readonly Answer[]> = {
     },
     {
       ask: "¿Qué ven las familias?",
-      say: "El horario, la asistencia, los niveles y las cuotas de su gimnasta, y nada de las demás. Las invitas desde Club, en «Acceso y avisos de las familias».",
+      say: "El horario, la asistencia, los niveles y las cuotas de su gimnasta, y nada de las demás. Las invitas desde Club, en «Acceso de las familias».",
     },
     {
       ask: "¿Cómo aviso a las familias?",

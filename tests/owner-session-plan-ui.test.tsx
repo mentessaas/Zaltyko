@@ -16,6 +16,10 @@ import { OwnerAttendanceManager } from "@/components/owner-dashboard/OwnerAttend
 import { OwnerSessionPlanPanel } from "@/components/owner-dashboard/OwnerSessionPlanPanel";
 import { publishOwnerPlanUsage } from "@/components/owner-dashboard/owner-plan-usage-store";
 
+// jsdom has no dialogs of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+
 const ORG = "91000000-0000-4000-8000-000000000001";
 const SITE = "91000000-0000-4000-8000-000000000002";
 const SESSION = "91000000-0000-4000-8000-000000000003";
@@ -416,7 +420,8 @@ describe("bloques enlazados con la biblioteca de elementos (ADR-0029 §3.2 y §3
       expect(params.get("discipline")).toBe("artistic_female");
       expect(params.get("apparatus")).toBe("beam");
     });
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Equilibrio de prueba/ }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Equilibrio/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Añadir este" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     expect(screen.getByText("De la biblioteca")).toBeInTheDocument();
@@ -452,7 +457,8 @@ describe("bloques enlazados con la biblioteca de elementos (ADR-0029 §3.2 y §3
     fireEvent.change(screen.getByLabelText("Contenido"), { target: { value: "Giros en barra baja" } });
     fireEvent.click(screen.getByRole("button", { name: "Elegir elemento de la biblioteca (bloque 1)" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(await within(dialog).findByRole("button", { name: /Equilibrio de prueba/ }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: /Equilibrio/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Añadir este" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Contenido")).toHaveValue("Giros en barra baja");
   });
