@@ -65,6 +65,8 @@ export interface ClubFeesProps {
   /** Each group can have its fee: there is a screen for it. */
   groupFees?: boolean;
   /** What has been charged besides the month; null where it is not offered. */
+  /** Every group pays by the course and none of its instalments falls in this month: the month of the next one. */
+  season?: { next: string | null };
   things?: ExtraThing[] | null;
   /** Who has come in lately without the enrolment. */
   joined?: Joined[];
@@ -191,11 +193,15 @@ export function ClubFees(props: ClubFeesProps) {
   const ahead = month.ahead ? monthName(month.ahead) : null;
   const invoices = new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) });
   const collected = billed.length ? nameOf : ahead;
+  /** Everybody pays by the course and nothing falls in this month: there is nothing to prepare. */
+  const quiet = props.season && !billed.length && !ahead ? (props.season.next ? `El próximo plazo del curso es en ${monthName(`${props.season.next}-01`)}.` : "Este curso no quedan más plazos.") : null;
   const title = left.length
     ? `Faltan ${amounts(left)} por cobrar`
     : collected
       ? `${collected.charAt(0).toUpperCase()}${collected.slice(1)} está cobrado`
-      : `Todavía no hay cuotas de ${nameOf}`;
+      : quiet
+        ? "Nadie debe nada"
+        : `Todavía no hay cuotas de ${nameOf}`;
   const tiles = groups
     .map((group) => {
       const mine = month.groups.filter(({ groupId }) => groupId === group.groupId);
@@ -233,6 +239,8 @@ export function ClubFees(props: ClubFeesProps) {
           </p>
         ) : ahead ? (
           <p className="mt-1.5 text-club-soft">Ya están preparadas las cuotas de {ahead}.</p>
+        ) : quiet ? (
+          <p className="mt-1.5 text-club-soft">{quiet}</p>
         ) : left.length ? (
           <p className="mt-1.5 text-club-soft">Todavía no hay cuotas de {nameOf}</p>
         ) : null}
@@ -256,7 +264,7 @@ export function ClubFees(props: ClubFeesProps) {
         </nav>
       ) : null}
 
-      {!billed.length && !left.length && !ahead && !readOnly && !filters.paid ? (
+      {quiet ? null : !billed.length && !left.length && !ahead && !readOnly && !filters.paid ? (
         <EmptyStage
           of="cobros"
           title="Prepáralas de una vez"
@@ -279,7 +287,7 @@ export function ClubFees(props: ClubFeesProps) {
 
       {props.things && !readOnly ? (
         <p className="mb-4">
-          <ClubButton asChild tone={left.length || billed.length || ahead ? "go" : "soft"} className="max-sm:w-full">
+          <ClubButton asChild tone={left.length || billed.length || ahead || quiet ? "go" : "soft"} className="max-sm:w-full">
             <Link href={`/owner/payments?${invoices}&vista=cobrar`}>Cobrar otra cosa</Link>
           </ClubButton>
         </p>
