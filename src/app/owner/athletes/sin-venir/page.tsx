@@ -7,6 +7,7 @@ import { z } from "zod";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { signInHref } from "@/lib/auth/sign-in-href";
 import { createClient } from "@/lib/supabase/server";
 import {
   INACTIVE_ATHLETE_DAYS,
@@ -44,9 +45,9 @@ export default async function OwnerInactiveAthletesPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login?next=/owner/athletes/sin-venir");
-
   const raw = await searchParams;
+  if (!user) redirect(signInHref("/owner/athletes/sin-venir", raw));
+
   const query = querySchema.safeParse({
     organizationId: typeof raw.organizationId === "string" ? raw.organizationId : undefined,
     locationId: typeof raw.locationId === "string" && raw.locationId ? raw.locationId : undefined,

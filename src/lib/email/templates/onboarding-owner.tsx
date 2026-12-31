@@ -1,4 +1,5 @@
 import { escapeHtml } from "../escape-html";
+import { button, type CLOTHS, emailFrame, heading, link, note, paragraph, steps } from "../frame";
 import { resolveOwnerLocale, type SupportedLocale } from "@/lib/onboarding/template-helpers";
 import type { NextPendingKey } from "@/lib/onboarding-owner-integration";
 
@@ -161,7 +162,7 @@ const PATH: Record<NextPendingKey, Record<SupportedLocale, Step>> = {
 const KEYS = Object.keys(PATH) as NextPendingKey[];
 
 /** One leotard colour for each email (DESIGN.md): frambuesa, esmeralda, cielo. */
-const CLOTH: Record<OnboardingOwnerStep, string> = { d0: "#d11a57", d2: "#08754a", d7: "#0868b8" };
+const CLOTH: Record<OnboardingOwnerStep, keyof typeof CLOTHS> = { d0: "frambuesa", d2: "esmeralda", d7: "cielo" };
 
 export interface OnboardingOwnerTemplateInput {
   step: OnboardingOwnerStep;
@@ -194,22 +195,44 @@ export function OnboardingOwnerTemplate(input: OnboardingOwnerTemplateInput): st
   const locale = resolveOwnerLocale(input.locale);
   const copy = COPY[input.step][locale];
   const shared = SHARED[locale];
-  const esc = (value: string) => escapeHtml(value ?? "");
-  const title = "font-family:Gabarito,'Trebuchet MS',Arial,sans-serif";
   const name = input.ownerFirstName.trim();
   const next = input.nextStepKey ? PATH[input.nextStepKey][locale] : null;
-  const text = "margin:0 0 16px;font-size:17px;line-height:1.5";
-  const heading = `margin:28px 0 12px;${title};font-size:22px;line-height:1.2`;
   const path = KEYS.map((key) => {
     const done = input.done?.includes(key);
     const now = key === input.nextStepKey;
     const mark = done ? "&#10003;" : now ? "&#8594;" : "&#9675;";
-    const note = done ? (locale === "es" ? "hecho" : "done") : now ? (locale === "es" ? "ahora" : "now") : "";
-    return `<tr><td width="28" style="padding:8px 0;font-size:18px;color:${done ? "#08754a" : now ? "#2340d9" : "#5a5f80"}">${mark}</td><td style="padding:8px 0;font-size:16px;${now ? "font-weight:bold" : ""}${done ? "color:#5a5f80" : ""}">${esc(PATH[key][locale].name)}${note ? ` <span style="font-weight:normal;color:#5a5f80">· ${note}</span>` : ""}</td></tr>`;
+    const said = done ? (locale === "es" ? "hecho" : "done") : now ? (locale === "es" ? "ahora" : "now") : "";
+    return `<tr><td width="28" style="padding:8px 0;font-size:18px;color:${done ? "#08754a" : now ? "#2340d9" : "#5a5f80"}">${mark}</td><td style="padding:8px 0;font-size:16px;${now ? "font-weight:bold" : ""}${done ? "color:#5a5f80" : ""}">${escapeHtml(PATH[key][locale].name)}${said ? ` <span style="font-weight:normal;color:#5a5f80">· ${said}</span>` : ""}</td></tr>`;
   }).join("");
   const action = next && input.nextStepUrl
-    ? `<p style="${text}">${esc(copy.intro)}</p><h2 style="${heading}">${esc(next.name)}</h2><p style="${text}">${esc(next.gain)}</p><ol style="margin:0 0 24px;padding-left:20px;font-size:16px;line-height:1.6">${next.how.map((line) => `<li style="margin:0 0 6px">${esc(line)}</li>`).join("")}</ol><p style="margin:0"><a href="${esc(input.nextStepUrl)}" style="display:inline-block;background:#2340d9;color:#ffffff;text-decoration:none;font-size:17px;font-weight:bold;padding:16px 24px;border-radius:14px">${esc(next.button)}</a></p><h2 style="${heading}">${locale === "es" ? "Tu club, paso a paso" : "Your club, step by step"}</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${path}</table>`
-    : `<p style="${text}">${esc(shared.done)} <strong>${esc(input.academyName)}</strong>.</p>`;
-  const small = "font-size:13px;line-height:1.6;color:#5a5f80";
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(copy.subject)}</title></head><body style="margin:0;padding:0;background:#f1f1f7;font-family:Figtree,'Segoe UI',Arial,sans-serif;color:#161a3a"><div style="display:none;max-height:0;overflow:hidden">${esc(copy.preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;word-break:break-word;background:#f1f1f7"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;word-break:break-word;overflow-wrap:anywhere;max-width:520px;background:#ffffff;border-radius:26px;overflow:hidden"><tr><td bgcolor="${CLOTH[input.step]}" style="background:${CLOTH[input.step]};padding:28px;color:#ffffff;border-radius:26px 26px 0 0"><p style="margin:0 0 20px;${title};font-size:20px;font-weight:bold">Zaltyko</p><h1 style="margin:0;${title};font-size:31px;line-height:1.15">${esc(copy.headline)}</h1><p style="margin:8px 0 0;font-size:16px">${esc(input.academyName)}</p></td></tr><tr><td style="padding:28px"><p style="margin:0 0 12px;font-size:17px">${shared.hello}${name ? ` ${esc(name)}` : ""},</p>${action}<p style="margin:0;font-size:15px;line-height:1.5;color:#5a5f80">${esc(copy.closing)}</p></td></tr></table><p style="margin:20px 0 0;${small}">${esc(shared.about)}<br>${esc(shared.help)} <a href="mailto:hola@zaltyko.com" style="color:#5a5f80">hola@zaltyko.com</a><br><a href="${esc(input.preferencesUrl)}" style="color:#5a5f80">${esc(shared.preferences)}</a> · <a href="${esc(input.unsubscribeUrl)}" style="color:#5a5f80">${esc(shared.unsubscribe)}</a></p></td></tr></table></body></html>`;
+    ? `${paragraph(copy.intro)}${heading(next.name)}${paragraph(next.gain)}${steps(next.how)}${button(next.button, input.nextStepUrl)}${heading(locale === "es" ? "Tu club, paso a paso" : "Your club, step by step")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">${path}</table>`
+    : paragraph(`${shared.done} ${input.academyName}.`);
+  const grey = "#5a5f80";
+  return emailFrame({
+    lang: locale,
+    subject: copy.subject,
+    preheader: copy.preheader,
+    title: copy.headline,
+    under: input.academyName,
+    cloth: CLOTH[input.step],
+    body: `${paragraph(`${shared.hello}${name ? ` ${name}` : ""},`)}${action}${note(copy.closing)}`,
+    footer: `${escapeHtml(shared.about)}<br>${escapeHtml(shared.help)} ${link("hola@zaltyko.com", "mailto:hola@zaltyko.com", grey)}<br>${link(shared.preferences, input.preferencesUrl, grey)} · ${link(shared.unsubscribe, input.unsubscribeUrl, grey)}`,
+  });
+}
+
+/** The same words for whoever reads without images or colours, and for the filters of spam. */
+export function onboardingOwnerText(input: OnboardingOwnerTemplateInput): string {
+  const locale = resolveOwnerLocale(input.locale);
+  const copy = COPY[input.step][locale];
+  const shared = SHARED[locale];
+  const name = input.ownerFirstName.trim();
+  const next = input.nextStepKey ? PATH[input.nextStepKey][locale] : null;
+  return [
+    `${shared.hello}${name ? ` ${name}` : ""},`,
+    ...(next && input.nextStepUrl
+      ? [copy.intro, `${next.name}. ${next.gain}`, next.how.map((line, at) => `${at + 1}. ${line}`).join("\n"), `${next.button}: ${input.nextStepUrl}`]
+      : [`${shared.done} ${input.academyName}.`]),
+    copy.closing,
+    `${shared.help} hola@zaltyko.com\n${shared.preferences}: ${input.preferencesUrl}\n${shared.unsubscribe}: ${input.unsubscribeUrl}`,
+  ].join("\n\n");
 }

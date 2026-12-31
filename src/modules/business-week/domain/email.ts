@@ -1,3 +1,4 @@
+import { button as goTo, emailFrame, link, note, paragraph } from "@/lib/email/frame";
 import type { OwnerDigestMessage } from "@/modules/habitual-use/domain/owner-weekly-digest";
 
 import type { AdviceId } from "./advice";
@@ -20,8 +21,7 @@ const SAID: Record<AdviceId, string> = {
   listas: "Faltan listas de los últimos días",
   renovar: "Pregunta quién sigue el curso que viene",
 };
-const escape = (text: string) => text.replace(/[&<>"']/g, (one) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[one]!);
-const font = "font-family:Figtree,system-ui,-apple-system,'Segoe UI',sans-serif";
+const INSIDE = "Dentro tienes a quién, qué decir y los pasos, uno detrás de otro.";
 
 /** Null when there is nothing that deserves her time: then nothing is sent. */
 export function businessWeekMessage(input: { club: string; tasks: ReadonlyArray<{ id: string; minutes: number }>; href: string; preferencesUrl: string }): OwnerDigestMessage | null {
@@ -30,16 +30,19 @@ export function businessWeekMessage(input: { club: string; tasks: ReadonlyArray<
   const title = SAID[task.id as AdviceId];
   const button = `Verlo, son ${task.minutes} minutos`;
   const more = rest.length ? `Hay ${rest.length === 1 ? "una cosa" : "dos cosas"} más, sin prisa.` : "Es lo único de esta semana.";
+  const subject = `${input.club}: ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
   return {
-    subject: `${input.club}: ${title.charAt(0).toLowerCase()}${title.slice(1)}`,
+    subject,
     itemCount: input.tasks.length,
-    text: `${title}.\n\n${button}: ${input.href}\n\n${more}\n\nSi prefieres no recibir este correo: ${input.preferencesUrl}`,
-    html: `<div style="${font};max-width:560px;margin:0 auto;padding:28px 24px;color:#161a3a;">
-<p style="margin:0 0 10px;font-size:15px;color:#5a5f80;">${escape(input.club)}</p>
-<h1 style="margin:0 0 22px;font-size:28px;line-height:1.1;">${escape(title)}</h1>
-<a href="${escape(input.href)}" style="display:inline-block;background:#2340d9;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:14px;font-weight:700;font-size:16px;">${escape(button)}</a>
-<p style="margin:22px 0 0;font-size:15px;color:#5a5f80;">${escape(more)}</p>
-<p style="margin:26px 0 0;font-size:14px;color:#5a5f80;">¿Prefieres no recibirlo? <a href="${escape(input.preferencesUrl)}" style="color:#5a5f80;">Desactívalo aquí</a>.</p>
-</div>`,
+    text: `${title}.\n\n${INSIDE}\n\n${button}: ${input.href}\n\n${more}\n\nSi prefieres no recibir este correo: ${input.preferencesUrl}`,
+    html: emailFrame({
+      subject,
+      title,
+      under: input.club,
+      cloth: "cielo",
+      preheader: more,
+      body: `${paragraph(INSIDE)}${goTo(button, input.href)}${note(more)}`,
+      footer: `¿Prefieres no recibirlo? ${link("Desactívalo aquí", input.preferencesUrl, "#5a5f80")}.`,
+    }),
   };
 }
