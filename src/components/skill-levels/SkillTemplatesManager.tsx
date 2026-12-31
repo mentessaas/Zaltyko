@@ -98,12 +98,12 @@ export function SkillTemplatesManager({
 
   const load = useCallback(async () => {
     const current = ++sequence.current;
-    const result = await fetchTemplates({ organizationId, locationId }, showArchived);
+    const result = await fetchTemplates({ organizationId, locationId }, true);
     if (current !== sequence.current) return;
     if (result.status === "ok") setState({ status: "ready", data: result.data });
     else if (result.status === "unavailable") setState({ status: "unavailable" });
     else setState({ status: "error", message: result.message });
-  }, [organizationId, locationId, showArchived]);
+  }, [organizationId, locationId]);
 
   useEffect(() => {
     void load();
@@ -144,6 +144,7 @@ export function SkillTemplatesManager({
   const { data } = state;
   const writable = data.canManage && !data.readOnly;
   const active = data.templates.filter(({ archived }) => !archived);
+  const shown = showArchived ? data.templates : active;
 
   if (editingId) {
     return (
@@ -239,14 +240,14 @@ export function SkillTemplatesManager({
         </ul>
       ) : null}
 
-      {data.templates.length ? (
+      {shown.length ? (
         <section aria-labelledby="skills-own-title" className="mt-10">
           <h2 id="skills-own-title" className="mb-1 text-2xl font-bold">
             Los niveles que usas
           </h2>
           {data.readOnly ? <p className="mb-2">Tu club pasa de lo que incluye su plan: se pueden mirar, pero no cambiar.</p> : null}
           <ul>
-            {data.templates.map((template) => (
+            {shown.map((template) => (
               <li key={template.id} className="flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-club-line py-3 first:border-0">
                 <p className="min-w-[200px] flex-1">
                   <b className="block break-words text-[17px] font-semibold leading-snug">{template.name}</b>
@@ -283,9 +284,11 @@ export function SkillTemplatesManager({
             Añadir otros niveles
           </ClubButton>
         ) : null}
-        <ClubButton tone="ghost" className="font-medium text-club-soft max-sm:px-0" onClick={() => setShowArchived(!showArchived)}>
-          {showArchived ? "Ver solo los que usas" : "Ver también los que ya no usas"}
-        </ClubButton>
+        {active.length < data.templates.length ? (
+          <ClubButton tone="ghost" className="font-medium text-club-soft max-sm:px-0" onClick={() => setShowArchived(!showArchived)}>
+            {showArchived ? "Ver solo los que usas" : "Ver también los que ya no usas"}
+          </ClubButton>
+        ) : null}
       </p>
 
       <ClubDialog open={choosing && writable} onClose={() => setChoosing(false)} label="Elegir los niveles" className="m-auto max-h-[calc(100dvh-24px)]">
