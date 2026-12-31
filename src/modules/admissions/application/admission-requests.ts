@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
+import { logger } from "@/lib/logger";
 import { createOwnerAthleteIntakeInTx } from "@/modules/athletes/application/owner-athlete-intake";
 import { addFamilyAdultInTx } from "@/modules/families/application/family-adults";
 import { readWrittenPhone } from "@/modules/families/domain/guardian-contact-normalization";
@@ -32,6 +33,9 @@ import {
   type PublicTrialRequest,
   type TrialRequestStatus,
 } from "../domain/trial-request";
+import { closeBookingInTx, dropBookingInTx, eraseBookingMailsInTx, passPlaces, readClubBookings } from "@/modules/trial-booking/application/bookings";
+import type { ClubBooking } from "@/modules/trial-booking/domain/booking";
+
 import {
   assertAdmissionStorageAvailable,
   isAdmissionStorageAvailable,
@@ -65,7 +69,7 @@ const statusList = (statuses: readonly string[]) =>
 /* Público                                                                   */
 /* ------------------------------------------------------------------------ */
 
-type ResolvedLink = {
+export type ResolvedLink = {
   link_id: string;
   organization_id: string;
   organization_name: string;
@@ -76,7 +80,7 @@ type ResolvedLink = {
  * Resuelve un enlace activo: existe, está habilitado, no está revocado y su
  * academia recibe solicitudes. Cualquier otro caso devuelve `null`.
  */
-async function resolveActiveLink(
+export async function resolveActiveLink(
   client: TransactionClient | typeof db,
   rawToken: string,
   lock: boolean
@@ -98,7 +102,7 @@ async function resolveActiveLink(
   return (result.rows[0] as ResolvedLink | undefined) ?? null;
 }
 
-async function activeLocationsFor(
+export async function activeLocationsFor(
   client: TransactionClient | typeof db,
   link: ResolvedLink
 ): Promise<Array<{ id: string; name: string }>> {
@@ -182,7 +186,11 @@ export async function submitPublicTrialRequest(
   input: PublicTrialRequest,
   now: Date = new Date()
 ): Promise<PublicTrialRequestResult> {
-  return db.transaction(async (tx) => {
+  return db.transaction((tx) => submitTrialRequestInTx(tx, input, now));
+}
+
+/** The same inside the caller's transaction, with everything it checks: a booking is a request with a day (trial-booking). */
+export async function submitTrialRequestInTx(tx: TransactionClient, input: PublicTrialRequest, now: Date = new Date()): Promise<PublicTrialRequestResult> {
     await assertAdmissionStorageAvailable(tx);
     const link = await resolveActiveLink(tx, input.linkToken, true);
     if (!link) throw notReceiving();
@@ -243,7 +251,6 @@ export async function submitPublicTrialRequest(
       );
     }
     return { requestId: stored.id, replayed: true };
-  });
 }
 
 /* ------------------------------------------------------------------------ */
@@ -267,6 +274,8 @@ export type OwnerTrialRequestItem = {
   revision: number;
   convertedAthleteId: string | null;
   waitlistEntryId: string | null;
+  /** What the family booked by itself, if it did. */
+  booking?: ClubBooking;
 };
 
 export type OwnerAdmissionLink = {
@@ -415,6 +424,7 @@ export async function listOwnerTrialRequests(input: {
     total: number | string;
   };
   const rows = itemsResult.rows as Row[];
+  const bookings = await readClubBookings(organizationId, rows.filter((row) => !row.anonymized_at).map((row) => row.id));
   const counts = (countsResult.rows[0] ?? {}) as { new?: number | string; contacted?: number | string; closed?: number | string };
   const total = rows.length > 0 ? Number(rows[0]!.total) : 0;
   type LinkRow = { id: string; location_id: string | null; token: string; enabled: boolean; created_at: unknown };
@@ -440,6 +450,7 @@ export async function listOwnerTrialRequests(input: {
       revision: Number(row.revision),
       convertedAthleteId: row.converted_athlete_id,
       waitlistEntryId: row.waitlist_entry_id,
+      ...(bookings.has(row.id) ? { booking: bookings.get(row.id)! } : {}),
     })),
     total,
     hasMore: offset + rows.length < total,
@@ -550,7 +561,8 @@ export async function changeTrialRequestStatus(input: {
   status: "contacted" | "declined";
 }): Promise<TrialRequestMutationResult> {
   if (!guid.safeParse(input.requestId).success) throw requestNotFound();
-  return db.transaction(async (tx) => {
+  let dropped: Awaited<ReturnType<typeof dropBookingInTx>> = null;
+  const result = await db.transaction(async (tx) => {
     await assertAdmissionStorageAvailable(tx);
     // Mismo orden de bloqueo que la conversión: academia y después solicitud.
     await lockOrganizationForSaasMutation(tx, input.scope.organization.id);
@@ -582,8 +594,17 @@ export async function changeTrialRequestStatus(input: {
       before: { status: locked.status, revision: Number(locked.revision) },
       after: { status: input.status, revision: nextRevision },
     });
+    if (input.status === "declined") dropped = await dropBookingInTx(tx, input.scope.organization.id, locked.id);
     return { id: locked.id, status: input.status, revision: nextRevision, convertedAthleteId: null, waitlistEntryId: null };
   });
+  await afterDropping(input.scope.organization.id, dropped);
+  return result;
+}
+
+/** What it had is for the next one in the line. The change is already saved: if this fails, the next round does it. */
+async function afterDropping(organizationId: string, dropped: { groupId: string | null } | null): Promise<void> {
+  if (!dropped?.groupId) return;
+  await passPlaces(organizationId, dropped.groupId).catch((error: unknown) => logger.error("trial_booking.pass_failed", error, { organizationId }));
 }
 
 function requestDate(value: unknown): string {
@@ -692,6 +713,7 @@ export async function convertTrialRequest(input: {
       returning id
     `);
     if (updated.rows.length === 0) throw staleRequest();
+    await closeBookingInTx(tx, organizationId, locked.id);
     await appendAuditEntry(tx, {
       organizationId,
       locationId: locked.location_id,
@@ -763,6 +785,7 @@ export async function anonymizeTrialRequest(input: {
       before: { status: locked.status, revision: Number(locked.revision) },
       after: { status: locked.status, revision: nextRevision, anonymized: true },
     });
+    await eraseBookingMailsInTx(tx, input.scope.organization.id, locked.id);
     return { id: locked.id, status: locked.status, revision: nextRevision, convertedAthleteId: null, waitlistEntryId: null };
   });
 }

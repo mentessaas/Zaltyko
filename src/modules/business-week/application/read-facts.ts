@@ -16,6 +16,8 @@ import { pendingFeesByFamily } from "@/modules/owner-directory/application/pendi
 import { getOwnerAttentionItems } from "@/modules/owner-dashboard/application/attention-items";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
+
 import type { ClubFacts, Day, WeekDebt, WeekGroup, WeekGymnast, WeekRequest } from "../domain/facts";
 import { readMarks } from "./marks";
 
@@ -44,7 +46,7 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   const access: DirectoryAccess = { organizationId, locationIds: scope.locations.map(({ id }) => id), wholeAcademy: true, isCoach: false, canSeeFamily: true, canSeeMoney: true };
   const everySite: OwnerScope = { ...scope, selectedLocationId: null, canViewOrganizationAggregate: true };
 
-  const [withFees, withRequests, withSeasons] = await Promise.all([canSetGroupFees(), isAdmissionStorageAvailable(db), isSeasonOffered()]);
+  const [withFees, withRequests, withSeasons, withBookings] = await Promise.all([canSetGroupFees(), isAdmissionStorageAvailable(db), isSeasonOffered(), isTrialBookingOffered()]);
   const [club, looks, groupRows, gymnastRows, listRows, requestRows, coachGroups, coachNames, payers, fees, attention, marks] = await Promise.all([
     db.execute(sql`
       select academy.country_code as country,
@@ -164,9 +166,17 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
       ? db.execute(sql`
           select request.id::text as id, split_part(btrim(request.contact_name), ' ', 1) as asks, request.contact_phone as phone, request.contact_email as email,
             btrim(request.athlete_given_name) as gymnast, request.athlete_birth_year as year, (request.created_at at time zone ${zone})::date::text as "on",
-            case when request.status = 'new' then null else (coalesce(request.handled_at, request.updated_at) at time zone ${zone})::date::text end as answered
+            case when ${withBookings ? sql`booking.starts_at is not null` : sql`false`} then ${withBookings ? sql`(booking.starts_at at time zone ${zone})::date::text` : sql`null`}
+              when request.status = 'new' then null else (coalesce(request.handled_at, request.updated_at) at time zone ${zone})::date::text end as answered
           from zaltyko.admission_requests as request
+          ${withBookings
+            ? sql`left join lateral (select one.state, session.starts_at from zaltyko.trial_bookings as one
+                left join zaltyko.sessions as session on session.organization_id = one.organization_id and session.id = one.session_id and one.state = 'booked'
+                where one.organization_id = request.organization_id and one.request_id = request.id) as booking on true`
+            : sql``}
           where request.organization_id = ${org} and request.status in ('new', 'contacted') and request.anonymized_at is null
+            -- What a family booked goes by itself until its class is over: then somebody has to ask how it was.
+            ${withBookings ? sql`and (booking.state is null or booking.state = 'talk' or (booking.state = 'sent' and request.created_at < ${at}::timestamptz - interval '1 day') or (booking.state = 'booked' and booking.starts_at < ${at}::timestamptz))` : sql``}
           order by request.created_at limit 100
         `)
       : null,

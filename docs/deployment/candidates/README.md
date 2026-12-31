@@ -14,6 +14,18 @@ After applying it, nothing happens until it is chosen in Supabase, Authenticatio
 Then: one real sign-up, and the eleventh of an hour, which has to read the words of `src/lib/auth/auth-error-words.ts`.
 Walked on staging on 31-12-2026 with the hook on: ten accounts in, the eleventh refused with 429 from the page and straight to Supabase, and signing in untouched.
 To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then `drop schema zaltyko_signup cascade`.
+## 2026-12-31 — The trials that families book
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261231150000_trial_bookings_candidate.sql` | `4f3b2690dccc9f62bba5f57999e9ad92bda79fb07b9dbec8afddf0319a2f4829` | No aplicada en ningún entorno |
+
+One table, `zaltyko.trial_bookings`, new and empty, with row level security forced and nothing for direct clients (docs/producto/reservar-prueba.md). It names
+nobody: it hangs from `admission_requests` and goes with it. Deploy the code that knows it first: the return of data of an academy stops at a table it does not know.
+`tests/trial-booking-pg.test.ts` applies it, tries it and takes it away.
+
+Runtime compatibility: without it, or with `ZALTYKO_TRIAL_BOOKING_ENABLED` off, the link of the club opens the form of always, `/prueba/…` answers 404 and the job does
+nothing. To undo it, unschedule `zaltyko-trial-bookings` and drop the table.
 
 ## 2026-12-28 — Events between clubs
 

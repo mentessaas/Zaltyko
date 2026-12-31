@@ -3,11 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { courseText, RulesForm } from "@/components/club/home/RulesForm";
-import { NO_RULES, type ClubRulesView } from "@/modules/club-rules/domain/rules";
+import { NO_RULES, SPORT_WORDS, type ClubRulesView } from "@/modules/club-rules/domain/rules";
 
 const view = (more: Partial<ClubRulesView> = {}): ClubRulesView => ({
   seen: null, rules: NO_RULES, proposed: { start: 9, end: 6, ask: 5 },
-  groups: [{ id: "a", name: "Iniciación", known: null }, { id: "b", name: "Alevín", known: "gr" }], ...more,
+  groups: [{ id: "a", name: "Iniciación", known: null, competes: false, ages: null }, { id: "b", name: "Alevín", known: "gr", competes: false, ages: null }], currency: "EUR", words: SPORT_WORDS, ...more,
 });
 let sent: unknown[];
 beforeEach(() => {
