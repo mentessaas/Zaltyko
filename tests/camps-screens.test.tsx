@@ -50,7 +50,8 @@ describe("the club", () => {
   it("says with how many it loses money, and goes back to the proposal", () => {
     home();
     fireEvent.click(screen.getByRole("button", { name: /rítmica/i }));
-    fireEvent.change(screen.getByLabelText("Lo que te cuesta a ti (EUR)"), { target: { value: "800" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar algo antes" }));
+    fireEvent.change(screen.getByLabelText("Te cuesta a ti (EUR)"), { target: { value: "800" } });
     expect(screen.getByRole("status").textContent).toMatch(/Con 10 pierdes 50\s€\. No pierdes desde 11\./u);
     fireEvent.change(screen.getByLabelText("Mínimo para que salga"), { target: { value: "11" } });
     expect(screen.getByRole("status").textContent).toBe("No pierdes desde 11.");

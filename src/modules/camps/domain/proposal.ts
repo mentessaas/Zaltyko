@@ -32,8 +32,9 @@ export function easter(year: number): string {
   const n = h + l - 7 * m + 114;
   return `${year}-${String(Math.floor(n / 31)).padStart(2, "0")}-${String((n % 31) + 1).padStart(2, "0")}`;
 }
-/** Days that a club has to fill it. With less, that week is not proposed. */
+/** Days that a club has to fill it: with less, that week is not proposed, and with many more it is not the next one. */
 const AHEAD = 21;
+const SOON = 130;
 
 /** The plan of the day, the places and what to bring are ours, for a coach of each sport to read. */
 const SPORTS: Readonly<Record<ClubSport, Omit<CampProposal, "name" | "startsOn" | "priceCents" | "minimum" | "opensAt" | "closesAt"> & { euros: number }>> = {
@@ -72,8 +73,9 @@ export function proposeCamp(sport: ClubSport, country: string, currency: string,
   const { euros, ...of } = SPORTS[sport];
   const words = WORDS[country] ?? { snack: "Descanso y algo de comer", beam: "viga" };
   const said = (text: string) => text.replace("{snack}", words.snack).replace("{beam}", words.beam);
-  const holy = plus(easter(Number(today.slice(0, 4))), -6);
-  const inTime = country === "ES" && plus(today, AHEAD) <= holy;
+  const year = Number(today.slice(0, 4));
+  const holy = [year, year + 1].map((one) => plus(easter(one), -6)).find((monday) => plus(today, AHEAD) <= monday)!;
+  const inTime = country === "ES" && holy <= plus(today, SOON);
   return {
     ...of, minimum: 10, opensAt: "09:00", closesAt: "14:00",
     name: inTime ? "Campus de Semana Santa" : country === "MX" ? "Curso de verano" : "Campus",
@@ -82,6 +84,14 @@ export function proposeCamp(sport: ClubSport, country: string, currency: string,
     day: of.day.map(({ at, what }) => ({ at, what: said(what) })),
     week: of.week.map(said),
   };
+}
+
+/** Ten days before, or as soon as it can be. */
+export function decideFor(startsOn: string, today: string): string {
+  if (!isDay(startsOn)) return "";
+  const ten = plus(startsOn, -10);
+  const tomorrow = plus(today, 1);
+  return ten > today ? ten : tomorrow < startsOn ? tomorrow : startsOn;
 }
 
 /** The days of a camp: from Monday to Friday, or the ones there are if it is only a weekend. */

@@ -56,7 +56,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
   const rows = (state: ClubSignup["state"]) => signups.filter((one) => one.state === state);
   const list = rows("in").map((one) => `${one.name} (${one.birthYear}). ${one.contact}${one.phone ? `, ${one.phone}` : ""}`).join("\n");
   const erased = signups.some(({ name }) => name === null);
-  const box = "grid gap-4 rounded-[22px] bg-club-bg p-5 shadow-[0_0_0_1px_var(--club-line)]";
+  const box = "grid grid-cols-[minmax(0,1fr)] gap-4 rounded-[22px] bg-club-bg p-5 shadow-[0_0_0_1px_var(--club-line)]";
 
   const people = (heading: string, all: ClubSignup[], extra?: (one: ClubSignup) => ReactNode) => all.length ? (
     <section aria-label={heading} className="grid gap-1">
@@ -85,7 +85,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
   const takeOut = (one: ClubSignup) => canChange ? <ClubButton tone="ghost" disabled={held} aria-label={`Quitar a ${one.name}`} onClick={() => { setError(""); setOpen({ remove: one }); }}>Quitar</ClubButton> : null;
 
   return (
-    <div className="mx-auto grid max-w-[860px] gap-5">
+    <div className="mx-auto grid max-w-[860px] grid-cols-[minmax(0,1fr)] gap-5">
       <Link href={`/owner/campus?${query}`} className="min-h-11 justify-self-start py-2 font-semibold underline underline-offset-4">Todos los campus</Link>
       <section style={groupVars(SPORT_LOOKS[camp.sport])} className={box}>
         <div className="flex items-center gap-3.5">
@@ -95,7 +95,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
             <h1 className="text-[30px] font-bold leading-tight">{title}</h1>
           </div>
         </div>
-        <p className="text-club-soft"><span className="first-letter:uppercase">{sportName}</span>. {spanText(camp.startsOn, camp.endsOn)}, de {camp.opensAt.replace(/^0/, "")} a {camp.closesAt.replace(/^0/, "")}. {camp.priceCents ? cash(camp.priceCents) : "Gratis"}.</p>
+        <p className="text-club-soft first-letter:uppercase">{sportName}. {spanText(camp.startsOn, camp.endsOn)}, de {camp.opensAt.replace(/^0/, "")} a {camp.closesAt.replace(/^0/, "")}. {camp.priceCents ? cash(camp.priceCents) : "Gratis"}.</p>
         {off ? null : (
           <>
             <div role="img" aria-label={`${count.in} de ${camp.places} plazas. Mínimo, ${camp.minimum}`} className="relative h-[18px] rounded-full bg-club-fill-2">
@@ -151,7 +151,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
       </section>
 
       <ClubDialog open={open === "change"} onClose={() => setOpen(null)} label="Cambiar el campus" keep className="m-auto max-h-[calc(100dvh-24px)] w-[min(760px,calc(100vw-24px))]">
-        <div className="grid gap-5 p-4 sm:p-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-4 sm:p-6">
           <h2 className="text-[28px] font-bold">Cambiar algo</h2>
           {count.in + count.waiting ? <p className="text-club-soft">Si cambias los días, las horas, el sitio o el precio, se lo decimos a {families(count.in + count.waiting)}.</p> : null}
           <CampForm key={camp.version} sport={camp.sport} proposal={proposal} camp={toInput(camp)} currency={camp.currency} today={today} busy={held && busy} error={error} label="Guardar" onCancel={() => setOpen(null)}

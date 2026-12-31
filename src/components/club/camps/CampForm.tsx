@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { amountText, parseAmount } from "../fees/amounts";
 import { money } from "@/modules/business-week/domain/words";
 import type { CampInput } from "@/modules/camps/domain/camp";
-import { breaksEven, campDays, shiftDay, type CampProposal } from "@/modules/camps/domain/proposal";
+import { breaksEven, campDays, decideFor, shiftDay, type CampProposal } from "@/modules/camps/domain/proposal";
 import type { ClubSport } from "@/modules/club-rules/domain/rules";
 import { plus } from "@/modules/group-season/domain/dates";
 import { fullDay } from "@/modules/group-season/domain/words-of-days";
@@ -38,15 +38,11 @@ export function CampForm({ sport, proposal, camp, currency, today, busy, error: 
     const startsOn = one?.startsOn ?? proposal.startsOn ?? "";
     return {
       name: one?.name ?? proposal.name, place: one?.place ?? "", startsOn, endsOn: one?.endsOn ?? (startsOn && plus(startsOn, 4)), opensAt: one?.opensAt ?? proposal.opensAt, closesAt: one?.closesAt ?? proposal.closesAt,
-      decideOn: one?.decideOn ?? decideFor(startsOn), price: priceText(one ? one.priceCents : proposal.priceCents), cost: priceText(one?.costCents ?? null), places: String(one?.places ?? proposal.places), minimum: String(one?.minimum ?? proposal.minimum),
+      decideOn: one?.decideOn ?? decideFor(startsOn, today), price: priceText(one ? one.priceCents : proposal.priceCents), cost: priceText(one?.costCents ?? null), places: String(one?.places ?? proposal.places), minimum: String(one?.minimum ?? proposal.minimum),
       ageFrom: String(one?.ageFrom ?? proposal.ages[0]), ageTo: String(one?.ageTo ?? proposal.ages[1]), bring: one ? (one.bring ?? "") : proposal.bring, outsiders: one?.outsiders ?? true, showsPlan: one?.showsPlan ?? true,
       day: one?.day ?? proposal.day, week: one?.week ?? proposal.week,
     };
   };
-  function decideFor(startsOn: string) {
-    const ten = startsOn && plus(startsOn, -10);
-    return ten && ten <= today ? (plus(today, 1) < startsOn ? plus(today, 1) : startsOn) : ten;
-  }
   const priceText = (cents: number | null) => (cents === null ? "" : cents === 0 ? "0" : amountText(cents));
   const [data, setData] = useState(() => from(camp));
   const [error, setError] = useState("");
@@ -93,13 +89,17 @@ export function CampForm({ sport, proposal, camp, currency, today, busy, error: 
     </label>
   );
   const pair = "grid gap-4 sm:grid-cols-2";
+  /** Short ones: two in a row also on a phone. */
+  const two = "grid grid-cols-2 items-end gap-3";
   const box = "grid gap-4 rounded-[18px] border-2 border-club-line p-4";
   return (
     <form onSubmit={submit} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className={pair}>
         {field("name", "Cómo se llama", { maxLength: 60 })}
         {field("place", "Dónde, si hace falta decirlo", { maxLength: 120 })}
-        <label className={label_}>Empieza<input type="date" min={plus(today, 1)} value={data.startsOn} onChange={(event) => change({ startsOn: event.target.value, endsOn: event.target.value && plus(event.target.value, 4), decideOn: decideFor(event.target.value) })} className={fieldClass} /></label>
+      </div>
+      <div className={two}>
+        <label className={label_}>Empieza<input type="date" min={plus(today, 1)} value={data.startsOn} onChange={(event) => change({ startsOn: event.target.value, endsOn: event.target.value && plus(event.target.value, 4), decideOn: decideFor(event.target.value, today) })} className={fieldClass} /></label>
         <label className={label_}>Acaba<input type="date" min={data.startsOn} value={data.endsOn} onChange={(event) => change({ endsOn: event.target.value })} className={fieldClass} /></label>
         <label className={label_}>Cada día, desde las<input type="time" value={data.opensAt} onChange={(event) => change(event.target.value ? { opensAt: event.target.value, day: shiftDay(data.day, data.opensAt, event.target.value) } : {})} className={fieldClass} /></label>
         <label className={label_}>Hasta las<input type="time" value={data.closesAt} onChange={(event) => change(event.target.value ? { closesAt: event.target.value } : {})} className={fieldClass} /></label>
@@ -107,9 +107,9 @@ export function CampForm({ sport, proposal, camp, currency, today, busy, error: 
 
       <fieldset className={box}>
         <legend className="px-1 text-xl font-bold">El dinero</legend>
-        <div className={pair}>
-          {field("price", `Lo que paga cada familia (${currency})`, { inputMode: "decimal" })}
-          {field("cost", `Lo que te cuesta a ti (${currency})`, { inputMode: "decimal", placeholder: "Si lo sabes" })}
+        <div className={two}>
+          {field("price", `Paga cada familia (${currency})`, { inputMode: "decimal" })}
+          {field("cost", `Te cuesta a ti (${currency})`, { inputMode: "decimal", placeholder: "Si lo sabes" })}
           {field("minimum", "Mínimo para que salga", { inputMode: "numeric", maxLength: 3 })}
           {field("places", "Plazas", { inputMode: "numeric", maxLength: 3 })}
         </div>
@@ -121,9 +121,11 @@ export function CampForm({ sport, proposal, camp, currency, today, busy, error: 
         {camp ? null : <p className="text-club-soft">{proposal.why}</p>}
       </fieldset>
 
-      <div className={pair}>
+      <div className={two}>
         {field("ageFrom", "Desde los años que cumple", { inputMode: "numeric", maxLength: 2 })}
-        {field("ageTo", "Hasta los", { inputMode: "numeric", maxLength: 2 })}
+        {field("ageTo", "Hasta los años que cumple", { inputMode: "numeric", maxLength: 2 })}
+      </div>
+      <div className={pair}>
         <label className={label_}>El día de decidir si sale<input type="date" max={data.startsOn} value={data.decideOn} onChange={(event) => change({ decideOn: event.target.value })} className={fieldClass} /></label>
       </div>
       <label className={label_}>Qué tienen que traer<textarea value={data.bring} maxLength={400} rows={3} onChange={(event) => change({ bring: event.target.value })} className={`${fieldClass} py-3`} /></label>

@@ -14,7 +14,9 @@ describe("what Zaltyko proposes", () => {
   it("knows Holy Week, and only proposes it in Spain and in time", () => {
     expect([2025, 2026, 2027, 2028, 2030].map(easter)).toEqual(["2025-04-20", "2026-04-05", "2027-03-28", "2028-04-16", "2030-04-21"]);
     expect(proposeCamp("gr", "ES", "EUR", "2027-01-11")).toMatchObject({ name: "Campus de Semana Santa", startsOn: "2027-03-22", priceCents: 7500 });
-    expect(proposeCamp("gr", "ES", "EUR", "2027-03-10")).toMatchObject({ name: "Campus", startsOn: null });
+    // In December it is already the one of March, and in summer it is not the next one.
+    expect(proposeCamp("gr", "ES", "EUR", "2026-12-31").startsOn).toBe("2027-03-22");
+    for (const day of ["2027-03-10", "2027-07-01"]) expect(proposeCamp("gr", "ES", "EUR", day)).toMatchObject({ name: "Campus", startsOn: null });
   });
   it("asks what it does not know of another country, and never puts the one of Spain", () => {
     for (const country of ["MX", "CL", "AR", "US"]) {

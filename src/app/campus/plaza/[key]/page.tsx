@@ -22,9 +22,9 @@ export default async function CampPlacePage({ params }: { params: Promise<{ key:
   if (!view) notFound();
   const { camp } = view;
   return (
-    <EntryShell title={placeTitle(view)} description={camp.club} backHref="/" backLabel="Qué es Zaltyko" look={SPORT_LOOKS[camp.sport]}>
-      <div className="grid gap-5">
-        {camp.status === "cancelled" || view.state === "out" ? null : <Poster club={camp.club} sport={camp.sport} sportName={camp.sportName} name={camp.name} when={camp.when} facts={`${camp.hours}. ${camp.price ?? "Gratis"}${camp.place ? `. ${camp.place}` : ""}`} heading="p" />}
+    <EntryShell title={placeTitle(view)} description={`${camp.name}, ${camp.club}`} backHref="/" backLabel="Qué es Zaltyko" look={SPORT_LOOKS[camp.sport]}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        {camp.status === "cancelled" || view.state === "out" ? null : <Poster camp={camp} />}
         <PlacePage view={view} />
       </div>
     </EntryShell>

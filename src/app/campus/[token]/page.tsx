@@ -21,10 +21,10 @@ export default async function PublicCampPage({ params }: { params: Promise<{ tok
   if (!camp) notFound();
   return (
     <EntryShell title={camp.status === "cancelled" ? `No se hace: ${camp.name}` : camp.name} description={camp.club} backHref="/" backLabel="Qué es Zaltyko" look={SPORT_LOOKS[camp.sport]}>
-      <div className="grid gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
         {camp.status === "cancelled" ? <p>{camp.club} lo ha cancelado. Escríbele si tienes dudas.</p> : (
           <>
-            <Poster club={camp.club} sport={camp.sport} sportName={camp.sportName} name={camp.name} when={camp.when} facts={`${camp.hours}. ${camp.price ?? "Gratis"}${camp.place ? `. ${camp.place}` : ""}`} heading="p" />
+            <Poster camp={camp} />
             <CampPage camp={camp} />
           </>
         )}
