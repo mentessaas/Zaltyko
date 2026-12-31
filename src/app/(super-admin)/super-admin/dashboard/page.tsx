@@ -6,10 +6,22 @@ import { getCurrentProfile } from "@/lib/authz";
 import { getGlobalStats, getRecentEvents } from "@/lib/superAdminService";
 import { SuperAdminDashboard } from "../components/SuperAdminDashboard";
 import { getDevSessionFromCookieStore } from "@/lib/dev-session";
+import { AdminToday } from "@/components/club/admin/AdminToday";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { loadDeskClubs, loadDeskWeek } from "@/modules/admin-desk/application/desk";
+import { firstClubsPlacesLeft } from "@/modules/saas-billing/application/first-clubs";
+
+import { requireAdminViewer } from "../viewer";
 
 export const dynamic = "force-dynamic";
 
 export default async function SuperAdminDashboardPage() {
+  if (isNewUiEnabled()) {
+    const { userId, name } = await requireAdminViewer();
+    const now = new Date();
+    const [clubs, week, placesLeft] = await Promise.all([loadDeskClubs(userId), loadDeskWeek(now), firstClubsPlacesLeft()]);
+    return <AdminToday clubs={clubs} week={week} placesLeft={placesLeft} me={name} now={now} />;
+  }
   const cookieStore = await cookies();
   const supabase = await createClient(cookieStore);
   const devSession = await getDevSessionFromCookieStore(cookieStore);
