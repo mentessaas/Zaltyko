@@ -109,9 +109,9 @@ export function SeasonRows({ groups, out, once, locked, onToggle, onOnce }: { gr
   );
 }
 
-/** They owe an instalment and nobody is written down as who pays. */
-export function SeasonHeld({ groups, href }: { groups: readonly SeasonGroup[]; href: string }) {
-  const held = [...new Set(groups.flatMap((group) => group.held))];
+/** They owe an instalment, nobody is written down as who pays, and there is nobody to ask for: `asked` are the homes that are asked above. */
+export function SeasonHeld({ groups, asked, href }: { groups: readonly SeasonGroup[]; asked: ReadonlySet<string>; href: string }) {
+  const held = [...new Set(groups.flatMap((group) => group.held).flatMap(({ name, familyId }) => (familyId && asked.has(familyId) ? [] : [name])))];
   if (!held.length) return null;
   return (
     <p className="mt-6 max-w-[60ch]">

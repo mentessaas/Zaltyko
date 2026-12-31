@@ -133,6 +133,14 @@ export function MonthFees(props: MonthFeesProps) {
     : month.held.flatMap(({ key, who, payer }): FamilyToAsk[] =>
         payer && adults?.[key]?.length ? [{ familyId: key, who, adults: adults[key] }] : []
       );
+  // Whoever has only an instalment is not in the fees of the month: she is asked here as well.
+  if (!readOnly)
+    for (const { name: girl, familyId } of season.flatMap(({ held }) => held)) {
+      if (!familyId || !adults?.[familyId]?.length) continue;
+      const there = toAsk.find((family) => family.familyId === familyId);
+      if (!there) toAsk.push({ familyId, who: girl, adults: adults[familyId] });
+      else if (!there.who.includes(girl)) there.who = joinNames([there.who, girl]);
+    }
   const last = lastDueDate(period, today);
   const plazos = bills.reduce((sum, { athleteIds }) => sum + athleteIds.length, 0);
   const toPrepare = chosen.length + plazos;
@@ -451,7 +459,7 @@ export function MonthFees(props: MonthFeesProps) {
       {toAsk.length && (ready.length || prepared) ? (
         <WhoPays organizationId={organizationId} period={period} families={toAsk} stage={false} />
       ) : null}
-      <SeasonHeld groups={season} href={`/owner/athletes?${new URLSearchParams({ organizationId })}`} />
+      <SeasonHeld groups={season} asked={new Set(toAsk.map(({ familyId }) => familyId))} href={`/owner/athletes?${new URLSearchParams({ organizationId })}`} />
       <Held
         {...props}
         month={{ ...month, held: month.held.filter(({ key }) => !toAsk.some(({ familyId }) => familyId === key)) }}

@@ -107,7 +107,7 @@ describe.skipIf(!disposablePgEnabled)("the course of a group in instalments, on 
 
   it("says what falls in the month, for whom, and who has nobody to pay", async () => {
     const [group] = await month(first.slice(0, 7));
-    expect(group).toMatchObject({ name: "Base 4", onceCents: 45_000, held: ["Lola Rey"], due: [{ at: 0, cents: 24_300, dueOn: first }] });
+    expect(group).toMatchObject({ name: "Base 4", onceCents: 45_000, held: [{ name: "Lola Rey", familyId: null }], due: [{ at: 0, cents: 24_300, dueOn: first }] });
     expect(group!.due[0]!.athleteIds.map((id) => group!.names[id])).toEqual(["Nora Gil", "Vega Moreno"]);
     expect(group!.once).toHaveLength(2);
   });

@@ -75,7 +75,7 @@ export async function MonthFeesScreen({
   // The page lets in the owner and administrators; saying who pays asks for every site too.
   const adults =
     scope.member.locationScopeMode === "all"
-      ? await adultsWithoutPayer(db, organizationId, month.held.flatMap(({ key, payer }) => (payer ? [key] : [])))
+      ? await adultsWithoutPayer(db, organizationId, [...new Set([...month.held.flatMap(({ key, payer }) => (payer ? [key] : [])), ...season.flatMap(({ held }) => held.flatMap(({ familyId }) => familyId ?? []))])])
       : undefined;
   return (
     <ClubShell

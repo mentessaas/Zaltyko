@@ -90,7 +90,7 @@ describe("how a group pays its course", () => {
 });
 
 const GROUP: SeasonGroup = {
-  groupId: "b4", name: "Base 4", currency: "EUR", onceCents: 70_000, names: { a: "Ana Gil", b: "Bea Rey", c: "Carla Paz" }, once: ["a", "b", "c"], held: ["Lola Mar"],
+  groupId: "b4", name: "Base 4", currency: "EUR", onceCents: 70_000, names: { a: "Ana Gil", b: "Bea Rey", c: "Carla Paz" }, once: ["a", "b", "c"], held: [{ name: "Lola Mar", familyId: "f-lola" }],
   due: [{ at: 0, name: "Curso 2026-27, plazo 1 de 3", cents: 24_300, dueOn: "2026-10-15", athleteIds: ["a", "b", "c"] }],
 };
 const month = (extra: Partial<MonthFeesProps> = {}) => <MonthFees organizationId="org" locationId="norte" sites={[]} period="2026-10" today="2026-10-01" month={{ ready: [], held: [], done: [], later: [] }} looks={{}} groupFees season={[GROUP]} {...extra} />;
@@ -126,6 +126,14 @@ describe("the instalments among the fees of the month", () => {
     answer = () => Response.json({ detail: "Algo ha cambiado mientras lo preparabas. Míralo otra vez." }, { status: 409 });
     await userEvent.click(screen.getByRole("button", { name: "Preparar 3 cuotas" }));
     expect((await screen.findByRole("alert")).textContent).toBe("No ha salido la de Base 4, primer plazo. Algo ha cambiado mientras lo preparabas. Míralo otra vez.");
+  });
+
+  it("asks who pays on the same screen, also when the whole club pays by the course", async () => {
+    const waiting = { ...GROUP, due: [], once: [] };
+    render(month({ season: [waiting], adults: { "f-lola": [{ guardianId: "g1", name: "Paz Mar" }] } }));
+    expect(screen.queryByText(/Ir a Gimnastas/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Sí, paga Paz Mar" }));
+    expect(asked[0]).toMatchObject({ url: "/api/v1/owner/families/payers", body: { period: "2026-10", payers: [{ familyId: "f-lola", guardianId: "g1" }] } });
   });
 
   it("goes in parts when a group is very big", () => {

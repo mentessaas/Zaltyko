@@ -105,6 +105,8 @@ export interface SeasonGymnast extends Payer {
   name: string;
   /** Whether it can be written down: she has one home, and somebody who pays in it. */
   ready: boolean;
+  /** Her home, when it is only one. */
+  familyId: string | null;
 }
 
 /** Who is in each group and what of the course she has been charged. A site of the screen, and only what is not voided. */
@@ -121,7 +123,10 @@ async function readPayers(executor: Executor, organizationId: string, groupIds: 
           join zaltyko.guardians as adult on adult.organization_id = one.organization_id and adult.id = one.guardian_id and adult.is_active
           where one.organization_id = home.organization_id and one.family_id = home.id and one.ends_on is null
         ) as payer on true
-        where kin.organization_id = athlete.organization_id and kin.athlete_id = athlete.id and kin.ends_on is null) is true as ready
+        where kin.organization_id = athlete.organization_id and kin.athlete_id = athlete.id and kin.ends_on is null) is true as ready,
+      (select case when count(distinct home.id) = 1 then min(home.id::text) end from zaltyko.family_members as kin
+        join zaltyko.families as home on home.organization_id = kin.organization_id and home.id = kin.family_id and home.is_active
+        where kin.organization_id = athlete.organization_id and kin.athlete_id = athlete.id and kin.ends_on is null) as "familyId"
     from zaltyko.group_memberships as member
     join zaltyko.athletes as athlete on athlete.organization_id = member.organization_id and athlete.id = member.athlete_id and athlete.is_active
     join zaltyko.people as person on person.organization_id = athlete.organization_id and person.id = athlete.person_id
@@ -144,7 +149,7 @@ export interface SeasonMonthGroup {
   /** Who may pay the whole course now. */
   once: string[];
   /** They owe it and it cannot be written down yet: who pays is missing. */
-  held: string[];
+  held: Array<{ name: string; familyId: string | null }>;
 }
 
 /** What the groups of one site that pay by the course have to prepare in a month. The caller has checked who asks. */
@@ -165,7 +170,10 @@ export async function readSeasonMonth(executor: Executor, organizationId: string
     return {
       groupId: id, name, currency: fee.currency, onceCents: onceOf(fee), due, once: canPayAtOnce(fee, ready, due),
       names: Object.fromEntries(ready.map((one) => [one.athleteId, one.name])),
-      held: dueIn(fee, all.filter((one) => !one.ready), period, today).flatMap(({ athleteIds }) => athleteIds).filter((athleteId, at, them) => them.indexOf(athleteId) === at).map((athleteId) => all.find((one) => one.athleteId === athleteId)!.name),
+      held: dueIn(fee, all.filter((one) => !one.ready), period, today).flatMap(({ athleteIds }) => athleteIds).filter((athleteId, at, them) => them.indexOf(athleteId) === at).map((athleteId) => {
+        const one = all.find((girl) => girl.athleteId === athleteId)!;
+        return { name: one.name, familyId: one.familyId };
+      }),
     };
   });
 }
