@@ -128,12 +128,12 @@ export const IMPLEMENTED_HIGHLIGHTS = [
     id: "equipo",
     title: "Tus entrenadoras, con su propia cuenta",
     featureName: "Acceso de entrenadoras por invitación, limitado a las sesiones de hoy y al pase de lista de sus sedes",
-    text: "Invitas a cada entrenadora desde Equipo con su rol y sus sedes. Zaltyko no envía el correo: copias el enlace y se lo pasas tú (es de un solo uso y caduca a los 7 días). Entra con su propia cuenta y solo llega a las sesiones de hoy y al pase de lista de sus sedes: no ve cobros, el plan ni la configuración de la academia.",
+    text: "Invitas a cada entrenadora desde Club con su rol y sus sedes. Zaltyko no envía el correo: copias el enlace y se lo pasas tú (es de un solo uso y caduca a los 7 días). Entra con su propia cuenta y solo llega a las sesiones de hoy y al pase de lista de sus sedes: no ve cobros, el plan ni la configuración de la academia.",
     evidence: {
-      route: "/owner/staff y /staff/accept (PR 277)",
+      route: "/owner/club y /staff/accept (PR 277)",
       files: [
-        "src/app/owner/staff/page.tsx",
-        "src/components/owner/OwnerTeamAccessPanel.tsx",
+        "src/app/owner/club/page.tsx",
+        "src/components/club/home/InviteForm.tsx",
         "src/modules/staff/application/canonical-team-access.ts",
         "src/modules/owner-dashboard/domain/coach-access.ts",
         "docs/deployment/candidates/20261105120000_canonical_team_access_candidate.sql",

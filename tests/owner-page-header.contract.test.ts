@@ -26,7 +26,6 @@ function listSources(dir: string): string[] {
 const OWNER_SOURCES = [
   ...listSources("src/app/owner"),
   ...listSources("src/components/owner-dashboard"),
-  ...listSources("src/components/owner"),
 ].map((file) => ({ file, source: readFileSync(file, "utf8") }));
 
 const ALL_SOURCES = listSources("src").map((file) => ({ file, source: readFileSync(file, "utf8") }));
@@ -46,7 +45,6 @@ const PAGE_HEADER_SCREENS = [
   "src/components/owner-dashboard/OwnerGroupsManager.tsx",
   "src/components/owner-dashboard/OwnerMonthlyInvoiceWorkspace.tsx",
   "src/components/owner-dashboard/OwnerSaasBillingManager.tsx",
-  "src/components/owner-dashboard/OwnerStaffManager.tsx",
   "src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx",
   "src/app/familia/page.tsx",
   "src/app/familia/cuotas/page.tsx",

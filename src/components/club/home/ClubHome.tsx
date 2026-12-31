@@ -84,7 +84,7 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
   const active = academy?.locations.filter(({ isActive }) => isActive) ?? [];
   const jumps = [
     ...(canWrite ? [{ href: `/owner/avisos?${query}`, label: "Escribir a las familias" }] : []),
-    ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Fichas del equipo" }] : []),
+    ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Quién no tiene cuenta" }] : []),
     ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y más ajustes" }] : []),
     ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso y avisos de las familias" }]),
     ...(role === "coach"
