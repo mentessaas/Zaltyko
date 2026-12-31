@@ -570,7 +570,7 @@ export function OwnerTrialRequestsWorkspace({
               <ul className="mt-2">{used.map(linkRow)}</ul>
               {unused.length ? (
                 <details className="mt-1">
-                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Un enlace para cada sede</summary>
+                  <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Un enlace para cada sede</summary>
                   <ul>{unused.map(linkRow)}</ul>
                 </details>
               ) : null}
