@@ -192,7 +192,6 @@
   "src/components/owner-dashboard/OwnerSignOutButton.tsx",
   "src/components/owner-dashboard/OwnerSummaryHero.tsx",
   "src/components/owner-dashboard/OwnerTodaySessionsPanel.tsx",
-  "src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx",
   "src/components/owner-dashboard/OwnerWorkspaceNavigation.tsx",
   "src/components/owner-dashboard/OwnerWorkspacePageShell.tsx",
   "src/components/owner-dashboard/PaymentReminderSettingsForm.tsx",

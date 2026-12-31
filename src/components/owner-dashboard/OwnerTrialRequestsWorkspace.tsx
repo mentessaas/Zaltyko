@@ -2,31 +2,29 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Inbox, Mail, MessageCircle, Phone } from "lucide-react";
 
-import {
-  trialRequestShareUrl,
-  trialRequestStatusLabels,
-  type TrialRequestStatus,
-} from "@/modules/admissions/domain/trial-request";
+import { trialRequestShareUrl, type TrialRequestStatus } from "@/modules/admissions/domain/trial-request";
 
 import { clubLine, EXPERIENCE_WORDS, type ClubBooking } from "@/modules/trial-booking/domain/booking";
 import { whatsappHref } from "@/components/club/gymnasts/facts";
 import { familyAnswers, familyMatch, familyMeans, familyQuestion } from "@/components/club/gymnasts/same-family";
 import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
-import { ownerTab, ownerTone, ownerUi } from "./owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
+import { ClubDialog } from "@/components/club/ClubDialog";
+import { ClubNotice } from "@/components/club/ClubNotice";
+import { ClubButton, Segmented } from "@/components/club/controls";
+import { EmptyStage, StageHeader } from "@/components/club/EmptyStage";
+import { fieldClass } from "@/components/club/schedule/fields";
 
 const ENDPOINT = "/api/v1/owner/trial-requests";
 const PAGE_SIZE = 25;
 const RELATIONSHIPS = ["parent", "legal_guardian", "foster_guardian", "other"] as const;
 type Relationship = (typeof RELATIONSHIPS)[number];
 const relationshipLabels: Record<Relationship, string> = {
-  parent: "Madre, padre o progenitor",
-  legal_guardian: "Tutor legal",
-  foster_guardian: "Acogida o guarda",
-  other: "Otra relación responsable",
+  parent: "Su madre o su padre",
+  legal_guardian: "Quien tiene su tutela",
+  foster_guardian: "Su familia de acogida",
+  other: "Otra persona que responde por ella",
 };
 
 type Location = { id: string; name: string };
@@ -59,10 +57,7 @@ type RequestPage = {
   links: AdmissionLink[];
   canManage: boolean;
 };
-type LoadState =
-  | { kind: "loading" }
-  | { kind: "ready"; data: RequestPage }
-  | { kind: "error"; message: string };
+type LoadState = { kind: "loading" } | { kind: "ready"; data: RequestPage } | { kind: "error"; message: string };
 
 const dateFormatter = new Intl.DateTimeFormat("es-ES", {
   day: "numeric",
@@ -76,13 +71,13 @@ async function problemDetail(response: Response, fallback: string): Promise<stri
   return typeof body?.detail === "string" && body.detail.trim() ? body.detail : fallback;
 }
 
-function statusChip(status: TrialRequestStatus): string {
-  // Nueva: pendiente de responder (aviso en ocre); contactada: en curso (tapiz);
-  // cerrada: en reposo (polvo).
-  if (status === "new") return ownerTone.chipWarning;
-  if (status === "contacted") return ownerTone.chipActive;
-  return ownerTone.chipRest;
-}
+/** What became of it. A new one says nothing: it is what the title counts. */
+const STATE: Record<Exclude<TrialRequestStatus, "new">, string> = {
+  contacted: "Ya has hablado con su familia",
+  converted: "Ya tiene su ficha",
+  waitlisted: "Espera plaza",
+  declined: "No viene",
+};
 
 export function OwnerTrialRequestsWorkspace({
   organizationId,
@@ -106,6 +101,8 @@ export function OwnerTrialRequestsWorkspace({
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const busyRef = useRef<string | null>(null);
+  /** Whose data are about to be erased: it cannot be undone. */
+  const [erasing, setErasing] = useState<RequestItem | null>(null);
   const [convertingId, setConvertingId] = useState<string | null>(null);
   /** The club already has whoever wrote: what was going to be sent waits for her answer. */
   const [match, setMatch] = useState<{ id: string; found: FamilyMatch; body: Record<string, unknown> } | null>(null);
@@ -147,7 +144,7 @@ export function OwnerTrialRequestsWorkspace({
       await navigator.clipboard.writeText(url);
       setNotice("Enlace copiado.");
     } catch {
-      setNotice("No se pudo copiar. Selecciona el enlace y cópialo a mano.");
+      setNotice("No se ha podido copiar. Tócalo y cópialo a mano.");
     }
   }
 
@@ -164,8 +161,16 @@ export function OwnerTrialRequestsWorkspace({
         body: JSON.stringify({ organizationId, ...body }),
       });
       if (!response.ok) {
-        const problem = (await response.clone().json().catch(() => null)) as { type?: unknown; errors?: unknown } | null;
-        const found = familyMatch({ kind: String(problem?.type ?? "").split("/").pop()!, errors: problem?.errors });
+        const problem = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { type?: unknown; errors?: unknown } | null;
+        const found = familyMatch({
+          kind: String(problem?.type ?? "")
+            .split("/")
+            .pop()!,
+          errors: problem?.errors,
+        });
         if (found) {
           setMatch({ id: busyKey, found, body });
           return false;
@@ -196,9 +201,9 @@ export function OwnerTrialRequestsWorkspace({
     if (ok) {
       setNotice(
         action === "disable"
-          ? "Enlace desactivado: ya no admite solicitudes."
+          ? "Enlace apagado: ya no recibe solicitudes."
           : action === "regenerate"
-            ? "Enlace nuevo creado. El anterior ya no funciona."
+            ? "Ya tienes otro enlace. El de antes no funciona."
             : "Enlace activado."
       );
     }
@@ -226,399 +231,467 @@ export function OwnerTrialRequestsWorkspace({
 
   const data = state.kind === "ready" ? state.data : null;
   const linkSlots: Array<{ locationId: string | null; label: string }> = [
-    { locationId: null, label: locations.length > 1 ? "Todas las sedes (la familia elige)" : (locations[0]?.name ?? "Academia") },
-    ...(locations.length > 1 ? locations.map((location) => ({ locationId: location.id, label: location.name })) : []),
+    { locationId: null, label: locations.length > 1 ? "Para todo el club: la familia elige la sede" : (locations[0]?.name ?? organizationName) },
+    ...(locations.length > 1 ? locations.map((location) => ({ locationId: location.id, label: `Solo ${location.name}` })) : []),
   ].filter((slot) => !locationId || slot.locationId === null || slot.locationId === locationId);
+  const linkOf = (slot: string | null) => data?.links.find((candidate) => candidate.locationId === slot) ?? null;
+  const urlOf = (slot: string | null) => {
+    const link = linkOf(slot);
+    return link?.enabled && origin ? trialRequestShareUrl(origin, link.token) : null;
+  };
+  const main = urlOf(null);
+  const waiting = data ? data.counts.new + data.counts.contacted : 0;
+  const busy = busyId !== null;
+  const converting = data?.items.find(({ id }) => id === convertingId) ?? null;
+  const share = (slot: string | null, tone: "go" | "soft") => {
+    const url = urlOf(slot);
+    const of = slot ? `: ${locations.find(({ id }) => id === slot)?.name ?? ""}` : "";
+    if (url) {
+      return (
+        <ClubButton tone={tone} aria-label={`Copiar el enlace${of}`} onClick={() => void copy(url)}>
+          Copiar el enlace
+        </ClubButton>
+      );
+    }
+    return data?.canManage ? (
+      <ClubButton tone={tone} aria-label={`Activar el enlace${of}`} disabled={busy} onClick={() => void manageLink(slot, "enable")}>
+        Activar el enlace
+      </ClubButton>
+    ) : null;
+  };
+  const problemOf = (key: string) =>
+    actionError?.id === key ? (
+      <p role="alert" className="font-semibold text-club-due">
+        {actionError.message}
+      </p>
+    ) : null;
+  const how = books
+    ? "Con tu enlace las familias reservan solas su clase de prueba, o esperan plaza si el grupo está lleno."
+    : "Con tu enlace las familias te piden una clase de prueba, y llegan aquí.";
+
+  // With nobody waiting, the button on top is the one that turns it on: it is not said twice.
+  const onTop = !main && !waiting;
+  const used = linkSlots.filter(({ locationId: site }) => (site === null ? !onTop || linkOf(null) : linkOf(site)));
+  const unused = data?.canManage ? linkSlots.filter(({ locationId: site }) => site !== null && !linkOf(site)) : [];
+  const linkRow = (slot: (typeof linkSlots)[number]) => {
+    const link = linkOf(slot.locationId);
+    const url = urlOf(slot.locationId);
+    const key = `link:${slot.locationId ?? "all"}`;
+    return (
+      <li key={key} className="grid gap-2 border-t border-club-line py-4 first:border-0">
+        <p className="font-semibold">
+          {slot.label}
+          {url ? null : <span className="font-normal text-club-soft">. {link ? "Apagado: ahora no recibe solicitudes" : "Sin activar"}</span>}
+        </p>
+        {url ? <input readOnly value={url} aria-label={`Enlace: ${slot.label}`} onFocus={(event) => event.target.select()} className={fieldClass} /> : null}
+        <p className="flex flex-wrap gap-1.5">
+          {share(slot.locationId, "soft")}
+          {data?.canManage && url ? (
+            <ClubButton
+              tone="ghost"
+              className="font-medium text-club-soft"
+              disabled={busy}
+              aria-label={`Apagar el enlace: ${slot.label}`}
+              onClick={() => void manageLink(slot.locationId, "disable")}
+            >
+              Apagarlo
+            </ClubButton>
+          ) : null}
+          {data?.canManage && link ? (
+            <ClubButton
+              tone="ghost"
+              className="font-medium text-club-soft"
+              disabled={busy}
+              aria-label={`Hacer otro enlace: ${slot.label}`}
+              onClick={() => void manageLink(slot.locationId, "regenerate")}
+            >
+              Hacer otro
+            </ClubButton>
+          ) : null}
+        </p>
+        {problemOf(key)}
+      </li>
+    );
+  };
 
   return (
-    <main className={ownerUi.page}>
-      <PageHeader
-        title="Solicitudes"
-        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando haya acuerdo, crea su ficha sin volver a escribir sus datos.`}
-        className={ownerUi.pageHeader}
-      />
-
-      {data && !data.available ? (
-        <p role="status" className={`${ownerTone.noticeWarning} mb-6`}>
-          <strong>Todavía no se puede usar.</strong> Estamos preparando el enlace para que las familias pidan una clase de
-          prueba. Mientras tanto, apunta tú a quien te escriba.
-        </p>
-      ) : null}
+    <>
+      <ClubNotice onClose={() => setNotice(null)}>{notice}</ClubNotice>
+      {!data ? (
+        <>
+          <StageHeader of="gimnastas" title="Quién quiere probar" />
+          <div className="mt-5 grid justify-items-start gap-3">
+            {state.kind === "error" ? (
+              <>
+                <p role="alert" className="font-semibold text-club-due">
+                  {state.message}
+                </p>
+                <ClubButton tone="soft" onClick={() => void load()}>
+                  Volver a intentarlo
+                </ClubButton>
+              </>
+            ) : (
+              <p role="status" className="text-club-soft">
+                Un momento…
+              </p>
+            )}
+          </div>
+        </>
+      ) : !data.available ? (
+        <EmptyStage of="gimnastas" as="h1" title="Aquí pedirán su prueba">
+          <p role="status">Todavía no se puede usar: estamos preparando el enlace para las familias. Mientras tanto, apunta tú a quien te escriba.</p>
+        </EmptyStage>
+      ) : waiting ? (
+        <StageHeader
+          of="gimnastas"
+          title={
+            books
+              ? `${waiting === 1 ? "Una familia quiere" : `${waiting} familias quieren`} probar`
+              : data.counts.new
+                ? `${data.counts.new === 1 ? "Una familia espera" : `${data.counts.new} familias esperan`} tu respuesta`
+                : `${waiting === 1 ? "Una familia" : `${waiting} familias`} con la prueba a medias`
+          }
+        >
+          <p className="mt-2 max-w-[44ch] text-lg leading-snug">Contéstales. Cuando se queden, creas su ficha sin volver a escribir nada.</p>
+        </StageHeader>
+      ) : (
+        <EmptyStage of="gimnastas" as="h1" title={main ? "Nadie espera respuesta" : "Que pidan su prueba solas"} actions={share(null, "go")}>
+          <p>{main ? "Pon tu enlace en la web, en redes o en un mensaje." : how}</p>
+          {!main && !data.canManage ? <p className="mt-2">Lo activa la dirección o la administración.</p> : null}
+        </EmptyStage>
+      )}
 
       {data?.available ? (
-        <section aria-labelledby="trial-share-title" className={`${ownerUi.card} mb-6`}>
-          <h2 id="trial-share-title" className={ownerUi.sectionTitle}>
-            Enlace para familias
-          </h2>
-          <p className={`${ownerUi.muted} mt-2`}>
-            {books
-              ? "Con él las familias reservan solas su clase de prueba, o entran en la lista de espera si el grupo está lleno. Ponlo en tu web, en redes o en un mensaje."
-              : "Solo funciona mientras esté activado. Ponlo en tu web, en redes o en un mensaje: no envía correos ni crea cuentas, y la solicitud llega aquí."}
-          </p>
-          {books && data.canManage ? (
-            <Link className={`${ownerUi.textLink} mt-2 inline-flex min-h-11 items-center`} href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "pruebas" })}`}>
-              Cambiar grupos, precio y qué traer
-            </Link>
-          ) : null}
-          <ul className="mt-4 grid gap-4">
-            {linkSlots.map((slot) => {
-              const link = data.links.find((candidate) => candidate.locationId === slot.locationId) ?? null;
-              const key = `link:${slot.locationId ?? "all"}`;
-              const busy = busyId !== null;
-              const url = link && origin ? trialRequestShareUrl(origin, link.token) : null;
-              return (
-                <li key={key} className="grid gap-2">
-                  <span className={ownerUi.smallLabel}>
-                    {slot.label} · {link?.enabled ? "Activado" : link ? "Desactivado" : "Sin enlace"}
-                  </span>
-                  {url && link?.enabled ? (
-                    <div className="flex min-w-0 gap-2">
-                      <input readOnly value={url} aria-label={`Enlace: ${slot.label}`} className={ownerUi.field} />
-                      <button
-                        type="button"
-                        className={ownerUi.iconButton}
-                        onClick={() => void copy(url)}
-                        aria-label={`Copiar enlace: ${slot.label}`}
-                      >
-                        <Copy aria-hidden="true" className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ) : null}
-                  {data.canManage ? (
-                    <div className="flex flex-wrap gap-2">
-                      {!link?.enabled ? (
-                        <button type="button" className={ownerUi.primaryButton} disabled={busy} onClick={() => void manageLink(slot.locationId, "enable")}>
-                          Activar enlace
-                        </button>
-                      ) : (
-                        <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => void manageLink(slot.locationId, "disable")}>
-                          Desactivar
-                        </button>
-                      )}
-                      {link ? (
-                        <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => void manageLink(slot.locationId, "regenerate")}>
-                          Generar enlace nuevo
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : !link?.enabled ? (
-                    <p className={ownerUi.help}>La dirección o la administración puede activarlo.</p>
-                  ) : null}
-                  {actionError?.id === key ? (
-                    <p role="alert" className={ownerUi.noticeError}>
-                      {actionError.message}
-                    </p>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {notice ? (
-        <p role="status" className={`${ownerUi.noticeInfo} mb-6`}>
-          {notice}
-        </p>
-      ) : null}
-
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <div role="tablist" aria-label="Estado de las solicitudes" className={ownerTone.tabList}>
-          {(["open", "closed"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={view === option}
-              className={ownerTab(view === option)}
-              onClick={() => {
-                setView(option);
-                setPage(1);
-              }}
-            >
-              {option === "open"
-                ? `Pendientes${data ? ` (${data.counts.new + data.counts.contacted})` : ""}`
-                : `Cerradas${data ? ` (${data.counts.closed})` : ""}`}
-            </button>
-          ))}
-        </div>
-        {locations.length > 1 ? (
-          <label className="grid min-w-[12rem] gap-1.5">
-            <span className={ownerUi.smallLabel}>Sede</span>
-            <select
-              className={ownerUi.field}
-              value={locationId ?? ""}
-              onChange={(event) => {
-                setLocationId(event.target.value || null);
-                setPage(1);
-              }}
-            >
-              <option value="">Todas mis sedes</option>
-              {locations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {location.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-      </div>
-
-      {state.kind === "loading" ? (
-        <p role="status" className={ownerUi.muted}>
-          Cargando solicitudes…
-        </p>
-      ) : state.kind === "error" ? (
-        <div role="alert" className={ownerUi.noticeError}>
-          {state.message}{" "}
-          <button type="button" className={ownerUi.textLink} onClick={() => void load()}>
-            Reintentar
-          </button>
-        </div>
-      ) : data && data.items.length === 0 ? (
-        <div className={ownerUi.emptyState}>
-          <span className={ownerUi.emptyIcon}>
-            <Inbox aria-hidden="true" className="h-5 w-5" />
-          </span>
-          <p className="font-semibold text-z-ink">
-            {view === "open" ? "No hay solicitudes pendientes" : "Todavía no hay solicitudes cerradas"}
-          </p>
-          <p className={`${ownerUi.muted} mt-1 max-w-md`}>
-            {view === "open"
-              ? "Cuando una familia use el enlace, su solicitud aparecerá aquí y al entrar en Zaltyko."
-              : "Las solicitudes pasadas a inscripción o descartadas se guardan aquí."}
-          </p>
-        </div>
-      ) : data ? (
         <>
-          {!data.canManage && view === "open" ? (
-            <p className={`${ownerUi.help} mb-3`}>
-              Pasar una solicitud a inscripción lo hace la dirección o la administración con acceso a todas las
-              sedes. Tú puedes marcarla como contactada o descartarla.
-            </p>
-          ) : null}
-          <ul className="grid gap-3">
-            {data.items.map((item) => {
-              const busy = busyId !== null;
-              return (
-                <li key={item.id} className={ownerUi.listItem}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="break-words text-base font-semibold text-z-ink">
-                        {item.anonymized ? "Datos eliminados" : item.athleteGivenName}
-                        {item.athleteBirthYear ? (
-                          <span className="font-normal text-z-soft"> · año de nacimiento {item.athleteBirthYear}</span>
-                        ) : null}
-                      </p>
-                      <p className={ownerUi.help}>
-                        {item.locationName} · {dateFormatter.format(new Date(item.createdAt))}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Segmented<"open" | "closed">
+              label="Qué solicitudes ver"
+              options={[
+                { value: "open", label: `Sin cerrar ${waiting}` },
+                { value: "closed", label: `Cerradas ${data.counts.closed}` },
+              ]}
+              value={view}
+              disabled={busy}
+              onChange={(next) => {
+                setView(next);
+                setNotice(null);
+                setPage(1);
+              }}
+            />
+            {locations.length > 1 ? (
+              <select
+                aria-label="Sede"
+                className={`${fieldClass} max-w-72`}
+                value={locationId ?? ""}
+                onChange={(event) => {
+                  setLocationId(event.target.value || null);
+                  setPage(1);
+                }}
+              >
+                <option value="">Todas mis sedes</option>
+                {locations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+
+          {data.items.length === 0 ? (
+            view === "closed" ? (
+              <p className="py-6 text-club-soft">Todavía no hay ninguna cerrada.</p>
+            ) : null
+          ) : (
+            <ul className="mt-3 grid gap-3">
+              {data.items.map((item) => {
+                const first = item.contactName.split(" ")[0];
+                const whatsapp = item.contactPhone
+                  ? whatsappHref(
+                      item.contactPhone,
+                      `Hola, ${first}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día te viene bien?`
+                    )
+                  : null;
+                const open = item.status === "new" || item.status === "contacted";
+                return (
+                  <li key={item.id} className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[26px] border border-club-line p-5 sm:p-6">
+                    <div>
+                      <h2 className="break-words text-2xl font-bold">{item.anonymized ? "Datos borrados" : item.athleteGivenName}</h2>
+                      <p className="text-club-soft">
+                        {[
+                          item.athleteBirthYear ? `Nació en ${item.athleteBirthYear}` : "",
+                          locations.length > 1 ? item.locationName : "",
+                          `lo pidió el ${dateFormatter.format(new Date(item.createdAt))}`,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                          .replace(/^./, (letter) => letter.toUpperCase())}
+                        {item.status === "new" ? null : `. ${STATE[item.status]}`}
                       </p>
                     </div>
-                    <span className={statusChip(item.status)}>{trialRequestStatusLabels[item.status]}</span>
-                  </div>
-                  {item.booking && !item.anonymized && item.status !== "converted" ? <Booked name={item.athleteGivenName} booking={item.booking} busy={busy} onYes={() => void mutate(item, "booking", { version: item.booking!.version })} /> : null}
-                  {item.anonymized ? null : (
-                    <div className="mt-3 grid gap-1 text-sm text-z-ink">
-                      <p className="break-words">
-                        <span className="font-semibold">{item.contactName}</span>
-                      </p>
-                      <p className="flex flex-wrap gap-x-4 gap-y-1">
-                        <a className={`${ownerUi.textLink} inline-flex items-center gap-1.5`} href={`mailto:${item.contactEmail}`}>
-                          <Mail aria-hidden="true" className="h-4 w-4" />
-                          <span className="break-all">{item.contactEmail}</span>
-                        </a>
-                        {item.contactPhone ? (
-                          <a className={`${ownerUi.textLink} inline-flex items-center gap-1.5`} href={`tel:${item.contactPhone.replace(/[^+0-9]/g, "")}`}>
-                            <Phone aria-hidden="true" className="h-4 w-4" />
-                            {item.contactPhone}
-                          </a>
-                        ) : null}
-                        {item.contactPhone && whatsappHref(item.contactPhone) ? (
-                          <a
-                            className={`${ownerUi.textLink} inline-flex items-center gap-1.5`}
-                            href={whatsappHref(item.contactPhone, `Hola, ${item.contactName.split(" ")[0]}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día te viene bien?`)!}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <MessageCircle aria-hidden="true" className="h-4 w-4" />
-                            WhatsApp
-                          </a>
-                        ) : null}
-                      </p>
-                      {item.message ? (
-                        <p className={`${ownerUi.subtlePanel} mt-2 whitespace-pre-line break-words`}>{item.message}</p>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {actionError?.id === item.id ? (
-                    <p role="alert" className={`${ownerUi.noticeError} mt-3`}>
-                      {actionError.message}
-                    </p>
-                  ) : null}
-
-                  {/* While her record is being made, its own buttons are the only ones. */}
-                  <div className={convertingId === item.id ? "hidden" : "mt-4 flex flex-wrap gap-2"}>
-                    {item.status === "new" ? (
-                      <button
-                        type="button"
-                        className={ownerUi.secondaryButton}
-                        disabled={busy}
-                        onClick={() => void mutate(item, "status", { status: "contacted" })}
-                      >
-                        Marcar como contactada
-                      </button>
+                    {item.booking && !item.anonymized && item.status !== "converted" ? (
+                      <Booked
+                        name={item.athleteGivenName}
+                        booking={item.booking}
+                        busy={busy}
+                        onYes={() => void mutate(item, "booking", { version: item.booking!.version })}
+                      />
                     ) : null}
-                    {item.status === "new" || item.status === "contacted" ? (
+                    {item.anonymized ? null : (
                       <>
-                        {data.canManage ? (
-                          <button
-                            type="button"
-                            className={ownerUi.primaryButton}
-                            disabled={busy}
-                            onClick={() => setConvertingId(convertingId === item.id ? null : item.id)}
-                          >
-                            Crear su ficha
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
-                          disabled={busy}
-                          onClick={() => void mutate(item, "status", { status: "declined" })}
-                        >
-                          Descartar
-                        </button>
+                        <p className="break-words">
+                          Escribe <b className="font-semibold">{item.contactName}</b>
+                        </p>
+                        {item.message ? <p className="whitespace-pre-line break-words rounded-2xl bg-club-fill px-4 py-3">{item.message}</p> : null}
+                        <p className="flex flex-wrap gap-1.5">
+                          {whatsapp ? (
+                            <ClubButton asChild tone="soft">
+                              <a href={whatsapp} target="_blank" rel="noreferrer" aria-label={`WhatsApp a ${item.contactName}`}>
+                                WhatsApp
+                              </a>
+                            </ClubButton>
+                          ) : null}
+                          {item.contactPhone ? (
+                            <ClubButton asChild tone="soft">
+                              <a href={`tel:${item.contactPhone.replace(/[^+0-9]/g, "")}`} aria-label={`Llamar a ${item.contactName}, ${item.contactPhone}`}>
+                                {item.contactPhone}
+                              </a>
+                            </ClubButton>
+                          ) : null}
+                          <ClubButton asChild tone="soft" className="min-w-0 shrink break-all">
+                            <a href={`mailto:${item.contactEmail}`} aria-label={`Escribir a ${item.contactName}, ${item.contactEmail}`}>
+                              {item.contactEmail}
+                            </a>
+                          </ClubButton>
+                        </p>
                       </>
-                    ) : null}
-                    {item.status === "declined" && !item.anonymized ? (
-                      <>
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
+                    )}
+                    {convertingId === item.id ? null : problemOf(item.id)}
+                    <p className="flex flex-wrap gap-1.5 border-t border-club-line pt-3 empty:hidden">
+                      {open && data.canManage ? (
+                        <ClubButton
+                          tone={item.status === "contacted" ? "go" : "soft"}
                           disabled={busy}
+                          aria-label={`Crear la ficha de ${item.athleteGivenName}`}
+                          onClick={() => setConvertingId(item.id)}
+                        >
+                          Se queda: crear su ficha
+                        </ClubButton>
+                      ) : null}
+                      {item.status === "new" ? (
+                        <ClubButton
+                          tone="soft"
+                          disabled={busy}
+                          aria-label={`Ya he hablado con ${item.contactName}`}
                           onClick={() => void mutate(item, "status", { status: "contacted" })}
                         >
-                          Reabrir
-                        </button>
-                        {data.canManage ? (
-                          <button
-                            type="button"
-                            className={ownerUi.secondaryButton}
-                            disabled={busy}
-                            onClick={() => {
-                              if (window.confirm("Se borrarán el nombre, el email, el teléfono y el comentario. No se puede deshacer.")) {
-                                void mutate(item, "anonymize", {});
-                              }
-                            }}
-                          >
-                            Eliminar datos personales
-                          </button>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {item.status === "converted" && data.canManage ? (
-                      <Link
-                        className={ownerUi.secondaryButton}
-                        href={`/owner/athletes?${new URLSearchParams({ organizationId, ...(item.convertedAthleteId ? { athleteId: item.convertedAthleteId } : {}) }).toString()}`}
-                      >
-                        Ponerla en un grupo
-                      </Link>
-                    ) : null}
-                  </div>
-
-                  {match?.id === item.id && data.canManage ? (
-                    <div className="mt-4 grid gap-3 rounded-lg border-2 border-z-line p-3.5 sm:p-4">
-                      <p role="alert" className="font-semibold text-z-ink">{familyQuestion(match.found)}</p>
-                      <p className={ownerUi.help}>{familyMeans(match.found, item.athleteGivenName)}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {familyAnswers(match.found).map(({ label, sameFamily }, at, all) => (
-                          <button
-                            key={label}
-                            type="button"
-                            className={all.length === 2 && !at ? ownerUi.primaryButton : ownerUi.secondaryButton}
-                            disabled={busy}
-                            onClick={() => void convert(item, { ...match.body, sameFamily })}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                        <button type="button" className={ownerUi.secondaryButton} disabled={busy} onClick={() => setMatch(null)}>
-                          Volver
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                  {convertingId === item.id && data.canManage ? (
-                    <form
-                      onSubmit={(event) => void onConvert(event, item)}
-                      className={match?.id === item.id ? "hidden" : `${ownerUi.subtlePanel} mt-4 grid gap-4`}
-                      aria-label={`La ficha de ${item.athleteGivenName}`}
-                    >
-                      <label className="grid gap-1.5">
-                        <span className={ownerUi.label}>Apellidos de {item.athleteGivenName}</span>
-                        <input name="familyName" required maxLength={100} className={ownerUi.field} disabled={busy} />
-                      </label>
-                      <label className="grid gap-1.5">
-                        <span className={ownerUi.label}>Quién responde por ella, con su apellido</span>
-                        <input name="contactName" required minLength={2} maxLength={200} defaultValue={item.contactName} className={ownerUi.field} disabled={busy} />
-                      </label>
-                      <label className="grid gap-1.5">
-                        <span className={ownerUi.label}>Vínculo de {item.contactName}</span>
-                        <select name="relationship" defaultValue="parent" className={ownerUi.field} disabled={busy}>
-                          {RELATIONSHIPS.map((relationship) => (
-                            <option key={relationship} value={relationship}>
-                              {relationshipLabels[relationship]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <p className={ownerUi.help}>
-                        {item.athleteGivenName} tendrá su ficha, con {item.contactName} y su contacto. Después la pones en un grupo. No se
-                        cobra nada.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <button type="submit" className={ownerUi.primaryButton} disabled={busy}>
-                          {busyId === item.id ? "Guardando…" : "Confirmar"}
-                        </button>
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
+                          Ya he hablado
+                        </ClubButton>
+                      ) : null}
+                      {open ? (
+                        <ClubButton
+                          tone="ghost"
+                          className="font-medium text-club-soft"
                           disabled={busy}
-                          onClick={() => setConvertingId(null)}
+                          aria-label={`${item.athleteGivenName} no viene`}
+                          onClick={() => void mutate(item, "status", { status: "declined" })}
                         >
-                          Cancelar
-                        </button>
-                      </div>
-                    </form>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
+                          No viene
+                        </ClubButton>
+                      ) : null}
+                      {item.status === "declined" && !item.anonymized ? (
+                        <>
+                          <ClubButton
+                            tone="soft"
+                            disabled={busy}
+                            aria-label={`Volver a abrir la de ${item.athleteGivenName}`}
+                            onClick={() => void mutate(item, "status", { status: "contacted" })}
+                          >
+                            Volver a abrirla
+                          </ClubButton>
+                          {data.canManage ? (
+                            <ClubButton
+                              tone="ghost"
+                              className="font-medium text-club-soft"
+                              disabled={busy}
+                              aria-label={`Borrar los datos de ${item.athleteGivenName}`}
+                              onClick={() => setErasing(item)}
+                            >
+                              Borrar sus datos
+                            </ClubButton>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {item.status === "converted" && data.canManage ? (
+                        <ClubButton asChild tone="soft">
+                          <Link
+                            href={`/owner/athletes?${new URLSearchParams({ organizationId, ...(item.convertedAthleteId ? { athleteId: item.convertedAthleteId } : {}) })}`}
+                          >
+                            Ponerla en un grupo
+                          </Link>
+                        </ClubButton>
+                      ) : null}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {data.items.length && !data.canManage && view === "open" ? (
+            <p className="mt-3 text-club-soft">Crear la ficha es cosa de la dirección o la administración con todas las sedes.</p>
+          ) : null}
           {data.page > 1 || data.hasMore ? (
-            <nav aria-label="Páginas de solicitudes" className="mt-4 flex gap-2">
-              <button
-                type="button"
-                className={ownerUi.secondaryButton}
-                disabled={data.page <= 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                className={ownerUi.secondaryButton}
-                disabled={!data.hasMore}
-                onClick={() => setPage((current) => current + 1)}
-              >
-                Siguiente
-              </button>
+            <nav aria-label="Más solicitudes" className="mt-4 flex gap-2">
+              <ClubButton tone="soft" disabled={data.page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+                Anteriores
+              </ClubButton>
+              <ClubButton tone="soft" disabled={!data.hasMore} onClick={() => setPage((current) => current + 1)}>
+                Siguientes
+              </ClubButton>
             </nav>
+          ) : null}
+
+          {used.length || unused.length || books ? (
+            <section aria-labelledby="trial-share-title" className="mt-10">
+              <h2 id="trial-share-title" className="mb-1 text-2xl font-bold">
+                Tu enlace para las familias
+              </h2>
+              <p className="max-w-[60ch] text-club-soft">
+                {how}
+                {books ? "" : " No les llega ningún correo ni se abre ninguna cuenta."}
+              </p>
+              {books && data.canManage ? (
+                <ClubButton asChild tone="ghost" className="px-0">
+                  <Link href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "pruebas" })}`} className="underline">
+                    Cambiar grupos, precio y qué traer
+                  </Link>
+                </ClubButton>
+              ) : null}
+              <ul className="mt-2">{used.map(linkRow)}</ul>
+              {unused.length ? (
+                <details className="mt-1">
+                  <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Un enlace para cada sede</summary>
+                  <ul>{unused.map(linkRow)}</ul>
+                </details>
+              ) : null}
+            </section>
           ) : null}
         </>
       ) : null}
-    </main>
+
+      <ClubDialog
+        open={converting !== null && data?.canManage === true}
+        onClose={() => {
+          if (busy) return;
+          setConvertingId(null);
+          setMatch(null);
+        }}
+        label={converting ? `La ficha de ${converting.athleteGivenName}` : "Su ficha"}
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {converting ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+            <h2 className="break-words text-[28px] font-bold">La ficha de {converting.athleteGivenName}</h2>
+            {match?.id === converting.id ? (
+              <>
+                <p role="alert" className="font-semibold">
+                  {familyQuestion(match.found)}
+                </p>
+                <p>{familyMeans(match.found, converting.athleteGivenName)}</p>
+                {problemOf(converting.id)}
+                <p className="flex flex-wrap gap-2">
+                  {familyAnswers(match.found).map(({ label, sameFamily }, at, all) => (
+                    <ClubButton
+                      key={label}
+                      tone={all.length === 2 && !at ? "go" : "soft"}
+                      disabled={busy}
+                      onClick={() => void convert(converting, { ...match.body, sameFamily })}
+                    >
+                      {label}
+                    </ClubButton>
+                  ))}
+                  <ClubButton tone="ghost" disabled={busy} onClick={() => setMatch(null)}>
+                    Volver
+                  </ClubButton>
+                </p>
+              </>
+            ) : null}
+            {/* Kept while the question is asked: going back finds what she wrote. */}
+            <form
+              onSubmit={(event) => void onConvert(event, converting)}
+              className={match?.id === converting.id ? "hidden" : "grid gap-4"}
+              aria-label={`La ficha de ${converting.athleteGivenName}`}
+            >
+              <label className="grid gap-1.5 font-semibold">
+                Apellidos de {converting.athleteGivenName}
+                <input autoFocus name="familyName" required maxLength={100} autoComplete="off" className={fieldClass} disabled={busy} />
+              </label>
+              <label className="grid gap-1.5 font-semibold">
+                Quién responde por ella, con su apellido
+                <input
+                  name="contactName"
+                  required
+                  minLength={2}
+                  maxLength={200}
+                  autoComplete="off"
+                  defaultValue={converting.contactName}
+                  className={fieldClass}
+                  disabled={busy}
+                />
+              </label>
+              <label className="grid gap-1.5 font-semibold">
+                Qué es de ella
+                <select name="relationship" defaultValue="parent" className={fieldClass} disabled={busy}>
+                  {RELATIONSHIPS.map((relationship) => (
+                    <option key={relationship} value={relationship}>
+                      {relationshipLabels[relationship]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-club-soft">Después la pones en un grupo. No se cobra nada.</p>
+              {problemOf(converting.id)}
+              <p className="flex flex-wrap gap-2">
+                <ClubButton type="submit" disabled={busy}>
+                  {busyId === converting.id ? "Guardando…" : "Crear su ficha"}
+                </ClubButton>
+                <ClubButton tone="ghost" disabled={busy} onClick={() => setConvertingId(null)}>
+                  Cancelar
+                </ClubButton>
+              </p>
+            </form>
+          </div>
+        ) : null}
+      </ClubDialog>
+      <ClubDialog
+        open={erasing !== null}
+        onClose={() => (busy ? undefined : setErasing(null))}
+        label="Borrar sus datos"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {erasing ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+            <h2 className="break-words text-[28px] font-bold">¿Borrar los datos de {erasing.athleteGivenName}?</h2>
+            <p>Se borran su nombre, quién escribió, el correo, el teléfono y lo que contó. No se puede deshacer.</p>
+            {problemOf(erasing.id)}
+            <p className="flex flex-wrap gap-2">
+              <ClubButton
+                tone="danger"
+                disabled={busy}
+                onClick={async () => {
+                  if (await mutate(erasing, "anonymize", {})) setErasing(null);
+                }}
+              >
+                {busy ? "Borrando…" : "Sí, borrarlos"}
+              </ClubButton>
+              <ClubButton tone="ghost" disabled={busy} onClick={() => setErasing(null)}>
+                Cancelar
+              </ClubButton>
+            </p>
+          </div>
+        ) : null}
+      </ClubDialog>
+    </>
   );
 }
 
@@ -626,15 +699,15 @@ export function OwnerTrialRequestsWorkspace({
 function Booked({ name, booking, busy, onYes }: { name: string; booking: ClubBooking; busy: boolean; onYes: () => void }) {
   const { text, todo } = clubLine(name, booking);
   return (
-    <div className={`${ownerUi.subtlePanel} mt-3 grid gap-1`}>
-      <p className="break-words font-semibold text-z-ink">{text}</p>
-      <p className={ownerUi.help}>
+    <div className="grid justify-items-start gap-1 rounded-2xl bg-club-fill px-4 py-3">
+      <p className="break-words font-semibold">{text}</p>
+      <p className="text-club-soft">
         {EXPERIENCE_WORDS[booking.experience]}.{todo ? ` ${todo}` : ""}
       </p>
       {booking.state === "asked" && !booking.over ? (
-        <button type="button" className={`${ownerUi.primaryButton} mt-1 justify-self-start`} disabled={busy} onClick={onYes}>
+        <ClubButton className="mt-1" disabled={busy} onClick={onYes}>
           Sí, que venga
-        </button>
+        </ClubButton>
       ) : null}
     </div>
   );
