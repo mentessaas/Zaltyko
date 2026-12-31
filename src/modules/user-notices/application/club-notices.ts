@@ -326,7 +326,7 @@ export async function announceTeamJoined(input: {
       organizationId,
       kind: "team_joined",
       ...TEAM_JOINED_TEXT,
-      href: clubHref("/owner/staff", organizationId),
+      href: clubHref("/owner/club", organizationId),
       event: [input.memberId],
       to: sql`select m.user_id from zaltyko.organization_member_invitations i
         join zaltyko.organization_members m on m.organization_id=i.organization_id and m.id=i.invited_by_member_id and m.status='active'

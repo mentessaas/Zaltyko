@@ -88,14 +88,15 @@ export function ownerStaffErrorCode(payload: unknown): string | null {
 }
 
 export function ownerStaffErrorMessage(status: number, code: string | null): string {
-  if (code === "IDEMPOTENCY_CONFLICT") return "Esta solicitud ya se había enviado. Se conserva la original.";
-  if (code === "STAFF_PROFILE_VERSION_CONFLICT" || status === 409) return "El perfil cambió desde que cargaste la lista. Actualiza los perfiles y revisa los datos antes de volver a guardar.";
-  if (status === 401) return "Tu sesión ha caducado. Inicia sesión y vuelve a cargar los perfiles.";
-  if (status === 403) return "Tu cuenta no tiene permiso para gestionar estos perfiles.";
-  if (status === 404) return "El perfil o la academia ya no están disponibles. Actualiza la lista.";
-  if (status === 400 || status === 415 || status === 422) return "No se aceptaron los datos del perfil. Revisa los nombres e inténtalo de nuevo.";
-  if (status === 429) return "Hay demasiadas solicitudes seguidas. La operación queda guardada para un reintento manual.";
-  return "No se pudo completar la solicitud. Se conserva para poder comprobar o repetir exactamente la misma operación.";
+  if (code === "IDEMPOTENCY_CONFLICT") return "Esto ya se había enviado antes. Mira cómo está su ficha antes de repetirlo.";
+  if (code === "INVALID_RELATION") return "Esta persona también está como gimnasta o como familia. Su nombre se cambia en esa ficha.";
+  if (status === 409) return "Alguien ha cambiado esta ficha mientras tanto. Cierra, mira cómo ha quedado y vuelve a cambiarla si hace falta.";
+  if (status === 401) return "Tu sesión ha caducado. Vuelve a entrar.";
+  if (status === 403) return "Tu cuenta no tiene permiso para cambiar el equipo.";
+  if (status === 404) return "Esta ficha ya no está. Vuelve a abrir la página.";
+  if (status === 400 || status === 415 || status === 422) return "Ese nombre no vale. Revísalo y vuelve a intentarlo.";
+  if (status === 429) return "Has hecho muchos cambios seguidos. Espera un minuto y compruébalo.";
+  return "No nos ha llegado la respuesta.";
 }
 
 export function isDefinitiveOwnerStaffRejection(status: number, code: string | null): boolean {

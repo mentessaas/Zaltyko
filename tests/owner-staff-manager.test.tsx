@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OwnerStaffManager } from "@/components/owner-dashboard/OwnerStaffManager";
@@ -33,6 +33,10 @@ function installAvailableLock() {
   });
 }
 
+// jsdom has no dialogs of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+
 beforeEach(() => window.localStorage.clear());
 afterEach(() => {
   cleanup();
@@ -57,28 +61,28 @@ describe("OwnerStaffManager", () => {
         nextCursor: null,
       } });
     }));
-    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} organizationName="Club de prueba" />);
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} />);
     await screen.findByRole("heading", { name: "Ada Lovelace" });
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
-    const originalCard = screen.getByRole("article", { name: "Ada Lovelace" });
-    fireEvent.change(within(originalCard).getByLabelText("Nombre"), { target: { value: "Borrador" } });
-    fireEvent.click(screen.getByRole("button", { name: "Actualizar lista" }));
-    await screen.findByRole("heading", { name: "Grace Lovelace" });
-    const refreshedCard = screen.getByRole("article", { name: "Grace Lovelace" });
-    expect(within(refreshedCard).getByLabelText("Nombre")).toHaveValue("Borrador");
-    expect(patches).toHaveLength(0);
-    fireEvent.click(within(refreshedCard).getByRole("button", { name: "Guardar cambios" }));
-    await waitFor(() => expect(patches).toHaveLength(1));
-    expect(JSON.parse(String(patches[0].body))).toEqual({
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar el nombre de Ada Lovelace" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Borrador" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    // The refusal reads the list again: it brings the new version, and the draft keeps the one it was opened with.
+    await screen.findByText("Grace Lovelace");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled());
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Borrador");
+    expect(patches).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(patches).toHaveLength(2));
+    expect(JSON.parse(String(patches[1].body))).toEqual({
       organizationId: ORGANIZATION_ID,
       givenName: "Borrador",
       familyName: "Lovelace",
       preferredName: null,
       version: VERSION,
     });
-    expect(JSON.parse(String(patches[0].body)).version).not.toBe(UPDATED_VERSION);
-    expect(await screen.findByRole("alert")).toHaveTextContent("El perfil cambió");
-    expect(patches).toHaveLength(1);
+    expect(JSON.parse(String(patches[1].body)).version).not.toBe(UPDATED_VERSION);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Alguien ha cambiado esta ficha mientras tanto");
+    expect(patches).toHaveLength(2);
   });
 
   it("no reenvía al montar y conserva la misma clave y cuerpo tras un 403 de un comando incierto", async () => {
@@ -103,12 +107,12 @@ describe("OwnerStaffManager", () => {
       return emptyPage();
     }));
 
-    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} organizationName="Club de prueba" />);
-    await screen.findByRole("heading", { name: "Personas del equipo" });
-    await screen.findByRole("heading", { name: "Operación pendiente" });
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} />);
+    await screen.findByRole("heading", { name: "No sabemos si se ha guardado" });
+    expect(screen.getByText(/Se quedó a medias añadir a Ada Lovelace/u)).toBeInTheDocument();
     expect(posts).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar la misma operación" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comprobar" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].url).toBe(command.endpoint);
     expect(posts[0].init.body).toBe(command.body);
@@ -116,12 +120,12 @@ describe("OwnerStaffManager", () => {
 
     const saved = readOwnerStaffCommand(window.localStorage, ORGANIZATION_ID);
     expect(saved).toEqual({ kind: "pending", command: attemptedCommand });
-    expect(screen.getByRole("alert")).toHaveTextContent("no tiene permiso");
-    expect(screen.getByText(/Este comando ya tuvo un resultado incierto/u)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Recibo original de la operación" })).toBeNull();
+    expect(await screen.findByRole("alert")).toHaveTextContent("no tiene permiso");
+    expect(screen.getByRole("heading", { name: "No sabemos si se ha guardado" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sí se había guardado/u)).toBeNull();
   });
 
-  it("mantiene el recibo original separado de la lista actual posterior al reintento", async () => {
+  it("al recuperar una respuesta perdida dice que se guardó, sin darlo por el estado actual", async () => {
     const command = makeOwnerStaffCommand({
       operation: "archive",
       organizationId: ORGANIZATION_ID,
@@ -155,21 +159,19 @@ describe("OwnerStaffManager", () => {
       return emptyPage();
     }));
 
-    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} organizationName="Club de prueba" />);
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} />);
     await screen.findByRole("heading", { name: "Ada Lovelace" });
     expect(posts).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar la misma operación" }));
+    fireEvent.click(screen.getByRole("button", { name: "Comprobar" }));
 
-    await screen.findByRole("heading", { name: "Recibo original de la operación" });
-    await screen.findByText("Todavía no hay personas en esta vista. Puedes añadir a alguien al equipo desde el formulario de arriba.");
+    await screen.findByText("Sí se había guardado. Aquí tienes el equipo como está ahora.");
+    await screen.findByRole("heading", { name: "Añade a quien aún no usa la app" });
     expect(listReads).toBeGreaterThanOrEqual(2);
     expect(posts).toHaveLength(1);
     expect(posts[0].init.body).toBe(command.body);
     expect((posts[0].init.headers as Record<string, string>)["Idempotency-Key"]).toBe(command.idempotencyKey);
 
-    const receipt = screen.getByRole("region", { name: "Recibo original de la operación" });
-    expect(within(receipt).queryByText("Ada Lovelace")).toBeNull();
-    expect(within(receipt).getByText(new RegExp(STAFF_PROFILE_ID))).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(STAFF_PROFILE_ID))).toBeNull();
     expect(readOwnerStaffCommand(window.localStorage, ORGANIZATION_ID)).toEqual({ kind: "none" });
   });
 
@@ -180,14 +182,14 @@ describe("OwnerStaffManager", () => {
     });
     const fetchMock = vi.fn(async () => emptyPage());
     vi.stubGlobal("fetch", fetchMock);
-    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} organizationName="Club de prueba" />);
-    await screen.findByRole("heading", { name: "Personas del equipo" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir al equipo" })).toBeEnabled());
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir a alguien" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Añadir a alguien" }));
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Apellidos"), { target: { value: "Lovelace" } });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir al equipo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Otra pestaña está gestionando perfiles");
+    expect(await screen.findByRole("alert")).toHaveTextContent("otra pestaña");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(readOwnerStaffCommand(window.localStorage, ORGANIZATION_ID)).toEqual({ kind: "none" });
   });
@@ -196,14 +198,15 @@ describe("OwnerStaffManager", () => {
     Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
     const fetchMock = vi.fn(async () => emptyPage());
     vi.stubGlobal("fetch", fetchMock);
-    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} organizationName="Club de prueba" />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir al equipo" })).toBeEnabled());
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir a alguien" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Añadir a alguien" }));
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Apellidos"), { target: { value: "Lovelace" } });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir al equipo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se envió nada ni se generó otra clave");
-    expect(screen.getByRole("alert")).toHaveTextContent("mismo perfil de navegador");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se ha enviado nada");
+    expect(screen.getByRole("alert")).toHaveTextContent("actualízalo");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(readOwnerStaffCommand(window.localStorage, ORGANIZATION_ID)).toEqual({ kind: "none" });
   });
@@ -212,8 +215,9 @@ describe("OwnerStaffManager", () => {
     installAvailableLock();
     const fetchMock = vi.fn(async () => emptyPage());
     vi.stubGlobal("fetch", fetchMock);
-    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} organizationName="Club de prueba" />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir al equipo" })).toBeEnabled());
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir a alguien" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Añadir a alguien" }));
 
     const foreignCommand = makeOwnerStaffCommand({
       operation: "create",
@@ -226,11 +230,36 @@ describe("OwnerStaffManager", () => {
 
     fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Apellidos"), { target: { value: "Lovelace" } });
-    fireEvent.click(screen.getByRole("button", { name: "Añadir al equipo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Ya hay una operación pendiente en esta academia");
-    expect(screen.getByRole("button", { name: "Reintentar la misma operación" })).toBeInTheDocument();
+    expect(await screen.findByText(/Se quedó a medias añadir a Grace Hopper/u)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Comprobar" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(readOwnerStaffCommand(window.localStorage, ORGANIZATION_ID)).toEqual({ kind: "pending", command: foreignCommand });
+  });
+
+  it("al guardar dice qué ha pasado y cierra la ventana, sin pasar por «no sabemos»", async () => {
+    installAvailableLock();
+    let saved = false;
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        saved = true;
+        expect(screen.queryByRole("heading", { name: "No sabemos si se ha guardado" })).toBeNull();
+        return jsonResponse(201, { ok: true, data: { receipt: { staffProfileId: STAFF_PROFILE_ID, version: VERSION, isActive: true }, replayed: false } });
+      }
+      return saved
+        ? jsonResponse(200, { ok: true, data: { items: [{ id: STAFF_PROFILE_ID, givenName: "Ada", familyName: "Lovelace", preferredName: null, isActive: true, version: VERSION }], nextCursor: null } })
+        : emptyPage();
+    }));
+    render(<OwnerStaffManager organizationId={ORGANIZATION_ID} clubHref="/owner/club" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir a alguien" })).toBeEnabled());
+    expect(screen.getByRole("link", { name: "Invitar desde Club" })).toHaveAttribute("href", "/owner/club");
+    fireEvent.click(screen.getByRole("button", { name: "Añadir a alguien" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Apellidos"), { target: { value: "Lovelace" } });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(await screen.findByRole("heading", { name: "Una persona del equipo no tiene cuenta" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Ada Lovelace ya está en el equipo.");
+    expect(screen.queryByLabelText("Nombre")).toBeNull();
   });
 });

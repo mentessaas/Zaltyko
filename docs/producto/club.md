@@ -38,4 +38,5 @@ gives another. `?abrir=equipo` arrives with the invitation open: the next step o
 ## Not here yet
 
 - Adding or closing a site stays in Ajustes, because it changes what the academy pays.
-- Changing the names of the team and archiving a record: linked to Equipo. Only a record without an account can be archived.
+- Who has no account: added, renamed, taken out and brought back in `/owner/staff` («Quién no tiene cuenta»), which only lists them. Since 2026-12-31 that
+  page no longer invites: administration and coordination, who only went there for that, are sent here.
