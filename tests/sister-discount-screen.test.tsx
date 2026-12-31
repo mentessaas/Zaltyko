@@ -57,6 +57,12 @@ describe("less for the sisters, on the screen of the club", () => {
     expect(form.getByLabelText(/Si son dos/)).toBeTruthy();
   });
 
+  it("lists the sisters in the order in which they pay less, also with the same fee", async () => {
+    render(<SisterDiscount {...props({ homes: [{ familyId: id(3), payer: "Raquel", sisters: [girl("Vega", 3_500), girl("Abril", 3_500), girl("Martina", 4_200)] }] })} />);
+    await open();
+    expect(plain(screen.getByRole("dialog").textContent)).toMatch(/Martina.*42 €.*Abril.*10 % por hermana.*31,50 €.*Vega.*20 % por hermana.*28 €/);
+  });
+
   it("saves once what is on the screen", async () => {
     const onSaved = vi.fn();
     render(<SisterDiscount {...props({ onSaved })} />);
@@ -102,9 +108,9 @@ describe("less for the sisters, on the screen of the club", () => {
 
   it("works for a club without sisters yet", async () => {
     render(<SisterDiscount {...props({ homes: [], enrolment: false })} />);
-    expect(document.body.textContent).toContain("Todavía no tienes familias con hermanas.");
+    expect(document.body.textContent).toContain("Todavía no hay familias con dos hermanas que paguen cuota.");
     const form = await open();
-    expect(form.getByRole("heading", { name: "Todavía no hay hermanas" })).toBeTruthy();
+    expect(form.getByRole("heading", { name: "Todavía no hay hermanas con cuota" })).toBeTruthy();
     expect(form.queryByText("¿También en la matrícula?")).toBeNull();
     await userEvent.click(form.getByRole("button", { name: "Guardar" }));
     expect(asked).toHaveLength(1);

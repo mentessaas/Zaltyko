@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 
 import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
-import { less, parsePercent, percentsOf, percentText, TO_BEGIN, type SisterRule } from "@/modules/sister-discount/domain/sister-discount";
+import { inTurn, less, parsePercent, percentsOf, percentText, TO_BEGIN, type SisterRule } from "@/modules/sister-discount/domain/sister-discount";
 
 import { ClubDialog } from "../ClubDialog";
 import { ClubButton } from "../controls";
@@ -78,7 +78,7 @@ export function SisterDiscount(props: SisterDiscountProps) {
           ? inWords(rule)
           : homes.length
             ? `Tienes ${homes.length} ${homes.length === 1 ? "familia" : "familias"} con hermanas. Ahora cada una paga su cuota entera.`
-            : "Todavía no tienes familias con hermanas. Si lo pones, saldrá solo cuando entre la primera."}
+            : "Todavía no hay familias con dos hermanas que paguen cuota. Si lo pones, saldrá solo cuando las haya."}
       </p>
       {rule ? (
         <p className="max-w-[60ch] text-[15px] text-club-soft">
@@ -178,7 +178,7 @@ function DiscountForm({ organizationId, currency, kept, homes, from, enrolment, 
       {wrong ? <p id={`${id}-wrong`} role="alert" className="font-semibold text-club-due">Escribe un porcentaje entre 1 y 99, por ejemplo 10.</p> : null}
       {enrolment ? choose("¿También en la matrícula?", [[false, "No, solo en la cuota"], [true, "Sí"]] as const, also, setAlso) : null}
       <section aria-label="Así quedan tus familias" className="grid gap-1">
-        <h3 className="text-xl font-bold">{homes.length ? "Así quedan tus familias" : "Todavía no hay hermanas"}</h3>
+        <h3 className="text-xl font-bold">{homes.length ? "Así quedan tus familias" : "Todavía no hay hermanas con cuota"}</h3>
         <p className="text-[15px] text-club-soft">
           {who === "next" ? "La cuota más alta se paga entera, y el descuento va en las demás." : "El descuento va en la cuota de cada hermana."}
           {homes.length ? " Si con alguna familia tienes otro acuerdo, quítala." : " Son hermanas las que están en la misma familia en Zaltyko."}
@@ -192,7 +192,7 @@ function DiscountForm({ organizationId, currency, kept, homes, from, enrolment, 
               <li key={home.familyId} className="grid gap-2 border-t border-club-line py-4 first:border-0">
                 <b className="break-words font-semibold">{name}</b>
                 <ul className="grid gap-2">
-                  {[...home.sisters].sort((a, b) => b.cents - a.cents).map((one) => {
+                  {inTurn(home.sisters).map((one) => {
                     const off = percents.get(one.athleteId);
                     return (
                       <li key={one.athleteId} className="flex items-center gap-3">

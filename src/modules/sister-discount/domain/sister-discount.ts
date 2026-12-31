@@ -32,11 +32,14 @@ export interface Sister {
   cents: number;
 }
 
+/** The dearest first. The same on every machine: with the same fee, by name, and with the same name by id. */
+export const inTurn = <One extends Sister>(sisters: readonly One[]): One[] =>
+  [...sisters].sort((one, other) => other.cents - one.cents || one.name.localeCompare(other.name, "es") || (one.athleteId < other.athleteId ? -1 : 1));
+
 /** How much less each one of a home pays, by her id. Whoever pays whole is not in it. `sisters`: only the ones that pay in that month. */
 export function percentsOf(familyId: string, sisters: readonly Sister[], rule: SisterRule | null): Map<string, number> {
   if (!rule || sisters.length < 2 || rule.except.includes(familyId.toLowerCase())) return new Map();
-  // The same on every machine: with the same fee, by name, and with the same name by id.
-  const order = [...sisters].sort((one, other) => other.cents - one.cents || one.name.localeCompare(other.name, "es") || (one.athleteId < other.athleteId ? -1 : 1));
+  const order = inTurn(sisters);
   return new Map(order.flatMap(({ athleteId }, at) => {
     if (rule.who === "all") return [[athleteId, order.length > 2 ? rule.third : rule.second] as const];
     return at === 0 ? [] : [[athleteId, at === 1 ? rule.second : rule.third] as const];
