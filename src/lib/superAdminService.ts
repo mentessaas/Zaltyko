@@ -45,18 +45,6 @@ export interface SuperAdminMetrics {
   subscriptionAlerts: Array<{ status: string; count: number; academies: string[] }>;
 }
 
-export interface SuperAdminAcademyRow {
-  id: string;
-  name: string | null;
-  academyType: string | null;
-  country: string | null;
-  region: string | null;
-  planCode: string | null;
-  planNickname: string | null;
-  createdAt: string | null;
-  isSuspended: boolean;
-}
-
 export interface SuperAdminUserRow {
   id: string;
   fullName: string | null;
@@ -228,87 +216,6 @@ export async function getGlobalStats(): Promise<SuperAdminMetrics> {
     monthlyRevenue,
     subscriptionAlerts,
   };
-}
-
-export async function getAllAcademies(): Promise<SuperAdminAcademyRow[]> {
-  // Use Drizzle directly to bypass RLS and get all academies
-  const { db } = await import("@/db");
-  const { academies, profiles, subscriptions, plans } = await import("@/db/schema");
-  const { eq } = await import("drizzle-orm");
-
-  const [academiesList, profilesList, subscriptionsList, plansList] = await Promise.all([
-    db.select({
-      id: academies.id,
-      name: academies.name,
-      academyType: academies.academyType,
-      country: academies.country,
-      region: academies.region,
-      createdAt: academies.createdAt,
-      isSuspended: academies.isSuspended,
-      ownerId: academies.ownerId,
-    }).from(academies).limit(10000),
-    db.select({
-      id: profiles.id,
-      userId: profiles.userId,
-    }).from(profiles).limit(10000),
-    db.select({
-      userId: subscriptions.userId,
-      planId: subscriptions.planId,
-      status: subscriptions.status,
-    }).from(subscriptions).where(eq(subscriptions.status, "active")).limit(10000),
-    db.select({
-      id: plans.id,
-      code: plans.code,
-      nickname: plans.nickname,
-    }).from(plans).limit(1000),
-  ]);
-
-  // Create lookup: profileId -> userId
-  const profileToUser = new Map<string, string>();
-  for (const profile of profilesList) {
-    if (profile.id && profile.userId) {
-      profileToUser.set(profile.id, profile.userId);
-    }
-  }
-
-  // Create lookup: userId -> plan info
-  const planLookup = new Map<string, { code: string; nickname: string | null }>();
-  for (const plan of plansList) {
-    planLookup.set(plan.id, { code: plan.code ?? "custom", nickname: plan.nickname ?? null });
-  }
-
-  const subscriptionLookup = new Map<string, { code: string; nickname: string | null }>();
-  for (const subscription of subscriptionsList) {
-    if (subscription.userId && subscription.planId) {
-      const planInfo = planLookup.get(subscription.planId);
-      if (planInfo) {
-        subscriptionLookup.set(subscription.userId, planInfo);
-      }
-    }
-  }
-
-  return academiesList.map((academy) => {
-    let planInfo: { code: string; nickname: string | null } | null = null;
-    
-    if (academy.ownerId) {
-      const userId = profileToUser.get(academy.ownerId);
-      if (userId) {
-        planInfo = subscriptionLookup.get(userId) ?? null;
-      }
-    }
-
-    return {
-      id: academy.id,
-      name: academy.name ?? null,
-      academyType: academy.academyType ?? null,
-      country: academy.country ?? null,
-      region: academy.region ?? null,
-      planCode: planInfo?.code ?? null,
-      planNickname: planInfo?.nickname ?? null,
-      createdAt: toIso(academy.createdAt),
-      isSuspended: Boolean(academy.isSuspended),
-    };
-  });
 }
 
 export async function getAllUsers(): Promise<SuperAdminUserRow[]> {

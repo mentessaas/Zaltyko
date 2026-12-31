@@ -105,6 +105,8 @@ describe("the super admin", () => {
     const groups = adminGroups(items);
     expect(groups.flatMap((group) => group.items.map(({ key }) => key)).sort()).toEqual(items.map(({ key }) => key).sort());
     expect(groups.map(({ title }) => title)).not.toContain("Lo demás");
+    // They read the old system, where a club of today never is.
+    for (const gone of ["academies", "public-academies", "billing", "support"]) expect(items.map(({ key }) => key)).not.toContain(gone);
     // A new one is shown all the same.
     expect(adminGroups([...items, { ...items[0]!, key: "new", href: "/super-admin/new" }]).at(-1)).toMatchObject({ title: "Lo demás", items: [{ key: "new" }] });
   });
