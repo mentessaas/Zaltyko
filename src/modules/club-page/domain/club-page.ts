@@ -98,6 +98,8 @@ export interface ClubPageView {
   instagram: string | null;
   phone: string | null;
   email: string | null;
+  /** Where a family asks to try a class: the link that the club has on. Null, it has none. */
+  trial: string | null;
   /** This person may write to it. */
   mayWrite: boolean;
   /** Only with an account of Zaltyko. */

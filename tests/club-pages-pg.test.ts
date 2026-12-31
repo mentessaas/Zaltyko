@@ -1,5 +1,5 @@
 /** The page of a club on a disposable PostgreSQL (ADR-0042): what each one reads, who writes to it, and that the message is kept nowhere. */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -31,6 +31,7 @@ describe.skipIf(!disposablePgEnabled)("The page of a club on disposable PostgreS
     for (const [table, name, all] of [
       ["zaltyko.coach_accounts", "20261224170000_coach_accounts_candidate.sql", "zaltyko.coach_plans, zaltyko.coach_accounts"],
       ["zaltyko.club_checks", "20261224200000_coach_profile_candidate.sql", "zaltyko.coach_profile_entries, zaltyko.club_checks"],
+      ["zaltyko.admission_links", "20261110120000_admission_requests_candidate.sql", "zaltyko.admission_requests, zaltyko.admission_links"],
       ["zaltyko.club_pages", "20261231210000_club_pages_candidate.sql", "zaltyko.club_pages"],
     ] as const) {
       if ((await db.execute(sql`select to_regclass(${table}) is not null as there`)).rows[0]!.there) continue;
@@ -128,6 +129,18 @@ describe.skipIf(!disposablePgEnabled)("The page of a club on disposable PostgreS
     await expect(writeToClub(slug, null, message)).rejects.toEqual(refused("CAPACITY_FULL"));
     Object.assign(mail, { allowed: true, works: false });
     await expect(writeToClub(slug, null, message)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("offers the trial class only while the club has its link on", async () => {
+    const mine = await club("FI PRUEBA");
+    const slug = await saveClubPage(mine, page());
+    expect((await readClubPage(slug, null))!.trial).toBeNull();
+    const token = createHash("sha256").update(slug).digest("hex").slice(0, 32);
+    await db.execute(sql`insert into zaltyko.admission_links (organization_id, token, enabled, created_by_member_id)
+      select ${mine.organizationId}::uuid, ${token}, true, id from zaltyko.organization_members where organization_id=${mine.organizationId}::uuid limit 1`);
+    expect((await readClubPage(slug, null))!.trial).toBe(`/solicitar-prueba/${token}`);
+    await db.execute(sql`update zaltyko.admission_links set enabled=false where organization_id=${mine.organizationId}::uuid`);
+    expect((await readClubPage(slug, null))!.trial).toBeNull();
   });
 
   it("is on search engines only if everybody finds it and Zaltyko has checked the club; taken away, nobody reads it", async () => {

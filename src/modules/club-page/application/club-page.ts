@@ -9,6 +9,8 @@ import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { emailFrame, note, paragraph } from "@/lib/email/frame";
 import { logger } from "@/lib/logger";
 import { rateLimit } from "@/lib/rate-limit";
+import { isAdmissionStorageAvailable } from "@/modules/admissions/application/admission-storage";
+import { trialRequestShareUrl } from "@/modules/admissions/domain/trial-request";
 import { areTablesExact, rows } from "@/modules/coach-account/application/coach-account";
 import { DISCIPLINES } from "@/modules/club-events/domain/competition";
 import { COUNTRY_OPTIONS } from "@/modules/organizations/domain/country-catalog";
@@ -136,7 +138,7 @@ async function find(slug: string): Promise<Found | null> {
 export async function readClubPage(slug: string, userId: string | null): Promise<ClubPageView | null> {
   const page = await find(slug);
   if (!page) return null;
-  const [inside, sports, logoUrl] = await Promise.all([isInside(userId), clubPlanDisciplines(page.organization_id), logo(page.organization_id)]);
+  const [inside, sports, logoUrl, trial] = await Promise.all([isInside(userId), clubPlanDisciplines(page.organization_id), logo(page.organization_id), trialLink(page.organization_id)]);
   return {
     slug: page.slug,
     name: page.name,
@@ -150,6 +152,7 @@ export async function readClubPage(slug: string, userId: string | null): Promise
     instagram: page.instagram,
     phone: page.shows_phone ? page.phone : null,
     email: page.shows_email ? page.email : null,
+    trial,
     mayWrite: reaches(page.written_by, inside),
     writeInside: page.written_by === "clubs" && !inside,
     // Nobody has looked at who is behind the others.
@@ -158,12 +161,28 @@ export async function readClubPage(slug: string, userId: string | null): Promise
 }
 
 /** What the page says and is not written in it. */
-export async function clubPageBasics(organizationId: string): Promise<{ country: string | null; logoUrl: string | null }> {
-  const [[club], logoUrl] = await Promise.all([
+export async function clubPageBasics(organizationId: string): Promise<{ country: string | null; logoUrl: string | null; trial: string | null }> {
+  const [[club], logoUrl, trial] = await Promise.all([
     rows<{ country: string | null }>(db, sql`select upper(country_code) as country from zaltyko.organizations where id=${organizationId}::uuid`),
     logo(organizationId),
+    trialLink(organizationId),
   ]);
-  return { country: COUNTRY_OPTIONS.find(({ code }) => code === club?.country)?.name ?? null, logoUrl };
+  return { country: COUNTRY_OPTIONS.find(({ code }) => code === club?.country)?.name ?? null, logoUrl, trial };
+}
+
+/** The link that the club gives to families, read each time: it may turn it off or make another. */
+async function trialLink(organizationId: string): Promise<string | null> {
+  try {
+    if (!(await isAdmissionStorageAvailable(db))) return null;
+    const [link] = await rows<{ token: string }>(
+      db,
+      sql`select token from zaltyko.admission_links where organization_id=${organizationId}::uuid and enabled and revoked_at is null order by location_id nulls first, created_at desc limit 1`
+    );
+    return link ? new URL(trialRequestShareUrl("https://zaltyko.com", link.token)).pathname : null;
+  } catch (error) {
+    logger.error("club_pages.trial_link_failed", error instanceof Error ? new Error(error.name) : undefined);
+    return null;
+  }
 }
 
 async function logo(organizationId: string): Promise<string | null> {

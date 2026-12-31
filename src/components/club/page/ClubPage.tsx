@@ -32,6 +32,13 @@ export function ClubFace({ page, as: Heading = "h1" }: { page: Omit<ClubPageView
       <p className="mt-3 text-xl font-semibold">{place}</p>
       <p className="mt-1 text-lg font-medium">{sports}</p>
       {page.about ? <p className="mt-5 max-w-[46ch] whitespace-pre-line text-lg leading-snug lg:text-xl">{page.about}</p> : null}
+      {page.trial ? (
+        <p className="mt-6">
+          <Link href={page.trial} prefetch={false} target={Heading === "h2" ? "_blank" : undefined} className="inline-flex min-h-[52px] items-center rounded-[16px] bg-[#161a3a] px-5 text-lg font-semibold text-white">
+            Pedir una clase de prueba
+          </Link>
+        </p>
+      ) : null}
       {links.length ? (
         <ul className="mt-5 grid justify-items-start gap-1">
           {links.map(({ href, label }) => (

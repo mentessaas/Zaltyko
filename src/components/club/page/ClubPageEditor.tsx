@@ -25,7 +25,7 @@ export function ClubPageEditor({
 }: {
   organizationId: string;
   page: OwnClubPage;
-  club: { name: string; country: string | null; sports: string[]; logoUrl: string | null };
+  club: { name: string; country: string | null; sports: string[]; logoUrl: string | null; trial: string | null };
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -102,7 +102,7 @@ export function ClubPageEditor({
             <Link href={`/owner/settings?${new URLSearchParams({ organizationId })}`} className="font-semibold underline underline-offset-4">
               Ajustes
             </Link>
-            .
+            .{club.trial ? " El botón de la clase de prueba sale porque tu enlace para pedirla está encendido." : ""}
           </p>
         </section>
         <Choice title="¿Quién te encuentra?" value={value.foundBy} words={FOUND} onChange={(foundBy) => put({ foundBy })} />
