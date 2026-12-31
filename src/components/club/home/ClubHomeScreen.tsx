@@ -11,6 +11,8 @@ import { listSeasonGroups } from "@/modules/group-season/application/season-serv
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { isSkillLevelsAvailableForPage } from "@/modules/skill-levels/application/skill-level-service";
 
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
+
 import { ClubShell } from "../ClubShell";
 import { ClubHome } from "./ClubHomeLazy";
 
@@ -20,15 +22,17 @@ export async function ClubHomeScreen({
   userId,
   inviting = false,
   newGroup = false,
+  openTrials = false,
 }: {
   scope: OwnerScope;
   userId: string;
   inviting?: boolean;
   newGroup?: boolean;
+  openTrials?: boolean;
 }) {
   const { member, organization, locations } = scope;
   const locationId = locations[0]?.id;
-  const [home, canWrite, levels, questions, seasons, families, rules] = await Promise.all([
+  const [home, canWrite, levels, questions, seasons, families, rules, trials] = await Promise.all([
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
     scope.member.role === "coach" ? false : isSkillLevelsAvailableForPage(db),
@@ -54,6 +58,7 @@ export async function ClubHomeScreen({
           return null;
         })
       : null,
+    isTrialBookingOffered(),
   ]);
   return (
     <ClubShell
@@ -75,6 +80,8 @@ export async function ClubHomeScreen({
         seasons={seasons}
         families={families}
         rules={rules}
+        trials={trials}
+        openTrials={openTrials}
       />
     </ClubShell>
   );
