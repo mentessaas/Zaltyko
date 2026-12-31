@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { SPANISH_COURSE, type Course } from "@/modules/club-rules/domain/course";
 import { isSeasonFeesEnabled } from "@/modules/season-fees/config";
-import { canPayAtOnce, dueIn, instalmentName, isOfSeason, monthsOf, onceName, onceOf, proposedDays, seasonFeeSchema, split, totalOf, type SeasonFee } from "@/modules/season-fees/domain/season-fee";
+import { canPayAtOnce, dueIn, instalmentName, isOfSeason, monthsOf, nextMonth, onceName, onceOf, proposedDays, seasonFeeSchema, split, totalOf, type SeasonFee } from "@/modules/season-fees/domain/season-fee";
 
 const CHILE: Course = { start: 3, end: 12, ask: 11 };
 const FEE: SeasonFee = {
@@ -92,6 +92,13 @@ describe("a course in instalments", () => {
     expect(dueIn(two, [girl("a", undefined, [instalmentName(FEE, 0)])], "2026-10", "2026-10-02")).toEqual([]);
     expect(isOfSeason("Curso 2026-27, plazo 1 de 3", "2026-27")).toBe(true);
     expect(isOfSeason("Curso de verano", "2026-27")).toBe(false);
+  });
+
+  it("knows the month of the next one, whether this one is prepared or not", () => {
+    expect(nextMonth([FEE], [], "2026-09")).toBe("2026-10");
+    expect(nextMonth([FEE], ["curso 2026-27, plazo 1 de 3"], "2026-10")).toBe("2027-01");
+    expect(nextMonth([FEE, { ...FEE, instalments: [{ dueOn: "2026-12-01", cents: 1 }, { dueOn: "2027-02-01", cents: 1 }] }], [], "2026-11")).toBe("2026-12");
+    expect(nextMonth([FEE], [], "2027-05")).toBeNull();
   });
 
   it("is off by default, and needs the charges besides the month", () => {

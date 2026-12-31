@@ -118,3 +118,10 @@ export const canPayAtOnce = (fee: SeasonFee, payers: readonly Payer[], due: read
   const first = new Set(due.find(({ at }) => at === 0)?.athleteIds);
   return payers.filter(({ athleteId, has }) => first.has(athleteId) && !has.some((name) => isOfSeason(name, fee.season))).map(({ athleteId }) => athleteId);
 };
+
+/** The month in which the next instalment has to be prepared, from this one on. `made`: the names of what is prepared already. Null: there are no more. */
+export function nextMonth(fees: readonly SeasonFee[], made: readonly string[], period: string): string | null {
+  const there = new Set(made.map((name) => name.toLowerCase()));
+  const months = fees.flatMap((fee) => fee.instalments.flatMap(({ dueOn }, at) => (dueOn.slice(0, 7) >= period && !there.has(instalmentName(fee, at).toLowerCase()) ? [dueOn.slice(0, 7)] : [])));
+  return months.sort()[0] ?? null;
+}

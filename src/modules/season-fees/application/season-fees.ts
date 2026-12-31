@@ -102,6 +102,10 @@ export interface SeasonMonthGroup {
   names: Record<string, string>;
   /** Who may pay the whole course now. */
   once: string[];
+  /** One of its instalments falls in this month, prepared or not. */
+  falls: boolean;
+  /** The month of the one after this month. Null: there are no more this course. */
+  next: string | null;
   /** They owe it and it cannot be written down yet: who pays is missing. */
   held: Array<{ name: string; familyId: string | null }>;
 }
@@ -122,7 +126,8 @@ export async function readSeasonMonth(executor: Executor, organizationId: string
     const ready = all.filter((one) => one.ready);
     const due = dueIn(fee, ready, period, today);
     return {
-      groupId: id, name, currency: fee.currency, onceCents: onceOf(fee), due, once: canPayAtOnce(fee, ready, due),
+      groupId: id, name, currency: fee.currency, onceCents: onceOf(fee), due, falls: fee.instalments.some(({ dueOn }) => dueOn.slice(0, 7) === period),
+      next: fee.instalments.find(({ dueOn }) => dueOn.slice(0, 7) > period)?.dueOn.slice(0, 7) ?? null, once: canPayAtOnce(fee, ready, due),
       names: Object.fromEntries(ready.map((one) => [one.athleteId, one.name])),
       held: dueIn(fee, all.filter((one) => !one.ready), period, today).flatMap(({ athleteIds }) => athleteIds).filter((athleteId, at, them) => them.indexOf(athleteId) === at).map((athleteId) => {
         const one = all.find((girl) => girl.athleteId === athleteId)!;

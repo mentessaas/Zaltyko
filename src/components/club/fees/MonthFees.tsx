@@ -145,6 +145,10 @@ export function MonthFees(props: MonthFeesProps) {
   const plazos = bills.reduce((sum, { athleteIds }) => sum + athleteIds.length, 0);
   const toPrepare = chosen.length + plazos;
   const prepared = month.done.length + made.size + sent.size > 0;
+  /** Only groups that pay by the course, and nothing of theirs is left to prepare in this month. */
+  const quiet = !prepared && season.length > 0 && !month.held.length && !month.later.length && !season.some(({ held }) => held.length);
+  const falls = season.some((group) => group.falls);
+  const after = season.flatMap(({ next }) => next ?? []).sort()[0];
   const nextMonth = monthAway(period, 1);
   const nextName = monthName(`${nextMonth}-01`);
   /** A club that starts at the end of a month: nobody pays this one and there is nothing to put right, so the next one is what is due. */
@@ -421,7 +425,9 @@ export function MonthFees(props: MonthFeesProps) {
         <EmptyStage
           of="cobros"
           title={
-            !prepared
+            quiet
+              ? falls ? `Las cuotas de ${name} están preparadas` : `En ${name} no toca ningún plazo`
+              : !prepared
               ? starts
                 ? `Las cuotas empiezan en ${starts}`
                 : `Todavía no hay cuotas de ${name} que preparar`
@@ -434,15 +440,17 @@ export function MonthFees(props: MonthFeesProps) {
               {starts && !prepared ? (
                 <Link href={to({ period: nextMonth })}>Ir a las cuotas de {starts}</Link>
               ) : (
-                <Link href={`/owner/payments?${at}${!prepared && groupFees ? "&vista=cuotas" : ""}`}>
-                  {prepared || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
+                <Link href={`/owner/payments?${at}${!prepared && !quiet && groupFees ? "&vista=cuotas" : ""}`}>
+                  {prepared || quiet || !groupFees ? "Ir a Cobros" : "Poner cuánto paga cada grupo"}
                 </Link>
               )}
             </ClubButton>
           }
         >
           <p>
-            {prepared
+            {quiet
+              ? after ? `El siguiente plazo del curso es en ${monthName(`${after}-01`)}.` : "Este curso no quedan más plazos."
+              : prepared
               ? "En Cobros ves quién debe y apuntas quién ha pagado."
               : starts
                 ? `En ${name} no paga nadie. Si a alguna gimnasta le falta su cuota, lo verás en ${starts}.`
