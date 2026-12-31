@@ -209,6 +209,7 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   group_seasons: [],
   extra_charges: ["federation_cents"],
   federation_licences: ["athlete_id", "staff_profile_id", "kind", "charge_name", "told_on", "requested_on", "held_on", "created_by_member_id"],
+  trial_bookings: ["group_id", "session_id", "sport", "offered_until", "reminded_at"],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };
 
@@ -249,6 +250,7 @@ const INT4_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   group_seasons: ["rules", "revision"],
   extra_charges: ["federation_cents"],
   federation_licences: ["year", "family_cents", "federation_cents"],
+  trial_bookings: ["version"],
   academy_element_notes: ["revision"],
 };
 

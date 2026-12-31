@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 
 import { PublicTrialRequestForm } from "@/components/admissions/PublicTrialRequestForm";
 import { EntryShell } from "@/components/club/entry/EntryShellLazy";
+import { TrialBooking } from "@/components/club/trial/TrialBooking";
+import { logger } from "@/lib/logger";
+import { readTrialOffer } from "@/modules/trial-booking/application/offer";
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { ZaltykoLockup } from "@/components/brand/ZaltykoMark";
 import { getPublicAdmissionTarget } from "@/modules/admissions/application/admission-requests";
@@ -30,6 +34,27 @@ export default async function TrialRequestPage({
   const { token } = await params;
   const target = await getPublicAdmissionTarget(token);
   if (!target) notFound();
+
+  // Whatever goes wrong with the days, a family can always ask with the form.
+  const offer = (await isTrialBookingOffered())
+    ? await readTrialOffer(token).catch((error: unknown) => {
+        logger.error("trial_booking.offer_failed", error instanceof Error ? new Error(error.name) : undefined);
+        return null;
+      })
+    : null;
+  if (offer?.options.length) {
+    return (
+      <EntryShell
+        title="Ven a probar una clase"
+        description={`${offer.club}. ${offer.price ? `La prueba cuesta ${offer.price}` : "La prueba es gratis"}.`}
+        backHref="/"
+        backLabel="Qué es Zaltyko"
+        look={offer.options[0]!.look}
+      >
+        <TrialBooking linkToken={token.toLowerCase()} offer={offer} />
+      </EntryShell>
+    );
+  }
 
   // Banda de tapiz con el lockup, como la barra pública, y debajo el
   // formulario en un panel reglado sobre magnesio. Legible en móvil.
