@@ -94,7 +94,7 @@ export function AskAndCalendar({ poster }: { poster: EventPoster }) {
         <p className="text-club-soft">
           {poster.contact
             ? `Para pedir información: ${poster.contact}.`
-            : `${poster.organiser} todavía no ha puesto un contacto.`}
+            : `${poster.organiser} no ha puesto un contacto todavía.`}
         </p>
       )}
     </>

@@ -221,15 +221,20 @@ export async function writeToClub(slug: string, userId: string | null, message: 
     footer: escapeHtml("Te llega porque en tu ficha has elegido que te puedan escribir. Lo cambias en Club, en «La ficha del club». Zaltyko no guarda el mensaje ni ha comprobado quién lo envía."),
   });
   const key = randomUUID();
-  const sent = await Promise.all(
-    to.map(({ email }) =>
-      sendEmailWithLogging({
-        to: email, subject, html, text: `${message.text}\n\n${how}`, replyTo: message.email, template: "club-message", tenantId: page.organization_id,
-        dedupeKey: `club-message:${key}:${email}`, metadata: { kind: "club_message" },
-      }).catch(() => false)
-    )
+  const deliveries = await Promise.all(
+    to.map(async ({ email }) => {
+      try {
+        const accepted = await sendEmailWithLogging({
+          to: email, subject, html, text: `${message.text}\n\n${how}`, replyTo: message.email, template: "club-message", tenantId: page.organization_id,
+          dedupeKey: `club-message:${key}:${email}`, metadata: { kind: "club_message" },
+        });
+        return accepted;
+      } catch {
+        return false;
+      }
+    })
   );
-  if (!sent.some(Boolean)) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Ahora mismo no se ha podido enviar. Vuelve a intentarlo dentro de un rato.", 503);
+  if (!deliveries.some(Boolean)) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Ahora mismo no se ha podido enviar. Vuelve a intentarlo dentro de un rato.", 503);
 }
 
 export interface PageForReview {
