@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/email/escape-html";
+import { button, emailFrame, heading, link, paragraph, SENT_WITH } from "@/lib/email/frame";
 
 /**
  * Resumen semanal de la dirección (docs/producto/uso-habitual.md).
@@ -90,7 +91,7 @@ export function buildOwnerDigestItems(metrics: OwnerDigestMetrics, links: Digest
   if (metrics.unrecordedSessions > 0) {
     items.push({
       key: "unrecorded_sessions",
-      title: plural(metrics.unrecordedSessions, "sesión sin lista", "sesiones sin lista"),
+      title: plural(metrics.unrecordedSessions, "clase sin lista", "clases sin lista"),
       detail: "Terminaron en los últimos 7 días y nadie pasó lista.",
       href: links.attendance,
       action: "Completar listas",
@@ -101,7 +102,7 @@ export function buildOwnerDigestItems(metrics: OwnerDigestMetrics, links: Digest
     items.push({
       key: "overdue_invoices",
       title: plural(metrics.overdueInvoices, "cuota vencida", "cuotas vencidas"),
-      detail: "Emitidas y sin cobrar del todo.",
+      detail: "Se ha pasado la fecha y falta por pagar todo o una parte.",
       href: links.invoices,
       action: "Revisar cuotas",
     });
@@ -126,7 +127,7 @@ export function buildOwnerDigestItems(metrics: OwnerDigestMetrics, links: Digest
         "gimnasta lleva 2 semanas o más sin venir",
         "gimnastas llevan 2 semanas o más sin venir"
       ),
-      detail: "Con inscripción activa y sin ninguna asistencia en las últimas 2 semanas.",
+      detail: "Siguen en el club y no han venido en las últimas 2 semanas.",
       href: links.athletes,
       action: "Ver gimnastas",
     });
@@ -153,8 +154,8 @@ function describeAttendanceDrop(attendance: OwnerDigestMetrics["attendance"]):
   // La semana anterior a la pasada hubo listas y la pasada no: lo accionable es pasar lista.
   if (previous.sessionsWithAttendance > 0 && current.sessionsWithAttendance === 0) {
     return {
-      title: "La semana pasada no se pasó lista en ninguna sesión",
-      detail: `La semana anterior sí: ${plural(previous.sessionsWithAttendance, "sesión", "sesiones")} con lista.`,
+      title: "La semana pasada no se pasó lista en ninguna clase",
+      detail: `La semana anterior sí: ${plural(previous.sessionsWithAttendance, "clase", "clases")} con lista.`,
     };
   }
   if (current.records < ATTENDANCE_MIN_RECORDS || previous.records < ATTENDANCE_MIN_RECORDS) return null;
@@ -196,24 +197,19 @@ export function buildOwnerWeeklyDigestMessage(input: {
     : "";
   const text = `${input.organizationName}\n\n${intro}\n\n${textItems}${footerText}`;
 
+  // One button, for what is most urgent; the rest are links.
   const htmlItems = input.items
-    .map(
-      (item) => `<tr><td style="padding:14px 0;border-top:1px solid #e4e0d6;">
-<p style="margin:0 0 4px;font-size:16px;font-weight:600;color:#1c2430;">${escapeHtml(item.title)}</p>
-<p style="margin:0 0 10px;font-size:14px;color:#4a5260;">${escapeHtml(item.detail)}</p>
-<a href="${escapeHtml(item.href)}" style="display:inline-block;background:#1f3a5f;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:14px;">${escapeHtml(item.action)}</a>
-</td></tr>`
-    )
-    .join("\n");
-  const footerHtml = input.preferencesUrl
-    ? `<p style="margin:24px 0 0;font-size:12px;color:#6b665c;">¿Prefieres no recibir este resumen? <a href="${escapeHtml(input.preferencesUrl)}" style="color:#6b665c;">Desactívalo aquí</a>.</p>`
-    : "";
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1c2430;">
-<h1 style="margin:0 0 6px;font-size:20px;">${escapeHtml(input.organizationName)}</h1>
-<p style="margin:0 0 16px;font-size:14px;color:#4a5260;">${escapeHtml(intro)}</p>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${htmlItems}</table>
-${footerHtml}
-</div>`;
+    .map((item, at) => `${heading(item.title)}${paragraph(item.detail)}${at === 0 ? button(item.action, item.href) : `<p style="margin:0 0 16px;font-size:17px">${link(item.action, item.href)}</p>`}`)
+    .join("");
+  const html = emailFrame({
+    subject,
+    title: `${plural(count, "cosa", "cosas")} por mirar esta semana`,
+    under: input.organizationName,
+    cloth: "cielo",
+    preheader: input.items[0]!.title,
+    body: `${paragraph(intro)}${htmlItems}`,
+    footer: input.preferencesUrl ? `¿Prefieres no recibir este resumen? ${link("Desactívalo aquí", input.preferencesUrl, "#5a5f80")}.` : escapeHtml(SENT_WITH),
+  });
 
   return { subject, text, html, itemCount: count };
 }

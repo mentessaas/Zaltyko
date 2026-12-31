@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/email/escape-html";
+import { button as goTo, emailFrame, heading, link, paragraph, SENT_WITH, steps } from "@/lib/email/frame";
 
 import { isQuietHour, localTimeLabel } from "./local-time";
 
@@ -151,17 +152,21 @@ export function buildCoachReminderMessage(input: {
   const footerText = input.preferencesUrl
     ? `\n\nSi no quieres recibir estos avisos de clase: ${input.preferencesUrl}`
     : "";
-  const footerHtml = input.preferencesUrl
-    ? `<p style="margin:24px 0 0;font-size:12px;color:#6b665c;">¿No quieres estos avisos de clase? <a href="${escapeHtml(input.preferencesUrl)}" style="color:#6b665c;">Desactívalos aquí</a>.</p>`
-    : "";
+  const expected = `${candidate.expectedAthletes} ${candidate.expectedAthletes === 1 ? "gimnasta" : "gimnastas"} en la lista`;
+  // Before each class it would be the same lesson every day: only who has not taken the list gets it.
+  const how = ["Abre la lista con el botón.", "Todo el grupo empieza como que viene: toca solo a quien falta.", "Pulsa «Guardar lista». Sin cobertura se queda en el móvil y se envía sola."];
 
-  const text = `${lead}\n\n${detail}\n\n${button}: ${url}${footerText}`;
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1c2430;">
-<p style="margin:0 0 12px;font-size:16px;line-height:1.5;">${escapeHtml(lead)}</p>
-<p style="margin:0 0 20px;font-size:14px;color:#4a5260;">${escapeHtml(detail)}</p>
-<p style="margin:0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1f3a5f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;">${escapeHtml(button)}</a></p>
-${footerHtml}
-</div>`;
+  const text = `${lead}\n\n${detail}\n${expected}\n\n${button}: ${url}${kind === "soon" ? "" : `\n\n${how.map((line, at) => `${at + 1}. ${line}`).join("\n")}`}${footerText}`;
+  const html = emailFrame({
+    subject,
+    from: candidate.organizationName,
+    title: kind === "soon" ? `Tu clase de las ${time}` : `Falta la lista de las ${time}`,
+    under: detail,
+    cloth: kind === "soon" ? "esmeralda" : "mandarina",
+    preheader: expected,
+    body: `${paragraph(lead)}${paragraph(expected)}${goTo(button, url)}${kind === "soon" ? "" : `${heading("Cómo se pasa")}${steps(how)}`}`,
+    footer: `${input.preferencesUrl ? `¿No quieres estos avisos de clase? ${link("Desactívalos aquí", input.preferencesUrl, "#5a5f80")}.<br>` : ""}${escapeHtml(SENT_WITH)}`,
+  });
 
   return { kind, subject, title: subject, text, html, url };
 }
