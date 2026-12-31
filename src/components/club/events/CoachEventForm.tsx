@@ -138,7 +138,7 @@ export function CoachEventForm({
           {field("place", "Dónde es", { max: 200, hint: "El sitio y la calle, para que lleguen." })}
           <SeenByField value={seenBy} onChange={setSeenBy} />
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-            {field("priceCents", `Precio (${currency === "EUR" ? "€" : currency})`, { max: 9, mode: "decimal", hint: "Te lo pagan a ti, no por Zaltyko." })}
+            {field("priceCents", `Precio (${currency === "EUR" ? "€" : currency})`, { max: 9, mode: "decimal", hint: "Vacío, sale «Gratis». Te lo pagan a ti, no por Zaltyko." })}
             {field("places", "Plazas", { max: 4, mode: "numeric" })}
           </div>
           {field("contact", "Con quién hablar", { max: 120, hint: "Un teléfono o un correo. Lo ve quien vea el evento." })}

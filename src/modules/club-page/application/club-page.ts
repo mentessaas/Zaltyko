@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
+import { notSuspended } from "@/lib/authz/not-suspended";
 import { escapeHtml } from "@/lib/email/escape-html";
 import { sendEmailWithLogging } from "@/lib/email/email-service";
 import { emailFrame, note, paragraph } from "@/lib/email/frame";
@@ -107,9 +108,12 @@ async function isInside(userId: string | null): Promise<boolean> {
   const [her] = await rows<{ inside: boolean }>(
     db,
     sql`select exists (select 1 from zaltyko.organization_members m join zaltyko.organizations g on g.id=m.organization_id and g.status in ('trial','active')
-        where m.user_id=${userId}::uuid and m.status='active' and m.role in ('owner','admin','manager','coach')) as inside`
+        where m.user_id=${userId}::uuid and m.status='active' and m.role in ('owner','admin','manager','coach') and ${notSuspended(sql`${userId}::uuid`)}) as inside`
   );
-  return her?.inside === true;
+  if (her?.inside) return true;
+  // The accounts of coaches came with another candidate.
+  const [there] = await rows<{ coaches: boolean }>(db, sql`select to_regclass('zaltyko.coach_accounts') is not null as coaches`);
+  return there!.coaches && (await rows(db, sql`select 1 from zaltyko.coach_accounts where user_id=${userId}::uuid and suspended_at is null and ${notSuspended(sql`${userId}::uuid`)}`)).length > 0;
 }
 const reaches = (whom: Whom, inside: boolean) => whom === "everybody" || (whom === "clubs" && inside);
 
@@ -186,7 +190,8 @@ export async function writeToClub(slug: string, userId: string | null, message: 
     sql`select distinct lower(u.email) as email from zaltyko.organization_members m join auth.users u on u.id=m.user_id
       where m.organization_id=${page.organization_id}::uuid and m.status='active' and m.role='owner' and u.email is not null limit 5`
   );
-  const subject = `${message.name} te escribe desde la ficha de tu club`.slice(0, 160);
+  // The log of emails keeps the subject: who writes is only inside.
+  const subject = "Te escriben desde la ficha de tu club";
   const how = `Contesta a este correo y le llegará a ${message.email}. Hasta entonces no ve tu dirección.`;
   const html = emailFrame({
     subject,
@@ -206,4 +211,30 @@ export async function writeToClub(slug: string, userId: string | null, message: 
     )
   );
   if (!sent.some(Boolean)) throw new OperationalError("FEATURE_NOT_AVAILABLE", "Ahora mismo no se ha podido enviar. Vuelve a intentarlo dentro de un rato.", 503);
+}
+
+export interface PageForReview {
+  id: string;
+  slug: string;
+  name: string;
+  city: string;
+  about: string | null;
+  foundBy: Whom;
+  hidden: boolean;
+  checked: boolean;
+}
+/** For whoever runs Zaltyko: the pages of the clubs, the last changed first. */
+export async function listPagesForReview(): Promise<PageForReview[]> {
+  if (!(await areClubPagesAvailable())) return [];
+  return rows<PageForReview>(
+    db,
+    sql`select p.organization_id::text as id, p.slug, o.name, p.city, p.about, p.found_by as "foundBy", p.hidden_at is not null as hidden,
+        exists (select 1 from zaltyko.club_checks k where k.organization_id=o.id and k.checked_name=o.name) as checked
+      from zaltyko.club_pages p join zaltyko.organizations o on o.id=p.organization_id order by p.updated_at desc limit 200`
+  );
+}
+export async function hideClubPage(organizationId: string, hide: boolean): Promise<void> {
+  if (!(await areClubPagesAvailable())) throw notFound();
+  const done = await rows(db, sql`update zaltyko.club_pages set hidden_at=${hide ? sql`clock_timestamp()` : sql`null`} where organization_id=${organizationId}::uuid returning 1`);
+  if (!done.length) throw notFound();
 }

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { notSuspended } from "@/lib/authz/not-suspended";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { rows, UUID } from "@/modules/coach-account/application/coach-account";
 import { findCountryOption } from "@/modules/organizations/domain/country-catalog";
@@ -56,10 +57,10 @@ const today = (event: SQL): SQL => sql`(clock_timestamp() at time zone ${event}.
 /** The poster and its documents are there for a year, and those of one that was cancelled for a month. */
 const isKept = (event: SQL): SQL =>
   sql`${today(event)} <= case when ${event}.status='cancelled' then (${event}.updated_at + make_interval(days => ${NAMES_DAYS}))::date else (${event}.ends_on + make_interval(months => ${ARCHIVE_MONTHS}))::date end`;
-/** With a club, a place in the team of one, or the account of a coach. A family is not. */
-const isInside = (user: SQL): SQL => sql`(exists (select 1 from zaltyko.organization_members m join zaltyko.organizations g on g.id=m.organization_id and g.status in ('trial','active')
+/** With a club, a place in the team of one, or the account of a coach. A family is not, nor somebody whom Zaltyko stopped. */
+const isInside = (user: SQL): SQL => sql`(${notSuspended(user)} and (exists (select 1 from zaltyko.organization_members m join zaltyko.organizations g on g.id=m.organization_id and g.status in ('trial','active')
     where m.user_id=${user} and m.status='active' and m.role in ('owner','admin','manager','coach'))
-  or exists (select 1 from zaltyko.coach_accounts a where a.user_id=${user} and a.suspended_at is null))`;
+  or exists (select 1 from zaltyko.coach_accounts a where a.user_id=${user} and a.suspended_at is null)))`;
 
 interface Reader {
   event: EventRow;
@@ -81,8 +82,8 @@ export async function mayRead(client: DatabaseClient, userId: string | null, eve
   const saves = await areEventSavesAvailable();
   const [her] = await rows<{ runs: boolean; goes: boolean; club_goes: boolean; saved: boolean; inside: boolean; kept: boolean }>(
     client,
-    sql`select (e.owner_user_id is not null and e.owner_user_id=${user}
-          or exists (select 1 from zaltyko.organization_members m join zaltyko.organizations g on g.id=m.organization_id and g.status in ('trial','active') where m.user_id=${user} and m.organization_id=e.organization_id and ${WRITES})) is true as runs,
+    sql`select (${notSuspended(user)} and (e.owner_user_id is not null and e.owner_user_id=${user} and not exists (select 1 from zaltyko.coach_accounts a where a.user_id=${user} and a.suspended_at is not null)
+          or exists (select 1 from zaltyko.organization_members m join zaltyko.organizations g on g.id=m.organization_id and g.status in ('trial','active') where m.user_id=${user} and m.organization_id=e.organization_id and ${WRITES}))) is true as runs,
         exists (select 1 from zaltyko.club_event_people p where p.event_id=e.id and p.user_id=${user}) as goes,
         exists (select 1 from zaltyko.club_event_clubs c join zaltyko.organization_members m on m.organization_id=c.organization_id
           where c.event_id=e.id and m.user_id=${user} and m.status='active' and m.role in ('owner','admin','manager') and m.location_scope_mode='all') as club_goes,
@@ -99,6 +100,11 @@ export async function mayRead(client: DatabaseClient, userId: string | null, eve
   if (shown || goes || clubGoes || saved) return reader;
   return token && (await eventByLink(client, token))?.id === event.id ? reader : null;
 }
+
+/**
+ * The documents that are only for whoever goes. Anybody can say that she goes, so in an event with clubs they are of the clubs: saying «voy» does not open them.
+ */
+const readsAll = ({ event, runs, goes, clubGoes }: Reader): boolean => runs || clubGoes || (goes && !event.for_clubs);
 
 export interface OpenEventPage {
   id: string;
@@ -133,7 +139,7 @@ export async function getOpenEvent(userId: string | null, eventId: string): Prom
     readCategories(db, event.id),
     organiserLogo(event),
     readChanges(db, event.id, null),
-    readFiles(db, event.id, runs || goes || clubGoes),
+    readFiles(db, event.id, readsAll(reader)),
     countPeople(db, event.id),
     runs && event.shows_names ? readPeople(db, event.id) : [],
   ]);
@@ -219,7 +225,7 @@ export async function coachWho(userId: string, client: DatabaseClient = db): Pro
   if (!(await areOpenEventsAvailable())) return null;
   const [coach] = await rows<{ display_name: string; country_code: string }>(
     client,
-    sql`select display_name, upper(country_code) as country_code from zaltyko.coach_accounts where user_id=${userId}::uuid and suspended_at is null`
+    sql`select display_name, upper(country_code) as country_code from zaltyko.coach_accounts where user_id=${userId}::uuid and suspended_at is null and ${notSuspended(sql`${userId}::uuid`)}`
   );
   if (!coach) return null;
   // Of its country: the first of its time zones, which is the one of its capital in the catalogue.
@@ -302,6 +308,7 @@ export async function updateCoachEvent(userId: string, eventId: string, input: C
           place=${input.place}, closes_on=${input.startsOn}::date, price_cents=${input.priceCents}, places=${input.places}, details=${input.details}, contact=${input.contact},
           seen_by=${input.seenBy}, reviewed_at=null, revision=revision+1, updated_at=clock_timestamp() where id=${eventId}::uuid`
     );
+    if (input.seenBy === "link" && event.seen_by !== "link") await cutSaves(tx, eventId);
     const now = { title: event.title, startsOn: event.starts_on, endsOn: event.ends_on, startsAt: event.starts_at, place: event.place, priceCents: event.price_cents, teamPriceCents: null, closesOn: null };
     const told = changesOf(now, { ...input, teamPriceCents: null, closesOn: null });
     await tell(tx, event, told);
@@ -340,13 +347,21 @@ export async function setOpenness(userId: string, eventId: string, next: Opennes
 }
 
 export async function keepOpen(userId: string, eventId: string, token?: string): Promise<void> {
+  await assertGoesOn(userId);
   await saveEvent(userId, async (tx) => {
     const reader = await mayRead(tx, userId, eventId, token);
     return reader && !reader.event.over && reader.event.status !== "cancelled" ? reader.event : null;
   });
 }
 
+/** A session goes on after Zaltyko stops somebody: nothing is written for her. */
+async function assertGoesOn(userId: string): Promise<void> {
+  const [{ stopped }] = await rows<{ stopped: boolean }>(db, sql`select not ${notSuspended(sql`${userId}::uuid`)} as stopped`);
+  if (stopped) throw new OperationalError("FORBIDDEN", "Tu cuenta está parada. Escríbenos a hola@zaltyko.com.", 403);
+}
+
 export async function goToEvent(userId: string, eventId: string, name: string, token?: string): Promise<void> {
+  await assertGoesOn(userId);
   await db.transaction(async (tx) => {
     if (!UUID.test(eventId) || !(await areOpenEventsAvailable())) throw notFound();
     // One at a time: the places are counted.
@@ -373,8 +388,9 @@ export async function leaveEvent(userId: string, eventId: string): Promise<void>
 
 /** The row first: without it the file is on nobody's page. */
 export async function addFile(userId: string, eventId: string, file: { name: string; type: FileType; bytes: Uint8Array; onlyGoing: boolean }): Promise<string> {
-  const { putEventFile } = await import("../infrastructure/event-file-storage");
-  return db.transaction(async (tx) => {
+  const { eventFilePath, putEventFile, removeEventFiles } = await import("../infrastructure/event-file-storage");
+  let put: string | null = null;
+  const adding = db.transaction(async (tx) => {
     const event = await lockRun(tx, userId, eventId);
     if (event.status === "cancelled") throw conflict("INVALID_STATE_TRANSITION", "Este evento está cancelado.");
     if (event.over) throw conflict("INVALID_STATE_TRANSITION", "Este evento ya ha pasado.");
@@ -385,9 +401,17 @@ export async function addFile(userId: string, eventId: string, file: { name: str
       sql`insert into zaltyko.club_event_files (event_id, name, content_type, bytes, only_going)
         values (${eventId}::uuid, ${file.name}, ${file.type}, ${file.bytes.byteLength}, ${file.onlyGoing}) returning id::text`
     );
+    put = eventFilePath(eventId, added!.id, file.type);
     await putEventFile(eventId, added!.id, file.type, file.bytes);
+    // Something that nobody has looked at.
+    await rows(tx, sql`update zaltyko.club_events set reviewed_at=null where id=${eventId}::uuid`);
     await audit(tx, event, userId, "club_event.file_added", { type: file.type, onlyGoing: file.onlyGoing });
     return added!.id;
+  });
+  // Its row was not written: the file goes too.
+  return adding.catch(async (error: unknown) => {
+    if (put) await removeEventFiles([put]).catch(() => undefined);
+    throw error;
   });
 }
 
@@ -408,7 +432,7 @@ export async function fileLink(userId: string | null, fileId: string, token?: st
     sql`select event_id::text, name, content_type, only_going from zaltyko.club_event_files where id=${fileId}::uuid`
   );
   const reader = file && (await mayRead(db, userId, file.event_id, token));
-  if (!file || !reader || (file.only_going && !reader.runs && !reader.goes && !reader.clubGoes)) return null;
+  if (!file || !reader || (file.only_going && !readsAll(reader))) return null;
   const { eventFileLink } = await import("../infrastructure/event-file-storage");
   return eventFileLink(file.event_id, fileId, file.content_type, file.name);
 }
@@ -416,7 +440,7 @@ export async function fileLink(userId: string | null, fileId: string, token?: st
 /** The documents that go with the link: whoever has it reads them before keeping the event. */
 export async function listFilesFor(userId: string | null, eventId: string, token?: string): Promise<EventFile[]> {
   const reader = await mayRead(db, userId, eventId, token);
-  return reader ? readFiles(db, eventId, reader.runs || reader.goes || reader.clubGoes) : [];
+  return reader ? readFiles(db, eventId, readsAll(reader)) : [];
 }
 
 /** Files whose row is gone. One that cannot be deleted now stays for the next time. */
@@ -455,7 +479,7 @@ export interface ShownForReview extends OpenSummary {
   organizationId: string | null;
 }
 
-/** For Zaltyko: what is shown to others, and the clubs that wait to be checked because they want to receive gymnasts. */
+/** For Zaltyko: what others find without being given the link, and what was taken away. */
 export async function listForReview(): Promise<ShownForReview[]> {
   if (!(await areOpenEventsAvailable())) return [];
   return rows<ShownForReview>(
@@ -464,7 +488,7 @@ export async function listForReview(): Promise<ShownForReview[]> {
         e.place, e.status, false as over, e.seen_by as "seenBy", e.hidden_at is not null as hidden, e.reviewed_at is not null as reviewed, e.organization_id::text as "organizationId",
         exists (select 1 from zaltyko.club_checks k where k.organization_id=e.organization_id and k.checked_name=o.name) as checked
       from zaltyko.club_events e left join zaltyko.organizations o on o.id=e.organization_id
-      where e.status<>'cancelled' and ${today(sql`e`)} <= e.ends_on order by (e.reviewed_at is null) desc, e.created_at desc limit 200`
+      where e.status<>'cancelled' and (e.seen_by<>'link' or e.hidden_at is not null) and ${today(sql`e`)} <= e.ends_on order by (e.reviewed_at is null) desc, e.created_at desc limit 200`
   );
 }
 

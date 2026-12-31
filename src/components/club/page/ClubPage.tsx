@@ -7,12 +7,15 @@ import { clubRequest, errorText } from "@/lib/club-ui/request";
 import type { ClubPageView } from "@/modules/club-page/domain/club-page";
 
 import { ClubButton } from "../controls";
+import { joinNames } from "../gymnasts/facts";
 import { fieldClass } from "../schedule/fields";
 import { Sheet } from "../web/WebFrame";
 
 /** What a club tells of itself, on its cloth. The preview of the direction draws the same. */
 export function ClubFace({ page, as: Heading = "h1" }: { page: Omit<ClubPageView, "slug" | "mayWrite" | "writeInside" | "indexed">; as?: "h1" | "h2" }) {
-  const place = [page.city, page.region, page.country].filter(Boolean).join(", ");
+  // «Málaga, España»: a province often has the name of its town.
+  const place = [page.city, page.region === page.city ? null : page.region, page.country].filter(Boolean).join(", ");
+  const sports = joinNames(page.sports.map((sport, at) => (at ? sport.toLocaleLowerCase("es") : sport)));
   const links = [
     page.website ? { href: page.website, label: page.website.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "") } : null,
     page.instagram ? { href: `https://www.instagram.com/${page.instagram}/`, label: `Instagram: @${page.instagram}` } : null,
@@ -27,7 +30,7 @@ export function ClubFace({ page, as: Heading = "h1" }: { page: Omit<ClubPageView
       ) : null}
       <Heading className="max-w-[18ch] text-balance break-words text-[clamp(36px,7vw,72px)] font-bold !leading-[1.02]">{page.name}</Heading>
       <p className="mt-3 text-xl font-semibold">{place}</p>
-      <p className="mt-1 text-lg font-medium">{page.sports.join(", ")}</p>
+      <p className="mt-1 text-lg font-medium">{sports}</p>
       {page.about ? <p className="mt-5 max-w-[46ch] whitespace-pre-line text-lg leading-snug lg:text-xl">{page.about}</p> : null}
       {links.length ? (
         <ul className="mt-5 grid justify-items-start gap-1">

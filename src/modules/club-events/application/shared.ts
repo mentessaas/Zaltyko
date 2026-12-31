@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { notSuspended } from "@/lib/authz/not-suspended";
 import type { DatabaseClient, TransactionClient } from "@/lib/db-transactions";
 import { logger } from "@/lib/logger";
 import { areTablesExact, rows } from "@/modules/coach-account/application/coach-account";
@@ -204,8 +205,8 @@ const today = (event: SQL): SQL => sql`(clock_timestamp() at time zone ${event}.
 /** Names are shown until thirty days after, also if the run that empties them has failed. */
 export const showsNames = (event: SQL): SQL =>
   sql`(${event}.status<>'cancelled' and ${event}.names_erased_at is null and ${today(event)} <= ${event}.ends_on + ${sql.raw(String(NAMES_DAYS))})`;
-/** Without the check, only while there is nobody but its own gymnasts. */
-export const organiserShowsNames = (event: SQL): SQL => sql`(${showsNames(event)} and (${keepsCheck(sql`${event}.organization_id`)}
+/** Without the check, or taken away by Zaltyko, only while there is nobody but its own gymnasts. */
+export const organiserShowsNames = (event: SQL): SQL => sql`(${showsNames(event)} and ((${keepsCheck(sql`${event}.organization_id`)} and ${later(event, "hidden_at")} is null)
   or not exists (select 1 from zaltyko.club_event_clubs c where c.event_id=${event}.id and c.organization_id<>${event}.organization_id)))`;
 
 /** A column that may not be there yet: null without it. */
@@ -213,9 +214,15 @@ const later = (event: SQL, column: (typeof OPEN_EVENTS_COLUMNS)[number]): SQL =>
 export const organiserName = (event: SQL, club: SQL): SQL => sql`coalesce(${club}.name, ${later(event, "owner_name")})`;
 /** Whoever may read it, may: its club is open and Zaltyko has not taken it away. Before the open events, a checked club. */
 export const isReadable = (event: SQL, open: boolean): SQL =>
+  // What was taken away stays away with the switch off too.
   open
-    ? sql`(${later(event, "hidden_at")} is null and (${event}.organization_id is null or exists (select 1 from zaltyko.organizations o where o.id=${event}.organization_id and o.status in ('trial','active'))))`
-    : isChecked(sql`${event}.organization_id`);
+    ? sql`(${later(event, "hidden_at")} is null and ((${event}.organization_id is null and ${coachGoesOn(event)}) or exists (select 1 from zaltyko.organizations o where o.id=${event}.organization_id and o.status in ('trial','active'))))`
+    : sql`(${later(event, "hidden_at")} is null and ${isChecked(sql`${event}.organization_id`)})`;
+/** Nobody has stopped the coach who opened it. */
+const coachGoesOn = (event: SQL): SQL => {
+  const owner = sql`${later(event, "owner_user_id")}::uuid`;
+  return sql`(${notSuspended(owner)} and not exists (select 1 from zaltyko.coach_accounts a where a.user_id=${owner} and a.suspended_at is not null))`;
+};
 
 export interface EventRow {
   id: string;

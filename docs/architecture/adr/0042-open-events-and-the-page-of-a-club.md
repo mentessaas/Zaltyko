@@ -17,7 +17,7 @@
 4. **And who may go:** clubs with their gymnasts, and people (coaches, families). A person says her name and that she is of age. The organiser reads those
    names; nobody else does, and nobody reads who keeps an event.
 5. **Documents**: PDF and MP3, eight for each event, 5 MB each, in a private bucket. Whoever may read the event downloads them by a link of a minute;
-   those marked «solo para quien va» only whoever goes. They are always sent as a download, never opened inside Zaltyko.
+   those marked for whoever goes, only them; in an event with clubs, only the clubs that go, because anybody can say «voy». They are always sent as a download, never opened inside Zaltyko.
 6. **How long:** names of people, 30 days, as those of gymnasts. The poster and its documents, 12 months; then the files are deleted and only the club that
    organised reads the poster. What was cancelled, 30 days. The event of a coach is deleted at 12 months.
 7. **Zaltyko can take an event away** (`hidden_at`), and it stops at once for everybody but its organiser. A public page asks search engines not to keep it

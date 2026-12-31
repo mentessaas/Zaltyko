@@ -156,7 +156,7 @@ export function OpenEvent({
         </div>
       )}
       {organiser && facts.forPeople ? <PeoplePiece people={organiser.people} over={over} /> : null}
-      <FilesPiece eventId={event.id} files={event.files} mayWrite={event.runs && !cancelled} over={over} />
+      <FilesPiece eventId={event.id} files={event.files} mayWrite={event.runs && !cancelled} over={over} forClubs={event.facts.forClubs} />
       {season}
       <Piece title="Lo que hay que saber">
         <PosterFacts poster={poster} className="mt-4 max-w-[760px]" />

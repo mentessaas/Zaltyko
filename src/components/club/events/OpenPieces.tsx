@@ -132,7 +132,20 @@ export function OpennessPiece({ eventId, openness }: { eventId: string; openness
 const weight = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
 
 /** What the event comes with, to download. Whoever organises it adds and takes away. */
-export function FilesPiece({ eventId, files, mayWrite, over }: { eventId: string; files: EventFile[]; mayWrite: boolean; over: boolean }) {
+export function FilesPiece({
+  eventId,
+  files,
+  mayWrite,
+  over,
+  forClubs,
+}: {
+  eventId: string;
+  files: EventFile[];
+  mayWrite: boolean;
+  over: boolean;
+  /** Clubs may go: then what is only for whoever goes is theirs, because anybody can say that she goes. */
+  forClubs: boolean;
+}) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const [onlyGoing, setOnlyGoing] = useState(false);
@@ -206,14 +219,14 @@ export function FilesPiece({ eventId, files, mayWrite, over }: { eventId: string
         <div className="mt-4 grid justify-items-start gap-3">
           <label className="flex min-h-12 cursor-pointer items-center gap-3 font-medium">
             <input type="checkbox" checked={onlyGoing} onChange={(event) => setOnlyGoing(event.target.checked)} className="h-6 w-6 shrink-0 accent-[var(--club-go)]" />
-            El que suba ahora lleva nombres: solo para quien va
+            {forClubs ? "Que lo vean solo los clubes que van" : "Que lo vea solo quien se apunta"}
           </label>
           <input ref={picker} type="file" accept=".pdf,.mp3,application/pdf,audio/mpeg" aria-label="Elegir un documento" className="sr-only" tabIndex={-1} onChange={(event) => add(event.target.files?.[0])} />
           <ClubButton tone="soft" disabled={Boolean(busy)} onClick={() => picker.current?.click()}>
             {busy === "add" ? "Subiendo…" : "Subir un documento"}
           </ClubButton>
           <p className="text-[15px] text-club-soft">
-            PDF o MP3, hasta 5 MB. Se quedan {ARCHIVE_MONTHS} meses después del evento.
+            PDF o MP3, hasta 5 MB. No subas listas con nombres de gimnastas. Se quedan {ARCHIVE_MONTHS} meses después del evento.
           </p>
         </div>
       ) : null}

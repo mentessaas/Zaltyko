@@ -139,7 +139,7 @@ export function ClubPageEditor({
           </div>
         </div>
       </form>
-      <section aria-labelledby="club-page-eyes" className="min-w-0 lg:sticky lg:top-6">
+      <section aria-labelledby="club-page-eyes" className="order-first min-w-0 lg:sticky lg:top-6 lg:order-none">
         <h2 id="club-page-eyes" className="mb-3 text-2xl font-bold">
           Así la ven
         </h2>
@@ -153,9 +153,8 @@ export function ClubPageEditor({
           ]}
         />
         <div style={groupVars(LOOK)} className="club-sunny relative isolate mt-3 overflow-clip rounded-[26px] p-6 sm:p-8">
-          <span className="absolute inset-0 -z-10">
-            <Cloth look={LOOK} />
-          </span>
+          <Cloth look={LOOK} />
+          <div className="relative">
           <ClubFace
             as="h2"
             page={{
@@ -170,6 +169,7 @@ export function ClubPageEditor({
             }}
           />
           <p className="mt-6 w-fit rounded-xl bg-[#161a3a] px-4 py-2.5 font-semibold text-white">{writes ? "Te puede escribir" : "No te puede escribir"}</p>
+          </div>
         </div>
         <p className="mt-3 font-medium">{finds ? (eyes === "clubs" ? "Te encuentra dentro de Zaltyko." : "Te puede encontrar en Google cuando hayamos comprobado tu club.") : "No te encuentra: solo la abre si le pasas la dirección."}</p>
       </section>

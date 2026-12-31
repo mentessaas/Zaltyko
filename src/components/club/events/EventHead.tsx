@@ -171,16 +171,21 @@ export function PosterFacts({
           ] as [string, ReactNode],
         ]
       : []),
-    [
-      "Categorías",
-      <List
-        key="categories"
-        items={poster.categories.map(
-          (one) =>
-            `${categoryText(one)}${one.places ? `, ${one.places} plazas` : ""}`
-        )}
-      />,
-    ],
+    // The course of a coach has none.
+    ...(poster.categories.length
+      ? [
+          [
+            "Categorías",
+            <List
+              key="categories"
+              items={poster.categories.map(
+                (one) =>
+                  `${categoryText(one)}${one.places ? `, ${one.places} plazas` : ""}`
+              )}
+            />,
+          ] as [string, ReactNode],
+        ]
+      : []),
     ...(poster.details
       ? [
           [

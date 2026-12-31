@@ -121,7 +121,7 @@ export async function joinEvent(actor: EventActor, way: { token: string } | { sa
     if (!event.taking) throw conflict("INVALID_STATE_TRANSITION", "Ya no se puede apuntar nadie a este evento.");
     if (!event.for_clubs) throw conflict("INVALID_STATE_TRANSITION", "A este evento no van clubes con sus gimnastas.");
     // Its own gymnasts are its own; those of another club wait until Zaltyko knows who asks for them (ADR-0042).
-    if (!event.checked && event.organization_id !== actor.organizationId) throw conflict("INVALID_STATE_TRANSITION", NOT_YET);
+    if (!receives(event) && event.organization_id !== actor.organizationId) throw conflict("INVALID_STATE_TRANSITION", NOT_YET);
     const [{ clubs }] = await rows<{ clubs: number }>(tx, sql`select count(*)::int as clubs from zaltyko.club_event_clubs where event_id=${event.id}::uuid`);
     if (clubs >= CLUBS_MAX) throw conflict("CAPACITY_FULL", "Este evento no admite más clubes. Habla con quien lo organiza.");
     const [joined] = await rows<{ id: string }>(
@@ -202,6 +202,9 @@ export async function actAsJoined(actor: EventActor, participationId: string, co
   });
 }
 
+/** Names of another club only go to an organiser that Zaltyko has checked, and to an event that it has not taken away. */
+const receives = (event: EventRow): boolean => event.checked && event.readable;
+
 async function send(
   tx: TransactionClient,
   actor: EventActor,
@@ -210,7 +213,7 @@ async function send(
   command: Extract<JoinedAction, { action: "send" }>
 ) {
   if (!event.taking) throw conflict("INVALID_STATE_TRANSITION", "Ya ha pasado el plazo para apuntar gimnastas. Habla con quien organiza.");
-  if (!event.checked && event.organization_id !== actor.organizationId) throw conflict("INVALID_STATE_TRANSITION", "Ahora mismo no se pueden mandar gimnastas a este evento.");
+  if (!receives(event) && event.organization_id !== actor.organizationId) throw conflict("INVALID_STATE_TRANSITION", "Ahora mismo no se pueden mandar gimnastas a este evento.");
   if (command.confirm) {
     if (command.confirm.version !== DATA_CONFIRM_VERSION || command.confirm.organiser !== event.organiser) throw changedMeanwhile();
     await rows(
@@ -308,7 +311,7 @@ async function change(
       if (!event.over) await rows(tx, sql`delete from zaltyko.club_event_scores where entry_id=${command.entryId}::uuid and organization_id=${actor.organizationId}::uuid`);
       return audit(tx, actor, "club_event.entry_emptied", participation.id, { organiser: event.organiser });
     case "correct": {
-      if (!entry.athlete_id || (!event.checked && event.organization_id !== actor.organizationId) || event.over || entry.status === "withdrawn") throw changedMeanwhile();
+      if (!entry.athlete_id || (!receives(event) && event.organization_id !== actor.organizationId) || event.over || entry.status === "withdrawn") throw changedMeanwhile();
       // Another year may be another category: the organiser looks at her again.
       const done = await rows(
         tx,
@@ -463,7 +466,7 @@ export async function getJoined(actor: EventActor, participationId: string): Pro
   const event = participation && (await readEvent(db, sql`e.id=${participation.event_id}::uuid`));
   if (!participation || !event) throw notFound();
   const own = event.organization_id === actor.organizationId;
-  const open = event.taking && (event.checked || (own && event.readable));
+  const open = event.taking && (receives(event) || (own && event.readable));
   const taking = open && actor.mayWrite;
   const categories = await readCategories(db, event.id);
   const [howIs, entries, changes, gymnasts, coaches] = await Promise.all([

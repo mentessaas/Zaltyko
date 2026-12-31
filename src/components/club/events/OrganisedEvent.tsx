@@ -307,6 +307,7 @@ export function OrganisedEvent({
             files={event.files}
             mayWrite={mayWrite && !cancelled}
             over={over}
+            forClubs={event.openness.forClubs}
           />
         ) : null}
         {event.openness && may ? (

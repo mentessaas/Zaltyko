@@ -230,6 +230,8 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
           details=${input.details}, contact=${input.contact}, revision=revision+1, updated_at=clock_timestamp()
         where id=${eventId}::uuid`
     );
+    // Zaltyko looked at what it said before.
+    if (await areOpenEventsAvailable()) await rows(tx, sql`update zaltyko.club_events set reviewed_at=null where id=${eventId}::uuid`);
     await writeCategories(tx, actor.organizationId, eventId, input.categories);
     // The hours that were of a day that is no longer of the event.
     await rows(tx, sql`update zaltyko.club_event_categories set passes_on=null where event_id=${eventId}::uuid and passes_on not between ${input.startsOn}::date and ${input.endsOn}::date`);
