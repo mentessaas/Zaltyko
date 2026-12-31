@@ -395,7 +395,7 @@ describe("deliverFamilyReceipts (bandera encendida)", () => {
     expect(html).toContain("Este justificante no es una factura. Si necesitas factura, pídesela a Club Sintético.");
     expect(html).toContain("Cuota de febrero de 2027 · Lucía");
     expect(html).toContain("Tarjeta");
-    expect(html).toContain("Imprimir o guardar como PDF");
+    expect(html).toContain("Imprimir o guardar en PDF");
     expect(html).not.toContain(ATTEMPT_ID);
   });
 

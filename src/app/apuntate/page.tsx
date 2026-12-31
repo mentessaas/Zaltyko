@@ -5,7 +5,7 @@ import { PublicPageShell } from "@/app/(site)/mat/PublicPage";
 import { ClubButton } from "@/components/club/controls";
 import { pageLook } from "@/components/club/web/looks";
 import { Sheet, webWidth } from "@/components/club/web/WebFrame";
-import { WebHero } from "@/components/club/web/WebPieces";
+import { StartButton, WebHero } from "@/components/club/web/WebPieces";
 import { FIRST_CLUBS_MONTHS, FIRST_CLUBS_PLACES, firstClubsPlacesLeft } from "@/modules/saas-billing/application/first-clubs";
 
 export const metadata: Metadata = {
@@ -35,9 +35,7 @@ export default async function FirstClubsPage() {
         straight
       >
         <div className="flex flex-wrap gap-2.5">
-          <ClubButton asChild tone="onGroup">
-            <Link href="/auth/register?role=owner&origen=lista">Crear mi club</Link>
-          </ClubButton>
+          <StartButton origin="lista" onSunny />
           <ClubButton asChild tone="ghost">
             <Link href="/demo">Probar la demo</Link>
           </ClubButton>

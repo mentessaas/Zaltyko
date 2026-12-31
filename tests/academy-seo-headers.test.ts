@@ -36,7 +36,8 @@ describe("retired public academy discovery", () => {
     // The cut's empty 404 with no-store: a robots decision would have let the
     // request through (x-middleware-next) with an X-Robots-Tag of "noindex, noarchive".
     expect(response.status).toBe(404);
-    expect(await response.text()).toBe("");
+    // A page for people, that says nothing of whether the club exists.
+    expect(await response.text()).toContain("No encontramos esta página");
     expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
     expect(response.headers.get("x-middleware-next")).toBeNull();
   });

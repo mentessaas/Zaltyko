@@ -79,7 +79,6 @@
   "src/app/globals.css",
   "src/app/help/[slug]/page.tsx",
   "src/app/integraciones/page.tsx",
-  "src/app/layout.tsx",
   "src/app/marketplace/orders/[id]/cancel/page.tsx",
   "src/app/marketplace/orders/[id]/success/page.tsx",
   "src/app/owner/athletes/sin-venir/page.tsx",
@@ -95,7 +94,6 @@
   "src/app/sobre-nosotros/page.tsx",
   "src/app/solicitar-prueba/[token]/page.tsx",
   "src/app/staff/accept/TeamInvitationAcceptance.tsx",
-  "src/app/status/StatusLivePanel.tsx",
   "src/components/RegisterForm.tsx",
   "src/components/admin/AnalyticsDashboard.tsx",
   "src/components/admin/DisputesDashboard.tsx",
@@ -223,6 +221,8 @@
   "src/components/owner-dashboard/charts/MonthlyFeesChart.tsx",
   "src/components/owner-dashboard/charts/OwnerChartPanels.tsx",
   "src/components/owner-dashboard/charts/chart-parts.tsx",
+  "src/components/owner-dashboard/owner-groups-manager-model.ts",
+  "src/components/owner-dashboard/owner-ui.ts",
   "src/components/owner/OwnerTeamAccessPanel.tsx",
   "src/components/public/AcademyCard.tsx",
   "src/components/public/AcademyHero.tsx",
@@ -264,5 +264,6 @@
   "src/components/ui/theme-preview.tsx",
   "src/components/ui/update-banner.tsx",
   "src/components/ui/visually-hidden.tsx",
-  "src/modules/element-library/animation/ElementAnimation.tsx"
+  "src/modules/element-library/animation/ElementAnimation.tsx",
+  "src/modules/element-library/animation/renderer.ts"
 ]

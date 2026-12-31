@@ -68,10 +68,10 @@
           "image": "./assets/splash.png",
           "imageWidth": 150,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#ffd23f",
           "dark": {
             "image": "./assets/splash-dark.png",
-            "backgroundColor": "#12142a"
+            "backgroundColor": "#ffd23f"
           }
         }
       ],

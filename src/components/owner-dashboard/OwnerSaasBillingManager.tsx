@@ -811,7 +811,7 @@ export function OwnerSaasBillingManager({
             </p>
             <button
               type="button"
-              className="touch-target mt-4 rounded-full bg-z-ink px-5 text-sm font-bold text-white disabled:opacity-60"
+              className={`${ownerUi.primaryButton} mt-4`}
               onClick={refresh}
               disabled={busyAction !== null}
             >
@@ -999,7 +999,7 @@ export function OwnerSaasBillingManager({
               El pago está preparado. Tu plan actual sigue igual hasta que se confirme.
             </p>
             <a
-              className="touch-target mt-4 inline-flex rounded-full bg-z-ink px-5 text-sm font-bold text-white hover:bg-black"
+              className={`${ownerUi.primaryButton} mt-4`}
               href={pendingCheckout.checkoutUrl}
               target="_blank"
               rel="noreferrer"
@@ -1084,7 +1084,7 @@ export function OwnerSaasBillingManager({
                 </div>
                 <button
                   type="button"
-                  className="touch-target w-full shrink-0 rounded-full bg-z-ink px-5 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  className={`${ownerUi.primaryButton} w-full shrink-0 sm:w-auto`}
                   onClick={() => void startTrial()}
                   disabled={
                     !canStartOperation ||
@@ -1311,7 +1311,7 @@ export function OwnerSaasBillingManager({
             ) : null}
                     <button
                       type="button"
-                      className="touch-target mt-6 w-full rounded-full bg-z-ink px-5 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
+                      className={`${ownerUi.primaryButton} mt-6 w-full`}
                       onClick={() => void startCheckout(code)}
                       disabled={!available || !stateIsCurrent || busyAction !== null}
                     >
@@ -1321,7 +1321,7 @@ export function OwnerSaasBillingManager({
                     ) : (
                     <button
                       type="button"
-                      className="touch-target mt-6 w-full rounded-full bg-z-ink px-5 text-sm font-bold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
+                      className={`${ownerUi.primaryButton} mt-6 w-full`}
                       onClick={() => void startCheckout(code)}
                       disabled={!available || !stateIsCurrent || busyAction !== null}
                     >

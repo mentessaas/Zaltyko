@@ -4,9 +4,10 @@ import { FullWindowOverlay } from 'react-native-screens';
 
 import { Button, Words } from '@/components/club/controls';
 import { Icon, Mark } from '@/components/club/Icon';
+import { Wall } from '@/components/club/Stage';
 import { useSession } from '@/lib/auth/SessionProvider';
 import { authenticate, needsReauth, recordActiveNow } from '@/lib/biometrics';
-import { useClub } from '@/lib/ui/theme';
+import { INK } from '@/lib/ui/theme';
 
 /** Half a minute away and it asks for her face or her finger again: it has names of minors. */
 const AWAY_SECONDS = 30;
@@ -93,7 +94,6 @@ interface CoverProps {
 }
 
 function Cover({ locked, failed, onOpen, onLeave }: CoverProps) {
-  const club = useClub();
   const [leaving, setLeaving] = useState(false);
   return (
     <View
@@ -105,26 +105,26 @@ function Cover({ locked, failed, onOpen, onLeave }: CoverProps) {
         justifyContent: 'center',
         gap: 16,
         padding: 28,
-        backgroundColor: club.bg,
       }}
     >
+      <Wall of="zaltyko" />
       {locked ? (
         <>
-          <Icon name="candado" size={54} color={club.go} />
-          <Words accessibilityRole="header" weight="display" size={28} style={{ textAlign: 'center' }}>
+          <Icon name="candado" size={54} color={INK} />
+          <Words accessibilityRole="header" weight="display" size={28} style={{ textAlign: 'center', color: INK }}>
             Zaltyko está cerrada
           </Words>
-          <Words accessibilityLiveRegion="polite" tone="soft" style={{ textAlign: 'center' }}>
+          <Words accessibilityLiveRegion="polite" style={{ textAlign: 'center', color: INK }}>
             {failed
               ? 'No se ha podido comprobar que eres tú. Pulsa «Abrir» para probar otra vez.'
               : 'Ábrela con tu cara, tu huella o el código del móvil.'}
           </Words>
           <View>
-            <Button title="Abrir" onPress={onOpen} />
+            <Button tone="onSun" title="Abrir" onPress={onOpen} />
           </View>
           <View>
             <Button
-              tone="ghost"
+              tone="ghostOnSun"
               title="Salir de la cuenta"
               busy={leaving}
               onPress={() => {
@@ -135,7 +135,7 @@ function Cover({ locked, failed, onOpen, onLeave }: CoverProps) {
           </View>
         </>
       ) : (
-        <Mark color={club.go} size={96} />
+        <Mark color={INK} size={96} />
       )}
     </View>
   );

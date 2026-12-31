@@ -43,8 +43,8 @@ export function useAnnounce(text: string | null) {
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  /** `go`: the one thing to do on the screen. `onGroup`: on top of a group's cloth. `onSun`: on the yellow door. */
-  tone?: 'go' | 'soft' | 'ghost' | 'onGroup' | 'ghostOnGroup' | 'ink' | 'onSun';
+  /** `go`: the one thing to do on the screen. `onGroup`: on top of a group's cloth. `onSun`, `paper`, `ghostOnSun`: on a light cloth, the same at night. */
+  tone?: 'go' | 'soft' | 'ghost' | 'onGroup' | 'ghostOnGroup' | 'ink' | 'onSun' | 'paper' | 'ghostOnSun';
   busy?: boolean;
   disabled?: boolean;
   /** When the words are not enough by themselves. */
@@ -70,6 +70,8 @@ export function Button({
     ghostOnGroup: ['transparent', PAPER],
     ink: [club.ink, club.bg],
     onSun: [INK, PAPER],
+    paper: [PAPER, INK],
+    ghostOnSun: ['transparent', INK],
   }[tone] as [string, string];
   return (
     <Pressable
