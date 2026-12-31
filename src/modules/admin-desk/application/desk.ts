@@ -5,9 +5,18 @@ import { countAccountsWithoutClub, loadAcademyJourneys } from "@/modules/habitua
 import { isUsageStorageAvailable } from "@/modules/habitual-use/application/storage";
 
 import { CLUB_NOTES, type ClubNote, type DeskClub } from "../domain/desk";
+import { type DeskMessage, readMessage } from "../domain/messages";
 
 /** What is written down of a club from this panel. It lives with the other events: no table of its own. */
 const NOTE_EVENT = "super_admin_club_note";
+const ANSWER_EVENT = "super_admin_message_note";
+
+/** The last thing said of a message is what counts. */
+const isAnswered = sql`coalesce((
+  select l.metadata ->> 'answered' = 'true' from public.event_logs l
+  where l.event_type = ${ANSWER_EVENT} and l.metadata ->> 'messageId' = m.id::text
+  order by l.created_at desc limit 1
+), false)`;
 
 type Row = Record<string, string | number | boolean | null>;
 const date = (value: unknown) => (value ? new Date(String(value)) : null);
@@ -71,6 +80,7 @@ export async function loadDeskClubs(viewerId: string): Promise<DeskClub[]> {
 export interface DeskWeek {
   /** People who signed up in the last seven days and opened no club. */
   accountsWithoutClub: number;
+  /** Still to be answered, however old. */
   messages: number;
   mailsFailed: number;
   /** Its subject: enough to know which one, without saying to whom. */
@@ -83,7 +93,7 @@ export async function loadDeskWeek(now: Date): Promise<DeskWeek> {
   const [accountsWithoutClub, { rows }] = await Promise.all([
     countAccountsWithoutClub(db, since),
     db.execute(sql`
-      select (select count(*) from public.lead_interactions where created_at >= ${from}::timestamptz)::int as messages,
+      select (select count(*) from public.lead_interactions m where not ${isAnswered})::int as messages,
         (select count(*) from public.email_logs where created_at >= ${from}::timestamptz and status = 'failed')::int as mails_failed,
         (select subject from public.email_logs where created_at >= ${from}::timestamptz and status = 'failed' order by created_at desc limit 1) as last_mail_failed
     `),
@@ -99,6 +109,40 @@ export async function noteClub(input: { organizationId: string; state: ClubNote;
     insert into public.event_logs (event_type, metadata)
     select ${NOTE_EVENT}, jsonb_build_object('organizationId', o.id::text, 'state', ${state}::text, 'by', ${actorUserId}::text)
     from zaltyko.organizations o where o.id = ${organizationId}::uuid
+    returning id
+  `);
+  return rows.length === 1;
+}
+
+/** They are erased after six months (lead-retention): this is a guard, not a page. */
+const MESSAGES = 200;
+
+export async function loadDeskMessages(): Promise<DeskMessage[]> {
+  const { rows } = await db.execute(sql`
+    select m.id::text, m.name, m.email, m.academy, m.reason, m.message, m.created_at, ${isAnswered} as answered
+    from public.lead_interactions m
+    order by m.created_at desc, m.id
+    limit ${MESSAGES}::int
+  `);
+  return (rows as Row[]).map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    email: String(row.email),
+    club: (row.academy as string | null)?.trim() || null,
+    reason: String(row.reason),
+    ...readMessage(String(row.reason), String(row.message)),
+    at: date(row.created_at)!,
+    answered: row.answered === true,
+  }));
+}
+
+/** False when there is no such message. */
+export async function noteMessage(input: { messageId: string; answered: boolean; actorUserId: string }): Promise<boolean> {
+  const { messageId, answered, actorUserId } = input;
+  const { rows } = await db.execute(sql`
+    insert into public.event_logs (event_type, metadata)
+    select ${ANSWER_EVENT}, jsonb_build_object('messageId', m.id::text, 'answered', ${answered}::boolean, 'by', ${actorUserId}::text)
+    from public.lead_interactions m where m.id = ${messageId}::uuid
     returning id
   `);
   return rows.length === 1;

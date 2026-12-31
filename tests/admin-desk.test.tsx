@@ -7,8 +7,11 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/super-admin/dashboard",
 
 import { AdminClubs } from "@/components/club/admin/AdminClubs";
 import { AdminToday } from "@/components/club/admin/AdminToday";
+import { AdminMessages, type MessageLine } from "@/components/club/admin/AdminMessages";
 import { clubLooks } from "@/components/club/admin/looks";
 import { clubsToHelp, type DeskClub, helpMessage, mailTo, planText, stepOf, whereItIs } from "@/modules/admin-desk/domain/desk";
+import { answerTo, readMessage } from "@/modules/admin-desk/domain/messages";
+import { serializeMarketAccessMessage } from "@/lib/growth/market-access";
 
 const now = new Date("2026-12-31T12:00:00Z");
 const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -146,5 +149,37 @@ describe("«Clubes»", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Míos" }));
     expect(screen.getByRole("link").textContent).toContain("Otro");
+  });
+});
+
+describe("«Mensajes»", () => {
+  it("reads the form for other countries, and never loses a message that it does not understand", () => {
+    const stored = serializeMarketAccessMessage({ countryName: "Perú", role: "coach", disciplines: ["rhythmic"] }, "¿Se puede usar aquí?");
+    expect(readMessage("market_access", stored)).toEqual({ text: "¿Se puede usar aquí?", facts: "Perú. Entrenador/a. Rítmica" });
+    for (const odd of ["no es json", "null", '{"message":3}']) expect(readMessage("market_access", odd)).toEqual({ text: odd, facts: null });
+    expect(readMessage("support", stored).text).toBe(stored);
+  });
+
+  it("starts the answer with her name and her words below, short enough to open", () => {
+    const { body } = answerTo({ name: "Rosa Vidal", text: `Hola\n${"a".repeat(4000)}` }, "Elvis Valdés");
+    expect(body.startsWith("Hola, Rosa:")).toBe(true);
+    expect(body).toContain("Elvis\n\n> Hola\n> aaa");
+    expect(body.length).toBeLessThan(700);
+  });
+
+  it("stops waiting when she says that it is answered, and can wait again", async () => {
+    const answer = vi.fn(async () => Response.json({ ok: true, data: { answered: true } }));
+    vi.stubGlobal("fetch", answer);
+    const line = (id: string, answered: boolean): MessageLine => ({ id, name: `Persona ${id}`, email: "a@example.invalid", about: "Desde la web", facts: null, text: "Hola", when: "Hoy", answered, mail: "mailto:a@example.invalid" });
+    render(<AdminMessages messages={[line("1", false), line("2", true)]} />);
+    expect(screen.queryByText("Persona 2")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Contestar en mi correo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ya le he contestado" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole("button", { name: "Contestados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Volver a dejarlo por contestar" }));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+    const calls = answer.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, { body }]) => [url.split("/").pop(), JSON.parse(String(body)).answered])).toEqual([["1", true], ["2", false]]);
   });
 });

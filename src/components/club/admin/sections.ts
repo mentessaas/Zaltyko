@@ -12,7 +12,7 @@ export const ADMIN_TABS = [
 ] as const satisfies ReadonlyArray<{ href: string; label: string; icon: IconName }>;
 
 /** Already on the new look. The others were written in white on dark, and keep their night until they are redrawn. */
-const REDRAWN = ["/super-admin/dashboard", "/super-admin/clubes", "/super-admin/mas"];
+const REDRAWN = ["/super-admin/dashboard", "/super-admin/clubes", "/super-admin/solicitudes", "/super-admin/mas"];
 export const isRedrawn = (pathname: string | null) => REDRAWN.some((path) => pathname === path || pathname?.startsWith(`${path}/`));
 
 /** Which tab she is under: what is in none of the first three hangs from «Más». */

@@ -47,7 +47,7 @@ export function AdminToday({ clubs, week, placesLeft, me, now }: AdminTodayProps
       name: week.accountsWithoutClub === 1 ? "cuenta que no abrió club" : "cuentas que no abrieron club",
       href: "/super-admin/users",
     },
-    { value: week.messages, name: week.messages === 1 ? "mensaje de la web" : "mensajes de la web", href: "/super-admin/solicitudes" },
+    { value: week.messages, name: week.messages === 1 ? "mensaje por contestar" : "mensajes por contestar", href: "/super-admin/solicitudes" },
   ];
   return (
     <>

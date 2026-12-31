@@ -19,7 +19,7 @@ import { localDate, localParts } from "@/modules/habitual-use/domain/local-time"
 import { loadOwnerDigestMetrics } from "@/modules/habitual-use/application/owner-weekly-digest";
 import { isUsageStorageAvailable, resetUsageStorageCache } from "@/modules/habitual-use/application/storage";
 import { recordFamilyPortalView, recordStaffVisit } from "@/modules/habitual-use/application/usage-events";
-import { loadDeskClubs, loadDeskWeek, noteClub } from "@/modules/admin-desk/application/desk";
+import { loadDeskClubs, loadDeskMessages, loadDeskWeek, noteClub, noteMessage } from "@/modules/admin-desk/application/desk";
 import { countAccountsWithoutClub, loadAcademyJourneys } from "@/modules/habitual-use/application/academy-journeys";
 import { loadAcademyActivity, loadUsageWeeks } from "@/modules/habitual-use/application/usage-metrics";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -248,6 +248,20 @@ describeDisposablePg("uso habitual sobre PostgreSQL desechable", () => {
     expect(await note("written")).toBe(true);
     expect((await find(nobody)).note?.state).toBe("written");
     expect(await note("written", randomUUID())).toBe(false);
+
+    const leadId = randomUUID();
+    const messageId = randomUUID();
+    await db.execute(sql`insert into public.leads (id, email) values (${leadId}::uuid, ${`ci-${leadId}@example.invalid`})`);
+    await db.execute(sql`insert into public.lead_interactions (id, lead_id, submission_id, name, email, reason, source, message) values (${messageId}::uuid, ${leadId}::uuid, ${randomUUID()}::uuid, 'CI', 'ci@example.invalid', 'support', 'ci', 'Hola')`);
+    const waiting = async () => (await loadDeskWeek(new Date())).messages;
+    const before = await waiting();
+    expect((await loadDeskMessages()).find(({ id }) => id === messageId)).toMatchObject({ answered: false, text: "Hola" });
+    expect(await noteMessage({ messageId, answered: true, actorUserId: nobody })).toBe(true);
+    expect((await loadDeskMessages()).find(({ id }) => id === messageId)?.answered).toBe(true);
+    expect(await waiting()).toBe(before - 1);
+    expect(await noteMessage({ messageId, answered: false, actorUserId: nobody })).toBe(true);
+    expect(await waiting()).toBe(before);
+    expect(await noteMessage({ messageId: randomUUID(), answered: true, actorUserId: nobody })).toBe(false);
 
     const week = await loadDeskWeek(new Date());
     await db.execute(sql`insert into public.email_logs (to_email, subject, status) values ('ci@example.invalid', 'CI no salió', 'failed')`);
