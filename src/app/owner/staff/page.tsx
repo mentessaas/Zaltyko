@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { OwnerStaffManager } from "@/components/owner-dashboard/OwnerStaffManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { OwnerTeamAccessPanel } from "@/components/owner/OwnerTeamAccessPanel";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { createClient } from "@/lib/supabase/server";
 import { isCanonicalTeamAccessAvailable } from "@/modules/staff/application/canonical-team-access";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -47,14 +47,15 @@ export default async function OwnerStaffPage({
     throw error;
   }
 
-  // Personal (directory) stays with the owner with every site. Team
-  // invitations (O3) also open to admin with every site and to managers, but
-  // only when the flag is on and the reviewed candidate is installed.
-  const ownerAll = scope.member.role === "owner" && scope.member.locationScopeMode === "all";
-  const invitationManager = ((scope.member.role === "owner" || scope.member.role === "admin") && scope.member.locationScopeMode === "all")
-    || scope.member.role === "manager";
-  const teamAccessAvailable = invitationManager ? await isCanonicalTeamAccessAvailable() : false;
+  // The names stay with the owner of every site. Who may only invite (administration of every site, coordination) does it
+  // in Club: this page used to repeat it.
+  const { role, locationScopeMode } = scope.member;
+  const ownerAll = role === "owner" && locationScopeMode === "all";
+  const invites = ((role === "owner" || role === "admin") && locationScopeMode === "all") || role === "manager";
+  const teamAccessAvailable = invites && isNewUiEnabled() ? await isCanonicalTeamAccessAvailable() : false;
   if (!ownerAll && !teamAccessAvailable) notFound();
+  const clubHref = `/owner/club?${new URLSearchParams({ organizationId: scope.organization.id })}`;
+  if (!ownerAll) redirect(clubHref);
 
   if (!query.data.organizationId) {
     redirect(`/owner/staff?organizationId=${encodeURIComponent(scope.organization.id)}`);
@@ -62,20 +63,16 @@ export default async function OwnerStaffPage({
 
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={scope.organization.id}
       organizationName={scope.organization.name}
     >
-      {ownerAll && teamAccessAvailable ? (
-        <>
-          <OwnerStaffManager key={`staff:${scope.organization.id}`} organizationId={scope.organization.id} organizationName={scope.organization.name} />
-          <OwnerTeamAccessPanel key={`access:${scope.organization.id}`} organizationId={scope.organization.id} />
-        </>
-      ) : ownerAll ? (
-        <OwnerStaffManager key={`staff:${scope.organization.id}`} organizationId={scope.organization.id} organizationName={scope.organization.name} />
-      ) : (
-        <OwnerTeamAccessPanel key={`access:${scope.organization.id}`} organizationId={scope.organization.id} />
-      )}
+      <OwnerStaffManager
+        key={`staff:${scope.organization.id}`}
+        organizationId={scope.organization.id}
+        clubHref={teamAccessAvailable ? clubHref : null}
+      />
     </OwnerWorkspacePageShell>
   );
 }

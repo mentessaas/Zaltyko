@@ -1,7 +1,7 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LockKeyhole, Plus, RefreshCw, UserRound, UsersRound } from "lucide-react";
 
 import {
   decodeOwnerStaffMutationReceipt,
@@ -27,16 +27,23 @@ import {
   type OwnerStaffOperation,
 } from "./owner-staff-command-journal";
 import { usePendingCommandExitWarning } from "./use-pending-command-exit-warning";
-import { ownerTone, ownerUi } from "./owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
+import { ClubDialog } from "@/components/club/ClubDialog";
+import { ClubNotice } from "@/components/club/ClubNotice";
+import { ClubButton } from "@/components/club/controls";
+import { EmptyStage, StageHeader } from "@/components/club/EmptyStage";
+import { TeamFace } from "@/components/club/gymnast/TeamFace";
+import { fieldClass } from "@/components/club/schedule/fields";
 
 const STAFF_ENDPOINT = "/api/v1/owner/staff";
 const PAGE_SIZE = 25;
-const INPUT_CLASS = `mt-2 ${ownerUi.field}`;
-const BUTTON_CLASS = ownerUi.primaryButton;
-const SECONDARY_BUTTON_CLASS = ownerUi.secondaryButton;
+const CANNOT_KEEP = "Este navegador no nos deja guardar los cambios con seguridad. No se ha enviado nada: prueba con otro navegador.";
+const OLD_BROWSER = "Este navegador es antiguo y aquí no puede guardar cambios. No se ha enviado nada: actualízalo y vuelve a abrir esta página.";
+const OTHER_TAB = "Tienes el equipo abierto en otra pestaña y está guardando algo. No se ha enviado nada: espera un momento y vuelve a intentarlo.";
+const NOT_SENT = "No se ha podido enviar. No ha cambiado nada: vuelve a intentarlo.";
+const NOT_READ = "Ahora mismo no podemos enseñarte el equipo. Comprueba la conexión y vuelve a intentarlo.";
 
 type NameDraft = { givenName: string; familyName: string; preferredName: string };
+const EMPTY_DRAFT: NameDraft = { givenName: "", familyName: "", preferredName: "" };
 
 function availableStorage(): Storage | null {
   try {
@@ -59,60 +66,44 @@ function normalizeDraft(draft: NameDraft) {
 }
 
 function NameFields({
-  prefix,
   draft,
   disabled,
   onChange,
 }: {
-  prefix: string;
   draft: NameDraft;
   disabled: boolean;
   onChange: (field: keyof NameDraft, value: string) => void;
 }) {
+  const field = (name: keyof NameDraft, required: boolean, first = false) => (
+    <input
+      name={name}
+      autoFocus={first}
+      autoComplete="off"
+      required={required}
+      maxLength={100}
+      value={draft[name]}
+      onChange={(event) => onChange(name, event.target.value)}
+      disabled={disabled}
+      className={fieldClass}
+    />
+  );
   return (
-    <div className="grid gap-5 md:grid-cols-3">
-      <div className="min-w-0">
-        <label htmlFor={`${prefix}-given-name`} className="text-sm font-semibold text-z-ink">Nombre</label>
-        <input
-          id={`${prefix}-given-name`}
-          name="givenName"
-          autoComplete="given-name"
-          required
-          maxLength={100}
-          value={draft.givenName}
-          onChange={(event) => onChange("givenName", event.target.value)}
-          disabled={disabled}
-          className={INPUT_CLASS}
-        />
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="grid gap-1.5 font-semibold">
+          Nombre
+          {field("givenName", true, true)}
+        </label>
+        <label className="grid gap-1.5 font-semibold">
+          Apellidos
+          {field("familyName", true)}
+        </label>
       </div>
-      <div className="min-w-0">
-        <label htmlFor={`${prefix}-family-name`} className="text-sm font-semibold text-z-ink">Apellidos</label>
-        <input
-          id={`${prefix}-family-name`}
-          name="familyName"
-          autoComplete="family-name"
-          required
-          maxLength={100}
-          value={draft.familyName}
-          onChange={(event) => onChange("familyName", event.target.value)}
-          disabled={disabled}
-          className={INPUT_CLASS}
-        />
-      </div>
-      <div className="min-w-0">
-        <label htmlFor={`${prefix}-preferred-name`} className="text-sm font-semibold text-z-ink">Nombre en el club <span className="font-normal text-z-soft">(opcional)</span></label>
-        <input
-          id={`${prefix}-preferred-name`}
-          name="preferredName"
-          autoComplete="nickname"
-          maxLength={100}
-          value={draft.preferredName}
-          onChange={(event) => onChange("preferredName", event.target.value)}
-          disabled={disabled}
-          className={INPUT_CLASS}
-        />
-      </div>
-    </div>
+      <label className="grid gap-1.5 font-semibold">
+        Cómo se le llama en el club, si es de otra forma
+        {field("preferredName", false)}
+      </label>
+    </>
   );
 }
 
@@ -132,19 +123,47 @@ function receiptMatchesCommand(command: OwnerStaffCommand, receipt: OwnerStaffMu
   return true;
 }
 
-function operationLabel(operation: OwnerStaffOperation): string {
-  if (operation === "create") return "crear perfil";
-  if (operation === "update") return "editar perfil";
-  if (operation === "archive") return "archivar perfil";
-  return "reactivar perfil";
+/** Whose record it is: written in the request, or in the list when it only carries the identifier. */
+function commandName(command: OwnerStaffCommand, items: readonly OwnerStaffProfile[]): string {
+  const { givenName, familyName } = JSON.parse(command.body) as { givenName?: string; familyName?: string };
+  if (givenName && familyName) return `${givenName} ${familyName}`;
+  const profile = items.find(({ id }) => id === command.staffProfileId);
+  return profile ? displayName(profile) : "esta persona";
 }
 
+const HALF_DONE: Record<OwnerStaffOperation, (name: string) => string> = {
+  create: (name) => `añadir a ${name}`,
+  update: (name) => `cambiar el nombre a ${name}`,
+  archive: (name) => `quitar del equipo a ${name}`,
+  reactivate: (name) => `devolver al equipo a ${name}`,
+};
+
+/** What was saved. When the answer had been lost, the list below may already have moved on: it says no more than that. */
+function savedText({ operation }: OwnerStaffCommand, name: string, replayed: boolean): string {
+  if (replayed) return "Sí se había guardado. Aquí tienes el equipo como está ahora.";
+  if (operation === "create") return `${name} ya está en el equipo.`;
+  if (operation === "update") return `Guardado: ${name}.`;
+  if (operation === "archive") return `${name} ya no sale en el equipo. Su ficha se queda en «Ver quién ya no está».`;
+  return `${name} vuelve a estar en el equipo.`;
+}
+
+function headingOf(count: number, more: boolean, archived: boolean): string {
+  const many = more ? `Más de ${count}` : String(count);
+  if (archived) return count === 1 ? "Una persona ya no está en el equipo" : `${many} personas ya no están en el equipo`;
+  return count === 1 ? "Una persona del equipo no tiene cuenta" : `${many} personas del equipo no tienen cuenta`;
+}
+
+/**
+ * The people of the team without an account of their own: their names, and who is no longer there. Who does sign in, the
+ * invitations and the access are in Club.
+ */
 export function OwnerStaffManager({
   organizationId,
-  organizationName,
+  clubHref = null,
 }: {
   organizationId: string;
-  organizationName: string;
+  /** Where somebody is invited. Null when that screen is off. */
+  clubHref?: string | null;
 }) {
   const [status, setStatus] = useState<OwnerStaffStatus>("active");
   const [items, setItems] = useState<OwnerStaffProfile[]>([]);
@@ -156,17 +175,22 @@ export function OwnerStaffManager({
   const [journalState, setJournalState] = useState<"checking" | "ready" | "blocked">("checking");
   const [pendingCommand, setPendingCommand] = useState<OwnerStaffCommand | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Asking again for something half done. The first time, the dialog stays open while it saves. */
+  const [checking, setChecking] = useState(false);
   const [mutationError, setMutationError] = useState("");
   const [notice, setNotice] = useState("");
-  const [receipt, setReceipt] = useState<OwnerStaffMutationReceipt | null>(null);
-  const [createDraft, setCreateDraft] = useState<NameDraft>({ givenName: "", familyName: "", preferredName: "" });
+  const [adding, setAdding] = useState(false);
+  const [createDraft, setCreateDraft] = useState<NameDraft>(EMPTY_DRAFT);
   const [editDraft, setEditDraft] = useState<(NameDraft & { staffProfileId: string; version: string }) | null>(null);
   const commandFlowRef = useRef(false);
   const mountedRef = useRef(true);
   const pendingRef = useRef<OwnerStaffCommand | null>(null);
+  const itemsRef = useRef(items);
   const organizationRef = useRef(organizationId);
   const listRequestRef = useRef(0);
+  const shownRef = useRef<OwnerStaffStatus | null>(null);
   pendingRef.current = pendingCommand;
+  itemsRef.current = items;
   organizationRef.current = organizationId;
   usePendingCommandExitWarning(pendingCommand !== null, pendingRef);
 
@@ -182,19 +206,17 @@ export function OwnerStaffManager({
     const storage = availableStorage();
     if (!storage) {
       setJournalState("blocked");
-      setMutationError("No se puede comprobar el registro local de operaciones de este navegador. No se enviarán cambios.");
+      setMutationError(CANNOT_KEEP);
       return;
     }
     const current = readOwnerStaffCommand(storage, organizationId);
     if (current.kind === "pending") {
       setPendingCommand(current.command);
       setJournalState("ready");
-      setMutationError("Hay una operación pendiente guardada. Esta página no la enviará al abrirse; usa el botón para repetir exactamente la misma solicitud.");
+      setMutationError("");
     } else if (current.kind === "invalid" || current.kind === "unavailable") {
       setJournalState("blocked");
-      setMutationError(current.kind === "invalid"
-        ? "Hay una operación guardada que no se puede validar para esta academia. Se conserva y no se enviará ningún cambio."
-        : "No se pudo leer el estado local de recuperación. No se enviarán cambios hasta poder comprobarlo.");
+      setMutationError(CANNOT_KEEP);
     } else {
       setJournalState("ready");
     }
@@ -207,22 +229,22 @@ export function OwnerStaffManager({
       const storage = availableStorage();
       if (!storage) {
         setJournalState("blocked");
-        setMutationError("No se puede leer el registro compartido actualizado. No se enviarán cambios.");
+        setMutationError(CANNOT_KEEP);
         return;
       }
       const current = readOwnerStaffCommand(storage, organizationId);
       if (current.kind === "pending") {
         setPendingCommand(current.command);
         setJournalState("ready");
-        setMutationError("Otra pestaña está gestionando una operación pendiente. Revisa y reintenta ese mismo comando.");
+        setMutationError("");
       } else if (current.kind === "none" && pendingRef.current) {
         setPendingCommand(null);
         setJournalState("ready");
-        setMutationError("Otra pestaña cerró el comando. La lista actual se volverá a cargar; no se enviará otro POST.");
+        setMutationError("");
         setRefreshKey((value) => value + 1);
       } else if (current.kind === "invalid" || current.kind === "unavailable") {
         setJournalState("blocked");
-        setMutationError("El registro compartido no se puede validar. No se enviarán cambios.");
+        setMutationError(CANNOT_KEEP);
       }
     }
     window.addEventListener("storage", reconcileOtherTab);
@@ -232,10 +254,15 @@ export function OwnerStaffManager({
   useEffect(() => {
     const controller = new AbortController();
     const requestId = ++listRequestRef.current;
-    setListState("loading");
     setListError("");
-    setItems([]);
-    setNextCursor(null);
+    // Read again after a change, the names stay on screen until the new ones come.
+    const again = shownRef.current === status;
+    shownRef.current = status;
+    setListState((current) => (again && current === "ready" ? current : "loading"));
+    if (!again) {
+      setItems([]);
+      setNextCursor(null);
+    }
     setLoadingMore(false);
     const query = new URLSearchParams({ organizationId, status, limit: String(PAGE_SIZE) });
     void fetch(`${STAFF_ENDPOINT}?${query.toString()}`, { cache: "no-store", signal: controller.signal })
@@ -245,7 +272,7 @@ export function OwnerStaffManager({
         const page = response.status === 200 ? decodeOwnerStaffPage(payload) : null;
         if (!page) {
           setListError(response.status === 200
-            ? "La lista devolvió datos incompletos o con un formato distinto. No se muestran resultados parciales."
+            ? NOT_READ
             : ownerStaffErrorMessage(response.status, ownerStaffErrorCode(payload)));
           setListState("error");
           return;
@@ -256,7 +283,7 @@ export function OwnerStaffManager({
       })
       .catch(() => {
         if (!controller.signal.aborted && requestId === listRequestRef.current) {
-          setListError("No se pudo conectar con la lista. Comprueba la conexión y vuelve a cargar.");
+          setListError(NOT_READ);
           setListState("error");
         }
       });
@@ -279,7 +306,7 @@ export function OwnerStaffManager({
       const page = response.status === 200 ? decodeOwnerStaffPage(payload) : null;
       if (!page) {
         setListError(response.status === 200
-          ? "La siguiente página devolvió datos incompletos. Puedes volver a cargar la lista."
+          ? NOT_READ
           : ownerStaffErrorMessage(response.status, ownerStaffErrorCode(payload)));
         return;
       }
@@ -289,7 +316,7 @@ export function OwnerStaffManager({
       });
       setNextCursor(page.nextCursor);
     } catch {
-      if (requestId === listRequestRef.current) setListError("No se pudo cargar la siguiente página. Vuelve a intentarlo.");
+      if (requestId === listRequestRef.current) setListError(NOT_READ);
     } finally {
       if (requestId === listRequestRef.current) setLoadingMore(false);
     }
@@ -301,9 +328,7 @@ export function OwnerStaffManager({
     if (stored.kind !== "pending" || JSON.stringify(stored.command) !== JSON.stringify(command)) {
       setJournalState(stored.kind === "none" ? "blocked" : "ready");
       if (stored.kind === "pending") setPendingCommand(stored.command);
-      setMutationError(stored.kind === "unavailable"
-        ? "No se pudo comprobar la solicitud guardada. No se enviará ningún cambio."
-        : "El comando local cambió antes del envío. Se conserva y no se enviará.");
+      setMutationError(NOT_SENT);
       return;
     }
 
@@ -312,7 +337,7 @@ export function OwnerStaffManager({
     if (!attemptedCommand) {
       setPendingCommand(command);
       setJournalState("ready");
-      setMutationError("No se pudo verificar el intento en el registro compartido. No se envió ningún cambio.");
+      setMutationError(NOT_SENT);
       return;
     }
     setPendingCommand(attemptedCommand);
@@ -331,21 +356,21 @@ export function OwnerStaffManager({
 
       const decodedReceipt = decodeOwnerStaffMutationReceipt(response.status, payload);
       if (decodedReceipt && receiptMatchesCommand(attemptedCommand, decodedReceipt)) {
-        setReceipt(decodedReceipt);
         const cleared = clearOwnerStaffCommand(storage, attemptedCommand);
         if (cleared) {
           setPendingCommand(null);
           setJournalState("ready");
           setMutationError("");
-          if (attemptedCommand.operation === "create") setCreateDraft({ givenName: "", familyName: "", preferredName: "" });
+          if (attemptedCommand.operation === "create") {
+            setCreateDraft(EMPTY_DRAFT);
+            setAdding(false);
+          }
           if (attemptedCommand.operation === "update") setEditDraft(null);
-          setNotice(decodedReceipt.replayed
-            ? "Esta operación ya estaba hecha. La lista actual se muestra aparte."
-            : "Operación confirmada. La lista actual se carga por separado del recibo.");
+          setNotice(savedText(attemptedCommand, commandName(attemptedCommand, itemsRef.current), decodedReceipt.replayed));
         } else {
           setPendingCommand(attemptedCommand);
           setJournalState("ready");
-          setMutationError("Se hizo, pero no pudimos confirmar el último paso en este navegador. Vuelve a comprobarlo: el cambio no se repetirá.");
+          setMutationError("Está guardado, pero este navegador no lo ha apuntado. Compruébalo otra vez: no se hará dos veces.");
         }
         setRefreshKey((value) => value + 1);
         return;
@@ -362,23 +387,19 @@ export function OwnerStaffManager({
         } else {
           setPendingCommand(attemptedCommand);
           setJournalState("ready");
-          setMutationError(`${message} El registro no se pudo limpiar; conserva el comando para revisión.`);
+          setMutationError(message);
         }
       } else {
         setPendingCommand(attemptedCommand);
         setJournalState("ready");
         setMutationError(message);
-        setNotice(hadUncertainPriorAttempt
-          ? "Este comando ya tuvo un resultado incierto. Se conserva sin cambios; el rechazo actual no lo borra ni inicia otra operación. La lista se vuelve a consultar por separado."
-          : "El resultado no se ha confirmado. La lista se vuelve a consultar, pero no se repetirá ninguna operación automáticamente.");
       }
       setRefreshKey((value) => value + 1);
     } catch {
       if (mountedRef.current && attemptedCommand.organizationId === organizationRef.current) {
         setPendingCommand(attemptedCommand);
         setJournalState("ready");
-        setMutationError("No se pudo confirmar el resultado. El comando exacto sigue guardado; pulsa «Reintentar la misma operación» cuando quieras comprobarlo.");
-        setNotice("La lista se vuelve a consultar por separado. Al abrir esta página no se envía otra vez el comando.");
+        setMutationError("Se ha cortado la conexión.");
         setRefreshKey((value) => value + 1);
       }
     }
@@ -389,7 +410,7 @@ export function OwnerStaffManager({
       if (operation === "create") {
         const fields = normalizeDraft(createDraft);
         if (!fields.givenName || !fields.familyName) {
-          setMutationError("Completa el nombre y los apellidos para crear el perfil.");
+          setMutationError("Escribe el nombre y los apellidos.");
           return null;
         }
         return makeOwnerStaffCommand({ operation, organizationId, ...fields }, idempotencyKey);
@@ -399,14 +420,14 @@ export function OwnerStaffManager({
         if (!editDraft || editDraft.staffProfileId !== profile.id) return null;
         const fields = normalizeDraft(editDraft);
         if (!fields.givenName || !fields.familyName) {
-          setMutationError("Completa el nombre y los apellidos para guardar el perfil.");
+          setMutationError("Escribe el nombre y los apellidos.");
           return null;
         }
         return makeOwnerStaffCommand({ operation, organizationId, staffProfileId: profile.id, ...fields, version: editDraft.version }, idempotencyKey);
       }
       return makeOwnerStaffCommand({ operation, organizationId, staffProfileId: profile.id, version: profile.version }, idempotencyKey);
     } catch {
-      setMutationError("No se pudo preparar un comando válido. No se envió ningún cambio.");
+      setMutationError(NOT_SENT);
       return null;
     }
   }
@@ -429,19 +450,18 @@ export function OwnerStaffManager({
         const command = commandFor(operation, idempotencyKey, profile);
         if (!command) return { kind: "invalid-command" as const };
         if (!persistOwnerStaffCommand(storage, command)) return { kind: "persist-failed" as const };
-        setReceipt(null);
         setPendingCommand(command);
         await executeCommandUnderLock(command, storage);
         return { kind: "finished" as const };
       });
 
       if (result.status === "busy") {
-        setMutationError("Otra pestaña está gestionando perfiles ahora. No se creó ni envió un comando nuevo. Actualiza la lista antes de volver a intentarlo.");
+        setMutationError(OTHER_TAB);
         return;
       }
       if (result.status === "unsupported") {
         setJournalState("blocked");
-        setMutationError("Este navegador no permite coordinar operaciones entre pestañas. No se envió nada ni se generó otra clave. Usa un navegador compatible con Web Locks en el mismo perfil de navegador para recuperar el comando guardado.");
+        setMutationError(OLD_BROWSER);
         return;
       }
 
@@ -449,15 +469,15 @@ export function OwnerStaffManager({
       if (value.kind === "pending") {
         setPendingCommand(value.command);
         setJournalState("ready");
-        setMutationError("Ya hay una operación pendiente en esta academia. Reintenta esa solicitud antes de iniciar otra.");
+        setMutationError("");
       } else if (value.kind === "invalid" || value.kind === "unavailable" || value.kind === "storage-unavailable") {
         setJournalState("blocked");
-        setMutationError("No se puede leer el registro compartido de operaciones. No se enviará ningún cambio.");
+        setMutationError(CANNOT_KEEP);
       } else if (value.kind === "key-unavailable") {
-        setMutationError("Este navegador no pudo generar una clave segura. No se envió ningún cambio.");
+        setMutationError(NOT_SENT);
       } else if (value.kind === "persist-failed") {
         setJournalState("blocked");
-        setMutationError("No se pudo guardar y verificar el comando en el registro compartido. No se envió ningún cambio.");
+        setMutationError(CANNOT_KEEP);
       }
     } finally {
       commandFlowRef.current = false;
@@ -470,6 +490,7 @@ export function OwnerStaffManager({
     const expected = pendingCommand;
     commandFlowRef.current = true;
     setBusy(true);
+    setChecking(true);
     setMutationError("");
     setNotice("");
     try {
@@ -488,31 +509,34 @@ export function OwnerStaffManager({
       });
 
       if (result.status === "busy") {
-        setMutationError("Otra pestaña está comprobando esta operación. No se envió un segundo POST; vuelve a intentarlo cuando termine.");
+        setMutationError(OTHER_TAB);
         return;
       }
       if (result.status === "unsupported") {
         setJournalState("blocked");
-        setMutationError("Este navegador no permite coordinar operaciones entre pestañas. El comando se conserva y no se reenvía; recupéralo con Web Locks desde el mismo perfil de navegador.");
+        setMutationError(OLD_BROWSER);
         return;
       }
       const value = result.value;
       if (value.kind === "resolved-elsewhere") {
         setPendingCommand(null);
         setJournalState("ready");
-        setMutationError("Otra pestaña ya cerró el comando. No se envió nada; actualiza la lista actual.");
+        setMutationError("");
         setRefreshKey((current) => current + 1);
       } else if (value.kind === "different-command") {
         setPendingCommand(value.command);
         setJournalState("ready");
-        setMutationError("El registro compartido contiene otra operación. Se conserva para revisión y no se envió ningún cambio.");
+        setMutationError("");
       } else if (value.kind === "invalid" || value.kind === "unavailable" || value.kind === "storage-unavailable") {
         setJournalState("blocked");
-        setMutationError("No se pudo comprobar el registro compartido. Se conserva la solicitud y no se envió ningún cambio.");
+        setMutationError(CANNOT_KEEP);
       }
     } finally {
       commandFlowRef.current = false;
-      if (mountedRef.current) setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+        setChecking(false);
+      }
     }
   }
 
@@ -541,150 +565,253 @@ export function OwnerStaffManager({
     setEditDraft((current) => current ? { ...current, [field]: value } : current);
   }
 
+  const archived = status === "archived";
+  const nobody = listState === "ready" && items.length === 0;
+  const add = () => {
+    setMutationError("");
+    setNotice("");
+    setAdding(true);
+  };
+  const edit = (profile: OwnerStaffProfile) => {
+    setMutationError("");
+    setNotice("");
+    setEditDraft({
+      staffProfileId: profile.id,
+      version: profile.version,
+      givenName: profile.givenName,
+      familyName: profile.familyName,
+      preferredName: profile.preferredName ?? "",
+    });
+  };
+  const show = (next: OwnerStaffStatus) => {
+    setNotice("");
+    setStatus(next);
+  };
+  const addButton = (
+    <ClubButton disabled={!canWrite} onClick={add}>
+      Añadir a alguien
+    </ClubButton>
+  );
+  const inviteLink = clubHref ? (
+    <ClubButton asChild tone="ghost" className="max-sm:px-0">
+      <Link href={clubHref} className="underline">
+        Invitar desde Club
+      </Link>
+    </ClubButton>
+  ) : null;
+  // Something half done comes first: it is settled on the page, with nothing open on top.
+  const halfDone = busy && !checking ? null : pendingCommand;
+  const dialog = halfDone ? null : editDraft ? "edit" : adding ? "add" : null;
+  const edited = editDraft ? items.find(({ id }) => id === editDraft.staffProfileId) : undefined;
+  const problem = mutationError ? (
+    <p role="alert" className="font-semibold text-club-due">
+      {mutationError}
+    </p>
+  ) : null;
+
   return (
-    <main className={ownerUi.page}>
-      <PageHeader
-        title="Equipo"
-        description={`Las personas que hacen posible el día a día de ${organizationName}.`}
-        className={ownerUi.pageHeader}
-      />
+    <>
+      <ClubNotice onClose={() => setNotice("")}>{notice}</ClubNotice>
 
-      {mutationError ? <p role="alert" className="mb-5 rounded-md border border-signal/30 bg-signal-wash p-4 text-sm font-semibold leading-6 text-signal-ink sm:p-5">{mutationError}</p> : null}
-      {notice ? <p role="status" aria-live="polite" className={`mb-5 ${ownerTone.noticeInfo}`}>{notice}</p> : null}
-
-      {pendingCommand ? (
-        <section aria-labelledby="owner-staff-pending-title" className={`mb-6 ${ownerTone.noticeWarning} sm:p-5`}>
-          <h2 id="owner-staff-pending-title" className="font-display text-lg font-black uppercase leading-none">Operación pendiente</h2>
-          <p className="mt-2 text-sm leading-6">
-            Sigue pendiente la acción de {operationLabel(pendingCommand.operation)}. Se ha guardado en este navegador para que puedas reintentar exactamente la misma acción desde una pestaña con acceso. No se envía automáticamente al abrir o actualizar la página.
+      {halfDone ? (
+        <section
+          aria-labelledby="owner-staff-pending-title"
+          className="mb-5 grid justify-items-start gap-3 rounded-[26px] bg-club-fill p-5 sm:p-6"
+        >
+          <h2 id="owner-staff-pending-title" className="text-2xl font-bold">
+            No sabemos si se ha guardado
+          </h2>
+          <p>
+            Se quedó a medias {HALF_DONE[halfDone.operation](commandName(halfDone, items))}. Compruébalo antes de
+            seguir: si ya estaba, no se hará dos veces.
           </p>
-          <button type="button" className={`${BUTTON_CLASS} mt-4`} disabled={busy || journalState !== "ready"} onClick={() => void retryPendingCommand()}>
-            {busy ? "Comprobando…" : "Reintentar la misma operación"}
-          </button>
+          {problem}
+          <ClubButton disabled={busy || journalState !== "ready"} onClick={() => void retryPendingCommand()}>
+            {busy ? "Comprobando…" : "Comprobar"}
+          </ClubButton>
         </section>
+      ) : dialog ? null : problem ? (
+        <div className="mb-5">{problem}</div>
       ) : null}
 
-      <section aria-labelledby="owner-staff-create-title" className={ownerUi.card}>
-        <div className="flex items-start gap-3 sm:gap-4">
-          <span aria-hidden="true" className={ownerUi.iconTile}>
-            <UserRound className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 id="owner-staff-create-title" className={ownerUi.sectionTitle}>Añadir al equipo</h2>
-            <p className="mt-1 text-sm leading-6 text-z-soft">Guarda su nombre para tenerlo en la lista del equipo.</p>
-          </div>
-        </div>
-        <form className="mt-7 space-y-6" onSubmit={submitCreate}>
-          <NameFields prefix="owner-staff-create" draft={createDraft} disabled={!canWrite} onChange={updateCreateDraft} />
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <p className="flex max-w-xl items-start gap-2.5 rounded-md bg-z-canvas px-4 py-3 text-sm leading-6 text-z-soft">
-              <LockKeyhole aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-z-brand-600" />
-              <span>Esta persona no podrá iniciar sesión. No se crea una cuenta ni se envía una invitación.</span>
-            </p>
-            <button type="submit" className={`${BUTTON_CLASS} shrink-0`} disabled={!canWrite}>
-              <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
-              Añadir al equipo
-            </button>
-          </div>
-        </form>
-      </section>
+      {nobody ? (
+        archived ? (
+          <EmptyStage of="club" as="h1" title="Nadie se ha ido del equipo">
+            <p>Cuando quites a alguien, su ficha se queda aquí por si vuelve.</p>
+          </EmptyStage>
+        ) : (
+          <EmptyStage
+            of="club"
+            as="h1"
+            title="Añade a quien aún no usa la app"
+            actions={
+              <>
+                {addButton}
+                {inviteLink}
+              </>
+            }
+          >
+            <p>Con su nombre basta para tener a alguien en el equipo. Ahora mismo no hay nadie sin cuenta.</p>
+          </EmptyStage>
+        )
+      ) : (
+        <StageHeader of="club" title={listState === "ready" ? headingOf(items.length, Boolean(nextCursor), archived) : "Equipo"}>
+          {archived ? (
+            <p className="mt-2 max-w-[42ch] text-lg leading-snug">Si alguien vuelve, devuélvele su sitio con un toque.</p>
+          ) : (
+            <>
+              <p className="mt-2 max-w-[42ch] text-lg leading-snug">
+                Están en el equipo, pero no entran en la app. Quien ya entra sale en Club.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {addButton}
+                {inviteLink}
+              </div>
+            </>
+          )}
+        </StageHeader>
+      )}
 
-      {receipt ? (
-        <section aria-labelledby="owner-staff-receipt-title" className={`mt-6 ${ownerTone.noticeInfo} sm:p-5`}>
-          <h2 id="owner-staff-receipt-title" className="font-display text-lg font-black uppercase leading-none text-z-ink">Recibo original de la operación</h2>
-          <p className="mt-2 text-sm text-z-ink [overflow-wrap:anywhere]">Perfil {receipt.staffProfileId} · versión {receipt.version} · {receipt.isActive ? "activo en el recibo" : "archivado en el recibo"}{receipt.replayed ? " · respuesta recuperada" : ""}</p>
-          <p className="mt-1 text-xs leading-5 text-z-soft">Esta es la confirmación de aquella operación. Debajo puedes consultar la lista actual del equipo, que puede incluir cambios posteriores.</p>
-        </section>
+      {listState === "loading" ? (
+        <p role="status" className="py-8 text-club-soft">
+          Un momento…
+        </p>
+      ) : null}
+      {listError ? (
+        <div role="alert" className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-club-line px-4 py-3">
+          <p className="min-w-[200px] flex-1">{listError}</p>
+          <ClubButton tone="soft" onClick={() => setRefreshKey((value) => value + 1)}>
+            Volver a intentarlo
+          </ClubButton>
+        </div>
       ) : null}
 
-      <section aria-labelledby="owner-staff-list-title" className="mt-10 sm:mt-12">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 id="owner-staff-list-title" className={ownerUi.sectionTitle}>Personas del equipo</h2>
-            <p className="mt-1 text-sm leading-6 text-z-soft">Consulta la lista actual o revisa las personas archivadas.</p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div>
-              <label htmlFor="owner-staff-status" className="text-sm font-semibold text-z-ink">Mostrar</label>
-              <select id="owner-staff-status" value={status} onChange={(event) => setStatus(event.target.value as OwnerStaffStatus)} className={INPUT_CLASS}>
-                <option value="active">Activos</option>
-                <option value="archived">Archivados</option>
-                <option value="all">Todos</option>
-              </select>
-            </div>
-            <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={listState === "loading"} onClick={() => setRefreshKey((value) => value + 1)}>
-              <RefreshCw aria-hidden="true" className="h-4 w-4 shrink-0" />
-              Actualizar lista
-            </button>
-          </div>
-        </div>
-
-        {listState === "loading" ? <p role="status" aria-live="polite" className="py-8 text-sm text-z-soft">Cargando equipo…</p> : null}
-        {listState === "error" ? (
-          <div className="mt-5 rounded-md border border-signal/30 bg-signal-wash p-4 sm:p-5">
-            <p role="alert" className="text-sm font-semibold leading-6 text-signal-ink">{listError}</p>
-            <button type="button" className={`${SECONDARY_BUTTON_CLASS} mt-3`} onClick={() => setRefreshKey((value) => value + 1)}>Volver a cargar</button>
-          </div>
-        ) : null}
-        {listState === "ready" && items.length === 0 ? (
-          <div className={`mt-5 ${ownerUi.emptyState}`}>
-            <span aria-hidden="true" className={ownerUi.emptyIcon}>
-              <UsersRound className="h-6 w-6" />
-            </span>
-            <p className="max-w-md text-sm leading-6 text-z-soft">Todavía no hay personas en esta vista. Puedes añadir a alguien al equipo desde el formulario de arriba.</p>
-          </div>
-        ) : null}
-        {listState === "ready" && items.length > 0 ? (
-          <ul className="mt-5 grid gap-3">
-            {items.map((profile) => (
-              <li key={profile.id} className={ownerUi.listItem}>
-                <article aria-labelledby={`owner-staff-${profile.id}-name`} className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-mat-wash font-display text-sm font-black text-mat-deep">
-                      {profile.givenName.slice(0, 1)}{profile.familyName.slice(0, 1)}
-                    </span>
-                    <div className="min-w-0">
-                      <h3 id={`owner-staff-${profile.id}-name`} className="break-words font-semibold text-z-ink">{displayName(profile)}</h3>
-                      {profile.preferredName ? <p className="mt-1 break-words text-sm text-z-soft">En el club: {profile.preferredName}</p> : null}
-                      <p className={`mt-2 ${profile.isActive ? ownerTone.chipActive : ownerTone.chipRest}`}>
-                        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-sm ${profile.isActive ? "bg-mat" : "bg-ramp-400"}`} />
-                        {profile.isActive ? "Activo" : "Archivado"}
-                      </p>
-                    </div>
+      {listState === "ready" && items.length > 0 ? (
+        <ul aria-label={archived ? "Ya no están en el equipo" : "Personas del equipo"} className="mt-4">
+          {items.map((profile) => {
+            const name = displayName(profile);
+            return (
+              <li key={profile.id} className="border-t border-club-line first:border-0">
+                <article
+                  aria-labelledby={`owner-staff-${profile.id}-name`}
+                  className="flex min-h-[76px] flex-wrap items-center gap-x-4 gap-y-2 py-3"
+                >
+                  <TeamFace person={{ key: profile.id, name }} />
+                  <div className="min-w-0 flex-1">
+                    <h2 id={`owner-staff-${profile.id}-name`} className="break-words text-[19px] font-semibold leading-snug">
+                      {name}
+                    </h2>
+                    {profile.preferredName ? (
+                      <p className="break-words text-club-soft">En el club: {profile.preferredName}</p>
+                    ) : null}
                   </div>
-                  {editDraft?.staffProfileId === profile.id ? (
-                    <form className="w-full min-w-0 space-y-5 rounded-card border border-z-line bg-z-canvas p-4 sm:p-5 lg:max-w-3xl" onSubmit={(event) => submitEdit(event, profile)}>
-                      <h4 className="font-display text-base font-black uppercase leading-none text-z-ink">Editar datos</h4>
-                      <NameFields prefix={`owner-staff-edit-${profile.id}`} draft={editDraft} disabled={!canWrite} onChange={updateEditDraft} />
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <button type="submit" className={BUTTON_CLASS} disabled={!canWrite}>Guardar cambios</button>
-                        <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={busy} onClick={() => setEditDraft(null)}>Cancelar</button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                      <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={!canWrite} onClick={() => setEditDraft({ staffProfileId: profile.id, version: profile.version, givenName: profile.givenName, familyName: profile.familyName, preferredName: profile.preferredName ?? "" })}>
-                        Editar
-                      </button>
-                      {profile.isActive ? (
-                        <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={!canWrite} onClick={() => startTransition("archive", profile)}>Archivar</button>
-                      ) : (
-                        <button type="button" className={SECONDARY_BUTTON_CLASS} disabled={!canWrite} onClick={() => startTransition("reactivate", profile)}>Reactivar</button>
-                      )}
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-1 max-sm:w-full max-sm:pl-[72px]">
+                    {profile.isActive ? (
+                      <>
+                        <ClubButton
+                          tone="soft"
+                          disabled={!canWrite}
+                          aria-label={`Cambiar el nombre de ${name}`}
+                          onClick={() => edit(profile)}
+                        >
+                          Cambiar
+                        </ClubButton>
+                        <ClubButton
+                          tone="ghost"
+                          className="font-medium text-club-soft"
+                          disabled={!canWrite}
+                          aria-label={`Quitar del equipo a ${name}`}
+                          onClick={() => startTransition("archive", profile)}
+                        >
+                          Quitar
+                        </ClubButton>
+                      </>
+                    ) : (
+                      <ClubButton
+                        tone="soft"
+                        disabled={!canWrite}
+                        aria-label={`Devolver al equipo a ${name}`}
+                        onClick={() => startTransition("reactivate", profile)}
+                      >
+                        Devolver al equipo
+                      </ClubButton>
+                    )}
+                  </div>
                 </article>
               </li>
-            ))}
-          </ul>
+            );
+          })}
+        </ul>
+      ) : null}
+      {listState === "ready" && nextCursor ? (
+        <ClubButton tone="soft" className="mt-4 w-full" disabled={loadingMore} onClick={() => void loadMore()}>
+          {loadingMore ? "Cargando…" : "Ver más"}
+        </ClubButton>
+      ) : null}
+      {/* The notice lies over the end of the page: there is room to bring this above it. */}
+      <p className={notice ? "mt-6 pb-24" : "mt-6"}>
+        <button
+          type="button"
+          onClick={() => show(archived ? "active" : "archived")}
+          className="min-h-11 font-semibold text-club-soft underline-offset-4 hover:text-club-ink hover:underline"
+        >
+          {archived ? "Volver al equipo" : "Ver quién ya no está"}
+        </button>
+      </p>
+
+      <ClubDialog
+        open={dialog === "add"}
+        onClose={() => {
+          if (!busy) setAdding(false);
+        }}
+        label="Añadir a alguien al equipo"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        <form onSubmit={submitCreate} className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+          <h2 className="text-[28px] font-bold">Añadir al equipo</h2>
+          <NameFields draft={createDraft} disabled={!canWrite} onChange={updateCreateDraft} />
+          {problem}
+          <p className="flex flex-wrap gap-2">
+            <ClubButton type="submit" disabled={!canWrite}>
+              {busy ? "Guardando…" : "Añadir"}
+            </ClubButton>
+            <ClubButton tone="ghost" disabled={busy} onClick={() => setAdding(false)}>
+              Cancelar
+            </ClubButton>
+          </p>
+          <p className="text-club-soft">Solo se guarda su nombre. Para que entre en la app, después mándale una invitación.</p>
+        </form>
+      </ClubDialog>
+      <ClubDialog
+        open={dialog === "edit"}
+        onClose={() => {
+          if (!busy) setEditDraft(null);
+        }}
+        label="Cambiar el nombre"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {editDraft ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (edited) submitEdit(event, edited);
+            }}
+            className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6"
+          >
+            <h2 className="text-[28px] font-bold">Cambiar el nombre</h2>
+            <NameFields draft={editDraft} disabled={!canWrite} onChange={updateEditDraft} />
+            {problem}
+            <p className="flex flex-wrap gap-2">
+              <ClubButton type="submit" disabled={!canWrite || !edited}>
+                {busy ? "Guardando…" : "Guardar"}
+              </ClubButton>
+              <ClubButton tone="ghost" disabled={busy} onClick={() => setEditDraft(null)}>
+                Cancelar
+              </ClubButton>
+            </p>
+          </form>
         ) : null}
-        {listError && listState === "ready" ? <p role="alert" className={`mt-3 ${ownerTone.inlineError}`}>{listError}</p> : null}
-        {listState === "ready" && nextCursor ? (
-          <button type="button" className={`${SECONDARY_BUTTON_CLASS} mt-4`} disabled={loadingMore} onClick={() => void loadMore()}>
-            {loadingMore ? "Cargando…" : "Cargar más personas"}
-          </button>
-        ) : null}
-      </section>
-    </main>
+      </ClubDialog>
+    </>
   );
 }

@@ -36,7 +36,7 @@ Esa fase no vinculaba la ficha, solo dejaba invitar al Owner con todas las sedes
 
 ## Flujo
 
-1. **Invitar.** En `/owner/staff`, la dirección escribe el correo, el rol y las sedes, y elige la persona: «Nueva ficha» (nombre y apellidos) o «Ficha que ya está en Equipo» (fichas activas sin cuenta y sin otra invitación pendiente).
+1. **Invitar.** En Club (`/owner/club`; `/owner/staff` dejó de repetirlo el 31-12-2026), la dirección escribe el correo, el rol y las sedes, y elige la persona: «Nueva ficha» (nombre y apellidos) o «Ficha que ya está en Equipo» (fichas activas sin cuenta y sin otra invitación pendiente).
 2. **Compartir.** El enlace `…/staff/accept#token=…` aparece una sola vez en pantalla. La dirección lo copia y lo envía por WhatsApp u otro canal. No se vuelve a mostrar: si se pierde, «Reemitir enlace» crea uno nuevo e invalida el anterior.
 3. **Aceptar.** La persona abre el enlace e inicia sesión o se registra con el correo invitado, que debe estar confirmado. Revisa la academia, el rol y las sedes, y pulsa «Aceptar invitación». En una sola transacción se crean:
    - el miembro activo, con alcance seleccionado y exactamente esas sedes;
@@ -93,7 +93,7 @@ Todo se comprueba en el servidor:
 ## Requisitos de la función
 
 La función necesita dos cosas: `ZALTYKO_TEAM_ACCESS_ENABLED=true` y el candidato `docs/deployment/candidates/20261105120000_canonical_team_access_candidate.sql` instalado exactamente como se revisó. Hasta el 12-11-2026 el candidato **requería autorización de Elvis**; ese día se aplicó en producción y se activó el flag. En un entorno donde falte cualquiera de las dos:
-- `/owner/staff` muestra solo Personal al propietario y da 404 al resto;
+- `/owner/staff` enseña al propietario a quien no tiene cuenta, sin invitar, y da 404 al resto;
 - la navegación no ofrece Equipo a administración ni a coordinación;
 - las API responden 503 «no disponible», nunca 500.
 

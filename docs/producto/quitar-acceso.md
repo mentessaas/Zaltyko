@@ -64,4 +64,4 @@ The audit keeps who did it, to whom, and the classes and days she was taken off,
 - Tests: `tests/team-member-access-pg.test.ts` (disposable PostgreSQL: two academies, a manager of one site, the phone's token), `tests/team-member-access.test.ts`,
   `tests/team-access-security-contract.test.ts` and `tests/club-home.test.tsx`.
 
-Not done: telling her that her access was taken away, the action in the phone app and in the older `/owner/staff`, and changing somebody's role or sites.
+Not done: telling her that her access was taken away, the action in the phone app, and changing somebody's role or sites.

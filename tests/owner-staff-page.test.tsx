@@ -32,12 +32,12 @@ vi.mock("@/modules/owner-dashboard/application/owner-scope", () => ({
 import OwnerStaffPage from "@/app/owner/staff/page";
 import { OwnerStaffManager } from "@/components/owner-dashboard/OwnerStaffManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { OwnerTeamAccessPanel } from "@/components/owner/OwnerTeamAccessPanel";
 
 const ORGANIZATION_ID = "80000000-0000-4000-8000-000000000001";
 
 beforeEach(() => {
   vi.stubEnv("ZALTYKO_TEAM_ACCESS_ENABLED", "false");
+  vi.stubEnv("ZALTYKO_NEW_UI_ENABLED", "true");
   pageMocks.userId = "80000000-0000-4000-8000-000000000010";
   pageMocks.role = "owner";
   pageMocks.locationScopeMode = "all";
@@ -53,31 +53,25 @@ describe("entrada de Personal", () => {
     const shell = page as ReactElement<{
       organizationId?: string;
       locationId?: string | null;
-      children: ReactElement<{ organizationId: string; organizationName: string }>;
+      children: ReactElement<{ organizationId: string; clubHref: string | null }>;
     }>;
 
     expect(shell.type).toBe(OwnerWorkspacePageShell);
     expect(shell.props.organizationId).toBe(ORGANIZATION_ID);
     expect(shell.props.locationId).toBeUndefined();
     expect(shell.props.children.props.organizationId).toBe(ORGANIZATION_ID);
-    expect(shell.props.children.props.organizationName).toBe("Club de prueba");
+    expect(shell.props.children.props.clubHref).toBeNull();
     expect(shell.props.children.type).toBe(OwnerStaffManager);
     expect(shell.props.children.key).toBe(`staff:${ORGANIZATION_ID}`);
   });
 
-  it("distingue las claves de los paneles hermanos de Personal y acceso", async () => {
+  it("invita desde Club: aquí no se repite", async () => {
     vi.stubEnv("ZALTYKO_TEAM_ACCESS_ENABLED", "true");
     const shell = await OwnerStaffPage({
       searchParams: Promise.resolve({ organizationId: ORGANIZATION_ID }),
-    }) as ReactElement<{
-      children: ReactElement<{ children: ReactElement<{ organizationId: string }>[] }>;
-    }>;
-    const panels = shell.props.children.props.children;
-
-    expect(panels).toHaveLength(2);
-    expect(panels.map(panel => panel.type)).toEqual([OwnerStaffManager, OwnerTeamAccessPanel]);
-    expect(panels.map(panel => panel.key)).toEqual([`staff:${ORGANIZATION_ID}`, `access:${ORGANIZATION_ID}`]);
-    expect(panels.every(panel => panel.props.organizationId === ORGANIZATION_ID)).toBe(true);
+    }) as ReactElement<{ children: ReactElement<{ clubHref: string }> }>;
+    expect(shell.props.children.type).toBe(OwnerStaffManager);
+    expect(shell.props.children.props.clubHref).toBe(`/owner/club?organizationId=${ORGANIZATION_ID}`);
   });
 
   it.each([
@@ -97,15 +91,12 @@ describe("entrada de Personal", () => {
     { role: "admin", locationScopeMode: "all" },
     { role: "manager", locationScopeMode: "all" },
     { role: "manager", locationScopeMode: "selected" },
-  ])("con acceso de equipo disponible, $role ($locationScopeMode) ve solo las invitaciones, sin Personal", async ({ role, locationScopeMode }) => {
+  ])("con acceso de equipo disponible, $role ($locationScopeMode) va a Club, donde invita, sin ver las fichas", async ({ role, locationScopeMode }) => {
     vi.stubEnv("ZALTYKO_TEAM_ACCESS_ENABLED", "true");
     pageMocks.role = role;
     pageMocks.locationScopeMode = locationScopeMode;
-    const shell = await OwnerStaffPage({
-      searchParams: Promise.resolve({ organizationId: ORGANIZATION_ID }),
-    }) as ReactElement<{ children: ReactElement<{ organizationId: string }> }>;
-    expect(shell.props.children.type).toBe(OwnerTeamAccessPanel);
-    expect(shell.props.children.key).toBe(`access:${ORGANIZATION_ID}`);
+    await expect(OwnerStaffPage({ searchParams: Promise.resolve({ organizationId: ORGANIZATION_ID }) }))
+      .rejects.toThrow(`NEXT_REDIRECT:/owner/club?organizationId=${ORGANIZATION_ID}`);
   });
 
   it.each([

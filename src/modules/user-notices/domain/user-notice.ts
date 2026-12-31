@@ -96,6 +96,6 @@ export const JOB_ASKED_TEXT: UserNoticeText = {
 };
 
 /** A path with the club it is about. */
-export function clubHref(path: "/owner/attendance" | "/owner/club" | "/owner/requests" | "/owner/staff", organizationId: string, locationId?: string): string {
+export function clubHref(path: "/owner/attendance" | "/owner/club" | "/owner/requests", organizationId: string, locationId?: string): string {
   return `${path}?${new URLSearchParams({ organizationId, ...(locationId ? { locationId } : {}) })}`;
 }
