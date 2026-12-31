@@ -121,3 +121,14 @@ export async function readSisterPercents(executor: Executor, organizationId: str
   if (!rule || (enrolment && !rule.enrolment)) return NOBODY;
   return new Map((await readHomes(executor, organizationId, period, familyIds)).flatMap(({ familyId, sisters }) => [...percentsOf(familyId, sisters, rule)]));
 }
+
+/**
+ * The same for what is told to a family today: this month or, while nobody has it in this one, the next. A club that begins in the middle
+ * of a month has its first fees in the one after, and they may be prepared already.
+ */
+export async function readPercentsToTell(executor: Executor, organizationId: string, today: string, familyIds: string[]): Promise<{ from: string | null; percents: ReadonlyMap<string, number> }> {
+  const now = await readSisterPercents(executor, organizationId, today.slice(0, 7), familyIds);
+  if (now.size || !isSisterDiscountEnabled()) return { from: null, percents: now };
+  const next = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1)).toISOString().slice(0, 7);
+  return { from: next, percents: await readSisterPercents(executor, organizationId, next, familyIds) };
+}

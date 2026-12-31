@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+import { FamilyFees } from "@/components/club/family/FamilyFees";
 import { type DiscountHome, SisterDiscount, type SisterDiscountProps } from "@/components/club/fees/SisterDiscount";
 import { TO_BEGIN } from "@/modules/sister-discount/domain/sister-discount";
 
@@ -114,5 +115,18 @@ describe("less for the sisters, on the screen of the club", () => {
     expect(form.queryByText("¿También en la matrícula?")).toBeNull();
     await userEvent.click(form.getByRole("button", { name: "Guardar" }));
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe("less for the sisters, for the family", () => {
+  const seen = (from: string | null) => {
+    render(<FamilyFees academies={[{ organizationId: "o", organizationName: "Club Prueba", timezone: "Europe/Madrid", fees: [] }] as never} owners={{}} automaticPayments={{}} automaticCollection={{}} automaticCollectionModes={{ open: false } as never} sepaCollectsAutomatically={false} receiptLinks={{}} coming={{}}
+      discounts={{ o: [{ name: "Martina Moreno", percentOff: 10, from }, { name: "Lola Moreno", percentOff: 20, from }] }} now={new Date("2026-12-31T10:00:00Z")} />);
+    return plain(document.body.textContent);
+  };
+  it("says who pays less, and from when if it is not yet", () => {
+    expect(seen(null)).toContain("Descuento por hermanas: Martina paga un 10 % menos y Lola paga un 20 % menos. Ya está quitado de su cuota.");
+    cleanup();
+    expect(seen("2027-01")).toContain("Martina paga un 10 % menos y Lola paga un 20 % menos desde enero.");
   });
 });

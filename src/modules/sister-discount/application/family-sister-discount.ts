@@ -4,11 +4,13 @@ import { resolveFamilyPortalAccess } from "@/modules/family-portal/application/f
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 
 import { isSisterDiscountEnabled } from "../config";
-import { readSisterPercents } from "./sister-discount";
+import { readPercentsToTell } from "./sister-discount";
 
 export interface FamilyDiscount {
   name: string;
   percentOff: number;
+  /** The month in which it begins, when it is not this one yet. */
+  from: string | null;
 }
 
 /** By academy. As every reading of the portal, it finds out by itself what this account may see. */
@@ -18,8 +20,8 @@ export async function getFamilyDiscounts({ userId, now = new Date() }: { userId:
   const all: Record<string, FamilyDiscount[]> = {};
   for (const { organizationId, feeFamilyIds, athletes, timezone } of academies) {
     if (!feeFamilyIds.length) continue;
-    const percents = await readSisterPercents(db, organizationId, todayIn(timezone, now).slice(0, 7), [...feeFamilyIds]);
-    const found = athletes.flatMap(({ athleteId, displayName }) => (percents.has(athleteId) ? [{ name: displayName, percentOff: percents.get(athleteId)! }] : []));
+    const { from, percents } = await readPercentsToTell(db, organizationId, todayIn(timezone, now), [...feeFamilyIds]);
+    const found = athletes.flatMap(({ athleteId, displayName }) => (percents.has(athleteId) ? [{ name: displayName, percentOff: percents.get(athleteId)!, from }] : []));
     if (found.length) all[organizationId] = found;
   }
   return all;

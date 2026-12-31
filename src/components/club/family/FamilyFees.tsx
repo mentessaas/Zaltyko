@@ -15,6 +15,7 @@ import {
   type FamilyAutomaticFeeStatuses,
 } from "@/modules/family-portal/domain/family-portal-presentation";
 
+import { monthName } from "../fees/amounts";
 import type { FamilyDiscount } from "@/modules/sister-discount/application/family-sister-discount";
 import { percentText } from "@/modules/sister-discount/domain/sister-discount";
 import type { FamilyInstalments } from "@/modules/season-fees/application/family-instalments";
@@ -98,7 +99,8 @@ function Academy({ academy, ...props }: FamilyFeesProps & { academy: FamilyAcade
       {props.discounts?.[organizationId]?.length ? (
         <p className="mb-3 rounded-2xl bg-club-fill px-4 py-3.5">
           <b className="font-semibold">Descuento por hermanas:</b>{" "}
-          {joinNames(props.discounts[organizationId]!.map(({ name, percentOff }) => `${firstName(name)} paga un ${percentText(percentOff)}\u00a0% menos`))}. Ya está quitado de su cuota.
+          {joinNames(props.discounts[organizationId]!.map(({ name, percentOff }) => `${firstName(name)} paga un ${percentText(percentOff)}\u00a0% menos`))}
+          {props.discounts[organizationId]![0]!.from ? ` desde ${monthName(`${props.discounts[organizationId]![0]!.from}-01`)}.` : ". Ya está quitado de su cuota."}
         </p>
       ) : null}
       {open.length ? list(open) : null}

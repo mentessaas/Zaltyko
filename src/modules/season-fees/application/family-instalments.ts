@@ -7,7 +7,7 @@ import { familyCanViewFees } from "@/modules/family-portal/application/family-po
 import { sqlUuidArray } from "@/modules/owner-dashboard/application/sql-uuid-array";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 
-import { readSisterPercents } from "@/modules/sister-discount/application/sister-discount";
+import { readPercentsToTell } from "@/modules/sister-discount/application/sister-discount";
 import { less } from "@/modules/sister-discount/domain/sister-discount";
 
 import { comingFor, type ComingInstalment } from "../domain/season-fee";
@@ -42,7 +42,7 @@ export async function getFamilyInstalments({ userId, now = new Date() }: { userI
           and ${familyCanViewFees({ userId, now, organizationRef: sql`kin.organization_id`, familyRef: sql`kin.family_id` })})
     `);
     // What it is today: if a sister leaves, or the club changes it, the ones to come change too.
-    const percents = await readSisterPercents(db, organizationId, today.slice(0, 7), [...feeFamilyIds]);
+    const { percents } = await readPercentsToTell(db, organizationId, today, [...feeFamilyIds]);
     const found = (rows as Array<{ groupId: string; athleteId: string; since: string; has: string[] }>).flatMap((one): FamilyInstalments[] => {
       const fee = fees.get(one.groupId)!;
       const coming = comingFor(fee, one, today).map((next) => ({ ...next, cents: less(next.cents, percents.get(one.athleteId)) }));
