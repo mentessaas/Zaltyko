@@ -156,7 +156,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   const cash = (cents: number) => money(cents, currency);
   const groupOf = (id: string | null) => groups.find((one) => one.id === id);
   const fee = (id: string | null) => groupOf(id)?.fee ?? SOME_FEE;
-  const free = (group: WeekGroup) => (group.capacity === null ? null : Math.max(0, group.capacity - group.taken));
+  const free = (group: WeekGroup) => (group.capacity === null ? null : Math.max(0, group.capacity - group.taken - (group.kept ?? 0)));
   const current = facts.gymnasts.filter((one) => isIn(one, today));
   const start = facts.gymnasts.map(({ from }) => from).sort()[0] ?? today;
   const hello = (name: string | null) => `Hola${name ? `, ${name}` : ""}. ${facts.director ? `Soy ${facts.director}, de ${facts.club}.` : `Te escribo de ${facts.club}.`}`;

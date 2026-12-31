@@ -63,6 +63,10 @@ describe("whoever has written", () => {
       expect(person!.line).not.toContain("sitio");
     }
   });
+  it("is not told of a place that the line already has", () => {
+    const facts = { ...quiet, gymnasts: five, groups: [{ ...quiet.groups[0]!, capacity: 7, kept: 2 }], requests: [request("r")] };
+    expect(find(facts, "contestar")!.people[0]!.text).toContain("no queda sitio");
+  });
   it("never starts in a group that competes", () => {
     const facts = { ...quiet, gymnasts: five, groups: [{ ...quiet.groups[0]!, competes: true }], requests: [request("r")] };
     expect(find(facts, "contestar")!.people[0]!.text).not.toContain("Iniciación");
