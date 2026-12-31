@@ -26,6 +26,8 @@ import { TrialRulesForm } from "./TrialRulesForm";
 import { Wardrobe } from "./Wardrobe";
 
 export interface ClubHomeProps {
+  /** She may write the page of the club (ADR-0042). */
+  page?: boolean;
   organizationId: string;
   name: string;
   role: string;
@@ -59,7 +61,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, levels = false, questions = [], seasons = null, families = null, rules = null, trials = false, openTrials = false }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, levels = false, questions = [], seasons = null, families = null, rules = null, trials = false, openTrials = false, page = false }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -85,10 +87,11 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
   };
   const active = academy?.locations.filter(({ isActive }) => isActive) ?? [];
   const jumps = [
+    ...(page ? [{ href: `/owner/club/ficha?${query}`, label: "La ficha del club" }] : []),
     ...(canWrite ? [{ href: `/owner/avisos?${query}`, label: "Escribir a las familias" }] : []),
     ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Quién no tiene cuenta" }] : []),
     ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y cobro automático" }] : []),
-    ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso y avisos de las familias" }]),
+    ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso de las familias" }]),
     // Its own door: from here nothing else leads to the levels of the whole club.
     ...(levels ? [{ href: `/owner/skills?${query}`, label: "Niveles de tus gimnastas" }] : []),
     ...(role === "owner"

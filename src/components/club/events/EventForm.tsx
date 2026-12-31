@@ -33,11 +33,14 @@ import {
   type PresetList,
 } from "@/modules/club-events/domain/category-presets";
 
+import { CLOSED, type Openness } from "@/modules/club-events/domain/open-event";
+
 import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
 import { fieldClass } from "../schedule/fields";
+import { OpennessFields } from "./OpenPieces";
 import { EVENT_LOOKS } from "./words";
 
 interface CategoryDraft {
@@ -94,6 +97,7 @@ export function EventForm({
   today,
 
   event,
+  opens = false,
   onClose,
   onSaved,
 }: {
@@ -112,6 +116,8 @@ export function EventForm({
     poster: EventPoster;
     clubs: number;
   } | null;
+  /** A new one says who sees it and who may go. */
+  opens?: boolean;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -155,6 +161,7 @@ export function EventForm({
         ranked: one.ranked,
       })) ?? [newCategory(ONLY)]
   );
+  const [openness, setOpenness] = useState<Openness>(CLOSED);
   const [busy, setBusy] = useState(false);
   /** What is wrong, and in which field: she is taken to it, also when it was closed. */
   const [error, setError] = useState<{
@@ -231,6 +238,8 @@ export function EventForm({
         ranked: one.ranked,
       })),
     };
+    if (opens && !openness.forClubs && !openness.forPeople)
+      return fail("Elige quién puede ir.");
     const read = event
       ? updateEventSchema.safeParse({ ...poster, revision: event.revision })
       : createEventSchema.safeParse({
@@ -260,7 +269,9 @@ export function EventForm({
         {
           method: event ? "PUT" : "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(read.data),
+          body: JSON.stringify(
+            opens && !event ? { ...read.data, openness } : read.data
+          ),
         }
       );
       onSaved(event?.id ?? done.id!);
@@ -379,6 +390,9 @@ export function EventForm({
               hint="El pabellón y la calle, para que lleguen."
             />
           </Part>
+          {opens && !event ? (
+            <OpennessFields value={openness} onChange={setOpenness} />
+          ) : null}
           <div className="grid gap-2">
             <Fold
               title="Hora, o más de un día"

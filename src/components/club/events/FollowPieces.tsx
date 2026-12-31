@@ -94,7 +94,7 @@ export function AskAndCalendar({ poster }: { poster: EventPoster }) {
         <p className="text-club-soft">
           {poster.contact
             ? `Para pedir información: ${poster.contact}.`
-            : `${poster.organiser} no ha puesto un contacto. Para pedir información, habla con quien te pasó el enlace.`}
+            : `${poster.organiser} no ha puesto un contacto todavía.`}
         </p>
       )}
     </>
@@ -116,7 +116,7 @@ export function JoinPiece({
   /** Where to sign in; null, she already has. */
   account: string | null;
   clubs: { id: string; name: string }[];
-  way: () => { token: string } | { savedId: string } | null;
+  way: () => { token: string } | { savedId: string } | { openId: string } | null;
   /** From the ones that she follows: the address of this page opens nothing for anybody else. */
   kept?: boolean;
   onJoined: (participationId: string, clubId: string) => void;

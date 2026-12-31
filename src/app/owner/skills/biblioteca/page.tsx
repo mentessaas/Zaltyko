@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ElementLibraryBrowser } from "@/components/element-library/ElementLibraryBrowser";
+import { ClubLibrary } from "@/components/club/library/ClubLibrary";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/db";
 import { ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG } from "@/modules/element-library/animation/config";
 import {
-  getEditionGroupLabels,
   isElementLibraryAvailableForPage,
   listPublishedCatalogDisciplines,
 } from "@/modules/element-library/application/element-library-service";
@@ -45,7 +41,6 @@ export default async function OwnerElementLibraryPage({
   // Primero lo que entrena el club: uno de rítmica no empieza por el salto de artística.
   const trained = new Set<string | null>(own.map(fromSessionPlanDiscipline));
   const disciplines = [...published].sort((left, right) => Number(trained.has(right)) - Number(trained.has(left)));
-  const context = new URLSearchParams({ organizationId, locationId }).toString();
   // The groups that prepare a competition, to take an element to the plan of one of them.
   const today = new Date().toISOString().slice(0, 10);
   const seasons = ((await listMacrosOf(userId, organizationId)) ?? []).filter(({ answers }) => answers.to >= today).map(({ groupId, group, locationId: site, answers }) => ({
@@ -56,29 +51,19 @@ export default async function OwnerElementLibraryPage({
 
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={organizationId}
       organizationName={scope.organization.name}
       locationId={locationId}
     >
-      <main className={ownerUi.page}>
-        <Link href={`/owner/skills?${context}`} className={ownerUi.backLink}>
-          ← Volver a Niveles y progresión
-        </Link>
-        <PageHeader
-          title="Biblioteca de elementos"
-          description="Busca un elemento por aparato, grupo, valor o nombre, y guarda las notas técnicas de tu academia."
-          className={`${ownerUi.pageHeader} mt-3`}
-        />
-        <ElementLibraryBrowser
-          organizationId={organizationId}
-          locationId={locationId}
-          disciplines={disciplines}
-          seasons={seasons}
-          groupLabels={getEditionGroupLabels()}
-          animationsEnabled={process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true"}
-        />
-      </main>
+      <ClubLibrary
+        organizationId={organizationId}
+        locationId={locationId}
+        disciplines={disciplines}
+        seasons={seasons}
+        animations={process.env[ELEMENT_LIBRARY_ANIMATIONS_ENV_FLAG] === "true"}
+      />
     </OwnerWorkspacePageShell>
   );
 }

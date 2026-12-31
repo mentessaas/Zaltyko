@@ -48,9 +48,10 @@ export const priceText = ({
   priceCents,
   teamPriceCents,
   currency,
-}: Pick<EventPoster, "priceCents" | "teamPriceCents" | "currency">) =>
+  categories,
+}: Pick<EventPoster, "priceCents" | "teamPriceCents" | "currency" | "categories">) =>
   [
-    priceCents ? `${money(priceCents, currency)} por gimnasta` : null,
+    priceCents ? `${money(priceCents, currency)} por ${categories.length ? "gimnasta" : "persona"}` : null,
     teamPriceCents ? `${money(teamPriceCents, currency)} por conjunto` : null,
   ]
     .filter(Boolean)

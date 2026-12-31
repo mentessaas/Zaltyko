@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ElementLibraryBrowser, type ElementLibraryGroupLabels } from "@/components/element-library/ElementLibraryBrowser";
+import { ClubLibrary } from "@/components/club/library/ClubLibrary";
 import { formatCatalogValue, formatFigReference } from "@/components/element-library/format";
 import { elementAttributionText } from "@/modules/element-library/domain/element-library";
 import type {
@@ -58,15 +58,6 @@ const beam: CatalogElementSummary = {
   hasNote: false,
 };
 
-const groupLabels: ElementLibraryGroupLabels = {
-  "fig-wag-2025-2028": {
-    vault: [
-      { key: "1", label: "Sin mortal: paloma, Yamashita y rondada" },
-      { key: "4", label: "Yurchenko: rondada y mortal atrás" },
-    ],
-  },
-};
-
 function card(summary: CatalogElementSummary, overrides: Partial<CatalogElementCard> = {}): CatalogElementCard {
   return {
     id: summary.id,
@@ -92,6 +83,10 @@ function card(summary: CatalogElementSummary, overrides: Partial<CatalogElementC
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
+
+// jsdom has no dialogs of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -131,11 +126,15 @@ function routeFetch(options: { cards?: Record<string, CatalogElementCard>; searc
   });
 }
 
-function renderBrowser(disciplines: ("artistic_female" | "artistic_male" | "rhythmic")[] = ["artistic_female"]) {
-  return render(
-    <ElementLibraryBrowser organizationId={ORG} locationId={SITE} disciplines={disciplines} groupLabels={groupLabels} />
-  );
+function renderLibrary(disciplines: ("artistic_female" | "artistic_male" | "rhythmic")[] = ["artistic_female"], seasons: Array<{ name: string; href: string; discipline: string }> = []) {
+  return render(<ClubLibrary organizationId={ORG} locationId={SITE} disciplines={disciplines} seasons={seasons} />);
 }
+const note = (text: string, revision: number) => ({ text, revision, updatedAt: "2026-11-19T10:00:00.000Z" });
+async function openVault() {
+  fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
+  return within(await screen.findByRole("dialog"));
+}
+const puts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
 
 describe("formato de la biblioteca", () => {
   it("muestra la letra tal cual y los puntos con coma decimal", () => {
@@ -145,296 +144,107 @@ describe("formato de la biblioteca", () => {
   });
 });
 
-describe("pantalla de la biblioteca", () => {
-  it("filtra por aparato y solo ofrece las disciplinas con edición publicada", async () => {
+describe("the library of a club", () => {
+  it("asks for the elements of one apparatus, from the site she looks at it", async () => {
     routeFetch();
-    renderBrowser();
-
-    expect(await screen.findByText("Mortal atrás plancha")).toBeTruthy();
-    expect(screen.getByText("Yurchenko agrupado")).toBeTruthy();
-    const disciplineSelect = screen.getByLabelText("Disciplina") as HTMLSelectElement;
-    expect([...disciplineSelect.options].map((option) => option.value)).toEqual(["artistic_female"]);
-    // Sin aparato no se puede elegir grupo: cada aparato tiene los suyos.
-    expect((screen.getByLabelText("Grupo") as HTMLSelectElement).disabled).toBe(true);
-
-    fireEvent.change(screen.getByLabelText("Aparato"), { target: { value: "vault" } });
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    renderLibrary();
     expect(await screen.findByText("Yurchenko agrupado")).toBeTruthy();
-    expect(screen.queryByText("Mortal atrás plancha")).toBeNull();
-    const url = new URL(String(fetchMock.mock.calls[1]![0]), "http://localhost");
-    expect(url.pathname).toBe("/api/v1/owner/element-library");
-    expect(url.searchParams.get("organizationId")).toBe(ORG);
-    expect(url.searchParams.get("locationId")).toBe(SITE);
-    expect(url.searchParams.get("discipline")).toBe("artistic_female");
-    expect(url.searchParams.get("apparatus")).toBe("vault");
-    expect(url.searchParams.get("limit")).toBe("200");
-
-    const groupSelect = screen.getByLabelText("Grupo") as HTMLSelectElement;
-    expect(groupSelect.disabled).toBe(false);
-    expect(screen.getByRole("option", { name: "Grupo 4 · Yurchenko: rondada y mortal atrás" })).toBeTruthy();
+    const first = new URL(String(fetchMock.mock.calls[0]![0]), "http://localhost").searchParams;
+    expect(Object.fromEntries(first)).toMatchObject({ organizationId: ORG, locationId: SITE, discipline: "artistic_female", apparatus: "vault" });
+    fireEvent.click(screen.getByRole("button", { name: "Barra de equilibrio" }));
+    expect(await screen.findByText("Mortal atrás plancha")).toBeTruthy();
+    expect(screen.queryByText("Yurchenko agrupado")).toBeNull();
   });
 
-  it("en rítmica no pregunta por el aparato, y la ficha dice con qué condición vale", async () => {
-    const rg = { ...edition, code: "fig-rg-2025-2028", discipline: "rhythmic" as const };
-    const passe: CatalogElementSummary = {
-      ...vault, elementKey: "rgb_passe", apparatus: "body", group: "2", valuePoints: 0.1, figReference: "2.301", name: "Equilibrio en passé", shortName: "Passé",
-    };
-    routeFetch({ search: { edition: rg, elements: [passe], truncated: false }, cards: { [VAULT]: card(passe, { discipline: "rhythmic", edition: rg }) } });
-    renderBrowser(["rhythmic", "artistic_female"]);
-
-    fireEvent.click(await screen.findByRole("button", { name: /Equilibrio en passé/ }));
-    expect(new URL(String(fetchMock.mock.calls[0]![0]), "http://localhost").searchParams.get("apparatus")).toBe("body");
-    expect(await screen.findByText("Es su valor en relevé. En pie plano, 0,10 menos.")).toBeTruthy();
-    expect(screen.queryByLabelText("Aparato")).toBeNull();
-    expect((screen.getByLabelText("Grupo", { selector: "select" }) as HTMLSelectElement).disabled).toBe(false);
-    expect(screen.queryByText("Quitar filtros")).toBeNull();
-  });
-
-  it("el pie de atribución sigue a la vista mientras se repite la búsqueda o si falla", async () => {
-    routeFetch();
-    renderBrowser();
-    await screen.findByText("Yurchenko agrupado");
-
-    fetchMock.mockImplementation(async () => json(500, { detail: "No se ha podido cargar la biblioteca." }));
-    fireEvent.change(screen.getByLabelText("Aparato"), { target: { value: "vault" } });
-
-    expect(await screen.findByText("No se ha podido cargar la biblioteca.")).toBeTruthy();
-    expect(screen.getAllByText(/Zaltyko no está afiliado a la FIG ni cuenta con su respaldo\./)).toHaveLength(1);
-  });
-
-  it("lista nombre corto, nombre, grupo y valor, con el pie de atribución", async () => {
-    routeFetch();
-    renderBrowser();
-
-    const item = await screen.findByRole("button", { name: /Yurchenko agrupado/ });
-    expect(within(item).getByText("Yurchenko con mortal atrás agrupado")).toBeTruthy();
-    expect(within(item).getByText("Salto · Grupo 4")).toBeTruthy();
-    expect(within(item).getByText("4,20 p.")).toBeTruthy();
-    const beamItem = screen.getByRole("button", { name: /Mortal atrás plancha/ });
-    expect(within(beamItem).getByText("D")).toBeTruthy();
-    expect(screen.getAllByText(/Zaltyko no está afiliado a la FIG ni cuenta con su respaldo\./)).toHaveLength(1);
-    expect(document.querySelectorAll("img, iframe, video")).toHaveLength(0);
-  });
-
-  it("abre la ficha sin descripción cuando la API no la trae, con atribución en lista y ficha", async () => {
-    routeFetch({ cards: { [VAULT]: card(vault) } });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Nº 3.12")).toBeTruthy();
-    expect(within(dialog).getByRole("heading", { name: "Yurchenko con mortal atrás agrupado" })).toBeTruthy();
-    expect(within(dialog).getByText("Salto")).toBeTruthy();
-    expect(within(dialog).getByText("Grupo 4 · Yurchenko: rondada y mortal atrás")).toBeTruthy();
-    expect(within(dialog).getByText("4,20 p.")).toBeTruthy();
-    expect(within(dialog).queryByText("Descripción")).toBeNull();
-    expect(within(dialog).getByText("Esta nota la ve todo el equipo de la academia.")).toBeTruthy();
-
-    // Pie de atribución en la lista y en la ficha; el único enlace es el documento oficial.
-    expect(screen.getAllByText(/Zaltyko no está afiliado a la FIG ni cuenta con su respaldo\./)).toHaveLength(2);
-    const links = [...document.querySelectorAll("a")];
-    expect(links).toHaveLength(2);
-    expect(links.every((link) => link.getAttribute("href") === DOC)).toBe(true);
-    expect(document.querySelectorAll("img, iframe, video")).toHaveLength(0);
-  });
-
-  it("muestra la descripción cuando la API la trae", async () => {
-    routeFetch({
-      cards: { [BEAM]: card(beam, { description: "Desde parado, mortal atrás con el cuerpo extendido." }) },
-    });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Mortal atrás plancha/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Descripción")).toBeTruthy();
-    expect(within(dialog).getByText("Desde parado, mortal atrás con el cuerpo extendido.")).toBeTruthy();
-    // Sin referencia del Código no se muestra la fila.
-    expect(within(dialog).queryByText("Referencia FIG")).toBeNull();
-    expect(within(dialog).getByText("D")).toBeTruthy();
-  });
-
-  it("con vocabulario del país, la ficha enseña «Así se dice en México» (ADR-0030)", async () => {
+  it("keeps the official source on the sheet, and the words of the country", async () => {
     routeFetch({
       cards: {
-        [VAULT]: card(vault, {
-          localVocabulary: {
-            country: "MX",
-            countryName: "México",
-            terms: [
-              { key: "rondada", es: "rondada", local: ["redondilla"], note: null },
-              { key: "kippe", es: "kippe", local: ["kip", "alemana"], note: "«Kip» en las rutinas obligatorias." },
-            ],
-          },
-        }),
+        [VAULT]: card(vault, { localVocabulary: { countryCode: "MX", countryName: "México", terms: [{ key: "salto", es: "potro", local: ["caballo"], note: null }] } } as Partial<CatalogElementCard>),
       },
     });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    const heading = await within(dialog).findByRole("heading", { name: "Así se dice en México" });
-    const box = heading.closest("section");
-    expect(box).toBeTruthy();
-    const terms = within(box!).getAllByRole("term").map((node) => node.textContent);
-    expect(terms).toEqual(["En España, rondada", "En España, kippe"]);
-    const definitions = within(box!).getAllByRole("definition").map((node) => node.textContent);
-    expect(definitions[0]).toBe("en México, → redondilla");
-    expect(definitions[1]).toContain("kip o alemana");
-    expect(definitions[1]).toContain("«Kip» en las rutinas obligatorias.");
+    renderLibrary();
+    const sheet = await openVault();
+    expect((await sheet.findByRole("link", { name: /documento oficial/ })).getAttribute("href")).toBe(DOC);
+    expect(sheet.getByText(/no está afiliado a la FIG/)).toBeTruthy();
+    expect(sheet.getByText(/En México/)).toBeTruthy();
   });
 
-  it("sin vocabulario del país no hay recuadro", async () => {
+  it("writes the note of the club with the version she saw, and marks it in the list", async () => {
+    routeFetch({ cards: { [VAULT]: card(vault, { note: note("Primero la rondada", 3) }) } });
+    renderLibrary();
+    const sheet = await openVault();
+    expect(await sheet.findByText("Primero la rondada")).toBeTruthy();
+    fireEvent.click(sheet.getByRole("button", { name: "Cambiar la nota" }));
+    fireEvent.change(sheet.getByLabelText("Escribe la nota"), { target: { value: "Primero la rondada, con colchoneta" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Guardar" }));
+    expect(await sheet.findByText("Nota guardada.")).toBeTruthy();
+    expect(puts()).toEqual([expect.objectContaining({ organizationId: ORG, locationId: SITE, expectedRevision: 3, note: "Primero la rondada, con colchoneta" })]);
+    fireEvent.click(sheet.getByRole("button", { name: "Cerrar" }));
+    expect(screen.getByText(/Con nota del club/)).toBeTruthy();
+  });
+
+  it("a first note has no version before it", async () => {
     routeFetch({ cards: { [VAULT]: card(vault) } });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Nombre corto")).toBeTruthy();
-    expect(within(dialog).queryByText(/Así se dice en/)).toBeNull();
+    renderLibrary();
+    const sheet = await openVault();
+    fireEvent.click(await sheet.findByRole("button", { name: "Escribir una nota" }));
+    fireEvent.change(sheet.getByLabelText("Escribe la nota"), { target: { value: "Con ayuda" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(puts()[0]).toMatchObject({ expectedRevision: null, note: "Con ayuda" }));
   });
 
-  it("guardar nota envía la revisión que se vio", async () => {
-    routeFetch({
-      cards: {
-        [VAULT]: card(vault, {
-          note: { text: "Brazos atrás en la rondada", revision: 3, updatedAt: "2026-11-18T09:00:00.000Z" },
-        }),
-      },
-    });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    const note = (await within(dialog).findByLabelText("Nota de la academia")) as HTMLTextAreaElement;
-    expect(note.value).toBe("Brazos atrás en la rondada");
-    const save = within(dialog).getByRole("button", { name: "Guardar nota" }) as HTMLButtonElement;
-    // Sin cambios no hay nada que guardar.
-    expect(save.disabled).toBe(true);
-
-    fireEvent.change(note, { target: { value: "Brazos atrás en la rondada y mirada al tapiz" } });
-    expect(save.disabled).toBe(false);
-    fireEvent.click(save);
-
-    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
-    const [putUrl, putInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
-    expect(String(putUrl)).toBe(`/api/v1/owner/element-library/${VAULT}/note`);
-    const body = JSON.parse(String(putInit!.body)) as Record<string, unknown>;
-    expect(body).toMatchObject({
-      organizationId: ORG,
-      locationId: SITE,
-      expectedRevision: 3,
-      note: "Brazos atrás en la rondada y mirada al tapiz",
-    });
-    expect(typeof body.clientRequestId).toBe("string");
-
-    expect(await within(dialog).findByText("Nota guardada.")).toBeTruthy();
-    // La lista marca el elemento con nota (texto, no solo color).
-    expect(screen.getByText("Con nota")).toBeTruthy();
-  });
-
-  it("si otra persona cambió la nota, ofrece cargar la última versión y vuelve a pedir la ficha", async () => {
-    const versions = [
-      card(vault, { note: { text: "Brazos atrás", revision: 3, updatedAt: "2026-11-18T09:00:00.000Z" } }),
-      card(vault, { note: { text: "Versión de otra entrenadora", revision: 4, updatedAt: "2026-11-19T08:00:00.000Z" } }),
-    ];
-    let cardReads = 0;
+  it("when somebody else changed it, keeps what she wrote and offers the last one", async () => {
+    let reads = 0;
     fetchMock.mockImplementation(async (input, init) => {
-      const url = new URL(String(input), "http://localhost");
-      if (init?.method === "PUT") {
-        return json(409, {
-          title: "Conflicto",
-          detail: "Otra persona ha cambiado esta nota. Recarga para ver la última versión.",
-          errors: { currentRevision: 4 },
-        });
-      }
-      if (url.pathname === "/api/v1/owner/element-library") {
-        return json(200, { data: { edition, elements: [vault], truncated: false } });
-      }
-      const version = versions[Math.min(cardReads, versions.length - 1)];
-      cardReads += 1;
-      return json(200, { data: version });
+      const url = String(input);
+      if (init?.method === "PUT") return json(409, { detail: "Otra persona ha cambiado la nota." });
+      if (url.includes(VAULT)) return json(200, { data: card(vault, { note: ++reads === 1 ? note("Una", 1) : note("La de Marta", 2) }) });
+      return json(200, { data: { edition, elements: [vault], truncated: false } });
     });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(await within(dialog).findByLabelText("Nota de la academia"), {
-      target: { value: "Brazos atrás y mirada al tapiz" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar nota" }));
-
-    expect(
-      await within(dialog).findByText("Otra persona ha cambiado esta nota. Recarga para ver la última versión.")
-    ).toBeTruthy();
-    expect(cardReads).toBe(1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cargar la última versión" }));
-
-    await waitFor(() => expect(cardReads).toBe(2));
-    const note = (await within(dialog).findByDisplayValue("Versión de otra entrenadora")) as HTMLTextAreaElement;
-    expect(note).toBeTruthy();
-    expect(within(dialog).queryByText("Cargar la última versión")).toBeNull();
+    renderLibrary();
+    const sheet = await openVault();
+    fireEvent.click(await sheet.findByRole("button", { name: "Cambiar la nota" }));
+    fireEvent.change(sheet.getByLabelText("Escribe la nota"), { target: { value: "La mía" } });
+    fireEvent.click(sheet.getByRole("button", { name: "Guardar" }));
+    expect((await sheet.findByRole("alert")).textContent).toContain("Otra persona ha cambiado la nota.");
+    expect((sheet.getByLabelText("Escribe la nota") as HTMLTextAreaElement).value).toBe("La mía");
+    fireEvent.click(sheet.getByRole("button", { name: "Ver la última" }));
+    expect(await sheet.findByText("La de Marta")).toBeTruthy();
   });
 
-  it("una nota nueva se guarda sin revisión previa", async () => {
+  it("in a read-only club the note is read and not written", async () => {
+    routeFetch({ cards: { [VAULT]: card(vault, { note: note("Primero la rondada", 3), readOnly: true }) } });
+    renderLibrary();
+    const sheet = await openVault();
+    expect(await sheet.findByText("Primero la rondada")).toBeTruthy();
+    expect(sheet.queryByRole("button", { name: /nota/ })).toBeNull();
+  });
+
+  it("takes an element to the season of a group that trains the same", async () => {
     routeFetch({ cards: { [VAULT]: card(vault) } });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(await within(dialog).findByLabelText("Nota de la academia"), {
-      target: { value: "Trabajar la entrada en el foso" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar nota" }));
-
-    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
-    const [, putInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
-    expect(JSON.parse(String(putInit!.body))).toMatchObject({ expectedRevision: null });
+    renderLibrary(["artistic_female"], [
+      { name: "Alevín", href: "/owner/attendance/temporada?groupId=g1", discipline: "artistic_female" },
+      { name: "Conjunto", href: "/owner/attendance/temporada?groupId=g2", discipline: "rhythmic" },
+    ]);
+    const sheet = await openVault();
+    expect((await sheet.findByRole("link", { name: "Alevín" })).getAttribute("href")).toBe("/owner/attendance/temporada?groupId=g1&elemento=vault%3A3.12");
+    expect(sheet.queryByRole("link", { name: "Conjunto" })).toBeNull();
   });
 
-  it("en solo lectura la nota se ve pero no se guarda", async () => {
-    routeFetch({
-      cards: {
-        [VAULT]: card(vault, {
-          readOnly: true,
-          note: { text: "Brazos atrás", revision: 1, updatedAt: "2026-11-18T09:00:00.000Z" },
-        }),
-      },
-    });
-    renderBrowser();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Yurchenko agrupado/ }));
-    const dialog = await screen.findByRole("dialog");
-    const note = (await within(dialog).findByLabelText("Nota de la academia")) as HTMLTextAreaElement;
-    expect(note.value).toBe("Brazos atrás");
-    expect(note.readOnly).toBe(true);
-    expect(within(dialog).queryByRole("button", { name: "Guardar nota" })).toBeNull();
-  });
-
-  it("sin edición publicada avisa de que aún no hay elementos revisados", async () => {
+  it("says that there are no reviewed elements yet, and asks for nothing without a discipline", async () => {
     routeFetch({ search: { edition: null, elements: [], truncated: false } });
-    renderBrowser();
-
-    expect(await screen.findByText("Aún no hay elementos revisados en esta disciplina")).toBeTruthy();
-    expect(screen.queryByText(/Zaltyko no está afiliado a la FIG/)).toBeNull();
-  });
-
-  it("sin ninguna disciplina publicada no pide nada a la API", () => {
-    routeFetch();
-    renderBrowser([]);
-
-    expect(screen.getByText("Aún no hay elementos revisados en esta disciplina")).toBeTruthy();
+    const { unmount } = renderLibrary();
+    expect(await screen.findByText("Todavía no hay elementos revisados.")).toBeTruthy();
+    unmount();
+    fetchMock.mockClear();
+    renderLibrary([]);
+    expect(screen.getByRole("heading", { name: "Aquí estarán los elementos" })).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("con la biblioteca apagada muestra que no está disponible", async () => {
-    fetchMock.mockResolvedValue(
-      json(503, { detail: "No disponible", errors: { reason: "element_library_unavailable" } })
-    );
-    renderBrowser();
-
-    expect(
-      await screen.findByText("La biblioteca de elementos todavía no está disponible en tu academia.")
-    ).toBeTruthy();
+  it("when it is switched off says so and lets her try again", async () => {
+    fetchMock.mockResolvedValue(json(503, { detail: "No disponible", errors: { reason: "element_library_unavailable" } }));
+    renderLibrary();
+    expect(await screen.findByRole("button", { name: "Volver a intentarlo" })).toBeTruthy();
   });
 });

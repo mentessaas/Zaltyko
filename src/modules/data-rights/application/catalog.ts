@@ -197,6 +197,8 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
     category: "events_between_clubs",
     reason: "The events this academy organises for other clubs, with the secret of their link; only this academy's count is included.",
     columns: ["id", "organization_id", "kind", "discipline", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "team_price_cents", "currency", "places", "club_places", "details", "contact", "asks_judge", "team_counts", "status", "link_token", "revision", "order_published_at", "results_published_at", "names_erased_at", "client_request_id", "created_at", "updated_at"],
+    // Open events (ADR-0042, candidate 20261231200000, not applied).
+    laterCandidateColumns: ["owner_user_id", "owner_name", "seen_by", "for_clubs", "for_people", "hidden_at", "reviewed_at", "files_erased_at"],
   },
   {
     table: "club_event_categories",
@@ -230,6 +232,16 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
   },
 ] as const;
 
+/** What an academy tells of itself in its public page (ADR-0042; docs/deployment/candidates/20261231210000_club_pages_candidate.sql, not applied). */
+export const OPTIONAL_CLUB_PAGE_EXPORT_TABLES = [
+  {
+    table: "club_pages",
+    category: "public_page",
+    reason: "The page this academy wrote about itself, which its direction reads and changes in Zaltyko; only its count is included.",
+    columns: ["organization_id", "slug", "city", "region", "about", "website", "instagram", "phone", "email", "shows_phone", "shows_email", "found_by", "written_by", "revision", "hidden_at", "created_at", "updated_at"],
+  },
+] as const;
+
 export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportExcludedTable & {
   columns: readonly string[];
   /**
@@ -247,6 +259,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
   OPTIONAL_CLUB_CHECK_EXPORT_TABLES,
   OPTIONAL_CLUB_EVENTS_EXPORT_TABLES,
+  OPTIONAL_CLUB_PAGE_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;
@@ -313,6 +326,16 @@ export const PERSONAL_EVENT_SAVES_TABLES = [
     table: "club_event_saves",
     columns: ["user_id", "event_id", "cut_at", "created_at"],
   },
+] as const;
+
+/**
+ * Open events (ADR-0042, candidate 20261231200000, not applied): who goes by herself, of her account; the documents of an event; and the list of
+ * files left to delete. None says which academy it is of, and the bundle does not name them.
+ */
+export const PERSONAL_OPEN_EVENTS_TABLES = [
+  { table: "club_event_people", columns: ["event_id", "user_id", "name", "created_at"] },
+  { table: "club_event_files", columns: ["id", "event_id", "name", "content_type", "bytes", "only_going", "created_at"] },
+  { table: "club_event_trash", columns: ["path", "created_at"] },
 ] as const;
 
 export const OPTIONAL_SHARED_CATALOG_TABLES = [

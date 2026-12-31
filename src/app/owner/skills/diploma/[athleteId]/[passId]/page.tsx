@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
 import { DiplomaPrintButton } from "@/components/skill-levels/DiplomaPrintButton";
 import { SkillDiploma } from "@/components/skill-levels/SkillDiploma";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -64,7 +63,7 @@ export default async function OwnerSkillsDiplomaPage({
   return (
     <main className="mx-auto w-full max-w-[1123px] px-5 py-7">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/owner/skills/athletes/${athleteId}?${context}`} className={ownerUi.backLink}>
+        <Link href={`/owner/skills/athletes/${athleteId}?${context}`} className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">
           ← Volver a {diploma.athleteName}
         </Link>
         <DiplomaPrintButton />
