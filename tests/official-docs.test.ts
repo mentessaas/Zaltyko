@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { countryName, docsFor, DOC_COUNTRIES, DOC_KINDS, isPast, lastLooked, OFFICIAL_DOCS } from "@/modules/official-docs/links";
+import { countryName, docsFor, DOC_COUNTRIES, DOC_KINDS, isOutdated, isPast, kindsWaiting, lastLooked, OFFICIAL_DOCS } from "@/modules/official-docs/links";
 
 import { byHand, compare, fileOf, fingerprint, isOld, look, report } from "../scripts/official-docs/check.mjs";
 
 const link = (url: string, more: object = {}) => ({ country: "ES", publisher: "RFEG", title: url, url, edition: null, ...more });
+
+const TODAY = "2026-12-31";
+const NEXT_YEAR = "2027-01-01";
 
 describe("the official documents of each country", () => {
   it("are addresses with who publishes them, and never twice in a country", () => {
@@ -22,13 +25,28 @@ describe("the official documents of each country", () => {
 
   it("has the four that matter now, with something for each sport", () => {
     expect(DOC_COUNTRIES).toEqual(expect.arrayContaining(["ES", "MX", "US"]));
-    for (const country of ["ES", "MX", "US", "INT"]) for (const sport of ["gaf", "gam", "gr"] as const) expect(docsFor(country, sport).length, `${country} ${sport}`).toBeGreaterThan(0);
+    for (const country of ["ES", "MX", "US", "INT"]) for (const sport of ["gaf", "gam", "gr"] as const) expect(docsFor(country, sport, NEXT_YEAR).length, `${country} ${sport}`).toBeGreaterThan(0);
     // Every one is in one place: with its sport, or with the ones of all.
     for (const country of [...DOC_COUNTRIES, "INT"]) {
-      const shown = new Set([null, "gaf", "gam", "gr"].flatMap((sport) => docsFor(country, sport as "gaf" | null).map(({ url, kind }) => `${kind} ${url}`)));
-      expect(shown.size, country).toBe(OFFICIAL_DOCS.filter((one) => one.country === country).length);
+      const shown = new Set([null, "gaf", "gam", "gr"].flatMap((sport) => docsFor(country, sport as "gaf" | null, TODAY).map(({ url, kind }) => `${kind} ${url}`)));
+      expect(shown.size, country).toBe(OFFICIAL_DOCS.filter((one) => one.country === country && !isOutdated(one, TODAY)).length);
       expect(countryName(country)).not.toBe(country);
       expect(lastLooked(country)).toMatch(/^20/);
+    }
+  });
+
+  it("never shows one of a year that is over, unless somebody has seen that it still counts, and says what is missing", () => {
+    for (const today of [TODAY, NEXT_YEAR, "2030-06-01"])
+      for (const country of [...DOC_COUNTRIES, "INT"])
+        for (const sport of [null, "gaf", "gam", "gr"] as const) {
+          const shown = docsFor(country, sport, today);
+          expect(shown.filter((one) => isPast(one, today) && !one.stillValid), `${country} ${sport} ${today}`).toEqual([]);
+          expect(kindsWaiting(country, sport, today).filter((kind) => shown.some((one) => one.kind === kind))).toEqual([]);
+        }
+    // What ends with its year is never marked by hand.
+    for (const one of OFFICIAL_DOCS.filter(({ stillValid }) => stillValid)) {
+      expect(one.edition, one.title).toMatch(/20\d\d/);
+      expect(["calendar", "games"], one.title).not.toContain(one.kind);
     }
   });
 
