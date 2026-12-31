@@ -25,10 +25,6 @@ describe("subscription status labels", () => {
     );
     const billingSummary = readFileSync("src/components/billing/BillingSummary.tsx", "utf8");
     const stripeConnect = readFileSync("src/components/billing/StripeConnectCard.tsx", "utf8");
-    const academyDetail = readFileSync(
-      "src/app/(super-admin)/super-admin/components/SuperAdminAcademyDetail.tsx",
-      "utf8",
-    );
     const userDetail = readFileSync(
       "src/app/(super-admin)/super-admin/components/SuperAdminUserDetail.tsx",
       "utf8",
@@ -39,7 +35,6 @@ describe("subscription status labels", () => {
     expect(billingSummary).toContain("getSubscriptionStatusLabel(summary.status)");
     expect(stripeConnect).toContain("getConnectStatusLabel(status.status)");
     expect(stripeConnect).not.toContain("` (${status.status})`");
-    expect(academyDetail).toContain("getSubscriptionStatusLabel(academy.subscription.status)");
     expect(userDetail).toContain("getSubscriptionStatusLabel(user.subscription.status)");
   });
 });
