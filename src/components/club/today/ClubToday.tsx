@@ -274,7 +274,7 @@ function Pending({
             <div className={text}>
               <b className="block text-[17px] font-semibold">
                 {request
-                  ? `${request.name}${request.birthYear ? `, de ${request.birthYear},` : ""} quiere probar`
+                  ? request.line ?? `${request.name}${request.birthYear ? `, de ${request.birthYear},` : ""} quiere probar`
                   : `${pending.requests} ${pending.requests === 1 ? "solicitud" : "solicitudes"} para probar`}
               </b>
               <span className="text-club-soft">
