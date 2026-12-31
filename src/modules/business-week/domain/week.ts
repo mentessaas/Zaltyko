@@ -24,12 +24,12 @@ export interface Week {
 }
 
 export function buildWeek(facts: ClubFacts): Week {
-  const all = adviceFor(facts).sort(byWeight(facts.today));
+  const all = adviceFor(facts).sort(byWeight(facts));
   const monday = mondayOf(facts.today);
   const marked = [...new Set(facts.marks.filter(({ on }) => on >= monday).map(({ advice }) => advice))].filter(isAdviceId);
   // One of each area: what she has done is not followed by another of the same.
   const left = AREAS.filter((area) => !marked.some((id) => AREA_OF[id] === area));
-  const best = left.flatMap((area) => all.find((one) => one.area === area) ?? []).sort(byWeight(facts.today));
+  const best = left.flatMap((area) => all.find((one) => one.area === area) ?? []).sort(byWeight(facts));
   const queue = best.filter(({ urgency }) => urgency <= 2).slice(0, Math.max(0, MOST - marked.length));
   return { queue, others: all.filter((one) => !queue.includes(one)), health: healthOf(facts) };
 }

@@ -1,4 +1,8 @@
 import type { Leotard } from "@/lib/club-ui/design";
+import type { Course } from "@/modules/club-rules/domain/course";
+import type { ClubSport } from "@/modules/club-rules/domain/rules";
+
+import type { AdviceId } from "./advice-ids";
 
 /**
  * What the club has written down in Zaltyko and the advice is worked out from. It never leaves the server: the screen gets only the
@@ -21,6 +25,8 @@ export interface WeekGroup {
   coaches: readonly string[];
   /** Nobody starts in a group that competes: they get there from the others. */
   competes: boolean;
+  /** Null when nobody has said it: «artística» alone may be the one of women or the one of men. */
+  sport: ClubSport | null;
 }
 
 export interface WeekGymnast {
@@ -84,6 +90,10 @@ export interface ClubFacts {
   /** Who signs the messages. */
   director: string | null;
   country: string;
+  /** Null when nobody knows it: nothing that depends on the course is said. */
+  course: Course | null;
+  /** The advice this club does not want. */
+  off: readonly AdviceId[];
   currency: string;
   /** There are classes in the next seven days: in the holidays nobody is missing. */
   open: boolean;

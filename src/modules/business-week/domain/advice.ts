@@ -1,6 +1,9 @@
+import { monthOfCourse, monthsLeft, monthWord, type Course } from "@/modules/club-rules/domain/course";
+import { CLUB_SPORTS, SPORT_WORDS, type ClubSport } from "@/modules/club-rules/domain/rules";
 import { daysBetween, mondayOf, plus, weekday } from "@/modules/group-season/domain/dates";
 import { fullDay } from "@/modules/group-season/domain/words-of-days";
 
+import type { AdviceId } from "./advice-ids";
 import type { ClubFacts, Day, WeekGroup, WeekGymnast } from "./facts";
 import { ago, count, hours, listed, many, money, monthName, names } from "./words";
 
@@ -10,7 +13,7 @@ import { ago, count, hours, listed, many, money, monthName, names } from "./word
  * Nobody knows whether a gymnast is a girl or a boy: no text may take it for granted.
  */
 export type Area = "marketing" | "ventas" | "servicio" | "administracion";
-export type AdviceId = "contestar" | "decidir" | "enlace" | "horario" | "amiga" | "ausentes" | "fuga" | "nuevas" | "secundaria" | "cobrar" | "listas" | "renovar";
+export type { AdviceId };
 /** Where it is done in Zaltyko. */
 export type Place = "requests" | "fees" | "notices" | "list" | "schedule";
 
@@ -85,29 +88,27 @@ const ours = (text: string): Source => ({ kind: "nuestro", text });
 
 /** What an unknown fee counts for, only to put things in order. */
 const SOME_FEE = 4000;
-/** School goes from September to June, and at twelve they change school. */
-const SCHOOL_YEAR = new Set(["ES", "MX"]);
+/** At twelve they change school. */
+const SECONDARY_AT_TWELVE = new Set(["ES", "MX"]);
 
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 const isIn = (one: WeekGymnast, day: Day) => one.from <= day && (one.to === null || one.to > day);
 /** The classes missed since the last one she came to. */
 export const missed = (one: WeekGymnast) => one.seen.slice(one.seen.map(({ here }) => here).lastIndexOf(true) + 1);
 
-/** Months of fees that are left of this course: what is won or lost now goes on until June. */
-export const monthsLeft = (day: Day) => {
-  const month = Number(day.slice(5, 7));
-  return month >= 7 ? Math.min(10, 19 - month) : 7 - month;
-};
+/** Months of fees that are at stake: until the course ends. OURS, half a year where nobody has said when it does. */
+const monthsAtStake = ({ today, course }: Pick<ClubFacts, "today" | "course">) => (course ? monthsLeft(today, course) : 6);
+/** The first day of the course that begins this month, or null in any other. */
+const beginsNow = (day: Day, course: Course | null): Day | null => (course && Number(day.slice(5, 7)) === course.start ? `${day.slice(0, 7)}-01` : null);
 
 /**
  * She has stopped coming, by what the lists say: three classes in a row that take a week or more, so that the days before the holidays
- * are not one long absence. After the summer, two classes are enough.
+ * are not one long absence. When a course begins, two classes are enough.
  */
-function hasStopped(one: WeekGymnast, today: Day): boolean {
+function hasStopped(one: WeekGymnast, today: Day, start: Day | null): boolean {
   const gone = missed(one);
   if (!gone.length || one.paused) return false;
-  const start = `${today.slice(0, 4)}-09-01`;
-  if (today.slice(5, 7) === "09" && one.from < start && gone[0]!.day >= start) return gone.length >= 2;
+  if (start && one.from < start && gone[0]!.day >= start) return gone.length >= 2;
   return gone.length >= 3 && daysBetween(gone[0]!.day, gone[gone.length - 1]!.day) >= 7 && daysBetween(gone[0]!.day, today) >= 12;
 }
 
@@ -131,12 +132,26 @@ function yearsOf(facts: ClubFacts, group: WeekGroup): [number, number] | null {
   return [years[cut]!, years[years.length - 1 - cut]!];
 }
 
+/** The sports there are among some groups, always in the same order. */
+const sportsOf = (groups: ReadonlyArray<Pick<WeekGroup, "sport">>) => CLUB_SPORTS.filter((sport) => groups.some((group) => group.sport === sport));
+
+/** OURS. What each sport has to settle before a family is told its group, only for who competes in it. A coach has not read it yet. */
+const BEFORE_NEXT_COURSE: Readonly<Record<ClubSport, string>> = {
+  gaf: "En artística femenina, decide antes con la entrenadora quién cambia de nivel.",
+  gam: "En artística masculina, mira con la entrenadora el nivel de cada uno y si tiene edad máxima.",
+  gr: "En rítmica, pregunta primero a quienes van en conjunto: si falta una persona, hay que saberlo pronto.",
+};
+const beforeNextCourse = ({ groups }: ClubFacts) => sportsOf(groups.filter(({ competes }) => competes)).map((sport) => BEFORE_NEXT_COURSE[sport]);
+
 export function adviceFor(facts: ClubFacts): Advice[] {
-  const { today, currency, groups, link } = facts;
+  const { today, currency, groups, link, course } = facts;
   const all: Array<Omit<Advice, "area">> = [];
   const month = Number(today.slice(5, 7));
   const date = Number(today.slice(8));
-  const course = SCHOOL_YEAR.has(facts.country);
+  /** The first day of the course, in the month in which it begins. */
+  const begins = beginsNow(today, course);
+  const asks = course !== null && month === course.ask;
+  const wants = (advice: AdviceId) => !facts.off.includes(advice);
   const cash = (cents: number) => money(cents, currency);
   const groupOf = (id: string | null) => groups.find((one) => one.id === id);
   const fee = (id: string | null) => groupOf(id)?.fee ?? SOME_FEE;
@@ -171,16 +186,19 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   const leak = leakAt(facts, today);
 
   // One message for each family and week: whoever does not come gets the call and nothing else; then who owes; then who has just begun.
-  const away = facts.open ? current.filter((one) => hasStopped(one, today)) : [];
+  const away = facts.open && wants("ausentes") ? current.filter((one) => hasStopped(one, today, begins)) : [];
   const called = new Set(away.map(home));
-  const debts = facts.debts.filter(({ family, since }) => !called.has(family) && daysBetween(since, today) >= 7);
+  const debts = !wants("cobrar") ? [] : facts.debts.filter(({ family, since }) => !called.has(family) && daysBetween(since, today) >= 7);
   const told = new Set([...called, ...debts.map(({ family }) => family)]);
 
   // Sales ---------------------------------------------------------------------------------------------------------------------------
   const room = new Map(groups.map((group) => [group.id, group.competes ? 0 : free(group)]));
-  const seat = (year: number | null): { group: WeekGroup | null; room: boolean | null } => {
+  const seat = (year: number | null): { group: WeekGroup | null; room: boolean | null; between?: ClubSport[] } => {
     const fits = year === null ? [] : groups.filter((group) => { const years = yearsOf(facts, group); return !group.competes && years && year >= years[0] && year <= years[1]; });
     const open = fits.filter(({ id }) => (room.get(id) ?? 0) > 0);
+    // With places in two sports nobody chooses for her: the three are not the same.
+    const between = sportsOf(open);
+    if (between.length > 1) return { group: null, room: null, between };
     // A place is offered once. Nobody new is sent to the group that is emptying, if there is another one.
     const group = open.find(({ id }) => id !== leak?.group.id) ?? open[0];
     if (group) {
@@ -190,33 +208,35 @@ export function adviceFor(facts: ClubFacts): Advice[] {
     return { group: fits[0] ?? null, room: fits.length && fits.every(({ id }) => room.get(id) !== null) ? false : null };
   };
   const requests = facts.requests ?? [];
-  const asks = requests.filter(({ id, answered }) => answered === null && !rests("contestar", id)).sort((a, b) => (a.on < b.on ? -1 : 1)).map((one) => ({ one, ...seat(one.year) }));
+  const waiting = requests.filter(({ id, answered }) => answered === null && !rests("contestar", id)).sort((a, b) => (a.on < b.on ? -1 : 1)).map((one) => ({ one, ...seat(one.year) }));
   const who = ({ gymnast, year }: { gymnast: string; year: number | null }) => `${gymnast}${year ? `, de ${year}` : ""}`;
-  if (asks.length) {
-    const could = asks.filter((ask) => ask.room);
-    const { one: top } = asks[0]!;
+  if (waiting.length) {
+    const could = waiting.filter((ask) => ask.room);
+    const { one: top } = waiting[0]!;
     const late = daysBetween(top.on, today);
     const verb = late >= 7 ? "Llama" : "Contesta";
     const fees = could.map(({ group }) => group!.fee);
     const staff = coaches(could.map(({ group }) => group!.id));
     all.push({
-      id: "contestar", urgency: 1, group: asks[0]!.group?.id ?? null, about: asks.map(({ one }) => one.id), stake: sum(could.map(({ group }) => fee(group!.id))) || 1,
-      title: asks.length === 1 ? `${verb} hoy a ${top.asks}` : `${verb} hoy a ${top.asks} y a ${many(asks.length - 1, "familia", "familias")} más`,
-      why: asks.length === 1 ? `Pidió una prueba para ${top.gymnast} ${ago(top.on, today)} y sigue sin respuesta.` : `Han pedido una prueba y siguen sin respuesta. La primera la pidió ${ago(top.on, today)}.`,
+      id: "contestar", urgency: 1, group: waiting[0]!.group?.id ?? null, about: waiting.map(({ one }) => one.id), stake: sum(could.map(({ group }) => fee(group!.id))) || 1,
+      title: waiting.length === 1 ? `${verb} hoy a ${top.asks}` : `${verb} hoy a ${top.asks} y a ${many(waiting.length - 1, "familia", "familias")} más`,
+      why: waiting.length === 1 ? `Pidió una prueba para ${top.gymnast} ${ago(top.on, today)} y sigue sin respuesta.` : `Han pedido una prueba y siguen sin respuesta. La primera la pidió ${ago(top.on, today)}.`,
       ...(could.length && fees.every((one) => one !== null) ? { money: { cents: sum(fees as number[]), how: could.length === 1 ? `la cuota de ${could[0]!.group!.name}, si se apunta` : `las ${count(could.length)} cuotas de quienes tienen sitio, si se apuntan` } } : {}),
-      minutes: 3 * asks.length + 2,
+      minutes: 3 * waiting.length + 2,
       steps: [
         ...(late >= 7 ? [`Han pasado ${late} días: mejor llamar. Si no lo coge, manda el mensaje.`] : []),
         ...(could.length ? ["Propón un día y una hora. «Ven cuando quieras» se queda en nada.", ...(staff.length ? [`Avisa a ${listed(staff)} de quién viene.`] : [])] : ["Contesta aunque no haya sitio: quien no recibe respuesta busca otro club."]),
         "Marca la solicitud como contestada en Solicitudes.",
       ],
-      people: asks.map(({ one, group, room: has }) => {
+      people: waiting.map(({ one, group, room: has, between }) => {
         const name = one.gymnast;
         const body = has && group
           ? `Para ${name} tenemos sitio en ${group.name}${group.slots.length ? `, ${hours(group)}` : ""}. ${group.next ? `¿Te viene bien que pruebe el ${fullDay(group.next.day)}, a las ${group.next.time}?` : "¿Qué día te viene bien que pruebe?"} Solo hace falta ropa cómoda y, si tiene el pelo largo, recogido.`
           : has === false
             ? `Ahora no queda sitio en los grupos de la edad de ${name}. Si quieres, te apunto y te escribo cuando haya una plaza.`
-            : `¿Qué tardes te vienen bien? Te digo en qué grupo puede probar ${name} y qué día.`;
+            : between
+              ? `Tenemos sitio en ${listed(between.map((sport) => SPORT_WORDS[sport]))}. ¿Qué le apetece probar a ${name}? Según lo que me digas, te propongo un día.`
+              : `¿Qué tardes te vienen bien? Te digo en qué grupo puede probar ${name} y qué día.`;
         return {
           id: one.id, name: one.asks, group: group?.id ?? null, phone: one.phone, email: one.email,
           line: `${who(one)}. Escribió ${ago(one.on, today)}${has && group ? `. Hay sitio en ${group.name}` : has === false ? ". No hay sitio en los grupos de su edad" : ""}`,
@@ -269,7 +289,8 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   }
   // Nobody fills a group that is losing its gymnasts: first, what is wrong with it.
   const empty = groups.flatMap((group) => { const n = room.get(group.id) ?? 0; return n > 0 && group.id !== leak?.group.id && group.slots.length ? [{ group, n }] : []; });
-  if (course && month === 9 && empty.length && !rests("horario", CLUB)) {
+  if (begins && empty.length && !rests("horario", CLUB)) {
+    const mixed = sportsOf(groups).length > 1;
     const ages = (group: WeekGroup) => { const years = yearsOf(facts, group); const now = Number(today.slice(0, 4)); return years ? `, de ${now - years[1]} a ${now - years[0]} años` : ""; };
     all.push({
       id: "horario", urgency: 1, group: empty[0]!.group.id, about: [CLUB], stake: Math.min(3, sum(empty.map(({ n }) => n))) * fee(empty[0]!.group.id),
@@ -280,14 +301,16 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       people: [],
       message: {
         to: "Tu Instagram",
-        text: `Aún quedan plazas en ${facts.club}:\n${empty.map(({ group, n }) => `· ${group.name}${ages(group)}: ${hours(group)}.${n <= 3 ? ` ${n === 1 ? "Queda una plaza" : `Quedan ${count(n)} plazas`}.` : ""}`).join("\n")}\nVen a probar una clase. ${link ? `Pídela aquí: ${link}` : "Escríbenos y te decimos qué día."}`,
+        text: `Aún quedan plazas en ${facts.club}:\n${empty.map(({ group, n }) => `· ${group.name}${mixed && group.sport ? `, ${SPORT_WORDS[group.sport]}` : ""}${ages(group)}: ${hours(group)}.${n <= 3 ? ` ${n === 1 ? "Queda una plaza" : `Quedan ${count(n)} plazas`}.` : ""}`).join("\n")}\nVen a probar una clase. ${link ? `Pídela aquí: ${link}` : "Escríbenos y te decimos qué día."}`,
       },
       open: { place: "schedule", label: "Ver el horario" },
       sources: [ours("Enseñar solo lo que tiene sitio, con edad, día y hora.")],
     });
   }
   // Once a term: the same people do not get it every week.
-  const term = (month === 11 && date >= 9 && date <= 22) || (month === 1 && date >= 9 && date <= 22) || (month === 3 && date <= 14);
+  // In Spain, in November, in January and in March.
+  const at = course && monthOfCourse(today, course);
+  const term = facts.open && (((at === 2 || at === 4) && date >= 9 && date <= 22) || (at === 6 && date <= 14));
   const quietest = empty.filter(({ group, n }) => n >= 3 && current.filter((one) => one.group === group.id).length >= 3).sort((a, b) => b.n * fee(b.group.id) - a.n * fee(a.group.id))[0];
   if (term && link && quietest && !rests("amiga", CLUB)) {
     const { group, n } = quietest;
@@ -311,7 +334,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   }
 
   // Service: gymnasts are counted here, never money. ----------------------------------------------------------------------------------
-  const back = (one: WeekGymnast) => month === 9 && one.from < `${today.slice(0, 4)}-09-01` && missed(one).length === one.seen.filter(({ day }) => day >= `${today.slice(0, 4)}-09-01`).length;
+  const back = (one: WeekGymnast) => begins !== null && one.from < begins && missed(one).length === one.seen.filter(({ day }) => day >= begins).length;
   const toCall = away.filter((one) => !rests("ausentes", one.id)).sort((a, b) => missed(a).length - missed(b).length);
   if (toCall.length) {
     const families = byFamily(toCall);
@@ -386,7 +409,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       sources: [HABIT, ours("Preguntar al mes.")],
     });
   }
-  const leaving = course && month === 5 ? current.filter((one) => one.born && Number(today.slice(0, 4)) - Number(one.born.slice(0, 4)) === 12 && !told.has(home(one)) && !rests("secundaria", one.id)) : [];
+  const leaving = asks && SECONDARY_AT_TWELVE.has(facts.country) ? current.filter((one) => one.born && Number(today.slice(0, 4)) - Number(one.born.slice(0, 4)) === 12 && !told.has(home(one)) && !rests("secundaria", one.id)) : [];
   if (leaving.length >= 2) {
     all.push({
       id: "secundaria", urgency: 2, group: leaving[0]!.group, about: leaving.map(({ id }) => id), stake: sum(leaving.map(({ group }) => fee(group))),
@@ -452,36 +475,36 @@ export function adviceFor(facts: ClubFacts): Advice[] {
     });
   }
   // The week to ask everybody about the next course.
-  if (course && month === 5 && date >= 8 && date <= 14 && current.length >= 3 && !rests("renovar", CLUB)) {
+  if (course && asks && date >= 8 && date <= 14 && current.length >= 3 && !rests("renovar", CLUB)) {
     all.push({
       id: "renovar", urgency: 1, group: null, about: [CLUB], stake: 1,
       title: "Pregunta quién sigue el curso que viene",
-      why: `Hoy son ${count(current.length)} gimnastas. Si en junio sabes quién sigue, haces los grupos con tiempo y en verano llenas los huecos.`,
+      why: `Hoy son ${count(current.length)} gimnastas. Si en ${monthWord(course.ask + 1)} sabes quién sigue, haces los grupos con tiempo y en vacaciones llenas los huecos.`,
       minutes: 20,
       ...(away.length ? { mind: `A ${names(away.map(({ name }) => name))}, que ${away.length === 1 ? "ha" : "han"} dejado de venir, mejor una llamada.` } : {}),
-      steps: ["Manda la pregunta con una fecha para contestar.", "Cuando pase la fecha, llama solo a quien no haya dicho nada."],
+      steps: ["Manda la pregunta con una fecha para contestar.", ...beforeNextCourse(facts), "Cuando pase la fecha, llama solo a quien no haya dicho nada."],
       people: [],
       message: {
         to: "Las familias del club",
-        text: `Hola. Estamos preparando el curso que viene. ¿Contamos contigo en septiembre? Contesta «Sí» o «No» antes del ${fullDay(plus(today, 11))} y te guardamos la plaza en el club. El grupo y el horario te los decimos en junio. Gracias. ${facts.director ? `${facts.director}, ` : ""}${facts.club}`,
+        text: `Hola. Estamos preparando el curso que viene. ¿Contamos contigo en ${monthWord(course.start)}? Contesta «Sí» o «No» antes del ${fullDay(plus(today, 11))} y te guardamos la plaza en el club. El grupo y el horario te los decimos en ${monthWord(course.ask + 1)}. Gracias. ${facts.director ? `${facts.director}, ` : ""}${facts.club}`,
       },
       open: { place: "notices", label: "Abrir Avisos" },
-      sources: [MAY, ours("Preguntar en mayo, con una fecha y sin prometer un grupo.")],
+      sources: [...(course.ask === 5 ? [MAY] : []), ours(`Preguntar en ${monthWord(course.ask)}, con una fecha y sin prometer un grupo.`)],
     });
   }
-  return all.map((one) => ({ ...one, area: AREA_OF[one.id] }));
+  return all.filter(({ id }) => wants(id)).map((one) => ({ ...one, area: AREA_OF[one.id] }));
 }
 
 const AREAS: readonly Area[] = ["marketing", "ventas", "servicio", "administracion"];
-/** What it is worth until June, by how often it works. */
-const worth = (one: Advice, day: Day) => one.stake * (one.id === "cobrar" ? 1 : monthsLeft(day)) * ODDS[one.id];
+/** What it is worth until the end of the course, by how often it works. */
+const worth = (one: Advice, months: number) => one.stake * (one.id === "cobrar" ? 1 : months) * ODDS[one.id];
 const canOffer = (one: Advice) => one.id === "contestar" && one.stake > 1;
 /** What goes first: a group that goes on emptying; whoever has written and can be offered a place; what is lost sooner; what is worth more. */
-export const byWeight = (day: Day) => (a: Advice, b: Advice) =>
+export const byWeight = (facts: Pick<ClubFacts, "today" | "course">, months = monthsAtStake(facts)) => (a: Advice, b: Advice) =>
   Number(Boolean(b.grave)) - Number(Boolean(a.grave)) ||
   Number(canOffer(b)) - Number(canOffer(a)) ||
   a.urgency - b.urgency ||
-  worth(b, day) - worth(a, day) ||
+  worth(b, months) - worth(a, months) ||
   AREAS.indexOf(a.area) - AREAS.indexOf(b.area);
 
 export { AREAS, isIn };
