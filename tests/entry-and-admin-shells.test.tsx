@@ -8,7 +8,7 @@ vi.mock("@/components/owner-dashboard/OwnerSignOutButton", () => ({ OwnerSignOut
 
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { AdminShell } from "@/components/club/admin/AdminShell";
-import { adminGroups, currentItem } from "@/components/club/admin/sections";
+import { adminGroups, currentTab, isRedrawn } from "@/components/club/admin/sections";
 import { familyOffer, Invitation, teamOffer, type InvitationPhase } from "@/components/club/entry/Invitation";
 import { InvitationPageShell } from "@/components/invitations/InvitationPageShell";
 import { NewUiProvider } from "@/lib/club-ui/new-ui";
@@ -104,27 +104,26 @@ describe("the super admin", () => {
     const items = getSuperAdminNavigation();
     const groups = adminGroups(items);
     expect(groups.flatMap((group) => group.items.map(({ key }) => key)).sort()).toEqual(items.map(({ key }) => key).sort());
-    expect(groups.map(({ title }) => title)).not.toContain("Más");
+    expect(groups.map(({ title }) => title)).not.toContain("Lo demás");
     // A new one is shown all the same.
-    expect(adminGroups([...items, { ...items[0]!, key: "new", href: "/super-admin/new" }]).at(-1)).toMatchObject({ title: "Más", items: [{ key: "new" }] });
+    expect(adminGroups([...items, { ...items[0]!, key: "new", href: "/super-admin/new" }]).at(-1)).toMatchObject({ title: "Lo demás", items: [{ key: "new" }] });
   });
 
-  it("marks the screen she is in, not the one above it, and hides what is switched off", () => {
-    const items = getSuperAdminNavigation();
-    expect(currentItem(items, "/super-admin/academies/public")?.key).toBe("public-academies");
-    expect(currentItem(items, "/super-admin/academies/1")?.key).toBe("academies");
-    render(<AdminShell off={["directory"]}>x</AdminShell>);
-    expect(screen.queryByRole("link", { name: "Directorio" })).toBeNull();
-    expect(screen.getAllByRole("link", { name: "Academias" }).length).toBeGreaterThan(0);
-  });
-
-  it("says where she is from an inner page and always stays at night", () => {
+  it("knows under which of the four she is, also from an inner page", () => {
+    expect(currentTab("/super-admin")).toBe("/super-admin/dashboard");
+    expect(currentTab("/super-admin/clubes/1")).toBe("/super-admin/clubes");
+    expect(currentTab("/super-admin/users/123")).toBe("/super-admin/mas");
     render(<AdminShell><h1>Persona</h1></AdminShell>);
-    const current = screen.getAllByRole("link", { current: "page" });
-    expect(new Set(current.map((link) => link.textContent))).toEqual(new Set(["Usuarios"]));
-    expect(document.querySelector(".dark .club")).not.toBeNull();
-    expect(screen.queryByText(/Modo (día|noche)/)).toBeNull();
+    expect(screen.getAllByRole("link", { current: "page" }).map((link) => link.textContent)).toEqual(["Más"]);
     // As it always did there.
     expect(screen.getByText("Cerrar en todas partes")).toBeTruthy();
+  });
+
+  it("only a screen that is not redrawn yet stays at night", () => {
+    render(<AdminShell><h1>Persona</h1></AdminShell>);
+    expect(screen.getByRole("heading").closest(".dark .club-old")).not.toBeNull();
+    expect(screen.getByRole("navigation").closest(".dark")).toBeNull();
+    expect(isRedrawn("/super-admin/clubes/1")).toBe(true);
+    expect(isRedrawn("/super-admin/clubes-viejos")).toBe(false);
   });
 });
