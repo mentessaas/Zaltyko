@@ -26,7 +26,7 @@ const coachStorageState = process.env.E2E_COACH_STORAGE_STATE;
 const familyStorageState = process.env.E2E_FAMILY_STORAGE_STATE;
 const athleteStorageState = process.env.E2E_ATHLETE_STORAGE_STATE;
 const superAdminStorageState = process.env.E2E_SUPER_ADMIN_STORAGE_STATE;
-const superAdminPaths = ["/super-admin/dashboard", "/super-admin/academies", "/super-admin/users"];
+const superAdminPaths = ["/super-admin/dashboard", "/super-admin/clubes", "/super-admin/users"];
 const ownerAcademyPaths = ["dashboard", "athletes", "groups", "classes", "billing", "settings"];
 const ownerReadOnlyPaths = [
   "announcements",
@@ -84,12 +84,11 @@ const ownerLegacyReadOnlyPaths = [
 ];
 const superAdminReadOnlyPaths = [
   "/super-admin",
-  "/super-admin/academies/public",
-  "/super-admin/billing",
+  "/super-admin/mas",
+  "/super-admin/solicitudes",
   "/super-admin/growth",
   "/super-admin/logs",
   "/super-admin/settings",
-  "/super-admin/support",
   "/admin/analytics",
 ];
 const runtimeFailures = new WeakMap<Page, Set<string>>();
@@ -181,13 +180,11 @@ test.describe("role smoke: super admin", () => {
     });
   }
 
-  test("can open synthetic academy and profile details", async ({ page }) => {
-    test.skip(!academyId || !routeFixtureCoachProfileId || !routeFixtureTicketId, "Seed read-only Super Admin detail fixtures.");
+  test("can open a synthetic profile", async ({ page }) => {
+    test.skip(!routeFixtureCoachProfileId, "Seed read-only Super Admin detail fixtures.");
     test.setTimeout(180_000);
     for (const path of [
-      `/super-admin/academies/${academyId}`,
       `/super-admin/users/${routeFixtureCoachProfileId}`,
-      `/super-admin/support/${routeFixtureTicketId}`,
     ]) {
       await gotoAppPath(page, `${baseURL}${path}`, { allowRedirectAbort: true });
       await expectNoRouteError(page);
