@@ -17,6 +17,9 @@ import { arePaymentRemindersAvailable } from "@/modules/payment-reminders/applic
 import { todayIn } from "@/modules/scheduling/domain/calendar";
 
 import { ClubShell } from "../ClubShell";
+import { isSeasonFeesOffered, readSeasonFees } from "@/modules/season-fees/application/agreed";
+import { nextMonth, standsFor } from "@/modules/season-fees/domain/season-fee";
+
 import type { FeeReminders } from "./ClubFees";
 import { ClubFees } from "./ClubFeesLazy";
 import type { ThingFilter } from "./ExtraThings";
@@ -54,6 +57,16 @@ async function readReminders(scope: OwnerScope, userId: string): Promise<FeeRemi
     logger.error("Club fees reminders failed", error);
     return null;
   }
+}
+
+/** Every group of these pays by the course, and nothing falls in this month: when the next instalment is. Otherwise the month is prepared as always. */
+async function readQuietMonth(organizationId: string, groupIds: string[], made: string[], period: string): Promise<{ next: string | null } | undefined> {
+  if (!groupIds.length || !(await isSeasonFeesOffered())) return undefined;
+  const kept = await readSeasonFees(db, organizationId);
+  const fees = groupIds.flatMap((id) => kept.get(id)?.fee ?? []).filter((fee) => standsFor(fee, period));
+  if (fees.length !== groupIds.length) return undefined;
+  const next = nextMonth(fees, made, period);
+  return next === period ? undefined : { next };
 }
 
 /** Who owes, how much and since when. Server-only: `scope` is the one the page already checked for this person. */
@@ -98,6 +111,8 @@ export async function ClubFeesScreen({
   const sites = new Set(scope.selectedLocationId ? [scope.selectedLocationId] : scope.locations.map(({ id }) => id));
   const site = scope.locations.find(({ id }) => id === scope.selectedLocationId) ?? scope.locations[0];
   const timezone = site?.timezone ?? "Europe/Madrid";
+  const shown = (groups.rows as Array<{ id: string; name: string; locationId: string }>).filter((group) => sites.has(group.locationId));
+  const season = await readQuietMonth(scope.organization.id, shown.map(({ id }) => id), (things ?? []).map(({ name }) => name), month.month.slice(0, 7)).catch((error: unknown) => (logger.error("Season fees failed", error), undefined));
   return (
     <ClubShell
       member={scope.member}
@@ -115,9 +130,9 @@ export async function ClubFeesScreen({
         paid={paid}
         canUndo
         month={month}
-        groups={(groups.rows as Array<{ id: string; name: string; locationId: string }>).flatMap((group) => {
+        groups={shown.flatMap((group) => {
           const look = looks.get(group.id);
-          return look && sites.has(group.locationId) ? [{ groupId: group.id, name: group.name, look }] : [];
+          return look ? [{ groupId: group.id, name: group.name, look }] : [];
         })}
         reminders={reminders}
         phones={phones}
@@ -125,6 +140,7 @@ export async function ClubFeesScreen({
         groupFees={groupFees}
         things={things}
         joined={joined}
+        season={season}
         today={todayIn(timezone)}
         timezone={timezone}
       />

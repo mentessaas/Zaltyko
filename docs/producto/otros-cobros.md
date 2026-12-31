@@ -62,7 +62,7 @@ the events (ADR-0006).
 
 ## Not here yet
 
-- A whole season in instalments. Who has a licence this year is `licencias.md`.
+- A whole season in instalments is `curso-a-plazos.md`. Who has a licence this year is `licencias.md`.
 - The question about the enrolment for girls who come from a list, from the public form or back from the archive: the first two are in «Han entrado sin
   matrícula», the third goes through «Cobrar otra cosa».
 - How a licence should appear on a receipt when the club only passes the money on: that is a question for each club's adviser, and nothing is said about it

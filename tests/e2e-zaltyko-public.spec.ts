@@ -379,6 +379,7 @@ test.describe("Zaltyko public site smoke", () => {
     const club = page.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "Club", exact: true }),
     });
+    // While there are places of the first fifty clubs the button names no days: those get six months.
     await expect(
       club.getByRole("link", { name: /^(Empezar|Probar 30 días) sin tarjeta$/ })
     ).toHaveAttribute("href", "/auth/register?role=owner");
