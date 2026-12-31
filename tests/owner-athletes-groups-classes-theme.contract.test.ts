@@ -19,13 +19,11 @@ import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
  */
 const FILES = [
   "src/app/owner/athletes/page.tsx",
-  "src/app/owner/athletes/import/page.tsx",
   "src/app/owner/groups/page.tsx",
   "src/app/owner/classes/page.tsx",
   "src/components/owner-dashboard/owner-ui.ts",
   "src/components/owner-dashboard/owner-groups-manager-model.ts",
   "src/components/owner-dashboard/OwnerAthleteIntakeWorkspace.tsx",
-  "src/components/owner-dashboard/OwnerAthleteImportWorkspace.tsx",
   "src/components/owner-dashboard/OwnerAthleteProfileEditor.tsx",
   "src/components/owner-dashboard/OwnerAthleteArchiveEditor.tsx",
   "src/components/owner-dashboard/OwnerAthleteFamilyAssociationEditor.tsx",
@@ -132,15 +130,5 @@ describe("gimnastas, grupos y clases de /owner: tonos de estado", () => {
   it("los avisos de recuperación de grupos usan el tono de aviso", () => {
     const notices = source("src/components/owner-dashboard/OwnerGroupsRecoveryNotices.tsx");
     expect(notices.match(/ownerTone\.noticeWarning/g)?.length ?? 0).toBeGreaterThanOrEqual(7);
-  });
-
-  it("la vista previa de importación usa tabla reglada y chips de resultado del sistema", () => {
-    const importer = source("src/components/owner-dashboard/OwnerAthleteImportWorkspace.tsx");
-    expect(importer).toContain("ownerTone.table");
-    expect(importer).toContain("ownerTone.tableHeadCell");
-    expect(importer).toMatch(/create: ownerTone\.chipSuccess/);
-    expect(importer).toMatch(/error: ownerTone\.chipError/);
-    expect(importer).toMatch(/duplicate: ownerTone\.chipWarning/);
-    expect(ownerTone.table).toContain("border-t-[3px]");
   });
 });

@@ -37,7 +37,6 @@ const PAGE_HEADER_SCREENS = [
   "src/app/owner/setup/preview/page.tsx",
   "src/app/owner/health-score/setup/preview/page.tsx",
   "src/components/owner-dashboard/OwnerAthleteIntakeWorkspace.tsx",
-  "src/components/owner-dashboard/OwnerAthleteImportWorkspace.tsx",
   "src/components/owner-dashboard/OwnerAttendanceManager.tsx",
   "src/components/owner-dashboard/OwnerCalendarView.tsx",
   "src/components/owner-dashboard/OwnerClassesManager.tsx",
