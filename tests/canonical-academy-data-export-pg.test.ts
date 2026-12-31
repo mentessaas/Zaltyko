@@ -985,6 +985,11 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
       '2026-11-10', now()
     )
   `);
+  // The trial that this family asked for: it hangs from its request and names nobody.
+  await db.execute(sql`
+    insert into zaltyko.trial_bookings (organization_id, request_id, experience, state, key)
+    select organization_id, id, 'none', 'talk', ${randomUUID().replaceAll("-", "")} from zaltyko.admission_requests where organization_id = ${organizationId}::uuid
+  `);
   // Recordatorios de impago: una cuota abierta sin tutor pagador y su registro.
   const familyId = await one(sql`select id::text as id from zaltyko.families where organization_id = ${organizationId}::uuid order by id limit 1`);
   const invoiceId = randomUUID();
