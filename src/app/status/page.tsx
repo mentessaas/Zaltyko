@@ -20,7 +20,7 @@ export default function StatusPage() {
         titleId="status-title"
         size="title"
         title="Estado del servicio"
-        lede="Las señales que Zaltyko comprueba en este momento. Si notas algo raro, escríbenos desde Contacto."
+        lede="Lo que Zaltyko comprueba en este momento. Si notas algo raro, escríbenos."
       />
       <PublicReadingColumn>
         <StatusLivePanel />

@@ -14,6 +14,7 @@ import { addDays, startOfWeek, todayIn } from '@/lib/club/calendar';
 import { clock } from '@/lib/club/day';
 import {
   classFlag,
+  capital,
   dayNumber,
   fullDay,
   isOver,
@@ -109,7 +110,7 @@ export default function WeekScreen() {
                     maxFontSizeMultiplier={1.15}
                     style={{ color: on ? club.bg : club.soft }}
                   >
-                    {WEEKDAYS[index]?.slice(0, 3)}
+                    {capital(WEEKDAYS[index] ?? '').slice(0, 3)}
                   </Words>
                   <Words
                     size={19}

@@ -15,6 +15,7 @@ import {
   type FamilyAutomaticFeeStatuses,
 } from "@/modules/family-portal/domain/family-portal-presentation";
 
+import { EmptyStage, StageHeader } from "../EmptyStage";
 import { joinNames, money } from "../gymnasts/facts";
 import { dayOf, feeName, firstName, isLate, shortDay, totals } from "./words";
 
@@ -35,24 +36,31 @@ export function FamilyFees(props: FamilyFeesProps) {
   const owed = totals(academies.flatMap(({ fees }) => fees));
   const any = academies.some(({ fees }) => fees.length);
   const automatic = academies.some(({ organizationId }) => automaticPayments[organizationId]?.length);
+  const title = owed.length
+    ? `Quedan ${owed.map(({ currency, cents }) => money(cents, currency)).join(" y ")} por pagar`
+    : any
+      ? "Está todo pagado"
+      : academies.length
+        ? "Todavía no hay cuotas"
+        : "Las cuotas";
+  const detail = automatic
+    ? "Se pagan en el club o, si quieres, con el pago automático de aquí abajo."
+    : academies.length
+      ? "Se pagan en el club, no desde aquí."
+      : "Solo las ve quien las paga. Si eres tú, dilo en el club para que te las enseñen.";
   return (
     <>
-      <h1 className="mt-4 text-[31px] font-bold lg:text-[40px]">
-        {owed.length
-          ? `Quedan ${owed.map(({ currency, cents }) => money(cents, currency)).join(" y ")} por pagar`
-          : any
-            ? "Está todo pagado"
-            : academies.length
-              ? "Todavía no hay cuotas"
-              : "Las cuotas"}
-      </h1>
-      <p className="mb-8 mt-2 max-w-[640px] text-club-soft">
-        {automatic
-          ? "Se pagan en el club o, si quieres, con el pago automático de aquí abajo."
-          : academies.length
-            ? "Se pagan en el club, no desde aquí."
-            : "Solo las ve quien las paga. Si eres tú, dilo en el club para que te las enseñen."}
-      </p>
+      <div className="mb-8 mt-4 lg:mb-10">
+        {any || automatic ? (
+          <StageHeader of="cobros" title={title}>
+            <p className="mt-2 max-w-[34ch] text-lg leading-snug">{detail}</p>
+          </StageHeader>
+        ) : (
+          <EmptyStage of="cobros" as="h1" title={title}>
+            <p>{detail}</p>
+          </EmptyStage>
+        )}
+      </div>
       <div className="grid max-w-[760px] gap-12">
         {academies.map((academy) => (
           <Academy key={academy.organizationId} {...props} academy={academy} />

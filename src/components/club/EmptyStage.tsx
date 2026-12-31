@@ -30,6 +30,8 @@ interface EmptyStageProps {
   /** What to do now. The first button is the one of the screen. */
   actions?: ReactNode;
   as?: "h1" | "h2";
+  /** The page wears this cloth already, from top to bottom: a second one on it would not match. */
+  onCloth?: boolean;
   className?: string;
 }
 
@@ -60,14 +62,14 @@ export function StageHeader({ of, title, children }: { of: keyof typeof STAGES; 
 }
 
 /** A part of the panel with nothing in it yet: the stage of the home page, not a blank page. */
-export function EmptyStage({ of, title, children, actions, as: Title = "h2", className }: EmptyStageProps) {
+export function EmptyStage({ of, title, children, actions, as: Title = "h2", onCloth = false, className }: EmptyStageProps) {
   const who = STAGES[of];
   return (
     <section
       style={groupVars(who.look)}
-      className={cn(SUNNY, className)}
+      className={cn(SUNNY, onCloth && "!bg-transparent", className)}
     >
-      <Cloth look={who.look} />
+      {onCloth ? null : <Cloth look={who.look} />}
       <div className="relative grid items-center gap-x-10 gap-y-4 px-6 pb-7 pt-6 sm:px-9 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:min-h-[min(56vh,500px)] lg:p-14">
         <div className="min-w-0">
           <Title className="max-w-[16ch] text-balance text-[clamp(32px,4.4vw,58px)] font-bold !leading-none">{title}</Title>
