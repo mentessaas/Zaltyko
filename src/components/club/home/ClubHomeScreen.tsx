@@ -1,3 +1,4 @@
+import { db } from "@/db";
 import { logger } from "@/lib/logger";
 import { getClubHome } from "@/modules/owner-dashboard/application/club-home";
 import { getClubRules } from "@/modules/club-rules/application/club-rules";
@@ -8,6 +9,7 @@ import { readFamilyAccessSummary } from "@/modules/family-access/application/gua
 import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-access-contract";
 import { listSeasonGroups } from "@/modules/group-season/application/season-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { isSkillLevelsAvailableForPage } from "@/modules/skill-levels/application/skill-level-service";
 
 import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 
@@ -30,9 +32,10 @@ export async function ClubHomeScreen({
 }) {
   const { member, organization, locations } = scope;
   const locationId = locations[0]?.id;
-  const [home, canWrite, questions, seasons, families, rules, trials] = await Promise.all([
+  const [home, canWrite, levels, questions, seasons, families, rules, trials] = await Promise.all([
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
+    scope.member.role === "coach" ? false : isSkillLevelsAvailableForPage(db),
     listJobQuestions({ organizationId: scope.organization.id, userId }),
     // Only a button of each group: without it the club opens the same.
     listSeasonGroups(scope.organization.id).catch((error: unknown) => {
@@ -72,6 +75,7 @@ export async function ClubHomeScreen({
         inviting={inviting}
         newGroup={newGroup}
         canWrite={canWrite}
+        levels={levels}
         questions={questions}
         seasons={seasons}
         families={families}

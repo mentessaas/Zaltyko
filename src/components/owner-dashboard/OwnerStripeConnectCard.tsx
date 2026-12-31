@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { ConnectScreenState } from "@/modules/payments-connect/application/connect-onboarding-service";
-import { ownerUi } from "./owner-ui";
+import { ClubButton } from "@/components/club/controls";
 
 // Cobro automático de cuotas (Fase 1): la academia conecta su propia cuenta
 // de Stripe. La tarjeta enseña el estado y abre Stripe para conectar, seguir
@@ -124,11 +124,11 @@ export function OwnerStripeConnectCard({
   }
 
   return (
-    <section id="cobro-automatico" className={ownerUi.card} aria-labelledby="cobro-automatico-title">
-      <h2 id="cobro-automatico-title" className={ownerUi.sectionTitle}>Cobro automático de cuotas</h2>
-      <div className="mt-4 grid gap-4">
+    <section id="cobro-automatico" className="mt-10 scroll-mt-24 rounded-[26px] border border-club-line p-5 sm:p-7" aria-labelledby="cobro-automatico-title">
+      <h2 id="cobro-automatico-title" className="text-2xl font-bold">Cobro automático de cuotas</h2>
+      <div className="mt-3 grid max-w-[60ch] gap-4">
         {openError ? (
-          <div className={ownerUi.noticeError} role="alert">
+          <div className="font-semibold text-club-due" role="alert">
             <p>{OPEN_STRIPE_ERROR}</p>
           </div>
         ) : null}
@@ -142,7 +142,7 @@ export function OwnerStripeConnectCard({
           onRetry={() => void load(false)}
         />
         {children && state && state.kind !== "unavailable" && !loadFailed ? (
-          <div className="border-t border-z-line pt-4">{children}</div>
+          <div className="border-t border-club-line pt-5">{children}</div>
         ) : null}
       </div>
     </section>
@@ -152,9 +152,9 @@ export function OwnerStripeConnectCard({
 function OpenStripeButton({ label, busy, onOpen }: { label: string; busy: boolean; onOpen: () => void }) {
   return (
     <div>
-      <button type="button" className={ownerUi.primaryButton} onClick={onOpen} disabled={busy} aria-busy={busy || undefined}>
+      <ClubButton onClick={onOpen} disabled={busy} aria-busy={busy || undefined}>
         {label}
-      </button>
+      </ClubButton>
     </div>
   );
 }
@@ -179,63 +179,63 @@ function CardBody({
 }) {
   if (loadFailed) {
     return (
-      <div className={ownerUi.noticeError} role="alert">
+      <div className="font-semibold text-club-due" role="alert">
         <p>No hemos podido cargar el cobro automático. Inténtalo de nuevo.</p>
-        <button type="button" className={`${ownerUi.secondaryButton} mt-3`} onClick={onRetry}>
-          Reintentar
-        </button>
+        <ClubButton tone="soft" className="mt-3 text-club-ink" onClick={onRetry}>
+          Volver a intentarlo
+        </ClubButton>
       </div>
     );
   }
-  if (!state) return <p className={ownerUi.muted} role="status">Cargando…</p>;
+  if (!state) return <p className="text-[17px]" role="status">Cargando…</p>;
 
   switch (state.kind) {
     case "not_connected":
       return (
         <>
-          <p className={ownerUi.muted}>
+          <p className="text-[17px]">
             Conecta tu cuenta de Stripe para que las cuotas se cobren solas. El dinero llega directo a tu cuenta.
           </p>
           <OpenStripeButton label="Conectar Stripe" busy={busy} onOpen={onOpen} />
-          <p className={ownerUi.help}>Stripe te pedirá los datos de tu academia y tu cuenta bancaria.</p>
-          <p className={ownerUi.help}>{FEES_NOTE}</p>
+          <p className="text-club-soft">Stripe te pedirá los datos de tu academia y tu cuenta bancaria.</p>
+          <p className="text-club-soft">{FEES_NOTE}</p>
         </>
       );
     case "needs_details":
       return (
         <>
-          <p className={ownerUi.muted}>Stripe necesita más datos de tu academia.</p>
+          <p className="text-[17px]">Stripe necesita más datos de tu academia.</p>
           <OpenStripeButton label="Seguir en Stripe" busy={busy} onOpen={onOpen} />
         </>
       );
     case "in_review":
       return (
-        <div className={ownerUi.noticeWarning} role="status">
+        <div className="font-semibold" role="status">
           <p>Stripe está revisando tus datos. Te avisaremos aquí cuando esté lista.</p>
         </div>
       );
     case "ready":
       return (
         <>
-          <div className={ownerUi.noticeInfo} role="status">
+          <div role="status">
             <p className="font-semibold">Lista para cobrar.</p>
             <p>{`Tarjeta: ${capabilityText(state.card)} · Domiciliación: ${capabilityText(state.sepa)}`}</p>
           </div>
           <div>
-            <a href={STRIPE_DASHBOARD_URL} target="_blank" rel="noopener noreferrer" className={ownerUi.secondaryButton}>
+            <ClubButton asChild tone="soft"><a href={STRIPE_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
               Abrir mi panel de Stripe{" "}
               {/* El espacio va fuera del span: el nombre accesible recorta el texto de cada elemento hijo. */}
               <span className="sr-only">(se abre en otra pestaña)</span>
-            </a>
+            </a></ClubButton>
           </div>
           {collectionOpen ? null : (
-            <p className={ownerUi.help}>El cobro automático de cuotas a las familias llegará en una próxima actualización.</p>
+            <p className="text-club-soft">El cobro automático de cuotas a las familias llegará en una próxima actualización.</p>
           )}
         </>
       );
     case "problem":
       return state.disabled ? (
-        <div className={ownerUi.noticeError} role="alert">
+        <div className="font-semibold text-club-due" role="alert">
           <p>
             Esta cuenta está cerrada. Escríbenos a{" "}
             <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold underline">
@@ -246,7 +246,7 @@ function CardBody({
         </div>
       ) : (
         <>
-          <div className={ownerUi.noticeWarning} role="status">
+          <div className="font-semibold" role="status">
             <p>Stripe ha encontrado un problema con tu cuenta.</p>
           </div>
           <OpenStripeButton label="Resolverlo en Stripe" busy={busy} onOpen={onOpen} />
@@ -255,15 +255,15 @@ function CardBody({
     case "unavailable":
       return state.reason === "paid_plan_required" ? (
         <>
-          <p className={ownerUi.muted}>Cuando se active, el cobro automático estará incluido en Club sin coste adicional.</p>
+          <p className="text-[17px]">Cuando se active, el cobro automático estará incluido en Club sin coste adicional.</p>
           <div>
-            <Link href={`/owner/subscription?organizationId=${encodeURIComponent(organizationId)}`} className={ownerUi.secondaryButton}>
-              Ver planes
-            </Link>
+            <ClubButton asChild tone="soft">
+              <Link href={`/owner/subscription?organizationId=${encodeURIComponent(organizationId)}`}>Ver planes</Link>
+            </ClubButton>
           </div>
         </>
       ) : (
-        <p className={ownerUi.muted}>
+        <p className="text-[17px]">
           El cobro automático llegará más adelante a tu país. Mientras tanto, registra los pagos a mano.
         </p>
       );

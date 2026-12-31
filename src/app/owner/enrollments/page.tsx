@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import { OwnerEnrollmentsManager } from "@/components/owner-dashboard/OwnerEnrollmentsManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { mergedScreenHref } from "@/lib/club-ui/merged-screens";
 import { createClient } from "@/lib/supabase/server";
 import { getOwnerEnrollmentsPageData } from "@/modules/enrollments/application/enrollment-query-service";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -46,6 +48,7 @@ export default async function OwnerEnrollmentsPage({
   if (!user) redirect("/auth/login?next=/owner/enrollments");
 
   const raw = await searchParams;
+  if (isNewUiEnabled()) redirect(mergedScreenHref("enrollments", raw));
   const query = querySchema.safeParse({
     organizationId:
       typeof raw.organizationId === "string" ? raw.organizationId : undefined,

@@ -65,7 +65,7 @@ describe("organization logo storage boundary", () => {
 
   it("hides logo upload controls while the candidate is unavailable", () => {
     const settings = readFileSync(join(process.cwd(), "src/components/owner-dashboard/OwnerAcademySettingsManager.tsx"), "utf8");
-    expect(settings).toContain("available === false");
-    expect(settings).toContain("available === true ? <form");
+    expect(settings).toMatch(/!logo\.available && !logo\.logoUrl \? \(\s*<p/);
+    expect(settings.indexOf("!logo.available")).toBeLessThan(settings.indexOf('type="file"'));
   });
 });
