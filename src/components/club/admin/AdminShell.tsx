@@ -2,101 +2,75 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { ZaltykoMark } from "@/components/brand/ZaltykoMark";
-import { getSuperAdminNavigation } from "@/lib/navigation/registry";
+import { PortalLook } from "@/components/ui/portal-look";
+import { cn } from "@/lib/utils";
 
 import { AccountMenu } from "../AccountMenu";
-import { ClubIcon } from "../ClubIcon";
-import { PortalLook } from "@/components/ui/portal-look";
-
 import { ClubRoot, clubScope } from "../ClubRoot";
-import { adminGroups, currentItem } from "./sections";
+import { ClubTabs } from "../ClubTabs";
+import { ADMIN_TABS, currentTab, isRedrawn } from "./sections";
 
 interface AdminShellProps {
   email?: string | null;
-  /** Entries whose screen is switched off: their page answers 404. */
-  off?: readonly string[];
   children: ReactNode;
 }
 
 /**
- * The frame of the super admin, always at night: its screens were written in
- * white on dark. They keep working as they were and `club-old` dresses them.
+ * The frame of whoever runs Zaltyko, with the same menu as a club. A screen that
+ * is not redrawn yet goes in a sheet of its own, at night: it was written in
+ * white on dark, and `club-old` dresses it.
  */
-export function AdminShell({ email, off = [], children }: AdminShellProps) {
+export function AdminShell({ email, children }: AdminShellProps) {
   const pathname = usePathname();
-  const menu = useRef<HTMLDetailsElement>(null);
-  const items = getSuperAdminNavigation().filter(({ key }) => !off.includes(key));
-  const groups = adminGroups(items);
-  const current = currentItem(items, pathname);
-  useEffect(() => {
-    if (menu.current) menu.current.open = false;
-  }, [pathname]);
-
-  const links = (
-    <nav aria-label="Super admin" className="grid gap-5">
-      {groups.map(({ title, items }) => (
-        <div key={title || "inicio"}>
-          {title ? <p className="mb-1 px-3.5 text-[15px] text-club-soft">{title}</p> : null}
-          <ul>
-            {items.map(({ key, label, href }) => (
-              <li key={key}>
-                <Link
-                  href={href}
-                  aria-current={current?.key === key ? "page" : undefined}
-                  className="flex min-h-11 items-center rounded-xl px-3.5 font-semibold hover:bg-club-fill aria-[current=page]:bg-club-ink aria-[current=page]:text-club-bg"
-                >
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
-
+  const tab = currentTab(pathname);
   return (
-    <div className="dark">
-      <ClubRoot>
-        <a
-          href="#super-admin-content"
-          className="fixed left-4 top-3 z-50 -translate-y-24 rounded-[14px] bg-club-ink px-4 py-3 font-semibold text-club-bg focus:translate-y-0"
+    <ClubRoot className="[--club-tabs-height:calc(66px+max(10px,env(safe-area-inset-bottom)))] lg:[--club-tabs-height:0px]">
+      <a
+        href="#super-admin-content"
+        className="fixed left-4 top-3 z-50 -translate-y-24 rounded-[14px] bg-club-ink px-4 py-3 font-semibold text-club-bg focus:translate-y-0"
+      >
+        Saltar al contenido
+      </a>
+      <header className="mx-auto flex max-w-[1336px] items-center gap-3 px-4 py-2.5 lg:px-7 lg:py-3">
+        <Link
+          href="/super-admin/dashboard"
+          className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
         >
-          Saltar al contenido
-        </a>
-        <header className="flex items-center gap-3 px-4 py-2.5 lg:px-7 lg:py-3">
-          <Link
-            href="/super-admin/dashboard"
-            className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 font-club-display text-[19px] font-bold"
-          >
-            <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
-            Zaltyko por dentro
-          </Link>
-          <AccountMenu email={email} alwaysNight everywhere />
-        </header>
-        <details ref={menu} className="group mx-4 mb-4 rounded-[18px] bg-club-fill lg:hidden">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden">
-            <span>
-              <span className="text-club-soft">Menú</span> {current?.label}
-            </span>
-            <ClubIcon name="siguiente" className="group-open:rotate-180" />
-          </summary>
-          <div className="px-1 pb-3 [&_a:hover]:bg-club-fill-2">{links}</div>
-        </details>
-        <div className="mx-auto max-w-[1440px] gap-8 px-4 pb-16 lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:px-7">
-          <aside className="hidden lg:block">
-            <div className="sticky top-4 max-h-[calc(100dvh-32px)] overflow-y-auto">{links}</div>
-          </aside>
-          <main id="super-admin-content" tabIndex={-1} className="club-old min-w-0 text-club-ink outline-none">
-            <PortalLook scope={clubScope} night>
-              {children}
-            </PortalLook>
-          </main>
+          <ZaltykoMark title={null} className="h-[34px] w-[34px] shrink-0 text-club-go" />
+          Zaltyko por dentro
+        </Link>
+        <ClubTabs label="Zaltyko por dentro" items={ADMIN_TABS.map((item) => ({ ...item, active: item.href === tab }))} />
+        <div className="flex flex-none justify-end lg:flex-1">
+          <AccountMenu email={email} everywhere />
         </div>
-      </ClubRoot>
-    </div>
+      </header>
+      <main
+        id="super-admin-content"
+        tabIndex={-1}
+        className="mx-auto max-w-[1336px] px-4 pb-[calc(var(--club-tabs-height)+28px)] pt-1 outline-none lg:px-7 lg:pb-16 lg:pt-5"
+      >
+        {isRedrawn(pathname) ? children : <OldScreen back={tab === "/super-admin/mas"}>{children}</OldScreen>}
+      </main>
+    </ClubRoot>
   );
 }
+
+const OldScreen = ({ back, children }: { back: boolean; children: ReactNode }) => (
+  <>
+    {back ? (
+      <Link href="/super-admin/mas" className="mb-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+        Más
+      </Link>
+    ) : null}
+    <div className="dark">
+      <div className={cn(clubScope, "club-old min-w-0 rounded-[26px] p-4 text-club-ink lg:p-7")}>
+        <PortalLook scope={clubScope} night>
+          {children}
+        </PortalLook>
+      </div>
+    </div>
+  </>
+);
