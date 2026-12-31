@@ -237,7 +237,7 @@ export function ClassBuilder({
               <p className="text-lg">
                 {made.free <= 8
                   ? `Sobran ${made.free === 1 ? "1 minuto" : `${made.free} minutos`}, para beber agua y cambiar de sitio.`
-                  : `Quedan ${made.free} minutos libres. ${full ? "Son para lo vuestro." : "Elige otra cosa que quieras que salga, o déjalos para lo vuestro."}`}
+                  : `Quedan ${made.free} minutos libres. ${full ? "Son para lo tuyo." : "Elige otra cosa que quieras que salga, o déjalos para lo tuyo."}`}
               </p>
             ) : null}
             {without.length ? (

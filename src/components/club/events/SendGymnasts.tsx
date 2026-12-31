@@ -161,8 +161,8 @@ export function SendGymnasts({
     if (chosen.filter(({ inside }) => !inside.length).length > left)
       return fail(
         left > 0
-          ? `Podéis llevar ${left} más como mucho: cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
-          : `Ya lleváis el máximo de cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
+          ? `Puedes llevar ${left} más como mucho: cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
+          : `Ya llevas el máximo de cada club, ${poster.clubPlaces ?? CLUB_ENTRIES_MAX}.`
       );
     // She may be looking at one group only: the ones that lack something have to be there to be seen.
     const show = (text: string, field: string) => {
@@ -435,8 +435,8 @@ export function SendGymnasts({
           ) : (
             <p>
               {event.entries.length
-                ? "Ya está apuntada toda vuestra lista."
-                : "Todavía no hay nadie en vuestra lista. Empieza por «Gimnastas», en el menú."}
+                ? "Ya está apuntada toda tu lista."
+                : "Todavía no hay nadie en tu lista. Empieza por «Gimnastas», en el menú."}
             </p>
           )}
         </div>
@@ -444,7 +444,7 @@ export function SendGymnasts({
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-5 sm:p-7">
           <p>
             {event.own ? (
-              "Van a la lista de vuestro evento."
+              "Van a la lista de tu evento."
             ) : (
               <>
                 Lo recibe <b>{organiserText(poster)}</b>, para «{poster.title}». Nada

@@ -195,7 +195,7 @@ export function ElementCard({
             setText(event.target.value);
             setMessage(null);
           }}
-          placeholder={card.readOnly ? undefined : "Correcciones, ayudas o progresiones que usáis en el club"}
+          placeholder={card.readOnly ? undefined : "Correcciones, ayudas o progresiones que se usan en el club"}
         />
         <p className={cn(ownerUi.help, "tabular-nums")}>
           {text.length}/{ELEMENT_NOTE_MAX} caracteres

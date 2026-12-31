@@ -94,7 +94,7 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
     if (!consent) return setError("No hemos podido comprobar las condiciones. Recarga la página.");
     // The first one she touched is what the club trains first.
     const sports = trains.filter((item) => SPORTS.some((sport) => sport.id === item));
-    if (!sports.length) return setError("Elige si entrenáis artística, rítmica o las dos.");
+    if (!sports.length) return setError("Elige si en tu club se entrena artística, rítmica o las dos.");
     if (!market) return setError("Elige el país.");
     const zone = timezone || market.defaultTimezone;
     if (!zone || !market.timezones.includes(zone)) return setError("Elige la zona horaria.");
@@ -158,7 +158,7 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
         </label>
         <div className="grid gap-1.5">
           <span id={`${id}-trains`} className="font-semibold">
-            Qué entrenáis
+            Qué entrenan en tu club
           </span>
           <div role="group" aria-labelledby={`${id}-trains`} className="flex flex-wrap gap-1.5">
             {choices(SPORTS)}
@@ -175,7 +175,7 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
         <details open={country !== "ES" || undefined} className="group rounded-[18px] bg-club-fill px-4">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
             <span>
-              Entrenáis en {market?.label ?? "otro país"}
+              En {market?.label ?? "otro país"}
               {site.trim() ? `, en «${site.trim()}»` : ""}
             </span>
             <span className="font-semibold underline underline-offset-4 group-open:hidden">Cambiar</span>
@@ -209,7 +209,7 @@ export function ClubStep({ consent, ownerUserId }: ClubStepProps) {
               </select>
             </label>
             <label className="grid gap-1.5 font-semibold">
-              Dónde entrenáis
+              Dónde entrenan
               <input
                 required
                 minLength={2}

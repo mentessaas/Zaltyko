@@ -1368,7 +1368,7 @@ function demoFamilyHome(athleteId, now = /* @__PURE__ */ new Date()) {
         id: id2(9900),
         kind: "manual",
         title: "Este viernes, puertas abiertas",
-        body: "Las familias podéis entrar a ver la última media hora de cada clase.",
+        body: "Las familias pueden entrar a ver la última media hora de cada clase.",
         createdAt: localToIso(dayBefore(day), "19:40"),
         readAt: null
       }

@@ -314,7 +314,7 @@ export function GroupSeason({ organizationId, locationId, group, look, today, sa
         ) : (
           <>
             <p className="relative mt-3 max-w-[46ch] text-lg">
-              Di qué nivel son, qué días entrenan y qué fechas tenéis. Zaltyko reparte el año, semana a semana, y cada día lleva su clase.
+              Di qué nivel son, qué días entrenan y qué fechas hay. Zaltyko reparte el año, semana a semana, y cada día lleva su clase.
             </p>
             {saved && !saved.answers ? <p className="relative mt-3 font-semibold">La que había ya no se puede leer. Prepárala otra vez.</p> : null}
             {closed ? null : (

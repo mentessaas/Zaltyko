@@ -229,7 +229,7 @@ export function OwnerTrialRequestsWorkspace({
     <main className={ownerUi.page}>
       <PageHeader
         title="Solicitudes"
-        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando os pongáis de acuerdo, crea su ficha sin volver a escribir sus datos.`}
+        description={`Familias que piden una clase de prueba en ${organizationName}. Respóndeles y, cuando haya acuerdo, crea su ficha sin volver a escribir sus datos.`}
         className={ownerUi.pageHeader}
       />
 

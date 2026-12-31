@@ -91,6 +91,7 @@ function Family({
   onPaid: () => void;
 }) {
   const club = useClub();
+  const timezone = useCurrentClub().sites[0]?.timezone;
   const [open, setOpen] = useState(false);
   const overdue = Number(item.overdueCents) > 0;
   const amount = money(Number(overdue ? item.overdueCents : item.outstandingCents), item.currency);
@@ -101,7 +102,7 @@ function Family({
       item.charges.flatMap((charge) => (charge.athleteId ? [[charge.athleteId, charge] as const] : []))
     ).values(),
   ].slice(0, 2);
-  const since = `${overdue ? 'Desde el' : 'Hasta el'} ${longDay(item.oldestDueAt)}`;
+  const since = `${overdue ? 'Desde el' : 'Hasta el'} ${longDay(item.oldestDueAt, timezone)}`;
   return (
     <View style={{ borderTopWidth: first ? 0 : 1, borderColor: club.line }}>
       <Pressable

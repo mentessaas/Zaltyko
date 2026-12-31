@@ -60,14 +60,14 @@ export function EventsHome({
           ? `${gymnasts(event.waiting)} por mirar`
           : null,
       detail: event.clubs
-        ? `Lo organizáis. ${clubs(event.clubs)}, ${event.inside ? `${gymnasts(event.inside)} dentro` : "nadie dentro todavía"}`
-        : "Lo organizáis. Todavía no se ha apuntado nadie",
+        ? `Lo organiza tu club. ${clubs(event.clubs)}, ${event.inside ? `${gymnasts(event.inside)} dentro` : "nadie dentro todavía"}`
+        : "Lo organiza tu club. Todavía no se ha apuntado nadie",
     })),
     ...joined.map((event) => ({
       event,
       href: `/owner/eventos/apuntado/${event.id}?${query}`,
       state: null,
-      detail: `Lo organiza ${event.organiser}. ${event.entries ? `Lleváis ${gymnasts(event.entries)}` : "Todavía no lleváis a nadie"}`,
+      detail: `Lo organiza ${event.organiser}. ${event.entries ? `Llevas ${gymnasts(event.entries)}` : "Todavía no llevas a nadie"}`,
     })),
     ...saved.flatMap((event) =>
       event.poster
@@ -145,7 +145,7 @@ export function EventsHome({
       {next.length && ask ? (
         <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] bg-club-fill p-5">
           <p className="min-w-0 flex-1 basis-72">
-            Para organizar un evento vuestro, primero comprobamos el club: otros
+            Para organizar un evento tuyo, primero comprobamos el club: otros
             os van a mandar nombres de menores.
           </p>
           {ask}

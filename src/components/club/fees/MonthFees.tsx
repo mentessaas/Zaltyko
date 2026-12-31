@@ -366,7 +366,7 @@ export function MonthFees(props: MonthFeesProps) {
             {prepared
               ? "En Cobros ves quién debe y apuntas quién ha pagado."
               : starts
-                ? `Ya está puesto lo que paga cada grupo. En ${name} no paga nadie.`
+                ? `En ${name} no paga nadie. Si a alguna gimnasta le falta su cuota, lo verás en ${starts}.`
                 : "Salen de lo que paga cada grupo y de quién está en sus clases."}
           </p>
           {error ? (

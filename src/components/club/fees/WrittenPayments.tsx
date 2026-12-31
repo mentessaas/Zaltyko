@@ -19,6 +19,7 @@ export function WrittenPayments({
   organizationId,
   locationId,
   familyId,
+  timezone,
   readOnly,
   onBusy,
   onClose,
@@ -27,6 +28,8 @@ export function WrittenPayments({
   organizationId: string;
   locationId: string | null;
   familyId: string;
+  /** Of the club: the day it was paid is the day there. */
+  timezone: string;
   readOnly: boolean;
   onBusy: (busy: boolean) => void;
   onClose: () => void;
@@ -88,7 +91,7 @@ export function WrittenPayments({
                   <b className="font-semibold">
                     {money(one.cents, one.currency)} {how}
                   </b>
-                  , {longDay(one.receivedAt)}
+                  , {longDay(one.receivedAt, timezone)}
                   <span className="block text-[15px] text-club-soft">{whatFor(one)}</span>
                 </p>
                 {readOnly ? null : asking === one.paymentId ? (
@@ -112,7 +115,7 @@ export function WrittenPayments({
                   <button
                     type="button"
                     disabled={held}
-                    aria-label={`Me he equivocado con el pago de ${money(one.cents, one.currency)} del ${longDay(one.receivedAt)}`}
+                    aria-label={`Me he equivocado con el pago de ${money(one.cents, one.currency)} del ${longDay(one.receivedAt, timezone)}`}
                     onClick={() => {
                       setError("");
                       setAsking(one.paymentId);

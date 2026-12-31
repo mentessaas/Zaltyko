@@ -216,6 +216,7 @@ function Facts({
   const came = marks.filter((mark) => mark === "present" || mark === "late").length;
   const group = record.groups[0];
   const site = scope.locationId ?? group?.locationId ?? Object.keys(scope.timezones)[0];
+  const timezone = (site && scope.timezones[site]) || Object.values(scope.timezones)[0];
   const policy = useOwnerPlanPolicy(scope.organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
   const at = new URLSearchParams(search);
@@ -244,7 +245,7 @@ function Facts({
                             {hers.overdue ? "Debe" : "Pendiente"} {hers.amount}
                           </b>
                           <span className="block text-club-soft">
-                            {hers.overdue ? "Desde el" : "Vence el"} {longDay(hers.since)}
+                            {hers.overdue ? "Desde el" : "Vence el"} {longDay(hers.since, timezone)}
                           </span>
                         </p>
                       ) : null}
@@ -255,7 +256,7 @@ function Facts({
                             {family.amount} {family.names.length ? `por ${joinNames(family.names)}` : "de otros gastos"}
                           </b>
                           <span className="block text-club-soft">
-                            {family.overdue ? "Desde el" : "Vence el"} {longDay(family.since)}
+                            {family.overdue ? "Desde el" : "Vence el"} {longDay(family.since, timezone)}
                           </span>
                         </p>
                       ) : null}
@@ -313,7 +314,7 @@ function Facts({
                         </div>
                       ) : null}
                       {scope.edit && adult.access && site ? (
-                        <FamilyAccess organizationId={scope.organizationId} locationId={site} club={scope.club} adult={adult} access={adult.access} readOnly={readOnly} onBusy={onMoving} onChanged={onChanged} />
+                        <FamilyAccess organizationId={scope.organizationId} locationId={site} club={scope.club} timezone={timezone} adult={adult} access={adult.access} readOnly={readOnly} onBusy={onMoving} onChanged={onChanged} />
                       ) : null}
                       {scope.edit && scope.canPlace && record.athlete.isActive && site && !readOnly ? (
                         <EditAdult organizationId={scope.organizationId} locationId={site} adult={adult} country={scope.edit.country} onSaved={onChanged} />

@@ -343,7 +343,7 @@ export function SeasonForm({
           {written ? (
             <p className="rounded-[18px] bg-club-fill p-4">
               {from
-                ? `La lista es la de ${from.group}, que ya tenéis hecha para este nivel. Lo que cambies aquí no toca la de ese grupo.`
+                ? `La lista es la de ${from.group}, que ya tienes hecha para este nivel. Lo que cambies aquí no toca la de ese grupo.`
                 : `${untouched ? "La lista de cada aparato ya viene puesta. Es de Zaltyko, hecha con la guía por edades de la Federación Internacional. " : ""}${without ? `${without} ` : ""}${untouched ? "Después de guardar, compárala con tu reglamento y cambia lo que no coincida. Vale para los demás grupos del mismo nivel." : "La lista es la que este grupo ya tiene."}`}
             </p>
           ) : null}
@@ -387,7 +387,7 @@ export function SeasonForm({
             <Count label={sport === "gam" ? "Años del más pequeño" : "Años de la más pequeña"} value={draft.youngest} by={1} range={SEASON_AGES} onChange={amount("youngest")} />
           </div>
         </Part>
-        <Part title="¿Qué fechas tenéis?">
+        <Part title="¿Qué fechas hay?">
           <div className="grid gap-3 sm:grid-cols-2">
             <DateField label="Empiezan" value={draft.from} onChange={(from) => move({ from })} />
             <DateField label="Terminan" value={draft.to} onChange={(to) => move({ to })} />
