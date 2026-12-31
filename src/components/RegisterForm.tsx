@@ -224,6 +224,8 @@ export function RegisterForm({
           title: "No pudimos crear la cuenta",
           description: authErrorWords(error),
           variant: "error",
+          // It says what to do now: four seconds are not enough to read it.
+          persistent: true,
         });
         return;
       }

@@ -79,7 +79,8 @@ export const sendEmail = async ({
     signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       sender: { name: senderName, email: senderEmail },
-      to: [{ email: normalizedTo }],
+      // Nobody has said yes to being followed: who opens and who presses is not kept by name. Brevo only heeds it with that option on in the account.
+      to: [{ email: normalizedTo, contactPixelTrackingConsent: false }],
       subject: subject.trim(),
       htmlContent: html.trim(),
       textContent: text?.trim(),
