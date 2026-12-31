@@ -7,6 +7,14 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-31 — Cada club, a su manera (apagado)
+
+- En Club, «Cómo trabaja tu club»: cuándo empieza y acaba el curso, cuándo preguntar quién sigue, la disciplina de cada grupo y qué consejos quiere. Zaltyko
+  propone según el país y el club lo cambia o vuelve a la propuesta.
+- Artística femenina, artística masculina y rítmica son tres. Si alguien pide una prueba y hay sitio en varias, el mensaje pregunta cuál.
+- «Tu semana» y la temporada de la matrícula dejan de suponer el curso de España. Un país que no conocemos no recibe ninguno: se pregunta.
+- Interruptor `ZALTYKO_CLUB_RULES_ENABLED`, apagado en todas partes. Sin SQL. `docs/producto/reglas-del-club.md`.
+
 ## 2026-12-28 — Seguir un evento sin ir (apagado)
 
 - Quien abre el enlace de un evento y no va a apuntar a nadie puede guardarlo, pedir información a quien organiza (WhatsApp, correo o teléfono del cartel) y

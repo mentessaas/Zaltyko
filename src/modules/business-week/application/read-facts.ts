@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { getAppUrl } from "@/lib/env";
 import { isAdmissionStorageAvailable } from "@/modules/admissions/application/admission-storage";
 import { trialRequestShareUrl } from "@/modules/admissions/domain/trial-request";
+import { readRulesFor } from "@/modules/club-rules/application/club-rules";
 import { getGroupsByCoach } from "@/modules/coach-assignment/application/coach-assignment-service";
 import { readWrittenPhone } from "@/modules/families/domain/guardian-contact-normalization";
 import { isSeasonOffered } from "@/modules/group-season/application/season-service";
@@ -198,13 +199,14 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     : undefined;
 
   const academy = rowsOf<{ country: string; director: string | null; open: boolean }>(club)[0]!;
+  const { course, off, sports } = await readRulesFor(organizationId, academy.country);
   const nameOfCoach = new Map(rowsOf<{ id: string; name: string }>(coachNames).map(({ id, name }) => [id, name]));
   const coachesOf = (id: string) => [...coachGroups].flatMap(([staff, ids]) => (ids.includes(id) && nameOfCoach.has(staff) ? [nameOfCoach.get(staff)!] : [])).sort();
   const seen = new Map(rowsOf<{ id: string; seen: WeekGymnast["seen"] }>(listRows).map((row) => [row.id, row.seen]));
   const gymnasts = rowsOf<Omit<WeekGymnast, "seen">>(gymnastRows).map((row) => ({ ...row, seen: seen.get(row.id) ?? [] }));
-  const groups = rowsOf<Omit<WeekGroup, "look" | "coaches">>(groupRows).flatMap((group): WeekGroup[] => {
+  const groups = rowsOf<Omit<WeekGroup, "look" | "coaches" | "sport">>(groupRows).flatMap((group): WeekGroup[] => {
     const look = looks.get(group.id);
-    return look ? [{ ...group, look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name) }] : [];
+    return look ? [{ ...group, look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name), sport: sports.get(group.id) ?? null }] : [];
   });
   const payerOf = new Map(rowsOf<{ family: string; name: string; called: string; phone: string | null }>(payers).map((one) => [`${one.family} ${one.name}`, one]));
   const nameOf = new Map(gymnasts.map(({ id, name }) => [id, name]));
@@ -224,7 +226,7 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   });
   const { count, latest } = attention.unrecordedSessions;
   return {
-    today, club: scope.organization.name, director: academy.director, country: academy.country, currency, open: academy.open,
+    today, club: scope.organization.name, director: academy.director, country: academy.country, course, off, currency, open: academy.open,
     groups, gymnasts, // As the family wrote it, «655 44 33 22», WhatsApp does not open: with the prefix of the country of the club, it does.
     requests: requestRows ? rowsOf<WeekRequest>(requestRows).map((one) => ({ ...one, phone: one.phone ? (readWrittenPhone(one.phone, academy.country) ?? one.phone) : one.phone })) : null,
     link: link ? trialRequestShareUrl(getAppUrl(), link) : null,

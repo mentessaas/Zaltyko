@@ -20,7 +20,7 @@ const girl = (name: string, group: string, extra: Partial<ExtraGymnast> = {}): E
 const GIRLS = [girl("Alma", "base", { since: "2025-09-01", familyId: "f-Vidal" }), girl("Noa", "base", { familyId: "f-Vidal" }), girl("Leo", "mini")];
 const props = (kind: ExtraKind | null, extra: Partial<ExtraChargeProps> = {}, options: Partial<ExtraChargeProps["options"]> = {}): ExtraChargeProps => ({
   organizationId: "org", locationId: null, kind, today: "2026-12-28",
-  options: { gymnasts: GIRLS, has: [], last: {}, currency: "EUR", ...options },
+  options: { gymnasts: GIRLS, has: [], last: {}, currency: "EUR", course: { start: 9, end: 6, ask: 5 }, ...options },
   groups: [{ groupId: "base", name: "Base 3", look: looks.get("base")! }, { groupId: "mini", name: "Mini", look: looks.get("mini")! }],
   ...extra,
 });
