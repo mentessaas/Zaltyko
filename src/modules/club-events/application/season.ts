@@ -9,7 +9,7 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 import type { EventKind, EventPoster } from "../domain/club-event";
 import { areEventSavesAvailable } from "./follow";
-import { areClubEventsAvailable, isChecked, notFound, readEvent } from "./shared";
+import { areClubEventsAvailable, areOpenEventsAvailable, isReadable, notFound, readEvent } from "./shared";
 
 /**
  * An event in the macrocycle of a group (ADR-0041): who coaches puts it there with a press, and moves it when the organiser changes the day. The
@@ -64,7 +64,7 @@ export async function putInSeason(input: {
     db,
     sql`e.id=${input.eventId}::uuid and (e.organization_id=${organizationId}::uuid
       or exists (select 1 from zaltyko.club_event_clubs c where c.event_id=e.id and c.organization_id=${organizationId}::uuid)
-      or ${saves ? sql`(${isChecked(sql`e.organization_id`)} and exists (select 1 from zaltyko.club_event_saves s where s.event_id=e.id and s.user_id=${actor.userId}::uuid and s.cut_at is null))` : sql`false`})`
+      or ${saves ? sql`(${isReadable(sql`e`, await areOpenEventsAvailable())} and exists (select 1 from zaltyko.club_event_saves s where s.event_id=e.id and s.user_id=${actor.userId}::uuid and s.cut_at is null))` : sql`false`})`
   );
   if (!event || event.status === "cancelled" || event.over || !goesInSeason(event)) throw notFound();
   const { saved, today } = await getGroupSeason({ actor, groupId, query: { organizationId, locationId } });
