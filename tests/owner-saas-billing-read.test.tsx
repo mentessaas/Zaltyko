@@ -446,7 +446,7 @@ describe("mensajes de comandos simulados ligados a su academia", () => {
     expect(document.body).not.toHaveTextContent("Disponible de nuevo");
     fireEvent.click(screen.getByRole("button", { name: "Empezar mis 6 meses" }));
     expect(await screen.findByText(/Club es gratis hasta ese día/)).toHaveTextContent("no se cobra nada");
-    expect(screen.getByText(/Meses gratis · hasta/)).toBeVisible();
+    expect(screen.getByText(/Meses gratis, hasta/)).toBeVisible();
   });
 
   it("un error tardío de A no se atribuye a B ni se reenvía automáticamente", async () => {
