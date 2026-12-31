@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { logger } from "@/lib/logger";
+import { reportScreenError } from "@/lib/report-screen-error";
 
 export default function GlobalError({
   error,
@@ -12,6 +13,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     logger.error("Global error:", error);
+    reportScreenError(error);
   }, [error]);
 
   // Sustituye al layout raíz, así que no hay Tailwind ni fuentes cargadas:
