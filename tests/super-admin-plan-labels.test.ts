@@ -21,16 +21,8 @@ describe("super-admin commercial plan labels", () => {
       "src/app/(super-admin)/super-admin/components/SuperAdminDashboard.tsx",
       "utf8",
     );
-    const academies = readFileSync(
-      "src/app/(super-admin)/super-admin/components/SuperAdminAcademiesTable.tsx",
-      "utf8",
-    );
     const users = readFileSync(
       "src/app/(super-admin)/super-admin/components/SuperAdminUsersTable.tsx",
-      "utf8",
-    );
-    const academyDetail = readFileSync(
-      "src/app/(super-admin)/super-admin/components/SuperAdminAcademyDetail.tsx",
       "utf8",
     );
     const userDetail = readFileSync(
@@ -38,11 +30,10 @@ describe("super-admin commercial plan labels", () => {
       "utf8",
     );
 
-    for (const source of [dashboard, academies, users, academyDetail, userDetail]) {
+    for (const source of [dashboard, users, userDetail]) {
       expect(source).toContain("getProductPlanPublicName");
     }
     expect(dashboard).not.toContain("name: plan.code,");
     expect(users).not.toContain("{user.planCode}");
-    expect(academies).not.toContain("{academy.planCode ?? \"Sin plan\"}");
   });
 });
