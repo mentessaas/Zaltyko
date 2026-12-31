@@ -96,6 +96,12 @@ export async function sendOnboardingOwnerStep({
     `);
     if (left.rows.length) return { outcome: "skipped", reason: "LEFT_THIS_SEQUENCE" };
     const next = nextPending(club, organizationId);
+    // A reminder to a club that has nothing left to do only gets in the way.
+    // Who coaches alone has nobody to invite: the team is never a reason to remind.
+    if (step !== "d0" && (!next || next.key === "team")) return { outcome: "skipped", reason: "ALREADY_SET_UP" };
+    const has: Record<NextPendingKey, boolean> = {
+      gymnasts: club.hasGymnasts, group: club.hasGroups, timetable: club.hasTimetable, list: club.hasList, team: club.hasTeam,
+    };
     const link = (purpose: "preferences" | "unsubscribe_onboarding", path: string) => {
       const signed = new URL(
         buildSignedEmailLinkUrl({
@@ -110,12 +116,13 @@ export async function sendOnboardingOwnerStep({
     };
     const sent = await sendEmailWithLogging({
       to: club.email,
-      subject: getOnboardingOwnerSubject(step),
+      subject: getOnboardingOwnerSubject(step, null, next?.key),
       html: OnboardingOwnerTemplate({
         step,
         ownerFirstName: club.name?.trim().split(/\s+/)[0] ?? "",
         academyName: club.clubName,
         nextStepKey: next?.key,
+        done: (Object.keys(has) as NextPendingKey[]).filter((key) => has[key]),
         nextStepUrl: next ? buildHttpsUrlInAllowlist(next.path) : null,
         preferencesUrl: link("preferences", "/preferences"),
         unsubscribeUrl: link("unsubscribe_onboarding", "/unsubscribe"),
