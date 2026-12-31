@@ -4,7 +4,7 @@
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261231160000_signup_guard_candidate.sql` | `6e07763595017db8365d5f2bd47b0d7f1aa23436e6f82df55b417caca7b9e962` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, sin aplicar |
+| `20261231160000_signup_guard_candidate.sql` | `6e07763595017db8365d5f2bd47b0d7f1aa23436e6f82df55b417caca7b9e962` | Aplicada en staging y en producción el 31-12-2026, con el sí de Elvis para cada una |
 
 A schema of its own, `zaltyko_signup`, with one table, `attempts`, and one function, `before_user_created`, that Supabase asks before it creates an account: ten an hour
 from one connection, without counting who has an open invitation or comes from Google. It keeps a fingerprint of the connection for one day.
