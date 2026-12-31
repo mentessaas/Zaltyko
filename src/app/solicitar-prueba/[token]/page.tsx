@@ -15,7 +15,7 @@ import { getPublicAdmissionTarget } from "@/modules/admissions/application/admis
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Solicitar una clase de prueba | Zaltyko",
+  title: "Solicitar una clase de prueba",
   description: "Pide a la academia una clase de prueba para tu gimnasta.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
