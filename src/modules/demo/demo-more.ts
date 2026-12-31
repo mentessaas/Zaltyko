@@ -1,6 +1,7 @@
 /**
  * What the demo shows besides the afternoon: «Tu semana», the season of a group, the plan of a class and a diploma. The screens are the real ones and so are the rules that write them: here there is only the invented club.
  */
+import { SPANISH_COURSE } from "@/modules/club-rules/domain/course";
 import type { ClubFacts } from "@/modules/business-week/domain/facts";
 import { weekView, type BusinessWeekView } from "@/modules/business-week/domain/view";
 import { answersOf, competes, draftOf, firstAnswers, seasonAnswersSchema, type SeasonAnswers, type SeasonDraft } from "@/modules/group-season/domain/answers";
@@ -28,10 +29,10 @@ export function demoBusinessWeek(now = new Date()): BusinessWeekView {
   const day = demoDay(now);
   const lists = lessonsOf(addDays(day, weekdayOf(day) === 1 ? -3 : -1)).at(-1)!;
   const facts: ClubFacts = {
-    today: day, club: DEMO_ORGANIZATION_NAME, director: "Ana", country: "ES", currency: "EUR", open: true,
+    today: day, club: DEMO_ORGANIZATION_NAME, director: "Ana", country: "ES", course: SPANISH_COURSE, off: [], currency: "EUR", open: true,
     groups: GROUPS.map((group) => ({
       id: groupId(group.n), name: group.name, look: lookOf(group.n), capacity: group.size + 3, taken: group.size, fee: group.fee,
-      slots: group.slots.map(([weekday, time]) => ({ day: weekday, time })), next: nextOf(group, day), coaches: [COACH[group.coach].name], competes: group.n > 2,
+      slots: group.slots.map(([weekday, time]) => ({ day: weekday, time })), next: nextOf(group, day), coaches: [COACH[group.coach].name], competes: group.n > 2, sport: SEASON[group.n]!.sport,
     })),
     gymnasts: GYMNASTS.map((one) => ({
       id: one.athleteId, name: one.givenName, born: one.born, family: one.familyId, guardian: one.adult.split(" ")[0]!, phone: null, paused: false,

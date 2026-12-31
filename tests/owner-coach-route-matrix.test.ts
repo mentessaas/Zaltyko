@@ -215,6 +215,7 @@ const deniedCases: DeniedCase[] = [
   // Solicitudes de prueba (P2 #15)
   { route: "owner/trial-requests/route.ts", method: "GET", area: "solicitudes", load: () => import("@/app/api/v1/owner/trial-requests/route"), path: (t) => `/api/v1/owner/trial-requests${query({ organizationId: t.organizationId, locationId: t.locationId })}` },
   { route: "owner/trial-requests/[requestId]/status/route.ts", method: "POST", area: "solicitudes", load: () => import("@/app/api/v1/owner/trial-requests/[requestId]/status/route"), params: { requestId: e }, path: () => `/api/v1/owner/trial-requests/${e}/status`, body: (t) => ({ organizationId: t.organizationId, expectedRevision: 1, status: "contacted" }) },
+  { route: "owner/trial-requests/[requestId]/booking/route.ts", method: "POST", area: "solicitudes", load: () => import("@/app/api/v1/owner/trial-requests/[requestId]/booking/route"), params: { requestId: e }, path: () => `/api/v1/owner/trial-requests/${e}/booking`, body: (t) => ({ organizationId: t.organizationId, version: 1 }) },
   { route: "owner/trial-requests/[requestId]/convert/route.ts", method: "POST", area: "solicitudes", load: () => import("@/app/api/v1/owner/trial-requests/[requestId]/convert/route"), params: { requestId: e }, path: () => `/api/v1/owner/trial-requests/${e}/convert`, body: (t) => ({ organizationId: t.organizationId, expectedRevision: 1, familyName: "Pérez", relationship: "parent", destination: "enrollment", classTemplateId: null }) },
   { route: "owner/trial-requests/[requestId]/anonymize/route.ts", method: "POST", area: "solicitudes", load: () => import("@/app/api/v1/owner/trial-requests/[requestId]/anonymize/route"), params: { requestId: e }, path: () => `/api/v1/owner/trial-requests/${e}/anonymize`, body: (t) => ({ organizationId: t.organizationId, expectedRevision: 1 }) },
   { route: "owner/trial-requests/links/route.ts", method: "POST", area: "solicitudes", load: () => import("@/app/api/v1/owner/trial-requests/links/route"), path: () => "/api/v1/owner/trial-requests/links", body: (t) => ({ organizationId: t.organizationId, locationId: t.locationId, action: "enable" }) },
@@ -738,6 +739,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   // «Tu semana»: owner or admin with every site, and only with its switch on (tests/business-week-routes.test.ts).
   "POST owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
   "DELETE owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
+  "PUT owner/club-rules/route.ts": { guard: "resolveOwnerScope" },
   // Who pays and the adults of a family: owner or admin with every site, checked again in the transaction (tests/family-adults-*.test.ts).
   "POST owner/families/payers/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },

@@ -8,6 +8,7 @@ import {
   JOB_ASKED_TEXT,
   sessionAssignmentText,
   TEAM_JOINED_TEXT,
+  trialBookingText,
   trialRequestedText,
   type SessionFacts,
 } from "@/modules/user-notices/domain/user-notice";
@@ -305,6 +306,24 @@ export async function announceTrialRequest(requestId: string): Promise<void> {
       event: [row.location_id],
       repeated: "renew",
       to: managersOf(row.organization_id, row.location_id),
+    });
+  });
+}
+
+/** A family has booked a trial by itself, or wants the place it was offered. As above, one for each site and kind that comes back as new. */
+export async function announceTrialBooking(requestId: string, state: string): Promise<void> {
+  await quietly("trial_booking", async () => {
+    const result = await db.execute(sql`select r.organization_id::text, r.location_id::text, l.name as location_name
+      from zaltyko.admission_requests r
+      join zaltyko.locations l on l.organization_id=r.organization_id and l.id=r.location_id
+      where r.id=${requestId}::uuid`);
+    const row = result.rows[0] as { organization_id: string; location_id: string; location_name: string } | undefined;
+    const text = row && trialBookingText(state, row.location_name);
+    if (!text) return;
+    await announce({
+      organizationId: row.organization_id, kind: "trial_requested", ...text, locationId: row.location_id,
+      href: clubHref("/owner/requests", row.organization_id, row.location_id),
+      event: [row.location_id, state], repeated: "renew", to: managersOf(row.organization_id, row.location_id),
     });
   });
 }

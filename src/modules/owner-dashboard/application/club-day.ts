@@ -41,6 +41,8 @@ export interface ClubClass {
   /** For a coach: it is given to somebody else. One given to nobody may be hers, so it is not marked. */
   ofOthers?: boolean;
   gymnasts: ClubGymnast[];
+  /** Who comes to try it, by name: they are not of the club yet and are not in the list. */
+  visitors?: string[];
 }
 
 /** How the screens of the redesign call and paint each class of the day, for the list a phone keeps. */

@@ -1,6 +1,8 @@
 import { db } from "@/db";
 import { logger } from "@/lib/logger";
 import { getClubHome } from "@/modules/owner-dashboard/application/club-home";
+import { getClubRules } from "@/modules/club-rules/application/club-rules";
+import { isClubRulesOffered } from "@/modules/club-rules/config";
 import { listJobQuestions } from "@/modules/coach-account/application/coach-profile";
 import { areFamilyAnswersAvailable } from "@/modules/family-answers/application/storage";
 import { readFamilyAccessSummary } from "@/modules/family-access/application/guardian-invitations";
@@ -8,6 +10,8 @@ import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-acce
 import { listSeasonGroups } from "@/modules/group-season/application/season-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { isSkillLevelsAvailableForPage } from "@/modules/skill-levels/application/skill-level-service";
+
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 
 import { ClubShell } from "../ClubShell";
 import { ClubHome } from "./ClubHomeLazy";
@@ -18,15 +22,17 @@ export async function ClubHomeScreen({
   userId,
   inviting = false,
   newGroup = false,
+  openTrials = false,
 }: {
   scope: OwnerScope;
   userId: string;
   inviting?: boolean;
   newGroup?: boolean;
+  openTrials?: boolean;
 }) {
   const { member, organization, locations } = scope;
   const locationId = locations[0]?.id;
-  const [home, canWrite, levels, questions, seasons, families] = await Promise.all([
+  const [home, canWrite, levels, questions, seasons, families, rules, trials] = await Promise.all([
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
     scope.member.role === "coach" ? false : isSkillLevelsAvailableForPage(db),
@@ -45,6 +51,14 @@ export async function ClubHomeScreen({
             return null;
           })
       : null,
+    // Without it the club opens the same.
+    isClubRulesOffered(member)
+      ? getClubRules(organization.id).catch((error: unknown) => {
+          logger.warn("club_home.rules_failed", { errorName: error instanceof Error ? error.name : "unknown" });
+          return null;
+        })
+      : null,
+    isTrialBookingOffered(),
   ]);
   return (
     <ClubShell
@@ -65,6 +79,9 @@ export async function ClubHomeScreen({
         questions={questions}
         seasons={seasons}
         families={families}
+        rules={rules}
+        trials={trials}
+        openTrials={openTrials}
       />
     </ClubShell>
   );

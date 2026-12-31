@@ -38,7 +38,6 @@ const FILES = [
   "src/components/owner-dashboard/OwnerEnrollmentList.tsx",
   "src/components/owner-dashboard/OwnerEnrollmentCreateForm.tsx",
   "src/components/owner-dashboard/owner-enrollment-ui.ts",
-  "src/components/owner-dashboard/OwnerTrialRequestsWorkspace.tsx",
   "src/components/owner-dashboard/OwnerOperationalReadOnlyNotice.tsx",
   "src/components/owner-dashboard/owner-ui.ts",
   "src/components/owner-dashboard/OwnerPlanCheckNote.tsx",

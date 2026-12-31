@@ -1,4 +1,4 @@
-const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[^/]*[^a-z0-9/_-][^/]*|[^/]{40,}/giu;
+const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}|[^/]*[^a-z0-9/_-][^/]*|[^/]{40,}/giu;
 
 /** Tells our server that a screen broke. Never the message: it can carry names. It must not fail nor wait. */
 export function reportScreenError(error: Error & { digest?: string }): void {

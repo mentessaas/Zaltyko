@@ -228,10 +228,10 @@ export function factsOf(club: InventedClub, day: Day, marks: readonly WeekMark[]
   const girl = (id: string) => club.girls.find((one) => one.id === id)!;
   const lists = club.sessions.filter((one) => one.day < day && between(one.day, day) <= 7 && (!one.recorded || one.recorded >= day));
   return {
-    today: day, club: club.name, director: club.director, country: "ES", currency: "EUR", marks,
+    today: day, club: club.name, director: club.director, country: "ES", course: { start: 9, end: 6, ask: 5 }, off: [], currency: "EUR", marks,
     open: Array.from({ length: 7 }, (_, n) => plus(day, n)).some((one) => !isOff(one) && isoWeekday(one) <= 5),
     groups: club.groups.map((group) => ({
-      id: group.id, name: group.name, look: looks.get(group.id)!, capacity: group.capacity, fee: group.price * 100, next: next(group), coaches: [group.coach], competes: Boolean(group.competes),
+      id: group.id, name: group.name, look: looks.get(group.id)!, capacity: group.capacity, fee: group.price * 100, next: next(group), coaches: [group.coach], competes: Boolean(group.competes), sport: null,
       slots: group.days.map((one) => ({ day: one, time: group.time })), taken: club.girls.filter((one) => one.group === group.id && isIn(one) && one.from <= plus(day, 14)).length,
     })),
     gymnasts: known.map((one) => ({

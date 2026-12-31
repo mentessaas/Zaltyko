@@ -67,6 +67,7 @@ const CANDIDATES = {
   group_season: "docs/deployment/candidates/20261227160000_group_seasons_candidate.sql",
   extra_charges: "docs/deployment/candidates/20261228180000_extra_charges_candidate.sql",
   licences: "docs/deployment/candidates/20261229100000_federation_licences_candidate.sql",
+  trial_booking: "docs/deployment/candidates/20261231150000_trial_bookings_candidate.sql",
   element_library: "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
 } as const;
 /**

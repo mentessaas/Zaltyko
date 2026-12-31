@@ -108,6 +108,9 @@ const VALUES: Record<string, Record<string, unknown>> = {
     id: id(44), year: 2027, holder: "athlete", staff_profile_id: null, kind: "Autonómica", charge_name: "Licencia 2027", family_cents: 6500, federation_cents: 6000,
     state: "missing", lacks: ["photo"], told_on: "2027-01-10", requested_on: null, held_on: null,
   },
+  trial_bookings: {
+    id: id(45), request_id: id(26), group_id: null, session_id: null, sport: null, experience: "none", state: "talk", offered_until: null, reminded_at: null, version: 1,
+  },
   // Biblioteca de elementos (candidato 20261119120500, sin aplicar): nota de la academia.
   academy_element_notes: {
     id: id(50), catalog_element_id: ACTIVATED_IDS.catalogElement, note: "Synthetic coaching note", revision: 1,
