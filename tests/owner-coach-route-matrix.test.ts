@@ -790,6 +790,7 @@ const outsideOwnerSurface: Record<string, string> = {
   "DELETE account/route.ts": "cada persona borra su propia cuenta",
   "PUT coach/account/route.ts": "la entrenadora abre o cambia su propia ficha",
   "DELETE coach/account/route.ts": "la entrenadora borra su propio espacio",
+  "POST screen-error/route.ts": "una pantalla rota avisa al servidor; no lee ni devuelve nada",
   "GET coach/plans/route.ts": "la entrenadora lee sus propios planes",
   "POST coach/plans/route.ts": "la entrenadora guarda un plan suyo",
   "GET coach/plans/[planId]/route.ts": "la entrenadora lee un plan suyo (el de otra es un 404)",

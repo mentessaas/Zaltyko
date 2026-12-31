@@ -105,7 +105,7 @@ const PATH: Record<NextPendingKey, Record<SupportedLocale, Step>> = {
       button: "Crear tu primer grupo",
       name: "Tus grupos",
       gain: "El horario, las listas y las cuotas van por grupo: cada uno con su maillot, para reconocerlo de un vistazo.",
-      how: ["Ponle nombre como lo llamáis en el pabellón, por ejemplo «Base 1».", "Mete en él a sus gimnastas.", "Repite con los demás: no hace falta hacerlos todos hoy."],
+      how: ["Ponle el nombre que usan en el pabellón, por ejemplo «Base 1».", "Mete en él a sus gimnastas.", "Repite con los demás: no hace falta hacerlos todos hoy."],
     },
     en: {
       button: "Create your first group",
