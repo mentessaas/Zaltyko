@@ -193,13 +193,13 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
         <p id={`${id}-count`} role="status" className="mt-4 text-club-soft">
           {!found
             ? "Buscando…"
-            : !found.edition
-              ? "Todavía no hay elementos revisados."
             : shown.length
               ? `${shown.length === 1 ? "1 elemento" : `${shown.length} elementos`}${found.truncated ? ". Hay más: escribe parte del nombre" : ""}`
               : family && found.elements.length
                 ? `Ninguno con ese nombre en ${(BODY_GROUPS[family] ?? "").toLowerCase()}. Mira en «Todas».`
-                : "No hay ninguno con ese nombre en este aparato."}
+                : details && !found.edition
+                  ? "Todavía no hay elementos revisados."
+                  : "No hay ninguno con ese nombre en este aparato."}
         </p>
       )}
 
