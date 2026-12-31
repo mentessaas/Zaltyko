@@ -738,6 +738,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   // «Tu semana»: owner or admin with every site, and only with its switch on (tests/business-week-routes.test.ts).
   "POST owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
   "DELETE owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
+  "PUT owner/club-rules/route.ts": { guard: "resolveOwnerScope" },
   // Who pays and the adults of a family: owner or admin with every site, checked again in the transaction (tests/family-adults-*.test.ts).
   "POST owner/families/payers/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },

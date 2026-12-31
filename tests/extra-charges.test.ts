@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { isExtraChargesEnabled } from "@/modules/extra-charges/config";
 import { prepareExtraSchema } from "@/modules/extra-charges/application/extra-charges";
-import { cleanName, EXTRA_KINDS, linesOf, NAME_MAX, proposedName, sameThing, seasonStart, slices, wasHere } from "@/modules/extra-charges/domain/extra-charge";
+import { seasonOf, SPANISH_COURSE } from "@/modules/club-rules/domain/course";
+import { cleanName, EXTRA_KINDS, linesOf, NAME_MAX, proposedName, sameThing, slices, wasHere } from "@/modules/extra-charges/domain/extra-charge";
 import { OPTIONAL_INCLUDED_EXPORT_TABLES } from "@/modules/data-rights/application/catalog";
 
 const FILE = "20261228180000_extra_charges_candidate.sql";
@@ -17,7 +18,7 @@ const id = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, "0")
 
 describe("the rules of what is charged besides the month", () => {
   it("begins the season in August and proposes the name of the one that runs", () => {
-    expect(["2026-07-31", "2026-08-01", "2026-12-28", "2027-06-30"].map(seasonStart)).toEqual([2025, 2026, 2026, 2026]);
+    expect(["2026-07-31", "2026-08-01", "2026-12-28", "2027-06-30"].map((day) => seasonOf(day, SPANISH_COURSE).name)).toEqual(["2025-26", "2026-27", "2026-27", "2026-27"]);
     expect(proposedName("enrolment", "2026-12-28")).toBe("Matrícula 2026-27");
     expect(proposedName("enrolment", "2099-09-01")).toBe("Matrícula 2099-00");
     // A licence ends with the year.

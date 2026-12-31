@@ -1,3 +1,5 @@
+import { seasonOf, SPANISH_COURSE, type Course } from "@/modules/club-rules/domain/course";
+
 /**
  * What a club charges besides the month. Pure: the same rules on the screen, before anything is prepared, and in the server.
  * No price is ever ours: every club has its own and every federation too.
@@ -35,13 +37,9 @@ export const KINDS: Readonly<Record<ExtraKind, KindWords>> = {
   other: { label: "Otra cosa", hint: "Le pones tú el nombre", one: "cobro", many: "cobros", done: "preparado", doneMany: "preparados", ask: "¿Qué es?", example: "Campus de Semana Santa", already: "lo tienen ya" },
 };
 
-/** The first year of the season that is running: it begins in August, when a club takes its enrolments. */
-export const seasonStart = (today: string): number => Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 8 ? 1 : 0);
-
 /** A name to begin with, which she can change. A licence ends with the year: in December the one that is asked for is the next. */
-export function proposedName(kind: ExtraKind, today: string): string {
-  const year = seasonStart(today);
-  if (kind === "enrolment") return `Matrícula ${year}-${String((year + 1) % 100).padStart(2, "0")}`;
+export function proposedName(kind: ExtraKind, today: string, course: Course = SPANISH_COURSE): string {
+  if (kind === "enrolment") return `Matrícula ${seasonOf(today, course).name}`;
   if (kind === "licence") return `Licencia ${Number(today.slice(0, 4)) + (today.slice(5, 7) === "12" ? 1 : 0)}`;
   return kind === "kit" ? "Maillot de competición" : "";
 }
@@ -51,7 +49,7 @@ export const cleanName = (written: string): string => written.replace(/\s+/gu, "
 export const sameThing = (one: string, other: string): boolean => cleanName(one).toLocaleLowerCase("es") === cleanName(other).toLocaleLowerCase("es");
 
 /** Whoever was in the club before this season began. */
-export const wasHere = (since: string | null, today: string): boolean => since !== null && since < `${seasonStart(today)}-08-01`;
+export const wasHere = (since: string | null, today: string, course: Course = SPANISH_COURSE): boolean => since !== null && since < seasonOf(today, course).from;
 
 /** So many days to pay, unless the club says another. */
 export const DAYS_TO_PAY = 15;
@@ -119,8 +117,8 @@ export interface ExtraLine {
 }
 
 /** What each one pays. The server works it out again and refuses a total that is not the one she saw. */
-export const linesOf = (gymnasts: readonly Pick<ExtraGymnast, "athleteId" | "since">[], draft: Pick<ExtraDraft, "cents" | "returningCents">, today: string): ExtraLine[] =>
-  gymnasts.map(({ athleteId, since }) => ({ athleteId, cents: draft.returningCents !== null && wasHere(since, today) ? draft.returningCents : draft.cents }));
+export const linesOf = (gymnasts: readonly Pick<ExtraGymnast, "athleteId" | "since">[], draft: Pick<ExtraDraft, "cents" | "returningCents">, today: string, course: Course = SPANISH_COURSE): ExtraLine[] =>
+  gymnasts.map(({ athleteId, since }) => ({ athleteId, cents: draft.returningCents !== null && wasHere(since, today, course) ? draft.returningCents : draft.cents }));
 
 /** Slices for one request each: a family is never split, and its sisters go in the same invoice. */
 export function slices<T extends { familyId: string | null }>(gymnasts: readonly T[], size = AT_ONCE): T[][] {
