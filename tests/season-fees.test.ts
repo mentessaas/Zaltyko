@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { SPANISH_COURSE, type Course } from "@/modules/club-rules/domain/course";
 import { isSeasonFeesEnabled } from "@/modules/season-fees/config";
-import { canPayAtOnce, dueIn, instalmentName, isOfSeason, monthsOf, nextMonth, onceName, onceOf, proposedDays, seasonFeeSchema, split, totalOf, type SeasonFee } from "@/modules/season-fees/domain/season-fee";
+import { canPayAtOnce, comingFor, dueIn, instalmentName, isOfSeason, monthsOf, nextMonth, onceName, onceOf, proposedDays, seasonFeeSchema, split, totalOf, type SeasonFee } from "@/modules/season-fees/domain/season-fee";
 
 const CHILE: Course = { start: 3, end: 12, ask: 11 };
 const FEE: SeasonFee = {
@@ -99,6 +99,17 @@ describe("a course in instalments", () => {
     expect(nextMonth([FEE], ["curso 2026-27, plazo 1 de 3"], "2026-10")).toBe("2027-01");
     expect(nextMonth([FEE, { ...FEE, instalments: [{ dueOn: "2026-12-01", cents: 1 }, { dueOn: "2027-02-01", cents: 1 }] }], [], "2026-11")).toBe("2026-12");
     expect(nextMonth([FEE], [], "2027-05")).toBeNull();
+  });
+
+  it("shows a family what is to come, and not what is written down, gone by or paid at once", () => {
+    const days = (girlOf: ReturnType<typeof girl>, today: string, fee = FEE) => comingFor(fee, girlOf, today).map(({ at, dueOn }) => [at, dueOn]);
+    expect(comingFor(FEE, girl("a"), "2026-09-02")[1]).toEqual({ at: 1, of: 3, dueOn: "2027-01-20", cents: 24_100 });
+    expect(days(girl("a", undefined, [instalmentName(FEE, 0)]), "2026-10-02")).toEqual([[1, "2027-01-20"], [2, "2027-04-15"]]);
+    // The club has not prepared it and its day has gone by: it will be seen as a fee, with its new day, and not as something to come.
+    expect(days(girl("a"), "2027-01-21")).toEqual([[2, "2027-04-15"]]);
+    expect(days(girl("a", undefined, [onceName(FEE)]), "2026-10-02")).toEqual([]);
+    expect(days(girl("abril", "2027-01-25"), "2027-01-02")).toEqual([[2, "2027-04-15"]]);
+    expect(days(girl("abril", "2027-01-25"), "2027-01-02", { ...FEE, joining: "all" })).toEqual([[1, "2027-01-20"], [2, "2027-04-15"]]);
   });
 
   it("is off by default, and needs the charges besides the month", () => {

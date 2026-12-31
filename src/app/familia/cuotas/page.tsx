@@ -22,6 +22,8 @@ import {
   getFamilyFees,
   type FamilyAcademyFees,
 } from "@/modules/family-portal/application/family-portal-reads";
+import { getFamilyDiscounts } from "@/modules/sister-discount/application/family-sister-discount";
+import { getFamilyInstalments } from "@/modules/season-fees/application/family-instalments";
 import {
   FAMILY_AUTOMATIC_COLLECTION_CLOSED,
   type FamilyAutomaticCollectionModes,
@@ -180,13 +182,23 @@ export default async function FamilyFeesPage() {
   ]);
 
   if (isNewUiEnabled()) {
-    // Without the names the fees are still right.
-    const owners = await resolveFamilyPortalAccess({ userId: user.id })
-      .then((access) => getFeeOwners({ userId: user.id, access, fees: academies }))
-      .catch((error: unknown) => {
-        logger.error("family_portal.fee_owners_failed", error);
+    // Without the names, or without what is to come, the fees are still right.
+    const [owners, coming, discounts] = await Promise.all([
+      resolveFamilyPortalAccess({ userId: user.id })
+        .then((access) => getFeeOwners({ userId: user.id, access, fees: academies }))
+        .catch((error: unknown) => {
+          logger.error("family_portal.fee_owners_failed", error);
+          return {};
+        }),
+      getFamilyInstalments({ userId: user.id }).catch((error: unknown) => {
+        logger.error("family_portal.instalments_failed", error);
         return {};
-      });
+      }),
+      getFamilyDiscounts({ userId: user.id }).catch((error: unknown) => {
+        logger.error("family_portal.discounts_failed", error);
+        return {};
+      }),
+    ]);
     return (
       <FamilyShell
         active="fees"
@@ -201,6 +213,8 @@ export default async function FamilyFeesPage() {
           automaticCollectionModes={automaticCollectionModes}
           sepaCollectsAutomatically={isFamilyAutomaticSepaCollectionFlagEnabled()}
           receiptLinks={receiptLinks}
+          coming={coming}
+          discounts={discounts}
           now={new Date()}
         />
       </FamilyShell>
