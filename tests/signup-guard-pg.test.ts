@@ -10,8 +10,11 @@ import { db } from "@/db";
 import { assertDisposablePostgres, disposablePgEnabled } from "./helpers/disposable-postgres";
 import { seedAcademy } from "./helpers/group-class-fixture";
 
-const candidate = () =>
-  readFileSync(resolve(process.cwd(), "docs/deployment/candidates/20261231160000_signup_guard_candidate.sql"), "utf8");
+const candidate = (name: string) =>
+  db.execute(sql.raw(readFileSync(resolve(process.cwd(), "docs/deployment/candidates", name), "utf8")));
+const exists = async (name: string) =>
+  Boolean((await db.execute(sql`select to_regclass(${name}) as found`)).rows[0]!.found);
+let familyInstalledHere = false;
 
 const REFUSED = { error: { http_code: 429, message: "signup_limit_reached" } };
 
@@ -32,11 +35,20 @@ const times = async (n: number, ip: string) => {
 describe.skipIf(!disposablePgEnabled)("the brake for robots at sign-up, on disposable PostgreSQL", () => {
   beforeAll(async () => {
     assertDisposablePostgres();
-    await db.execute(sql.raw(candidate()));
+    if (!(await exists("zaltyko.organization_member_invitations"))) await candidate("20261105120000_canonical_team_access_candidate.sql");
+    if (!(await exists("zaltyko.family_notices"))) {
+      await candidate("20261114121500_family_access_notices_candidate.sql");
+      familyInstalledHere = true;
+    }
+    await candidate("20261231160000_signup_guard_candidate.sql");
   });
   afterAll(async () => {
+    if (!disposablePgEnabled) return;
     await db.execute(sql`drop function if exists zaltyko.before_user_created(jsonb)`);
     await db.execute(sql`drop table if exists zaltyko.signup_attempts`);
+    if (familyInstalledHere)
+      await db.execute(sql`drop table zaltyko.guardian_notification_preferences, zaltyko.family_notice_recipients,
+        zaltyko.family_notices, zaltyko.guardian_access_invitations`);
   });
 
   it("lets ten in from one connection, refuses the next and leaves the others alone", async () => {
