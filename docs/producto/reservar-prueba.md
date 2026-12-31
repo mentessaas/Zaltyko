@@ -41,7 +41,7 @@ the record is in the group. If the club closes a group, its line stays and nobod
 ## Emails
 
 To whoever booked, one for each thing: confirm, the club says yes (when it wants to decide), a place, the day before (from nine, not to whoever booked in the last 20 hours), class
-cancelled, discarded. Changing the day sends none. The first one goes to an address that nobody has proved, so nothing typed in the page goes in them, but for a first name made only of letters. What does not go out is tried again for two days.
+cancelled, discarded. Changing the day sends none. The first one goes to an address that nobody has proved, so nothing typed in the page goes in them, but for a first name made only of letters. What does not go out is tried again in the next rounds, six times in a row and then once a day, for two days.
 A class that is moved to another hour is right in the page and in the reminder, and gets no message of its own.
 
 ## The job
@@ -55,6 +55,8 @@ once, but nothing expires, nobody is reminded and nothing is tried again.
 - [ ] A coach of each sport reads what is ours.
 - [ ] The privacy policy says what is kept here: the sport, whether they have done gymnastics, and the emails of a booking.
 - [ ] Requests are kept until the club erases them. A line that nobody looks at can grow old: decide after how many months.
+- [ ] Brevo adds an open pixel and its own links to every email of Zaltyko. The code asks that nobody is followed by name (`contactPixelTrackingConsent: false`), but Brevo only heeds it
+      with the per-contact pixel tracking consent on in the account. Elvis turns it on, and the privacy policy says what is left: anonymous counts.
 - [ ] There is no captcha. The limits: ten an hour by network address, three by email, thirty by link, three open by email in a club, and nothing is held without a mailbox that answers. Check that the
       proxy replaces `x-forwarded-for`: the limit by network address depends on it.
 
