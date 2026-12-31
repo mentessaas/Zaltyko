@@ -12,7 +12,8 @@ Code: `src/modules/season-fees/`, `src/components/club/fees/{SeasonFeeForm,Seaso
 2. **«Preparar las cuotas de octubre», the button of every month.** The instalment that falls in that month goes with the fees of the others. In the months
    between, that group pays nothing.
 3. **«¿Alguna lo paga de una vez?»** Only before her first instalment.
-4. The family sees each one by its name when it is prepared: «Curso 2026-27, plazo 1 de 3».
+4. The family sees each one by its name when it is prepared: «Curso 2026-27, plazo 1 de 3». Below, in «Los próximos plazos de Alma», the ones to come,
+   with their day and price. They are in no total, because nobody owes them yet.
 
 ## The rules
 
@@ -29,8 +30,11 @@ Code: `src/modules/season-fees/`, `src/components/club/fees/{SeasonFeeForm,Seaso
 - **Nothing is taken from the browser:** gymnasts, price and day are worked out again, one at a time for each group.
 - Back to the month at any moment: what is written down stays.
 
+- **What is to come is seen only by who pays in that home:** the reading finds out by itself what the account may see, and the query checks it again. An
+  instalment that the club did not prepare in time is not «to come»: it is seen as a fee when the club prepares it, with its new day.
+
 ## Not here
 
-- The family does not see the instalments that are still to come, only the ones that are prepared.
-- Charging the whole course to who leaves: whether a club may do it is a question for its adviser. A deposit, a surcharge, a discount for sisters.
+- The instalments to come in the app of the phone: only on the web (`getFamilyInstalments`).
+- Charging the whole course to who leaves: whether a club may do it is a question for its adviser. A deposit, a surcharge. The discount for sisters is in `descuento-hermanas.md`.
 - Changing the amount of each instalment one by one. Sisters in the same group go in one invoice; in two groups, in two.

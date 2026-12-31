@@ -748,6 +748,7 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/extra-charges/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   // The register of federation licences: owner or administrator with every site, checked again in the transaction (tests/licences-*.test.ts).
   // The course in instalments: the same door, and the group and the site checked again in the transaction (tests/season-fees*.test.ts).
+  "PUT owner/sister-discount/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "POST owner/season-fees/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "PUT owner/groups/[groupId]/season-fee/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
   "POST owner/licences/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/extra-charges/http.ts" },
