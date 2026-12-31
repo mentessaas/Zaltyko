@@ -1,5 +1,5 @@
 import { monthOfCourse, monthsLeft, monthWord, type Course } from "@/modules/club-rules/domain/course";
-import { CLUB_SPORTS, SPORT_WORDS, type ClubSport } from "@/modules/club-rules/domain/rules";
+import { CLUB_SPORTS, sportWords, type ClubSport } from "@/modules/club-rules/domain/rules";
 import { daysBetween, mondayOf, plus, weekday } from "@/modules/group-season/domain/dates";
 import { fullDay } from "@/modules/group-season/domain/words-of-days";
 
@@ -148,6 +148,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
   const all: Array<Omit<Advice, "area">> = [];
   const month = Number(today.slice(5, 7));
   const date = Number(today.slice(8));
+  const sportName = sportWords(facts.country);
   /** The first day of the course, in the month in which it begins. */
   const begins = beginsNow(today, course);
   const asks = course !== null && month === course.ask;
@@ -235,7 +236,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
           : has === false
             ? `Ahora no queda sitio en los grupos de la edad de ${name}. Si quieres, te apunto y te escribo cuando haya una plaza.`
             : between
-              ? `Tenemos sitio en ${listed(between.map((sport) => SPORT_WORDS[sport]))}. ¿Qué le apetece probar a ${name}? Según lo que me digas, te propongo un día.`
+              ? `Tenemos sitio en ${listed(between.map((sport) => sportName[sport]))}. ¿Qué le apetece probar a ${name}? Según lo que me digas, te propongo un día.`
               : `¿Qué tardes te vienen bien? Te digo en qué grupo puede probar ${name} y qué día.`;
         return {
           id: one.id, name: one.asks, group: group?.id ?? null, phone: one.phone, email: one.email,
@@ -301,7 +302,7 @@ export function adviceFor(facts: ClubFacts): Advice[] {
       people: [],
       message: {
         to: "Tu Instagram",
-        text: `Aún quedan plazas en ${facts.club}:\n${empty.map(({ group, n }) => `· ${group.name}${mixed && group.sport ? `, ${SPORT_WORDS[group.sport]}` : ""}${ages(group)}: ${hours(group)}.${n <= 3 ? ` ${n === 1 ? "Queda una plaza" : `Quedan ${count(n)} plazas`}.` : ""}`).join("\n")}\nVen a probar una clase. ${link ? `Pídela aquí: ${link}` : "Escríbenos y te decimos qué día."}`,
+        text: `Aún quedan plazas en ${facts.club}:\n${empty.map(({ group, n }) => `· ${group.name}${mixed && group.sport ? `, ${sportName[group.sport]}` : ""}${ages(group)}: ${hours(group)}.${n <= 3 ? ` ${n === 1 ? "Queda una plaza" : `Quedan ${count(n)} plazas`}.` : ""}`).join("\n")}\nVen a probar una clase. ${link ? `Pídela aquí: ${link}` : "Escríbenos y te decimos qué día."}`,
       },
       open: { place: "schedule", label: "Ver el horario" },
       sources: [ours("Enseñar solo lo que tiene sitio, con edad, día y hora.")],

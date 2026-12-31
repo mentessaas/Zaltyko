@@ -415,6 +415,10 @@ const omittedColumnReasons: Record<string, string> = {
     "The public link token is a live access credential; the link's site, state and dates are included.",
   "admission_requests.submission_id":
     "This client retry key is operational metadata and is not needed to interpret the request.",
+  "trial_bookings.key":
+    "What opens the page of a booking is a live access credential; the booking itself is included.",
+  "trial_bookings.mail":
+    "The message that is about to go out is operational metadata; the state of the booking is included.",
   "guardian_access_invitations.token_sha256":
     "The hash of a family portal invitation link is access-control material; the invitation's guardian, email, state and dates are included.",
   "guardian_access_invitations.accepted_by_user_id":
@@ -900,7 +904,7 @@ const GROUP_SEASON_ANSWERS_PROJECTION = `(
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "licences" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "licences" | "trial_booking" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -1134,6 +1138,18 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
           "id organization_id year holder athlete_id staff_profile_id kind charge_name family_cents federation_cents state lacks told_on requested_on held_on created_by_member_id created_at updated_at",
         // A list of four known words.
         projections: { lacks: "to_jsonb(lacks)" },
+        orderBy: ["id"],
+      }),
+    ],
+  },
+  {
+    // The trials that families book by themselves (candidate 20261231150000, not applied). Who asked is in admission_requests.
+    module: "trial_booking",
+    tables: [
+      includedTable({
+        name: "trial_bookings",
+        expectedColumns: "id organization_id request_id group_id session_id sport experience state key turn_at offered_until mail reminded_at version created_at updated_at",
+        omit: ["key", "mail"],
         orderBy: ["id"],
       }),
     ],

@@ -9,6 +9,8 @@ import { isFamilyAccessFlagOn } from "@/modules/family-access/domain/family-acce
 import { listSeasonGroups } from "@/modules/group-season/application/season-service";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
+
 import { ClubShell } from "../ClubShell";
 import { ClubHome } from "./ClubHomeLazy";
 
@@ -18,15 +20,17 @@ export async function ClubHomeScreen({
   userId,
   inviting = false,
   newGroup = false,
+  openTrials = false,
 }: {
   scope: OwnerScope;
   userId: string;
   inviting?: boolean;
   newGroup?: boolean;
+  openTrials?: boolean;
 }) {
   const { member, organization, locations } = scope;
   const locationId = locations[0]?.id;
-  const [home, canWrite, questions, seasons, families, rules] = await Promise.all([
+  const [home, canWrite, questions, seasons, families, rules, trials] = await Promise.all([
     getClubHome(scope, userId),
     scope.member.role === "coach" ? false : areFamilyAnswersAvailable(),
     listJobQuestions({ organizationId: scope.organization.id, userId }),
@@ -51,6 +55,7 @@ export async function ClubHomeScreen({
           return null;
         })
       : null,
+    isTrialBookingOffered(),
   ]);
   return (
     <ClubShell
@@ -71,6 +76,8 @@ export async function ClubHomeScreen({
         seasons={seasons}
         families={families}
         rules={rules}
+        trials={trials}
+        openTrials={openTrials}
       />
     </ClubShell>
   );

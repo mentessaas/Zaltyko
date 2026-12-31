@@ -7,6 +7,7 @@ import { OwnerTrialRequestsWorkspace } from "@/components/owner-dashboard/OwnerT
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { createClient } from "@/lib/supabase/server";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +75,7 @@ export default async function OwnerTrialRequestsPage({
         organizationName={scope.organization.name}
         locations={scope.locations.map((location) => ({ id: location.id, name: location.name }))}
         initialLocationId={query.data.locationId ?? null}
+        books={await isTrialBookingOffered()}
       />
     </OwnerWorkspacePageShell>
   );

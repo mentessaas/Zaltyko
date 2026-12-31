@@ -114,6 +114,11 @@ export function ClassPanel({
   return (
     <>
       <GroupPanel look={item.look} name={item.name} facts={facts} live={live}>
+        {item.visitors?.length && !item.cancelled ? (
+          <p className="mb-3 text-lg font-semibold">
+            {item.visitors.length === 1 ? "Viene a probar" : "Vienen a probar"}: {list.format(item.visitors)}. No {item.visitors.length === 1 ? "sale" : "salen"} en la lista.
+          </p>
+        ) : null}
         {item.cancelled ? (
           <p className="text-lg">Esta clase está cancelada. No hay lista que pasar.</p>
         ) : item.gymnasts.length === 0 ? (

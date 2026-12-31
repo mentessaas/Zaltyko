@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import { ADVICE_IDS, ADVICE_NAMES } from "@/modules/business-week/domain/advice-ids";
 import { MONTH_WORDS, monthWord, type Course } from "@/modules/club-rules/domain/course";
-import { CLUB_SPORTS, SPORT_WORDS, type ClubRules, type ClubRulesView, type ClubSport } from "@/modules/club-rules/domain/rules";
+import { CLUB_SPORTS, type ClubRules, type ClubRulesView, type ClubSport } from "@/modules/club-rules/domain/rules";
 
 import { ClubButton } from "../controls";
 import { fieldClass, toggled } from "../schedule/fields";
@@ -27,7 +27,7 @@ const ASKED: ReadonlyArray<[keyof Course, string]> = [
 ];
 
 /** What Zaltyko proposes and the club can have otherwise. Only what is different is kept, so going back is leaving it as it was. */
-export function RulesForm({ organizationId, view: { seen, rules, proposed, groups }, onClose, onSaved }: RulesFormProps) {
+export function RulesForm({ organizationId, view: { seen, rules, proposed, groups, words }, onClose, onSaved }: RulesFormProps) {
   const [months, setMonths] = useState<Months>(rules.course ?? proposed ?? NO_MONTHS);
   const [sports, setSports] = useState<Record<string, ClubSport | "">>(() => Object.fromEntries(groups.map(({ id, known }) => [id, rules.sports[id] ?? known ?? ""])));
   const [off, setOff] = useState(rules.off);
@@ -42,6 +42,7 @@ export function RulesForm({ organizationId, view: { seen, rules, proposed, group
     if (changed && (!start || !end || !ask)) return setError("Di los tres meses del curso.");
     if (changed && start === end) return setError("El curso no puede empezar y acabar en el mismo mes.");
     const asked: ClubRules = {
+      ...rules,
       course: changed && start && end && ask ? { start, end, ask } : null,
       off,
       sports: Object.fromEntries(groups.flatMap(({ id, known }) => { const sport = sports[id]; return sport && sport !== known ? [[id, sport]] : []; })),
@@ -95,7 +96,7 @@ export function RulesForm({ organizationId, view: { seen, rules, proposed, group
               <select value={sports[id]} onChange={({ target: { value } }) => setSports({ ...sports, [id]: value as ClubSport | "" })} className={fieldClass}>
                 {known ? null : <option value="">Sin decir</option>}
                 {CLUB_SPORTS.map((sport) => (
-                  <option key={sport} value={sport}>{SPORT_WORDS[sport]}</option>
+                  <option key={sport} value={sport}>{words[sport]}</option>
                 ))}
               </select>
             </label>

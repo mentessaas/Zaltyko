@@ -810,6 +810,8 @@ const ACTIVATED_CANDIDATES = [
   "20261228180000_extra_charges_candidate.sql",
   // The federation licences of each year (not applied yet).
   "20261229100000_federation_licences_candidate.sql",
+  // The trials that families book (not applied yet).
+  "20261231150000_trial_bookings_candidate.sql",
   // Biblioteca de elementos (sin aplicar): exige niveles y guiones ya instalados
   // con su forma exacta; luego las notas de la academia.
   "20261119120000_element_library_candidate.sql",
@@ -1135,7 +1137,7 @@ describeDisposablePg("academy export with the modules activated on 2026-11-12", 
         "athlete_level_passes", "athlete_skill_progress", "skill_elements", "skill_levels", "skill_templates",
         "payment_reminders", "payment_reminder_settings", "assistant_settings", "group_seasons", "federation_licences", "extra_charges",
         "family_notice_athletes", "family_notice_questions", "family_notice_recipients", "family_notices", "guardian_notification_preferences", "guardian_access_invitations",
-        "admission_requests", "admission_links",
+        "trial_bookings", "admission_requests", "admission_links",
         "session_plan_objectives", "session_plan_blocks", "session_plans", "class_plan_templates",
         "athlete_observations", "athlete_objective_status_history", "athlete_objectives",
         "session_staff_overrides", "class_template_staff",
