@@ -9,6 +9,7 @@ import { TodaySnapshotSaver } from "@/components/attendance/TodaySnapshotSaver";
 import { OwnerAttendanceManager } from "@/components/owner-dashboard/OwnerAttendanceManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { signInHref } from "@/lib/auth/sign-in-href";
 import { createClient } from "@/lib/supabase/server";
 import { getOwnerAttendanceSessionOptions } from "@/modules/attendance/application/owner-attendance-sessions";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
@@ -62,9 +63,9 @@ export default async function OwnerAttendancePage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login?next=/owner/attendance");
-
   const raw = await searchParams;
+  if (!user) redirect(signInHref("/owner/attendance", raw));
+
   const query = querySchema.safeParse({
     organizationId:
       typeof raw.organizationId === "string" ? raw.organizationId : undefined,

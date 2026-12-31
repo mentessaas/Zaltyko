@@ -7,6 +7,7 @@ import { MonthFeesScreen } from "@/components/club/fees/MonthFeesScreen";
 import { OwnerMonthlyInvoicesManager } from "@/components/owner-dashboard/OwnerMonthlyInvoicesManager";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
 import { isNewUiEnabled } from "@/lib/club-ui/flag";
+import { signInHref } from "@/lib/auth/sign-in-href";
 import { createClient } from "@/lib/supabase/server";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
@@ -55,9 +56,9 @@ export default async function OwnerMonthlyInvoicesPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login?next=/owner/monthly-invoices");
-
   const raw = await searchParams;
+  if (!user) redirect(signInHref("/owner/monthly-invoices", raw));
+
   const query = querySchema.safeParse({
     organizationId:
       typeof raw.organizationId === "string" ? raw.organizationId : undefined,

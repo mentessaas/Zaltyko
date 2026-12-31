@@ -16,11 +16,12 @@ function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
     if (statSync(path).isDirectory()) return files(path);
-    return /\.(tsx|css|html)$/.test(name) ? [path] : [];
+    return /\.(tsx?|css|html)$/.test(name) ? [path] : [];
   });
 }
 
-const found = [...files("src"), "public/offline.html"]
+// Pages written by hand, outside the components: nobody looked at them, and one kept the old look for a week.
+const found = [...files("src"), "public/offline.html", "middleware.ts"]
   .filter((path) => OLD_LOOK.test(readFileSync(path, "utf8")))
   .map((path) => relative(".", path))
   .sort();
@@ -32,6 +33,14 @@ describe("the retired look", () => {
 
   it("leaves the list when a screen is redrawn: take it out of tests/fixtures/old-brand-files.json", () => {
     expect(oldFiles.filter((path) => !found.includes(path))).toEqual([]);
+  });
+
+  it("is not on the icon of the home screen nor on the bar of the browser", () => {
+    for (const icon of ["public/favicon.svg", "public/icons/icon.svg", "public/icons/icon-maskable.svg"]) {
+      const fills = readFileSync(icon, "utf8").match(/#[0-9a-f]{3,6}\b/gi) ?? [];
+      expect([...new Set(fills)], icon).toEqual(["#2340d9", "#fff"]);
+    }
+    expect(readFileSync("src/app/layout.tsx", "utf8")).not.toMatch(/name="theme-color"/);
   });
 
   it("is not what the guide of the sessions says", () => {

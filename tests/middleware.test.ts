@@ -128,6 +128,9 @@ describe("middleware", () => {
       expect(response.status).toBe(404);
       expect(response.headers.get("x-middleware-next")).toBeNull();
       expect(response.headers.get("Cache-Control")).toBe("no-store");
+      // Without a body or a type, a browser saves it as a file.
+      expect(response.headers.get("Content-Type")).toContain("text/html");
+      expect(await response.text()).toContain("No encontramos esta página");
       expect(response.headers.get("X-Robots-Tag")).toContain("noindex");
       expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(rateLimitMock).not.toHaveBeenCalled();
@@ -204,11 +207,9 @@ describe("middleware", () => {
     expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
     expect(body).toContain('href="/"');
     expect(body).not.toContain("other.invalid");
-    // Página mínima «Magnesio sobre tapiz» para personas: CSS en línea con
-    // valores del mundo y sin recursos externos (fuentes, scripts, enlaces).
+    // For people: the brand (DESIGN.md) in a plain <style>, and nothing from outside.
     expect(body).toContain("<style>");
-    expect(body).toContain("#1E3FA8");
-    expect(body).toContain("#F4F6F2");
+    expect(body).toContain("Gabarito");
     expect(body).not.toMatch(/<script|<link|https?:\/\//);
   });
 

@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 
 import { Line, Part, Words } from '@/components/club/controls';
-import { KeptNotice, Loading, Screen, Title, Trouble } from '@/components/club/Screen';
+import { KeptNotice, Loading, Screen, Trouble } from '@/components/club/Screen';
+import { Stage } from '@/components/club/Stage';
 import { useFamilyFees } from '@/lib/api/queries';
 import { useWho } from '@/lib/auth/SessionProvider';
 import { appNow } from '@/lib/demo';
@@ -25,21 +26,23 @@ export default function FamilyFeesScreen() {
   const any = academies.some(({ fees }) => fees.length);
   return (
     <Screen onRefresh={retry} refreshing={read.isRefetching}>
-      <Title
+      <Stage
+        of="cuotas"
         detail={
           academies.length
             ? 'Se pagan en el club, no desde aquí.'
             : 'Solo las ve quien las paga. Si eres tú, dilo en el club para que te las enseñen.'
         }
-      >
-        {owed.length
-          ? `Quedan ${owed.map(({ currency, cents }) => money(cents, currency)).join(' y ')} por pagar`
-          : any
-            ? 'Está todo pagado'
-            : academies.length
-              ? 'Todavía no hay cuotas'
-              : 'Las cuotas'}
-      </Title>
+        title={
+          owed.length
+            ? `Quedan ${owed.map(({ currency, cents }) => money(cents, currency)).join(' y ')} por pagar`
+            : any
+              ? 'Está todo pagado'
+              : academies.length
+                ? 'Todavía no hay cuotas'
+                : 'Las cuotas'
+        }
+      />
       <KeptNotice at={data.keptAt} />
       {academies.map((academy) => (
         <Academy key={academy.organizationId} academy={academy} owners={owners} named={academies.length > 1} />

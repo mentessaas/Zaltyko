@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { OwnerTrialRequestsWorkspace } from "@/components/owner-dashboard/OwnerTrialRequestsWorkspace";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
+import { signInHref } from "@/lib/auth/sign-in-href";
 import { createClient } from "@/lib/supabase/server";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
@@ -31,9 +32,9 @@ export default async function OwnerTrialRequestsPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/login?next=/owner/requests");
-
   const raw = await searchParams;
+  if (!user) redirect(signInHref("/owner/requests", raw));
+
   const query = querySchema.safeParse({
     organizationId: typeof raw.organizationId === "string" ? raw.organizationId : undefined,
     locationId: typeof raw.locationId === "string" && raw.locationId ? raw.locationId : undefined,

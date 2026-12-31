@@ -11,8 +11,8 @@ describe("health operational signal", () => {
 
   it("no presenta la autenticación de cron como prueba de ejecución", () => {
     const panel = readFileSync("src/app/status/StatusLivePanel.tsx", "utf8");
-    expect(panel).toContain('description: "Autenticación configurada para tareas programadas"');
-    expect(panel).toContain('configured: "Configurado"');
+    expect(panel).toContain('description: "Si están preparados para salir solos"');
+    expect(panel).toContain('configured: "Preparados"');
     expect(panel).toContain('? "configured"');
     expect(panel).not.toContain('description: "Configuración segura de tareas programadas"');
   });

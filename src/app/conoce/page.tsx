@@ -60,14 +60,14 @@ export default function KnowPage() {
             playsInline
             preload="none"
             aria-label="Vídeo: qué es Zaltyko, en menos de un minuto"
-            className="mx-auto aspect-[9/16] max-h-[620px] w-full max-w-[350px] rounded-[30px] bg-[#161a3a] object-cover"
+            className="mx-auto aspect-[9/16] max-h-[620px] w-full max-w-[350px] rounded-[30px] border-[6px] border-[#161a3a] bg-[#161a3a] object-cover"
           />
         }
         straight
       >
         <div className="mt-7 flex flex-wrap gap-2.5">
-          <ClubButton asChild tone="onGroup"><Link href="/demo?origen=conoce">Probar la demo</Link></ClubButton>
           <StartButton origin="conoce" onSunny />
+          <ClubButton asChild tone="ghost"><Link href="/demo?origen=conoce">Probar la demo</Link></ClubButton>
         </div>
       </WebHero>
 

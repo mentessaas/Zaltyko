@@ -21,18 +21,18 @@ type ServiceCard = {
 
 const statusLabel: Record<CheckStatus, string> = {
   checking: "Comprobando…",
-  operational: "Operativo",
-  configured: "Configurado",
+  operational: "Funciona",
+  configured: "Preparados",
   attention: "Requiere atención",
   unavailable: "No disponible",
 };
 
 const statusClasses: Record<CheckStatus, string> = {
-  checking: "text-muted-foreground",
-  operational: "text-emerald-700",
-  configured: "text-emerald-700",
-  attention: "text-amber-800",
-  unavailable: "text-red-700",
+  checking: "text-club-soft",
+  operational: "text-[#08754a]",
+  configured: "text-[#08754a]",
+  attention: "text-club-due",
+  unavailable: "text-club-due",
 };
 
 function getCards(status: CheckStatus, payload: HealthPayload | null): ServiceCard[] {
@@ -41,13 +41,13 @@ function getCards(status: CheckStatus, payload: HealthPayload | null): ServiceCa
 
   return [
     {
-      name: "API",
-      description: "Respuesta pública de Zaltyko",
+      name: "La web",
+      description: "Si Zaltyko contesta",
       status,
     },
     {
-      name: "Base de datos",
-      description: "Conectividad y lectura básica",
+      name: "Los datos",
+      description: "Si se pueden leer los de tu club",
       status:
         status === "checking"
           ? "checking"
@@ -56,8 +56,8 @@ function getCards(status: CheckStatus, payload: HealthPayload | null): ServiceCa
             : "unavailable",
     },
     {
-      name: "Automatizaciones",
-      description: "Autenticación configurada para tareas programadas",
+      name: "Los avisos automáticos",
+      description: "Si están preparados para salir solos",
       status:
         status === "checking"
           ? "checking"
@@ -102,19 +102,19 @@ export default function StatusLivePanel() {
     : null;
 
   return (
-    <div className="">
+    <div>
       <div className="grid gap-3 sm:grid-cols-3" role="region" aria-label="Estado de los servicios">
         {cards.map((card) => (
-          <div key={card.name} className="border-t-[3px] border-mat-night bg-white pt-4 text-left">
-            <p className="font-display text-xl font-extrabold uppercase leading-tight text-mat-night">{card.name}</p>
-            <p className="mt-1 text-sm text-ramp-600">{card.description}</p>
-            <p className={`mt-3 text-xs font-semibold ${statusClasses[card.status]}`} aria-live="polite">
+          <div key={card.name} className="rounded-[18px] bg-club-fill p-4 text-left">
+            <p className="font-club-display text-xl font-bold leading-tight">{card.name}</p>
+            <p className="mt-1 text-club-soft">{card.description}</p>
+            <p className={`mt-3 font-semibold ${statusClasses[card.status]}`} aria-live="polite">
               {statusLabel[card.status]}
             </p>
           </div>
         ))}
       </div>
-      <p className="mt-8 text-sm text-ramp-600" aria-live="polite">
+      <p className="mt-6 text-club-soft" aria-live="polite">
         {checkedAt ? `Última comprobación: ${checkedAt}` : "Comprobación en curso…"}
       </p>
     </div>
