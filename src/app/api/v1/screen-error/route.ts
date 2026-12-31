@@ -20,6 +20,8 @@ const screenErrorSchema = z
  * A screen that broke in somebody's browser. Whoever sees it may not be signed
  * in, so it is open: the middleware limits how often, and it only writes a line
  * in the log, which the watcher of the server reads.
+ *
+ * @route-auth public
  */
 export async function POST(request: Request) {
   if (!hasSameOrigin(request))

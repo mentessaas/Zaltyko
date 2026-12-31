@@ -1,4 +1,5 @@
 import { escapeHtml } from "@/lib/email/escape-html";
+import { emailFrame, paragraph, SENT_WITH } from "@/lib/email/frame";
 import { returnedFeeLabel } from "@/modules/family-collection/domain/dispute-effect";
 import { feePeriodLabel } from "@/modules/family-collection/domain/family-failure-notice";
 
@@ -275,13 +276,16 @@ export function renderReminder(
   const rawBody = substitute(bodyTemplate, variables).replace(/\n{3,}/g, "\n\n").trim();
   const text = `${rawBody}\n\n--\n${footer(context.academyName)}`;
 
-  const htmlBody = escapeHtml(rawBody).replace(/\n/g, "<br>");
-  const html = [
-    `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #111827; font-size: 16px; line-height: 1.55; max-width: 600px;">`,
-    `<p style="margin: 0 0 24px 0;">${htmlBody}</p>`,
-    `<p style="margin: 0; padding-top: 16px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: 12px;">${escapeHtml(footer(context.academyName))}</p>`,
-    `</div>`,
-  ].join("");
+  // The words are the club's; the amount on the cloth is what the family looks for.
+  const html = emailFrame({
+    subject,
+    from: context.academyName,
+    title: `Pendiente: ${variables.importe}`,
+    under: variables.concepto,
+    cloth: "noche",
+    body: rawBody.split(/\n{2,}/).map(paragraph).join(""),
+    footer: `${escapeHtml(footer(context.academyName))}<br>${escapeHtml(SENT_WITH)}`,
+  });
   return { subject, text, html };
 }
 

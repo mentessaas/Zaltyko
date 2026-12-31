@@ -5,6 +5,7 @@ import { Alert, Linking, Platform, Pressable, ScrollView, Switch, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Part, Words } from '@/components/club/controls';
+import { Stage } from '@/components/club/Stage';
 import { webUrl } from '@/lib/api/client';
 import { queryClient } from '@/lib/api/queries';
 import { useSession, useWho } from '@/lib/auth/SessionProvider';
@@ -56,9 +57,11 @@ export default function AccountScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ gap: 30, padding: 18, paddingBottom: bottom + 30 }}
     >
-      <Words selectable tone="soft">
-        {sample ? 'Estás en el club de ejemplo. No se guarda nada.' : (email ?? 'Tu cuenta de Zaltyko')}
-      </Words>
+      <Stage
+        of="zaltyko"
+        title={sample ? 'Club de ejemplo' : 'Tu cuenta'}
+        detail={sample ? 'Toca lo que quieras: no se guarda nada.' : (email ?? 'Tu cuenta de Zaltyko')}
+      />
 
       {session.clubs.length > 1 || (session.clubs.length && session.family) ? (
         <Part title="Qué quieres ver">

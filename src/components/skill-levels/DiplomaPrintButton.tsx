@@ -1,12 +1,8 @@
 "use client";
 
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
+import { ClubButton } from "@/components/club/controls";
 
 /** Abre el diálogo de impresión del navegador, desde donde se guarda también como PDF. */
 export function DiplomaPrintButton() {
-  return (
-    <button type="button" className={ownerUi.primaryButton} onClick={() => window.print()}>
-      Imprimir o guardar como PDF
-    </button>
-  );
+  return <ClubButton onClick={() => window.print()}>Imprimir o guardar en PDF</ClubButton>;
 }

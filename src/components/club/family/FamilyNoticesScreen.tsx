@@ -1,5 +1,6 @@
 import type { FamilyNoticesAcademy } from "@/modules/family-access/application/family-notice-reads";
 
+import { StageHeader } from "../EmptyStage";
 import { FamilyNotices } from "./FamilyNotices";
 import { FamilyShell } from "./FamilyShell";
 import { NoFamily } from "./NoFamily";
@@ -22,9 +23,12 @@ export function FamilyNoticesScreen({ user, academies }: FamilyNoticesScreenProp
     >
       {academies.length ? (
         <>
-          <h1 className="mb-4 mt-4 text-[31px] font-bold lg:text-[40px]">
-            {unread ? (unread === 1 ? "Tienes un aviso nuevo" : `Tienes ${unread} avisos nuevos`) : "Avisos del club"}
-          </h1>
+          <div className="mb-6 mt-4 lg:mb-8">
+            <StageHeader
+              of="familia"
+              title={unread ? (unread === 1 ? "Tienes un aviso nuevo" : `Tienes ${unread} avisos nuevos`) : "Avisos del club"}
+            />
+          </div>
           <FamilyNotices
             academies={academies.map(({ organizationId, organizationName, timezone, preferences, notices }) => ({
               organizationId,

@@ -90,6 +90,9 @@ group in the fees and the family's screen. After a week nobody reads the name of
    - **Club, with nothing yet:** `EmptyStage`, never a grey sentence.
    - **Club, a screen not redrawn yet:** its `PageHeader` takes the cloth of its section by itself.
    - **The door on a phone:** the cloth goes all around the form.
+   - **In the app:** `Stage` heads a screen without a group, `Doorway` is the yellow wall of the ones before a club, and
+     the first screen of the phone and the lock are that same yellow.
+   - **Pages written by hand** (`middleware.ts`, `public/offline.html`) and the icons follow this too: a test holds them.
 4. **What is over steps back.** A finished class or a saved list uses `worn`.
 5. **Never invent a fact.** No history is "Sin listas en los últimos 3 meses" (perhaps nobody took them), never "8 de 8" or "al día". Classes that nobody took the list of are
    "Sin listas todavía".

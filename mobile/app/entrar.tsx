@@ -1,4 +1,3 @@
-import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -8,24 +7,18 @@ import {
   Linking,
   Pressable,
   ScrollView,
-  StyleSheet,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { Button, useAnnounce, Words } from '@/components/club/controls';
 import { Mark } from '@/components/club/Icon';
+import { Doorway } from '@/components/club/Stage';
 import { webUrl } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/SessionProvider';
-import { LEOTARD_COLORS, LEOTARD_CUTS } from '@/lib/club-design';
 import { font, INK } from '@/lib/ui/theme';
-
-/** The wall of the web's home: always by day, like it. */
-const WALL = LEOTARD_COLORS[6].light;
-const WAVE = LEOTARD_CUTS[2].path;
 
 /** The web tells her to come back here once she has her password, instead of opening her club there. */
 const FORGOTTEN = `/auth/forgot-password?next=${encodeURIComponent('/auth/redirect?origen=app')}`;
@@ -86,14 +79,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: WALL }}>
-      {/* The wall is always yellow, also at night. */}
-      <StatusBar style="dark" />
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice">
-          <Path d={WAVE} fill="#ffe28a" />
-        </Svg>
-      </View>
+    <Doorway>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -191,7 +177,7 @@ export default function SignInScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
+    </Doorway>
   );
 }
 

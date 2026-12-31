@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { escapeHtml } from "@/lib/email/escape-html";
+import { button, emailFrame, heading, NOT_THE_CLUB, note, paragraph, SENT_WITH, steps } from "@/lib/email/frame";
 import { questionSchema } from "@/modules/family-answers/domain/family-answers";
 
 /**
@@ -218,29 +220,13 @@ export function sessionNoticeText(input: {
   }
   return {
     title: `Cambio de entrenadora: ${input.className}`.slice(0, 140),
-    body: `La clase de ${place} del ${when} la dará otra persona del equipo de la academia.`,
+    body: `La clase de ${place} del ${when} la dará otra persona del equipo del club.`,
   };
 }
 
 // ---------------------------------------------------------------------------
 // Correos
 // ---------------------------------------------------------------------------
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function paragraphs(text: string): string {
-  return text
-    .split(/\n+/)
-    .map((line) => `<p style="margin:0 0 12px">${escapeHtml(line)}</p>`)
-    .join("");
-}
 
 export function familyInvitationUrl(baseUrl: string, token: string): string {
   // El token va en el fragmento: no llega al servidor, a los registros ni al Referer.
@@ -251,14 +237,27 @@ export function familyInvitationUrl(baseUrl: string, token: string): string {
 export function familyInvitationEmail(input: { academyName: string; url: string; expiresAt: Date }) {
   const expires = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" }).format(input.expiresAt);
   const subject = `${input.academyName} te invita a su portal de familias`.slice(0, 160);
-  const text = [
-    `${input.academyName} te invita al portal de familias de Zaltyko, donde podrás consultar el horario, la asistencia y los avisos de tus gimnastas.`,
-    `Abre este enlace con la cuenta de este mismo correo (puedes crearla en el momento): ${input.url}`,
-    `El enlace sirve una sola vez y caduca el ${expires}. Si no esperabas este correo, ignóralo: sin aceptar no se comparte ningún dato.`,
-  ].join("\n\n");
-  const html = `${paragraphs(text.split("\n\n")[0]!)}<p style="margin:0 0 12px"><a href="${escapeHtml(input.url)}">Aceptar la invitación</a></p>${paragraphs(text.split("\n\n")[2]!)}`;
+  const lead = `${input.academyName} usa Zaltyko para que cada familia tenga lo suyo a mano, desde el móvil y sin buscar en el grupo de WhatsApp.`;
+  const seen = ["Cuándo entrena, y si una clase se cancela o cambia de hora.", "Su asistencia.", "Los avisos del club, y contestar cuando pregunta algo."];
+  const how = ["Pulsa el botón.", "Entra con este mismo correo. Si no tienes cuenta, la creas ahí mismo.", "Ya está: te sale lo que el club comparte contigo, y nada de las demás familias."];
+  const small = `El enlace sirve una sola vez y caduca el ${expires}. Si no esperabas este correo, ignóralo: sin aceptar no se comparte ningún dato.`;
+  const text = [`${input.academyName} te invita a su portal de familias.`, lead, `Qué verás:\n${seen.map((line) => `- ${line}`).join("\n")}`, `Cómo entrar:\n${how.map((line, at) => `${at + 1}. ${line}`).join("\n")}`, `Aceptar la invitación: ${input.url}`, small, NOT_THE_CLUB].join("\n\n");
+  const html = emailFrame({
+    subject, from: input.academyName, title: "Todo lo de tu gimnasta, en un sitio", cloth: "turquesa", preheader: "Horario, asistencia y avisos del club.",
+    body: `${paragraph(lead)}${heading("Qué verás")}${seen.map((line) => paragraph(`· ${line}`)).join("")}${heading("Cómo entrar")}${steps(how)}${button("Aceptar la invitación", input.url)}${note(small)}`,
+    footer: `${escapeHtml(NOT_THE_CLUB)}<br>${escapeHtml(SENT_WITH)}`,
+  });
   return { subject, text, html };
 }
+
+/** What changes a day is seen at once; a level passed is good news. */
+const NOTICE_CLOTH: Record<FamilyNoticeKind, "mandarina" | "turquesa" | "esmeralda"> = {
+  session_cancelled: "mandarina",
+  session_rescheduled: "mandarina",
+  session_substitution: "turquesa",
+  manual: "turquesa",
+  level_passed: "esmeralda",
+};
 
 /**
  * Correo de aviso. El asunto queda en el registro de envíos: en los avisos de
@@ -277,11 +276,14 @@ export function familyNoticeEmail(input: {
   const news = input.question?.reminder ? "falta tu respuesta" : input.question ? "te pregunta algo" : "tienes un aviso nuevo";
   const subject = (input.kind === "manual" ? `${input.academyName}: ${news}` : `${input.academyName}: ${input.title}`).slice(0, 160);
   const ask = input.question ? `Contesta «Sí» o «No» en el portal. Tienes hasta el ${input.question.lastDay}.` : null;
-  const heading = input.kind === "manual" ? `<p style="margin:0 0 12px"><strong>${escapeHtml(input.title)}</strong></p>` : "";
   const footer = "Puedes desactivar estos correos en Avisos, dentro del portal de familias.";
   const link = input.question ? "Contestar en el portal" : "Ver el aviso en el portal";
-  const text = `${input.kind === "manual" ? `${input.title}\n\n` : ""}${input.body}${ask ? `\n\n${ask}` : ""}\n\n${link}: ${input.portalUrl}\n\n${footer}`;
-  const html = `${heading}${paragraphs(input.body)}${ask ? paragraphs(ask) : ""}<p style="margin:0 0 12px"><a href="${escapeHtml(input.portalUrl)}">${link}</a></p><p style="margin:0;color:#5b6475;font-size:13px">${escapeHtml(footer)}</p>`;
+  const text = `${input.kind === "manual" ? `${input.title}\n\n` : ""}${input.body}${ask ? `\n\n${ask}` : ""}\n\n${link}: ${input.portalUrl}\n\n${NOT_THE_CLUB}\n\n${footer}`;
+  const html = emailFrame({
+    subject, from: input.academyName, title: input.title, cloth: NOTICE_CLOTH[input.kind],
+    body: `${input.body.split(/\n+/).map(paragraph).join("")}${ask ? paragraph(ask) : ""}${button(link, input.portalUrl)}`,
+    footer: `${escapeHtml(NOT_THE_CLUB)}<br>${escapeHtml(footer)}<br>${escapeHtml(SENT_WITH)}`,
+  });
   return { subject, text, html };
 }
 

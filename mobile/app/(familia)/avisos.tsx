@@ -3,7 +3,8 @@ import { useCallback } from 'react';
 import { View } from 'react-native';
 
 import { Part, Words } from '@/components/club/controls';
-import { KeptNotice, Loading, Quiet, Screen, Title, Trouble } from '@/components/club/Screen';
+import { KeptNotice, Loading, Quiet, Screen, Trouble } from '@/components/club/Screen';
+import { Stage } from '@/components/club/Stage';
 import { apiPost } from '@/lib/api/client';
 import { queryClient, useFamilyNotices } from '@/lib/api/queries';
 import { useWho } from '@/lib/auth/SessionProvider';
@@ -50,13 +51,16 @@ export default function NoticesScreen() {
   const any = data.academies.some(({ notices }) => notices.length);
   return (
     <Screen onRefresh={retry} refreshing={read.isRefetching}>
-      <Title>
-        {unread.length
-          ? unread.length === 1
-            ? 'Tienes un aviso nuevo'
-            : `Tienes ${unread.length} avisos nuevos`
-          : 'Avisos del club'}
-      </Title>
+      <Stage
+        of="avisos"
+        title={
+          unread.length
+            ? unread.length === 1
+              ? 'Tienes un aviso nuevo'
+              : `Tienes ${unread.length} avisos nuevos`
+            : 'Avisos del club'
+        }
+      />
       <KeptNotice at={data.keptAt} />
       {any ? null : <Quiet text="Cuando el club cambie una clase o tenga algo que decirte, lo verás aquí." />}
       {data.academies.map(({ organizationId, organizationName, timezone, notices }) => {

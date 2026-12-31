@@ -10,6 +10,7 @@ import { sendEmailWithLogging } from "@/lib/email/email-service";
 import {
   OnboardingOwnerTemplate,
   getOnboardingOwnerSubject,
+  onboardingOwnerText,
   type OnboardingOwnerStep,
 } from "@/lib/email/templates/onboarding-owner";
 import { isTest } from "@/lib/env";
@@ -114,19 +115,21 @@ export async function sendOnboardingOwnerStep({
       );
       return buildHttpsUrlInAllowlist(signed.pathname + signed.search) ?? signed.toString();
     };
+    const mail = {
+      step,
+      ownerFirstName: club.name?.trim().split(/\s+/)[0] ?? "",
+      academyName: club.clubName,
+      nextStepKey: next?.key,
+      done: (Object.keys(has) as NextPendingKey[]).filter((key) => has[key]),
+      nextStepUrl: next ? buildHttpsUrlInAllowlist(next.path) : null,
+      preferencesUrl: link("preferences", "/preferences"),
+      unsubscribeUrl: link("unsubscribe_onboarding", "/unsubscribe"),
+    };
     const sent = await sendEmailWithLogging({
       to: club.email,
       subject: getOnboardingOwnerSubject(step, null, next?.key),
-      html: OnboardingOwnerTemplate({
-        step,
-        ownerFirstName: club.name?.trim().split(/\s+/)[0] ?? "",
-        academyName: club.clubName,
-        nextStepKey: next?.key,
-        done: (Object.keys(has) as NextPendingKey[]).filter((key) => has[key]),
-        nextStepUrl: next ? buildHttpsUrlInAllowlist(next.path) : null,
-        preferencesUrl: link("preferences", "/preferences"),
-        unsubscribeUrl: link("unsubscribe_onboarding", "/unsubscribe"),
-      }),
+      html: OnboardingOwnerTemplate(mail),
+      text: onboardingOwnerText(mail),
       template: "onboarding-owner",
       dedupeKey: `onboarding-owner:${organizationId}:${step}`,
       metadata: { step, organizationId, stepKey: next?.key ?? "done" },

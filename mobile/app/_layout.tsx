@@ -103,7 +103,8 @@ function Screens() {
           options={{
             presentation: 'modal',
             headerShown: true,
-            title: 'Tu cuenta',
+            // The screen says it itself, on its cloth.
+            title: Platform.OS === 'ios' ? '' : 'Tu cuenta',
             // Android has its arrow; on iPhone a sheet has nothing to press.
             headerRight:
               Platform.OS === 'ios'

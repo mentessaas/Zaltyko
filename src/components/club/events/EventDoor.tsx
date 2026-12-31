@@ -129,7 +129,7 @@ export function EventDoor({
           </p>
         ) : null}
         {state.at === "gone" ? (
-          <EmptyStage of="horario" as="h1" title="Este enlace no funciona">
+          <EmptyStage of="horario" as="h1" onCloth title="Este enlace no funciona">
             <p>
               Puede que lo hayan cambiado o que el evento ya haya pasado. Ábrelo
               otra vez desde el mensaje donde te llegó y, si sigue igual, pide
@@ -141,6 +141,7 @@ export function EventDoor({
           <EmptyStage
             of="horario"
             as="h1"
+            onCloth
             title="No hemos podido abrirlo"
             actions={
               <ClubButton onClick={() => setAttempt((now) => now + 1)}>

@@ -362,54 +362,57 @@ function extractRole(payload: Record<string, unknown> | null) {
   );
 }
 
-function launchClosedResponse(status: 404 | 410, nonce: string): NextResponse {
-  const response = status === 410
-    ? NextResponse.json(
-      { ok: false, error: "ROUTE_RETIRED", code: "ROUTE_RETIRED", message: "Este servicio no forma parte de Zaltyko." },
-      { status: 410 }
-    )
-    : new NextResponse(null, { status: 404 });
+function retiredApiResponse(nonce: string): NextResponse {
+  const response = NextResponse.json(
+    { ok: false, error: "ROUTE_RETIRED", code: "ROUTE_RETIRED", message: "Este servicio no forma parte de Zaltyko." },
+    { status: 410 }
+  );
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   return applySecurityHeaders(response, nonce);
 }
 
-// Human-readable 410 for a retired public page: whoever arrives from a search
-// result sees where to go instead of an empty body or a JSON error. Minimal
-// «Magnesio sobre tapiz» styling in a plain <style> block (the CSP allows
-// inline styles; no nonce, fonts or external assets needed).
-const RETIRED_PAGE_STYLE = "body{margin:0;min-height:100vh;display:flex;flex-direction:column;"
-  + "font-family:Archivo,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;"
-  + "background:#F4F6F2;color:#0B1430}"
-  + "header{background:#14307F;height:4rem;display:flex;align-items:center;padding:0 1.25rem}"
-  + "header a{color:#fff;font-weight:900;font-stretch:72%;letter-spacing:.02em;font-size:1.125rem;text-decoration:none}"
-  + "main{flex:1;width:100%;max-width:42rem;box-sizing:border-box;margin:0 auto;padding:4rem 1.5rem;"
-  + "display:flex;flex-direction:column;justify-content:center}"
-  + "h1{margin:0;font-size:clamp(2.25rem,5vw,4rem);font-weight:900;font-stretch:72%;line-height:.92;text-transform:uppercase}"
-  + "p{margin:0;color:#3E4A66;line-height:1.75}"
-  + ".lede{margin-top:1.5rem;padding-top:1.25rem;border-top:3px solid #0B1430}"
-  + ".actions{margin-top:2rem;display:flex;flex-wrap:wrap;gap:.75rem}"
-  + ".actions a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 1.5rem;"
-  + "border-radius:8px;font-size:.875rem;font-weight:600;text-decoration:none}"
-  + ".primary{background:#1E3FA8;color:#fff;box-shadow:0 1px 0 rgba(11,20,48,.25)}.primary:hover{background:#14307F}"
-  + ".outline{background:#fff;color:#0B1430;border:1px solid #B4BCCB}.outline:hover{border-color:#1E3FA8;color:#1E3FA8}"
-  + "a:focus-visible{outline:2px solid #1E3FA8;outline-offset:2px}header a:focus-visible{outline-color:#fff}";
+// A closed page for people: whoever arrives from a search result or an old link sees where to go, instead of an
+// empty body (a browser saves it as a file) or a JSON error. The brand (DESIGN.md) in a plain <style>, as in
+// public/offline.html: the CSP allows inline styles, and nothing else is asked for but her picture.
+const CLOSED_PAGE_STYLE = "*{margin:0;box-sizing:border-box}"
+  + "body{min-height:100vh;min-height:100dvh;padding:20px;background:#b8f36b;color:#161a3a;"
+  + "font-family:Figtree,'Segoe UI',ui-sans-serif,system-ui,-apple-system,Roboto,Arial,sans-serif}"
+  + ".cloth{position:fixed;inset:0;z-index:-1;width:100%;height:100%}"
+  + ".brand,h1{font-family:Gabarito,'Trebuchet MS',ui-sans-serif,system-ui;font-weight:700}"
+  + ".brand{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-size:19px;text-decoration:none}"
+  + "main{width:100%;max-width:460px;margin:0 auto}"
+  + "img{display:block;width:min(100%,300px);height:auto;margin:0 auto}"
+  + "h1{font-size:clamp(34px,10vw,52px);line-height:1.02;letter-spacing:-.012em}"
+  + "p{margin-top:14px;font-size:18px;line-height:1.45}"
+  + ".actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}"
+  + ".actions a{display:inline-flex;align-items:center;min-height:52px;padding:0 20px;border-radius:14px;"
+  + "background:#ffffffb8;color:#161a3a;font-size:17px;font-weight:700;text-decoration:none}"
+  + ".actions a:first-child{background:#161a3a;color:#fff}"
+  + "a:focus-visible{outline:3px solid #161a3a;outline-offset:3px}";
 
-function retiredPageResponse(nonce: string): NextResponse {
+const CLOSED_PAGES = {
+  404: { title: "No encontramos esta página", text: "Puede que el enlace sea antiguo o que ya no tengas acceso." },
+  410: { title: "Esta página ya no existe", text: "Lo que buscas se ha retirado de Zaltyko." },
+} as const;
+
+/** `site`: where its links go when the page is asked for in another address, the one of a club. */
+function closedPageResponse(status: 404 | 410, nonce: string, site = ""): NextResponse {
+  const { title, text } = CLOSED_PAGES[status];
   const body = '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     + '<meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + '<meta name="theme-color" content="#14307F">'
-    + `<title>Esta página ya no existe | Zaltyko</title><style>${RETIRED_PAGE_STYLE}</style></head><body>`
-    + '<header><a href="/" aria-label="Zaltyko, inicio">ZALTYKO</a></header>'
-    + "<main><h1>Esta página ya no existe</h1>"
-    + '<p class="lede">El contenido que buscas se ha retirado de Zaltyko.</p>'
-    + '<p class="actions"><a class="primary" href="/">Ir a la portada</a><a class="outline" href="/features">Ver qué incluye Zaltyko</a></p>'
+    + '<meta name="theme-color" content="#b8f36b">'
+    + `<title>${title} | Zaltyko</title><style>${CLOSED_PAGE_STYLE}</style></head><body>`
+    + '<svg class="cloth" aria-hidden="true" viewBox="0 0 64 72" preserveAspectRatio="xMidYMid slice"><path fill="#d4f8a4" d="M-2 0H21V72H-2ZM43 0H66V72H43Z"/></svg>'
+    + `<a class="brand" href="${site}/" aria-label="Zaltyko, inicio">Zaltyko</a>`
+    + `<main><img src="${site}/gimnasta/pirueta-esmeralda-quieta.webp" alt="" width="656" height="656"><h1>${title}</h1><p>${text}</p>`
+    + `<div class="actions"><a href="${site}/">Ir al inicio</a><a href="${site}/auth/login">Entrar en mi club</a></div>`
     + "</main></body></html>";
   const response = new NextResponse(body, {
-    status: 410,
+    status,
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
-  response.headers.set("Cache-Control", "public, max-age=3600");
+  response.headers.set("Cache-Control", status === 410 ? "public, max-age=3600" : "no-store");
   response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   return applySecurityHeaders(response, nonce);
 }
@@ -435,13 +438,13 @@ export async function middleware(req: NextRequest) {
   const slug = extractAcademySlugFromHost(host);
   if (slug) {
     if (isExperimentalRouteDisabled(`/a/${slug}`, experimentalFlags)) {
-      return launchClosedResponse(404, nonce);
+      return closedPageResponse(404, nonce, "https://zaltyko.com");
     }
     const url = req.nextUrl.clone();
     url.pathname = `/a/${slug}${url.pathname === "/" ? "" : url.pathname}`;
     // A rewrite does not run middleware again: apply the launch cut to the
     // rewritten path so club.zaltyko.com/tienda stays closed like /a/club/tienda.
-    if (isOutsideEssentialLaunch(url.pathname)) return launchClosedResponse(404, nonce);
+    if (isOutsideEssentialLaunch(url.pathname)) return closedPageResponse(404, nonce, "https://zaltyko.com");
     url.host = "zaltyko.com";
     url.protocol = "https:";
     return applySecurityHeaders(NextResponse.rewrite(url), nonce);
@@ -453,9 +456,9 @@ export async function middleware(req: NextRequest) {
   // variable can reopen the historical store, Stripe Connect checkout or
   // marketplace: they cannot become a second purchasing entry point.
   // Retired APIs answer 410 before any rate limiter or handler runs.
-  if (isRetiredLaunchApi(pathname)) return launchClosedResponse(410, nonce);
+  if (isRetiredLaunchApi(pathname)) return retiredApiResponse(nonce);
   // Respond before App Router can stream a 200 for a retired page's notFound().
-  if (isOutsideEssentialLaunch(pathname)) return launchClosedResponse(404, nonce);
+  if (isOutsideEssentialLaunch(pathname)) return closedPageResponse(404, nonce);
   // Retired marketing pages still listed by search engines: a permanent 301
   // to the closest live page, or 410 Gone when nothing replaces them. A 307
   // here kept the old URLs indexed as if they might come back. This also
@@ -466,12 +469,12 @@ export async function middleware(req: NextRequest) {
     const target = new URL(retiredMarketing.location, req.url);
     return applySecurityHeaders(NextResponse.redirect(target, 301), nonce);
   }
-  if (retiredMarketing?.status === 410) return retiredPageResponse(nonce);
+  if (retiredMarketing?.status === 410) return closedPageResponse(410, nonce);
 
   // Disabled experimental pages (/a, /c, /g, /p, actor sitemap…) are 404 with
   // noindex, like the launch cut, so crawlers drop any URL they kept.
   if (isExperimentalRouteDisabled(pathname, experimentalFlags)) {
-    return launchClosedResponse(404, nonce);
+    return closedPageResponse(404, nonce);
   }
 
   if (isExcludedPath(pathname)) {
