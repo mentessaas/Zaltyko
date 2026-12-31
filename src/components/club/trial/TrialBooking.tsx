@@ -190,7 +190,10 @@ export function TrialBooking({ linkToken, offer }: { linkToken: string; offer: T
           <p>Ponte en la lista y te escribimos en cuanto haya una plaza. Te la guardamos {offer.hold} horas para que lo pienses.</p>
           {line.map((option) => (
             <button key={option.id} type="button" className={tile} onClick={() => { setWant({ kind: "wait", groupId: option.id }); go("data"); }}>
-              <GroupHead option={option} sport={sport ? null : offer.words[option.sport]} />
+              <span className="grid gap-2">
+                <GroupHead option={option} sport={sport ? null : offer.words[option.sport]} />
+                <span className="font-semibold underline underline-offset-4">Apuntarme a la lista</span>
+              </span>
             </button>
           ))}
         </div>
@@ -215,7 +218,7 @@ export function TrialBooking({ linkToken, offer }: { linkToken: string; offer: T
       <div className="grid gap-3">
         {title("Mira tu correo")}
         <p>
-          Te hemos escrito a <b className="break-all font-semibold">{data.mail.trim()}</b>. Pulsa «Confirmar» y {want?.kind === "wait" ? "entras en la lista" : "el sitio es tuyo"}.
+          Te hemos escrito a <b className="break-all font-semibold">{data.mail.trim()}</b>. Pulsa «Confirmar» y {want?.kind === "wait" ? "entras en la lista" : offer.auto ? "el sitio es tuyo" : "el club te dice si puede ser ese día"}.
         </p>
         <p className="text-club-soft">Si no llega en unos minutos, mira en el correo no deseado.</p>
         <button type="button" onClick={() => go("data")} className="min-h-11 justify-self-start font-semibold underline underline-offset-4">
