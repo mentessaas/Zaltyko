@@ -89,6 +89,7 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
   });
   afterEach(async () => {
     await db.execute(sql`delete from zaltyko.camps`);
+    await db.execute(sql`delete from public.email_logs where to_email = 'camps@example.invalid'`);
     vi.unstubAllEnvs();
   });
   afterAll(async () => {
@@ -135,7 +136,7 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
     const { state, tell } = await actOnPlace(await keyOf(first), "leave");
     expect([state, tell, (await readPlace(late.key))!.state]).toEqual(["out", [late.id], "in"]);
     await deliverCampMails(tell);
-    expect(subjects().at(-1)).toBe("Hay sitio para Leire: Campus de prueba");
+    expect(subjects().at(-1)).toBe("Hay sitio: Campus de prueba");
   });
 
   it("gives the last place to one of two that press at once", async () => {
@@ -144,17 +145,22 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
     expect((await Promise.all(keys.map((key) => actOnPlace(key, "confirm")))).map(({ state }) => state).sort()).toEqual(["in", "waiting"]);
   });
 
-  it("refuses who is not for it: by age, from outside, too many with one email, once begun", async () => {
+  it("refuses who is not for it: by age, from outside, once begun", async () => {
     const { token } = await open({ outsiders: false });
     await expect(createSignup(family(token, { ours: true, athleteBirthYear: 1990 }))).rejects.toMatchObject({ code: "INVALID_RELATION" });
     await expect(createSignup(family(token))).rejects.toMatchObject({ code: "INVALID_RELATION" });
-    const contactEmail = "many@example.invalid";
-    for (let n = 0; n < 5; n += 1) await createSignup(family(token, { ours: true, contactEmail }));
-    await expect(createSignup(family(token, { ours: true, contactEmail }))).rejects.toMatchObject({ code: "ASKED_TOO_OFTEN" });
     const { id } = await createSignup(family(token, { ours: true }));
     await expect(actOnPlace(await keyOf(id), "confirm", at(30))).rejects.toMatchObject({ code: "INVALID_STATE_TRANSITION" });
     await expect(createSignup(family(token, { ours: true }), at(30))).rejects.toMatchObject({ code: "INVALID_STATE_TRANSITION" });
     await expect(createSignup(family("0".repeat(32)))).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("writes to one address five times a day at most, and gives nothing away", async () => {
+    const { id, token } = await open();
+    const contactEmail = "many@example.invalid";
+    for (let n = 0; n < 5; n += 1) expect((await createSignup(family(token, { contactEmail }))).replayed).toBe(false);
+    expect(await createSignup(family(token, { contactEmail }))).toEqual({ id: "", replayed: true });
+    expect(await states(id)).toHaveLength(5);
   });
 
   it("goes ahead or is called off, and only who has a place or waits hears of it", async () => {
@@ -173,6 +179,8 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
     expect(mail.sent.filter(({ text }) => text.includes("te lo devuelve"))).toHaveLength(1);
     await expect(command(id, "go")).rejects.toMatchObject({ code: "INVALID_STATE_TRANSITION" });
     expect((await readPublicCamp(token))!.closed).toBe(true);
+    // Whoever had not confirmed is not asked to any more.
+    expect(await runCampMails()).toEqual({ off: false, sent: 0 });
   });
 
   it("changes without losing who is in, tells what matters, and more places are for who waits", async () => {
@@ -186,7 +194,8 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
     expect(told.sort()).toEqual(all.map((one) => one.id).sort());
     expect(await states(id)).toEqual(["in", "in", "in"]);
     await deliverCampMails(told);
-    expect(subjects().sort()).toEqual(["Cambia Campus de prueba", "Cambia Campus de prueba", "Hay sitio para Leire: Campus de prueba"]);
+    expect(subjects().sort()).toEqual(["Cambia Campus de prueba", "Cambia Campus de prueba", "Hay sitio: Campus de prueba"]);
+    await expect(command(id, input({ places: 3, startsOn: day(600), endsOn: day(604) }))).rejects.toMatchObject({ code: "INVALID_DATE_RANGE" });
     await expect(command(id, input({ places: 3, startsOn: today, endsOn: day(3), decideOn: today }))).rejects.toMatchObject({ code: "INVALID_DATE_RANGE" });
   });
 
@@ -198,6 +207,40 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
     expect((await getCamp(await scope(), id))!.summary.count).toMatchObject({ in: 2, waiting: 0, owed: 1, income: 15_000, result: 0 });
     await signup(id, first.id, "unpaid");
     expect((await getCamp(await scope(), id))!.summary.count.owed).toBe(0);
+  });
+
+  it("does not lose a message under another one, nor sends one twice because she writes down a payment", async () => {
+    const { id, token } = await open();
+    const first = await signUp(token);
+    await command(id, "go");
+    await command(id, input({ priceCents: 8000 }));
+    await signup(id, first.id, "paid");
+    await signup(id, first.id, "unpaid");
+    await signup(id, first.id, "paid");
+    expect(await runCampMails()).toEqual({ off: false, sent: 1 });
+    expect([subjects(), mail.sent[0]!.key]).toEqual([["Se hace: Campus de prueba"], expect.stringMatching(/:going:4$/u)]);
+  });
+
+  it("forgets before who never confirmed, who left and whoever the club erases, with what the log of emails keeps", async () => {
+    const { id, token } = await open();
+    const [left, erased, stays, owed] = [await signUp(token), await signUp(token), await signUp(token), await signUp(token)];
+    const { id: never } = await createSignup(family(token));
+    const log = (signupId: string, key: string | null) => db.execute(sql`insert into public.email_logs (to_email, subject, status, idempotency_key, metadata) values ('camps@example.invalid', 'x', 'failed', ${key}, ${JSON.stringify({ dedupeKey: `camp:${signupId}:prove:1:x` })}::jsonb)`);
+    for (const one of [left.id, erased.id, never]) await log(one, null);
+    await log(stays.id, `email:camp:${stays.id}:prove:1:x`);
+    await actOnPlace(left.key, "leave");
+    await signup(id, owed.id, "remove");
+    await signup(id, owed.id, "paid");
+    await expect(signup(id, erased.id, "erase")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await signup(id, erased.id, "remove");
+    await signup(id, erased.id, "erase");
+    expect(await readPlace(erased.key)).toBeNull();
+    expect(await eraseCampNames(at(1))).toEqual({ camps: 0, signups: 0 });
+    expect(await eraseCampNames(at(8))).toEqual({ camps: 0, signups: 2 });
+    const kept = (await getCamp(await scope(), id))!.signups.filter(({ name }) => name).map((one) => one.id);
+    expect(kept.sort()).toEqual([stays.id, owed.id].sort());
+    const logs = await db.execute(sql`select metadata ->> 'dedupeKey' as key from public.email_logs where to_email = 'camps@example.invalid'`);
+    expect(logs.rows).toEqual([{ key: `camp:${stays.id}:prove:1:x` }]);
   });
 
   it("is of its club and of whoever runs it", async () => {
@@ -221,16 +264,17 @@ describe.skipIf(!disposablePgEnabled)("the camp of a club, on disposable Postgre
 
   it("tries again what did not go out, and forgets every name thirty days after", async () => {
     const { id, token } = await open();
-    const { id: who } = await createSignup(family(token));
+    const { id: who, key } = await signUp(token);
+    await db.execute(sql`update zaltyko.camp_signups set mail = 'place' where id = ${who}::uuid`);
     mail.fail = true;
     expect(await deliverCampMail(who)).toBe(false);
     mail.fail = false;
     expect(await runCampMails()).toEqual({ off: false, sent: 1 });
     expect(await runCampMails()).toEqual({ off: false, sent: 0 });
-    const key = await keyOf(who);
     expect(await eraseCampNames(at(64))).toEqual({ camps: 0, signups: 0 });
     vi.stubEnv("ZALTYKO_CAMPS_ENABLED", "false");
     expect(await eraseCampNames(at(66))).toEqual({ camps: 1, signups: 1 });
+    expect((await db.execute(sql`select count(*)::int as n from zaltyko.camp_signups where given_name is not null`)).rows[0]).toEqual({ n: 0 });
     vi.stubEnv("ZALTYKO_CAMPS_ENABLED", "true");
     expect([(await getCamp(await scope(), id))!.signups[0]!.name, await readPlace(key), await readPublicCamp(token)]).toEqual([null, null, null]);
   });

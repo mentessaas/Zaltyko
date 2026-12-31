@@ -11,6 +11,13 @@ import { campDays } from "../domain/proposal";
 
 export type Executor = Pick<TransactionClient, "execute">;
 
+/** What is left of somebody whose data is erased: that there was one. */
+export const NOBODY = sql`given_name = null, birth_year = null, contact_name = null, contact_email = null, contact_phone = null, mail = null, version = version + 1, updated_at = now()`;
+/** An email that was refused gives its key back to be tried again, so the log is also looked for by what it says of itself. */
+export async function forgetMails(executor: Executor, signupIds: readonly string[]): Promise<void> {
+  for (const id of signupIds) await executor.execute(sql`delete from public.email_logs where starts_with(idempotency_key, ${`email:camp:${id}:`}) or starts_with(metadata ->> 'dedupeKey', ${`camp:${id}:`})`);
+}
+
 /** The clock of the club: the one of its first site. */
 export const clockOf = (organization: SQL) => sql`coalesce((select site.timezone from zaltyko.locations as site where site.organization_id = ${organization} order by site.is_active desc, site.created_at, site.id limit 1), 'Europe/Madrid')`;
 
@@ -42,7 +49,7 @@ export async function readSignups(executor: Executor, organizationId: string, ca
   const { rows } = await executor.execute(sql`
     select id::text as id, state, given_name as name, birth_year as "birthYear", contact_name as contact, contact_email as email, contact_phone as phone, ours, paid_on::text as "paidOn"
     from zaltyko.camp_signups where organization_id = ${organizationId}::uuid and camp_id = ${campId}::uuid
-    order by array_position(array['in', 'waiting', 'sent', 'out'], state), turn_at, id
+    order by array_position(array['in', 'waiting', 'out', 'sent'], state), turn_at, id limit 1000
   `);
   return rows as unknown as ClubSignup[];
 }

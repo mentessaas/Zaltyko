@@ -15,7 +15,7 @@ const noCamp = () => new OperationalError("NOT_FOUND", "Este campus ya no está.
 const closed = () => new OperationalError("INVALID_STATE_TRANSITION", "Ya no se puede apuntar a nadie. Escribe al club.", 409);
 const gone = () => new OperationalError("NOT_FOUND", "Esta plaza ya no existe.", 404);
 const changed = () => new OperationalError("VERSION_CONFLICT", "Esta plaza ha cambiado. Recarga la página para ver cómo está.", 409);
-/** Sisters and cousins, with one email. */
+/** Sisters and cousins, with one email; and no more emails than these in a day to an address that has not answered. */
 const MOST_BY_EMAIL = 5;
 
 /** The public page. The same nothing for a wrong link, a club that is closed and the switch off. */
@@ -45,8 +45,13 @@ export async function createSignup({ campToken, ...request }: CreateSignup, now 
     // The same sent again, because the first answer got lost.
     const before = await tx.execute(sql`select id::text as id from zaltyko.camp_signups where ${mine} and submission_id = ${request.submissionId}::uuid`);
     if (before.rows[0]) return { id: (before.rows[0] as { id: string }).id, replayed: true };
-    const many = await tx.execute(sql`select count(*)::int as n from zaltyko.camp_signups where ${mine} and state <> 'out'`);
-    if (Number(many.rows[0]?.n) >= MOST_BY_EMAIL) throw new OperationalError("ASKED_TOO_OFTEN", "Con ese correo ya hay varias personas apuntadas. Escribe al club y lo vemos.", 429);
+    const many = await tx.execute(sql`
+      select count(*) filter (where state in ('in', 'waiting'))::int as inside, count(*) filter (where state = 'sent' and created_at > ${now.toISOString()}::timestamptz - interval '1 day')::int as asked
+      from zaltyko.camp_signups where ${mine}
+    `);
+    const { inside, asked } = many.rows[0] as { inside: number; asked: number };
+    // The same answer as always, and no email: whoever tries addresses does not learn which ones are in.
+    if (inside >= MOST_BY_EMAIL || asked >= MOST_BY_EMAIL) return { id: "", replayed: true };
     const { rows } = await tx.execute(sql`
       insert into zaltyko.camp_signups (organization_id, camp_id, submission_id, state, given_name, birth_year, contact_name, contact_email, contact_phone, ours, privacy_consent_version, privacy_consent_at, key, turn_at, mail)
       values (${row.organizationId}::uuid, ${row.id}::uuid, ${request.submissionId}::uuid, 'sent', ${request.athleteGivenName}, ${request.athleteBirthYear}, ${request.contactName}, ${request.contactEmail}, ${request.contactPhone},

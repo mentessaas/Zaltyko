@@ -41,7 +41,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
     requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
   };
   const command = (action: "go" | "cancel", text: (told: number) => string) => send<{ told: number }>({ url: path, body: { organizationId, version: camp.version, action }, name: `camp-${action}` }, after(text), () => router.refresh());
-  const signup = (one: ClubSignup, action: "paid" | "unpaid" | "remove", text: string) => send<{ told: number }>({ url: `${path}/signups/${one.id}`, body: { organizationId, action }, name: `camp-signup-${action}` }, after(() => text), () => router.refresh());
+  const signup = (one: ClubSignup, action: "paid" | "unpaid" | "remove" | "erase", text: string) => send<{ told: number }>({ url: `${path}/signups/${one.id}`, body: { organizationId, action }, name: `camp-signup-${action}` }, after(() => text), () => router.refresh());
   const copy = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -55,7 +55,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
   const invite = `${spanText(camp.startsOn, camp.endsOn)} hacemos «${camp.name}», de ${sportName}. ${count.left ? "Hay sitio" : "Está lleno, pero hay lista de espera"}${camp.outsiders ? " y puede venir también quien no es del club" : ""}. Apúntate aquí: ${url}`;
   const rows = (state: ClubSignup["state"]) => signups.filter((one) => one.state === state);
   const list = rows("in").map((one) => `${one.name} (${one.birthYear}). ${one.contact}${one.phone ? `, ${one.phone}` : ""}`).join("\n");
-  const erased = signups.some(({ name }) => name === null);
+  const erased = signups.some(({ name, state }) => name === null && state === "in");
   const box = "grid grid-cols-[minmax(0,1fr)] gap-4 rounded-[22px] bg-club-bg p-5 shadow-[0_0_0_1px_var(--club-line)]";
 
   const people = (heading: string, all: ClubSignup[], extra?: (one: ClubSignup) => ReactNode) => all.length ? (
@@ -146,6 +146,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
             {people("En la lista de espera", rows("waiting"), takeOut)}
             {people("No han confirmado su correo", rows("sent"), takeOut)}
             {people("Pagaron y ya no vienen", rows("out").filter(({ paidOn }) => paidOn), (one) => <ClubButton tone="soft" disabled={held} onClick={() => signup(one, "unpaid", "Apuntado como devuelto.")}>Ya lo he devuelto</ClubButton>)}
+            {people("Ya no vienen", rows("out").filter(({ paidOn, name }) => !paidOn && name), (one) => <ClubButton tone="ghost" disabled={held} aria-label={`Borrar los datos de ${one.name}`} onClick={() => signup(one, "erase", "Borrado.")}>Borrar sus datos</ClubButton>)}
           </>
         ) : <p>Todavía no se ha apuntado nadie. Cuando alguien se apunte, saldrá aquí.</p>}
       </section>

@@ -1,24 +1,27 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import type { ClubSport } from "@/modules/club-rules/domain/rules";
+import { plus } from "@/modules/group-season/domain/dates";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 import { appendAuditEntry, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 
 import { mayRunCamps } from "../config";
-import { campCount, type Camp, type CampCommand, type CampInput, type ClubSignup, type SignupCommand } from "../domain/camp";
+import { CAMP_AHEAD_DAYS, campCount, type Camp, type CampCommand, type CampInput, type ClubSignup, type SignupCommand } from "../domain/camp";
 import { proposeCamp, type CampProposal } from "../domain/proposal";
-import { CAMP_COLUMNS, clockOf, readCampRow, readSignups, todayOf } from "./read";
+import { CAMP_COLUMNS, clockOf, forgetMails, NOBODY, readCampRow, readSignups, todayOf } from "./read";
 import { areCampsOffered } from "./storage";
 
 export const campsOff = () => new OperationalError("FEATURE_NOT_AVAILABLE", "Los campus no están disponibles ahora.", 503);
 const gone = () => new OperationalError("NOT_FOUND", "Este campus ya no existe.", 404);
 const changed = () => new OperationalError("VERSION_CONFLICT", "Alguien ha cambiado este campus. Recarga la página para ver cómo está.", 409);
+const tooFar = (startsOn: string, today: string) => startsOn > plus(today, CAMP_AHEAD_DAYS);
+const farAway = () => new OperationalError("INVALID_DATE_RANGE", "Elige una semana de este curso o del que viene.", 400);
 /** A club does not need more at once, and each one is a public page. */
 const MOST_ALIVE = 12;
 
@@ -84,6 +87,7 @@ export async function createCamp({ scope, userId, clientRequestId, camp }: { sco
   const organizationId = await requireCamps(scope);
   const { currency, timezone } = await settingsOf(organizationId);
   if (camp.startsOn <= todayOf({ timezone }, now)) throw new OperationalError("INVALID_DATE_RANGE", "Elige una semana que no haya empezado.", 400);
+  if (tooFar(camp.startsOn, todayOf({ timezone }, now))) throw farAway();
   return db.transaction(async (tx) => {
     await lockCommand(tx, organizationId, `camp:${clientRequestId}`);
     const before = await tx.execute(sql`select id::text as id from zaltyko.camps where organization_id = ${organizationId}::uuid and client_request_id = ${clientRequestId}::uuid`);
@@ -132,7 +136,7 @@ export async function commandCamp({ scope, userId, campId, command }: { scope: O
     if (today > row.endsOn) throw new OperationalError("INVALID_STATE_TRANSITION", "Este campus ya ha pasado.", 409);
     const tell = async (mail: "going" | "off" | "changed", states: string[]) =>
       ((await tx.execute(sql`
-        update zaltyko.camp_signups set mail = ${mail}, version = version + 1, updated_at = now()
+        update zaltyko.camp_signups set mail = case when ${mail}::text = 'changed' and mail in ('going', 'place') then mail else ${mail}::text end, version = version + 1, updated_at = now()
         where organization_id = ${organizationId}::uuid and camp_id = ${campId}::uuid and state in (${sql.join(states.map((state) => sql`${state}`), sql`, `)}) and given_name is not null returning id::text as id
       `)).rows as Array<{ id: string }>).map(({ id }) => id);
     const save = async (set: ReturnType<typeof sql>, action: string, after: Record<string, unknown>) => {
@@ -147,6 +151,7 @@ export async function commandCamp({ scope, userId, campId, command }: { scope: O
     }
     if (command.action !== "change") {
       await save(sql`status = 'cancelled'`, "camp.cancelled", { inside: row.inside });
+      await tx.execute(sql`update zaltyko.camp_signups set mail = null where organization_id = ${organizationId}::uuid and camp_id = ${campId}::uuid and state = 'sent'`);
       return tell("off", ["in", "waiting"]);
     }
     const { camp } = command;
@@ -154,6 +159,7 @@ export async function commandCamp({ scope, userId, campId, command }: { scope: O
     if (camp.places < row.inside) throw new OperationalError("INVALID_RELATION", `Ya hay ${row.inside} dentro: no puede haber menos plazas.`, 400);
     // What has begun does not move, and nothing moves to a week that has gone.
     if (camp.startsOn !== row.startsOn && (today >= row.startsOn || camp.startsOn <= today)) throw new OperationalError("INVALID_DATE_RANGE", "Elige una semana que no haya empezado.", 400);
+    if (tooFar(camp.startsOn, today)) throw farAway();
     await save(joined(Object.entries(valuesOf(camp)).map(([name, value]) => sql`${sql.raw(name)} = ${value}`)), "camp.changed", { startsOn: camp.startsOn, priceCents: camp.priceCents, places: camp.places });
     // Only what makes a family think again: the days, the hours, where and how much.
     const matters = (["startsOn", "endsOn", "opensAt", "closesAt", "place", "priceCents"] as const).some((key) => camp[key] !== row[key]);
@@ -163,21 +169,25 @@ export async function commandCamp({ scope, userId, campId, command }: { scope: O
   }));
 }
 
-/** The club writes down who has paid, or takes somebody out. Returns who has an email to get. */
+/** The club writes down who has paid, takes somebody out, or forgets who is already out because they ask for it. Returns who has an email to get. */
 export async function commandSignup({ scope, userId, campId, signupId, action }: { scope: OwnerScope; userId: string; campId: string; signupId: string; action: SignupCommand }, now = new Date()): Promise<string[]> {
   const organizationId = await requireCamps(scope);
   return withoutPersonalData("Cambiar quién va al campus", () => db.transaction(async (tx) => {
     const row = await lockCamp(tx, organizationId, campId);
     if (!row) throw gone();
     const one = sql`organization_id = ${organizationId}::uuid and camp_id = ${campId}::uuid and id = ${signupId}::uuid`;
-    const { rows } = action === "remove"
+    // Paid or not is of no email: the number stays, or one that is going out now would go again.
+    const { rows } = action === "erase"
+      ? await tx.execute(sql`update zaltyko.camp_signups set ${NOBODY}, paid_on = null where ${one} and state in ('out', 'sent') and given_name is not null returning id::text as id`)
+      : action === "remove"
       ? await tx.execute(sql`update zaltyko.camp_signups set state = 'out', mail = case when state <> 'sent' and given_name is not null and ${row.status !== "cancelled" && todayOf(row, now) <= row.endsOn}::boolean then 'removed' end,
-          version = version + 1, updated_at = now() where ${one} and state <> 'out' returning id::text as id, version`)
-      : await tx.execute(sql`update zaltyko.camp_signups set paid_on = ${action === "paid" ? todayOf(row, now) : null}::date, version = version + 1, updated_at = now()
-          where ${one} and state <> 'sent' and (paid_on is null) = ${action === "paid"} returning id::text as id, version`);
-    const done = rows[0] as { id: string; version: number } | undefined;
+          version = version + 1, updated_at = now() where ${one} and state <> 'out' returning id::text as id`)
+      : await tx.execute(sql`update zaltyko.camp_signups set paid_on = ${action === "paid" ? todayOf(row, now) : null}::date, updated_at = now()
+          where ${one} and state <> 'sent' and (paid_on is null) = ${action === "paid"} returning id::text as id`);
+    const done = rows[0] as { id: string } | undefined;
     if (!done) throw changed();
-    await appendAuditEntry(tx, { organizationId, locationId: null, actorUserId: userId, action: `camp_signup.${action}`, targetType: "camp_signup", targetId: signupId, idempotencyKey: `camp-signup:${signupId}:v${done.version}` });
+    if (action === "erase") await forgetMails(tx, [done.id]);
+    await appendAuditEntry(tx, { organizationId, locationId: null, actorUserId: userId, action: `camp_signup.${action}`, targetType: "camp_signup", targetId: signupId, idempotencyKey: `camp-signup:${signupId}:${randomUUID()}` });
     if (action !== "remove") return [];
     return [done.id, ...(row.status !== "cancelled" && todayOf(row, now) < row.startsOn ? await fillPlaces(tx, organizationId, campId) : [])];
   }));

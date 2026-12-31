@@ -38,8 +38,12 @@ Allergies are not asked nor written: both pages say to tell the club in person.
 ## Data
 
 Whoever signs up may not be of the club, so nothing is written in people, families or athletes. What is kept: first name and year of birth, name, email and telephone of who signs
-up, and whether she trains there. Thirty days after the camp, or after it is called off, `/api/cron/lead-retention` empties them, with the switch on or off, and takes
+up, and whether she trains there. Who never confirms is taken away after three days, and who leaves is forgotten after seven, or at once with «Borrar sus datos». Thirty days after the camp, or after it is called off, `/api/cron/lead-retention` empties them, with the switch on or off, and takes
 their emails out of the log. How many went and who had paid stays, without names.
+
+A camp may be 550 days ahead at most, so that no name is kept for ever. One address gets five emails a day at most to confirm, and the page answers the same always: it does not say
+who is in. Until somebody proves that an address is theirs, the email carries nothing that the club writes freely. A cold security review on 2026-12-31 found three serious
+things and seven smaller ones, none of them access to another club; all were corrected before the pull request was ready.
 
 ## The job
 

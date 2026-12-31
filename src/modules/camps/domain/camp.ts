@@ -8,6 +8,11 @@ import { breaksEven, decideFor, type CampProposal, type DayLine } from "./propos
 
 /** Thirty days after it ends, or after it is called off, the names go away. */
 export const CAMP_NAMES_DAYS = 30;
+/** Before that: whoever never confirmed is taken away, and whoever is out and is owed nothing is forgotten. */
+export const UNCONFIRMED_DAYS = 3;
+export const OUT_DAYS = 7;
+/** The names last as long as the camp is ahead: it cannot be ahead for ever. */
+export const CAMP_AHEAD_DAYS = 550;
 export const CAMP_CONSENT_VERSION = "2026-12-31";
 
 const line = (min: number, max: number) => z.string().trim().min(min).max(max).refine((text) => !/[\p{Cc}\p{Cf}]/u.test(text), "No se entiende");
@@ -19,7 +24,7 @@ export const campInputSchema = z
   .object({
     sport: z.enum(CLUB_SPORTS),
     // It goes in emails to addresses that anybody can type: no links in it.
-    name: line(3, 60).refine((text) => !/[/:@<>]|\w\.\w/u.test(text), "Sin enlaces"),
+    name: line(3, 60).refine((text) => !/[/:@<>]|[\p{L}\p{N}]\.[\p{L}\p{N}]/u.test(text), "Sin enlaces"),
     place: line(1, 120).nullable(),
     startsOn: date,
     endsOn: date,
@@ -63,7 +68,7 @@ export const campCommandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["go", "cancel"]), ...seen }).strict(),
 ]);
 export type CampCommand = z.output<typeof campCommandSchema>;
-export const signupCommandSchema = z.object({ organizationId: z.guid(), action: z.enum(["paid", "unpaid", "remove"]) }).strict();
+export const signupCommandSchema = z.object({ organizationId: z.guid(), action: z.enum(["paid", "unpaid", "remove", "erase"]) }).strict();
 export type SignupCommand = z.output<typeof signupCommandSchema>["action"];
 
 export type CampStatus = "open" | "going" | "cancelled";

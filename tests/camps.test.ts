@@ -46,7 +46,7 @@ it("refuses a camp that makes no sense, and a link where a name goes", () => {
   expect(campInputSchema.safeParse(good).success).toBe(true);
   const wrong: Partial<CampInput>[] = [
     { endsOn: "2027-03-21" }, { endsOn: "2027-04-20" }, { closesAt: "08:00" }, { decideOn: "2027-03-23" }, { minimum: 21 }, { ageTo: 4 }, { startsOn: "2027-02-31" }, { priceCents: -1 },
-    { name: "Mira www.example.com" }, { name: "http://x" }, { name: "x\u202Ey z" },
+    { name: "Mira www.example.com" }, { name: "http://x" }, { name: "Mira premió.es" }, { name: "x\u202Ey z" },
   ];
   for (const one of wrong) expect(campInputSchema.safeParse({ ...good, ...one }).success, JSON.stringify(one)).toBe(false);
 });
@@ -80,6 +80,12 @@ describe("what the family gets", () => {
   });
   it("never carries what somebody typed instead of a name", () => {
     for (const name of ["Gana ya http://x.example", "<b>x</b>", "a@b.c"]) expect(JSON.stringify(campMail("prove", { ...place, name }, "x"))).not.toContain(name);
+  });
+  it("carries nothing that the club writes freely to an address that nobody has proved, and no name in a subject", () => {
+    const free = { ...place, camp: { ...camp, place: "https://malo.example", bring: "Paga en https://malo.example" } };
+    expect(JSON.stringify(campMail("prove", free, "x"))).not.toContain("malo");
+    expect(campMail("going", free, "x").text).toContain("malo");
+    for (const mail of all) expect(campMail(mail, place, "x").subject).not.toContain("Leire");
   });
   it("asks for money only when it is sure, and not twice", () => {
     expect(campMail("prove", place, "x").text).not.toMatch(/75/u);

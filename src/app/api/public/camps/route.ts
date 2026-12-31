@@ -11,7 +11,8 @@ import { OperationalError } from "@/modules/shared/domain/operational-error";
 const HOUR = 60 * 60;
 const IP_LIMIT = { limit: 10, window: HOUR };
 const ADDRESS_LIMIT = { limit: 5, window: HOUR };
-const CAMP_LIMIT = { limit: 60, window: HOUR };
+/** For everybody together: high enough for a few not to close it to the rest. */
+const CAMP_LIMIT = { limit: 300, window: HOUR };
 
 // @auth-flexible route-guard-reason: public sign-up for a camp. No session or cookie is read; same-origin JSON under 8 KB with a strict schema and consent, limited by IP, by email hash and by the camp of its 128-bit token. It writes one row of that camp, which holds no place, never athletes nor families, and sends at most one email to the address given; the key of the place goes only there.
 export async function POST(request: Request) {

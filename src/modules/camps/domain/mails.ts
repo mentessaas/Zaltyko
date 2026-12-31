@@ -9,12 +9,13 @@ type Cloth = Parameters<typeof emailFrame>[0]["cloth"];
 
 /**
  * What the family that signed up gets: each one answers something it did or something it waits for. The address was typed in a public page and
- * nobody has proved that it is theirs, so nothing that they typed goes in, but for a name that can only be a name.
+ * nobody has proved that it is theirs, so nothing that they typed goes in, but for a name that can only be a name. And until they prove it, nothing
+ * either of what the club writes freely: a club that is not one could send anybody a link in our name. No subject has a name: they stay in the log.
  */
 export function campMail(mail: CampMail, { name: written, camp, paid }: PlaceView, href: string): { subject: string; text: string; html: string } {
   const name = safeName(written) ?? "tu gimnasta";
   const { club } = camp;
-  const what = [`${camp.when}, ${camp.hours}${camp.place ? `, en ${camp.place}` : ""}.`, ...(camp.bring ? [`Qué traer: ${camp.bring}`] : [])];
+  const what = mail === "prove" ? [`${camp.when}, ${camp.hours}.`] : [`${camp.when}, ${camp.hours}${camp.place ? `, en ${camp.place}` : ""}.`, ...(camp.bring ? [`Qué traer: ${camp.bring}`] : [])];
   const pay = camp.price ? (paid ? [] : [`Son ${camp.price}. Se paga al club, por donde siempre.`]) : ["Es gratis."];
   const write = (cloth: Cloth, title: string, subject: string, lines: readonly string[], label: string) => ({
     subject,
@@ -28,7 +29,7 @@ export function campMail(mail: CampMail, { name: written, camp, paid }: PlaceVie
         "Hasta que confirmes, el sitio puede llevárselo otra familia. Si no has pedido nada, no hagas nada.",
       ], "Confirmar");
     case "place":
-      return write("esmeralda", "Hay sitio", `Hay sitio para ${name}: ${camp.name}`, [
+      return write("esmeralda", "Hay sitio", `Hay sitio: ${camp.name}`, [
         `Hola. Ha quedado una plaza en «${camp.name}», de ${club}, y es de ${name}.`, ...what, ...(camp.status === "going" ? pay : [`Se hace si se apuntan ${camp.minimum}. Lo sabrás el ${camp.decide}, y no pagas hasta entonces.`]),
         "Si ya no puede venir, dilo en su página y otra familia aprovecha el sitio.",
       ], "Ver su plaza");

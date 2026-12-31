@@ -189,7 +189,7 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   // The trial that a family booked (candidate 20261231150000, not applied). It names nobody and goes with its request.
   policy("trial_bookings", "trial_booking", "values", "not_linked", "not_linked", "not_linked"),
   // The camps (candidate 20261231220000, not applied). Whoever signs up may not be of the club, so nothing hangs from a gymnast: the names go away
-  // by themselves thirty days after (/api/cron/lead-retention), and before if the club takes them out and asks for it.
+  // by themselves thirty days after (/api/cron/lead-retention), and before if the club takes them out and erases them (camps.ts, `erase`).
   policy("camps", "camps", "values", "not_linked", "not_linked", "not_linked"),
   policy("camp_signups", "camps", "values", "not_linked", "not_linked", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
