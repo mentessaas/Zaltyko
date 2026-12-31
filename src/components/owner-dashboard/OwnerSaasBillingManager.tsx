@@ -1,7 +1,8 @@
 "use client";
 
-import { ownerUi } from "./owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
+import { ClubButton, Segmented } from "@/components/club/controls";
+import { StageHeader } from "@/components/club/EmptyStage";
+import { fieldClass } from "@/components/club/schedule/fields";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePendingCommandExitWarning } from "./use-pending-command-exit-warning";
@@ -79,6 +80,7 @@ class SaasCommandError extends Error {
   constructor(message: string, readonly definitive: boolean) { super(message); }
 }
 
+const CARD = "grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[26px] border border-club-line p-5 sm:p-7";
 const CHECKOUT_ENDPOINT = "/api/v1/owner/saas/checkout";
 const PORTAL_ENDPOINT = "/api/v1/owner/saas/portal";
 const TRIAL_ENDPOINT = "/api/v1/owner/saas/trial/start";
@@ -780,84 +782,69 @@ export function OwnerSaasBillingManager({
     if (loaded && window.location.hash === "#regularizar") document.getElementById("regularizar")?.scrollIntoView?.();
   }, [loaded]);
 
+  const until = currentSnapshot?.entitlement.effectiveUntil;
   return (
-    <main className={ownerUi.page}>
-      <div className="mx-auto max-w-5xl">
-        <PageHeader
-          title="Plan y facturación"
-          description="Lo que tu club paga por Zaltyko. Las cuotas de las familias están en Cobros."
-        />
+    <div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <StageHeader of="club" title={activePlanName ? `Tienes el plan ${activePlanName}` : "Tu plan"}>
+          {currentSnapshot ? (
+            <div aria-label="Estado actual del plan" role="group" className="mt-2 grid gap-0.5 text-lg leading-snug">
+              {/* From the server, not from the address of the page. */}
+              <p className="font-semibold">{currentSnapshot.organization.name ?? organizationName}</p>
+              <p>
+                {sourceLabel(currentSnapshot.entitlement.source)}
+                {until ? `, hasta el ${formatDate(until) ?? "día que se confirme"}` : ""}
+              </p>
+              <p>
+                Gimnastas: <span>{currentSnapshot.limits.maxAthletes === null ? "Sin límite" : `hasta ${currentSnapshot.limits.maxAthletes}`}</span>
+              </p>
+            </div>
+          ) : (
+            <p className="mt-2 text-lg">Lo que tu club paga por Zaltyko.</p>
+          )}
+        </StageHeader>
         {currentLoadState.status === "loading" && !currentSnapshot ? (
-          <section className="mt-6 bg-white p-6" aria-live="polite">
-            <p className="font-semibold">{organizationName}</p>
-            <p>Mirando tu plan…</p>
-          </section>
+          <p aria-live="polite" className="text-club-soft">
+            Mirando el plan de {organizationName}…
+          </p>
         ) : null}
 
         {currentLoadError ? (
           <section
-            className="mt-6 rounded-md border border-z-line border-t-[3px] border-t-signal-ink bg-white p-5"
+            className={CARD}
             role="alert"
           >
-            <h2 className="font-display text-xl font-bold">
+            <h2 className="text-2xl font-bold">
               No hemos podido actualizar el plan
             </h2>
             {currentSnapshot ? null : <p className="mt-2 font-semibold">{organizationName}</p>}
-            <p className="mt-2 text-sm leading-6 text-z-soft">
+            <p className="mt-2 text-club-soft">
               {currentLoadError}
               {currentSnapshot
                 ? " Lo que ves puede estar desactualizado. No podrás cambiar nada hasta que se actualice."
                 : ""}
             </p>
-            <button
-              type="button"
-              className={`${ownerUi.primaryButton} mt-4`}
+            <ClubButton
+              className="mt-4"
               onClick={refresh}
               disabled={busyAction !== null}
             >
               Volver a consultar
-            </button>
+            </ClubButton>
           </section>
         ) : null}
 
         {currentSnapshot ? (
           <>
-            <section
-              className="rounded-[12px] mt-6 grid gap-4 border border-z-line bg-white p-5 sm:grid-cols-2 sm:p-6"
-              aria-label="Estado actual del plan"
-            >
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-z-soft">
-                  {/* Del servidor, no de la dirección de la página. */}
-                  {currentSnapshot.organization.name ?? organizationName}
-                </p>
-                <p className="mt-1 font-display text-2xl font-bold">
-                  {activePlanName}
-                </p>
-                <p className="mt-1 text-sm text-z-soft">
-                  {sourceLabel(currentSnapshot.entitlement.source)}
-                  {currentSnapshot.entitlement.effectiveUntil
-                    ? ` · hasta ${formatDate(currentSnapshot.entitlement.effectiveUntil) ?? "fecha por confirmar"}`
-                    : ""}
-                </p>
-              </div>
-              <div className="sm:text-right">
-                <p className="text-xs font-bold uppercase tracking-wide text-z-soft">
-                  Límite de gimnastas
-                </p>
-                <p className="mt-1 font-display text-2xl font-bold">
-                  {currentSnapshot.limits.maxAthletes === null
-                    ? "Sin límite"
-                    : `${currentSnapshot.limits.maxAthletes} gimnastas`}
-                </p>
-              </div>
+            {subscription || isTrialActive || (currentSnapshot.entitlement.source === "contract" && until) ? (
+              <section aria-label="Lo que pagas" className={CARD}>
               {subscription ? (
-                <div className="border-t border-z-line pt-4 sm:col-span-2 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                <div className="sm:flex sm:items-center sm:justify-between sm:gap-6">
                   <div>
-                    <p className="text-sm font-bold">
+                    <p className="text-xl font-bold">
                       Suscripción {subscriptionStatusLabel(subscriptionOver ? "canceled" : subscription.status)}
                     </p>
-                    <p className="mt-1 text-sm text-z-soft">
+                    <p className="mt-1 text-club-soft">
                       {subscription.billingInterval === "year"
                         ? "Facturación anual"
                         : subscription.billingInterval === "month"
@@ -868,26 +855,26 @@ export function OwnerSaasBillingManager({
                         : ""}
                     </p>
                     {subscription.cancelAtPeriodEnd && !subscriptionOver ? (
-                      <p className="mt-2 text-sm font-semibold text-ochre-ink">
+                      <p className="mt-2 font-semibold">
                         No se renovará. El plan termina al final del periodo y tienes acceso hasta entonces.
                       </p>
                     ) : null}
                     {paymentNotice ? (
-                      <p className="mt-2 max-w-2xl text-sm text-ochre-ink" role="status">
+                      <p className="mt-2 max-w-[56ch] font-semibold" role="status">
                         {paymentNotice}
                       </p>
                     ) : null}
                     {currentSnapshot.actions.canOpenPortal && subscription.status !== "canceled" && !subscriptionOver ? (
-                      <p className="mt-2 text-sm text-z-soft">
+                      <p className="mt-2 text-club-soft">
                         {subscription.cancelAtPeriodEnd
                           ? "¿Has cambiado de idea? Puedes reactivarla antes de esa fecha."
                           : "Cambia la tarjeta o date de baja cuando quieras. Tus facturas te llegan por correo."}
                       </p>
                     ) : null}
                   </div>
-                  <button
-                    type="button"
-                    className="touch-target mt-4 w-full rounded-full border border-z-line px-5 text-sm font-bold text-z-ink hover:bg-z-canvas disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0 sm:w-auto"
+                  <ClubButton
+                    tone="soft"
+                    className="mt-3"
                     onClick={() => void openPortal()}
                     disabled={
                       !canStartOperation ||
@@ -899,26 +886,27 @@ export function OwnerSaasBillingManager({
                     {displayedBusyAction === "portal"
                       ? "Preparando portal…"
                       : "Gestionar suscripción"}
-                  </button>
+                  </ClubButton>
                 </div>
               ) : null}
               {currentSnapshot.entitlement.source === "contract" && currentSnapshot.entitlement.effectiveUntil ? (
-                <p className="border-t border-z-line pt-4 text-sm text-z-soft sm:col-span-2">
+                <p className="max-w-[60ch]">
                   Club es gratis hasta ese día. Después vuelves a Gratis y no se cobra nada. Si contratas antes, empiezas a
                   pagar en ese momento y pierdes los días gratis que queden.
                 </p>
               ) : null}
               {isTrialActive ? (
-                <div className="border-t border-z-line pt-4 sm:col-span-2">
-                  <p className="text-sm font-bold">Prueba Club activa</p>
-                  <p className="mt-1 text-sm text-z-soft">
+                <div>
+                  <p className="text-xl font-bold">Prueba Club activa</p>
+                  <p className="mt-1 text-club-soft">
                     {trial?.endsAt
                       ? `Finaliza el ${formatDate(trial.endsAt) ?? "fecha por confirmar"}. No se hará ningún cobro automático al terminar.`
                       : "Todavía no tenemos la fecha de fin."}
                   </p>
                 </div>
               ) : null}
-            </section>
+              </section>
+            ) : null}
 
             {subscription ? (
               <OwnerContractWithdrawal key={organizationId} organizationId={organizationId} onWithdrawn={refresh} />
@@ -926,34 +914,34 @@ export function OwnerSaasBillingManager({
 
             {!syncIsReady ? (
               <section
-                className="mt-4 rounded-md border border-z-line border-t-[3px] border-t-ochre bg-white p-5"
+                className={CARD}
                 role="status"
               >
                 <p className="font-semibold">
                   {syncPresentation?.title ?? "Estado de facturación en revisión"}
                 </p>
-                <p className="mt-1 text-sm leading-6 text-z-soft">
+                <p className="mt-1 text-club-soft">
                   {syncPresentation?.message ??
                     "Sigues con tu plan actual. El plan nuevo se activa cuando se confirme."}
                 </p>
-                <button
-                  type="button"
-                  className="touch-target mt-3 rounded-full border border-z-line px-5 text-sm font-bold disabled:opacity-60"
+                <ClubButton
+                  tone="soft"
+                  className="mt-3 justify-self-start"
                   onClick={refresh}
                   disabled={busyAction !== null}
                 >
                   Actualizar estado
-                </button>
+                </ClubButton>
                 {currentSnapshot.syncStatus === "open" && !pendingCheckout && !pendingCommand
                   && pendingReadState.organizationId === organizationId && pendingReadState.status === "ready" ? (
-                    <button
-                      type="button"
-                      className="touch-target ml-3 mt-3 rounded-full border border-z-ink px-5 text-sm font-bold disabled:opacity-60"
+                    <ClubButton
+                      tone="soft"
+                      className="mt-3"
                       onClick={() => void recoverCheckout()}
                       disabled={busyAction !== null || !stateIsCurrent}
                     >
                       {displayedBusyAction === "recover-checkout" ? "Recuperando enlace…" : "Recuperar pago pendiente"}
-                    </button>
+                    </ClubButton>
                   ) : null}
               </section>
             ) : null}
@@ -962,7 +950,7 @@ export function OwnerSaasBillingManager({
 
         {notice ? (
           <div
-            className="mt-4 rounded-md border border-z-line border-t-[3px] border-t-z-ink bg-white p-4 text-sm leading-6 text-z-ink"
+            className="rounded-2xl bg-club-fill px-4 py-3 font-semibold"
             role="status"
             aria-live="polite"
           >
@@ -970,64 +958,50 @@ export function OwnerSaasBillingManager({
           </div>
         ) : null}
         {pendingCommand ? (
-          <section className="rounded-[12px] mt-4 border border-ochre-line bg-ochre-wash p-5" aria-label="Cambio de plan pendiente" aria-busy={busyAction !== null}>
+          <section className="grid justify-items-start gap-2 rounded-[26px] bg-club-fill p-5 sm:p-6" aria-label="Cambio de plan pendiente" aria-busy={busyAction !== null}>
             {pendingCommand.organizationId === organizationId ? <>
               <p className="font-semibold">{pendingCommand.action === "checkout" ? `Contratación de Club · ${pendingCommand.intent.body.billingInterval === "year" ? "pago anual" : "mensual"}` : pendingCommand.action === "portal" ? "Preparación del Portal" : "Activación de la prueba"}: pendiente de confirmar.</p>
-              <p className="mt-2 text-sm">No cierres esta página y vuelve a intentarlo: seguimos con lo mismo, sin contratar ni cobrar dos veces.</p>
-              <button type="button" className="touch-target mt-3 rounded-full border px-5 text-sm font-bold disabled:opacity-50" disabled={busyAction !== null} onClick={retryPendingCommand}>Reintentar la operación pendiente</button>
+              <p className="mt-1">No cierres esta página y vuelve a intentarlo: seguimos con lo mismo, sin contratar ni cobrar dos veces.</p>
+              <ClubButton tone="soft" disabled={busyAction !== null} onClick={retryPendingCommand}>Reintentar la operación pendiente</ClubButton>
             </> : <p>Hay un cambio de plan pendiente en otra academia. Vuelve a ella para terminarlo antes de empezar otro.</p>}
           </section>
         ) : null}
         {actionError ? (
-          <div className="mt-4 rounded-md border border-z-line border-t-[3px] border-t-rose-700 bg-white p-4" role="alert">
-            <p className="text-sm leading-6 text-z-ink">{actionError}</p>
+          <div className="font-semibold text-club-due" role="alert">
+            <p className="">{actionError}</p>
           </div>
         ) : null}
         {pendingReadState.organizationId === organizationId && pendingReadState.status === "blocked" ? (
-          <div className="mt-4 rounded-md border border-z-line border-t-[3px] border-t-signal-ink bg-white p-4" role="alert">
-            <p className="text-sm leading-6 text-z-ink">{pendingReadState.message}</p>
-            <button type="button" className="touch-target mt-2 rounded-full border px-4 text-sm font-bold" onClick={() => setPendingReadAttempt((value) => value + 1)}>Volver a comprobar la operación guardada</button>
+          <div className="grid justify-items-start gap-2" role="alert">
+            <p className="">{pendingReadState.message}</p>
+            <ClubButton tone="soft" onClick={() => setPendingReadAttempt((value) => value + 1)}>Volver a comprobar la operación guardada</ClubButton>
           </div>
         ) : null}
 
         {activeCheckout ? (
-          <section className="rounded-[12px] mt-4 border border-z-ink bg-white p-5">
-            <h2 className="font-display text-xl font-bold">
+          <section className={CARD}>
+            <h2 className="text-2xl font-bold">
               Pago pendiente de confirmación
             </h2>
-            <p className="mt-2 text-sm leading-6 text-z-soft">
+            <p className="mt-2 text-club-soft">
               El pago está preparado. Tu plan actual sigue igual hasta que se confirme.
             </p>
-            <a
-              className={`${ownerUi.primaryButton} mt-4`}
-              href={pendingCheckout.checkoutUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Continuar al pago seguro
-            </a>
-            <p className="mt-3 text-xs leading-5 text-z-soft">
+            <ClubButton asChild className="mt-4"><a href={pendingCheckout.checkoutUrl} target="_blank" rel="noreferrer">Continuar al pago seguro</a></ClubButton>
+            <p className="mt-3 text-club-soft">
               Si vuelves aquí, actualiza antes de empezar otro pago.
             </p>
           </section>
         ) : null}
 
         {activePortal ? (
-          <section className="rounded-[12px] mt-4 border border-z-line bg-white p-5">
-            <h2 className="font-display text-xl font-bold">
+          <section className={CARD}>
+            <h2 className="text-2xl font-bold">
               Portal de facturación listo
             </h2>
-            <p className="mt-2 text-sm leading-6 text-z-soft">
+            <p className="mt-2 text-club-soft">
               Los cambios se verán cuando se confirmen.
             </p>
-            <a
-              className="touch-target mt-4 inline-flex rounded-full border border-z-line px-5 text-sm font-bold text-z-ink hover:bg-z-canvas"
-              href={pendingPortal.portalUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Abrir portal seguro
-            </a>
+            <ClubButton asChild className="mt-4"><a href={pendingPortal.portalUrl} target="_blank" rel="noreferrer">Abrir portal seguro</a></ClubButton>
           </section>
         ) : null}
 
@@ -1035,56 +1009,55 @@ export function OwnerSaasBillingManager({
         <OwnerPlanUsage organizationId={organizationId} />
 
         {currentSnapshot && !hasContract ? (
-          <section className="mt-8" aria-labelledby="available-plans-title">
+          <section className="mt-3" aria-labelledby="available-plans-title">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2
                   id="available-plans-title"
-                  className="font-display text-2xl font-bold"
+                  className="text-2xl font-bold"
                 >
                   {currentSnapshot.limits.maxAthletes === null ? "Seguir con Club" : "Pasar a Club"}
                 </h2>
               </div>
-              {marketNotice ? null : <fieldset className="flex items-center gap-1 rounded-full border border-z-line bg-white p-1" disabled={pendingCommand !== null || busyAction !== null}>
-                <legend className="sr-only">Periodo de facturación</legend>
-                {(["month", "year"] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={interval === value}
-                    className={`touch-target rounded-full px-4 text-sm font-semibold ${interval === value ? "bg-z-ink text-white" : "text-z-soft hover:bg-z-canvas"}`}
-                    onClick={() => { if (!pendingCommandRef.current && !actionInFlight.current) setInterval(value); }}
-                  >
-                    {value === "month" ? "Mensual" : "Anual"}
-                  </button>
-                ))}
-              </fieldset>}
+              {marketNotice ? null : (
+                <Segmented<OwnerSaasBillingInterval>
+                  label="Periodo de facturación"
+                  options={[
+                    { value: "month", label: "Mensual" },
+                    { value: "year", label: "Anual" },
+                  ]}
+                  value={interval}
+                  disabled={pendingCommand !== null || busyAction !== null}
+                  onChange={(value) => {
+                    if (!pendingCommandRef.current && !actionInFlight.current) setInterval(value);
+                  }}
+                />
+              )}
             </div>
 
             {marketNotice ? (
               <p
                 role="note"
-                className="mt-5 rounded-md border border-z-line border-t-[3px] border-t-ochre bg-white p-4 text-sm leading-6 text-z-soft"
+                className="mt-3 max-w-[64ch]"
               >
                 {marketNotice}
               </p>
             ) : null}
 
             {trial?.eligible && currentSnapshot.actions.canStartTrial ? (
-              <div className="mt-5 flex flex-col gap-4 rounded-md border border-z-line border-t-[3px] border-t-z-ink bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="mt-4 flex flex-col gap-4 rounded-[26px] bg-club-fill p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <div>
-                  <h3 className="font-display text-xl font-bold">
+                  <h3 className="text-2xl font-bold">
                     {trial.months ? `Tienes Club gratis ${trial.months} meses` : "Prueba Club durante 30 días"}
                   </h3>
-                  <p className="mt-1 text-sm leading-6 text-z-soft">
+                  <p className="mt-1 text-club-soft">
                     {trial.months
                       ? "Por ser de los 50 primeros clubes. Sin tarjeta y sin cobro al terminar. Empiezan a contar cuando pulses."
                       : "Sin tarjeta y sin cobro automático al terminar. La prueba solo se activa cuando tú la solicitas."}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className={`${ownerUi.primaryButton} w-full shrink-0 sm:w-auto`}
+                <ClubButton
+                  className="w-full sm:w-auto"
                   onClick={() => void startTrial()}
                   disabled={
                     !canStartOperation ||
@@ -1093,9 +1066,9 @@ export function OwnerSaasBillingManager({
                   }
                 >
                   {displayedBusyAction === "trial" ? "Un momento…" : trial.months ? `Empezar mis ${trial.months} meses` : "Activar prueba"}
-                </button>
+                </ClubButton>
                 {trial.nextEligibleAt && !trial.months ? (
-                  <p className="text-xs text-z-soft">
+                  <p className="text-club-soft">
                     Disponible de nuevo desde {formatDate(trial.nextEligibleAt) ?? "fecha por confirmar"}.
                   </p>
                 ) : null}
@@ -1138,14 +1111,14 @@ export function OwnerSaasBillingManager({
                 return (
                   <article
                     key={code}
-                    className="flex flex-col rounded-[12px] border border-z-line bg-white p-5 sm:p-6"
+                    className="flex flex-col rounded-[26px] border border-club-line p-5 sm:p-7"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h3 className="font-display text-2xl font-bold">
+                        <h3 className="text-2xl font-bold">
                           {planLabel(code)}
                         </h3>
-                        <p className="mt-1 text-sm text-z-soft">
+                        <p className="mt-1 text-club-soft">
                           Gimnastas, equipo, grupos y clases sin límite
                         </p>
                       </div>
@@ -1153,38 +1126,38 @@ export function OwnerSaasBillingManager({
                     {marketNotice ? null : formatPriceWithVat(code, interval) ? (
                       <>
                         {/* Precio final para consumidores (art. 20 TRLGDCU): IVA incluido. */}
-                        <p className="mt-5 font-display text-3xl font-bold">
+                        <p className="mt-5 font-club-display text-[40px] font-bold leading-none">
                           {formatPriceWithVat(code, interval)}
-                          <span className="ml-2 text-sm font-semibold text-z-soft">
+                          <span className="mt-2 block text-base font-semibold leading-snug text-club-soft">
                             {priceSubtitle(code, interval)}, IVA incluido
                           </span>
                         </p>
-                        <p className="mt-1 text-sm text-z-soft">
+                        <p className="mt-1 text-club-soft">
                         Base {formatPrice(code, interval)} antes del IVA. Península y Baleares.
                         </p>
                       </>
                     ) : (
                       <>
-                        <p className="mt-5 font-display text-3xl font-bold">
+                        <p className="mt-5 font-club-display text-[40px] font-bold leading-none">
                           {formatPrice(code, interval) ?? "Consultar"}
-                          <span className="ml-2 text-sm font-semibold text-z-soft">
+                          <span className="ml-2 text-base font-semibold text-club-soft">
                             {priceSubtitle(code, interval)}
                           </span>
                         </p>
-                        <p className="mt-1 text-sm text-z-soft">Precio antes del IVA.</p>
+                        <p className="mt-1 text-club-soft">Precio antes del IVA.</p>
                       </>
                     )}
                     {interval === "year" && !marketNotice ? (
-                      <p className="mt-1 text-sm text-z-soft">
+                      <p className="mt-1 text-club-soft">
                         Pago anual por adelantado.
                       </p>
                     ) : null}
                     <details className="mt-3">
                     <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Todo lo que incluye</summary>
-                    <ul className="space-y-2 text-sm text-z-soft">
+                    <ul className="space-y-2 text-club-soft">
                       {product.features.filter((feature) => !feature.startsWith("Cobro automático")).map((feature) => (
                         <li key={feature} className="flex gap-2">
-                          <span aria-hidden="true" className="font-bold text-z-brand-600">
+                          <span aria-hidden="true" className="font-bold text-club-go">
                             ✓
                           </span>
                           <span>{feature}</span>
@@ -1194,17 +1167,17 @@ export function OwnerSaasBillingManager({
                     </details>
                     {/* Con la facturación parada no se pide rellenar nada. */}
                     {marketNotice ? null : taxTerritoryRequired && syncIsReady ? (
-                      <details className="mt-1 border-t border-z-line">
+                      <details className="mt-1 border-t border-club-line">
                         <summary className="min-h-11 cursor-pointer py-3 font-semibold">Rellenar los datos y contratar</summary>
             {taxTerritoryRequired && !marketNotice ? (
               <fieldset
-                className="mt-5 rounded-md border border-z-line bg-white p-4 sm:p-5"
+                className="mt-2 min-w-0"
                 disabled={pendingCommand !== null || busyAction !== null}
               >
-                <legend className="px-1 text-sm font-bold">
+                <legend className="text-xl font-bold">
                   Sede fiscal de la academia
                 </legend>
-                <p className="text-sm leading-6 text-z-soft">
+                <p className="text-club-soft">
                   La usamos para aplicar el IVA en la contratación. Debe coincidir
                   con la dirección de facturación que indiques en el pago.
                 </p>
@@ -1212,7 +1185,7 @@ export function OwnerSaasBillingManager({
                   {SPANISH_TAX_TERRITORIES.map((value) => (
                     <label
                       key={value}
-                      className={`touch-target inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-z-ink ${taxTerritory === value ? "border-z-ink bg-z-ink text-white" : "border-z-line text-z-soft hover:bg-z-canvas"}`}
+                      className={`inline-flex min-h-12 cursor-pointer items-center rounded-[14px] px-4 font-semibold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-club-go ${taxTerritory === value ? "bg-club-ink text-club-bg" : "bg-club-fill hover:bg-club-fill-2"}`}
                     >
                       <input
                         type="radio"
@@ -1229,20 +1202,20 @@ export function OwnerSaasBillingManager({
                 {taxTerritoryNotice ? (
                   <p
                     role="note"
-                    className="mt-4 rounded-md border border-z-line border-t-[3px] border-t-ochre bg-white p-4 text-sm leading-6 text-z-soft"
+                    className="mt-4 rounded-2xl bg-club-fill p-4 font-semibold"
                   >
                     {taxTerritoryNotice}
                   </p>
                 ) : null}
-                <div className="mt-4 border-t border-z-line pt-4">
-                  <p className="text-sm font-bold">Datos de la factura</p>
-                  <p className="mt-1 text-sm leading-6 text-z-soft">
+                <div className="mt-5">
+                  <p className="text-xl font-bold">Datos de la factura</p>
+                  <p className="mt-1 text-club-soft">
                     Emitimos factura completa con estos datos. Comprobamos que el
                     NIF, NIE o CIF sea válido antes de pasar al pago.
                   </p>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label htmlFor={`billing-legal-name-${organizationId}`} className={ownerUi.label}>
+                      <label htmlFor={`billing-legal-name-${organizationId}`} className="font-semibold">
                         Razón social o nombre del titular
                       </label>
                       <input
@@ -1251,7 +1224,7 @@ export function OwnerSaasBillingManager({
                         autoComplete="organization"
                         required
                         maxLength={SAAS_BILLING_LEGAL_NAME_MAX_LENGTH}
-                        className={`mt-1 ${ownerUi.field}`}
+                        className={`mt-1.5 ${fieldClass}`}
                         value={billingLegalName}
                         aria-invalid={billingLegalNameError ? true : undefined}
                         aria-describedby={billingLegalNameError ? `billing-legal-name-error-${organizationId}` : undefined}
@@ -1259,13 +1232,13 @@ export function OwnerSaasBillingManager({
                         onBlur={() => setBillingTouched((touched) => ({ ...touched, legalName: true }))}
                       />
                       {billingLegalNameError ? (
-                        <p id={`billing-legal-name-error-${organizationId}`} role="alert" className="mt-1 text-sm leading-6 text-rose-700">
+                        <p id={`billing-legal-name-error-${organizationId}`} role="alert" className="mt-1 font-semibold text-club-due">
                           {billingLegalNameError}
                         </p>
                       ) : null}
                     </div>
                     <div>
-                      <label htmlFor={`billing-tax-id-${organizationId}`} className={ownerUi.label}>
+                      <label htmlFor={`billing-tax-id-${organizationId}`} className="font-semibold">
                         NIF, NIE o CIF
                       </label>
                       <input
@@ -1276,7 +1249,7 @@ export function OwnerSaasBillingManager({
                         spellCheck={false}
                         required
                         maxLength={20}
-                        className={`mt-1 ${ownerUi.field}`}
+                        className={`mt-1.5 ${fieldClass}`}
                         value={billingTaxId}
                         aria-invalid={billingTaxIdError ? true : undefined}
                         aria-describedby={billingTaxIdError ? `billing-tax-id-error-${organizationId}` : undefined}
@@ -1284,24 +1257,24 @@ export function OwnerSaasBillingManager({
                         onBlur={() => setBillingTouched((touched) => ({ ...touched, taxId: true }))}
                       />
                       {billingTaxIdError ? (
-                        <p id={`billing-tax-id-error-${organizationId}`} role="alert" className="mt-1 text-sm leading-6 text-rose-700">
+                        <p id={`billing-tax-id-error-${organizationId}`} role="alert" className="mt-1 font-semibold text-club-due">
                           {billingTaxIdError}
                         </p>
                       ) : null}
                     </div>
                   </div>
                 </div>
-                <label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-z-line pt-4 text-sm leading-6">
+                <label className="mt-5 flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     required
-                    className="mt-1 h-4 w-4 shrink-0 accent-z-ink"
+                    className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--club-go)]"
                     checked={immediateStartConsent}
                     onChange={(event) => { if (!pendingCommandRef.current && !actionInFlight.current) setImmediateStartConsent(event.target.checked); }}
                   />
                   <span>{IMMEDIATE_START_CONSENT_TEXT}</span>
                 </label>
-                <p className="mt-3 text-sm leading-6 text-z-soft">
+                <p className="mt-3 text-club-soft">
                   Al contratar aceptas los{" "}
                   <a href="/terminos" target="_blank" rel="noreferrer" className="font-semibold underline">términos y condiciones</a>
                   {" "}y el{" "}
@@ -1309,24 +1282,22 @@ export function OwnerSaasBillingManager({
                 </p>
               </fieldset>
             ) : null}
-                    <button
-                      type="button"
-                      className={`${ownerUi.primaryButton} mt-6 w-full`}
+                    <ClubButton
+                      className="mt-6 w-full"
                       onClick={() => void startCheckout(code)}
                       disabled={!available || !stateIsCurrent || busyAction !== null}
                     >
                       {checkoutButtonLabel}
-                    </button>
+                    </ClubButton>
                       </details>
                     ) : (
-                    <button
-                      type="button"
-                      className={`${ownerUi.primaryButton} mt-6 w-full`}
+                    <ClubButton
+                      className="mt-6 w-full"
                       onClick={() => void startCheckout(code)}
                       disabled={!available || !stateIsCurrent || busyAction !== null}
                     >
                       {checkoutButtonLabel}
-                    </button>
+                    </ClubButton>
                     )}
                   </article>
                 );
@@ -1334,7 +1305,7 @@ export function OwnerSaasBillingManager({
             </div>
 
             {trial?.eligible === false && trial.nextEligibleAt ? (
-              <p className="mt-4 text-sm text-z-soft">
+              <p className="mt-4 text-club-soft">
                 La prueba podrá volver a solicitarse desde {formatDate(trial.nextEligibleAt) ?? "la fecha indicada"}.
               </p>
             ) : null}
@@ -1342,28 +1313,28 @@ export function OwnerSaasBillingManager({
         ) : null}
 
         {currentSnapshot ? (
-          <aside className="rounded-[12px] mt-5 border border-z-line bg-z-canvas p-5">
-            <h3 className="font-display text-lg font-bold">¿Tienes más de una sede?</h3>
-            <p className="mt-1 text-sm leading-6 text-z-soft">La primera sede está incluida. Cada sede adicional cuesta 20 €/mes o 200 €/año, IVA incluido; el importe se ajusta al número de sedes activas.</p>
+          <aside className="rounded-[26px] bg-club-fill p-5 sm:p-6">
+            <h3 className="text-xl font-bold">¿Tienes más de una sede?</h3>
+            <p className="mt-1 text-club-soft">La primera sede está incluida. Cada sede adicional cuesta 20 €/mes o 200 €/año, IVA incluido; el importe se ajusta al número de sedes activas.</p>
           </aside>
         ) : null}
 
         {currentSnapshot && syncIsReady && currentLoadState.status === "ready" ? (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-z-line pt-4">
-            <p className="text-xs text-z-soft">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-club-soft">
               Datos al día. Aquí no se ven datos de tarjeta.
             </p>
-            <button
-              type="button"
-              className="touch-target rounded-full px-4 text-sm font-bold text-z-brand-700 underline underline-offset-4 disabled:opacity-50"
+            <ClubButton
+              tone="soft"
+              className="mt-3"
               onClick={refresh}
               disabled={busyAction !== null}
             >
               Actualizar estado
-            </button>
+            </ClubButton>
           </div>
         ) : null}
       </div>
-    </main>
+    </div>
   );
 }

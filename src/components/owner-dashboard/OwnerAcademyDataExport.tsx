@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Download, Loader2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { ClubButton } from "@/components/club/controls";
 
 const DATA_EXPORT_ENDPOINT = "/api/v1/owner/data-export";
 const useCommittedLayoutEffect =
@@ -197,44 +196,34 @@ export function OwnerAcademyDataExport({
   return (
     <section
       aria-labelledby="owner-academy-data-export-title"
-      className="rounded-[12px] mt-6 border border-z-line bg-white p-5 sm:p-6"
+      className="mt-6 rounded-[18px] border border-club-line p-5 sm:p-6"
       aria-busy={isDownloading}
     >
       <div className="max-w-3xl">
         <h2
           id="owner-academy-data-export-title"
-          className="font-display text-xl font-bold"
+          className="text-2xl font-bold"
         >
-          Datos de tu academia
+          Los datos de tu club
         </h2>
-        <p className="mt-2 text-sm leading-6 text-z-soft">
+        <p className="mt-2 text-club-soft">
           Descarga en un archivo las gimnastas, las familias, los grupos, las clases, las listas y las cuotas de tu club. Sirve para
           llevártelos a otro programa y dentro dice qué incluye y qué no. Descargarlo no cambia ni borra nada.
         </p>
       </div>
 
       <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-        <Button
-          type="button"
-          onClick={() => void downloadExport()}
-          disabled={isDownloading}
-          className="min-h-11 w-full whitespace-normal px-4 text-center leading-snug sm:w-auto"
-        >
-          {isDownloading ? (
-            <Loader2 aria-hidden="true" className="animate-spin" />
-          ) : (
-            <Download aria-hidden="true" />
-          )}
+        <ClubButton tone="soft" onClick={() => void downloadExport()} disabled={isDownloading} className="w-full sm:w-auto">
           {isDownloading ? "Preparando descarga…" : "Descargar mis datos"}
-        </Button>
+        </ClubButton>
 
         {currentState.status === "success" ? (
-          <p role="status" className="text-sm text-z-soft">
+          <p role="status" className="text-club-soft">
             {currentState.message}
           </p>
         ) : null}
         {currentState.status === "error" ? (
-          <p role="alert" className="text-sm font-medium text-signal-ink">
+          <p role="alert" className="font-semibold text-club-due">
             {currentState.message}
           </p>
         ) : null}
