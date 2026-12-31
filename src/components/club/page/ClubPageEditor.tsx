@@ -94,7 +94,7 @@ export function ClubPageEditor({
             <textarea name="about" rows={4} maxLength={400} value={value.about} onChange={(event) => put({ about: event.target.value })} className={`${fieldClass} py-3`} />
           </label>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-            {text("website", "Web", 200, "Si tenéis: tuclub.com")}
+            {text("website", "Web", 200, "Por ejemplo: tuclub.com")}
             {text("instagram", "Instagram", 80, "Solo el nombre")}
           </div>
           <p className="text-club-soft">
