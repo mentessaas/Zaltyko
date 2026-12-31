@@ -54,7 +54,7 @@ export function Stage({ of, title, detail }: { of: keyof typeof STAGES; title: R
         resizeMode="contain"
         style={{ position: 'absolute', top: -6, right: -8, width: 128, height: 128 }}
       />
-      <View style={{ gap: 6, minHeight: 124, justifyContent: 'flex-end', padding: 20 }}>
+      <View style={{ gap: 6, minHeight: 150, justifyContent: 'flex-end', padding: 20 }}>
         <Words accessibilityRole="header" size={31} weight="display" style={{ color: INK, paddingRight: 92 }}>
           {title}
         </Words>
