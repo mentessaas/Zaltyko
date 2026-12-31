@@ -9,6 +9,7 @@ import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-sco
 import { canSetGroupFees } from "@/modules/owner-directory/application/group-fees";
 import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
 import { todayIn } from "@/modules/scheduling/domain/calendar";
+import { readSeasonMonth } from "@/modules/season-fees/application/season-fees";
 
 import { ClubShell } from "../ClubShell";
 import { MonthFees } from "./ClubFeesLazy";
@@ -68,6 +69,9 @@ export async function MonthFeesScreen({
     canSetGroupFees(),
   ]);
   const month = sortMonth(quote);
+  const today = todayIn(quote.timezone);
+  const season = await readSeasonMonth(db, organizationId, locationId, period, today);
+  const groupLooks = season.length ? await getAcademyLooks(organizationId) : null;
   // The page lets in the owner and administrators; saying who pays asks for every site too.
   const adults =
     scope.member.locationScopeMode === "all"
@@ -87,7 +91,8 @@ export async function MonthFeesScreen({
         locationId={locationId}
         sites={sites.length > 1 ? sites.map(({ id, name }) => ({ id, name })) : []}
         period={period}
-        today={todayIn(quote.timezone)}
+        today={today}
+        season={season.map((group) => ({ ...group, look: groupLooks?.get(group.groupId) }))}
         month={month}
         looks={Object.fromEntries(
           month.ready.flatMap(({ girls }) =>
