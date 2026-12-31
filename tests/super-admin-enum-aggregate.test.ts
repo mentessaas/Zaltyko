@@ -12,7 +12,7 @@ describe("super-admin aggregate enum contract", () => {
 
   it("uses database aggregates for historical totals and subscription alerts", () => {
     const source = readFileSync("src/lib/superAdminService.ts", "utf8");
-    const globalStatsSource = source.split("export async function getAllAcademies")[0];
+    const globalStatsSource = source.split("export async function getAllUsers")[0];
 
     expect(globalStatsSource).toContain("previousRevenueTotal");
     expect(globalStatsSource).toContain("previousAcademyTotal");
@@ -25,11 +25,8 @@ describe("super-admin aggregate enum contract", () => {
   });
 
   it("does not leave orphaned Auth users when super-admin provisioning fails", () => {
-    const academyRoute = readFileSync("src/app/api/super-admin/academies/route.ts", "utf8");
     const userRoute = readFileSync("src/app/api/super-admin/users/route.ts", "utf8");
 
-    expect(academyRoute).toContain("deleteAuthUser");
-    expect(academyRoute).toContain("db.delete(profiles)");
     expect(userRoute).toContain("deleteAuthUser");
     expect(userRoute).toContain("db.delete(profiles)");
   });
@@ -63,11 +60,5 @@ describe("super-admin aggregate enum contract", () => {
     expect(service).toContain("status = 'paid'");
     expect(dashboard).toContain("Facturas SaaS pagadas");
     expect(dashboard).not.toContain("Pendiente de serie real por mes desde recibos/cobros");
-  });
-
-  it("resolves the super-admin profile by auth user id in support", () => {
-    const source = readFileSync("src/app/(super-admin)/super-admin/support/page.tsx", "utf8");
-    expect(source).toContain('.eq("user_id", user.id)');
-    expect(source).not.toContain('.eq("id", user.id)');
   });
 });

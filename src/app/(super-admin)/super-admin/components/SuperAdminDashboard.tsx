@@ -187,7 +187,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         value: safeMetrics.totals.academies,
         subtitle: `Última academia: ${latestAcademyDate}`,
         trend: metricTrends.academies,
-        href: "/super-admin/academies",
+        href: "/super-admin/clubes",
         icon: Building2,
         accent: "zaltyko-primary" as const,
       },
@@ -228,7 +228,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         title: "Planes configurados",
         value: safeMetrics.totals.plans,
         subtitle: "Opciones disponibles en el catálogo SaaS",
-        href: "/super-admin/billing",
+        href: "/super-admin/clubes",
         icon: LayoutGrid,
         accent: "red" as const,
       },
@@ -236,7 +236,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         title: "Suscripciones SaaS",
         value: safeMetrics.totals.subscriptions,
         subtitle: `${safeMetrics.totals.paidInvoices} recibos de suscripción cobrados`,
-        href: "/super-admin/billing",
+        href: "/super-admin/clubes",
         icon: CreditCard,
         accent: "amber" as const,
       },
@@ -244,7 +244,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         title: "Academias activas",
         value: safeMetrics.totals.activeAcademies,
         subtitle: "Con al menos 1 atleta o grupo",
-        href: "/super-admin/academies",
+        href: "/super-admin/clubes",
         icon: Building2,
         accent: "emerald" as const,
       },
@@ -252,7 +252,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         title: "Atletas totales",
         value: safeMetrics.totals.totalAthletes,
         subtitle: "En todas las academias",
-        href: "/super-admin/academies",
+        href: "/super-admin/clubes",
         icon: UserCheck,
         accent: "sky" as const,
       },
@@ -260,7 +260,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         title: "Cobros este mes",
         value: safeMetrics.totals.chargesCreatedThisMonth,
         subtitle: "Cargos creados",
-        href: "/super-admin/academies",
+        href: "/super-admin/clubes",
         icon: TrendingUp,
         accent: "red" as const,
       },
@@ -268,7 +268,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
         title: "Cuotas cobradas este mes",
         value: CURRENCY_FORMATTER.format(safeMetrics.totals.chargesPaidThisMonth / 100),
         subtitle: "Cobros internos de las academias",
-        href: "/super-admin/academies",
+        href: "/super-admin/clubes",
         icon: DollarSign,
         accent: "emerald" as const,
       },
@@ -366,7 +366,7 @@ export function SuperAdminDashboard({ initialMetrics, initialEvents = [] }: Supe
               </h2>
             </div>
             <Button variant="ghost" size="sm" asChild>
-              <Link href="/super-admin/billing?status=risky">
+              <Link href="/super-admin/clubes">
                 Ver todas
                 <ArrowUpRight className="ml-1 h-3 w-3" />
               </Link>

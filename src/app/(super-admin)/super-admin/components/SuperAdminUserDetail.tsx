@@ -12,7 +12,6 @@ import {
   PlayCircle,
   Save,
   Loader2,
-  ExternalLink,
   CreditCard,
   Send,
   Users,
@@ -950,16 +949,6 @@ export function SuperAdminUserDetail({ initialUser, userId }: SuperAdminUserDeta
                             {formatAcademyType(membership.academyType)} · Rol: {formatRole(membership.role)}
                           </p>
                         </div>
-                        {membership.academyId && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="ml-3 border-white/20 bg-white/5 text-slate-100 hover:border-white/40 hover:bg-white/10"
-                            onClick={() => router.push(`/super-admin/academies/${membership.academyId}`)}
-                          >
-                            <ExternalLink className="h-4 w-4" strokeWidth={1.8} />
-                          </Button>
-                        )}
                       </div>
                     </div>
                   ))
