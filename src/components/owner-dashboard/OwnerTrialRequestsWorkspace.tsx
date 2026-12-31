@@ -10,6 +10,7 @@ import {
   type TrialRequestStatus,
 } from "@/modules/admissions/domain/trial-request";
 
+import { clubLine, EXPERIENCE_WORDS, type ClubBooking } from "@/modules/trial-booking/domain/booking";
 import { whatsappHref } from "@/components/club/gymnasts/facts";
 import { familyAnswers, familyMatch, familyMeans, familyQuestion } from "@/components/club/gymnasts/same-family";
 import type { FamilyMatch } from "@/modules/families/application/family-adults";
@@ -45,6 +46,7 @@ type RequestItem = {
   revision: number;
   convertedAthleteId: string | null;
   waitlistEntryId: string | null;
+  booking?: ClubBooking;
 };
 type AdmissionLink = { id: string; locationId: string | null; token: string; enabled: boolean };
 type RequestPage = {
@@ -87,11 +89,14 @@ export function OwnerTrialRequestsWorkspace({
   organizationName,
   locations,
   initialLocationId,
+  books = false,
 }: {
   organizationId: string;
   organizationName: string;
   locations: Location[];
   initialLocationId: string | null;
+  /** With the link families choose the day by themselves. */
+  books?: boolean;
 }) {
   const [locationId, setLocationId] = useState<string | null>(initialLocationId);
   const [view, setView] = useState<"open" | "closed">("open");
@@ -180,7 +185,7 @@ export function OwnerTrialRequestsWorkspace({
     }
   }
 
-  async function mutate(item: RequestItem, path: "status" | "convert" | "anonymize", body: Record<string, unknown>) {
+  async function mutate(item: RequestItem, path: "status" | "convert" | "anonymize" | "booking", body: Record<string, unknown>) {
     if (busyId) return false;
     return post(item.id, `${ENDPOINT}/${item.id}/${path}`, { expectedRevision: item.revision, ...body });
   }
@@ -246,9 +251,15 @@ export function OwnerTrialRequestsWorkspace({
             Enlace para familias
           </h2>
           <p className={`${ownerUi.muted} mt-2`}>
-            Solo funciona mientras esté activado. Ponlo en tu web, en redes o en un mensaje: no envía correos ni
-            crea cuentas, y la solicitud llega aquí.
+            {books
+              ? "Con él las familias reservan solas su clase de prueba, o entran en la lista de espera si el grupo está lleno. Ponlo en tu web, en redes o en un mensaje."
+              : "Solo funciona mientras esté activado. Ponlo en tu web, en redes o en un mensaje: no envía correos ni crea cuentas, y la solicitud llega aquí."}
           </p>
+          {books && data.canManage ? (
+            <Link className={`${ownerUi.textLink} mt-2 inline-flex min-h-11 items-center`} href={`/owner/club?${new URLSearchParams({ organizationId, abrir: "pruebas" })}`}>
+              Cambiar grupos, precio y qué traer
+            </Link>
+          ) : null}
           <ul className="mt-4 grid gap-4">
             {linkSlots.map((slot) => {
               const link = data.links.find((candidate) => candidate.locationId === slot.locationId) ?? null;
@@ -405,6 +416,7 @@ export function OwnerTrialRequestsWorkspace({
                     </div>
                     <span className={statusChip(item.status)}>{trialRequestStatusLabels[item.status]}</span>
                   </div>
+                  {item.booking && !item.anonymized && item.status !== "converted" ? <Booked name={item.athleteGivenName} booking={item.booking} busy={busy} onYes={() => void mutate(item, "booking", { version: item.booking!.version })} /> : null}
                   {item.anonymized ? null : (
                     <div className="mt-3 grid gap-1 text-sm text-z-ink">
                       <p className="break-words">
@@ -424,7 +436,7 @@ export function OwnerTrialRequestsWorkspace({
                         {item.contactPhone && whatsappHref(item.contactPhone) ? (
                           <a
                             className={`${ownerUi.textLink} inline-flex items-center gap-1.5`}
-                            href={whatsappHref(item.contactPhone, `Hola, ${item.contactName.split(" ")[0]}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día os viene bien?`)!}
+                            href={whatsappHref(item.contactPhone, `Hola, ${item.contactName.split(" ")[0]}. Soy de ${organizationName}. Nos pediste una clase de prueba para ${item.athleteGivenName}. ¿Qué día te viene bien?`)!}
                             target="_blank"
                             rel="noreferrer"
                           >
@@ -607,5 +619,23 @@ export function OwnerTrialRequestsWorkspace({
         </>
       ) : null}
     </main>
+  );
+}
+
+/** What the family has booked by itself, and what is left for her, if anything. */
+function Booked({ name, booking, busy, onYes }: { name: string; booking: ClubBooking; busy: boolean; onYes: () => void }) {
+  const { text, todo } = clubLine(name, booking);
+  return (
+    <div className={`${ownerUi.subtlePanel} mt-3 grid gap-1`}>
+      <p className="break-words font-semibold text-z-ink">{text}</p>
+      <p className={ownerUi.help}>
+        {EXPERIENCE_WORDS[booking.experience]}.{todo ? ` ${todo}` : ""}
+      </p>
+      {booking.state === "asked" && !booking.over ? (
+        <button type="button" className={`${ownerUi.primaryButton} mt-1 justify-self-start`} disabled={busy} onClick={onYes}>
+          Sí, que venga
+        </button>
+      ) : null}
+    </div>
   );
 }

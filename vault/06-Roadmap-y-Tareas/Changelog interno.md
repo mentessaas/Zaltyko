@@ -7,6 +7,23 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-31 — La plaza que se llena sola (apagada, sin su tabla)
+
+- Con el enlace del club, una familia reserva sola su clase de prueba y la confirma desde su correo, o entra en la lista de espera si el grupo está lleno. Cuando alguien se va, la plaza se
+  ofrece a la siguiente y se guarda 24, 48 o 72 horas.
+- Artística femenina, artística masculina y rítmica preguntan y proponen cada una lo suyo. El club cambia grupos, edades, cuántas a la vez, precio, qué traer y si confirma él.
+- Quien viene a probar sale en la clase de Hoy. Lo que va solo ya no cuenta como solicitud sin contestar ni sale en «Tu semana» hasta que pasa la clase.
+- Interruptor `ZALTYKO_TRIAL_BOOKING_ENABLED`, apagado; necesita `ZALTYKO_CLUB_RULES_ENABLED`, `20261231150000_trial_bookings_candidate.sql` (sin aplicar) y su tarea cada 15
+  minutos (sin programar). `docs/producto/reservar-prueba.md`.
+
+## 2026-12-31 — Cada club, a su manera (apagado)
+
+- En Club, «Cómo trabaja tu club»: cuándo empieza y acaba el curso, cuándo preguntar quién sigue, la disciplina de cada grupo y qué consejos quiere. Zaltyko
+  propone según el país y el club lo cambia o vuelve a la propuesta.
+- Artística femenina, artística masculina y rítmica son tres. Si alguien pide una prueba y hay sitio en varias, el mensaje pregunta cuál.
+- «Tu semana» y la temporada de la matrícula dejan de suponer el curso de España. Un país que no conocemos no recibe ninguno: se pregunta.
+- Interruptor `ZALTYKO_CLUB_RULES_ENABLED`, apagado en todas partes. Sin SQL. `docs/producto/reglas-del-club.md`.
+
 ## 2026-12-28 — Seguir un evento sin ir (apagado)
 
 - Quien abre el enlace de un evento y no va a apuntar a nadie puede guardarlo, pedir información a quien organiza (WhatsApp, correo o teléfono del cartel) y

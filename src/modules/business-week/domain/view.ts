@@ -1,8 +1,9 @@
 import type { Leotard } from "@/lib/club-ui/design";
+import { monthOfCourse, monthsLeft, monthWord } from "@/modules/club-rules/domain/course";
 import { mondayOf, plus } from "@/modules/group-season/domain/dates";
 import { fullDay } from "@/modules/group-season/domain/words-of-days";
 
-import { monthsLeft, type Advice, type Place, type Source } from "./advice";
+import type { Advice, Place, Source } from "./advice";
 import type { ClubFacts } from "./facts";
 import { buildWeek } from "./week";
 import { money } from "./words";
@@ -40,7 +41,7 @@ export interface BusinessWeekView {
 /** `noticesPath` is where a notice is written to the families: it depends on what the club has on. */
 export function weekView(facts: ClubFacts, organizationId: string, noticesPath: string): BusinessWeekView {
   const { queue, others, health } = buildWeek(facts);
-  const { today, currency } = facts;
+  const { today, currency, course } = facts;
   const looks = new Map(facts.groups.map(({ id, look }) => [id, look]));
   const lookOf = (group: string | null) => (group && looks.get(group)) || null;
   const to = (path: string, more: Record<string, string> = {}) => `${path}?${new URLSearchParams({ organizationId, ...more })}`;
@@ -52,7 +53,9 @@ export function weekView(facts: ClubFacts, organizationId: string, noticesPath: 
     if (!at) return undefined;
     const month = money(at.cents, currency);
     if (at.once) return `${month}: ${at.how}.`;
-    return `${month} al mes: ${at.how}. ${["07", "08", "09"].includes(today.slice(5, 7)) ? "En todo el curso" : "Hasta junio"}, ${money(at.cents * monthsLeft(today), currency)}. No es una promesa: es lo que hay en juego.`;
+    // Where nobody has said when the course ends, the month says enough.
+    const whole = course ? ` ${monthOfCourse(today, course) ? `Hasta ${monthWord(course.end)}` : "En todo el curso"}, ${money(at.cents * monthsLeft(today, course), currency)}.` : "";
+    return `${month} al mes: ${at.how}.${whole} No es una promesa: es lo que hay en juego.`;
   };
   const task = (one: Advice): WeekTask => ({
     id: one.id, title: one.title, why: one.why, minutes: one.minutes, look: lookOf(one.group), steps: one.steps, sources: one.sources, about: one.about,

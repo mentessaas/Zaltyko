@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { getAppUrl } from "@/lib/env";
 import { isAdmissionStorageAvailable } from "@/modules/admissions/application/admission-storage";
 import { trialRequestShareUrl } from "@/modules/admissions/domain/trial-request";
+import { readRulesFor } from "@/modules/club-rules/application/club-rules";
 import { getGroupsByCoach } from "@/modules/coach-assignment/application/coach-assignment-service";
 import { readWrittenPhone } from "@/modules/families/domain/guardian-contact-normalization";
 import { isSeasonOffered } from "@/modules/group-season/application/season-service";
@@ -14,6 +15,8 @@ import { getAcademyLooks } from "@/modules/owner-directory/application/looks";
 import { pendingFeesByFamily } from "@/modules/owner-directory/application/pending-fees";
 import { getOwnerAttentionItems } from "@/modules/owner-dashboard/application/attention-items";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+
+import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 
 import type { ClubFacts, Day, WeekDebt, WeekGroup, WeekGymnast, WeekRequest } from "../domain/facts";
 import { readMarks } from "./marks";
@@ -43,7 +46,7 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   const access: DirectoryAccess = { organizationId, locationIds: scope.locations.map(({ id }) => id), wholeAcademy: true, isCoach: false, canSeeFamily: true, canSeeMoney: true };
   const everySite: OwnerScope = { ...scope, selectedLocationId: null, canViewOrganizationAggregate: true };
 
-  const [withFees, withRequests, withSeasons] = await Promise.all([canSetGroupFees(), isAdmissionStorageAvailable(db), isSeasonOffered()]);
+  const [withFees, withRequests, withSeasons, withBookings] = await Promise.all([canSetGroupFees(), isAdmissionStorageAvailable(db), isSeasonOffered(), isTrialBookingOffered()]);
   const [club, looks, groupRows, gymnastRows, listRows, requestRows, coachGroups, coachNames, payers, fees, attention, marks] = await Promise.all([
     db.execute(sql`
       select academy.country_code as country,
@@ -163,9 +166,17 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
       ? db.execute(sql`
           select request.id::text as id, split_part(btrim(request.contact_name), ' ', 1) as asks, request.contact_phone as phone, request.contact_email as email,
             btrim(request.athlete_given_name) as gymnast, request.athlete_birth_year as year, (request.created_at at time zone ${zone})::date::text as "on",
-            case when request.status = 'new' then null else (coalesce(request.handled_at, request.updated_at) at time zone ${zone})::date::text end as answered
+            case when ${withBookings ? sql`booking.starts_at is not null` : sql`false`} then ${withBookings ? sql`(booking.starts_at at time zone ${zone})::date::text` : sql`null`}
+              when request.status = 'new' then null else (coalesce(request.handled_at, request.updated_at) at time zone ${zone})::date::text end as answered
           from zaltyko.admission_requests as request
+          ${withBookings
+            ? sql`left join lateral (select one.state, session.starts_at from zaltyko.trial_bookings as one
+                left join zaltyko.sessions as session on session.organization_id = one.organization_id and session.id = one.session_id and one.state = 'booked'
+                where one.organization_id = request.organization_id and one.request_id = request.id) as booking on true`
+            : sql``}
           where request.organization_id = ${org} and request.status in ('new', 'contacted') and request.anonymized_at is null
+            -- What a family booked goes by itself until its class is over: then somebody has to ask how it was.
+            ${withBookings ? sql`and (booking.state is null or booking.state = 'talk' or (booking.state = 'sent' and request.created_at < ${at}::timestamptz - interval '1 day') or (booking.state = 'booked' and booking.starts_at < ${at}::timestamptz))` : sql``}
           order by request.created_at limit 100
         `)
       : null,
@@ -198,13 +209,14 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
     : undefined;
 
   const academy = rowsOf<{ country: string; director: string | null; open: boolean }>(club)[0]!;
+  const { course, off, sports } = await readRulesFor(organizationId, academy.country);
   const nameOfCoach = new Map(rowsOf<{ id: string; name: string }>(coachNames).map(({ id, name }) => [id, name]));
   const coachesOf = (id: string) => [...coachGroups].flatMap(([staff, ids]) => (ids.includes(id) && nameOfCoach.has(staff) ? [nameOfCoach.get(staff)!] : [])).sort();
   const seen = new Map(rowsOf<{ id: string; seen: WeekGymnast["seen"] }>(listRows).map((row) => [row.id, row.seen]));
   const gymnasts = rowsOf<Omit<WeekGymnast, "seen">>(gymnastRows).map((row) => ({ ...row, seen: seen.get(row.id) ?? [] }));
-  const groups = rowsOf<Omit<WeekGroup, "look" | "coaches">>(groupRows).flatMap((group): WeekGroup[] => {
+  const groups = rowsOf<Omit<WeekGroup, "look" | "coaches" | "sport">>(groupRows).flatMap((group): WeekGroup[] => {
     const look = looks.get(group.id);
-    return look ? [{ ...group, look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name) }] : [];
+    return look ? [{ ...group, look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name), sport: sports.get(group.id) ?? null }] : [];
   });
   const payerOf = new Map(rowsOf<{ family: string; name: string; called: string; phone: string | null }>(payers).map((one) => [`${one.family} ${one.name}`, one]));
   const nameOf = new Map(gymnasts.map(({ id, name }) => [id, name]));
@@ -224,7 +236,7 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   });
   const { count, latest } = attention.unrecordedSessions;
   return {
-    today, club: scope.organization.name, director: academy.director, country: academy.country, currency, open: academy.open,
+    today, club: scope.organization.name, director: academy.director, country: academy.country, course, off, currency, open: academy.open,
     groups, gymnasts, // As the family wrote it, «655 44 33 22», WhatsApp does not open: with the prefix of the country of the club, it does.
     requests: requestRows ? rowsOf<WeekRequest>(requestRows).map((one) => ({ ...one, phone: one.phone ? (readWrittenPhone(one.phone, academy.country) ?? one.phone) : one.phone })) : null,
     link: link ? trialRequestShareUrl(getAppUrl(), link) : null,

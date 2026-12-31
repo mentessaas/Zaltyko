@@ -84,6 +84,17 @@ export function trialRequestedText(locationName: string): UserNoticeText {
   return { title: "Nueva solicitud de prueba", body: `Ha llegado desde la página de ${locationName}. Cuanto antes contestes, mejor.`.slice(0, 2000) };
 }
 
+/** Null for what asks nothing of anybody and is seen in its list: who enters the line, or leaves. */
+export function trialBookingText(state: string, locationName: string): UserNoticeText | null {
+  const texts: Record<string, UserNoticeText> = {
+    booked: { title: "Han reservado una clase de prueba", body: `En ${locationName}. La familia ya tiene su confirmación: no tienes que hacer nada.` },
+    asked: { title: "Quieren probar una clase", body: `En ${locationName}. Di si puede venir ese día.` },
+    accepted: { title: "Una familia quiere la plaza", body: `En ${locationName}. Crea su ficha y añádela al grupo.` },
+    talk: trialRequestedText(locationName),
+  };
+  return Object.hasOwn(texts, state) ? texts[state]! : null;
+}
+
 export const TEAM_JOINED_TEXT: UserNoticeText = {
   title: "Han aceptado tu invitación",
   body: "Ya puede entrar en Zaltyko con su cuenta. En Equipo ves quién es y qué sedes tiene.",
