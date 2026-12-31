@@ -37,6 +37,7 @@ export type ActivatedModule =
   | "assistant"
   | "group_season"
   | "trial_booking"
+  | "camps"
   | "extra_charges"
   | "licences"
   | "element_library";
@@ -187,6 +188,10 @@ export const ACTIVATED_MODULES_ERASURE_POLICY: readonly ActivatedTableErasurePol
   policy("federation_licences", "licences", "values", "cascade_delete", "set_null", "not_linked"),
   // The trial that a family booked (candidate 20261231150000, not applied). It names nobody and goes with its request.
   policy("trial_bookings", "trial_booking", "values", "not_linked", "not_linked", "not_linked"),
+  // The camps (candidate 20261231220000, not applied). Whoever signs up may not be of the club, so nothing hangs from a gymnast: the names go away
+  // by themselves thirty days after (/api/cron/lead-retention), and before if the club takes them out and asks for it.
+  policy("camps", "camps", "values", "not_linked", "not_linked", "not_linked"),
+  policy("camp_signups", "camps", "values", "not_linked", "not_linked", "not_linked"),
   // Biblioteca de elementos: la nota de la academia (candidato 20261119120500,
   // sin aplicar). No cuelga de ninguna gimnasta. Dar de baja a una integrante
   // deja vacía su autoría (set null de su columna); al suprimir la cuenta, la

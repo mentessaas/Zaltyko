@@ -740,6 +740,10 @@ const staticallyGuarded: Record<string, { guard: string; via?: string }> = {
   "POST owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
   "DELETE owner/business-week/marks/route.ts": { guard: "resolveOwnerScope" },
   "PUT owner/club-rules/route.ts": { guard: "resolveOwnerScope" },
+  // The camps: the same door for the three, and `requireCamps` asks for the direction of the whole club (tests/camps*.test.ts).
+  "POST owner/camps/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/camps/http.ts" },
+  "POST owner/camps/[campId]/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/camps/http.ts" },
+  "POST owner/camps/[campId]/signups/[signupId]/route.ts": { guard: "resolveOwnerScope", via: "src/app/api/v1/owner/camps/http.ts" },
   // Who pays and the adults of a family: owner or admin with every site, checked again in the transaction (tests/family-adults-*.test.ts).
   "POST owner/families/payers/route.ts": { guard: "resolveOwnerScope" },
   "POST owner/athletes/[athleteId]/adults/route.ts": { guard: "resolveOwnerScope" },

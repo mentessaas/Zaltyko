@@ -67,6 +67,7 @@ const CANDIDATES = {
   group_season: "docs/deployment/candidates/20261227160000_group_seasons_candidate.sql",
   extra_charges: "docs/deployment/candidates/20261228180000_extra_charges_candidate.sql",
   licences: "docs/deployment/candidates/20261229100000_federation_licences_candidate.sql",
+  camps: "docs/deployment/candidates/20261231220000_camps_candidate.sql",
   trial_booking: "docs/deployment/candidates/20261231150000_trial_bookings_candidate.sql",
   element_library: "docs/deployment/candidates/20261119120500_element_library_notes_candidate.sql",
 } as const;
@@ -563,8 +564,8 @@ describe("inventario de derechos de datos frente al SQL", () => {
     // El enlace solo se añade si el bloque guardado lo trae.
     expect(projection).toContain("case when jsonb_typeof(element.value -> 'catalogElementId') in ('string', 'null')");
     expect(projection).toContain("else '{}'::jsonb end");
-    // Solo otra tabla proyecta columnas a mano: las respuestas de la temporada (tests/group-season-candidate.test.ts).
-    expect(OPTIONAL_INCLUDED_EXPORT_TABLES.filter((table) => table.projections).map((table) => table.name)).toEqual(["class_plan_templates", "group_seasons", "federation_licences"]);
+    // Las demás que proyectan columnas a mano: las respuestas de la temporada, los papeles de la licencia y el plan de un campus.
+    expect(OPTIONAL_INCLUDED_EXPORT_TABLES.filter((table) => table.projections).map((table) => table.name)).toEqual(["class_plan_templates", "group_seasons", "federation_licences", "camps"]);
   });
 
   it("marca las tablas ci_* como catálogo interno sin datos de clientes", () => {

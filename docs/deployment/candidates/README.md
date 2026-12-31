@@ -14,6 +14,20 @@ After applying it, nothing happens until it is chosen in Supabase, Authenticatio
 Then: one real sign-up, and the eleventh of an hour, which has to read the words of `src/lib/auth/auth-error-words.ts`.
 Walked on staging on 31-12-2026 with the hook on: ten accounts in, the eleventh refused with 429 from the page and straight to Supabase, and signing in untouched.
 To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then `drop schema zaltyko_signup cascade`.
+## 2026-12-31 — The camp of a club
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261231220000_camps_candidate.sql` | `e362143cc92226ab4e3178bb56ec7a9c8ff5dda8c62914214b0b13cf529b6b9a` | No aplicada en ningún entorno |
+
+Two tables, `zaltyko.camps` and `zaltyko.camp_signups`, new and empty, with row level security forced and nothing for direct clients (docs/producto/campus.md).
+The second one has names of minors and contacts of families: they go away thirty days after with the daily run of `/api/cron/lead-retention`, with the switch
+on or off. Deploy the code that knows them first: the return of data of an academy stops at a table it does not know. `tests/camps-pg.test.ts` applies it,
+tries it and takes it away.
+
+Runtime compatibility: without them, or with `ZALTYKO_CAMPS_ENABLED` off, the menu does not offer «Campus», `/campus/…` answers 404 and the job does nothing. To
+undo it, unschedule `zaltyko-camps` and drop both tables, `camp_signups` first.
+
 ## 2026-12-31 — The trials that families book
 
 | Candidata | SHA-256 | Estado |
