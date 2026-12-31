@@ -374,7 +374,8 @@ test.describe("Zaltyko public site smoke", () => {
   }) => {
     await gotoPublic(page, "/pricing");
     // Each plan is a <li> with its <h2>. The one that is paid leads to the free
-    // sign-up with its 30-day trial, never to a payment.
+    // sign-up, never to a payment. Its words change when the places with six
+    // free months run out.
     const club = page.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "Club", exact: true }),
     });
