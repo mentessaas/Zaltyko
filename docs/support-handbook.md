@@ -62,7 +62,7 @@ este doc conserva los flujos técnicos 3.x para soporte fuera del piloto.
 
 ### 3.2 Administración de usuarios
 - Dashboard → Usuarios enseña los perfiles del panel antiguo (filtrable por rol/tenant) y permite quitar su acceso.
-- Para dar acceso a alguien: Equipo (`/owner/staff`) o Familias (`/owner/familias`). Las invitaciones del panel antiguo se retiraron el 25-12-2026: quien abra un enlace viejo lee que pida otro a su club.
+- Para dar acceso a alguien: Club (`/owner/club`) o Familias (`/owner/familias`). Las invitaciones del panel antiguo se retiraron el 25-12-2026: quien abra un enlace viejo lee que pida otro a su club.
 
 ### 3.3 Gestión de atletas y tutores
 - **Nueva vista**: `/app/[academyId]/athletes`

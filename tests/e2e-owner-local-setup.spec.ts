@@ -3329,12 +3329,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
       });
       expect((await listResponsePromise).status()).toBe(200);
       await expect(
-        page.getByRole("heading", { name: "Equipo", exact: true })
-      ).toBeVisible();
-      await expect(
-        page.getByText(
-          "Esta persona no podrá iniciar sesión. No se crea una cuenta ni se envía una invitación."
-        )
+        page.getByRole("heading", { name: "Añade a quien aún no usa la app", exact: true })
       ).toBeVisible();
       expect(
         await page.evaluate(
@@ -3471,21 +3466,23 @@ test.describe("Isolated local Supabase Owner setup", () => {
         await route.abort("failed");
       });
 
-      const createForm = page.locator("main form").first();
+      await page.getByRole("button", { name: "Añadir a alguien" }).click();
+      const createForm = page.locator("main dialog form");
+      await expect(createForm.getByText("Solo se guarda su nombre.")).toBeVisible();
       await createForm.getByLabel("Nombre", { exact: true }).fill(staffGivenName);
       await createForm
         .getByLabel("Apellidos", { exact: true })
         .fill(staffFamilyName);
       await createForm
-        .getByLabel("Nombre en el club")
+        .getByLabel("Cómo se le llama en el club")
         .fill("Entrenador E2E");
-      await createForm.getByRole("button", { name: "Añadir al equipo" }).click();
+      await createForm.getByRole("button", { name: "Añadir", exact: true }).click();
       const pending = page.getByRole("region", {
-        name: "Operación pendiente",
+        name: "No sabemos si se ha guardado",
       });
       await expect(
         pending.getByRole("button", {
-          name: "Reintentar la misma operación",
+          name: "Comprobar",
         })
       ).toBeEnabled();
       expect(commands.length).toBe(1);
@@ -3554,9 +3551,9 @@ test.describe("Isolated local Supabase Owner setup", () => {
         page.off("dialog", acceptBeforeUnload);
       }
       await expect(
-        page.getByRole("region", { name: "Operación pendiente" }).getByRole(
+        page.getByRole("region", { name: "No sabemos si se ha guardado" }).getByRole(
           "button",
-          { name: "Reintentar la misma operación" }
+          { name: "Comprobar" }
         )
       ).toBeEnabled();
       await expect(
@@ -3576,8 +3573,8 @@ test.describe("Isolated local Supabase Owner setup", () => {
       );
       allowManualReplay = true;
       await page
-        .getByRole("region", { name: "Operación pendiente" })
-        .getByRole("button", { name: "Reintentar la misma operación" })
+        .getByRole("region", { name: "No sabemos si se ha guardado" })
+        .getByRole("button", { name: "Comprobar" })
         .click();
       const replayResponse = await replayResponsePromise;
       expect(replayResponse.status()).toBe(200);
@@ -3650,7 +3647,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
       };
 
       const initialListRead = waitForStaffListRead("active");
-      await page.getByRole("button", { name: "Actualizar lista" }).click();
+      await page.reload({ waitUntil: "domcontentloaded" });
       const initialListedProfile = await readListedProfile(await initialListRead);
       if (typeof replayVersion !== "string") {
         throw new Error("The original create receipt omitted its version.");
@@ -3660,9 +3657,10 @@ test.describe("Isolated local Supabase Owner setup", () => {
         name: displayName,
         exact: true,
       });
-      await createdArticle.getByRole("button", { name: "Editar" }).click();
-      const staleEditForm = createdArticle.locator("form");
-      await expect(staleEditForm.getByRole("heading", { name: "Editar datos" })).toBeVisible();
+      await createdArticle.getByRole("button", { name: "Cambiar el nombre" }).click();
+      const editDialog = page.getByRole("dialog", { name: "Cambiar el nombre" });
+      const retainedDraft = editDialog.locator("form");
+      await expect(retainedDraft).toBeVisible();
 
       // Simulate a second authorized editor changing the same record while
       // this browser keeps its original edit draft open.
@@ -3717,22 +3715,13 @@ test.describe("Isolated local Supabase Owner setup", () => {
       ]);
       await expectKeyedHistory(concurrentKey, 1);
 
-      const concurrentListRead = waitForStaffListRead("active");
-      await page.getByRole("button", { name: "Actualizar lista" }).click();
-      await readListedProfile(await concurrentListRead);
-      const concurrentArticle = page.getByRole("article", {
-        name: concurrentDisplayName,
-        exact: true,
-      });
-      await expect(concurrentArticle).toBeVisible();
-      const retainedDraft = concurrentArticle.locator("form");
       await expect(retainedDraft.getByLabel("Nombre", { exact: true })).toHaveValue(
         staffGivenName
       );
       await expect(
         retainedDraft.getByLabel("Apellidos", { exact: true })
       ).toHaveValue(staffFamilyName);
-      await expect(retainedDraft.getByLabel("Nombre en el club")).toHaveValue(
+      await expect(retainedDraft.getByLabel("Cómo se le llama en el club")).toHaveValue(
         "Entrenador E2E"
       );
 
@@ -3741,13 +3730,14 @@ test.describe("Isolated local Supabase Owner setup", () => {
           new URL(request.url()).pathname === staffPath &&
           request.method() === "PATCH"
       );
+      const concurrentListRead = waitForStaffListRead("active");
       const stalePatchResponsePromise = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === staffPath &&
           response.request().method() === "PATCH"
       );
       await retainedDraft
-        .getByRole("button", { name: "Guardar cambios" })
+        .getByRole("button", { name: "Guardar", exact: true })
         .click();
       const stalePatchRequest = await stalePatchRequestPromise;
       const stalePatchBody = stalePatchRequest.postDataJSON() as {
@@ -3760,6 +3750,8 @@ test.describe("Isolated local Supabase Owner setup", () => {
       }
       const stalePatchResponse = await stalePatchResponsePromise;
       expect(stalePatchResponse.status()).toBe(409);
+      // The refusal reads the list again; the draft stays as she wrote it.
+      await readListedProfile(await concurrentListRead);
       const snapshotAfterStaleConflict = await readSnapshot();
       expect(
         JSON.stringify(snapshotAfterStaleConflict) ===
@@ -3767,14 +3759,14 @@ test.describe("Isolated local Supabase Owner setup", () => {
       ).toBe(true);
       await expect(
         page.locator('[role="alert"]').filter({
-          hasText: "El perfil cambió desde que cargaste la lista.",
+          hasText: "Alguien ha cambiado esta ficha mientras tanto.",
         })
       ).toBeVisible();
       await expect(retainedDraft.getByLabel("Nombre", { exact: true })).toHaveValue(
         staffGivenName
       );
       await expect(
-        page.getByRole("region", { name: "Operación pendiente" })
+        page.getByRole("region", { name: "No sabemos si se ha guardado" })
       ).toHaveCount(0);
       await expectKeyedHistory(staleKey, 0);
 
@@ -3783,8 +3775,8 @@ test.describe("Isolated local Supabase Owner setup", () => {
         name: concurrentDisplayName,
         exact: true,
       });
-      await currentArticle.getByRole("button", { name: "Editar" }).click();
-      const editForm = currentArticle.locator("form");
+      await currentArticle.getByRole("button", { name: "Cambiar el nombre" }).click();
+      const editForm = editDialog.locator("form");
       const editedGivenName = "Entrenador";
       const editedFamilyName = "Actualizado " + staffFamilyName;
       const editedPreferredName = "Entrenador principal";
@@ -3794,7 +3786,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
         .getByLabel("Apellidos", { exact: true })
         .fill(editedFamilyName);
       await editForm
-        .getByLabel("Nombre en el club")
+        .getByLabel("Cómo se le llama en el club")
         .fill(editedPreferredName);
       const updateRequestPromise = page.waitForRequest(
         (request) =>
@@ -3806,7 +3798,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
           new URL(response.url()).pathname === staffPath &&
           response.request().method() === "PATCH"
       );
-      await editForm.getByRole("button", { name: "Guardar cambios" }).click();
+      await editForm.getByRole("button", { name: "Guardar", exact: true }).click();
       const updateRequest = await updateRequestPromise;
       const updateBody = updateRequest.postDataJSON() as {
         givenName?: string;
@@ -3877,7 +3869,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
           new URL(response.url()).pathname === staffPath + "/archive" &&
           response.request().method() === "POST"
       );
-      await editedArticle.getByRole("button", { name: "Archivar" }).click();
+      await editedArticle.getByRole("button", { name: "Quitar del equipo" }).click();
       const archiveRequest = await archiveRequestPromise;
       const archiveBody = archiveRequest.postDataJSON() as {
         organizationId?: string;
@@ -3928,7 +3920,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
       await expectKeyedHistory(archiveKey, 1);
 
       const archivedListRead = waitForStaffListRead("archived");
-      await page.getByLabel("Mostrar").selectOption("archived");
+      await page.getByRole("button", { name: "Ver quién ya no está" }).click();
       const archivedListedProfile = await readListedProfile(
         await archivedListRead
       );
@@ -3938,7 +3930,6 @@ test.describe("Isolated local Supabase Owner setup", () => {
         name: editedDisplayName,
         exact: true,
       });
-      await expect(archivedArticle.getByText("Archivado", { exact: true })).toBeVisible();
       const reactivateRequestPromise = page.waitForRequest(
         (request) =>
           new URL(request.url()).pathname === staffPath + "/reactivate" &&
@@ -3950,7 +3941,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
           response.request().method() === "POST"
       );
       await archivedArticle
-        .getByRole("button", { name: "Reactivar" })
+        .getByRole("button", { name: "Devolver al equipo" })
         .click();
       const reactivateRequest = await reactivateRequestPromise;
       const reactivateBody = reactivateRequest.postDataJSON() as {
@@ -4013,7 +4004,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
       await expectKeyedHistory(reactivateKey, 1);
 
       const activeListRead = waitForStaffListRead("active");
-      await page.getByLabel("Mostrar").selectOption("active");
+      await page.getByRole("button", { name: "Volver al equipo", exact: true }).click();
       const activeListedProfile = await readListedProfile(await activeListRead);
       expect(activeListedProfile.version).toBe(reactivatedVersion);
       expect(activeListedProfile.isActive).toBe(true);
@@ -4021,9 +4012,7 @@ test.describe("Isolated local Supabase Owner setup", () => {
         name: editedDisplayName,
         exact: true,
       });
-      await expect(activeArticle.getByText("Activo", { exact: true })).toBeVisible();
-      await activeArticle.getByRole("button", { name: "Editar" }).click();
-      await expect(activeArticle.locator("form")).toBeVisible();
+      await expect(activeArticle).toBeVisible();
 
       for (const viewport of [
         { width: 375, height: 812 },
@@ -4196,10 +4185,6 @@ test.describe("Isolated local Supabase Owner setup", () => {
           geometry.inlineTextDiagnostics.nonemptyInlineElementCount
         );
       }
-      await activeArticle
-        .locator("form")
-        .getByRole("button", { name: "Cancelar" })
-        .click();
     });
   });
 });

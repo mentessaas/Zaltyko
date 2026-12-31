@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,9 +21,6 @@ vi.mock("@/modules/owner-dashboard/application/owner-scope", () => ({
 vi.mock("@/components/owner-dashboard/OwnerWorkspacePageShell", () => ({
   OwnerWorkspacePageShell: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
-// The branch with invitations is exercised as composition only. No invitation
-// API or enabled runtime is required to verify the profile subtree's lifetime.
-vi.mock("@/components/owner/OwnerTeamAccessPanel", () => ({ OwnerTeamAccessPanel: () => null }));
 vi.mock("@/modules/staff/application/canonical-team-access", () => ({
   isCanonicalTeamAccessAvailable: vi.fn(async () => process.env.ZALTYKO_TEAM_ACCESS_ENABLED === "true"),
 }));
@@ -51,14 +48,19 @@ function page(organizationId: string) {
   return OwnerStaffPage({ searchParams: Promise.resolve({ organizationId }) });
 }
 
-function createForm() {
-  return within(screen.getByRole("region", { name: "Añadir al equipo" }));
+async function openCreate() {
+  await waitFor(() => expect(screen.getByRole("button", { name: "Añadir a alguien" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Añadir a alguien" }));
 }
 
 function fillCreate(givenName: string, familyName: string) {
-  fireEvent.change(createForm().getByLabelText("Nombre"), { target: { value: givenName } });
-  fireEvent.change(createForm().getByLabelText("Apellidos"), { target: { value: familyName } });
+  fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: givenName } });
+  fireEvent.change(screen.getByLabelText("Apellidos"), { target: { value: familyName } });
 }
+
+// jsdom has no dialogs of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -101,43 +103,38 @@ describe("aislamiento de Personal al navegar entre academias autorizadas", () =>
     }));
 
     const view = render(await page(ORGANIZATION_A));
-    await waitFor(() => expect(createForm().getByRole("button", { name: "Añadir al equipo" })).toBeEnabled());
+    await openCreate();
     fillCreate("Creada", "SoloA");
-    fireEvent.click(createForm().getByRole("button", { name: "Añadir al equipo" }));
-    await screen.findByRole("heading", { name: "Recibo original de la operación" });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
     await screen.findByRole("heading", { name: "Creada SoloA" });
-    await waitFor(() => expect(createForm().getByRole("button", { name: "Añadir al equipo" })).toBeEnabled());
+    expect(screen.getByRole("status")).toHaveTextContent("Creada SoloA ya está en el equipo.");
+    await openCreate();
     fillCreate("Borrador privado A", "Apellido privado A");
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
-    const profileA = within(screen.getByRole("article", { name: "Creada SoloA" }));
-    fireEvent.change(profileA.getByLabelText("Nombre"), { target: { value: "Edición privada A" } });
-    expect(screen.getByRole("status")).toHaveTextContent("Operación confirmada");
 
     view.rerender(await page(ORGANIZATION_B));
-    await screen.findByText("Todavía no hay personas en esta vista. Puedes añadir a alguien al equipo desde el formulario de arriba.");
-    expect(createForm().getByLabelText("Nombre")).toHaveValue("");
-    expect(createForm().getByLabelText("Apellidos")).toHaveValue("");
-    expect(screen.queryByRole("heading", { name: "Recibo original de la operación" })).toBeNull();
-    expect(screen.queryByText(/Operación confirmada/u)).toBeNull();
+    await screen.findByRole("heading", { name: "Añade a quien aún no usa la app" });
+    expect(screen.queryByText(/ya está en el equipo/u)).toBeNull();
     expect(screen.queryByDisplayValue(/privad[ao] A/u)).toBeNull();
     expect(screen.queryByRole("article", { name: "Creada SoloA" })).toBeNull();
     expect(writes).toHaveLength(1);
+    await openCreate();
+    expect(screen.getByLabelText("Nombre")).toHaveValue("");
+    expect(screen.getByLabelText("Apellidos")).toHaveValue("");
     fillCreate("Bea", "PropiaB");
-    fireEvent.click(createForm().getByRole("button", { name: "Añadir al equipo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
     await screen.findByRole("heading", { name: "Bea PropiaB" });
     expect(writes).toHaveLength(2);
     expect(writes[1]).toEqual({ endpoint: "/api/v1/owner/staff", body: {
       organizationId: ORGANIZATION_B, givenName: "Bea", familyName: "PropiaB", preferredName: null,
     } });
+    fireEvent.click(await screen.findByRole("button", { name: "Cambiar el nombre de Bea PropiaB" }));
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Edición privada A" } });
 
     view.rerender(await page(ORGANIZATION_A));
     await screen.findByRole("heading", { name: "Creada SoloA" });
-    expect(createForm().getByLabelText("Nombre")).toHaveValue("");
-    expect(createForm().getByLabelText("Apellidos")).toHaveValue("");
     expect(screen.queryByDisplayValue(/privad[ao] A/u)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Recibo original de la operación" })).toBeNull();
-    expect(screen.queryByText(/Operación confirmada/u)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+    expect(screen.queryByText(/ya está en el equipo/u)).toBeNull();
     expect(writes).toHaveLength(2);
   });
 
@@ -157,18 +154,18 @@ describe("aislamiento de Personal al navegar entre academias autorizadas", () =>
       return response({ items: [], nextCursor: null });
     }));
     const view = render(await page(ORGANIZATION_A));
-    await screen.findByRole("heading", { name: "Operación pendiente" });
+    await screen.findByRole("heading", { name: "No sabemos si se ha guardado" });
     view.rerender(await page(ORGANIZATION_B));
-    await waitFor(() => expect(createForm().getByRole("button", { name: "Añadir al equipo" })).toBeEnabled());
-    expect(screen.queryByRole("heading", { name: "Operación pendiente" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Añadir a alguien" })).toBeEnabled());
+    expect(screen.queryByRole("heading", { name: "No sabemos si se ha guardado" })).toBeNull();
     expect(readOwnerStaffCommand(window.localStorage, ORGANIZATION_A)).toEqual({ kind: "pending", command: attempted });
     expect(readOwnerStaffCommand(window.localStorage, ORGANIZATION_B)).toEqual({ kind: "none" });
     expect(writes).toHaveLength(0);
     view.rerender(await page(ORGANIZATION_A));
-    await screen.findByRole("heading", { name: "Operación pendiente" });
+    await screen.findByRole("heading", { name: "No sabemos si se ha guardado" });
     expect(writes).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar la misma operación" }));
-    await screen.findByRole("heading", { name: "Recibo original de la operación" });
+    fireEvent.click(screen.getByRole("button", { name: "Comprobar" }));
+    await screen.findByText("Sí se había guardado. Aquí tienes el equipo como está ahora.");
     expect(writes).toHaveLength(1);
     expect(writes[0].body).toBe(command.body);
     expect(writes[0].headers).toMatchObject({ "Idempotency-Key": command.idempotencyKey });

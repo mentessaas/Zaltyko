@@ -173,7 +173,7 @@ export function Team({
         {recordsHref ? (
           <ClubButton asChild tone="ghost">
             <Link href={recordsHref} className="underline">
-              Cambiar nombres o archivar fichas
+              Quién no tiene cuenta
             </Link>
           </ClubButton>
         ) : null}
