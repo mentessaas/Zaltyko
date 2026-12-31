@@ -345,6 +345,13 @@ describe("what waits", () => {
     expect(screen.getByText("Lo pide Carmen Ortiz. Y 2 más")).toBeTruthy();
   });
 
+  it("says what waits for the club of a family that booked by itself", () => {
+    const pending = { requests: 1, request: { name: "Nil", birthYear: 2019, askedBy: "Olga", line: "Nil quiere la plaza en Base." }, missingLists: 0, missingListId: null, owed: null };
+    render(<ClubToday {...props([base()], { pending })} />);
+    expect(screen.getByText("Nil quiere la plaza en Base.")).toBeTruthy();
+    expect(screen.queryByText(/quiere probar/)).toBeNull();
+  });
+
   it("opens the missing list of another day without leaving the screen", async () => {
     const yesterday = lesson("Mini", -24 * 60, -23 * 60, ["Leire Bravo"], { today: false });
     const pending = { requests: 0, request: null, missingLists: 3, missingListId: "Mini", owed: [{ currency: "EUR", families: 2, cents: 9_050 }] };

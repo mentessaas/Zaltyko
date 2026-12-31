@@ -3,14 +3,16 @@ import { listOwnerTrialRequests } from "@/modules/admissions/application/admissi
 import { directoryAccess } from "@/modules/owner-directory/application/access";
 import { pendingFeesByFamily } from "@/modules/owner-directory/application/pending-fees";
 
+import { BY_THEMSELVES, clubLine } from "@/modules/trial-booking/domain/booking";
+
 import { getOwnerAttentionItems } from "./attention-items";
 import type { OwnerScope } from "./owner-scope";
 
 export interface ClubPending {
   /** People asking to try a class who have no answer yet. */
   requests: number;
-  /** The latest of them, in the words of who asked. */
-  request: { name: string; birthYear: number | null; askedBy: string } | null;
+  /** The latest of them that waits for the club, in the words of who asked. */
+  request: { name: string; birthYear: number | null; askedBy: string; /** What it is, when the family booked by itself. */ line?: string } | null;
   /** Lists of the last days nobody took; the latest one comes with the classes. */
   missingLists: number;
   missingListId: string | null;
@@ -31,13 +33,15 @@ export async function getClubPending(scope: OwnerScope): Promise<ClubPending | n
     ]);
     const requests = attention.newTrialRequests ?? 0;
     const latest = requests
-      ? (await listOwnerTrialRequests({ scope: everySite, view: "open", page: 1, pageSize: 1 })).items[0]
+      ? (await listOwnerTrialRequests({ scope: everySite, view: "open", page: 1, pageSize: 50 })).items.find(
+          ({ status, booking }) => status === "new" && !(booking && BY_THEMSELVES.includes(booking.state))
+        )
       : null;
     return {
       requests,
       request:
-        latest?.status === "new"
-          ? { name: latest.athleteGivenName, birthYear: latest.athleteBirthYear, askedBy: latest.contactName }
+        latest
+          ? { name: latest.athleteGivenName, birthYear: latest.athleteBirthYear, askedBy: latest.contactName, ...(latest.booking ? { line: clubLine(latest.athleteGivenName, latest.booking).text } : {}) }
           : null,
       missingLists: attention.unrecordedSessions.count,
       missingListId: attention.unrecordedSessions.latest?.id ?? null,
