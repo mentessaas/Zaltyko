@@ -43,6 +43,21 @@ describe("retired public academy discovery", () => {
   });
 });
 
+describe("the events between clubs", () => {
+  beforeEach(() => rateLimit.mockResolvedValue({ success: true, limit: 100, remaining: 99, reset: 9999999999 }));
+  afterEach(() => vi.unstubAllEnvs());
+  const robots = async (path: string) => (await middleware(new NextRequest(`https://zaltyko.test${path}`))).headers.get("X-Robots-Tag");
+
+  it("only the page of an open event says by itself whether it may be found (ADR-0042)", async () => {
+    vi.stubEnv("ZALTYKO_CLUB_EVENTS_ENABLED", "true");
+    const open = "/evento/ver/00000000-0000-4000-8000-000000000001";
+    expect(await robots(open)).toContain("noindex");
+    vi.stubEnv("ZALTYKO_OPEN_EVENTS_ENABLED", "true");
+    expect(await robots(open)).toBeNull();
+    for (const path of ["/evento", "/evento/guardados", "/evento/guardados/00000000-0000-4000-8000-000000000001"]) expect(await robots(path), path).toContain("noindex");
+  });
+});
+
 describe("indexing decisions without network", () => {
   beforeEach(() => {
     rateLimit.mockReset();
