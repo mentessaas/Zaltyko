@@ -22,6 +22,8 @@ import { countNewTrialRequests } from "@/modules/admissions/application/admissio
 import { anonymizeTrialRequest, changeTrialRequestStatus, convertTrialRequest, listOwnerTrialRequests, newAdmissionLinkToken } from "@/modules/admissions/application/admission-requests";
 import { getClubRules, saveClubRules } from "@/modules/club-rules/application/club-rules";
 import type { TrialRules } from "@/modules/club-rules/domain/trials";
+import { readClubFacts } from "@/modules/business-week/application/read-facts";
+import { getClubPending } from "@/modules/owner-dashboard/application/club-pending";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 import { actOnBooking, confirmBooking, createBooking as write, passPlaces, readBooking, readVisitors } from "@/modules/trial-booking/application/bookings";
 import { readTrialOffer } from "@/modules/trial-booking/application/offer";
@@ -252,6 +254,9 @@ describe.skipIf(!disposablePgEnabled)("a trial that a family books, on disposabl
     const requests = await listOwnerTrialRequests({ scope: await scope(), view: "open", page: 1, pageSize: 25 });
     expect(requests.items.find(({ id }) => id === first.requestId)!.booking).toMatchObject({ state: "accepted", group: "Lleno" });
     expect(await countNewTrialRequests(db, academy.organizationId, academy.locationIds)).toBe(1);
+    // «Hoy» names who waits for the club, not whoever wrote last, and «Tu semana» does not give away the place of the line.
+    expect((await getClubPending(await scope()))!.request!.line).toMatch(/quiere la plaza en Lleno/);
+    expect((await readClubFacts(await scope(), new Date())).groups.find(({ id }) => id === full)!.kept).toBe(2);
     const made = await convertTrialRequest({ scope: await scope(), userId: academy.owner.userId, requestId: first.requestId, command: { organizationId: academy.organizationId, expectedRevision: 1, familyName: "Ruiz", contactName: "Marta Gil", relationship: "parent", destination: "enrollment", classTemplateId: null } });
     expect(await passPlaces(academy.organizationId, full)).toBe(0);
     await academy.existingMembership(full, made.convertedAthleteId!);

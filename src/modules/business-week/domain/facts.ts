@@ -17,6 +17,8 @@ export interface WeekGroup {
   /** Null when nobody has said how many fit. */
   capacity: number | null;
   taken: number;
+  /** Places that are not free though nobody trains in them yet: offered, accepted or waited for by families that booked by themselves. */
+  kept?: number;
   /** A month, in cents and in the currency of the club. */
   fee: number | null;
   slots: ReadonlyArray<{ day: number; time: string }>;

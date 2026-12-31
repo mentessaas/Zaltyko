@@ -16,6 +16,7 @@ import { pendingFeesByFamily } from "@/modules/owner-directory/application/pendi
 import { getOwnerAttentionItems } from "@/modules/owner-dashboard/application/attention-items";
 import type { OwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
 
+import { readPlaces } from "@/modules/trial-booking/application/offer";
 import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 
 import type { ClubFacts, Day, WeekDebt, WeekGroup, WeekGymnast, WeekRequest } from "../domain/facts";
@@ -214,9 +215,16 @@ export async function readClubFacts(scope: OwnerScope, now: Date): Promise<ClubF
   const coachesOf = (id: string) => [...coachGroups].flatMap(([staff, ids]) => (ids.includes(id) && nameOfCoach.has(staff) ? [nameOfCoach.get(staff)!] : [])).sort();
   const seen = new Map(rowsOf<{ id: string; seen: WeekGymnast["seen"] }>(listRows).map((row) => [row.id, row.seen]));
   const gymnasts = rowsOf<Omit<WeekGymnast, "seen">>(gymnastRows).map((row) => ({ ...row, seen: seen.get(row.id) ?? [] }));
-  const groups = rowsOf<Omit<WeekGroup, "look" | "coaches" | "sport">>(groupRows).flatMap((group): WeekGroup[] => {
+  const groupList = rowsOf<Omit<WeekGroup, "look" | "coaches" | "sport" | "kept">>(groupRows);
+  // What the line of trial-booking has is not free: whoever is told of it here would go before the families that wait.
+  const places = withBookings ? await readPlaces(db, organizationId, now, groupList.map(({ id }) => id)) : null;
+  const keptIn = ({ id, taken }: { id: string; taken: number }) => {
+    const place = places?.get(id);
+    return place ? Math.max(0, place.taken + place.waiting - taken) : 0;
+  };
+  const groups = groupList.flatMap((group): WeekGroup[] => {
     const look = looks.get(group.id);
-    return look ? [{ ...group, look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name), sport: sports.get(group.id) ?? null }] : [];
+    return look ? [{ ...group, kept: keptIn(group), look, coaches: coachesOf(group.id), competes: group.competes || COMPETES.test(group.name), sport: sports.get(group.id) ?? null }] : [];
   });
   const payerOf = new Map(rowsOf<{ family: string; name: string; called: string; phone: string | null }>(payers).map((one) => [`${one.family} ${one.name}`, one]));
   const nameOf = new Map(gymnasts.map(({ id, name }) => [id, name]));
