@@ -129,7 +129,7 @@ const sections: LegalSection[] = [
           "Los archivos privados se abren con enlaces que caducan.",
           "Las acciones importantes quedan apuntadas en un registro que nadie puede cambiar mientras el club tenga cuenta.",
           "Se limita el número de intentos y de peticiones para frenar abusos.",
-          "Hacemos una copia de seguridad diaria de la base de datos, en un equipo nuestro en España con el disco cifrado, y la conservamos 30 días. Hemos probado a recuperar una copia entera.",
+          "Hacemos una copia de seguridad diaria de la base de datos y la guardamos en dos sitios: el servidor de la web, en Helsinki, y un equipo nuestro en España con el disco cifrado. Solo la abre quien administra Zaltyko, y se borra a los 30 días. Hemos probado a recuperar una copia entera.",
         ],
       },
       "Lo que todavía no tenemos: entrar con un segundo paso (código en el móvil) y copia diaria de los archivos subidos.",
@@ -144,7 +144,7 @@ const sections: LegalSection[] = [
           head: ["Empresa", "Para qué", "Dónde", "Garantía si sale de Europa"],
           rows: [
             ["Supabase (Singapur)", "Base de datos, cuentas y archivos", "Estocolmo", "Cláusulas tipo"],
-            ["Hetzner (Alemania)", "El servidor donde funciona la web", "Helsinki, en la Unión Europea", "No sale de Europa"],
+            ["Hetzner (Alemania)", "El servidor donde funciona la web y una copia de seguridad", "Helsinki, en la Unión Europea", "No sale de Europa"],
             ["Upstash (Estados Unidos)", "Limitar abusos. Recibe identificadores técnicos, no fichas", "Estados Unidos", "Marco de Privacidad de Datos y cláusulas tipo"],
             ["Brevo (Francia)", "Enviar los correos del club: invitaciones, avisos y recordatorios", "Unión Europea", "Para algunas empresas que usa: Marco de Privacidad de Datos o cláusulas tipo"],
             ["Hostinger (Chipre)", "Nuestro buzón hola@zaltyko.com, si tu club nos escribe con datos", "Francia y Alemania", "Cláusulas tipo"],
