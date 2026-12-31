@@ -22,6 +22,7 @@ import {
   getFamilyFees,
   type FamilyAcademyFees,
 } from "@/modules/family-portal/application/family-portal-reads";
+import { getFamilyDiscounts } from "@/modules/sister-discount/application/family-sister-discount";
 import { getFamilyInstalments } from "@/modules/season-fees/application/family-instalments";
 import {
   FAMILY_AUTOMATIC_COLLECTION_CLOSED,
@@ -182,7 +183,7 @@ export default async function FamilyFeesPage() {
 
   if (isNewUiEnabled()) {
     // Without the names, or without what is to come, the fees are still right.
-    const [owners, coming] = await Promise.all([
+    const [owners, coming, discounts] = await Promise.all([
       resolveFamilyPortalAccess({ userId: user.id })
         .then((access) => getFeeOwners({ userId: user.id, access, fees: academies }))
         .catch((error: unknown) => {
@@ -191,6 +192,10 @@ export default async function FamilyFeesPage() {
         }),
       getFamilyInstalments({ userId: user.id }).catch((error: unknown) => {
         logger.error("family_portal.instalments_failed", error);
+        return {};
+      }),
+      getFamilyDiscounts({ userId: user.id }).catch((error: unknown) => {
+        logger.error("family_portal.discounts_failed", error);
         return {};
       }),
     ]);
@@ -209,6 +214,7 @@ export default async function FamilyFeesPage() {
           sepaCollectsAutomatically={isFamilyAutomaticSepaCollectionFlagEnabled()}
           receiptLinks={receiptLinks}
           coming={coming}
+          discounts={discounts}
           now={new Date()}
         />
       </FamilyShell>
