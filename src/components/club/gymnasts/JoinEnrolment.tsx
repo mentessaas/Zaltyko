@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { GYMNASTS_CHANGED } from "@/lib/club-ui/request";
 import { cn } from "@/lib/utils";
 import { DAYS_TO_PAY, type JoinCharged, type JoinQuestion, later } from "@/modules/extra-charges/domain/extra-charge";
+import { percentText } from "@/modules/sister-discount/domain/sister-discount";
 import type { FamilyMatch } from "@/modules/families/application/family-adults";
 
 import { ClubButton } from "../controls";
@@ -283,7 +284,7 @@ export function JoinEnrolment({ organizationId, locationId, girl, question: firs
                 {currency === "EUR" ? "€" : currency}
               </span>
             </span>
-            <span className="text-[15px] text-club-soft">Lo de la última vez.</span>
+            <span className="text-[15px] text-club-soft">Lo de la última vez{first.percentOff ? `, con el ${percentText(first.percentOff)} % menos por hermana` : ""}.</span>
           </div>
           {said("price")}
         </div>

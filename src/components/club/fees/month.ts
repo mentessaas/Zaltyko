@@ -12,6 +12,8 @@ export interface ReadyFamily {
   payerId: string;
   payerName: string;
   girls: Array<{ athleteId: string; name: string; cents: number }>;
+  /** What the whole family stops paying for being sisters. */
+  lessCents?: number;
   cents: number;
   currency: string;
   hash: string;
@@ -126,6 +128,7 @@ export function sortMonth(quote: MonthQuote): Month {
           cents: amountCents,
         })),
         cents: family.totalAmountCents,
+        ...(family.lines.some(({ sister }) => sister) ? { lessCents: family.lines.reduce((sum, { sister, amountCents }) => sum + (sister ? sister.wholeCents - amountCents : 0), 0) } : {}),
         currency: family.currency,
         hash: family.quoteHash,
         notes: notesOf(family),

@@ -145,7 +145,7 @@ function ExtraForm({ organizationId, locationId, kind, options, groups, adults, 
   const less = returning === null ? null : parseAmount(returning, currency);
   const toFederation = kind === "licence" && federation.trim() ? parseAmount(federation, currency) : null;
   const priced = cents !== null && cents > 0 && (returning === null || (less !== null && less > 0));
-  const total = (some: readonly ExtraGymnast[]) => linesOf(some, { cents: cents ?? 0, returningCents: less }, today, course).reduce((sum, line) => sum + line.cents, 0);
+  const total = (some: readonly ExtraGymnast[]) => linesOf(some, { kind, cents: cents ?? 0, returningCents: less }, today, course).reduce((sum, line) => sum + line.cents, 0);
   const families = new Set(going.map(({ familyId }) => familyId)).size;
   const old = going.filter(({ since }) => wasHere(since, today, course)).length;
   const lookOf = ({ groupIds }: ExtraGymnast) => groups.find(({ groupId }) => groupIds.includes(groupId))?.look;

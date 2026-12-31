@@ -15,8 +15,11 @@ import { assertOperationalAccess } from "@/modules/shared/infrastructure/operati
 import { findOutboxEvent, lockCommand } from "@/modules/shared/infrastructure/transactional-records";
 import { withoutPersonalData } from "@/modules/shared/infrastructure/without-personal-data";
 
+import { readSisterPercents } from "@/modules/sister-discount/application/sister-discount";
+import { less } from "@/modules/sister-discount/domain/sister-discount";
+
 import { isSeasonFeesEnabled } from "../config";
-import { canPayAtOnce, dueIn, instalmentName, onceName, onceOf, seasonFeeSchema, standsFor, type Payer, type SeasonDue, type SeasonFee } from "../domain/season-fee";
+import { canPayAtOnce, dueIn, instalmentName, onceName, onceOf, seasonFeeSchema, standsFor, withPercents, type Payer, type SeasonDue, type SeasonFee } from "../domain/season-fee";
 import { CHANGED, isSeasonFeesOffered, readSeasonFees, TARGET } from "./agreed";
 
 type Executor = Pick<TransactionClient, "execute">;
@@ -102,6 +105,8 @@ export interface SeasonMonthGroup {
   names: Record<string, string>;
   /** Who may pay the whole course now. */
   once: string[];
+  /** Whoever pays less than `onceCents` for being a sister, by her id. */
+  onceOff: Record<string, number>;
   /** One of its instalments falls in this month, prepared or not. */
   falls: boolean;
   /** The month of the one after this month. Null: there are no more this course. */
@@ -120,14 +125,17 @@ export async function readSeasonMonth(executor: Executor, organizationId: string
       and status = 'active' and id = any(${sqlUuidArray([...fees.keys()])}) order by lower(name), id`),
     readPayers(executor, organizationId, [...fees.keys()]),
   ]);
+  const percents = await readSisterPercents(executor, organizationId, period, [...new Set([...payers.values()].flat().flatMap(({ familyId }) => familyId ?? []))]);
   return (groups.rows as Array<{ id: string; name: string }>).map(({ id, name }) => {
     const fee = fees.get(id)!;
     const all = payers.get(id) ?? [];
     const ready = all.filter((one) => one.ready);
-    const due = dueIn(fee, ready, period, today);
+    const due = withPercents(dueIn(fee, ready, period, today), percents);
+    const once = canPayAtOnce(fee, ready, due);
     return {
       groupId: id, name, currency: fee.currency, onceCents: onceOf(fee), due, falls: fee.instalments.some(({ dueOn }) => dueOn.slice(0, 7) === period),
-      next: fee.instalments.find(({ dueOn }) => dueOn.slice(0, 7) > period)?.dueOn.slice(0, 7) ?? null, once: canPayAtOnce(fee, ready, due),
+      next: fee.instalments.find(({ dueOn }) => dueOn.slice(0, 7) > period)?.dueOn.slice(0, 7) ?? null, once,
+      onceOff: Object.fromEntries(once.flatMap((id) => (percents.has(id) ? [[id, less(onceOf(fee), percents.get(id))]] : []))),
       names: Object.fromEntries(ready.map((one) => [one.athleteId, one.name])),
       held: dueIn(fee, all.filter((one) => !one.ready), period, today).flatMap(({ athleteIds }) => athleteIds).filter((athleteId, at, them) => them.indexOf(athleteId) === at).map((athleteId) => {
         const one = all.find((girl) => girl.athleteId === athleteId)!;
@@ -175,10 +183,8 @@ export async function prepareSeason(command: z.input<typeof prepareCommand>): Pr
       const zone = ((await tx.execute(sql`select timezone from zaltyko.locations where organization_id = ${organizationId}::uuid and id = ${locationId}::uuid`)).rows[0] as { timezone: string }).timezone;
       const group = (await readSeasonMonth(tx, organizationId, locationId, period, todayIn(zone))).find((one) => one.groupId === groupId.toLowerCase());
       const asked = athleteIds.map((id) => id.toLowerCase());
-      const due = group?.due.find((one) => one.at === (at ?? 0));
-      const right = at === null
-        ? group && cents === group.onceCents && due && asked.every((id) => group.once.includes(id))
-        : due && cents === due.cents && asked.every((id) => due.athleteIds.includes(id));
+      const due = group?.due.find((one) => one.at === (at ?? 0) && (at === null || (one.cents === cents && asked.every((id) => one.athleteIds.includes(id)))));
+      const right = at === null ? group && due && asked.every((id) => group.once.includes(id) && cents === (group.onceOff[id] ?? group.onceCents)) : due;
       if (!right || dueOn !== due!.dueOn) throw changed();
     }
     return prepareInTx(tx, extra(at === null ? onceName(fee) : instalmentName(fee, at)));

@@ -20,6 +20,7 @@ import { ClubButton } from "../controls";
 import { joinNames, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 import { amountText, monthName, parseAmount } from "./amounts";
+import { SisterDiscount, type SisterDiscountProps } from "./SisterDiscount";
 import { BackToMonth, chip, daysSaid, NUMBERS, SeasonFeeForm } from "./SeasonFeeForm";
 
 export interface GroupFeesProps {
@@ -29,13 +30,15 @@ export interface GroupFeesProps {
   /** Several sites: two groups may have the same name. */
   siteNames: Record<string, string>;
   /** The course in instalments, where it is offered: what each group has said, by its id. */
+  /** Less for the sisters, where it is offered and to who runs the whole club. */
+  sisters?: Pick<SisterDiscountProps, "kept" | "homes" | "from" | "enrolment">;
   season?: { course: Course; today: string; kept: Record<string, { seen: string; fee: SeasonFee | null }> };
 }
 
 const action = ({ fee, needsReview }: Pick<GroupFeeLine, "fee" | "needsReview">) => (!fee ? "Poner cuota" : needsReview ? "Revisar" : "Cambiar");
 
 /** The amount of each group, one by one. Nothing here charges anybody. */
-export function GroupFees({ organizationId, locationId, fees, siteNames, season }: GroupFeesProps) {
+export function GroupFees({ organizationId, locationId, fees, siteNames, sisters, season }: GroupFeesProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -72,6 +75,20 @@ export function GroupFees({ organizationId, locationId, fees, siteNames, season 
       <ClubNotice ref={status} onClose={() => setSaid("")}>
         {said}
       </ClubNotice>
+      {sisters && fees.groups.length ? (
+        <SisterDiscount
+          key={sisters.kept.seen ?? "none"}
+          {...sisters}
+          organizationId={organizationId}
+          currency={fees.currency}
+          readOnly={readOnly}
+          onSaved={(text) => {
+            setSaid(text);
+            router.refresh();
+            requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
+          }}
+        />
+      ) : null}
       {fees.groups.length ? (
         <ul>
           {fees.groups.map((group) => {

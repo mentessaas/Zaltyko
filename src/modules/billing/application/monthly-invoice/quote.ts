@@ -6,6 +6,8 @@
 import { db } from "@/db";
 import type { TransactionClient } from "@/lib/db-transactions";
 import { withoutSeasonPayers } from "@/modules/season-fees/application/agreed";
+import { readSisterPercents } from "@/modules/sister-discount/application/sister-discount";
+import { less } from "@/modules/sister-discount/domain/sister-discount";
 import { isGroupClassEnrollmentEnabled } from "@/modules/groups/domain/group-class-enrollment";
 import { assertOperationalAccess } from "@/modules/shared/infrastructure/operational-authorization";
 
@@ -102,6 +104,15 @@ export async function buildMonthlyInvoiceOptions(
     payerRows,
     firstMonth,
   });
+
+  // Before anything is added up: the total, its hash and what is issued are the price with the discount.
+  const percents = await readSisterPercents(tx, input.organizationId, input.servicePeriod, familyIds);
+  for (const line of familyResults.flatMap((family) => family.lines)) {
+    const percentOff = percents.get(line.athleteId);
+    if (!percentOff) continue;
+    line.sister = { wholeCents: line.unitAmountCents, percentOff };
+    line.unitAmountCents = less(line.unitAmountCents, percentOff);
+  }
 
   const existingRows = await readExistingMonthlyInvoices(
     tx,
@@ -226,6 +237,7 @@ export async function buildMonthlyInvoiceOptions(
         pricePlanId: line.pricePlanId,
         pricePlanName: line.pricePlanName,
         amountCents: line.unitAmountCents,
+        ...(line.sister ? { sister: line.sister } : {}),
         currency: line.currency,
         coveredEnrollments: line.coveredEnrollments,
       })),

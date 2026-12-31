@@ -21,6 +21,8 @@ export type QuoteLine = {
   pricePlanId: string;
   pricePlanName: string;
   unitAmountCents: number;
+  /** Less for being a sister: her whole fee and the percentage. `unitAmountCents` has it taken off already. */
+  sister?: { wholeCents: number; percentOff: number };
   currency: string;
   coveredEnrollments: CoveredEnrollment[];
 };

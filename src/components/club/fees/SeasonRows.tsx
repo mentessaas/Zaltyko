@@ -10,7 +10,7 @@ import { ClubIcon } from "../ClubIcon";
 import { joinNames, longDay, money } from "../gymnasts/facts";
 import { Leotard } from "../Leotard";
 
-export type SeasonGroup = SeasonMonthGroup & { look?: LeotardLook };
+export type SeasonGroup = Omit<SeasonMonthGroup, "onceOff"> & { look?: LeotardLook; onceOff?: SeasonMonthGroup["onceOff"] };
 
 const FIRST = ["Primer", "Segundo", "Tercer", "Cuarto"] as const;
 
@@ -35,8 +35,11 @@ export function billsOf(groups: readonly SeasonGroup[], once: ReadonlySet<string
       athleteIds: due.athleteIds.filter((id) => !whole.includes(id)),
     }));
     const first = group.due.find(({ at }) => at === 0);
-    if (whole.length && first) bills.push({ groupId: group.groupId, what: `${group.name}, de una vez`, at: null, cents: group.onceCents, dueOn: first.dueOn, currency: group.currency, athleteIds: whole });
-    return bills.flatMap((bill) => Array.from({ length: Math.ceil(bill.athleteIds.length / AT_ONCE) }, (_, slice) => ({ ...bill, athleteIds: bill.athleteIds.slice(slice * AT_ONCE, (slice + 1) * AT_ONCE) })));
+    const priceOf = (id: string) => group.onceOff?.[id] ?? group.onceCents;
+    if (first)
+      for (const cents of new Set(whole.map(priceOf)))
+        bills.push({ groupId: group.groupId, what: `${group.name}, de una vez`, at: null, cents, dueOn: first.dueOn, currency: group.currency, athleteIds: whole.filter((id) => priceOf(id) === cents) });
+    return bills.filter(({ athleteIds }) => athleteIds.length).flatMap((bill) => Array.from({ length: Math.ceil(bill.athleteIds.length / AT_ONCE) }, (_, slice) => ({ ...bill, athleteIds: bill.athleteIds.slice(slice * AT_ONCE, (slice + 1) * AT_ONCE) })));
   });
 }
 

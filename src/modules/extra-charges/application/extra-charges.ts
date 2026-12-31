@@ -27,8 +27,10 @@ import { withoutPersonalData } from "@/modules/shared/infrastructure/without-per
 import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
 import { assertAmounts } from "@/modules/shared/application/assert-amounts";
 
-import { AT_ONCE, cleanName, EXTRA_KINDS, EXTRA_LINE_TYPE, type ExtraGymnast, type ExtraKind, linesOf, MAX_CENTS, NAME_MAX } from "../domain/extra-charge";
+import { AT_ONCE, cleanName, EXTRA_KINDS, EXTRA_LINE_TYPE, type ExtraGymnast, type ExtraKind, later, linesOf, MAX_CENTS, NAME_MAX } from "../domain/extra-charge";
 import { readEnrolment } from "./enrolment";
+import { readSisterPercents } from "@/modules/sister-discount/application/sister-discount";
+
 import { isExtraChargesOffered } from "./extra-charge-storage";
 
 type Executor = Pick<TransactionClient, "execute">;
@@ -121,6 +123,10 @@ export async function readGymnasts(executor: Executor, organizationId: string, w
 export const currencyOf = async (executor: Executor, organizationId: string): Promise<string> =>
   ((await executor.execute(sql`select default_currency as currency from zaltyko.organizations where id = ${organizationId}::uuid`)).rows[0] as { currency: string }).currency;
 
+/** Less in the enrolment for the sisters. By the month that comes: whoever has just joined pays her first fee then. */
+export const enrolmentPercents = (executor: Executor, organizationId: string, today: string, familyIds: string[] | null) =>
+  readSisterPercents(executor, organizationId, later(`${today.slice(0, 7)}-28`, 7).slice(0, 7), familyIds, { enrolment: true });
+
 /** Null when it is not offered here. `scope` is already checked, and only owner and administrator get here. */
 export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions | null> {
   const access = directoryAccess(scope);
@@ -144,8 +150,9 @@ export async function getExtraOptions(scope: OwnerScope): Promise<ExtraOptions |
     readEnrolment(db, access.organizationId, todayIn(scope.locations[0]?.timezone ?? "Europe/Madrid")),
   ]);
   const here = new Set(gymnasts.map(({ athleteId }) => athleteId));
+  const percents = await enrolmentPercents(db, access.organizationId, todayIn(scope.locations[0]?.timezone ?? "Europe/Madrid"), null);
   return {
-    gymnasts,
+    gymnasts: gymnasts.map((one) => ({ ...one, ...(percents.has(one.athleteId) ? { percentOff: percents.get(one.athleteId) } : {}) })),
     ...(enrolment?.firstAt ? { enrolmentName: enrolment.name } : {}),
     has: (has.rows as unknown as ExtraOptions["has"]).map((thing) => ({ ...thing, athleteIds: thing.athleteIds.filter((id) => here.has(id)) })).filter(({ athleteIds }) => athleteIds.length),
     last: Object.fromEntries((last.rows as unknown as Array<{ kind: ExtraKind; cents: number; federationCents: number | null }>).map(({ kind, ...price }) => [kind, price])),
@@ -219,11 +226,11 @@ export interface PreparedExtra {
 export async function prepareExtraCharges(command: z.input<typeof prepareCommand>): Promise<PreparedExtra> {
   const input = prepareCommand.parse(command);
   await offered();
-  return withoutPersonalData("Preparar otro cobro", () => db.transaction((tx) => prepareInTx(tx, input)));
+  return withoutPersonalData("Preparar otro cobro", () => db.transaction((tx) => prepareInTx(tx, input, { sisters: true })));
 }
 
 /** The same inside the caller's transaction, with everything it checks. */
-export async function prepareInTx(tx: TransactionClient, input: z.output<typeof prepareCommand>, { each = false }: { /** An invoice for each gymnast, also between sisters. */ each?: boolean } = {}): Promise<PreparedExtra> {
+export async function prepareInTx(tx: TransactionClient, input: z.output<typeof prepareCommand>, { each = false, sisters = false }: { /** An invoice for each gymnast, also between sisters. */ each?: boolean; /** The price is the one of the club, and the discount is still to be taken off. */ sisters?: boolean } = {}): Promise<PreparedExtra> {
   const { organizationId } = input;
   const org = sql`${organizationId}::uuid`;
   const { actor: who, idempotencyKey, sites: hers, ...asked } = input;
@@ -255,6 +262,10 @@ export async function prepareInTx(tx: TransactionClient, input: z.output<typeof 
   const latest = new Date(Date.parse(`${today}T00:00:00Z`) + LAST_DAY * 86_400_000).toISOString().slice(0, 10);
   if (asked.dueDate < today) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha ya ha pasado.", 422);
   if (asked.dueDate > latest) throw new OperationalError("INVALID_DATE_RANGE", "Esa fecha está muy lejos. Mira el año.", 422);
+  if (sisters && asked.kind === "enrolment") {
+    const percents = await enrolmentPercents(tx, organizationId, today, found.flatMap(({ familyId }) => familyId ?? []));
+    for (const one of found) one.percentOff = percents.get(one.athleteId);
+  }
   const cents = new Map(linesOf(found, asked, today, await readCourse(tx, organizationId)).map((line) => [line.athleteId, line.cents]));
   const totalCents = [...cents.values()].reduce((sum, one) => sum + one, 0);
   if (totalCents !== asked.expectedCents) throw changed();
