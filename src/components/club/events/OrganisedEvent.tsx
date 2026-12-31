@@ -312,7 +312,6 @@ export function OrganisedEvent({
         ) : null}
         {event.openness && may ? (
           <OpennessPiece
-            key={JSON.stringify(event.openness)}
             eventId={event.id}
             openness={event.openness}
           />

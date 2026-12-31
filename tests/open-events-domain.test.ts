@@ -15,6 +15,12 @@ describe("open events and the page of a club, the rules without a database (ADR-
     for (const flag of ["ZALTYKO_OPEN_EVENTS_ENABLED", "ZALTYKO_CLUB_PAGE_ENABLED"]) expect(example).toContain(`\n${flag}=false\n`);
   });
 
+  it("what was saved stays said: the page that comes back does not draw the form again", () => {
+    // Found on the test site: with a key that changes on saving, «Guardado.» went away at once.
+    expect(readFileSync("src/app/owner/club/ficha/page.tsx", "utf8")).not.toMatch(/<ClubPageEditor[^>]*\bkey=/);
+    expect(readFileSync("src/components/club/events/OrganisedEvent.tsx", "utf8")).not.toMatch(/<OpennessPiece\s+key=/);
+  });
+
   it("a coach opens a course or a show, never a competition, and nothing of gymnasts fits in it", () => {
     const course = {
       clientRequestId: "00000000-0000-4000-8000-000000000001", kind: "course", title: "Curso", startsOn: "2027-03-01", endsOn: "2027-03-01", startsAt: null, place: "Málaga", priceCents: null, places: null,

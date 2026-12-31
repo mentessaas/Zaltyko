@@ -44,7 +44,7 @@ export default async function ClubPageEditorRoute({ searchParams }: { searchPara
     <ClubShell member={scope.member} organizationId={id} organizationName={name} locationId={null}>
       <h1 className="text-[31px] font-bold lg:text-[40px]">La ficha del club</h1>
       <p className="mb-7 mt-2 max-w-[56ch] text-lg leading-snug">Tu página dentro de Zaltyko. Tú decides quién la encuentra y quién te escribe: de entrada, nadie.</p>
-      <ClubPageEditor key={page.revision} organizationId={id} page={page} club={{ name, sports: sports.map((one) => DISCIPLINES[one]), ...basics }} />
+      <ClubPageEditor organizationId={id} page={page} club={{ name, sports: sports.map((one) => DISCIPLINES[one]), ...basics }} />
     </ClubShell>
   );
 }

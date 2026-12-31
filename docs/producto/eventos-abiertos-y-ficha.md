@@ -1,6 +1,6 @@
 # Open events and the page of a club
 
-Asked for by Elvis on 2026-12-31 and decided in [ADR-0042](../architecture/adr/0042-open-events-and-the-page-of-a-club.md). **Built and off everywhere.**
+Asked for by Elvis on 2026-12-31 and decided in [ADR-0042](../architecture/adr/0042-open-events-and-the-page-of-a-club.md). **On in staging since 2026-12-31, off in production.**
 Two switches that do not need each other: `ZALTYKO_OPEN_EVENTS_ENABLED` (with `ZALTYKO_CLUB_EVENTS_ENABLED`) and `ZALTYKO_CLUB_PAGE_ENABLED`. Each one with
 its own SQL (`20261231200000_open_events_candidate.sql`, `20261231210000_club_pages_candidate.sql`) and its own yes.
 
@@ -35,6 +35,6 @@ runs it. Anybody can tell us from the page itself.
 
 ## Before switching it on
 
-1. The yes of Elvis for the SQL in staging, and the walk there with invented clubs.
+1. Done on 2026-12-31: the SQL and the switches in staging, and the walk there with invented clubs. No email leaves staging: a real message to a club is still to be tried.
 2. The legal texts: people who sign up by themselves, documents, the page of the club and the messages. They are not written yet.
 3. The code published **before** the SQL of the events, then the SQL, then the switch, each one with its own yes.

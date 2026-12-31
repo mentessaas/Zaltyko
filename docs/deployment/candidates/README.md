@@ -31,8 +31,8 @@ nothing. To undo it, unschedule `zaltyko-trial-bookings` and drop the table.
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261231200000_open_events_candidate.sql` | `fd43870984deae3c0e340c56b9d5988186e1b2f9775b83b5abae79e75e6ed620` | Sin aplicar en ningún entorno |
-| `20261231210000_club_pages_candidate.sql` | `4fa45434931fbdcd2399916e45ef2f962c598d1dc7539b90649feb1a8289084b` | Sin aplicar en ningún entorno |
+| `20261231200000_open_events_candidate.sql` | `fd43870984deae3c0e340c56b9d5988186e1b2f9775b83b5abae79e75e6ed620` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
+| `20261231210000_club_pages_candidate.sql` | `4fa45434931fbdcd2399916e45ef2f962c598d1dc7539b90649feb1a8289084b` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
 
 Each one with its own yes (ADR-0042). The first adds eight columns to `club_events`, where `organization_id` stops being compulsory, one key to
 `club_event_changes`, three tables (`club_event_people`, `club_event_files`, `club_event_trash`) and the private bucket `event-files`. Events that exist stay
