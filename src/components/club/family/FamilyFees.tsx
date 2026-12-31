@@ -15,6 +15,8 @@ import {
   type FamilyAutomaticFeeStatuses,
 } from "@/modules/family-portal/domain/family-portal-presentation";
 
+import type { FamilyInstalments } from "@/modules/season-fees/application/family-instalments";
+
 import { EmptyStage, StageHeader } from "../EmptyStage";
 import { joinNames, money } from "../gymnasts/facts";
 import { dayOf, feeName, firstName, isLate, shortDay, totals } from "./words";
@@ -27,6 +29,8 @@ interface FamilyFeesProps {
   automaticCollectionModes: FamilyAutomaticCollectionModes;
   sepaCollectsAutomatically: boolean;
   receiptLinks: Record<string, string>;
+  /** Of the course and still to come, by academy. */
+  coming?: Record<string, FamilyInstalments[]>;
   now: Date;
 }
 
@@ -96,6 +100,9 @@ function Academy({ academy, ...props }: FamilyFeesProps & { academy: FamilyAcade
           {list(paid)}
         </details>
       ) : null}
+      {(props.coming?.[organizationId] ?? []).map((girl) => (
+        <Coming key={`${girl.athleteId}:${girl.season}`} girl={girl} now={props.now} />
+      ))}
       {(props.automaticPayments[organizationId] ?? []).map((card) => (
         <div key={card.familyId} className="mt-6">
           <FamilyAutomaticPaymentCard
@@ -112,6 +119,32 @@ function Academy({ academy, ...props }: FamilyFeesProps & { academy: FamilyAcade
           />
         </div>
       ))}
+    </section>
+  );
+}
+
+/** Said beforehand, so that nobody is surprised in March. It is not owed yet and it is in no total. */
+function Coming({ girl: { athleteId, name, season, currency, coming }, now }: { girl: FamilyInstalments; now: Date }) {
+  const id = `plazos-${athleteId}-${season}`;
+  return (
+    <section aria-labelledby={id} className="mt-8">
+      <h3 id={id} className="text-2xl font-bold">
+        {coming.length === 1 ? "El próximo plazo" : "Los próximos plazos"} de {firstName(name)}
+      </h3>
+      <p className="text-club-soft">Del curso {season}. Todavía no hay que {coming.length === 1 ? "pagarlo" : "pagarlos"}.</p>
+      <ul className="mt-1">
+        {coming.map(({ at, of, dueOn, cents }) => (
+          <li key={at} className="flex items-start justify-between gap-4 border-t border-club-line py-3.5 first:border-0">
+            <p className="min-w-0">
+              <b className="block text-lg font-semibold leading-snug">El {shortDay(dueOn, now)}</b>
+              <span className="text-club-soft">
+                Plazo {at + 1} de {of}
+              </span>
+            </p>
+            <b className="shrink-0 font-club-display text-2xl font-bold tabular-nums text-club-soft">{money(cents, currency)}</b>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
