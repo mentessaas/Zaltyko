@@ -22,6 +22,7 @@ import { NewGroup } from "./NewGroup";
 import { Families } from "./Families";
 import { courseText, RulesForm } from "./RulesForm";
 import { Team } from "./Team";
+import { TrialRulesForm } from "./TrialRulesForm";
 import { Wardrobe } from "./Wardrobe";
 
 export interface ClubHomeProps {
@@ -45,6 +46,10 @@ export interface ClubHomeProps {
   families?: (FamilyAccessSummary & { locationId: string }) | null;
   /** What the club has its own way. Null when it is not offered to her. */
   rules?: ClubRulesView | null;
+  /** Families book their trials here. */
+  trials?: boolean;
+  /** She came to change how they are. */
+  openTrials?: boolean;
 }
 
 const PARTS: Record<ClubPart, string> = {
@@ -54,11 +59,11 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, levels = false, questions = [], seasons = null, families = null, rules = null }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, levels = false, questions = [], seasons = null, families = null, rules = null, trials = false, openTrials = false }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
-  const [open, setOpen] = useState<"group" | "academy" | "rules" | null>(newGroup && !readOnly && home.programs.length && home.sites.length ? "group" : null);
+  const [open, setOpen] = useState<"group" | "academy" | "rules" | "trials" | null>(newGroup && !readOnly && home.programs.length && home.sites.length ? "group" : openTrials && trials && rules && !readOnly ? "trials" : null);
   const [group, setGroup] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [refreshing, startRefresh] = useTransition();
@@ -74,7 +79,7 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
     refresh();
     requestAnimationFrame(() => status.current?.focus({ preventScroll: true }));
   };
-  const ask = (dialog: "group" | "academy" | "rules") => {
+  const ask = (dialog: "group" | "academy" | "rules" | "trials") => {
     setSaid("");
     setOpen(dialog);
   };
@@ -190,9 +195,16 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
                 {rules.rules.course ?? rules.proposed ? <Fact name="Preguntamos quién sigue en">{monthWord((rules.rules.course ?? rules.proposed)!.ask)}</Fact> : null}
               </dl>
               {readOnly ? null : (
-                <ClubButton tone="soft" onClick={() => ask("rules")}>
-                  Cambiarlo a tu manera
-                </ClubButton>
+                <p className="flex flex-wrap gap-2">
+                  <ClubButton tone="soft" onClick={() => ask("rules")}>
+                    Cambiarlo a tu manera
+                  </ClubButton>
+                  {trials ? (
+                    <ClubButton tone="soft" onClick={() => ask("trials")}>
+                      Las clases de prueba
+                    </ClubButton>
+                  ) : null}
+                </p>
               )}
             </Part>
           ) : null}
@@ -255,6 +267,14 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
         className="m-auto max-h-[calc(100dvh-24px)]"
       >
         {rules ? <RulesForm organizationId={organizationId} view={rules} onClose={() => setOpen(null)} onSaved={saved} /> : null}
+      </ClubDialog>
+      <ClubDialog
+        open={open === "trials"}
+        onClose={() => setOpen(null)}
+        label="Las clases de prueba"
+        className="m-auto max-h-[calc(100dvh-24px)]"
+      >
+        {rules ? <TrialRulesForm organizationId={organizationId} view={rules} onClose={() => setOpen(null)} onSaved={saved} /> : null}
       </ClubDialog>
     </>
   );
