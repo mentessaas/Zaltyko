@@ -108,7 +108,7 @@ describe("product roles and navigation", () => {
       "/dashboard/marketplace/mis-productos"
     );
     expect(getSuperAdminNavigation().map((item) => item.key)).toContain(
-      "academies"
+      "users"
     );
   });
 

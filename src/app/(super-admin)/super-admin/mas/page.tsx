@@ -12,7 +12,7 @@ import { requireAdminViewer } from "../viewer";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Más | Zaltyko por dentro", robots: { index: false, follow: false } };
 
-/** What she opens now and then. What reads the old system says so. */
+/** What she opens now and then. */
 export default async function AdminMorePage() {
   await requireAdminViewer();
   // Its screen answers 404 while it is switched off.
@@ -21,10 +21,9 @@ export default async function AdminMorePage() {
     <>
       <StageHeader of="horario" title="Lo demás" />
       <div className="mt-8 grid gap-10 lg:mt-10 lg:grid-cols-2 lg:gap-x-14">
-        {adminGroups(items).map(({ title, about, items: screens }) => (
+        {adminGroups(items).map(({ title, items: screens }) => (
           <section key={title} aria-label={title} className="min-w-0">
             <h2 className="text-2xl font-bold">{title}</h2>
-            {about ? <p className="mt-1 max-w-[56ch] text-club-soft">{about}</p> : null}
             <ul className="mt-2">
               {screens.map(({ key, label, href }) => (
                 <li key={key} className="border-t border-club-line first:border-0">

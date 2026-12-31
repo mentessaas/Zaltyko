@@ -99,7 +99,7 @@ export default async function SuperAdminSettingsPage() {
           <p className="font-semibold text-white">Métricas de dirección</p>
           <p className="mt-1 text-xs text-white/55">Volver al pulso global del SaaS.</p>
         </Link>
-        <Link href="/super-admin/academies" className="rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-white/25">
+        <Link href="/super-admin/clubes" className="rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-white/25">
           <p className="font-semibold text-white">Academias</p>
           <p className="mt-1 text-xs text-white/55">Gestionar estado y configuración por academia.</p>
         </Link>

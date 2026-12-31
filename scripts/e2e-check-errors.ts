@@ -57,7 +57,7 @@ async function checkDashboardErrors() {
       '/dashboard/events',
       '/dashboard/calendar',
       '/super-admin/dashboard',
-      '/super-admin/academies',
+      '/super-admin/clubes',
       '/super-admin/users'
     ];
     
