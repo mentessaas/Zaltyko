@@ -183,7 +183,11 @@ export function OwnerAthleteImportWorkspace({
   const gymnastsHref = `/owner/athletes?organizationId=${encodeURIComponent(organizationId)}`;
   const girls = (count: number) => plural(count, "gimnasta", "gimnastas");
   const readable = preview && preview.mappingProblems.length === 0 ? preview : null;
-  const noted = (readable?.rows ?? []).filter((row) => row.status === "create" && row.issues.length > 0);
+  // Without that column nobody has it: saying it of each one would hide what is worth a look.
+  const worth = (code: string) => code !== "RELATIONSHIP_DEFAULT" || mapping?.guardianRelationship != null;
+  const noted = (readable?.rows ?? [])
+    .map((row) => ({ ...row, issues: row.issues.filter(({ code }) => worth(code)) }))
+    .filter((row) => row.status === "create" && row.issues.length > 0);
 
   /** Choosing the file is asking for it to be read: there is nothing else to press. */
   const picker = (label: string, tone: string) => (
@@ -237,7 +241,8 @@ export function OwnerAthleteImportWorkspace({
             <ul>
               {result.skipped.map((item) => (
                 <li key={item.row} className="border-t border-club-line py-3 first:border-0">
-                  Fila {item.row}: {item.message}
+                  <b className="block break-words font-semibold">{nameOf(preview?.rows.find(({ row }) => row === item.row)?.values) || `Fila ${item.row}`}</b>
+                  {item.message}
                 </li>
               ))}
             </ul>
@@ -475,6 +480,8 @@ export function OwnerAthleteImportWorkspace({
   );
 }
 
+const nameOf = (values: PreviewRow["values"] | undefined) => (values ? `${values.givenName} ${values.familyName}`.trim() : "");
+
 /** Who each row is, and what happens with her. */
 function Rows({ rows, quiet = false }: { rows: readonly PreviewRow[]; quiet?: boolean }) {
   return (
@@ -483,7 +490,7 @@ function Rows({ rows, quiet = false }: { rows: readonly PreviewRow[]; quiet?: bo
         <li key={row} className="border-t border-club-line py-3 first:border-0">
           <p className="flex flex-wrap items-baseline gap-x-3">
             <b className="break-words text-[17px] font-semibold">
-              {`${values.givenName} ${values.familyName}`.trim() || "Sin nombre"}
+              {nameOf(values) || "Sin nombre"}
             </b>
             <span className="text-club-soft">fila {row}</span>
           </p>

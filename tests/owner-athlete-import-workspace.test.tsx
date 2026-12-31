@@ -219,7 +219,8 @@ describe("OwnerAthleteImportWorkspace", () => {
     expect(confirms[0]!.url).toBe(`/api/v1/owner/athlete-import/confirm?organizationId=${organizationId}`);
     expect(JSON.parse(String(confirms[0]!.form.get("mapping")))).toMatchObject({ givenName: 0, dateOfBirth: 2 });
     expect(screen.getByRole("heading", { name: "Una se ha quedado fuera" })).toBeInTheDocument();
-    expect(screen.getByText(/Fila 4: Ya existe en la academia/)).toBeInTheDocument();
+    expect(screen.getByText("Bea Sintética")).toBeInTheDocument();
+    expect(screen.getByText(/Ya existe en la academia/)).toBeInTheDocument();
   });
 
   it("en solo lectura avisa y no deja importar", async () => {
