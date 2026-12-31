@@ -3646,8 +3646,12 @@ test.describe("Isolated local Supabase Owner setup", () => {
         return profile;
       };
 
+      // There and back, without reloading: a reload could catch the answer of the page it leaves.
+      const nobodyLeftRead = waitForStaffListRead("archived");
+      await page.getByRole("button", { name: "Ver quién ya no está" }).click();
+      expect((await nobodyLeftRead).status()).toBe(200);
       const initialListRead = waitForStaffListRead("active");
-      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "Volver al equipo", exact: true }).click();
       const initialListedProfile = await readListedProfile(await initialListRead);
       if (typeof replayVersion !== "string") {
         throw new Error("The original create receipt omitted its version.");
