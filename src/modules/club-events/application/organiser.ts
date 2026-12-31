@@ -28,8 +28,10 @@ import {
   type EventStatus,
 } from "../domain/club-event";
 import { draw, isArtistic, PROGRAMME_MAX, SCORE_MAX, scoreText, TEAM_COUNTS_MAX, totalOf, unitOf, type EventDiscipline } from "../domain/competition";
+import { CLOSED, UNCHECKED_EVENTS_MAX, type EventFile, type Openness } from "../domain/open-event";
 import { announceEventChange, cutSaves } from "./follow";
 import {
+  areOpenEventsAvailable,
   changedMeanwhile,
   conflict,
   isChecked,
@@ -39,7 +41,9 @@ import {
   readCategories,
   readChanges,
   readEvent,
+  readFiles,
   readPassing,
+  readPeople,
   toPoster,
   type EventActor,
   type EventChange,
@@ -68,7 +72,7 @@ export async function clubDefaults(organizationId: string): Promise<{ country: s
   return { country: club?.country ?? null, disciplines };
 }
 
-const newToken = () => randomBytes(32).toString("base64url");
+export const newToken = () => randomBytes(32).toString("base64url");
 
 function audit(tx: TransactionClient, actor: EventActor, action: string, eventId: string, metadata: Record<string, unknown> = {}) {
   return appendAuditEntry(tx, {
@@ -98,7 +102,7 @@ const isAlive = (event: EventRow) => {
 };
 
 /** `created`, for one that is there already: moving it again and again does not keep the names of anybody for longer. */
-async function assertDates(tx: TransactionClient, input: EventPosterInput, timeZone: string, created: string | null = null) {
+export async function assertDates(tx: TransactionClient, input: Pick<EventPosterInput, "startsOn" | "endsOn" | "closesOn">, timeZone: string, created: string | null = null) {
   const [dates] = await rows<{ past: boolean; closed: boolean; far: boolean }>(
     tx,
     sql`select ${input.startsOn}::date < d.today as past, ${input.closesOn}::date < d.today as closed,
@@ -110,7 +114,8 @@ async function assertDates(tx: TransactionClient, input: EventPosterInput, timeZ
   if (dates.far) throw new OperationalError("INVALID_DATE_RANGE", `Como mucho, ${MONTHS_AHEAD} meses después de ${created ? "crearlo" : "hoy"}.`, 422);
 }
 
-export async function createEvent(actor: EventActor, input: EventPosterInput & { clientRequestId: string }): Promise<string> {
+export async function createEvent(actor: EventActor, input: EventPosterInput & { clientRequestId: string }, openness: Openness = CLOSED): Promise<string> {
+  const open = await areOpenEventsAvailable();
   return db.transaction(async (tx) => {
     const club = await lockOwnClub(tx, actor.organizationId, true);
     const [again] = await rows<{ id: string }>(
@@ -123,7 +128,10 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
       sql`select ${isChecked(sql`${actor.organizationId}::uuid`)} as checked,
         (select count(*)::int from zaltyko.club_events where organization_id=${actor.organizationId}::uuid and status<>'cancelled' and names_erased_at is null) as events`
     );
-    if (!may.checked) throw new OperationalError("FEATURE_NOT_AVAILABLE", NOT_CHECKED, 403);
+    if (!may.checked && !open) throw new OperationalError("FEATURE_NOT_AVAILABLE", NOT_CHECKED, 403);
+    if (!may.checked && may.events >= UNCHECKED_EVENTS_MAX) {
+      throw conflict("CAPACITY_FULL", `Tienes ${UNCHECKED_EVENTS_MAX} eventos abiertos. Para tener más, primero comprobamos tu club: escríbenos a hola@zaltyko.com.`);
+    }
     if (may.events >= EVENTS_MAX) throw conflict("CAPACITY_FULL", `Tienes ${EVENTS_MAX} eventos abiertos. Cancela alguno antes de crear otro.`);
     assertAmounts(club.currency, PRICE_MAX_CENTS, input.priceCents, input.teamPriceCents);
     await assertDates(tx, input, club.timeZone);
@@ -138,7 +146,10 @@ export async function createEvent(actor: EventActor, input: EventPosterInput & {
         returning id::text`
     );
     await writeCategories(tx, actor.organizationId, created.id, input.categories);
-    await audit(tx, actor, "club_event.opened", created.id, { kind: input.kind });
+    if (open) {
+      await rows(tx, sql`update zaltyko.club_events set seen_by=${openness.seenBy}, for_clubs=${openness.forClubs}, for_people=${openness.forPeople} where id=${created.id}::uuid`);
+    }
+    await audit(tx, actor, "club_event.opened", created.id, { kind: input.kind, ...(open ? openness : {}) });
     return created.id;
   });
 }
@@ -219,6 +230,8 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
           details=${input.details}, contact=${input.contact}, revision=revision+1, updated_at=clock_timestamp()
         where id=${eventId}::uuid`
     );
+    // Zaltyko looked at what it said before.
+    if (await areOpenEventsAvailable()) await rows(tx, sql`update zaltyko.club_events set reviewed_at=null where id=${eventId}::uuid`);
     await writeCategories(tx, actor.organizationId, eventId, input.categories);
     // The hours that were of a day that is no longer of the event.
     await rows(tx, sql`update zaltyko.club_event_categories set passes_on=null where event_id=${eventId}::uuid and passes_on not between ${input.startsOn}::date and ${input.endsOn}::date`);
@@ -246,7 +259,7 @@ export async function updateEvent(actor: EventActor, eventId: string, input: Eve
  * Always written: whoever goes or follows it reads what came after they arrived. Written only for somebody, a line in her own event would tell the
  * organiser that somebody follows it.
  */
-async function tell(tx: TransactionClient, event: EventRow, changes: EventChange["changes"]) {
+export async function tell(tx: TransactionClient, event: EventRow, changes: EventChange["changes"]) {
   if (!changes.length) return;
   await rows(
     tx,
@@ -585,6 +598,13 @@ export interface OrganisedEvent {
   over: boolean;
   taking: boolean;
   checked: boolean;
+  /** Null while the open events are off. */
+  openness: Openness | null;
+  /** Zaltyko has taken it away. */
+  hidden: boolean;
+  /** Who goes by herself, until the names go away. */
+  people: { name: string }[];
+  files: EventFile[];
   showsNames: boolean;
   orderPublished: boolean;
   resultsPublished: boolean;
@@ -650,6 +670,7 @@ async function entriesFor(event: EventRow, categories: readonly EventCategory[])
 export async function getOrganised(actor: EventActor, eventId: string): Promise<OrganisedEvent> {
   const event = await readEvent(db, sql`e.id=${eventId}::uuid and e.organization_id=${actor.organizationId}::uuid`);
   if (!event) throw notFound();
+  const open = await areOpenEventsAvailable();
   const categories = await readCategories(db, event.id);
   const [entries, changes, clubs] = await Promise.all([
     entriesFor(event, categories),
@@ -670,11 +691,15 @@ export async function getOrganised(actor: EventActor, eventId: string): Promise<
     over: event.over,
     taking: event.taking,
     checked: event.checked,
+    openness: open ? { seenBy: event.seen_by, forClubs: event.for_clubs, forPeople: event.for_people } : null,
+    hidden: event.hidden,
+    people: open && event.shows_names ? await readPeople(db, event.id) : [],
+    files: open ? await readFiles(db, event.id, true) : [],
     showsNames: event.organiser_shows_names,
     orderPublished: event.order_published,
     resultsPublished: event.results_published,
     teamCounts: event.team_counts,
-    linkToken: actor.mayWrite && event.status !== "cancelled" && !event.over && event.checked ? event.link_token : null,
+    linkToken: actor.mayWrite && event.status !== "cancelled" && !event.over && event.readable ? event.link_token : null,
     categories,
     clubs: clubs.map((club) => ({ ...club, entries: entries.get(club.id) ?? [] })),
     changes,
