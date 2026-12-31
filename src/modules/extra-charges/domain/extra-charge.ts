@@ -1,3 +1,4 @@
+import { less } from "@/modules/sister-discount/domain/sister-discount";
 import { seasonOf, SPANISH_COURSE, type Course } from "@/modules/club-rules/domain/course";
 
 /**
@@ -61,6 +62,8 @@ export interface JoinQuestion {
   name: string;
   /** What it was the last time for whoever was new. */
   cents: number;
+  /** Taken off already for being a sister. */
+  percentOff?: number;
   currency: string;
   today: string;
   /** Who pays for her already. */
@@ -101,6 +104,8 @@ export interface ExtraGymnast {
   twoFamilies: boolean;
   /** The first day she is in a group or a class of the club. */
   since: string | null;
+  /** Less in the enrolment for being a sister, where the club gives it. */
+  percentOff?: number;
 }
 
 export interface ExtraDraft {
@@ -117,8 +122,8 @@ export interface ExtraLine {
 }
 
 /** What each one pays. The server works it out again and refuses a total that is not the one she saw. */
-export const linesOf = (gymnasts: readonly Pick<ExtraGymnast, "athleteId" | "since">[], draft: Pick<ExtraDraft, "cents" | "returningCents">, today: string, course: Course = SPANISH_COURSE): ExtraLine[] =>
-  gymnasts.map(({ athleteId, since }) => ({ athleteId, cents: draft.returningCents !== null && wasHere(since, today, course) ? draft.returningCents : draft.cents }));
+export const linesOf = (gymnasts: readonly Pick<ExtraGymnast, "athleteId" | "since" | "percentOff">[], draft: Pick<ExtraDraft, "cents" | "returningCents"> & Partial<Pick<ExtraDraft, "kind">>, today: string, course: Course = SPANISH_COURSE): ExtraLine[] =>
+  gymnasts.map(({ athleteId, since, percentOff }) => ({ athleteId, cents: less(draft.returningCents !== null && wasHere(since, today, course) ? draft.returningCents : draft.cents, draft.kind === "enrolment" ? percentOff : undefined) }));
 
 /** Slices for one request each: a family is never split, and its sisters go in the same invoice. */
 export function slices<T extends { familyId: string | null }>(gymnasts: readonly T[], size = AT_ONCE): T[][] {

@@ -15,6 +15,8 @@ import {
   type FamilyAutomaticFeeStatuses,
 } from "@/modules/family-portal/domain/family-portal-presentation";
 
+import type { FamilyDiscount } from "@/modules/sister-discount/application/family-sister-discount";
+import { percentText } from "@/modules/sister-discount/domain/sister-discount";
 import type { FamilyInstalments } from "@/modules/season-fees/application/family-instalments";
 
 import { EmptyStage, StageHeader } from "../EmptyStage";
@@ -31,6 +33,8 @@ interface FamilyFeesProps {
   receiptLinks: Record<string, string>;
   /** Of the course and still to come, by academy. */
   coming?: Record<string, FamilyInstalments[]>;
+  /** Who pays less for being a sister, by academy. */
+  discounts?: Record<string, FamilyDiscount[]>;
   now: Date;
 }
 
@@ -91,6 +95,12 @@ function Academy({ academy, ...props }: FamilyFeesProps & { academy: FamilyAcade
     <section aria-label={named ? organizationName : "Cuotas"}>
       {named ? <h2 className="mb-2 break-words text-2xl font-bold">{organizationName}</h2> : null}
       {named && !fees.length ? <p className="text-club-soft">Todavía no hay ninguna.</p> : null}
+      {props.discounts?.[organizationId]?.length ? (
+        <p className="mb-3 rounded-2xl bg-club-fill px-4 py-3.5">
+          <b className="font-semibold">Descuento por hermanas:</b>{" "}
+          {joinNames(props.discounts[organizationId]!.map(({ name, percentOff }) => `${firstName(name)} paga un ${percentText(percentOff)}\u00a0% menos`))}. Ya está quitado de su cuota.
+        </p>
+      ) : null}
       {open.length ? list(open) : null}
       {paid.length ? (
         <details open={!open.length} className="mt-2">
