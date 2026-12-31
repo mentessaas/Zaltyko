@@ -10,8 +10,7 @@ import {
 } from "@/components/owner-dashboard/OwnerCollectionDaySettings";
 import { OwnerStripeConnectCard } from "@/components/owner-dashboard/OwnerStripeConnectCard";
 import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorkspacePageShell";
-import { ownerUi } from "@/components/owner-dashboard/owner-ui";
-import { PageHeader } from "@/components/ui/page-header";
+import { isNewUiEnabled } from "@/lib/club-ui/flag";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -27,7 +26,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Ajustes | Zaltyko",
-  description: "Datos de tu academia y sus sedes.",
+  description: "Las sedes de tu club, su logo y el cobro automático.",
   robots: { index: false, follow: false },
 };
 
@@ -103,27 +102,24 @@ export default async function OwnerSettingsPage({
 
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={scope.organization.id}
       organizationName={scope.organization.name}
     >
-      <main className={ownerUi.page}>
-        <PageHeader
-          title="Ajustes"
-          description="Los datos de tu academia y sus sedes."
-          className={ownerUi.pageHeader}
-        />
-        <OwnerAcademySettingsManager key={scope.organization.id} organizationId={scope.organization.id} />
+      <OwnerAcademySettingsManager
+        key={scope.organization.id}
+        organizationId={scope.organization.id}
+        clubHref={isNewUiEnabled() ? `/owner/club?${new URLSearchParams({ organizationId: scope.organization.id })}` : null}
+      >
         {connectEnabled ? (
-          <div className="mt-6">
-            <OwnerStripeConnectCard key={scope.organization.id} organizationId={scope.organization.id}>
-              {collectionDay ? (
-                <OwnerCollectionDaySettings organizationId={scope.organization.id} initial={collectionDay} />
-              ) : null}
-            </OwnerStripeConnectCard>
-          </div>
+          <OwnerStripeConnectCard key={scope.organization.id} organizationId={scope.organization.id}>
+            {collectionDay ? (
+              <OwnerCollectionDaySettings organizationId={scope.organization.id} initial={collectionDay} />
+            ) : null}
+          </OwnerStripeConnectCard>
         ) : null}
-      </main>
+      </OwnerAcademySettingsManager>
     </OwnerWorkspacePageShell>
   );
 }

@@ -55,6 +55,8 @@ export type AthleteRecord = {
     startsOn: string;
     /** Days and hours of the class, Monday first (ISO 1 to 7). Empty while it has none. */
     schedule: Array<{ weekday: number; startsAt: string; endsAt: string }>;
+    /** Absent for a coach: with it her place in the class is changed. */
+    version?: number;
     /** Only for owner and admin; null when the class has no fee yet. */
     fee?: { name: string; amountCents: number; currency: string } | null;
   }>;
@@ -234,7 +236,7 @@ export async function getAthleteRecord(
             from zaltyko.class_template_weekdays as slot
             where slot.organization_id = class.organization_id and slot.class_template_id = class.id
           ), '[]'::jsonb)
-        ) ${
+        ) ${access.isCoach ? sql`` : sql`|| jsonb_build_object('version', enrollment.version)`} ${
           access.canSeeMoney
             ? sql`|| jsonb_build_object('fee', case when plan.id is null then null else jsonb_build_object(
                 'name', plan.name, 'amountCents', plan.amount_cents, 'currency', plan.currency) end)`

@@ -19,7 +19,7 @@ const KIND: Record<SearchResult["type"], string> = {
   invoice: "Recibo",
 };
 
-function resultHref(item: SearchResult, scope: URLSearchParams, coach: boolean): string {
+function resultHref(item: SearchResult, scope: URLSearchParams): string {
   const to = (path: string, extra: Record<string, string> = {}) => {
     const query = new URLSearchParams(scope);
     for (const [name, value] of Object.entries(extra)) query.set(name, value);
@@ -33,7 +33,7 @@ function resultHref(item: SearchResult, scope: URLSearchParams, coach: boolean):
     case "group":
       return to("/owner/athletes", { groupId: item.id });
     case "class":
-      return to(coach ? "/owner/calendar" : "/owner/classes");
+      return to("/owner/calendar");
     case "invoice":
       return to("/owner/monthly-invoices");
   }
@@ -189,7 +189,7 @@ function SearchBox({
         {current?.items.map((item) => (
           <li key={`${item.type}:${item.id}`}>
             <Link
-              href={resultHref(item, scope, coach)}
+              href={resultHref(item, scope)}
               onClick={onDone}
               className="flex min-h-[60px] items-center gap-3.5 rounded-2xl px-3 py-1.5 hover:bg-club-fill focus-visible:bg-club-fill"
             >

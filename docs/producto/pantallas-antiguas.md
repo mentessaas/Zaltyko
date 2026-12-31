@@ -1,6 +1,7 @@
 # The old screens that repeated the new ones
 
-Since 2026-12-29 Grupos, Inscripciones and Clases are not in the menu. They still open from Club, at the end, for what is only there.
+Grupos, Inscripciones and Clases left the menu on 2026-12-29 and, since Elvis's yes of 2026-12-31, their addresses lead to Club, Gimnastas and Horario
+(`src/lib/club-ui/merged-screens.ts`). Their code stays for the interface of before (`ZALTYKO_NEW_UI_ENABLED` off), which the local E2E walks through.
 
 | What | Where it is now |
 |---|---|
@@ -10,7 +11,9 @@ Since 2026-12-29 Grupos, Inscripciones and Clases are not in the menu. They stil
 | She leaves the club, she comes back | her record, at the end (`POST` and `DELETE /athletes/{id}/archive`) |
 | Create, change or end a class | Horario |
 | She does not come for some weeks, she is back | «No viene unas semanas», «Vuelve a entrenar» ([how](pausa-de-una-gimnasta.md)) |
-| One enrollment by hand, the fee of one class | still in the old ones, from Club |
+| One class on its own, with its fee; leaving only one class; starting a place that was only kept | her record, «Entrena» (`SingleClass.tsx`) |
+| The fee that one class is missing | Cuotas del mes, when they are prepared |
+| Levels of the whole club | Club, «Niveles de tus gimnastas» |
 
 - Leaving a group in the old screen left her in its classes. In the record both go together, and it says first what happens to the fee.
 - She comes back with her record and no group: her groups and classes ended the day she left. She counts for the plan again.

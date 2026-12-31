@@ -26,6 +26,7 @@ import { FamilyAccess } from "./FamilyAccess";
 import { MoveGroup } from "./MoveGroup";
 import { PauseGymnast } from "./PauseGymnast";
 import { SeparateFamily } from "./SeparateFamily";
+import { JoinClass, OneClass } from "./SingleClass";
 
 const HerGymnast = dynamic(() => import("../gymnast/HerGymnast").then((module) => module.HerGymnast));
 const ProgressDialog = dynamic(() => import("../progress/ProgressDialog").then((module) => module.ProgressDialog));
@@ -376,6 +377,9 @@ function Facts({
                     .filter(Boolean)
                     .join(", ")}
                 </span>
+                {scope.coach || readOnly || !record.athlete.isActive ? null : (
+                  <OneClass key={item.version} item={item} canLeave={record.classes.length > 1 || !record.groups.length} girl={record.athlete.givenName} organizationId={scope.organizationId} timezones={scope.timezones} onBusy={onMoving} onChanged={onChanged} />
+                )}
               </li>
             ))}
           </ul>
@@ -394,6 +398,7 @@ function Facts({
               />
             ) : null}
             <JoinGroup record={record} scope={scope} groups={groups} onChanged={onChanged} />
+            {readOnly ? null : <JoinClass key={`class:${record.athlete.athleteId}`} record={record} organizationId={scope.organizationId} timezones={scope.timezones} onBusy={onMoving} onChanged={onChanged} />}
             {scope.edit && !readOnly ? (
               <div className="mt-2.5">
                 <PauseGymnast key={record.athlete.athleteId} organizationId={scope.organizationId} record={record} onBusy={onMoving} onChanged={onChanged} />

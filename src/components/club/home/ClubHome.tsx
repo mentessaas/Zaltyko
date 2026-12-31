@@ -32,6 +32,8 @@ export interface ClubHomeProps {
   newGroup?: boolean;
   /** Writing to the families from their own screen. */
   canWrite?: boolean;
+  /** The levels of the gymnasts are on. */
+  levels?: boolean;
   /** Coaches who ask whether their job here is true: only for who runs the club. */
   questions?: JobQuestion[];
   /** The groups that can have a season, and whether they have one. Null when it is not offered. */
@@ -47,7 +49,7 @@ const PARTS: Record<ClubPart, string> = {
   academy: "los datos del club",
 };
 
-export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, questions = [], seasons = null, families = null }: ClubHomeProps) {
+export function ClubHome({ organizationId, name, role, home, inviting = false, newGroup = false, canWrite = false, levels = false, questions = [], seasons = null, families = null }: ClubHomeProps) {
   const router = useRouter();
   const policy = useOwnerPlanPolicy(organizationId);
   const readOnly = policy.status === "ready" && policy.readOnly;
@@ -75,15 +77,10 @@ export function ClubHome({ organizationId, name, role, home, inviting = false, n
   const jumps = [
     ...(canWrite ? [{ href: `/owner/avisos?${query}`, label: "Escribir a las familias" }] : []),
     ...(role === "owner" && !team ? [{ href: `/owner/staff?${query}`, label: "Quién no tiene cuenta" }] : []),
-    ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y más ajustes" }] : []),
+    ...(role === "owner" ? [{ href: `/owner/settings?${query}`, label: "Sedes, logo y cobro automático" }] : []),
     ...(role === "coach" ? [] : [{ href: `/owner/familias?${query}`, label: "Acceso y avisos de las familias" }]),
-    ...(role === "coach"
-      ? []
-      : [
-          { href: `/owner/groups?${query}`, label: "Grupos, uno a uno" },
-          { href: `/owner/enrollments?${query}`, label: "Inscripciones, una a una" },
-          { href: `/owner/classes?${query}`, label: "Todas las clases" },
-        ]),
+    // Its own door: from here nothing else leads to the levels of the whole club.
+    ...(levels ? [{ href: `/owner/skills?${query}`, label: "Niveles de tus gimnastas" }] : []),
     ...(role === "owner"
       ? [
           {

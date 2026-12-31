@@ -211,6 +211,8 @@ export function OwnerAcademySettingsManager({
   const { organization, locationCapacity: capacity, timezoneOptions } = settings;
   const active = settings.locations.filter(({ isActive }) => isActive);
   const closed = settings.locations.filter(({ isActive }) => !isActive);
+  /** With only one, the heading has already said it. */
+  const listed = settings.locations.length > 1;
   const zones = new Set(active.map((site) => site.timezone));
   const planHref = `/owner/subscription?${new URLSearchParams({ organizationId })}`;
 
@@ -266,9 +268,9 @@ export function OwnerAcademySettingsManager({
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section aria-labelledby="academy-locations-title">
           <h2 id="academy-locations-title" className="mb-1 text-2xl font-bold">
-            {active.length === 1 ? "Tu sede" : "Tus sedes"}
+            {listed ? "Tus sedes" : "Tu club"}
           </h2>
-          <ul>
+          <ul className={listed ? undefined : "hidden"}>
             {active.map((site) => (
               <li key={site.id} className="flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-1 border-t border-club-line py-2.5 first:border-0">
                 <p className="min-w-0 flex-1">
@@ -297,7 +299,7 @@ export function OwnerAcademySettingsManager({
             ))}
           </ul>
           {settings.locationsTruncated ? <p className="mt-3 text-club-soft">Salen las {settings.locations.length} primeras.</p> : null}
-          <p className="mt-3 text-club-soft">
+          <p className={listed ? "mt-3 text-club-soft" : "text-club-soft"}>
             El país ({organization.countryLabel}) y la moneda ({currencyName(organization.defaultCurrency)}) son los de cuando se creó el club. Aquí no se
             cambian.
           </p>
