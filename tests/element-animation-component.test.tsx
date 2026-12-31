@@ -75,7 +75,8 @@ describe("ElementAnimation", () => {
     const { requestAnimationFrame } = setup({ reducedMotion: false, visible: true });
 
     expect(await screen.findByLabelText("Animación del elemento")).toBeTruthy();
-    expect(observerState).toEqual({ constructed: 1, observed: 1, visible: true });
+    // The observer starts in an effect, after the drawing is on the page.
+    await waitFor(() => expect(observerState).toEqual({ constructed: 1, observed: 1, visible: true }));
     await waitFor(() => expect(requestAnimationFrame).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole("button", { name: "Pausar animación" }));
     expect(screen.getByRole("button", { name: "Reproducir animación" }).getAttribute("aria-pressed")).toBe("false");
