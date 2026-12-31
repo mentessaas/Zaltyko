@@ -44,7 +44,6 @@ import { getSportConfigSeedByVariant } from "@/lib/sport-config/catalog";
 import { withTransaction } from "@/lib/db-transactions";
 import { logEvent } from "@/lib/event-logging";
 import { trackEvent } from "@/lib/analytics";
-import { enqueueOnboardingOwnerD0 } from "@/lib/onboarding-owner-integration";
 import { logger } from "@/lib/logger";
 import { recordOwnerSignupConsent } from "@/lib/consent/owner-consent-store";
 import { getUserSubscription } from "@/lib/limits";
@@ -692,18 +691,6 @@ export async function POST(request: Request) {
       idempotencyKey: `first_class_created:v1:${setup.result.id}`,
     });
   }
-
-  // El trigger queda conectado al evento canónico `academy_created`, pero el
-  // integrador permanece fail-closed mientras el flag de secuencia esté
-  // apagado. Un fallo de email nunca debe deshacer la creación de la academia.
-  void enqueueOnboardingOwnerD0({ academyId: setup.result.id }).catch(
-    (error) => {
-      logger.warn("onboarding-owner d0 enqueue failed", {
-        academyId: setup.result.id,
-        error,
-      });
-    }
-  );
 
   if(directoryId) await recordGrowthEvent({eventName:"directory_saas_activated",source:"directory",academyId:setup.result.id,idempotencyKey:`directory:activation:${directoryId}`,properties:{entry_id:directoryId,audience:"representative"}});
   return apiCreated({

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { operationalProblem, problemResponse } from "@/app/api/v1/problem";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { findLegacyAcademyMemberships } from "@/lib/auth/legacy-academy-access";
+import { enqueueOnboardingOwnerD0 } from "@/lib/onboarding-owner-integration";
 import { createClient } from "@/lib/supabase/server";
 import {
   OwnerSignupConsentError,
@@ -113,6 +114,8 @@ export async function POST(request: Request) {
       ...parsed.data,
       userId: user.id,
     });
+    // The welcome email never holds the answer back nor makes the sign-up fail.
+    void enqueueOnboardingOwnerD0({ organizationId: result.organizationId });
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
     if (error instanceof OwnerSignupConsentError) {
