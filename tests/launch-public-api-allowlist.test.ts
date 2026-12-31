@@ -15,6 +15,7 @@ const PUBLIC_API_ALLOWLIST: Record<string, string> = {
   "GET /api/health": "Uptime monitor; no personal data.",
   "GET /api/health/live": "Liveness for the uptime monitor; no database, no personal data.",
   "GET /api/plans": "Public pricing shown on the website.",
+  "POST /api/v1/screen-error": "A screen that broke in the browser: its kind and page, no personal data; same origin and rate limited.",
   "POST /api/growth/events": "First-party measurement behind consent, rate limited.",
   "GET /api/preferences": "Email preferences behind a signed link token.",
   "POST /api/preferences": "Email preferences behind a signed link token.",
