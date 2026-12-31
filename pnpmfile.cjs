@@ -8,7 +8,7 @@ const PATCHED_DEPENDENCIES = new Map([
   ["esbuild", "^0.25.0"],
   ["fast-uri", "^3.1.9"],
   ["ip-address", "^10.7.4"],
-  ["js-yaml", "^4.3.2"],
+  ["js-yaml", "^4.3.3"],
   ["basic-ftp", "^6.2.1"],
   ["dompurify", "^3.5.0"],
   ["zod", "^4.6.7"],
