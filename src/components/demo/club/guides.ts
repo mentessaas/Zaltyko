@@ -112,6 +112,37 @@ export const DEMO_GUIDES = {
       "Y en Cuotas, lo que he pagado y lo que me falta.",
     ],
   },
+  // These two have no screen in the demo, which keeps nothing: they were filmed in an invented club and are in «Todo lo que hace».
+  campus: {
+    title: "Un campus, ya preparado",
+    href: "/demo/mas",
+    seconds: 61,
+    steps: [
+      "En Semana Santa no hay clases. Voy a montar un campus, y solo tengo que decir de qué es.",
+      "Toco artística, y ya está preparado: las fechas, las horas, el precio y las plazas.",
+      "También lo que se hace cada día. Si algo no me encaja, lo cambio. Si me vale, lo publico.",
+      "Copio el mensaje, y lo pego en el grupo de las familias.",
+      "Ellas abren la página, ven el plan, y se apuntan desde el móvil.",
+      "Ponen quién viene, su nombre y un correo. Todavía no se paga nada: primero hay que ver si sale.",
+      "Les llega un correo. Pulsan «Confirmar», y la plaza es suya.",
+      "Unos días después ya son doce, y el mínimo eran diez. Digo que se hace, y Zaltyko avisa a las familias.",
+    ],
+  },
+  prueba: {
+    title: "La prueba se reserva sola",
+    href: "/demo/mas",
+    seconds: 54,
+    steps: [
+      "Estoy en mitad de una clase, y una madre me pide una prueba. Le paso mi enlace, y sigo.",
+      "Ella elige el deporte, el año en que nació su hija, y si ha hecho gimnasia antes.",
+      "Solo ve los grupos que le van, y los días con sitio. Elige uno.",
+      "Deja su nombre y su correo, y reserva. Yo no he tenido que contestar a nadie.",
+      "Le llega un correo, confirma, y ya tiene su sitio: el día, la hora y qué traer.",
+      "Si ese día no puede, lo cambia ella. Y la víspera, Zaltyko se lo recuerda.",
+      "¿Y si el grupo está lleno? Entra en la lista de espera. Cuando queda una plaza, Zaltyko le escribe.",
+      "Yo solo digo qué grupos se pueden probar, y para qué edades.",
+    ],
+  },
 } as const satisfies Record<string, DemoGuide>;
 export type DemoGuideId = keyof typeof DEMO_GUIDES;
 export const guideFile = (id: DemoGuideId | "que-es", kind: "mp4" | "jpg") => `/videos/demo/${id}.${kind}`;
