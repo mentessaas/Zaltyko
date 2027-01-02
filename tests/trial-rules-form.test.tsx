@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { TrialRulesForm } from "@/components/club/home/TrialRulesForm";
@@ -59,8 +59,30 @@ it("goes back to the proposal, and says what is wrong before sending", async () 
   await waitFor(() => expect(saved).toHaveBeenCalled());
   expect(sent[0]!.rules.trials).toEqual({});
 });
-it("says what is missing in the groups that cannot be booked", () => {
-  open();
-  expect(screen.getByText(/No se puede reservar en Lunes/)).toBeTruthy();
+it("asks there what a group is, proposes for that sport and can take it back", async () => {
+  const course = { start: 9, end: 6, ask: 4 };
+  const saved = open(view({ course, sports: { b: "gr" } }));
+  const ask = () => within(screen.getByRole("group", { name: "De qué es Lunes" }));
+  fireEvent.click(ask().getByRole("button", { name: /rítmica/i }));
+  expect((screen.getByLabelText("Pruebas a la vez en Lunes") as HTMLInputElement).value).toBe("1");
+  fireEvent.click(screen.getByRole("button", { name: /No es rítmica/ }));
+  fireEvent.click(ask().getByRole("button", { name: /artística masculina/i }));
+  expect(screen.queryByText(/De qué es/)).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole("group", { name: "Edades de Lunes" })).getByLabelText("De")));
+  expect((screen.getByLabelText("Pruebas a la vez en Lunes") as HTMLInputElement).value).toBe("2");
+  const ages = within(screen.getByRole("group", { name: "Edades de Lunes" }));
+  fireEvent.change(ages.getByLabelText("De"), { target: { value: "6" } });
+  fireEvent.change(ages.getByLabelText("a"), { target: { value: "9" } });
+  save();
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(sent[0]!.rules).toEqual({ course, off: [], sports: { b: "gr", d: "gam" }, trials: { groups: { d: { ages: [6, 9] } } } });
+});
+it("says what is missing in the groups that cannot be booked, and saves the rest all the same", async () => {
+  const saved = open();
+  expect(screen.getByText("Sin decirlo no se puede reservar.")).toBeTruthy();
   expect(screen.getByText(/Di las edades/)).toBeTruthy();
+  save();
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(sent[0]!.rules.sports).toEqual({});
+  expect(saved).toHaveBeenCalledWith(expect.stringContaining("falta la disciplina o las edades"));
 });

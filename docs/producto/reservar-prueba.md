@@ -24,7 +24,7 @@ Whoever tries a class is not a gymnast of the club: nothing is written in its re
 | Whoever has competed | Talks first: their level | Talks first: level and age | Talks first: alone or in a set |
 | At once, proposed | 2 | 2 | 1 |
 
-A group that competes, by its season or its name, is closed until the club opens it. A group that only says «artística» is not offered until the club says which.
+A group that competes, by its season or its name, is closed until the club opens it. A group that only says «artística» is not offered until the club says which. It says it in the same window, «Las clases de prueba», and «Solicitudes» does not promise that families book alone until some group can be booked.
 **Ours, and no coach of each sport has read them:** these numbers, what to bring and the reasons to talk first.
 
 ## What the club decides
