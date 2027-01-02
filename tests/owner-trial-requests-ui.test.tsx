@@ -127,6 +127,13 @@ describe("bandeja de solicitudes", () => {
     expect(screen.getByRole("link", { name: "Cambiar grupos, precio y qué traer" })).toBeInTheDocument();
   });
 
+  it("no promete que reservan solas si ningún grupo se puede reservar", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page() }));
+    render(<OwnerTrialRequestsWorkspace organizationId={ORG} organizationName="Club Centro" locations={[{ id: SITE, name: "Sede Centro" }]} initialLocationId={null} books ready={false} />);
+    expect(await screen.findByText(/di de qué es cada grupo y sus edades/)).toBeInTheDocument();
+    expect(screen.queryByText(/reservan solas su clase/)).toBeNull();
+  });
+
   it("activa el enlace cuando no existe", async () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { ok: true, data: page({ links: [] }) }))

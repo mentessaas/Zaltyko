@@ -23,7 +23,9 @@ const whole = (value: string, most: number) => (/^\d{1,3}$/.test(value.trim()) &
 
 /** How the club wants its trials. As the rest of its rules, only what is different from the proposal is kept. */
 export function TrialRulesForm({ organizationId, view: { seen, rules, groups, currency, words }, onClose, onSaved }: TrialRulesFormProps) {
-  const known = groups.map(({ known: sport, ...group }) => ({ ...group, sport: rules.sports[group.id] ?? sport }));
+  /** The sports she says here, so that she does not have to leave for another window. */
+  const [said, setSaid] = useState<Record<string, ClubSport>>({});
+  const known = groups.map(({ known: sport, ...group }) => ({ ...group, sport: said[group.id] ?? rules.sports[group.id] ?? sport }));
   const draftOf = (from: TrialRules | undefined): Record<string, Draft> =>
     Object.fromEntries(known.map((group) => {
       const now = trialGroup(group, from);
@@ -39,6 +41,15 @@ export function TrialRulesForm({ organizationId, view: { seen, rules, groups, cu
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const change = (id: string, more: Partial<Draft>) => setEach({ ...each, [id]: { ...each[id]!, ...more } });
+
+  /** With its sport, what is proposed for it changes too. Null takes back what she has just said. */
+  function say(id: string, sport: ClubSport | null) {
+    const { [id]: _was, ...others } = said;
+    setSaid(sport ? { ...others, [id]: sport } : others);
+    change(id, { most: String(trialGroup({ ...known.find((group) => group.id === id)!, sport }, rules.trials).most) });
+    // The button that was pressed is gone: on to the ages, or back to the question.
+    requestAnimationFrame(() => document.getElementById(`trial-${sport ? "on" : "ask"}-${id}`)?.querySelector<HTMLElement>(sport ? "input[inputmode]" : "button")?.focus());
+  }
 
   /** What is different from the proposal, or the first thing that is wrong. */
   function read(): TrialRules | string {
@@ -83,9 +94,10 @@ export function TrialRulesForm({ organizationId, view: { seen, rules, groups, cu
       await clubRequest("/api/v1/owner/club-rules", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ organizationId, seen, rules: { ...rules, trials } }),
+        body: JSON.stringify({ organizationId, seen, rules: { ...rules, sports: { ...rules.sports, ...said }, trials } }),
       });
-      onSaved("Guardado. Las familias ya ven tus pruebas así.");
+      const missing = known.some(({ id, sport }) => each[id]!.on && !(sport && each[id]!.from.trim()));
+      onSaved(missing ? "Guardado. En algún grupo falta la disciplina o las edades, y ahí no se puede reservar." : "Guardado. Las familias ya ven tus pruebas así.");
     } catch (cause) {
       setError(errorText(cause));
       setBusy(false);
@@ -93,6 +105,7 @@ export function TrialRulesForm({ organizationId, view: { seen, rules, groups, cu
   }
   const back = () => {
     const proposed = trialSettings(undefined);
+    setSaid({});
     setEach(draftOf(undefined));
     setBring(proposed.bring);
     setPrice("");
@@ -110,17 +123,32 @@ export function TrialRulesForm({ organizationId, view: { seen, rules, groups, cu
         <h2 className="text-[28px] font-bold">Las clases de prueba</h2>
         <p className="mt-1 text-club-soft">Las familias reservan solas con tu enlace. Esto lo propone Zaltyko: cambia lo que quieras.</p>
       </div>
+      {lost.length ? (
+        <section aria-labelledby="trial-sport" className="grid gap-3 rounded-[18px] bg-club-fill p-4">
+          <h3 id="trial-sport" className="text-xl font-bold">¿De qué es {lost.length === 1 ? "este grupo" : "cada grupo"}?</h3>
+          <p className="text-club-soft">Sin decirlo no se puede reservar.</p>
+          {lost.map(({ id, name }) => (
+            <div key={id} id={`trial-ask-${id}`} role="group" aria-label={`De qué es ${name}`} className="grid gap-2">
+              <b className="min-w-0 break-words font-semibold">{name}</b>
+              <div className="flex flex-wrap gap-1.5">
+                {CLUB_SPORTS.map((sport) => <button key={sport} type="button" onClick={() => say(id, sport)} className="min-h-12 rounded-[14px] bg-club-bg px-4 font-semibold first-letter:uppercase hover:bg-club-fill-2">{words[sport]}</button>)}
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
       {sports.map((sport) => (
         <fieldset key={sport} className="grid gap-3">
           <legend className="mb-2 text-xl font-bold first-letter:uppercase">{words[sport]}</legend>
           {known.filter((group) => group.sport === sport).map(({ id, name, competes }) => {
             const now = each[id]!;
             return (
-              <div key={id} className="grid gap-3 rounded-[18px] bg-club-fill p-4">
+              <div key={id} id={`trial-on-${id}`} className="grid gap-3 rounded-[18px] bg-club-fill p-4">
                 <label className="flex min-h-11 items-center gap-3 font-semibold">
                   <input type="checkbox" checked={now.on} onChange={() => change(id, { on: !now.on })} className="h-6 w-6 shrink-0 accent-club-ink" />
                   <span className="min-w-0 break-words">{name}</span>
                 </label>
+                {said[id] ? <button type="button" onClick={() => say(id, null)} className="min-h-11 justify-self-start font-semibold underline underline-offset-4">No es {words[sport]}</button> : null}
                 {now.on ? (
                   <div className="flex flex-wrap items-end gap-x-5 gap-y-3 [&_input]:bg-club-bg">
                     <div role="group" aria-label={`Edades de ${name}`} className="flex items-end gap-2">
@@ -147,7 +175,6 @@ export function TrialRulesForm({ organizationId, view: { seen, rules, groups, cu
           </label>
         </fieldset>
       ))}
-      {lost.length ? <p className="rounded-[18px] bg-club-fill p-4">No se puede reservar en {lost.map(({ name }) => name).join(", ")}: falta decir si es {words.gaf}, {words.gam} o {words.gr}. Dilo en «Cómo trabaja tu club».</p> : null}
       <fieldset className="grid gap-4">
         <legend className="mb-2 text-xl font-bold">Para todas</legend>
         <label className="grid gap-1.5 font-semibold">

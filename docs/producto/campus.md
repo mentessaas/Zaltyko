@@ -58,6 +58,6 @@ things and seven smaller ones, none of them access to another club; all were cor
 
 ## Before switching it on
 
-- [ ] Elvis's yes for the tables, the job and the switch, in each environment. The code goes first.
+- [x] Elvis's yes for the tables, the job and the switch, in each environment (staging and production, 2027-01-02). The code goes first.
 - [ ] A coach of each sport reads what is ours.
-- [ ] The privacy policy and the data contract say what is kept here and for how long. They do not yet.
+- [x] The privacy policy and the data contract say what is kept here and for how long.
