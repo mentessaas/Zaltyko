@@ -28,6 +28,7 @@ const IMPORTS = [
   [/"@\/modules\/organizations\/domain\/currencies"/g, '"./currencies"'],
   [/"@\/modules\/[^"]+"/g, '"./contracts"'],
   [/"\.\.\/today\/day"/g, '"./day"'],
+  [/"\.\.\/gymnasts\/facts"/g, '"./facts"'],
   [/"@\/lib\/club-ui\/design"/g, '"@/lib/club-design"'],
 ];
 
