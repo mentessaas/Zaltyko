@@ -13,7 +13,7 @@ end with its year (a programme, statutes), seen by whoever marks it; the page sa
 
 ## What it is made of
 
-`src/modules/official-docs/links.json`: 215 links in 23 countries and the FIG, each one opened on `checkedOn`. **Only the title, what it is for in
+`src/modules/official-docs/links.json`: 217 links in 23 countries and the FIG, each one opened on `checkedOn`. **Only the title, what it is for in
 our words, and the address: never a copy of a document (ADR-0029).** `links.ts` reads them; `tests/official-docs.test.ts` checks them.
 
 **USA Gymnastics is apart.** Its terms do not let a program read, copy or watch its pages, and its programmes cannot be summarised. So its links
