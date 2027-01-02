@@ -13,8 +13,8 @@ const Play = () => (
   </svg>
 );
 
-/** How this screen is used, in half a minute. Nothing plays until it is asked for, and the steps are also written. */
-export function GuideButton({ id }: { id: DemoGuideId }) {
+/** How this screen is used, in half a minute; `named` is for a video that is not about the screen it is in. Nothing plays until it is asked for, and the steps are also written. */
+export function GuideButton({ id, named = false }: { id: DemoGuideId; named?: boolean }) {
   const [open, setOpen] = useState(false);
   const { title, seconds, steps } = DEMO_GUIDES[id];
   return (
@@ -26,7 +26,7 @@ export function GuideButton({ id }: { id: DemoGuideId }) {
         className="mb-4 inline-flex min-h-12 items-center gap-2.5 rounded-[14px] bg-club-fill px-4 font-semibold hover:bg-club-fill-2"
       >
         <Play />
-        Cómo se usa, en {seconds} segundos
+        {named ? `Vídeo: ${title}` : `Cómo se usa, en ${seconds} segundos`}
       </button>
       <ClubDialog open={open} label={`Cómo se usa: ${title}`} onClose={() => setOpen(false)} className="w-[min(760px,calc(100%-24px))]">
         <div className="grid gap-5 p-4 sm:grid-cols-[minmax(0,300px)_minmax(0,1fr)] sm:p-6">

@@ -125,8 +125,8 @@ export default function KnowPage() {
 
         <section aria-labelledby="videos">
           <h2 id="videos" className="text-[clamp(30px,4vw,48px)] font-bold leading-none">Mira cómo se usa cada pantalla</h2>
-          <p className="mt-3 max-w-[56ch] text-lg leading-snug">Alguien usa cada pantalla y te lo va contando, en medio minuto. En la demo los tienes también en su sitio.</p>
-          <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+          <p className="mt-3 max-w-[56ch] text-lg leading-snug">Alguien usa cada pantalla y te lo va contando, en un minuto o menos. En la demo los tienes también en su sitio.</p>
+          <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
             {(Object.keys(DEMO_GUIDES) as DemoGuideId[]).map((id) => (
               <li key={id}>
                 <video src={guideFile(id, "mp4")} poster={guideFile(id, "jpg")} controls playsInline preload="none" aria-label={`Vídeo: ${DEMO_GUIDES[id].title}`} className="aspect-[9/16] w-full rounded-[22px] bg-white object-cover" />

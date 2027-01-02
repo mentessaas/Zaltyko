@@ -16,6 +16,7 @@ import { DEMO_DISCIPLINES } from "@/modules/demo/demo-library";
 import { DEMO_SEASON_GROUPS, demoBusinessWeek, demoClassPlan, demoDiploma, demoSeason } from "@/modules/demo/demo-more";
 
 import { ClubDemoShell } from "./ClubDemoShell";
+import { GuideButton } from "./GuideButton";
 import type { DemoQuery } from "./screens";
 
 const text = (value: string | string[] | undefined) => (typeof value === "string" && value ? value : undefined);
@@ -162,11 +163,16 @@ export function ClubDemoMore() {
         })}
       </ul>
       <h2 className="mt-9 text-2xl font-bold">Y además, en tu club</h2>
+      <div className="mt-3 flex flex-wrap gap-x-3">
+        <GuideButton id="campus" named />
+        <GuideButton id="prueba" named />
+      </div>
       <ul className="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-2">
         {[
           "Cobra también la matrícula, las licencias o el maillot",
           "Avisos a las familias, y su «hoy no va»",
-          "Solicitudes para probar una clase",
+          "Campus de vacaciones, con su página para apuntarse",
+          "Clases de prueba que la familia reserva sola",
           "Tu equipo, con sustituciones",
           "Trae tu lista desde Excel o WhatsApp",
           "Pasar lista sin cobertura",
