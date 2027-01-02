@@ -8,6 +8,7 @@ import { OwnerWorkspacePageShell } from "@/components/owner-dashboard/OwnerWorks
 import { signInHref } from "@/lib/auth/sign-in-href";
 import { createClient } from "@/lib/supabase/server";
 import { resolveOwnerScope } from "@/modules/owner-dashboard/application/owner-scope";
+import { readTrialRules } from "@/modules/club-rules/application/club-rules";
 import { isTrialBookingOffered } from "@/modules/trial-booking/application/storage";
 import { OperationalError } from "@/modules/shared/domain/operational-error";
 
@@ -62,6 +63,7 @@ export default async function OwnerTrialRequestsPage({
     redirect(`/owner/requests?${params.toString()}`);
   }
 
+  const books = await isTrialBookingOffered();
   // La página solo valida el alcance; las solicitudes se piden después del
   // montaje a la API, que vuelve a filtrar por academia y sedes autorizadas.
   return (
@@ -77,7 +79,8 @@ export default async function OwnerTrialRequestsPage({
         organizationName={scope.organization.name}
         locations={scope.locations.map((location) => ({ id: location.id, name: location.name }))}
         initialLocationId={query.data.locationId ?? null}
-        books={await isTrialBookingOffered()}
+        books={books}
+        ready={books && (await readTrialRules(scope.organization.id)).groups.some(({ on }) => on)}
       />
     </OwnerWorkspacePageShell>
   );

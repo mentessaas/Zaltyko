@@ -85,6 +85,7 @@ export function OwnerTrialRequestsWorkspace({
   locations,
   initialLocationId,
   books = false,
+  ready = true,
 }: {
   organizationId: string;
   organizationName: string;
@@ -92,6 +93,8 @@ export function OwnerTrialRequestsWorkspace({
   initialLocationId: string | null;
   /** With the link families choose the day by themselves. */
   books?: boolean;
+  /** Some group can be booked: it says its sport, its ages and wants new people. */
+  ready?: boolean;
 }) {
   const [locationId, setLocationId] = useState<string | null>(initialLocationId);
   const [view, setView] = useState<"open" | "closed">("open");
@@ -265,7 +268,9 @@ export function OwnerTrialRequestsWorkspace({
         {actionError.message}
       </p>
     ) : null;
-  const how = books
+  const how = books && !ready
+    ? "Con tu enlace las familias te piden una clase de prueba. Para que la reserven solas, di de qué es cada grupo y sus edades."
+    : books
     ? "Con tu enlace las familias reservan solas su clase de prueba, o esperan plaza si el grupo está lleno."
     : "Con tu enlace las familias te piden una clase de prueba, y llegan aquí.";
 
