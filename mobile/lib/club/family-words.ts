@@ -6,6 +6,9 @@ import type {
   FamilyUpcomingSession,
 } from "./contracts";
 import { localIsoDate } from "./local-date";
+import type { FamilyDiscount } from "./contracts";
+
+import { joinNames } from "./facts";
 
 const DAY = 86_400_000;
 const WEEKDAYS = ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"];
@@ -220,3 +223,10 @@ export const asked = <Q extends { closesAt: string; timezone: string }>(question
 /** "Alma, sí. Noa, sin contestar." */
 export const saidBy = (kids: Array<{ name: string; answer: "yes" | "no" | null }>) =>
   kids.map(({ name, answer }) => `${name}, ${answer === "yes" ? "sí" : answer === "no" ? "no" : "sin contestar"}.`).join(" ");
+
+/** «Martina paga un 10 % menos y Lola paga un 20 % menos. Ya está quitado de su cuota.» */
+export function discountSaid(discounts: readonly FamilyDiscount[]): string {
+  const each = discounts.map(({ name, percentOff }) => `${firstName(name)} paga un ${String(percentOff).replace(".", ",")}\u00a0% menos`);
+  const from = discounts[0]?.from;
+  return `${joinNames(each)}${from ? ` desde ${write(at(`${from}-01`), { month: "long" })}.` : ". Ya está quitado de su cuota."}`;
+}
