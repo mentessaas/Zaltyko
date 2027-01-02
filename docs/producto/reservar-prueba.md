@@ -51,7 +51,7 @@ once, but nothing expires, nobody is reminded and nothing is tried again.
 
 ## Before switching it on
 
-- [ ] Elvis's yes for the table, the job and the switch, in production.
+- [x] Elvis's yes for the table, the job and the switch, in production (on since 2027-01-02).
 - [ ] A coach of each sport reads what is ours.
 - [x] The privacy policy says what is kept here: the sport, whether they have done gymnastics, and the emails of a booking.
 - [ ] Requests are kept until the club erases them. A line that nobody looks at can grow old: decide after how many months.

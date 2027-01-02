@@ -18,7 +18,7 @@ To undo it: switch the hook off **first** (a hook without its function refuses e
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261231220000_camps_candidate.sql` | `e362143cc92226ab4e3178bb56ec7a9c8ff5dda8c62914214b0b13cf529b6b9a` | No aplicada en ningún entorno |
+| `20261231220000_camps_candidate.sql` | `e362143cc92226ab4e3178bb56ec7a9c8ff5dda8c62914214b0b13cf529b6b9a` | Aplicada en staging el 2-1-2027, con el sí de Elvis; en producción, con la publicación de la PR 636 |
 
 Two tables, `zaltyko.camps` and `zaltyko.camp_signups`, new and empty, with row level security forced and nothing for direct clients (docs/producto/campus.md).
 The second one has names of minors and contacts of families: they go away thirty days after with the daily run of `/api/cron/lead-retention`, with the switch
@@ -32,7 +32,7 @@ undo it, unschedule `zaltyko-camps` and drop both tables, `camp_signups` first.
 
 | Candidata | SHA-256 | Estado |
 |---|---|---|
-| `20261231150000_trial_bookings_candidate.sql` | `4f3b2690dccc9f62bba5f57999e9ad92bda79fb07b9dbec8afddf0319a2f4829` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
+| `20261231150000_trial_bookings_candidate.sql` | `4f3b2690dccc9f62bba5f57999e9ad92bda79fb07b9dbec8afddf0319a2f4829` | Aplicada en staging el 31-12-2026 y en producción el 2-1-2027, con el sí de Elvis para cada una |
 
 One table, `zaltyko.trial_bookings`, new and empty, with row level security forced and nothing for direct clients (docs/producto/reservar-prueba.md). It names
 nobody: it hangs from `admission_requests` and goes with it. Deploy the code that knows it first: the return of data of an academy stops at a table it does not know.
