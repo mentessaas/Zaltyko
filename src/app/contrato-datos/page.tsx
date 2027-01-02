@@ -45,6 +45,7 @@ const sections: LegalSection[] = [
             ["Familias y personas que pagan", "Nombre, correo, teléfono, relación con la gimnasta, cuotas, pagos apuntados, avisos y respuestas, y si entran o no cada semana"],
             ["Equipo del club", "Nombre, correo, función, sedes, clases, lo que hace en Zaltyko y, si los pone, teléfono, foto y presentación. Si el club va a un evento, quién entrena y quién puntúa"],
             ["Quien pide una clase de prueba", "Los datos de contacto y de quien va a probar que escribe en el formulario del club, si ha hecho gimnasia antes, la disciplina, el día reservado y su lugar en la lista de espera"],
+            ["Quien se apunta a un campus", "El nombre y el año de nacimiento de quien va, si entrena en el club, los datos de contacto de quien le apunta, si tiene plaza o espera, y si ha pagado. Los nombres se borran solos 30 días después de que acabe o se cancele"],
           ],
         },
       },
