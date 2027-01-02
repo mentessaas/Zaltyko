@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CLUB_SPORTS, type ClubSport } from "@/modules/club-rules/domain/rules";
-import { daysBetween, isDay, plus } from "@/modules/group-season/domain/dates";
+import { daysBetween, isDay } from "@/modules/group-season/domain/dates";
 import { publicTrialRequestSchema } from "@/modules/admissions/domain/trial-request";
 
 import { breaksEven, decideFor, type CampProposal, type DayLine } from "./proposal";
@@ -56,9 +56,9 @@ export const campInputSchema = z
 export type CampInput = z.output<typeof campInputSchema>;
 
 /** The proposal as it is, ready to publish. Null when there is something of it that only the club knows. */
-export function readyCamp(sport: ClubSport, { why: _why, ages: [ageFrom, ageTo], startsOn, priceCents, ...camp }: CampProposal, today: string): CampInput | null {
-  if (startsOn === null || priceCents === null) return null;
-  return { ...camp, sport, place: null, startsOn, endsOn: plus(startsOn, 4), decideOn: decideFor(startsOn, today), priceCents, costCents: null, ageFrom, ageTo, outsiders: true, showsPlan: true };
+export function readyCamp(sport: ClubSport, { why: _why, ages: [ageFrom, ageTo], startsOn, endsOn, priceCents, ...camp }: CampProposal, today: string): CampInput | null {
+  if (startsOn === null || endsOn === null || priceCents === null) return null;
+  return { ...camp, sport, place: null, startsOn, endsOn, decideOn: decideFor(startsOn, today), priceCents, costCents: null, ageFrom, ageTo, outsiders: true, showsPlan: true };
 }
 
 export const createCampSchema = z.object({ organizationId: z.guid(), clientRequestId: z.guid(), camp: campInputSchema }).strict();

@@ -10,6 +10,7 @@ export interface DayLine {
 export interface CampProposal {
   name: string;
   startsOn: string | null;
+  endsOn: string | null;
   priceCents: number | null;
   places: number;
   /** Why that many fit. */
@@ -36,8 +37,9 @@ export function easter(year: number): string {
 const AHEAD = 21;
 const SOON = 130;
 
-/** The plan of the day, the places and what to bring are ours, for a coach of each sport to read. */
-const SPORTS: Readonly<Record<ClubSport, Omit<CampProposal, "name" | "startsOn" | "priceCents" | "minimum" | "opensAt" | "closesAt"> & { euros: number }>> = {
+/** `holy`: Holy Week in Spain is from Monday to Wednesday, because Thursday and Friday are holidays and there are processions.
+ * The plan of the day, the places and what to bring are ours, for a coach of each sport to read. */
+const SPORTS: Readonly<Record<ClubSport, Omit<CampProposal, "name" | "startsOn" | "endsOn" | "priceCents" | "minimum" | "opensAt" | "closesAt"> & { euros: number; holy: { euros: number; week: string[] } }>> = {
   gaf: {
     places: 24, why: "Caben 24 porque rotan: mientras un grupo está en salto, otro está en suelo.", ages: [6, 13], euros: 80,
     bring: "Ropa ajustada, el pelo recogido si es largo, agua y algo de comer. Se entrena sin zapatos.",
@@ -46,6 +48,7 @@ const SPORTS: Readonly<Record<ClubSport, Omit<CampProposal, "name" | "startsOn" 
       { at: "12:45", what: "El elemento de la semana: cada una elige el suyo" }, { at: "13:30", what: "Estirar y recoger" },
     ],
     week: ["Salto y suelo", "Paralelas y {beam}", "Suelo y salto", "Paralelas y {beam}", "Circuito con los cuatro aparatos y demostración para las familias"],
+    holy: { euros: 50, week: ["Salto y suelo", "Paralelas y {beam}", "Circuito con los cuatro aparatos y demostración para las familias"] },
   },
   gam: {
     places: 16, why: "Caben 16: hay seis aparatos, pero menos chicos de cada edad, así que van juntos.", ages: [6, 14], euros: 80,
@@ -55,6 +58,7 @@ const SPORTS: Readonly<Record<ClubSport, Omit<CampProposal, "name" | "startsOn" 
       { at: "12:45", what: "Fuerza por parejas, en forma de juego" }, { at: "13:30", what: "Estirar y recoger" },
     ],
     week: ["Suelo y salto", "Anillas y paralelas", "Caballo con arcos y barra fija", "Los dos que más cuesten: los elige quien entrena", "Circuito con los seis aparatos y demostración para las familias"],
+    holy: { euros: 50, week: ["Suelo y salto", "Anillas y paralelas", "Caballo con arcos, barra fija y demostración para las familias"] },
   },
   gr: {
     places: 20, why: "Caben 20: el tapiz es uno, y dos montajes enteros a la vez no entran.", ages: [5, 14], euros: 75,
@@ -64,25 +68,28 @@ const SPORTS: Readonly<Record<ClubSport, Omit<CampProposal, "name" | "startsOn" 
       { at: "12:45", what: "Juegos con música" }, { at: "13:30", what: "Estirar y recoger" },
     ],
     week: ["Pelota. Se elige la música del montaje", "Aro. Primera mitad del montaje", "Cinta. Segunda mitad del montaje", "Cuerda. Montaje entero con música", "Ensayo y exhibición para las familias"],
+    holy: { euros: 45, week: ["Pelota. Se elige la música del montaje", "Aro. Montaje entero con música", "Ensayo y exhibición para las familias"] },
   },
 };
 const WORDS: Readonly<Record<string, { snack: string; beam: string }>> = { ES: { snack: "Almuerzo", beam: "barra" }, MX: { snack: "Lunch", beam: "viga" }, CL: { snack: "Colación", beam: "viga" } };
 
 /** `today` in the clock of the club. Only Spain has a week and a price of ours: the rest are asked. */
 export function proposeCamp(sport: ClubSport, country: string, currency: string, today: string): CampProposal {
-  const { euros, ...of } = SPORTS[sport];
+  const { euros: whole, holy: short, ...of } = SPORTS[sport];
   const words = WORDS[country] ?? { snack: "Descanso y algo de comer", beam: "viga" };
   const said = (text: string) => text.replace("{snack}", words.snack).replace("{beam}", words.beam);
   const year = Number(today.slice(0, 4));
   const holy = [year, year + 1].map((one) => plus(easter(one), -6)).find((monday) => plus(today, AHEAD) <= monday)!;
   const inTime = country === "ES" && holy <= plus(today, SOON);
+  const { euros, week } = inTime ? short : { euros: whole, week: of.week };
   return {
     ...of, minimum: 10, opensAt: "09:00", closesAt: "14:00",
     name: inTime ? "Campus de Semana Santa" : country === "MX" ? "Curso de verano" : "Campus",
     startsOn: inTime ? holy : null,
+    endsOn: inTime ? plus(holy, 2) : null,
     priceCents: country === "ES" && currency === "EUR" ? euros * 100 : null,
     day: of.day.map(({ at, what }) => ({ at, what: said(what) })),
-    week: of.week.map(said),
+    week: week.map(said),
   };
 }
 
@@ -111,5 +118,6 @@ export function shiftDay(day: readonly DayLine[], from: string, to: string): Day
     return { at: `${String(Math.floor(now / 60)).padStart(2, "0")}:${String(now % 60).padStart(2, "0")}`, what };
   });
 }
+export const madeIf = (minimum: number): string => `Se hace si se ${minimum === 1 ? "apunta" : "apuntan"} ${minimum}.`;
 /** From how many the club does not lose money. Null when it has not said what it costs, or when nobody pays. */
 export const breaksEven = (costCents: number | null, priceCents: number): number | null => (costCents === null || !priceCents ? null : Math.max(1, Math.ceil(costCents / priceCents)));

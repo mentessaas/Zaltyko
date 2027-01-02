@@ -7,7 +7,7 @@ import { money } from "@/modules/business-week/domain/words";
 import type { CampInput } from "@/modules/camps/domain/camp";
 import { breaksEven, campDays, decideFor, shiftDay, type CampProposal } from "@/modules/camps/domain/proposal";
 import type { ClubSport } from "@/modules/club-rules/domain/rules";
-import { plus } from "@/modules/group-season/domain/dates";
+import { daysBetween, plus } from "@/modules/group-season/domain/dates";
 import { fullDay } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubButton } from "../controls";
@@ -37,7 +37,7 @@ export function CampForm({ sport, proposal, camp, currency, today, busy, error: 
   const from = (one: CampInput | undefined) => {
     const startsOn = one?.startsOn ?? proposal.startsOn ?? "";
     return {
-      name: one?.name ?? proposal.name, place: one?.place ?? "", startsOn, endsOn: one?.endsOn ?? (startsOn && plus(startsOn, 4)), opensAt: one?.opensAt ?? proposal.opensAt, closesAt: one?.closesAt ?? proposal.closesAt,
+      name: one?.name ?? proposal.name, place: one?.place ?? "", startsOn, endsOn: one?.endsOn ?? proposal.endsOn ?? (startsOn && plus(startsOn, 4)), opensAt: one?.opensAt ?? proposal.opensAt, closesAt: one?.closesAt ?? proposal.closesAt,
       decideOn: one?.decideOn ?? decideFor(startsOn, today), price: priceText(one ? one.priceCents : proposal.priceCents), cost: priceText(one?.costCents ?? null), places: String(one?.places ?? proposal.places), minimum: String(one?.minimum ?? proposal.minimum),
       ageFrom: String(one?.ageFrom ?? proposal.ages[0]), ageTo: String(one?.ageTo ?? proposal.ages[1]), bring: one ? (one.bring ?? "") : proposal.bring, outsiders: one?.outsiders ?? true, showsPlan: one?.showsPlan ?? true,
       day: one?.day ?? proposal.day, week: one?.week ?? proposal.week,
@@ -99,7 +99,7 @@ export function CampForm({ sport, proposal, camp, currency, today, busy, error: 
         {field("place", "Dónde, si hace falta decirlo", { maxLength: 120 })}
       </div>
       <div className={two}>
-        <label className={label_}>Empieza<input type="date" min={plus(today, 1)} value={data.startsOn} onChange={(event) => change({ startsOn: event.target.value, endsOn: event.target.value && plus(event.target.value, 4), decideOn: decideFor(event.target.value, today) })} className={fieldClass} /></label>
+        <label className={label_}>Empieza<input type="date" min={plus(today, 1)} value={data.startsOn} onChange={(event) => change({ startsOn: event.target.value, endsOn: event.target.value && plus(event.target.value, data.startsOn && data.endsOn >= data.startsOn ? daysBetween(data.startsOn, data.endsOn) : 4), decideOn: decideFor(event.target.value, today) })} className={fieldClass} /></label>
         <label className={label_}>Acaba<input type="date" min={data.startsOn} value={data.endsOn} onChange={(event) => change({ endsOn: event.target.value })} className={fieldClass} /></label>
         <label className={label_}>Cada día, desde las<input type="time" value={data.opensAt} onChange={(event) => change(event.target.value ? { opensAt: event.target.value, day: shiftDay(data.day, data.opensAt, event.target.value) } : {})} className={fieldClass} /></label>
         <label className={label_}>Hasta las<input type="time" value={data.closesAt} onChange={(event) => change(event.target.value ? { closesAt: event.target.value } : {})} className={fieldClass} /></label>

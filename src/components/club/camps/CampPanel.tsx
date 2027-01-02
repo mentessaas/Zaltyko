@@ -51,7 +51,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
     }
   };
 
-  const title = off ? "Cancelado" : over ? `Vinieron ${count.in}` : camp.status === "going" ? `Se hace: vienen ${count.in}` : count.missing ? (due ? `No se ha llegado: hay ${count.in} de ${camp.minimum}` : count.missing === 1 ? "Falta 1 para que salga" : `Faltan ${count.missing} para que salga`) : count.left ? "Ya llega al mínimo" : "Está lleno";
+  const title = off ? "Cancelado" : over ? `Vinieron ${count.in}` : camp.status === "going" ? `Se hace: ${count.in === 1 ? "viene" : "vienen"} ${count.in}` : count.missing ? (due ? `No se ha llegado: hay ${count.in} de ${camp.minimum}` : count.missing === 1 ? "Falta 1 para que salga" : `Faltan ${count.missing} para que salga`) : count.left ? "Ya llega al mínimo" : "Está lleno";
   const invite = `${spanText(camp.startsOn, camp.endsOn)} hacemos «${camp.name}», de ${sportName}. ${count.left ? "Hay sitio" : "Está lleno, pero hay lista de espera"}${camp.outsiders ? " y puede venir también quien no es del club" : ""}. Apúntate aquí: ${url}`;
   const rows = (state: ClubSignup["state"]) => signups.filter((one) => one.state === state);
   const list = rows("in").map((one) => `${one.name} (${one.birthYear}). ${one.contact}${one.phone ? `, ${one.phone}` : ""}`).join("\n");
@@ -103,7 +103,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
               <span className="absolute -inset-y-1 w-1 -translate-x-1/2 rounded bg-club-ink" style={{ left: `${(camp.minimum / camp.places) * 100}%` }} />
             </div>
             <p>
-              Hay {count.in}. El mínimo son {camp.minimum} y caben {camp.places}.{count.waiting ? ` En la lista de espera, ${count.waiting}.` : ""}
+              Hay {count.in}. El mínimo es {camp.minimum} y caben {camp.places}.{count.waiting ? ` En la lista de espera, ${count.waiting}.` : ""}
               {camp.status === "open" && !over ? (due ? " Hoy toca decidir." : ` Decides el ${fullDay(camp.decideOn)}.`) : ""}
             </p>
             {camp.priceCents ? (
@@ -165,7 +165,7 @@ export function CampPanel({ organizationId, camp, signups, summary, proposal, to
           <p>{open === "cancel" ? `${count.in + count.waiting ? `Escribimos a ${families(count.in + count.waiting)} para que no vengan.` : "No hay nadie apuntado."} No se puede deshacer.` : "Su familia recibe un correo, y su plaza pasa a quien va primero en la lista de espera."}</p>
           {error ? <p role="alert" className="font-semibold text-club-due">{error}</p> : null}
           <p className="flex flex-wrap gap-2">
-            <ClubButton tone="danger" disabled={held && busy} onClick={() => (open === "cancel" ? command("cancel", (told) => (told ? `Cancelado. Se lo decimos a ${families(told)}.` : "Cancelado.")) : open && open !== "change" ? signup(open.remove, "remove", "Hecho. Su plaza queda libre.") : undefined)}>{busy ? "Un momento…" : open === "cancel" ? "Cancelarlo" : "Quitar"}</ClubButton>
+            <ClubButton tone="danger" disabled={held && busy} onClick={() => (open === "cancel" ? command("cancel", (told) => (told ? `Cancelado. Se lo decimos a ${families(told)}.` : "Cancelado.")) : open && open !== "change" ? signup(open.remove, "remove", open.remove.state === "in" && count.waiting ? "Hecho. Su plaza es ahora de quien iba primero en la lista." : open.remove.state === "in" ? "Hecho. Su plaza queda libre." : "Hecho.") : undefined)}>{busy ? "Un momento…" : open === "cancel" ? "Cancelarlo" : "Quitar"}</ClubButton>
             <ClubButton tone="ghost" disabled={held && busy} onClick={() => setOpen(null)}>Dejarlo como está</ClubButton>
           </p>
         </div>

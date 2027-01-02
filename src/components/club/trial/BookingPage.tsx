@@ -8,7 +8,7 @@ import type { BookingAction, BookingView } from "@/modules/trial-booking/domain/
 
 import { ClubButton } from "../controls";
 import { Cloth, groupVars } from "../Leotard";
-import { DayChips, Problem } from "./pieces";
+import { DayChips, Problem, useTitleAfter } from "./pieces";
 
 /** The page of one booking: how it is, and what the family can do about it. Whoever has its address can press here, so it says nothing of who booked. */
 export function BookingPage({ view }: { view: BookingView }) {
@@ -19,6 +19,7 @@ export function BookingPage({ view }: { view: BookingView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { state, group, name, over } = view;
+  useTitleAfter(state);
 
   async function act(action: BookingAction) {
     if (busy) return;

@@ -25,7 +25,8 @@ refused; more places go to who waits. If the days, the hours, the place or the p
 | Each day | Two apparatus | Two of the six | Ballet, one apparatus and the routine of the week |
 | Friday | Circuit, shown to families | Circuit, shown to families | Rehearsal and exhibition |
 
-Spain: Holy Week, from 130 days to 21 days before, with a price in euros. Any other country: the week and the price are asked; Mexico and Chile have their words. Plans, places and what to
+Spain: Holy Week, from 130 days to 21 days before, with a price in euros. From Monday to Wednesday, with its own plan and a price for three days: Thursday and Friday are
+holidays (found on staging on 2027-01-02; in Catalonia and Valencia Thursday is not, and the club can add it). Any other country: the week and the price are asked; Mexico and Chile have their words. Plans, places and what to
 bring are ours, **for a coach of each sport to read**.
 
 ## For the family

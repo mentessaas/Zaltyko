@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import type { PublicCamp } from "@/modules/camps/domain/camp";
+import { madeIf } from "@/modules/camps/domain/proposal";
 
 import { ClubButton } from "../controls";
 import { fieldClass } from "../schedule/fields";
@@ -80,7 +81,7 @@ export function CampPage({ camp }: { camp: PublicCamp }) {
     return (
       <div className="grid gap-3">
         {heading("Mira tu correo")}
-        <p>Te hemos escrito a <b className="break-all font-semibold">{data.mail.trim()}</b>. Pulsa «Confirmar» y {camp.full ? "entras en la lista de espera" : `la plaza es de ${data.girl.trim()}`}.</p>
+        <p>Te hemos escrito a <b className="inline-block max-w-full font-semibold [overflow-wrap:anywhere]">{data.mail.trim()}</b>. Pulsa «Confirmar» y {camp.full ? "entras en la lista de espera" : `la plaza es de ${data.girl.trim()}`}.</p>
         <p className="text-club-soft">Si no llega en unos minutos, mira en el correo no deseado.</p>
         <button type="button" onClick={() => go("data")} className="min-h-11 justify-self-start font-semibold underline underline-offset-4">El correo está mal escrito</button>
         <button type="button" onClick={() => { setData({ ...data, girl: "", born: "" }); go("data"); }} className="min-h-11 justify-self-start font-semibold underline underline-offset-4">Apuntar a alguien más</button>
@@ -93,7 +94,7 @@ export function CampPage({ camp }: { camp: PublicCamp }) {
         <CampFacts camp={camp} />
         {camp.closed ? <p className="font-semibold">Ya no se puede apuntar a nadie.</p> : (
           <>
-            {camp.status === "open" ? <p className="text-club-soft">Se hace si se apuntan {camp.minimum}. Lo sabrás el {camp.decide}{camp.price ? ", y no pagas hasta entonces" : ""}.</p> : <p className="text-club-soft">Se hace seguro.</p>}
+            {camp.status === "open" ? <p className="text-club-soft">{madeIf(camp.minimum)} Lo sabrás el {camp.decide}{camp.price ? ", y no pagas hasta entonces" : ""}.</p> : <p className="text-club-soft">Se hace seguro.</p>}
             {camp.full ? <p>Ahora no queda sitio. Si se va alguien, la plaza es de quien va primero en la lista.</p> : null}
             <ClubButton onClick={() => go("data")}>{camp.full ? "Entrar en la lista de espera" : "Apuntarse"}</ClubButton>
           </>

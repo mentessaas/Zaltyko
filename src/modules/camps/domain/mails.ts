@@ -3,6 +3,7 @@ import { button, emailFrame, NOT_THE_CLUB, paragraph, SENT_WITH } from "@/lib/em
 import { safeName } from "@/modules/trial-booking/domain/booking";
 
 import type { PlaceView } from "./camp";
+import { madeIf } from "./proposal";
 
 export type CampMail = "prove" | "place" | "going" | "changed" | "off" | "removed";
 type Cloth = Parameters<typeof emailFrame>[0]["cloth"];
@@ -30,7 +31,7 @@ export function campMail(mail: CampMail, { name: written, camp, paid }: PlaceVie
       ], "Confirmar");
     case "place":
       return write("esmeralda", "Hay sitio", `Hay sitio: ${camp.name}`, [
-        `Hola. Ha quedado una plaza en «${camp.name}», de ${club}, y es de ${name}.`, ...what, ...(camp.status === "going" ? pay : [`Se hace si se apuntan ${camp.minimum}. Lo sabrás el ${camp.decide}, y no pagas hasta entonces.`]),
+        `Hola. Ha quedado una plaza en «${camp.name}», de ${club}, y es de ${name}.`, ...what, ...(camp.status === "going" ? pay : [`${madeIf(camp.minimum)} Lo sabrás el ${camp.decide}, y no pagas hasta entonces.`]),
         "Si ya no puede venir, dilo en su página y otra familia aprovecha el sitio.",
       ], "Ver su plaza");
     case "going":

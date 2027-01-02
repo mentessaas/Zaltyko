@@ -5,9 +5,10 @@ import { useState, useTransition } from "react";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
 import type { PlaceView } from "@/modules/camps/domain/camp";
+import { madeIf } from "@/modules/camps/domain/proposal";
 
 import { ClubButton } from "../controls";
-import { Problem } from "../trial/pieces";
+import { Problem, useTitleAfter } from "../trial/pieces";
 import { CampFacts } from "./CampPage";
 
 /** One place, for the family that has its link: confirm it, see how it goes or give it up. */
@@ -19,6 +20,7 @@ export function PlacePage({ view }: { view: PlaceView }) {
   const [error, setError] = useState("");
   const { camp, name, state, paid } = view;
   const busy = sending || reading;
+  useTitleAfter(state);
   async function act(action: "confirm" | "leave") {
     if (busy) return;
     setSending(true);
@@ -60,7 +62,7 @@ export function PlacePage({ view }: { view: PlaceView }) {
   else
     body = (
       <>
-        <p>{camp.status === "going" ? (camp.price ? (paid ? "El club ya tiene apuntado tu pago." : `Son ${camp.price}. Se paga al club, por donde siempre.`) : "Es gratis.") : `Se hace si se apuntan ${camp.minimum}. Te lo decimos el ${camp.decide}${camp.price ? ", y no pagas hasta entonces" : ""}.`}</p>
+        <p>{camp.status === "going" ? (camp.price ? (paid ? "El club ya tiene apuntado tu pago." : `Son ${camp.price}. Se paga al club, por donde siempre.`) : "Es gratis.") : `${madeIf(camp.minimum)} Te lo decimos el ${camp.decide}${camp.price ? ", y no pagas hasta entonces" : ""}.`}</p>
         <CampFacts camp={camp} />
         <p className="text-club-soft">Si tiene una alergia o toma algo, díselo al club en persona.</p>
         {leave("Al final no puede venir", `¿Dejamos libre la plaza de ${name}?`)}

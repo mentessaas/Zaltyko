@@ -13,7 +13,7 @@ const good: CampInput = {
 describe("what Zaltyko proposes", () => {
   it("knows Holy Week, and only proposes it in Spain and in time", () => {
     expect([2025, 2026, 2027, 2028, 2030].map(easter)).toEqual(["2025-04-20", "2026-04-05", "2027-03-28", "2028-04-16", "2030-04-21"]);
-    expect(proposeCamp("gr", "ES", "EUR", "2027-01-11")).toMatchObject({ name: "Campus de Semana Santa", startsOn: "2027-03-22", priceCents: 7500 });
+    expect(proposeCamp("gr", "ES", "EUR", "2027-01-11")).toMatchObject({ name: "Campus de Semana Santa", startsOn: "2027-03-22", endsOn: "2027-03-24", priceCents: 4500 });
     // In December it is already the one of March, and in summer it is not the next one.
     expect(proposeCamp("gr", "ES", "EUR", "2026-12-31").startsOn).toBe("2027-03-22");
     for (const day of ["2027-03-10", "2027-07-01"]) expect(proposeCamp("gr", "ES", "EUR", day)).toMatchObject({ name: "Campus", startsOn: null });
@@ -29,6 +29,8 @@ describe("what Zaltyko proposes", () => {
   it("has a plan of its own for each sport, that the form accepts as it is", () => {
     const all = CLUB_SPORTS.map((sport) => proposeCamp(sport, "ES", "EUR", "2027-01-11"));
     expect(new Set(all.map(({ week }) => week.join())).size).toBe(3);
+    // From Monday to Wednesday: Thursday and Friday are holidays.
+    for (const { week } of all) expect([week.length, week[2]]).toEqual([3, expect.stringMatching(/familias/u)]);
     expect(new Set(all.map(({ places }) => places)).size).toBe(3);
     for (const [index, one] of all.entries())
       expect(campInputSchema.safeParse({ ...good, sport: CLUB_SPORTS[index], bring: one.bring, day: one.day, week: one.week, places: one.places, minimum: one.minimum }).success).toBe(true);

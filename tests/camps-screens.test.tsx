@@ -33,8 +33,8 @@ describe("the club", () => {
     fireEvent.click(screen.getByRole("button", { name: /rítmica/i }));
     fireEvent.click(screen.getByRole("button", { name: "Publicarlo" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/owner/campus/new?organizationId=o"));
-    expect(sent()[0]![1].camp).toMatchObject({ sport: "gr", startsOn: "2027-03-22", endsOn: "2027-03-26", decideOn: "2027-03-12", priceCents: 7500, costCents: null, places: 20, minimum: 10 });
-    expect(sent()[0]![1].camp.week).toHaveLength(5);
+    expect(sent()[0]![1].camp).toMatchObject({ sport: "gr", startsOn: "2027-03-22", endsOn: "2027-03-24", decideOn: "2027-03-12", priceCents: 4500, costCents: null, places: 20, minimum: 10 });
+    expect(sent()[0]![1].camp.week).toHaveLength(3);
   });
   it("asks for what we do not know of another country", () => {
     home("MX");
@@ -52,9 +52,9 @@ describe("the club", () => {
     fireEvent.click(screen.getByRole("button", { name: /rítmica/i }));
     fireEvent.click(screen.getByRole("button", { name: "Cambiar algo antes" }));
     fireEvent.change(screen.getByLabelText("Te cuesta a ti (EUR)"), { target: { value: "800" } });
-    expect(screen.getByRole("status").textContent).toMatch(/Con 10 pierdes 50\s€\. No pierdes desde 11\./u);
-    fireEvent.change(screen.getByLabelText("Mínimo para que salga"), { target: { value: "11" } });
-    expect(screen.getByRole("status").textContent).toBe("No pierdes desde 11.");
+    expect(screen.getByRole("status").textContent).toMatch(/Con 10 pierdes 350\s€\. No pierdes desde 18\./u);
+    fireEvent.change(screen.getByLabelText("Mínimo para que salga"), { target: { value: "18" } });
+    expect(screen.getByRole("status").textContent).toBe("No pierdes desde 18.");
     fireEvent.click(screen.getByRole("button", { name: "Volver a lo que propone Zaltyko" }));
     expect((screen.getByLabelText("Mínimo para que salga") as HTMLInputElement).value).toBe("10");
   });
@@ -69,7 +69,7 @@ describe("the club", () => {
   it("shows how it goes, who comes and what is missing", () => {
     panel([who("a", "in"), who("b", "sent")]);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Falta 1 para que salga");
-    expect(screen.getByText(/Ahora faltan/).textContent).toMatch(/75\s€/u);
+    expect(screen.getByText(/Ahora faltan/).textContent).toMatch(/105\s€/u);
     expect(within(screen.getByRole("region", { name: "Tienen plaza" })).getByText(/Vega a, de 2018/)).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "No han confirmado su correo" })).getByText(/Vega b/)).toBeTruthy();
   });
@@ -133,10 +133,17 @@ describe("the family", () => {
   });
   it("confirms its place, and asks before giving it up", async () => {
     const view = { key: "k", name: "Leire", state: "sent" as const, camp, paid: false };
+    const title = document.body.appendChild(document.createElement("h1"));
+    const top = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
     const { rerender } = render(<PlacePage view={view} />);
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(sent()[0]).toEqual(["/api/public/camps/k", { action: "confirm" }]));
+    expect(top).not.toHaveBeenCalled();
     rerender(<PlacePage view={{ ...view, state: "in" }} />);
+    // The title says that the place is hers: it cannot stay above, out of sight.
+    expect([top.mock.calls, document.activeElement]).toEqual([[[{ top: 0 }]], title]);
+    title.remove();
+    top.mockRestore();
     fireEvent.click(await screen.findByRole("button", { name: "Al final no puede venir" }));
     expect(fetch).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Sí" }));

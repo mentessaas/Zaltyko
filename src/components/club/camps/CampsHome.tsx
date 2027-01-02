@@ -7,9 +7,8 @@ import { useRef, useState } from "react";
 import type { CampSummary } from "@/modules/camps/application/camps";
 import { money } from "@/modules/business-week/domain/words";
 import { readyCamp, type CampInput } from "@/modules/camps/domain/camp";
-import { campDays, type CampProposal } from "@/modules/camps/domain/proposal";
+import { campDays, madeIf, type CampProposal } from "@/modules/camps/domain/proposal";
 import { CLUB_SPORTS, type ClubSport } from "@/modules/club-rules/domain/rules";
-import { plus } from "@/modules/group-season/domain/dates";
 import { fullDay, spanText } from "@/modules/group-season/domain/words-of-days";
 
 import { ClubButton } from "../controls";
@@ -21,7 +20,7 @@ import { PlanLines, shortHour, SPORT_LOOKS } from "./pieces";
 const stateText = ({ status, count, due, over }: CampSummary) =>
   status === "cancelled" ? "Cancelado"
   : over ? `Vinieron ${count.in}`
-  : status === "going" ? `Se hace. Vienen ${count.in}${count.left ? `, quedan ${count.left} plazas` : ""}`
+  : status === "going" ? `Se hace. ${count.in === 1 ? "Viene" : "Vienen"} ${count.in}${count.left ? (count.left === 1 ? ", queda 1 plaza" : `, quedan ${count.left} plazas`) : ""}`
   : due ? `Hoy toca decidir: hay ${count.in} de ${count.missing + count.in}`
   : count.missing ? `Hay ${count.in}. ${count.missing === 1 ? "Falta 1" : `Faltan ${count.missing}`} para que salga`
   : `Hay ${count.in}: ya llega al mínimo`;
@@ -57,7 +56,7 @@ export function CampsHome({ organizationId, camps, proposals, currency, today, w
             <div className="rounded-[18px] bg-club-fill p-4">
               <p className="text-xl font-bold">{spanText(ready.startsOn, ready.endsOn)}, de {shortHour(ready.opensAt)} a {shortHour(ready.closesAt)}</p>
               <p>{money(ready.priceCents, currency)} por gimnasta, de {ready.ageFrom} a {ready.ageTo} años. {ready.places} plazas.</p>
-              <p className="mt-2 text-club-soft">Se hace si se apuntan {ready.minimum}. Decides el {fullDay(ready.decideOn)}. {proposals[sport].why}</p>
+              <p className="mt-2 text-club-soft">{madeIf(ready.minimum)} Decides el {fullDay(ready.decideOn)}. {proposals[sport].why}</p>
             </div>
             <section aria-labelledby="camp-week" className="grid gap-3">
               <h2 id="camp-week" className="text-xl font-bold">Cada día</h2>
@@ -84,7 +83,7 @@ export function CampsHome({ organizationId, camps, proposals, currency, today, w
           {CLUB_SPORTS.map((one) => (
             <button key={one} type="button" onClick={() => show(() => setSport(one))} className="flex min-h-[72px] w-full items-center gap-3.5 rounded-[18px] bg-club-fill px-3.5 py-3 text-left hover:bg-club-fill-2">
               <Leotard look={SPORT_LOOKS[one]} className="w-10" />
-              <span><b className="block text-lg font-semibold first-letter:uppercase">{words[one]}</b><span className="text-club-soft">{proposals[one].name}{proposals[one].startsOn ? `. ${spanText(proposals[one].startsOn!, plus(proposals[one].startsOn!, 4))}` : ""}</span></span>
+              <span><b className="block text-lg font-semibold first-letter:uppercase">{words[one]}</b><span className="text-club-soft">{proposals[one].name}{proposals[one].startsOn ? `. ${spanText(proposals[one].startsOn!, proposals[one].endsOn!)}` : ""}</span></span>
             </button>
           ))}
           {camps.length ? <ClubButton tone="ghost" className="justify-self-start" onClick={() => show(() => setChoosing(false))}>Volver</ClubButton> : null}
