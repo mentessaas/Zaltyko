@@ -26,7 +26,7 @@ async function readSisters(organizationId: string, today: string) {
     getAcademyLooks(organizationId),
     db.execute(sql`select id::text as id, name from zaltyko.groups where organization_id = ${organizationId}::uuid and status = 'active' order by lower(name), id`),
     isExtraChargesOffered(),
-    firstMonth(db, organizationId, today.slice(0, 7), period),
+    firstMonth(db, organizationId, [0, 1, 2, 3, 4].map((ahead) => monthAway(today.slice(0, 7), ahead))),
   ]);
   const names = (groups.rows as Array<{ id: string; name: string }>).map(({ id, name }) => [id, name] as const);
   return {

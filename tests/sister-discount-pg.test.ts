@@ -152,9 +152,13 @@ describe.skipIf(!disposablePgEnabled)("less for the sisters, on disposable Postg
     const now = new Date(`${month}-15T12:00:00Z`);
     const [raquel, pilar] = [await account(mail("raquel")), await account(mail("pilar"))];
     expect(await getFamilyDiscounts({ userId: raquel, now })).toEqual({
-      [club.organizationId]: expect.arrayContaining([{ name: expect.stringContaining("Bea"), percentOff: 10 }, { name: expect.stringContaining("Carla"), percentOff: 20 }]),
+      [club.organizationId]: expect.arrayContaining([{ name: expect.stringContaining("Bea"), percentOff: 10, from: null }, { name: expect.stringContaining("Carla"), percentOff: 20, from: null }]),
     });
     expect((await getFamilyDiscounts({ userId: raquel, now }))[club.organizationId]).toHaveLength(2);
+    // A club that begins in the middle of a month: its first fees, and the discount, are of the next one.
+    await db.execute(sql`update zaltyko.enrollments set starts_on = ${`${month}-10`}::date where organization_id = ${club.organizationId}::uuid and athlete_id in (${girls.ana}::uuid, ${girls.bea}::uuid, ${girls.carla}::uuid)`);
+    expect((await getFamilyDiscounts({ userId: raquel, now }))[club.organizationId]!.map(({ percentOff, from }) => [percentOff, from]).sort()).toEqual([[10, addDays(`${month}-28`, 7).slice(0, 7)], [20, addDays(`${month}-28`, 7).slice(0, 7)]]);
+    await db.execute(sql`update zaltyko.enrollments set starts_on = '2026-09-01' where organization_id = ${club.organizationId}::uuid and athlete_id in (${girls.ana}::uuid, ${girls.bea}::uuid, ${girls.carla}::uuid)`);
     expect(await getFamilyDiscounts({ userId: pilar, now })).toEqual({});
     expect(await getFamilyDiscounts({ userId: randomUUID(), now })).toEqual({});
     // Whoever no longer pays in that home does not see its prices.
@@ -170,10 +174,12 @@ describe.skipIf(!disposablePgEnabled)("less for the sisters, on disposable Postg
     await save(TO_BEGIN);
     const key = `sisters-${randomUUID()}`;
     // The screen says the month it really begins in: this one until somebody prepares it, or the next.
-    expect(await firstMonth(db, club.organizationId, month, "2099-01")).toBe(month);
-    expect(await firstMonth(db, other.organizationId, month, "2099-01")).toBe("2099-01");
+    expect(await firstMonth(db, club.organizationId, [month, "2099-01"])).toBe(month);
+    expect(await firstMonth(db, other.organizationId, [month, "2099-01"])).toBe("2099-01");
     await issue(homes.three.familyId, key);
-    expect(await firstMonth(db, club.organizationId, month, "2099-01")).toBe("2099-01");
+    expect(await firstMonth(db, club.organizationId, [month, "2099-01"])).toBe("2099-01");
+    // Prepared ahead, while nobody pays yet in this month: it is the one after.
+    expect(await firstMonth(db, club.organizationId, ["2020-01", month, "2099-01"])).toBe("2099-01");
     const written = async () =>
       (await db.execute(sql`select line.unit_amount_cents::int as unit, line.amount_cents::int as line, charge.amount_cents::int as charge, invoice.total_amount_cents::int as total
         from zaltyko.invoice_lines as line join zaltyko.invoices as invoice on invoice.id = line.invoice_id join zaltyko.charges as charge on charge.invoice_line_id = line.id

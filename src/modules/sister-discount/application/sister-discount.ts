@@ -94,14 +94,19 @@ export async function readHomes(executor: Executor, organizationId: string, peri
   return [...homes.values()].filter(({ sisters }) => sisters.length > 1);
 }
 
-/** The first month the discount goes in: this one while no fee of it is prepared and there are sisters who pay in it; if not, the next. */
-export async function firstMonth(executor: Executor, organizationId: string, thisMonth: string, next: string): Promise<string> {
+/**
+ * The first month the discount goes in: the first one with no fee prepared, because a club may prepare them ahead. `months`: this one and
+ * the ones that follow. This one only counts if there are sisters who pay in it.
+ */
+export async function firstMonth(executor: Executor, organizationId: string, months: readonly string[]): Promise<string> {
   const { rows } = await executor.execute(sql`
-    select 1 from zaltyko.invoice_lines as line
+    select distinct to_char(line.service_period_start, 'YYYY-MM') as month from zaltyko.invoice_lines as line
     join zaltyko.invoices as invoice on invoice.organization_id = line.organization_id and invoice.id = line.invoice_id and invoice.status <> 'void'
-    where line.organization_id = ${organizationId}::uuid and line.line_type = 'monthly_fee' and line.service_period_start = ${`${thisMonth}-01`}::date limit 1
+    where line.organization_id = ${organizationId}::uuid and line.line_type = 'monthly_fee' and line.service_period_start >= ${`${months[0]}-01`}::date
   `);
-  return rows.length || !(await readHomes(executor, organizationId, thisMonth, null)).length ? next : thisMonth;
+  const prepared = new Set((rows as Array<{ month: string }>).map(({ month }) => month));
+  if (!prepared.has(months[0]!) && (await readHomes(executor, organizationId, months[0]!, null)).length) return months[0]!;
+  return months.slice(1).find((month) => !prepared.has(month)) ?? months.at(-1)!;
 }
 
 const NOBODY: ReadonlyMap<string, number> = new Map();
@@ -115,4 +120,15 @@ export async function readSisterPercents(executor: Executor, organizationId: str
   const { rule } = await readSisterRule(executor, organizationId);
   if (!rule || (enrolment && !rule.enrolment)) return NOBODY;
   return new Map((await readHomes(executor, organizationId, period, familyIds)).flatMap(({ familyId, sisters }) => [...percentsOf(familyId, sisters, rule)]));
+}
+
+/**
+ * The same for what is told to a family today: this month or, while nobody has it in this one, the next. A club that begins in the middle
+ * of a month has its first fees in the one after, and they may be prepared already.
+ */
+export async function readPercentsToTell(executor: Executor, organizationId: string, today: string, familyIds: string[]): Promise<{ from: string | null; percents: ReadonlyMap<string, number> }> {
+  const now = await readSisterPercents(executor, organizationId, today.slice(0, 7), familyIds);
+  if (now.size || !isSisterDiscountEnabled()) return { from: null, percents: now };
+  const next = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 1)).toISOString().slice(0, 7);
+  return { from: next, percents: await readSisterPercents(executor, organizationId, next, familyIds) };
 }
