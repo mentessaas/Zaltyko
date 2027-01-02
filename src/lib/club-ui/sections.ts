@@ -14,7 +14,7 @@ interface Screen {
   label: string;
   /** Works for one site: keeps the site chosen. */
   site?: boolean;
-  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean; week: boolean; events: boolean; licences: boolean }) => boolean;
+  allowed: (can: OwnerWorkspaceCapabilities, on: { assistant: boolean; week: boolean; events: boolean; licences: boolean; camps: boolean }) => boolean;
 }
 
 const management = (can: OwnerWorkspaceCapabilities) => !can.coachOperationsOnly;
@@ -56,6 +56,7 @@ const SECTIONS: ReadonlyArray<{
       { path: "/owner/calendar", label: "Semana", site: true, allowed: () => true },
       // Of the whole club: it keeps no site.
       { path: "/owner/eventos", label: "Eventos", allowed: (can, on) => management(can) && on.events },
+      { path: "/owner/campus", label: "Campus", allowed: (can, on) => can.canManageFinancials && on.camps },
     ],
     also: ["/owner/eventos", "/owner/classes"],
   },
@@ -115,13 +116,15 @@ export function clubSections(input: {
   events?: boolean;
   /** The register of federation licences is on, for who sees every site (modules/licences/config.ts). */
   licences?: boolean;
+  /** The camps are on, for who runs the whole club (modules/camps/config.ts). */
+  camps?: boolean;
 }): ClubSection[] {
-  const { capabilities, organizationId, locationId, pathname, assistant = false, week = false, events = false, licences = false } = input;
+  const { capabilities, organizationId, locationId, pathname, assistant = false, week = false, events = false, licences = false, camps = false } = input;
   // Without a checked academy and role there is nothing to offer.
   if (!capabilities || !organizationId) return [];
   return SECTIONS.flatMap((section) => {
     const links = section.screens
-      .filter((screen) => screen.allowed(capabilities, { assistant, week, events, licences }))
+      .filter((screen) => screen.allowed(capabilities, { assistant, week, events, licences, camps }))
       .map((screen) => {
         const query = new URLSearchParams({ organizationId });
         if (screen.site && locationId) query.set("locationId", locationId);

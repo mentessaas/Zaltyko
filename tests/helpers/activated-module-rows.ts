@@ -108,6 +108,15 @@ const VALUES: Record<string, Record<string, unknown>> = {
     id: id(44), year: 2027, holder: "athlete", staff_profile_id: null, kind: "Autonómica", charge_name: "Licencia 2027", family_cents: 6500, federation_cents: 6000,
     state: "missing", lacks: ["photo"], told_on: "2027-01-10", requested_on: null, held_on: null,
   },
+  camps: {
+    id: id(46), client_request_id: id(47), sport: "gr", name: "Campus", place: null, starts_on: "2027-03-22", ends_on: "2027-03-26", opens_at_local: "09:00:00", closes_at_local: "14:00:00", decide_on: "2027-03-12",
+    price_cents: 7500, cost_cents: null, currency: "EUR", places: 20, minimum: 10, age_from: 5, age_to: 14, bring: null, outsiders: true, shows_plan: true, day: [{ at: "09:00", what: "Ballet" }], week: ["Pelota"],
+    status: "open", names_erased_at: null, version: 1,
+  },
+  camp_signups: {
+    id: id(48), camp_id: id(46), submission_id: id(49), state: "in", given_name: "Synthetic", birth_year: 2017, contact_name: "Synthetic Family", contact_email: "camp@example.invalid", contact_phone: null, ours: false,
+    privacy_consent_version: "2026-12-31", paid_on: null, version: 1,
+  },
   trial_bookings: {
     id: id(45), request_id: id(26), group_id: null, session_id: null, sport: null, experience: "none", state: "talk", offered_until: null, reminded_at: null, version: 1,
   },

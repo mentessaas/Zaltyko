@@ -23,7 +23,8 @@ export function bookingMail(mail: BookingMail, view: BookingView, href: string):
   const when = day ? `${day.day} a las ${day.time}` : "";
   const come = [
     `${when}, ${where}.`.replace(/^./, (first) => first.toUpperCase()),
-    ...(bring ? [`Qué traer: ${bring}`] : []),
+    // Not before they prove that the address is theirs: the club writes it freely, and it would go to whoever somebody typed.
+    ...(bring && mail !== "prove" ? [`Qué traer: ${bring}`] : []),
     price ? `La prueba cuesta ${price} y se paga allí.` : "La prueba es gratis.",
   ];
   /** In the look of every email of a club to its families. */

@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-31 — El campus listo (apagado, sin sus tablas)
+
+- El club elige disciplina y encuentra el campus hecho: semana, horario, precio, plazas, mínimo, plan de cada día, cartel y página para apuntarse. Cambia lo que quiera, antes y después.
+- Ve cuántas faltan para que salga y desde cuántas no pierde. El día de decidir sale en Hoy; decir que se hace, cambiarlo o cancelarlo avisa a las familias.
+- La familia confirma desde su correo, entra en la lista de espera si está lleno, y nadie paga hasta que es seguro. Zaltyko no cobra: el club apunta quién ha pagado.
+- Los nombres se borran a los 30 días. Interruptor `ZALTYKO_CAMPS_ENABLED`, apagado; `20261231220000_camps_candidate.sql` sin aplicar y su tarea sin programar. `docs/producto/campus.md`.
+
 ## 2026-12-31 — La plaza que se llena sola (apagada, sin su tabla)
 
 - Con el enlace del club, una familia reserva sola su clase de prueba y la confirma desde su correo, o entra en la lista de espera si el grupo está lleno. Cuando alguien se va, la plaza se
