@@ -31,4 +31,4 @@ Code: `src/modules/sister-discount/`, `src/components/club/fees/SisterDiscount.t
 ## Not here
 
 - A fixed amount instead of a percentage, large families by law, one enrolment for each home.
-- The discount in the app of the phone: only on the web.
+- Putting the discount from the app of the phone: the club does it on the web. The family reads it in both, with the same sentence (`discountSaid`).

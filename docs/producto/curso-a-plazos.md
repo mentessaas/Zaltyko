@@ -35,6 +35,6 @@ Code: `src/modules/season-fees/`, `src/components/club/fees/{SeasonFeeForm,Seaso
 
 ## Not here
 
-- The instalments to come in the app of the phone: only on the web (`getFamilyInstalments`).
+- Preparing an instalment from the app of the phone. The family sees the ones to come in both (`getFamilyInstalments`).
 - Charging the whole course to who leaves: whether a club may do it is a question for its adviser. A deposit, a surcharge. The discount for sisters is in `descuento-hermanas.md`.
 - Changing the amount of each instalment one by one. Sisters in the same group go in one invoice; in two groups, in two.

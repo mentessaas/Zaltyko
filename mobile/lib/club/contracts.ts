@@ -307,9 +307,26 @@ export interface FamilyHome {
   timezone: string;
   missing: ('fees' | 'notices' | 'skills')[];
 }
+export interface FamilyDiscount {
+  name: string;
+  percentOff: number;
+  /** «2027-01», when it does not begin yet. */
+  from: string | null;
+}
+export interface FamilyInstalments {
+  athleteId: string;
+  name: string;
+  season: string;
+  currency: string;
+  /** `at`, from 0. */
+  coming: { at: number; of: number; dueOn: string; cents: number }[];
+}
 export interface FamilyFees {
   readAt: string;
   academies: FamilyAcademyFees[];
+  /** By academy. What was kept in the phone before 2027 does not have them. */
+  discounts?: Readonly<Record<string, FamilyDiscount[]>>;
+  coming?: Readonly<Record<string, FamilyInstalments[]>>;
   owners: Readonly<Record<string, string[]>>;
 }
 export interface FamilyNotices {
