@@ -145,6 +145,19 @@ describe("evaluación rápida de un grupo", () => {
     expect(await screen.findByText(/2 marcas guardadas/)).toBeTruthy();
   });
 
+  it("dice una marca cuando solo se guarda una", async () => {
+    routeFetch({});
+    const fallback = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      init?.method === "POST" ? json(200, { data: { id: "x", revision: 1, replayed: false, changed: 1, unchanged: 0 } }) : fallback(input, init)
+    );
+    render(<SkillRosterEvaluator organizationId={ORG} locationId={SITE} source={{ kind: "group", id: GROUP }} initialTemplateId={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Voltereta adelante/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ana Niveles/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Conseguido" }));
+    expect(await screen.findByText("Una marca guardada como «conseguido».")).toBeTruthy();
+  });
+
   it("avisa de las gimnastas listas para pasar de nivel y registra el paso", async () => {
     routeFetch({});
     render(<SkillRosterEvaluator organizationId={ORG} locationId={SITE} source={{ kind: "group", id: GROUP }} initialTemplateId={null} />);
