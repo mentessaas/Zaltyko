@@ -53,11 +53,11 @@ once, but nothing expires, nobody is reminded and nothing is tried again.
 
 - [ ] Elvis's yes for the table, the job and the switch, in production.
 - [ ] A coach of each sport reads what is ours.
-- [ ] The privacy policy says what is kept here: the sport, whether they have done gymnastics, and the emails of a booking.
+- [x] The privacy policy says what is kept here: the sport, whether they have done gymnastics, and the emails of a booking.
 - [ ] Requests are kept until the club erases them. A line that nobody looks at can grow old: decide after how many months.
-- [ ] Brevo adds an open pixel and its own links to every email of Zaltyko. The code asks that nobody is followed by name (`contactPixelTrackingConsent: false`), but Brevo only heeds it
+- [x] (done in the account on 2026-12-31) Brevo adds an open pixel and its own links to every email of Zaltyko. The code asks that nobody is followed by name (`contactPixelTrackingConsent: false`), but Brevo only heeds it
       with the per-contact pixel tracking consent on in the account. Elvis turns it on, and the privacy policy says what is left: anonymous counts.
-- [ ] There is no captcha. The limits: ten an hour by network address, three by email, thirty by link, three open by email in a club, and nothing is held without a mailbox that answers. Check that the
+- [x] (read in the Caddyfile: it does replace it) There is no captcha. The limits: ten an hour by network address, three by email, thirty by link, three open by email in a club, and nothing is held without a mailbox that answers. Check that the
       proxy replaces `x-forwarded-for`: the limit by network address depends on it.
 
 A cold security review on 2026-12-31 found nine things; all were corrected before the pull request. A booking whose email has not been confirmed in a day shows up in «Tu semana», so that
