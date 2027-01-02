@@ -31,7 +31,7 @@ export interface ClubTodayProps {
   readAt: string;
   timezone: string;
   pending: ClubPending | null;
-  links: { schedule: string; requests: string; fees: string };
+  links: { schedule: string; requests: string; fees: string; camps?: string };
   /** What the club has not set up yet: one is offered at a time. */
   steps?: readonly Step[];
   stepLinks?: Record<Step, string>;
@@ -255,7 +255,8 @@ function Pending({
   const families = owed.reduce((sum, line) => sum + line.families, 0);
   const others = pending.missingLists - 1;
   const { request } = pending;
-  if (!pending.requests && !missing && !families) return null;
+  const { camp } = pending;
+  if (!pending.requests && !missing && !families && !(camp && links.camps)) return null;
 
   const row = "flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-club-line py-3";
   const text = "min-w-[150px] flex-1";
@@ -300,6 +301,20 @@ function Pending({
             </div>
             <ClubButton tone="soft" onClick={() => onOpen(missing)}>
               Pasarla
+            </ClubButton>
+          </li>
+        ) : null}
+        {camp && links.camps ? (
+          <li className={row}>
+            <span className={badge}>
+              <ClubIcon name="horario" />
+            </span>
+            <div className={text}>
+              <b className="block text-[17px] font-semibold">Decide si sale «{camp.name}»</b>
+              <span className="text-club-soft">Hay {camp.in} de {camp.minimum} para que salga</span>
+            </div>
+            <ClubButton asChild tone="soft">
+              <Link href={links.camps.replace("campus", `campus/${camp.id}`)}>Decidir</Link>
             </ClubButton>
           </li>
         ) : null}

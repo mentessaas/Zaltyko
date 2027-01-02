@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { ownerWorkspaceCapabilitiesFor } from "@/components/owner-dashboard/owner-workspace-capabilities";
 import { isAssistantOffered } from "@/modules/assistant/application/menu";
 import { isBusinessWeekOffered } from "@/modules/business-week/config";
+import { areCampsOffered } from "@/modules/camps/application/storage";
+import { mayRunCamps } from "@/modules/camps/config";
 import { areClubEventsAvailable } from "@/modules/club-events/application/shared";
 import { isClubEventsFlagOn } from "@/modules/club-events/domain/club-event";
 import { isCoachAccountAvailable } from "@/modules/coach-account/application/coach-account";
@@ -54,6 +56,7 @@ export async function ClubShell({
       events={wholeClub && (await areClubEventsAvailable())}
       savedEvents={isClubEventsFlagOn()}
       licences={wholeClub && (await areLicencesOffered())}
+      camps={mayRunCamps(member) && (await areCampsOffered())}
       directorySite={wholeClub ? null : locationId}
       notices={Boolean(member) && (await isUserNoticesAvailable())}
       coachSpace={Boolean(member) && (await isCoachAccountAvailable())}
