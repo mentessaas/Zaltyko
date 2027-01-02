@@ -61,6 +61,7 @@ export async function ClubTodayScreen({ scope, sessionId }: { scope: OwnerScope;
           schedule: `/owner/calendar?${query}`,
           requests: `/owner/requests?${query}`,
           fees: `/owner/payments?${query}`,
+          camps: `/owner/campus?${new URLSearchParams({ organizationId: scope.organization.id })}`,
         }}
         steps={setup ? [] : steps}
         stepLinks={{

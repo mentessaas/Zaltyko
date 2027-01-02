@@ -12,6 +12,7 @@ import { getMonthlyInvoiceOptions } from "@/modules/billing/application/monthly-
 import { forgetExtraChargesInstalled } from "@/modules/extra-charges/application/extra-charge-storage";
 import { undoExtraCharges } from "@/modules/extra-charges/application/extra-charges";
 import { readSeasonFees } from "@/modules/season-fees/application/agreed";
+import { getFamilyInstalments } from "@/modules/season-fees/application/family-instalments";
 import { prepareSeason, readSeasonMonth, saveSeasonFee } from "@/modules/season-fees/application/season-fees";
 import type { SeasonFee } from "@/modules/season-fees/domain/season-fee";
 
@@ -147,6 +148,31 @@ describe.skipIf(!disposablePgEnabled)("the course of a group in instalments, on 
     ]);
     const [group] = await month(second.slice(0, 7));
     expect(group!.due).toMatchObject([{ at: 1, cents: 24_100, dueOn: second, athleteIds: [girls.vega] }]);
+  });
+
+  it("shows what is to come only to the account that pays for her", async () => {
+    const account = async (email: string) => {
+      const userId = randomUUID();
+      await db.execute(sql`insert into auth.users (id, email) values (${userId}::uuid, ${email})`);
+      await db.execute(sql`update zaltyko.guardians set auth_user_id = ${userId}::uuid where organization_id = ${club.organizationId}::uuid
+        and id = (select guardian_id from zaltyko.guardian_contacts where organization_id = ${club.organizationId}::uuid and normalized_value = ${email} limit 1)`);
+      return userId;
+    };
+    const [raquel, beatriz, nobody] = [await account("raquel-p@example.invalid"), await account("bea-p@example.invalid"), randomUUID()];
+    // Vega has the first one written down already: only the second is to come. Her sister pays by the month.
+    expect(await getFamilyInstalments({ userId: raquel })).toEqual({
+      [club.organizationId]: [{ athleteId: girls.vega, name: expect.stringContaining("Vega"), season: "2026-27", currency: "EUR", coming: [{ at: 1, of: 2, dueOn: second, cents: 24_100 }] }],
+    });
+    // Nora has paid at once, and a stranger sees nothing.
+    expect(await getFamilyInstalments({ userId: beatriz })).toEqual({});
+    expect(await getFamilyInstalments({ userId: nobody })).toEqual({});
+    // Whoever no longer pays in that home does not see it, although she still sees her daughter.
+    await db.execute(sql`update zaltyko.family_payers set ends_on = ${addDays(club.today, -1)}::date where organization_id = ${club.organizationId}::uuid
+      and guardian_id = (select id from zaltyko.guardians where auth_user_id = ${raquel}::uuid)`);
+    expect(await getFamilyInstalments({ userId: raquel })).toEqual({});
+    vi.stubEnv(FLAGS[0]!, "false");
+    expect(await getFamilyInstalments({ userId: raquel })).toEqual({});
+    vi.stubEnv(FLAGS[0]!, "true");
   });
 
   it("goes back to the month, and what is written down stays", async () => {

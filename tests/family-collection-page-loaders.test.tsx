@@ -90,8 +90,8 @@ vi.mock("@/modules/family-access/application/family-notices", () => ({
 vi.mock("@/modules/family-access/application/guardian-invitations", () => ({
   listOwnerFamilyAccess: vi.fn(async () => null),
 }));
-vi.mock("@/components/owner-dashboard/OwnerFamilyAccessManager", () => ({
-  OwnerFamilyAccessManager: () => null,
+vi.mock("@/components/club/families/ClubFamilies", () => ({
+  ClubFamilies: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
 vi.mock("@/components/owner-dashboard/OwnerFamilyNoticesPanel", () => ({
   OwnerFamilyNoticesPanel: () => null,

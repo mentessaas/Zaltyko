@@ -7,6 +7,13 @@ source:
   - ../docs/architecture/zaltyko-domain-model.md
 ---
 
+## 2026-12-31 — El campus listo (apagado, sin sus tablas)
+
+- El club elige disciplina y encuentra el campus hecho: semana, horario, precio, plazas, mínimo, plan de cada día, cartel y página para apuntarse. Cambia lo que quiera, antes y después.
+- Ve cuántas faltan para que salga y desde cuántas no pierde. El día de decidir sale en Hoy; decir que se hace, cambiarlo o cancelarlo avisa a las familias.
+- La familia confirma desde su correo, entra en la lista de espera si está lleno, y nadie paga hasta que es seguro. Zaltyko no cobra: el club apunta quién ha pagado.
+- Los nombres se borran a los 30 días. Interruptor `ZALTYKO_CAMPS_ENABLED`, apagado; `20261231220000_camps_candidate.sql` sin aplicar y su tarea sin programar. `docs/producto/campus.md`.
+
 ## 2026-12-31 — La plaza que se llena sola (apagada, sin su tabla)
 
 - Con el enlace del club, una familia reserva sola su clase de prueba y la confirma desde su correo, o entra en la lista de espera si el grupo está lleno. Cuando alguien se va, la plaza se
@@ -23,6 +30,18 @@ source:
 - Artística femenina, artística masculina y rítmica son tres. Si alguien pide una prueba y hay sitio en varias, el mensaje pregunta cuál.
 - «Tu semana» y la temporada de la matrícula dejan de suponer el curso de España. Un país que no conocemos no recibe ninguno: se pregunta.
 - Interruptor `ZALTYKO_CLUB_RULES_ENABLED`, apagado en todas partes. Sin SQL. `docs/producto/reglas-del-club.md`.
+
+## 2026-12-31 — Las pantallas de dirección que quedaban por redibujar
+
+Elvis aprobó el aspecto de Equipo y quitar Grupos, Clases e Inscripciones («Sí, sigue así»). Sin SQL y sin banderas nuevas.
+
+- **Redibujadas:** Equipo (PR 610), Ajustes (613), Familias e Importar (614), Niveles y la biblioteca (615), Plan y facturación (616) y Solicitudes.
+- **Sin repetir:** invitar al equipo se hace solo en Club; escribir a las familias, solo en Avisos; el nombre del club, solo en Club. `/owner/groups`,
+  `/owner/classes` y `/owner/enrollments` llevan a Club, Horario y Gimnastas (`src/lib/club-ui/merged-screens.ts`). Su código sigue para la interfaz
+  antigua, que es la que recorre la prueba E2E local: quitarlo es otra tarea.
+- **Nuevo en la ficha de la gimnasta:** apuntarla a una clase suelta con su cuota, dejar una sola clase y activar un sitio que solo estaba guardado.
+- **Una sola biblioteca:** el club usa la de la entrenadora, con su nota y las temporadas de sus grupos. Ya no se filtra por el valor del elemento.
+- Queda con el aspecto antiguo el superadministrador.
 
 ## 2026-12-28 — Seguir un evento sin ir (apagado)
 

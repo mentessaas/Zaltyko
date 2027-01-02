@@ -62,10 +62,18 @@ export interface CoachLibraryProps {
   club?: LibraryClub;
   /** What to do with an element she has opened. */
   action?: (element: PersonElementSummary) => ReactNode;
+  /** What the club adds to an element that is open. */
+  details?: ElementDetails;
 }
 
+/** With the note that has just been saved, the list knows who has one; and the element can be read again. */
+type ElementDetails = (
+  card: PersonElementCard,
+  on: { onNote: (note: unknown) => void; onReload: () => void }
+) => ReactNode;
+
 /** The library of elements: find one, read it and see how it moves. */
-export function CoachLibrary({ disciplines, animations, start, fixed = false, as: Title = "h2", club, action }: CoachLibraryProps) {
+export function CoachLibrary({ disciplines, animations, start, fixed = false, as: Title = "h2", club, action, details }: CoachLibraryProps) {
   const id = useId();
   const [discipline, setDiscipline] = useState(start?.discipline ?? disciplines[0]!);
   const [apparatus, setApparatus] = useState<CatalogApparatus>(
@@ -81,6 +89,9 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
   /** Rhythmic has one list: jumps, balances… are what she chooses between. They stay while she searches. */
   const [families, setFamilies] = useState<string[]>([]);
   const [family, setFamily] = useState<string | null>(null);
+  /** The notes of a club written since the list was read. */
+  const [noted, setNoted] = useState<Record<string, boolean>>({});
+  const hasNote = (element: PersonElementSummary) => noted[element.id] ?? ("hasNote" in element && element.hasNote === true);
   const shown = (found?.elements ?? []).filter(({ group }) => !family || group === family);
 
   useEffect(() => {
@@ -186,7 +197,9 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
               ? `${shown.length === 1 ? "1 elemento" : `${shown.length} elementos`}${found.truncated ? ". Hay más: escribe parte del nombre" : ""}`
               : family && found.elements.length
                 ? `Ninguno con ese nombre en ${(BODY_GROUPS[family] ?? "").toLowerCase()}. Mira en «Todas».`
-                : "No hay ninguno con ese nombre en este aparato."}
+                : details && !found.edition
+                  ? "Todavía no hay elementos revisados."
+                  : "No hay ninguno con ese nombre en este aparato."}
         </p>
       )}
 
@@ -205,7 +218,10 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
               )}
               <span className="min-w-0 flex-1">
                 <b className="block font-semibold leading-snug">{element.shortName}</b>
-                <span className="block text-[15px] text-club-soft">{elementGroupName(element)}</span>
+                <span className="block text-[15px] text-club-soft">
+                  {elementGroupName(element)}
+                  {hasNote(element) ? ". Con nota del club" : ""}
+                </span>
               </span>
               {hasElementSymbol(element.elementKey) ? <Value element={element} /> : null}
             </button>
@@ -215,7 +231,7 @@ export function CoachLibrary({ disciplines, animations, start, fixed = false, as
 
       <ClubDialog open={Boolean(open)} label={open?.shortName ?? "Elemento"} onClose={() => setOpen(null)}>
         {open ? (
-          <ElementSheet key={open.id} element={open} animations={animations} club={club} onClose={() => setOpen(null)}>
+          <ElementSheet key={open.id} element={open} animations={animations} club={club} details={details} onNote={(note) => setNoted((all) => ({ ...all, [open.id]: Boolean(note) }))} onClose={() => setOpen(null)}>
             {action?.(open)}
           </ElementSheet>
         ) : null}
@@ -229,18 +245,23 @@ export function ElementSheet({
   element,
   animations,
   club,
+  details,
+  onNote = () => undefined,
   onClose,
   children,
 }: {
   element: PersonElementSummary;
   animations: boolean;
   club?: LibraryClub;
+  details?: ElementDetails;
+  onNote?: (note: unknown) => void;
   onClose: () => void;
   children?: ReactNode;
 }) {
   const [card, setCard] = useState<PersonElementCard | null>(null);
   const note = valueNote(element);
   const [failed, setFailed] = useState("");
+  const [reading, setReading] = useState(0);
   useEffect(() => {
     const stop = new AbortController();
     clubRequest<PersonElementCard>(libraryUrl(club, `/${element.id}`), { signal: stop.signal })
@@ -249,7 +270,7 @@ export function ElementSheet({
         if (!stop.signal.aborted) setFailed(errorText(cause));
       });
     return () => stop.abort();
-  }, [element.id, club]);
+  }, [element.id, club, reading]);
 
   return (
     <article className="grid gap-4 p-5 sm:p-6">
@@ -289,6 +310,7 @@ export function ElementSheet({
         </p>
       ) : null}
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+      {card && details ? details(card, { onNote, onReload: () => setReading((value) => value + 1) }) : null}
       {card ? <Attribution text={card.attribution} url={card.edition.documentUrl} symbol={hasElementSymbol(card.elementKey)} /> : null}
     </article>
   );

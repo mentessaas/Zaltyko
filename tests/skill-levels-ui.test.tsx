@@ -116,17 +116,15 @@ describe("evaluación rápida de un grupo", () => {
     routeFetch({});
     render(<SkillRosterEvaluator organizationId={ORG} locationId={SITE} source={{ kind: "group", id: GROUP }} initialTemplateId={null} />);
 
-    expect(await screen.findByText("Base 3 GAF")).toBeTruthy();
-    const mark = screen.getByRole("button", { name: "Conseguido" }) as HTMLButtonElement;
-    // Sin elementos ni gimnastas elegidos no se puede guardar.
-    expect(mark.disabled).toBe(true);
+    expect(await screen.findByRole("heading", { level: 1, name: "¿Qué le sale a Base 3 GAF?" })).toBeTruthy();
+    // Sin elementos ni gimnastas elegidos no hay nada que guardar.
+    expect(screen.queryByRole("button", { name: "Conseguido" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /Voltereta adelante/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Caminar sobre barra baja/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Ana Niveles/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Dani Niveles/ }));
-    expect(mark.disabled).toBe(false);
-    fireEvent.click(mark);
+    fireEvent.click(screen.getByRole("button", { name: /Voltereta adelante/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Caminar sobre barra baja/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ana Niveles/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dani Niveles/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Conseguido" }));
 
     await waitFor(() => {
       const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
@@ -150,8 +148,8 @@ describe("evaluación rápida de un grupo", () => {
   it("avisa de las gimnastas listas para pasar de nivel y registra el paso", async () => {
     routeFetch({});
     render(<SkillRosterEvaluator organizationId={ORG} locationId={SITE} source={{ kind: "group", id: GROUP }} initialTemplateId={null} />);
-    expect(await screen.findByText("Listas para pasar de nivel")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Pasar de nivel" }));
+    expect(await screen.findByText("Pueden pasar de nivel")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Pasar de nivel a Ana Niveles" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(String(post[0])).toBe(`/api/v1/owner/athletes/${ANA}/skills/level-passes`);
@@ -161,7 +159,7 @@ describe("evaluación rápida de un grupo", () => {
   it("muestra el progreso del grupo por nivel con enlace a la hoja de cada gimnasta", async () => {
     routeFetch({});
     render(<SkillRosterEvaluator organizationId={ORG} locationId={SITE} source={{ kind: "group", id: GROUP }} initialTemplateId={null} />);
-    const link = (await screen.findByRole("link", { name: "Ana Niveles" })) as HTMLAnchorElement;
+    const link = (await screen.findByRole("link", { name: /^Ana Niveles/ })) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(`/owner/skills/athletes/${ANA}?organizationId=${ORG}&locationId=${SITE}`);
     // Ana tiene el primer nivel al 100 % (el único); el resto de celdas, al 0 %.
     expect(screen.getAllByText("100 %")).toHaveLength(1);
@@ -171,10 +169,10 @@ describe("evaluación rápida de un grupo", () => {
   it("con el plan en solo lectura se consulta pero no se evalúa", async () => {
     routeFetch({ roster: roster({ readOnly: true }) });
     render(<SkillRosterEvaluator organizationId={ORG} locationId={SITE} source={{ kind: "group", id: GROUP }} initialTemplateId={null} />);
-    expect(await screen.findByText(/La academia está en solo lectura/)).toBeTruthy();
+    expect(await screen.findByText(/Tu club pasa de lo que incluye su plan/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Conseguido" })).toBeNull();
-    expect(screen.queryByText("Listas para pasar de nivel")).toBeNull();
-    expect(screen.getByRole("link", { name: "Dani Niveles" })).toBeTruthy();
+    expect(screen.queryByText("Pueden pasar de nivel")).toBeNull();
+    expect(screen.getByRole("link", { name: /^Dani Niveles/ })).toBeTruthy();
   });
 
   it("sin la función muestra «no disponible» solo con el motivo exacto; cualquier otro 503 es un error", async () => {
@@ -214,8 +212,8 @@ describe("hoja de niveles de una gimnasta", () => {
     );
     render(<SkillAthletePanel organizationId={ORG} locationId={SITE} athleteId={ANA} />);
     expect(await screen.findByText("GAF · Progresión general")).toBeTruthy();
-    // El nivel actual está completo: aparece «Pasar de nivel».
-    const passButton = screen.getByRole("button", { name: /Pasar de nivel: Iniciación/ });
+    // El nivel actual está completo: se le puede pasar.
+    const passButton = screen.getByRole("button", { name: "Pasa Iniciación" });
     // Un elemento conseguido se puede devolver a «en progreso».
     const group = screen.getByRole("group", { name: "Estado de Voltereta adelante" });
     fireEvent.click(group.querySelectorAll("button")[1]!);
@@ -230,8 +228,8 @@ describe("hoja de niveles de una gimnasta", () => {
     fetchMock.mockResolvedValue(json(200, { data: { ...view, readOnly: true } }));
     render(<SkillAthletePanel organizationId={ORG} locationId={SITE} athleteId={ANA} />);
     expect(await screen.findByText("GAF · Progresión general")).toBeTruthy();
-    expect(screen.getByText(/La academia está en solo lectura/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Pasar de nivel/ })).toBeNull();
+    expect(screen.getByText(/Tu club pasa de lo que incluye su plan/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Pasa/ })).toBeNull();
     expect(screen.queryByRole("group", { name: /Estado de/ })).toBeNull();
   });
 });
@@ -249,7 +247,7 @@ describe("progreso de solo lectura, diploma y sección de familias", () => {
       <SkillTemplateProgress progress={progress} diplomaHrefFor={(passId) => `/familia/gimnastas/x/diplomas/${passId}`} />
     );
     expect(withLink).toContain("GAF · Progresión general");
-    expect(withLink).toContain("Superado el");
+    expect(withLink).toContain("Pasado el");
     expect(withLink).toContain("Conseguido");
     expect(withLink).toContain("/familia/gimnastas/x/diplomas/p1");
     const withoutLink = renderToStaticMarkup(<SkillTemplateProgress progress={progress} />);

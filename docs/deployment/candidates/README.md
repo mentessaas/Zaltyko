@@ -14,6 +14,20 @@ After applying it, nothing happens until it is chosen in Supabase, Authenticatio
 Then: one real sign-up, and the eleventh of an hour, which has to read the words of `src/lib/auth/auth-error-words.ts`.
 Walked on staging on 31-12-2026 with the hook on: ten accounts in, the eleventh refused with 429 from the page and straight to Supabase, and signing in untouched.
 To undo it: switch the hook off **first** (a hook without its function refuses every sign-up), then `drop schema zaltyko_signup cascade`.
+## 2026-12-31 — The camp of a club
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261231220000_camps_candidate.sql` | `e362143cc92226ab4e3178bb56ec7a9c8ff5dda8c62914214b0b13cf529b6b9a` | No aplicada en ningún entorno |
+
+Two tables, `zaltyko.camps` and `zaltyko.camp_signups`, new and empty, with row level security forced and nothing for direct clients (docs/producto/campus.md).
+The second one has names of minors and contacts of families: they go away thirty days after with the daily run of `/api/cron/lead-retention`, with the switch
+on or off. Deploy the code that knows them first: the return of data of an academy stops at a table it does not know. `tests/camps-pg.test.ts` applies it,
+tries it and takes it away.
+
+Runtime compatibility: without them, or with `ZALTYKO_CAMPS_ENABLED` off, the menu does not offer «Campus», `/campus/…` answers 404 and the job does nothing. To
+undo it, unschedule `zaltyko-camps` and drop both tables, `camp_signups` first.
+
 ## 2026-12-31 — The trials that families book
 
 | Candidata | SHA-256 | Estado |
@@ -26,6 +40,22 @@ nobody: it hangs from `admission_requests` and goes with it. Deploy the code tha
 
 Runtime compatibility: without it, or with `ZALTYKO_TRIAL_BOOKING_ENABLED` off, the link of the club opens the form of always, `/prueba/…` answers 404 and the job does
 nothing. To undo it, unschedule `zaltyko-trial-bookings` and drop the table.
+
+## 2026-12-31 — Open events and the page of a club
+
+| Candidata | SHA-256 | Estado |
+|---|---|---|
+| `20261231200000_open_events_candidate.sql` | `fd43870984deae3c0e340c56b9d5988186e1b2f9775b83b5abae79e75e6ed620` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
+| `20261231210000_club_pages_candidate.sql` | `4fa45434931fbdcd2399916e45ef2f962c598d1dc7539b90649feb1a8289084b` | Aplicada en staging el 31-12-2026, con el sí de Elvis; en producción, no |
+
+Each one with its own yes (ADR-0042). The first adds eight columns to `club_events`, where `organization_id` stops being compulsory, one key to
+`club_event_changes`, three tables (`club_event_people`, `club_event_files`, `club_event_trash`) and the private bucket `event-files`. Events that exist stay
+as they are. **Publish the code that knows it first**: the one before does not find the events with these columns. The second adds one table, `club_pages`.
+Row level security is forced and direct clients have nothing. `tests/open-events-pg.test.ts` and `tests/club-pages-pg.test.ts` apply them and try them.
+
+Runtime compatibility: without them, or with `ZALTYKO_OPEN_EVENTS_ENABLED` and `ZALTYKO_CLUB_PAGE_ENABLED` off, everything is as before. To undo the second,
+drop its table. To undo the first, with no event of a coach left: empty the bucket, drop the three tables and the function, the columns and the key, and put
+back the two `not null`.
 
 ## 2026-12-28 — Events between clubs
 

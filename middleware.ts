@@ -302,6 +302,11 @@ function isEventLinkPath(pathname: string) {
   return process.env.ZALTYKO_CLUB_EVENTS_ENABLED === "true" && (pathname === "/evento" || pathname.startsWith("/evento/"));
 }
 
+/** An event that its organiser shows to everybody (ADR-0042). The page itself says «noindex» for any other. */
+function saysItselfWhoFindsIt(pathname: string) {
+  return process.env.ZALTYKO_OPEN_EVENTS_ENABLED === "true" && pathname.startsWith("/evento/ver/");
+}
+
 /**
  * Pages for people who have signed in, plus the stop right after signing in.
  * Not /auth/callback: it writes a new session of its own.
@@ -591,7 +596,7 @@ export async function middleware(req: NextRequest) {
   if (pathname === "/staff/accept" || isFamilyPortalPath(pathname) || isCoachSpacePath(pathname) || isStaffAvatarPath(pathname) || isEventLinkPath(pathname)) {
     securedResponse.headers.set("Referrer-Policy", "no-referrer");
     securedResponse.headers.set("Cache-Control", "private, no-store");
-    securedResponse.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    if (!saysItselfWhoFindsIt(pathname)) securedResponse.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
   return securedResponse;
 }

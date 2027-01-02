@@ -102,6 +102,7 @@ const sections: LegalSection[] = [
       },
       "Anthropic, solo si la dirección de tu club enciende el ayudante de inteligencia artificial. Lo explicamos en el apartado 7.",
       "También los ve nuestra gestoría, para los impuestos, y los damos a Hacienda, a los juzgados o a otra autoridad cuando la ley lo exige.",
+      "Los correos que enviamos con Brevo llevan una imagen invisible y enlaces que pasan por Brevo. Sirven para contar cuántos se abren y cuántas veces se pulsan, en total. No guardamos quién lo hace.",
       "Algunas de estas empresas son de Estados Unidos o pueden tratar datos allí. En esos casos la transferencia se apoya en el Marco de Privacidad de Datos entre la Unión Europea y Estados Unidos o en las cláusulas tipo de la Comisión Europea. Si quieres más detalle, pídelo en hola@zaltyko.com.",
     ],
   },

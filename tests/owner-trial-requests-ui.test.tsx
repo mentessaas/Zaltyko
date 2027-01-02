@@ -57,6 +57,10 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
+// jsdom has no dialogs of its own.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -87,7 +91,7 @@ describe("bandeja de solicitudes", () => {
     expect(await screen.findByText("Lúa")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /ana@example.invalid/ })).toHaveAttribute("href", "mailto:ana@example.invalid");
     expect(screen.getByLabelText("Enlace: Sede Centro")).toHaveValue(`${window.location.origin}/solicitar-prueba/${TOKEN}`);
-    expect(screen.getByRole("button", { name: "Desactivar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apagar el enlace: Sede Centro" })).toBeInTheDocument();
     const [url] = fetchMock.mock.calls[0]!;
     expect(String(url)).toBe(`/api/v1/owner/trial-requests?organizationId=${ORG}&view=open&page=1&pageSize=25`);
   });
@@ -95,16 +99,32 @@ describe("bandeja de solicitudes", () => {
   it("avisa de que falta activar el almacenamiento", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ available: false, items: [], total: 0, counts: { new: 0, contacted: 0, closed: 0 } }) }));
     renderWorkspace();
-    expect(await screen.findByText("Todavía no se puede usar.")).toBeInTheDocument();
+    expect(await screen.findByText(/Todavía no se puede usar/)).toBeInTheDocument();
   });
 
   it("no ofrece convertir ni gestionar el enlace a quien no tiene todas las sedes", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ canManage: false }) }));
     renderWorkspace();
     await screen.findByText("Lúa");
-    expect(screen.queryByRole("button", { name: "Crear su ficha" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Desactivar" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Marcar como contactada" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear la ficha de Lúa" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Apagar/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ya he hablado con Ana Pérez" })).toBeInTheDocument();
+  });
+
+  it("pasa de las que esperan a las cerradas, y pide solo esas", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page() }));
+    renderWorkspace();
+    fireEvent.click(await screen.findByText(/^Cerradas/));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(String(fetchMock.mock.calls[1]![0])).toContain("view=closed&page=1");
+  });
+
+  it("con las reservas encendidas no dice que esperan respuesta ni que no reciben correo", async () => {
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: page() }));
+    render(<OwnerTrialRequestsWorkspace organizationId={ORG} organizationName="Club Centro" locations={[{ id: SITE, name: "Sede Centro" }]} initialLocationId={null} books />);
+    expect(await screen.findByRole("heading", { level: 1, name: /famil.+ quieren? probar/ })).toBeInTheDocument();
+    expect(screen.queryByText(/No les llega ningún correo/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Cambiar grupos, precio y qué traer" })).toBeInTheDocument();
   });
 
   it("activa el enlace cuando no existe", async () => {
@@ -113,7 +133,7 @@ describe("bandeja de solicitudes", () => {
       .mockResolvedValueOnce(json(200, { ok: true, data: { id: "x", locationId: null, token: TOKEN, enabled: true } }))
       .mockResolvedValue(json(200, { ok: true, data: page() }));
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Activar enlace" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Activar el enlace" }))[0]!);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const [url, init] = fetchMock.mock.calls[1]!;
     expect(String(url)).toBe("/api/v1/owner/trial-requests/links");
@@ -127,7 +147,7 @@ describe("bandeja de solicitudes", () => {
       .mockImplementationOnce(() => new Promise<Response>((resolve) => { release = resolve; }))
       .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
     renderWorkspace();
-    const button = await screen.findByRole("button", { name: "Marcar como contactada" });
+    const button = await screen.findByRole("button", { name: "Ya he hablado con Ana Pérez" });
     fireEvent.click(button);
     fireEvent.click(button);
     release(json(200, { ok: true, data: { id: REQUEST_ID, status: "contacted", revision: 2 } }));
@@ -144,7 +164,7 @@ describe("bandeja de solicitudes", () => {
       .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } }))
       .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Crear la ficha de Lúa" }));
     const form = screen.getByRole("form", { name: "La ficha de Lúa" });
     expect(within(form).queryByText(/lista de espera/i)).toBeNull();
     fireEvent.change(within(form).getByLabelText("Apellidos de Lúa"), { target: { value: "Pérez" } });
@@ -167,7 +187,7 @@ describe("bandeja de solicitudes", () => {
   it("con el teléfono entero se le escribe por WhatsApp, con el mensaje puesto", async () => {
     fetchMock.mockResolvedValue(json(200, { ok: true, data: page({ items: [{ ...page().items[0], contactPhone: "+34655443322" }, { ...page().items[0], id: "b", contactPhone: "llamar tarde" }] }) }));
     renderWorkspace();
-    const links = await screen.findAllByRole("link", { name: "WhatsApp" });
+    const links = await screen.findAllByRole("link", { name: "WhatsApp a Ana Pérez" });
     expect(links).toHaveLength(1);
     const href = new URL(links[0]!.getAttribute("href")!);
     expect([href.origin + href.pathname, href.searchParams.get("text")]).toEqual(["https://wa.me/34655443322", expect.stringMatching(/^Hola, Ana\. Soy de .+\. Nos pediste una clase de prueba para Lúa\./)]);
@@ -181,7 +201,7 @@ describe("bandeja de solicitudes", () => {
       .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } }))
       .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Crear la ficha de Lúa" }));
     const form = screen.getByRole("form", { name: "La ficha de Lúa" });
     fireEvent.change(within(form).getByLabelText("Apellidos de Lúa"), { target: { value: "Pérez" } });
     fireEvent.submit(form);
@@ -196,7 +216,7 @@ describe("bandeja de solicitudes", () => {
     const match = { type: "https://zaltyko.com/problems/family-match", detail: "x", errors: { adult: "Ana Pérez", families: [{ familyId: "una", gymnasts: ["Vega Pérez", "Sol Pérez"], payer: null }, { familyId: "otra", gymnasts: ["Gala Ruiz"], payer: null }] } };
     fetchMock.mockResolvedValueOnce(json(200, { ok: true, data: page() })).mockResolvedValueOnce(json(409, match)).mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "converted", revision: 2 } })).mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Crear su ficha" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Crear la ficha de Lúa" }));
     fireEvent.submit(screen.getByRole("form", { name: "La ficha de Lúa" }));
     expect(await screen.findByText("Ana Pérez ya está en 2 familias del club. ¿Con cuál va?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Con ninguna: es otra familia" })).toBeInTheDocument();
@@ -212,15 +232,14 @@ describe("bandeja de solicitudes", () => {
       .mockResolvedValueOnce(json(200, { ok: true, data: declined }))
       .mockResolvedValueOnce(json(200, { ok: true, data: { id: REQUEST_ID, status: "declined", revision: 3 } }))
       .mockResolvedValue(json(200, { ok: true, data: page({ items: [] }) }));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWorkspace();
-    fireEvent.click(await screen.findByRole("button", { name: "Eliminar datos personales" }));
-    expect(confirm).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Borrar los datos de Lúa" }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Sí, borrarlos" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const [url, init] = fetchMock.mock.calls[1]!;
     expect(String(url)).toBe(`/api/v1/owner/trial-requests/${REQUEST_ID}/anonymize`);
     expect(JSON.parse(String(init?.body))).toEqual({ organizationId: ORG, expectedRevision: 2 });
-    confirm.mockRestore();
   });
 });
 

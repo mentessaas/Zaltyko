@@ -86,6 +86,8 @@ export const REVIEWED_DISPOSITION_OPTIONAL_GROUPS: readonly (readonly ExcludedPo
   [e("club_checks", "platform_marks")],
   // Events between clubs (candidate 20261228180000, not applied).
   ["club_events", "club_event_categories", "club_event_changes", "club_event_clubs", "club_event_entries", "club_event_scores"].map((table) => e(table, "events_between_clubs")),
+  // The public page of a club (candidate 20261231210000, not applied).
+  [e("club_pages", "public_page")],
 ];
 
 /**
@@ -120,6 +122,8 @@ export const REVIEWED_DISPOSITION_OPTIONAL_INCLUDED_MODULES: readonly (readonly 
   ["extra_charges"],
   // The federation licences of each year (candidate 20261229100000, not applied).
   ["federation_licences"],
+  // The camps and who signs up (candidate 20261231220000, not applied).
+  ["camps", "camp_signups"],
   // The trials that families book (candidate 20261231150000, not applied).
   ["trial_bookings"],
   // Biblioteca de elementos: notas de la academia (candidato 20261119120500, sin aplicar).

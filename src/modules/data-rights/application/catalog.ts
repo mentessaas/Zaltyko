@@ -197,6 +197,8 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
     category: "events_between_clubs",
     reason: "The events this academy organises for other clubs, with the secret of their link; only this academy's count is included.",
     columns: ["id", "organization_id", "kind", "discipline", "title", "starts_on", "ends_on", "starts_at", "time_zone", "place", "closes_on", "price_cents", "team_price_cents", "currency", "places", "club_places", "details", "contact", "asks_judge", "team_counts", "status", "link_token", "revision", "order_published_at", "results_published_at", "names_erased_at", "client_request_id", "created_at", "updated_at"],
+    // Open events (ADR-0042, candidate 20261231200000, not applied).
+    laterCandidateColumns: ["owner_user_id", "owner_name", "seen_by", "for_clubs", "for_people", "hidden_at", "reviewed_at", "files_erased_at"],
   },
   {
     table: "club_event_categories",
@@ -230,6 +232,16 @@ export const OPTIONAL_CLUB_EVENTS_EXPORT_TABLES = [
   },
 ] as const;
 
+/** What an academy tells of itself in its public page (ADR-0042; docs/deployment/candidates/20261231210000_club_pages_candidate.sql, not applied). */
+export const OPTIONAL_CLUB_PAGE_EXPORT_TABLES = [
+  {
+    table: "club_pages",
+    category: "public_page",
+    reason: "The page this academy wrote about itself, which its direction reads and changes in Zaltyko; only its count is included.",
+    columns: ["organization_id", "slug", "city", "region", "about", "website", "instagram", "phone", "email", "shows_phone", "shows_email", "found_by", "written_by", "revision", "hidden_at", "created_at", "updated_at"],
+  },
+] as const;
+
 export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportExcludedTable & {
   columns: readonly string[];
   /**
@@ -247,6 +259,7 @@ export const OPTIONAL_EXPORT_MODULE_GROUPS: readonly (readonly (CanonicalExportE
   OPTIONAL_USER_NOTICES_EXPORT_TABLES,
   OPTIONAL_CLUB_CHECK_EXPORT_TABLES,
   OPTIONAL_CLUB_EVENTS_EXPORT_TABLES,
+  OPTIONAL_CLUB_PAGE_EXPORT_TABLES,
 ];
 
 /** Biblioteca de elementos (ADR-0029 §1.4 y §8.2;
@@ -313,6 +326,16 @@ export const PERSONAL_EVENT_SAVES_TABLES = [
     table: "club_event_saves",
     columns: ["user_id", "event_id", "cut_at", "created_at"],
   },
+] as const;
+
+/**
+ * Open events (ADR-0042, candidate 20261231200000, not applied): who goes by herself, of her account; the documents of an event; and the list of
+ * files left to delete. None says which academy it is of, and the bundle does not name them.
+ */
+export const PERSONAL_OPEN_EVENTS_TABLES = [
+  { table: "club_event_people", columns: ["event_id", "user_id", "name", "created_at"] },
+  { table: "club_event_files", columns: ["id", "event_id", "name", "content_type", "bytes", "only_going", "created_at"] },
+  { table: "club_event_trash", columns: ["path", "created_at"] },
 ] as const;
 
 export const OPTIONAL_SHARED_CATALOG_TABLES = [
@@ -415,6 +438,11 @@ const omittedColumnReasons: Record<string, string> = {
     "The public link token is a live access credential; the link's site, state and dates are included.",
   "admission_requests.submission_id":
     "This client retry key is operational metadata and is not needed to interpret the request.",
+  "camps.client_request_id": "The number of a request is operational metadata.",
+  "camps.token": "What opens the public page of a camp is a live link; the camp itself is included.",
+  "camp_signups.submission_id": "The number of a request is operational metadata.",
+  "camp_signups.key": "What opens the page of a place is a live access credential; the place itself is included.",
+  "camp_signups.mail": "The message that is about to go out is operational metadata; the state of the place is included.",
   "trial_bookings.key":
     "What opens the page of a booking is a live access credential; the booking itself is included.",
   "trial_bookings.mail":
@@ -904,7 +932,7 @@ const GROUP_SEASON_ANSWERS_PROJECTION = `(
  * (`laterCandidateColumns`): el paquete la lleva solo donde existe.
  */
 export interface OptionalIncludedExportModule {
-  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "licences" | "trial_booking" | "element_library";
+  module: "athlete_progress" | "coach_assignment" | "session_plans" | "admissions" | "skill_levels" | "payment_reminders" | "family_access" | "family_answers" | "assistant" | "group_season" | "extra_charges" | "licences" | "trial_booking" | "camps" | "element_library";
   tables: readonly CanonicalExportTableSpec[];
 }
 
@@ -1138,6 +1166,29 @@ export const OPTIONAL_INCLUDED_EXPORT_MODULES: readonly OptionalIncludedExportMo
           "id organization_id year holder athlete_id staff_profile_id kind charge_name family_cents federation_cents state lacks told_on requested_on held_on created_by_member_id created_at updated_at",
         // A list of four known words.
         projections: { lacks: "to_jsonb(lacks)" },
+        orderBy: ["id"],
+      }),
+    ],
+  },
+  {
+    // The camps and who signs up for them (candidate 20261231220000, not applied).
+    module: "camps",
+    tables: [
+      includedTable({
+        name: "camps",
+        expectedColumns: "id organization_id client_request_id sport name place starts_on ends_on opens_at_local closes_at_local decide_on price_cents cost_cents currency places minimum age_from age_to bring outsiders shows_plan day week status token names_erased_at version created_at updated_at",
+        omit: ["client_request_id", "token"],
+        orderBy: ["id"],
+        // Only the hour and what there is: any other key is dropped here.
+        projections: {
+          day: `(select coalesce(jsonb_agg(jsonb_build_object('at', line.value ->> 'at', 'what', line.value ->> 'what') order by line.ordinality), '[]'::jsonb) from jsonb_array_elements("day") with ordinality as line(value, ordinality) where jsonb_typeof(line.value) = 'object')`,
+          week: `(select coalesce(jsonb_agg(line.value order by line.ordinality), '[]'::jsonb) from jsonb_array_elements("week") with ordinality as line(value, ordinality) where jsonb_typeof(line.value) = 'string')`,
+        },
+      }),
+      includedTable({
+        name: "camp_signups",
+        expectedColumns: "id organization_id camp_id submission_id state given_name birth_year contact_name contact_email contact_phone ours privacy_consent_version privacy_consent_at key turn_at paid_on mail version created_at updated_at",
+        omit: ["submission_id", "key", "mail"],
         orderBy: ["id"],
       }),
     ],

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { clubRequest, errorText } from "@/lib/club-ui/request";
@@ -14,17 +14,14 @@ import type {
 } from "@/modules/club-events/application/organiser";
 import {
   DECIDE_MAX,
-  EVENT_LINK_PATH,
   fits,
   NAMES_DAYS,
 } from "@/modules/club-events/domain/club-event";
 
-import { ClubDialog } from "../ClubDialog";
 import { ClubIcon } from "../ClubIcon";
 import { ClubNotice } from "../ClubNotice";
 import { ClubButton } from "../controls";
 import { money } from "../gymnasts/facts";
-import { fieldClass } from "../schedule/fields";
 import { OrderOfPassing, Results } from "./Competition";
 import {
   amountOf,
@@ -33,8 +30,10 @@ import {
 
 import { EventForm } from "./EventForm";
 import { EventCloth, EventHead, Piece, PosterFacts } from "./EventHead";
+import { FilesPiece, OpennessPiece, PeoplePiece } from "./OpenPieces";
+import { ShareLink } from "./ShareLink";
 import { useEventCommand } from "./useEventCommand";
-import { clubs as clubsText, dayText, gymnasts, inviteText } from "./words";
+import { clubs as clubsText, gymnasts } from "./words";
 
 type Command = ReturnType<typeof useEventCommand>[0];
 type Row = OrganiserEntry & { club: string };
@@ -151,7 +150,7 @@ export function OrganisedEvent({
             Pasar el enlace
           </ClubButton>
         ) : null}
-        {may && !event.linkToken && event.checked && event.taking ? (
+        {may && !event.linkToken && (event.checked || event.openness) && !event.hidden && event.taking ? (
           <ClubButton
             tone="onGroup"
             disabled={command.busy}
@@ -179,7 +178,24 @@ export function OrganisedEvent({
         {command.said}
       </ClubNotice>
 
-      {alive && !event.checked ? (
+      {event.hidden ? (
+        <p className="rounded-[24px] bg-club-bg p-5 font-medium sm:p-7 print:hidden">
+          Zaltyko ha retirado este evento y nadie más puede verlo. Si crees que
+          es un error, escríbenos a hola@zaltyko.com.
+        </p>
+      ) : alive && !event.checked && event.openness?.forClubs ? (
+        <p className="rounded-[24px] bg-club-bg p-5 font-medium sm:p-7 print:hidden">
+          Tu evento ya se puede ver y guardar. Para que otros clubes te manden
+          gimnastas, antes comprobamos tu club: escríbenos a{" "}
+          <a
+            href="mailto:hola@zaltyko.com?subject=Comprobar%20mi%20club"
+            className="font-semibold underline underline-offset-4"
+          >
+            hola@zaltyko.com
+          </a>{" "}
+          y te llamamos.
+        </p>
+      ) : alive && !event.checked && !event.openness ? (
         <p className="rounded-[24px] bg-club-bg p-5 font-medium sm:p-7 print:hidden">
           Tenemos que volver a comprobar tu club. Hasta entonces el enlace no
           funciona y nadie más puede apuntarse. Escríbenos a hola@zaltyko.com y
@@ -282,6 +298,25 @@ export function OrganisedEvent({
           </>
         ) : null}
 
+        {event.openness?.forPeople ? (
+          <PeoplePiece people={event.people} over={over} />
+        ) : null}
+        {event.openness ? (
+          <FilesPiece
+            eventId={event.id}
+            files={event.files}
+            mayWrite={mayWrite && !cancelled}
+            over={over}
+            forClubs={event.openness.forClubs}
+          />
+        ) : null}
+        {event.openness && may ? (
+          <OpennessPiece
+            eventId={event.id}
+            openness={event.openness}
+          />
+        ) : null}
+
         {season}
 
         <Piece title="Lo que ven los clubes" className="print:hidden">
@@ -311,7 +346,7 @@ export function OrganisedEvent({
 
       {open === "link" && event.linkToken ? (
         <ShareLink
-          event={event}
+          poster={poster}
           token={event.linkToken}
           onClose={() => setOpen(null)}
         />
@@ -1025,83 +1060,5 @@ export function Sure({
         </ClubButton>
       </div>
     </div>
-  );
-}
-
-function ShareLink({
-  event,
-  token,
-  onClose,
-}: {
-  event: Organised;
-  token: string;
-  onClose: () => void;
-}) {
-  const id = useId();
-  const [said, setSaid] = useState("");
-  const link = `${window.location.origin}${EVENT_LINK_PATH}#${token}`;
-  const [words, setWords] = useState(() => inviteText(event.poster, link));
-  const title = useRef<HTMLHeadingElement>(null);
-  // Not in the message: on a phone it would open the keyboard over the buttons.
-  useEffect(() => title.current?.focus(), []);
-  return (
-    <ClubDialog open label="Pasar el enlace" onClose={onClose}>
-      <div className="grid gap-4 p-5 sm:p-7">
-        <h2
-          ref={title}
-          tabIndex={-1}
-          className="text-[28px] font-bold outline-none"
-        >
-          Pásalo a los clubes
-        </h2>
-        <p>
-          Sirve el mismo para todos: pégalo en el grupo de los clubes. Se
-          pueden apuntar hasta el {dayText(event.poster.closesOn)}. Quien lo
-          abra ve el cartel, nunca quién va.
-        </p>
-        <div className="grid gap-1">
-          <label htmlFor={id} className="font-semibold">
-            El mensaje
-          </label>
-          <textarea
-            id={id}
-            rows={12}
-            value={words}
-            onChange={(changed) => setWords(changed.target.value)}
-            className={`${fieldClass} py-3`}
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <ClubButton asChild>
-            <a
-              href={`https://wa.me/?text=${encodeURIComponent(words)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Mandar por WhatsApp
-            </a>
-          </ClubButton>
-          <ClubButton
-            tone="soft"
-            onClick={() =>
-              void navigator.clipboard
-                .writeText(words)
-                .then(() => setSaid("Copiado."))
-                .catch(() =>
-                  setSaid("No se ha podido copiar. Márcalo y cópialo a mano.")
-                )
-            }
-          >
-            Copiar
-          </ClubButton>
-          <ClubButton tone="ghost" onClick={onClose}>
-            Cerrar
-          </ClubButton>
-        </div>
-        <p role="status" className="text-club-soft empty:hidden">
-          {said}
-        </p>
-      </div>
-    </ClubDialog>
   );
 }

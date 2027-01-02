@@ -75,7 +75,7 @@ export const IMPLEMENTED_HIGHLIGHTS = [
       route: "/owner/skills/biblioteca, /owner/skills (niveles) y el guion de la sesión",
       files: [
         "src/modules/element-library/data/editions.json",
-        "src/components/element-library/ElementLibraryBrowser.tsx",
+        "src/components/club/library/ClubLibrary.tsx",
         "src/components/element-library/CatalogElementPicker.tsx",
         "src/app/owner/skills/biblioteca/page.tsx",
         "docs/deployment/candidates/20261119120000_element_library_candidate.sql",

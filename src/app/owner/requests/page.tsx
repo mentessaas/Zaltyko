@@ -66,6 +66,7 @@ export default async function OwnerTrialRequestsPage({
   // montaje a la API, que vuelve a filtrar por academia y sedes autorizadas.
   return (
     <OwnerWorkspacePageShell
+      redrawn
       member={scope.member}
       organizationId={scope.organization.id}
       organizationName={scope.organization.name}

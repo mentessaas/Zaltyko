@@ -812,6 +812,8 @@ const ACTIVATED_CANDIDATES = [
   "20261229100000_federation_licences_candidate.sql",
   // The trials that families book (not applied yet).
   "20261231150000_trial_bookings_candidate.sql",
+  // The camps (not applied yet).
+  "20261231220000_camps_candidate.sql",
   // Biblioteca de elementos (sin aplicar): exige niveles y guiones ya instalados
   // con su forma exacta; luego las notas de la academia.
   "20261119120000_element_library_candidate.sql",
@@ -990,6 +992,18 @@ async function seedActivatedModules(organizationId: string, marker: string, cata
     insert into zaltyko.trial_bookings (organization_id, request_id, experience, state, key)
     select organization_id, id, 'none', 'talk', ${randomUUID().replaceAll("-", "")} from zaltyko.admission_requests where organization_id = ${organizationId}::uuid
   `);
+  // A camp, and somebody who may not be of the club.
+  const campId = randomUUID();
+  await db.execute(sql`
+    insert into zaltyko.camps (id, organization_id, client_request_id, sport, name, starts_on, ends_on, opens_at_local, closes_at_local, decide_on, price_cents, currency, places, minimum, age_from, age_to, outsiders, shows_plan, day, week, token)
+    values (${campId}::uuid, ${organizationId}::uuid, ${randomUUID()}::uuid, 'gr', ${`${marker}_CAMP`}, '2027-03-22', '2027-03-26', '09:00', '14:00', '2027-03-12', 7500, 'EUR', 20, 10, 5, 14, true, true, '[]', '[]',
+      ${randomUUID().replaceAll("-", "")})
+  `);
+  await db.execute(sql`
+    insert into zaltyko.camp_signups (organization_id, camp_id, submission_id, state, given_name, birth_year, contact_name, contact_email, ours, privacy_consent_version, privacy_consent_at, key)
+    values (${organizationId}::uuid, ${campId}::uuid, ${randomUUID()}::uuid, 'in', ${`${marker}_CAMPER`}, 2017, ${`${marker}_CAMP_FAMILY`}, ${`${marker.toLowerCase()}-camp@example.invalid`}, false, '2026-12-31', now(),
+      ${randomUUID().replaceAll("-", "")})
+  `);
   // Recordatorios de impago: una cuota abierta sin tutor pagador y su registro.
   const familyId = await one(sql`select id::text as id from zaltyko.families where organization_id = ${organizationId}::uuid order by id limit 1`);
   const invoiceId = randomUUID();
@@ -1142,7 +1156,7 @@ describeDisposablePg("academy export with the modules activated on 2026-11-12", 
         "athlete_level_passes", "athlete_skill_progress", "skill_elements", "skill_levels", "skill_templates",
         "payment_reminders", "payment_reminder_settings", "assistant_settings", "group_seasons", "federation_licences", "extra_charges",
         "family_notice_athletes", "family_notice_questions", "family_notice_recipients", "family_notices", "guardian_notification_preferences", "guardian_access_invitations",
-        "trial_bookings", "admission_requests", "admission_links",
+        "camp_signups", "camps", "trial_bookings", "admission_requests", "admission_links",
         "session_plan_objectives", "session_plan_blocks", "session_plans", "class_plan_templates",
         "athlete_observations", "athlete_objective_status_history", "athlete_objectives",
         "session_staff_overrides", "class_template_staff",

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { lengthOf, monthOfCourse, seasonOf, type Course } from "@/modules/club-rules/domain/course";
 import { later } from "@/modules/extra-charges/domain/extra-charge";
+import { less } from "@/modules/sister-discount/domain/sister-discount";
 import { HARD_MAX_CENTS } from "@/modules/organizations/domain/currencies";
 
 /**
@@ -113,9 +114,18 @@ export function dueIn(fee: SeasonFee, payers: readonly Payer[], period: string, 
   });
 }
 
+/** The same things with the discount of the sisters taken off: whoever pays another price goes apart. */
+export function withPercents(due: readonly SeasonDue[], percents: ReadonlyMap<string, number>): SeasonDue[] {
+  return due.flatMap((one) => {
+    const by = new Map<number, string[]>();
+    for (const id of one.athleteIds) by.set(less(one.cents, percents.get(id)), [...(by.get(less(one.cents, percents.get(id))) ?? []), id]);
+    return [...by].sort(([a], [b]) => b - a).map(([each, athleteIds]) => ({ ...one, cents: each, athleteIds }));
+  });
+}
+
 /** Who may still pay it all at once: only who has not been charged anything of this course and owes the first instalment. */
 export const canPayAtOnce = (fee: SeasonFee, payers: readonly Payer[], due: readonly SeasonDue[]): string[] => {
-  const first = new Set(due.find(({ at }) => at === 0)?.athleteIds);
+  const first = new Set(due.filter(({ at }) => at === 0).flatMap(({ athleteIds }) => athleteIds));
   return payers.filter(({ athleteId, has }) => first.has(athleteId) && !has.some((name) => isOfSeason(name, fee.season))).map(({ athleteId }) => athleteId);
 };
 
@@ -124,4 +134,20 @@ export function nextMonth(fees: readonly SeasonFee[], made: readonly string[], p
   const there = new Set(made.map((name) => name.toLowerCase()));
   const months = fees.flatMap((fee) => fee.instalments.flatMap(({ dueOn }, at) => (dueOn.slice(0, 7) >= period && !there.has(instalmentName(fee, at).toLowerCase()) ? [dueOn.slice(0, 7)] : [])));
   return months.sort()[0] ?? null;
+}
+
+/** An instalment that is still to come: the family sees it before it is written down. */
+export interface ComingInstalment {
+  /** From 0. */
+  at: number;
+  of: number;
+  dueOn: string;
+  cents: number;
+}
+
+/** What a gymnast has ahead: from today on, without what is written down already (that is a fee as any other) and nothing if she paid at once. */
+export function comingFor(fee: SeasonFee, { since, has }: Pick<Payer, "since" | "has">, today: string): ComingInstalment[] {
+  const mine = has.filter((name) => isOfSeason(name, fee.season)).map(numberIn);
+  if (mine.includes(null)) return [];
+  return fee.instalments.flatMap(({ dueOn, cents: each }, at) => (dueOn >= today && !mine.includes(at + 1) && (fee.joining === "all" || since <= dueOn) ? [{ at, of: fee.instalments.length, dueOn, cents: each }] : []));
 }

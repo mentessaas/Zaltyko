@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 
+import { campInputSchema } from "@/modules/camps/domain/camp";
 import { readAnswers } from "@/modules/group-season/domain/answers";
 import { PAPERS } from "@/modules/licences/domain/licence";
 
@@ -209,6 +210,8 @@ const NULLABLE_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   group_seasons: [],
   extra_charges: ["federation_cents"],
   federation_licences: ["athlete_id", "staff_profile_id", "kind", "charge_name", "told_on", "requested_on", "held_on", "created_by_member_id"],
+  camps: ["place", "cost_cents", "bring", "names_erased_at"],
+  camp_signups: ["given_name", "birth_year", "contact_name", "contact_email", "contact_phone", "paid_on"],
   trial_bookings: ["group_id", "session_id", "sport", "offered_until", "reminded_at"],
   academy_element_notes: ["created_by_member_id", "updated_by_member_id"],
 };
@@ -250,6 +253,8 @@ const INT4_COLUMNS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   group_seasons: ["rules", "revision"],
   extra_charges: ["federation_cents"],
   federation_licences: ["year", "family_cents", "federation_cents"],
+  camps: ["price_cents", "cost_cents", "places", "minimum", "age_from", "age_to", "version"],
+  camp_signups: ["birth_year", "version"],
   trial_bookings: ["version"],
   academy_element_notes: ["revision"],
 };
@@ -505,7 +510,10 @@ function isBooleanColumn(column: string): boolean {
     column === "enabled" ||
     column === "grant_view_athletes" ||
     column === "email_session_changes" ||
-    column === "email_manual_notices"
+    column === "email_manual_notices" ||
+    column === "ours" ||
+    column === "outsiders" ||
+    column === "shows_plan"
   );
 }
 
@@ -572,6 +580,13 @@ function validateClassPlanTemplateBlocks(value: unknown): void {
 }
 
 const STRUCTURED_JSON_COLUMNS: Readonly<Record<string, (value: unknown) => void>> = {
+  // The plan of a camp: the same shape that the form writes.
+  "camps.day": (value) => {
+    if (!campInputSchema.shape.day.safeParse(value).success) rejectArchive();
+  },
+  "camps.week": (value) => {
+    if (!campInputSchema.shape.week.safeParse(value).success) rejectArchive();
+  },
   "class_plan_templates.blocks": validateClassPlanTemplateBlocks,
   // The same reader as the screen: what it does not understand is not a season.
   "group_seasons.answers": (value) => {

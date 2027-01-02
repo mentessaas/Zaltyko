@@ -1,6 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+
+import { ClubDialog } from "@/components/club/ClubDialog";
+import { ClubIcon } from "@/components/club/ClubIcon";
+import { ClubNotice } from "@/components/club/ClubNotice";
+import { ClubButton } from "@/components/club/controls";
+import { StageHeader } from "@/components/club/EmptyStage";
+import { Leotard } from "@/components/club/Leotard";
+import { fieldClass } from "@/components/club/schedule/fields";
+import type { Leotard as LeotardLook } from "@/lib/club-ui/design";
 
 import {
   apparatusLabel,
@@ -14,7 +24,6 @@ import {
   SKILL_APPARATUS_BY_DISCIPLINE,
   SKILL_DISCIPLINES,
   skillDisciplineLabels,
-  STARTER_TEMPLATE_NOTICE,
   TEMPLATE_NAME_MAX,
   templateCatalogLinkLabels,
   type SkillApparatus,
@@ -26,7 +35,6 @@ import {
 } from "@/modules/skill-levels/domain/skill-levels";
 
 import { CatalogElementPicker } from "@/components/element-library/CatalogElementPicker";
-import { ownerTone, ownerUi } from "@/components/owner-dashboard/owner-ui";
 
 import {
   fetchTemplate,
@@ -45,56 +53,98 @@ type ListState =
   | { status: "error"; message: string }
   | { status: "ready"; data: SkillTemplatesListView };
 
+/** A group of this site, to say what its gymnasts can do. */
+export interface LevelsGroup {
+  id: string;
+  name: string;
+  href: string;
+  look: LeotardLook | null;
+}
+
+function Alert({ children }: { children: ReactNode }) {
+  return children ? (
+    <p role="alert" className="font-semibold text-club-due">
+      {children}
+    </p>
+  ) : null;
+}
+
+const count = (total: number, one: string, many: string) => `${total} ${total === 1 ? one : many}`;
+
 /**
- * Plantillas de niveles de la academia: crear (en blanco, desde un ejemplo o
- * copiando una propia), editar niveles y elementos, y archivar. Las plantillas
- * de ejemplo son orientativas y no reproducen el reglamento de ninguna
- * federación. Todo pasa por la API, que exige rol de dirección,
- * administración o coordinación para escribir.
+ * The levels of the club. With them chosen, what is done every day is saying what a group can do: that comes first. Choosing
+ * them is done once: from the federation, from an example or from nothing. Everything goes through the API, which asks for
+ * direction, administration or coordination to write.
  */
-export function SkillTemplatesManager({ organizationId, locationId }: { organizationId: string; locationId: string }) {
+export function SkillTemplatesManager({
+  organizationId,
+  locationId,
+  groups = [],
+  libraryHref = null,
+}: {
+  organizationId: string;
+  locationId: string;
+  groups?: readonly LevelsGroup[];
+  libraryHref?: string | null;
+}) {
   const scope: SkillScope = { organizationId, locationId };
   const [state, setState] = useState<ListState>({ status: "loading" });
   const [showArchived, setShowArchived] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const sequence = useRef(0);
 
   const load = useCallback(async () => {
     const current = ++sequence.current;
-    const result = await fetchTemplates({ organizationId, locationId }, showArchived);
+    const result = await fetchTemplates({ organizationId, locationId }, true);
     if (current !== sequence.current) return;
     if (result.status === "ok") setState({ status: "ready", data: result.data });
     else if (result.status === "unavailable") setState({ status: "unavailable" });
     else setState({ status: "error", message: result.message });
-  }, [organizationId, locationId, showArchived]);
+  }, [organizationId, locationId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (state.status === "loading") {
+  const library = libraryHref ? (
+    <ClubButton asChild tone="ghost" className="px-0">
+      <Link href={libraryHref} className="underline">
+        Ver los elementos
+      </Link>
+    </ClubButton>
+  ) : null;
+
+  if (state.status !== "ready") {
     return (
-      <p className={ownerUi.muted} role="status">
-        Cargando plantillas…
-      </p>
-    );
-  }
-  if (state.status === "unavailable") return <p className={ownerTone.noticeWarning}>{SKILL_UNAVAILABLE_MESSAGE}</p>;
-  if (state.status === "error") {
-    return (
-      <div className={`${ownerUi.noticeError} grid gap-3`}>
-        <p role="alert">{state.message}</p>
-        <button type="button" className={ownerUi.secondaryButton} onClick={() => void load()}>
-          Reintentar
-        </button>
-      </div>
+      <>
+        <StageHeader of="gimnastas" title="Niveles" />
+        <div className="mt-5 grid justify-items-start gap-3">
+          {state.status === "loading" ? (
+            <p className="text-club-soft" role="status">
+              Un momento…
+            </p>
+          ) : state.status === "unavailable" ? (
+            <p>{SKILL_UNAVAILABLE_MESSAGE}</p>
+          ) : (
+            <>
+              <Alert>{state.message}</Alert>
+              <ClubButton tone="soft" onClick={() => void load()}>
+                Volver a intentarlo
+              </ClubButton>
+            </>
+          )}
+        </div>
+      </>
     );
   }
 
   const { data } = state;
   const writable = data.canManage && !data.readOnly;
+  const active = data.templates.filter(({ archived }) => !archived);
+  const shown = showArchived ? data.templates : active;
 
   if (editingId) {
     return (
@@ -113,6 +163,7 @@ export function SkillTemplatesManager({ organizationId, locationId }: { organiza
 
   async function setArchived(template: SkillTemplateSummary, archived: boolean) {
     setError("");
+    setNotice("");
     const full = await fetchTemplate(scope, template.id);
     if (full.status !== "ok") {
       setError(full.status === "error" ? full.message : SKILL_UNAVAILABLE_MESSAGE);
@@ -137,7 +188,7 @@ export function SkillTemplatesManager({ organizationId, locationId }: { organiza
       })),
     });
     if (result.status === "ok") {
-      setNotice(archived ? `«${template.name}» archivada. El progreso se conserva.` : `«${template.name}» restaurada.`);
+      setNotice(archived ? `«${template.name}» ya no se usa. Lo que apuntaste se guarda.` : `«${template.name}» vuelve a usarse.`);
       await load();
     } else {
       setError(result.status === "error" ? result.message : SKILL_UNAVAILABLE_MESSAGE);
@@ -145,131 +196,171 @@ export function SkillTemplatesManager({ organizationId, locationId }: { organiza
   }
 
   return (
-    <div className="grid gap-6">
-      {data.readOnly ? (
-        <p className={ownerTone.noticeWarning}>
-          La academia está en solo lectura: puedes consultar las plantillas, pero no crearlas ni editarlas.
-        </p>
-      ) : null}
-      {!data.canManage ? (
-        <p className={ownerUi.noticeInfo}>
-          Solo la dirección, la administración y la coordinación editan las plantillas. Tú las ves y evalúas con ellas.
-        </p>
-      ) : null}
-      <div role="status" aria-live="polite">
-        {notice ? <p className={ownerUi.noticeInfo}>{notice}</p> : null}
-      </div>
+    <>
+      <ClubNotice onClose={() => setNotice("")}>{notice}</ClubNotice>
+      {active.length ? (
+        <StageHeader of="gimnastas" title={groups.length ? "¿A qué grupo miras hoy?" : "Los niveles de tu club"}>
+          <p className="mt-2 max-w-[44ch] text-lg leading-snug">
+            {groups.length ? "Tócalo y apunta lo que ya les sale." : "Cuando tengas grupos, aquí apuntas lo que le sale a cada gimnasta."}
+          </p>
+          {library ? <div className="mt-3">{library}</div> : null}
+        </StageHeader>
+      ) : (
+        <StageHeader of="gimnastas" title={writable ? "Elige los niveles de tu club" : "Tu club no tiene niveles todavía"}>
+          <p className="mt-2 max-w-[46ch] text-lg leading-snug">
+            {writable
+              ? "Se eligen una vez y valen para todos los grupos. Después apuntas lo que le sale a cada gimnasta."
+              : data.readOnly
+                ? "Tu club pasa de lo que incluye su plan. Hasta arreglarlo no se pueden elegir."
+                : "Los elige la dirección, una vez para todos los grupos."}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {writable ? <ClubButton onClick={() => setChoosing(true)}>Elegir los niveles</ClubButton> : null}
+            {library}
+          </div>
+        </StageHeader>
+      )}
       {error ? (
-        <p role="alert" className={ownerUi.noticeError}>
-          {error}
-        </p>
+        <div className="mt-5">
+          <Alert>{error}</Alert>
+        </div>
       ) : null}
 
-      <div className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={ownerUi.sectionTitle}>Plantillas de tu academia</h2>
-          <label className="flex min-h-11 items-center gap-2 text-sm text-z-ink">
-            <input
-              type="checkbox"
-              className="h-5 w-5 accent-[#1E3FA8]"
-              checked={showArchived}
-              onChange={(event) => setShowArchived(event.target.checked)}
-            />
-            Ver archivadas
-          </label>
-        </div>
-        {data.templates.length === 0 ? (
-          <p className={ownerUi.muted}>
-            Todavía no tienes plantillas. Empieza desde un ejemplo o crea una en blanco.
-          </p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {data.templates.map((template) => (
-              <li key={template.id} className={`${ownerUi.listItem} grid gap-2`}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="min-w-0 break-words font-semibold text-z-ink">{template.name}</p>
-                  {template.archived ? <span className={ownerUi.chip}>Archivada</span> : null}
-                </div>
-                <p className={ownerUi.help}>
-                  {skillDisciplineLabels[template.discipline]} · {template.levelCount} niveles · {template.elementCount}{" "}
-                  elementos
-                  {template.source === "starter" ? " · Basada en un ejemplo" : ""}
-                  {template.sourceLabel ? ` · ${template.sourceLabel}` : ""}
+      {active.length && groups.length ? (
+        <ul aria-label="Grupos" className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {groups.map((group) => (
+            <li key={group.id}>
+              <Link href={group.href} className="flex min-h-[72px] items-center gap-4 rounded-2xl bg-club-fill px-4 py-3 text-[17px] font-semibold hover:bg-club-fill-2">
+                {group.look ? <Leotard look={group.look} className="w-10 shrink-0" /> : null}
+                <span className="min-w-0 flex-1 break-words">{group.name}</span>
+                <ClubIcon name="siguiente" className="-rotate-90 shrink-0 text-club-soft" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {shown.length ? (
+        <section aria-labelledby="skills-own-title" className="mt-10">
+          <h2 id="skills-own-title" className="mb-1 text-2xl font-bold">
+            Los niveles que usas
+          </h2>
+          {data.readOnly ? <p className="mb-2">Tu club pasa de lo que incluye su plan: se pueden mirar, pero no cambiar.</p> : null}
+          <ul>
+            {shown.map((template) => (
+              <li key={template.id} className="flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-2 border-t border-club-line py-3 first:border-0">
+                <p className="min-w-[200px] flex-1">
+                  <b className="block break-words text-[17px] font-semibold leading-snug">{template.name}</b>
+                  <span className="block text-[15px] text-club-soft">
+                    {skillDisciplineLabels[template.discipline]}, {count(template.levelCount, "nivel", "niveles")} y{" "}
+                    {count(template.elementCount, "elemento", "elementos")}
+                    {template.archived ? ". Ya no se usa" : ""}
+                  </span>
+                  {template.sourceLabel ? <span className="block text-[15px] text-club-soft">{template.sourceLabel}</span> : null}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className={ownerUi.secondaryButton} onClick={() => setEditingId(template.id)}>
-                    {writable ? "Editar" : "Ver"}
-                  </button>
+                <span className="flex flex-wrap gap-1">
+                  <ClubButton tone="soft" aria-label={`${writable && !template.archived ? "Cambiar" : "Ver"} ${template.name}`} onClick={() => setEditingId(template.id)}>
+                    {writable && !template.archived ? "Cambiar" : "Ver"}
+                  </ClubButton>
                   {writable ? (
-                    <button
-                      type="button"
-                      className={ownerUi.secondaryButton}
+                    <ClubButton
+                      tone="ghost"
+                      className="font-medium text-club-soft"
+                      aria-label={`${template.archived ? "Volver a usar" : "Dejar de usar"} ${template.name}`}
                       onClick={() => void setArchived(template, !template.archived)}
                     >
-                      {template.archived ? "Restaurar" : "Archivar"}
-                    </button>
+                      {template.archived ? "Volver a usar" : "Dejar de usar"}
+                    </ClubButton>
                   ) : null}
-                </div>
+                </span>
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </section>
+      ) : null}
+      <p className="mt-4 flex flex-wrap items-center gap-2">
+        {writable && active.length ? (
+          <ClubButton tone="soft" onClick={() => setChoosing(true)}>
+            Añadir otros niveles
+          </ClubButton>
+        ) : null}
+        {active.length < data.templates.length ? (
+          <ClubButton tone="ghost" className="font-medium text-club-soft max-sm:px-0" onClick={() => setShowArchived(!showArchived)}>
+            {showArchived ? "Ver solo los que usas" : "Ver también los que ya no usas"}
+          </ClubButton>
+        ) : null}
+      </p>
 
-      {writable ? (
+      <ClubDialog open={choosing && writable} onClose={() => setChoosing(false)} label="Elegir los niveles" className="m-auto max-h-[calc(100dvh-24px)]">
         <CreateTemplateForm
           scope={scope}
           data={data}
+          onClose={() => setChoosing(false)}
           onCreated={async (message, newId) => {
+            setChoosing(false);
             setNotice(message);
             await load();
             setEditingId(newId);
           }}
         />
-      ) : null}
-    </div>
+      </ClubDialog>
+    </>
+  );
+}
+
+type Source = "federation" | "starter" | "blank" | "copy";
+
+/** One choice of a list: its name, and what it is. */
+function Choice({ name, checked, onChange, title, children }: { name: string; checked: boolean; onChange: () => void; title: string; children?: ReactNode }) {
+  return (
+    <label className="flex min-h-[60px] cursor-pointer items-start gap-3 rounded-2xl bg-club-fill px-4 py-3 has-[:checked]:shadow-[inset_0_0_0_2px_var(--club-ink)]">
+      <input type="radio" name={name} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--club-go)]" checked={checked} onChange={onChange} />
+      <span className="min-w-0">
+        <span className="block break-words font-semibold">{title}</span>
+        {children ? <span className="block text-[15px] text-club-soft">{children}</span> : null}
+      </span>
+    </label>
   );
 }
 
 function CreateTemplateForm({
   scope,
   data,
+  onClose,
   onCreated,
 }: {
   scope: SkillScope;
   data: SkillTemplatesListView;
+  onClose: () => void;
   onCreated: (message: string, templateId: string) => Promise<void>;
 }) {
   const federationTemplates = data.federationTemplates ?? [];
-  const [source, setSource] = useState<"starter" | "blank" | "copy" | "federation">(data.starters.length > 0 ? "starter" : "blank");
+  const activeTemplates = data.templates.filter((entry) => !entry.archived);
+  const [source, setSource] = useState<Source>(federationTemplates.length ? "federation" : data.starters.length ? "starter" : "blank");
   const [starterKey, setStarterKey] = useState(data.starters[0]?.key ?? "");
   const [federationTemplateKey, setFederationTemplateKey] = useState(federationTemplates[0]?.key ?? "");
-  const [copyId, setCopyId] = useState(data.templates.find((entry) => !entry.archived)?.id ?? "");
+  const [copyId, setCopyId] = useState(activeTemplates[0]?.id ?? "");
   const [discipline, setDiscipline] = useState<SkillDiscipline>("artistic_female");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const requestId = useRef(newClientRequestId());
-  const nameId = useId();
-  const sourceId = useId();
-
-  const activeTemplates = data.templates.filter((entry) => !entry.archived);
+  const id = useId();
+  const needsName = source === "blank" || source === "copy";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    let body: CreateTemplateBody;
-    if (source === "blank") {
-      if (name.trim().length < 2) return setError("Escribe un nombre de al menos 2 caracteres.");
-      body = { source: "blank", discipline, name: name.trim() };
-    } else if (source === "starter") {
-      body = { source: "starter", starterKey, name: name.trim() ? name.trim() : null };
-    } else if (source === "copy") {
-      if (name.trim().length < 2) return setError("Escribe un nombre de al menos 2 caracteres para la copia.");
-      body = { source: "copy", templateId: copyId, name: name.trim() };
-    } else {
-      body = { source: "federation", federationTemplateKey, name: name.trim() ? name.trim() : null };
-    }
+    const own = name.trim();
+    if (needsName && own.length < 2) return setError("Ponles un nombre.");
+    const body: CreateTemplateBody =
+      source === "blank"
+        ? { source, discipline, name: own }
+        : source === "copy"
+          ? { source, templateId: copyId, name: own }
+          : source === "starter"
+            ? { source, starterKey, name: own || null }
+            : { source, federationTemplateKey, name: own || null };
     setBusy(true);
     setError("");
     const result = await postTemplate(scope, { ...body, clientRequestId: requestId.current });
@@ -277,133 +368,103 @@ function CreateTemplateForm({
     if (result.status === "ok") {
       requestId.current = newClientRequestId();
       setName("");
-      await onCreated("Plantilla creada. Ajusta los niveles y elementos a tu academia.", result.data.id);
+      await onCreated("Ya los tienes. Míralos y cambia lo que quieras.", result.data.id);
     } else {
       setError(result.status === "unavailable" ? SKILL_UNAVAILABLE_MESSAGE : result.message);
     }
   }
 
+  const choice = (value: Source, title: string) => (
+    <button
+      type="button"
+      aria-pressed={source === value}
+      disabled={busy}
+      onClick={() => setSource(value)}
+      className="min-h-12 rounded-[14px] bg-club-fill px-4 font-semibold hover:bg-club-fill-2 aria-pressed:bg-club-ink aria-pressed:text-club-bg"
+    >
+      {title}
+    </button>
+  );
   return (
-    <form onSubmit={submit} className={`${ownerUi.card} grid gap-4`} aria-label="Nueva plantilla">
-      <h2 className={ownerUi.sectionTitle}>Nueva plantilla</h2>
-      <div className="grid gap-1">
-        <label htmlFor={sourceId} className={ownerUi.label}>
-          ¿De dónde parte?
-        </label>
-        <select
-          id={sourceId}
-          className={ownerUi.field}
-          value={source}
-          onChange={(event) => setSource(event.target.value as "starter" | "blank" | "copy" | "federation")}
-        >
-          <option value="starter">De un ejemplo de Zaltyko</option>
-          <option value="blank">En blanco</option>
-          {activeTemplates.length > 0 ? <option value="copy">Copia de una plantilla mía</option> : null}
-          {federationTemplates.length > 0 ? <option value="federation">Importar plantilla de la federación</option> : null}
-        </select>
+    <form onSubmit={submit} aria-label="Elegir los niveles" className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4 sm:p-6">
+      <h2 className="text-[28px] font-bold">¿Cuáles usa tu club?</h2>
+      <div role="group" aria-label="De dónde salen" className="flex flex-wrap gap-1.5">
+        {federationTemplates.length ? choice("federation", "Los de la RFEG") : null}
+        {data.starters.length ? choice("starter", "Un ejemplo") : null}
+        {choice("blank", "Los míos, desde cero")}
+        {activeTemplates.length ? choice("copy", "Copiar unos que tengo") : null}
       </div>
 
-      {source === "starter" ? (
-        <div className="grid gap-2">
-          <fieldset className="grid gap-2">
-            <legend className={ownerUi.label}>Ejemplo</legend>
-            {data.starters.map((starter) => (
-              <label
-                key={starter.key}
-                className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-z-line bg-white px-3 py-2"
-              >
-                <input
-                  type="radio"
-                  name="starter"
-                  className="mt-1 h-5 w-5 accent-[#1E3FA8]"
-                  checked={starterKey === starter.key}
-                  onChange={() => setStarterKey(starter.key)}
-                />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-z-ink">{starter.name}</span>
-                  <span className={ownerUi.help}>
-                    {skillDisciplineLabels[starter.discipline]} · {starter.levelCount} niveles · {starter.elementCount}{" "}
-                    elementos
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <p className={ownerTone.noticeNeutral}>{STARTER_TEMPLATE_NOTICE}</p>
-        </div>
-      ) : null}
-
       {source === "federation" ? (
-        <fieldset className="grid gap-2">
-          <legend className={ownerUi.label}>Plantilla RFEG</legend>
+        <fieldset disabled={busy} className="grid min-w-0 gap-2">
+          <legend className="sr-only">Programa de la RFEG</legend>
           {federationTemplates.map((template) => (
-            <label key={template.key} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md border border-z-line bg-white px-3 py-2">
-              <input type="radio" name="federation-template" className="mt-1 h-5 w-5 accent-[#1E3FA8]" checked={federationTemplateKey === template.key} onChange={() => setFederationTemplateKey(template.key)} />
-              <span><span className="block text-sm font-semibold text-z-ink">{template.name}</span><span className={ownerUi.help}>{skillDisciplineLabels[template.discipline]} · {template.levelCount} niveles · Fuente: RFEG, {template.description.match(/Programa técnico[^;]*/)?.[0] ?? "programa técnico"}</span></span>
-            </label>
+            <Choice key={template.key} name={`${id}-federation`} title={template.name} checked={federationTemplateKey === template.key} onChange={() => setFederationTemplateKey(template.key)}>
+              {skillDisciplineLabels[template.discipline]}, {count(template.levelCount, "nivel", "niveles")}. Fuente: RFEG,{" "}
+              {template.description.match(/Programa técnico[^;]*/)?.[0] ?? "programa técnico"}
+            </Choice>
           ))}
-          <p className={ownerTone.noticeNeutral}>Se importa una copia editable. Consulta el documento oficial antes de competir; Zaltyko no está afiliado a la RFEG.</p>
+          <p className="text-club-soft">Es una copia que puedes cambiar. Antes de competir, mira el documento oficial: Zaltyko no está afiliado a la RFEG.</p>
         </fieldset>
       ) : null}
-
+      {source === "starter" ? (
+        <fieldset disabled={busy} className="grid min-w-0 gap-2">
+          <legend className="sr-only">Ejemplo</legend>
+          {data.starters.map((starter) => (
+            <Choice key={starter.key} name={`${id}-starter`} title={starter.name} checked={starterKey === starter.key} onChange={() => setStarterKey(starter.key)}>
+              {skillDisciplineLabels[starter.discipline]}, {count(starter.levelCount, "nivel", "niveles")} y {count(starter.elementCount, "elemento", "elementos")}
+            </Choice>
+          ))}
+          <p className="text-club-soft">Lo ha hecho Zaltyko para empezar: no es el programa de ninguna federación. Cámbialo a tu manera.</p>
+        </fieldset>
+      ) : null}
       {source === "blank" ? (
-        <div className="grid gap-1">
-          <label htmlFor={`${nameId}-d`} className={ownerUi.label}>
-            Disciplina
-          </label>
-          <select
-            id={`${nameId}-d`}
-            className={ownerUi.field}
-            value={discipline}
-            onChange={(event) => setDiscipline(event.target.value as SkillDiscipline)}
-          >
+        <label className="grid gap-1.5 font-semibold">
+          Para quién
+          <select className={fieldClass} value={discipline} disabled={busy} onChange={(event) => setDiscipline(event.target.value as SkillDiscipline)}>
             {SKILL_DISCIPLINES.map((entry) => (
               <option key={entry} value={entry}>
                 {skillDisciplineLabels[entry]}
               </option>
             ))}
           </select>
-        </div>
+        </label>
       ) : null}
-
       {source === "copy" ? (
-        <div className="grid gap-1">
-          <label htmlFor={`${nameId}-c`} className={ownerUi.label}>
-            Plantilla que se copia
-          </label>
-          <select id={`${nameId}-c`} className={ownerUi.field} value={copyId} onChange={(event) => setCopyId(event.target.value)}>
+        <label className="grid gap-1.5 font-semibold">
+          Cuáles copias
+          <select className={fieldClass} value={copyId} disabled={busy} onChange={(event) => setCopyId(event.target.value)}>
             {activeTemplates.map((entry) => (
               <option key={entry.id} value={entry.id}>
                 {entry.name}
               </option>
             ))}
           </select>
-        </div>
-      ) : null}
-
-      <div className="grid gap-1">
-        <label htmlFor={nameId} className={ownerUi.label}>
-          Nombre {source === "starter" ? "(opcional)" : ""}
         </label>
+      ) : null}
+      <label className="grid gap-1.5 font-semibold">
+        {needsName ? "Cómo se llaman" : "Otro nombre, si quieres"}
         <input
-          id={nameId}
-          className={ownerUi.field}
+          className={fieldClass}
           value={name}
           maxLength={TEMPLATE_NAME_MAX}
-          placeholder={source === "starter" ? "Si lo dejas vacío, usa el del ejemplo" : "Por ejemplo: Base 2 GAF"}
-          onChange={(event) => setName(event.target.value)}
+          disabled={busy}
+          autoComplete="off"
+          onChange={(event) => {
+            setName(event.target.value);
+            setError("");
+          }}
         />
-      </div>
-      {error ? (
-        <p role="alert" className={ownerUi.noticeError}>
-          {error}
-        </p>
-      ) : null}
-      <div>
-        <button type="submit" className={ownerUi.primaryButton} disabled={busy}>
-          {busy ? "Creando…" : "Crear plantilla"}
-        </button>
-      </div>
+      </label>
+      <Alert>{error}</Alert>
+      <p className="flex flex-wrap gap-2">
+        <ClubButton type="submit" disabled={busy}>
+          {busy ? "Guardando…" : "Usar estos"}
+        </ClubButton>
+        <ClubButton tone="ghost" disabled={busy} onClick={onClose}>
+          Cancelar
+        </ClubButton>
+      </p>
     </form>
   );
 }
@@ -451,12 +512,6 @@ function levelApparatus(level: DraftLevel): SkillApparatus | null {
   return apparatus.size === 1 ? ([...apparatus][0] ?? null) : null;
 }
 
-const linkChipClass = {
-  current: ownerTone.chipOutline,
-  withdrawn: ownerTone.chipWarning,
-  previous_edition: ownerTone.chipWarning,
-} as const;
-
 function move<T>(list: T[], index: number, delta: -1 | 1): T[] {
   const target = index + delta;
   if (target < 0 || target >= list.length) return list;
@@ -485,6 +540,9 @@ function TemplateEditor({
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pickerLevel, setPickerLevel] = useState<number | null>(null);
+  /** One level open, and in it one element: the rest are names. */
+  const [openLevel, setOpenLevel] = useState<string | null>(null);
+  const [openElement, setOpenElement] = useState<string | null>(null);
   const nameId = useId();
   const descId = useId();
 
@@ -495,6 +553,7 @@ function TemplateEditor({
       setName(result.data.name);
       setDescription(result.data.description ?? "");
       setLevels(toDraft(result.data));
+      setOpenLevel((current) => current ?? result.data.levels[0]?.id ?? null);
       setLoadError("");
     } else {
       setLoadError(result.status === "error" ? result.message : SKILL_UNAVAILABLE_MESSAGE);
@@ -509,18 +568,18 @@ function TemplateEditor({
 
   if (loadError) {
     return (
-      <div className={`${ownerUi.noticeError} grid gap-3`}>
-        <p role="alert">{loadError}</p>
-        <button type="button" className={ownerUi.secondaryButton} onClick={() => void onClose()}>
-          Volver a las plantillas
-        </button>
+      <div className="grid justify-items-start gap-3">
+        <Alert>{loadError}</Alert>
+        <ClubButton tone="soft" onClick={() => void onClose()}>
+          Volver a los niveles
+        </ClubButton>
       </div>
     );
   }
   if (!template) {
     return (
-      <p className={ownerUi.muted} role="status">
-        Cargando plantilla…
+      <p className="text-club-soft" role="status">
+        Un momento…
       </p>
     );
   }
@@ -569,311 +628,297 @@ function TemplateEditor({
     });
     setBusy(false);
     if (result.status === "ok") {
-      await onClose(archived ? `«${name.trim()}» archivada.` : `«${name.trim()}» guardada.`);
+      await onClose(archived ? `«${name.trim()}» ya no se usa. Lo que apuntaste se guarda.` : `«${name.trim()}», guardado.`);
     } else {
       setSaveError(result.status === "unavailable" ? SKILL_UNAVAILABLE_MESSAGE : result.message);
     }
   }
 
+  const problems = levels.filter((level) => level.name.trim().length === 0 || level.elements.some((element) => element.name.trim().length === 0));
+
   return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className={ownerUi.sectionTitle}>{editable ? "Editar plantilla" : "Plantilla"}</h2>
-        <button type="button" className={ownerUi.secondaryButton} onClick={() => void onClose()}>
-          Volver a las plantillas
-        </button>
-      </div>
-      {template.archived ? <p className={ownerTone.noticeWarning}>Plantilla archivada. Restáurala desde la lista para editarla.</p> : null}
-      {template.source === "starter" ? <p className={ownerTone.noticeNeutral}>{STARTER_TEMPLATE_NOTICE}</p> : null}
-      {template.sourceLabel ? <p className={ownerTone.noticeNeutral}>{template.sourceLabel.replace(/\.+$/, "")}. Consulta siempre el documento oficial de la RFEG.</p> : null}
-      <p className={ownerUi.help}>
-        {skillDisciplineLabels[discipline]}. Lo que quites se archiva: el progreso ya registrado se conserva.
+    <>
+      <ClubButton tone="ghost" className="px-0 text-club-soft" onClick={() => void onClose()}>
+        <ClubIcon name="siguiente" className="rotate-90" />
+        Volver a los niveles
+      </ClubButton>
+      <h1 className="mb-1 mt-1 break-words text-[31px] font-bold lg:text-[40px]">{name || "Tus niveles"}</h1>
+      <p className="text-club-soft">
+        {skillDisciplineLabels[discipline]}. {editable ? "Toca un nivel para ver sus elementos. Lo que quites no borra lo que ya apuntaste." : template.archived ? "Ya no se usan: vuelve a usarlos desde la lista para cambiarlos." : "Solo se pueden mirar."}
       </p>
+      {template.sourceLabel ? <p className="mt-1 text-club-soft">{template.sourceLabel.replace(/\.+$/, "")}. Antes de competir, mira el documento oficial de la RFEG.</p> : null}
 
-      <div className={`${ownerUi.card} grid gap-4`}>
-        <div className="grid gap-1">
-          <label htmlFor={nameId} className={ownerUi.label}>
-            Nombre
-          </label>
-          <input
-            id={nameId}
-            className={ownerUi.field}
-            value={name}
-            maxLength={TEMPLATE_NAME_MAX}
-            disabled={!editable}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <div className="grid gap-1">
-          <label htmlFor={descId} className={ownerUi.label}>
-            Descripción (opcional)
-          </label>
-          <input
-            id={descId}
-            className={ownerUi.field}
-            value={description}
-            maxLength={DESCRIPTION_MAX}
-            disabled={!editable || Boolean(template.sourceLabel)}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
-      </div>
-
-      <ol className="grid gap-4">
-        {levels.map((level, levelIndex) => (
-          <li key={level.key} className={`${ownerUi.card} grid gap-3`}>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="grid min-w-0 flex-1 gap-1">
-                <label htmlFor={`${level.key}-name`} className={ownerUi.label}>
-                  Nivel {levelIndex + 1}
-                </label>
-                <input
-                  id={`${level.key}-name`}
-                  className={ownerUi.field}
-                  value={level.name}
-                  maxLength={LEVEL_NAME_MAX}
-                  disabled={!editable}
-                  onChange={(event) => updateLevel(levelIndex, { name: event.target.value })}
-                />
-              </div>
-              {editable ? (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={ownerUi.secondaryButton}
-                    disabled={levelIndex === 0}
-                    aria-label={`Subir el nivel ${level.name}`}
-                    onClick={() => setLevels((list) => move(list, levelIndex, -1))}
-                  >
-                    Subir
-                  </button>
-                  <button
-                    type="button"
-                    className={ownerUi.secondaryButton}
-                    disabled={levelIndex === levels.length - 1}
-                    aria-label={`Bajar el nivel ${level.name}`}
-                    onClick={() => setLevels((list) => move(list, levelIndex, 1))}
-                  >
-                    Bajar
-                  </button>
-                  <button
-                    type="button"
-                    className={ownerTone.dangerOutlineButton}
-                    disabled={levels.length === 1}
-                    aria-label={`Quitar el nivel ${level.name}`}
-                    onClick={() => setLevels((list) => list.filter((_, i) => i !== levelIndex))}
-                  >
-                    Quitar nivel
-                  </button>
-                </div>
-              ) : null}
-            </div>
-
-            <ul className="grid gap-3">
-              {level.elements.map((element, elementIndex) => (
-                <li key={element.key} className={`${ownerUi.subtlePanel} grid gap-2`}>
-                  <div className="grid gap-1">
-                    <label htmlFor={`${element.key}-name`} className={ownerUi.smallLabel}>
-                      Elemento
+      <ol className="mt-5 grid gap-2.5">
+        {levels.map((level, levelIndex) => {
+          const isOpen = openLevel === level.key;
+          return (
+            <li key={level.key} className="rounded-[26px] border border-club-line">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => {
+                  setOpenLevel(isOpen ? null : level.key);
+                  setOpenElement(null);
+                }}
+                className="flex min-h-[68px] w-full items-center gap-4 px-5 py-3 text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <b className="block break-words font-club-display text-xl font-bold leading-tight">{level.name || `Nivel ${levelIndex + 1}`}</b>
+                  <span className="text-club-soft">{count(level.elements.length, "elemento", "elementos")}</span>
+                </span>
+                <ClubIcon name="siguiente" className={isOpen ? "shrink-0 rotate-180 text-club-soft" : "shrink-0 text-club-soft"} />
+              </button>
+              {isOpen ? (
+                <div className="grid gap-3 px-5 pb-5">
+                  {editable ? (
+                    <label className="grid gap-1.5 font-semibold">
+                      Nombre del nivel
+                      <input
+                        className={fieldClass}
+                        value={level.name}
+                        maxLength={LEVEL_NAME_MAX}
+                        onChange={(event) => updateLevel(levelIndex, { name: event.target.value })}
+                      />
                     </label>
-                    <input
-                      id={`${element.key}-name`}
-                      className={ownerUi.field}
-                      value={element.name}
-                      maxLength={ELEMENT_NAME_MAX}
-                      disabled={!editable}
-                      onChange={(event) => updateElement(levelIndex, elementIndex, { name: event.target.value })}
-                    />
-                  </div>
-                  {element.description?.startsWith("Fuente: RFEG,") ? (
-                    <p className={`${ownerUi.help} break-words`}>{element.description}</p>
                   ) : null}
-                  {element.catalogLink ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={linkChipClass[element.catalogLink.status]}>
-                        {templateCatalogLinkLabels[element.catalogLink.status]}
-                      </span>
-                      {element.catalogLink.apparatusMismatch ? (
-                        <span className={ownerTone.chipWarning}>{CATALOG_LINK_APPARATUS_MISMATCH_LABEL}</span>
-                      ) : null}
-                      {libraryEditable && element.catalogLink.replacementId ? (
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
-                          aria-label={`Actualizar enlace de ${element.name || "el elemento"}`}
+                  <ul>
+                    {level.elements.map((element, elementIndex) => {
+                      const link = element.catalogLink;
+                      const label = element.name || "el elemento";
+                      const warnings = [
+                        ...(link && link.status !== "current" ? [templateCatalogLinkLabels[link.status]] : []),
+                        ...(link?.apparatusMismatch ? [CATALOG_LINK_APPARATUS_MISMATCH_LABEL] : []),
+                      ];
+                      const editing = editable && openElement === element.key;
+                      return (
+                        <li key={element.key} className="border-t border-club-line py-2 first:border-0">
+                          <div className="flex min-h-[52px] items-center gap-3">
+                            <p className="min-w-0 flex-1">
+                              <b className="block break-words font-semibold">{element.name || "Sin nombre"}</b>
+                              <span className="block text-[15px] text-club-soft">
+                                {[apparatusLabel(element.apparatus), element.required ? "" : "opcional", link?.status === "current" ? templateCatalogLinkLabels.current.toLowerCase() : ""].filter(Boolean).join(", ")}
+                              </span>
+                              {element.description?.startsWith("Fuente: RFEG,") ? <span className="block break-words text-[15px] text-club-soft">{element.description}</span> : null}
+                              {warnings.map((text) => (
+                                <span key={text} className="block text-[15px] font-semibold">
+                                  {text}
+                                </span>
+                              ))}
+                            </p>
+                            {editable ? (
+                              <ClubButton
+                                tone="ghost"
+                                className="font-medium text-club-soft"
+                                aria-expanded={editing}
+                                aria-label={editing ? `Listo: ${label}` : `Cambiar ${label}`}
+                                onClick={() => setOpenElement(editing ? null : element.key)}
+                              >
+                                {editing ? "Listo" : "Cambiar"}
+                              </ClubButton>
+                            ) : null}
+                          </div>
+                          {editing ? (
+                            <div className="mb-2 mt-1 grid gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_2px_var(--club-line)]">
+                              <label className="grid gap-1.5 font-semibold">
+                                Elemento
+                                <input
+                                  autoFocus={!element.name}
+                                  className={fieldClass}
+                                  value={element.name}
+                                  maxLength={ELEMENT_NAME_MAX}
+                                  onChange={(event) => updateElement(levelIndex, elementIndex, { name: event.target.value })}
+                                />
+                              </label>
+                              <label className="grid gap-1.5 font-semibold">
+                                Aparato
+                                <select
+                                  className={fieldClass}
+                                  value={element.apparatus ?? ""}
+                                  // In rhythmic an element is of the body: any apparatus will do, but one.
+                                  disabled={libraryEditable && link !== null && discipline !== "rhythmic"}
+                                  onChange={(event) =>
+                                    updateElement(levelIndex, elementIndex, { apparatus: (event.target.value || null) as SkillApparatus | null })
+                                  }
+                                >
+                                  {discipline === "rhythmic" && link ? null : <option value="">{GENERAL_APPARATUS_LABEL}</option>}
+                                  {apparatusOptions.map((apparatus) => (
+                                    <option key={apparatus} value={apparatus}>
+                                      {apparatusLabel(apparatus)}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  className="h-6 w-6 shrink-0 accent-[var(--club-go)]"
+                                  checked={element.required}
+                                  onChange={(event) => updateElement(levelIndex, elementIndex, { required: event.target.checked })}
+                                />
+                                Hace falta para pasar de nivel
+                              </label>
+                              <div className="flex flex-wrap gap-1.5">
+                                {libraryEditable && link?.replacementId ? (
+                                  <ClubButton
+                                    tone="soft"
+                                    aria-label={`Actualizar enlace de ${label}`}
+                                    onClick={() =>
+                                      updateElement(levelIndex, elementIndex, {
+                                        catalogLink: { id: link.replacementId!, name: link.name, status: "current", replacementId: null, apparatusMismatch: false },
+                                        linkChanged: true,
+                                      })
+                                    }
+                                  >
+                                    Usar el nuevo de la biblioteca
+                                  </ClubButton>
+                                ) : null}
+                                {libraryEditable && link ? (
+                                  <ClubButton
+                                    tone="soft"
+                                    aria-label={`Quitar enlace de ${label}`}
+                                    onClick={() => updateElement(levelIndex, elementIndex, { catalogLink: null, linkChanged: true })}
+                                  >
+                                    Soltarlo de la biblioteca
+                                  </ClubButton>
+                                ) : null}
+                                <ClubButton
+                                  tone="soft"
+                                  disabled={elementIndex === 0}
+                                  aria-label={`Subir ${label}`}
+                                  onClick={() => updateLevel(levelIndex, { elements: move(level.elements, elementIndex, -1) })}
+                                >
+                                  Subir
+                                </ClubButton>
+                                <ClubButton
+                                  tone="soft"
+                                  disabled={elementIndex === level.elements.length - 1}
+                                  aria-label={`Bajar ${label}`}
+                                  onClick={() => updateLevel(levelIndex, { elements: move(level.elements, elementIndex, 1) })}
+                                >
+                                  Bajar
+                                </ClubButton>
+                                <ClubButton
+                                  tone="ghost"
+                                  className="font-medium text-club-due"
+                                  aria-label={`Quitar ${label}`}
+                                  onClick={() => updateLevel(levelIndex, { elements: level.elements.filter((_, at) => at !== elementIndex) })}
+                                >
+                                  Quitar
+                                </ClubButton>
+                              </div>
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {editable ? (
+                    <>
+                      <p className="flex flex-wrap gap-2">
+                        {libraryEditable ? (
+                          <ClubButton tone="soft" disabled={level.elements.length >= MAX_ELEMENTS_PER_LEVEL} onClick={() => setPickerLevel(levelIndex)}>
+                            Añadir de la biblioteca
+                          </ClubButton>
+                        ) : null}
+                        <ClubButton
+                          tone="soft"
+                          disabled={level.elements.length >= MAX_ELEMENTS_PER_LEVEL}
                           onClick={() => {
-                            const link = element.catalogLink!;
-                            updateElement(levelIndex, elementIndex, {
-                              catalogLink: {
-                                id: link.replacementId!,
-                                name: link.name,
-                                status: "current",
-                                replacementId: null,
-                                apparatusMismatch: false,
-                              },
-                              linkChanged: true,
+                            const key = crypto.randomUUID();
+                            updateLevel(levelIndex, {
+                              elements: [
+                                ...level.elements,
+                                { key, id: null, name: "", apparatus: null, description: null, required: true, catalogLink: null, linkChanged: false },
+                              ],
                             });
+                            setOpenElement(key);
                           }}
                         >
-                          Actualizar enlace
-                        </button>
-                      ) : null}
-                      {libraryEditable ? (
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
-                          aria-label={`Quitar enlace de ${element.name || "el elemento"}`}
-                          onClick={() => updateElement(levelIndex, elementIndex, { catalogLink: null, linkChanged: true })}
+                          Escribir uno
+                        </ClubButton>
+                      </p>
+                      <p className="flex flex-wrap gap-1 text-club-soft">
+                        <ClubButton
+                          tone="ghost"
+                          disabled={levelIndex === 0}
+                          aria-label={`Subir el nivel ${level.name}`}
+                          onClick={() => setLevels((list) => move(list, levelIndex, -1))}
                         >
-                          Quitar enlace
-                        </button>
-                      ) : null}
-                    </div>
+                          Subir nivel
+                        </ClubButton>
+                        <ClubButton
+                          tone="ghost"
+                          disabled={levelIndex === levels.length - 1}
+                          aria-label={`Bajar el nivel ${level.name}`}
+                          onClick={() => setLevels((list) => move(list, levelIndex, 1))}
+                        >
+                          Bajar nivel
+                        </ClubButton>
+                        <ClubButton
+                          tone="ghost"
+                          disabled={levels.length === 1}
+                          aria-label={`Quitar el nivel ${level.name}`}
+                          onClick={() => setLevels((list) => list.filter((_, at) => at !== levelIndex))}
+                        >
+                          Quitar nivel
+                        </ClubButton>
+                      </p>
+                    </>
                   ) : null}
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div className="grid min-w-40 gap-1">
-                      <label htmlFor={`${element.key}-app`} className={ownerUi.smallLabel}>
-                        Aparato
-                      </label>
-                      <select
-                        id={`${element.key}-app`}
-                        className={ownerUi.field}
-                        value={element.apparatus ?? ""}
-                        // En rítmica el elemento es del cuerpo: vale con cualquier aparato, pero con uno.
-                        disabled={!editable || (libraryEditable && element.catalogLink !== null && discipline !== "rhythmic")}
-                        onChange={(event) =>
-                          updateElement(levelIndex, elementIndex, {
-                            apparatus: (event.target.value || null) as SkillApparatus | null,
-                          })
-                        }
-                      >
-                        {discipline === "rhythmic" && element.catalogLink ? null : <option value="">{GENERAL_APPARATUS_LABEL}</option>}
-                        {apparatusOptions.map((apparatus) => (
-                          <option key={apparatus} value={apparatus}>
-                            {apparatusLabel(apparatus)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <label className="flex min-h-12 items-center gap-2 text-sm text-z-ink">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-[#1E3FA8]"
-                        checked={element.required}
-                        disabled={!editable}
-                        onChange={(event) => updateElement(levelIndex, elementIndex, { required: event.target.checked })}
-                      />
-                      Obligatorio para pasar de nivel
-                    </label>
-                    {editable ? (
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
-                          disabled={elementIndex === 0}
-                          aria-label={`Subir ${element.name || "el elemento"}`}
-                          onClick={() => updateLevel(levelIndex, { elements: move(level.elements, elementIndex, -1) })}
-                        >
-                          Subir
-                        </button>
-                        <button
-                          type="button"
-                          className={ownerUi.secondaryButton}
-                          disabled={elementIndex === level.elements.length - 1}
-                          aria-label={`Bajar ${element.name || "el elemento"}`}
-                          onClick={() => updateLevel(levelIndex, { elements: move(level.elements, elementIndex, 1) })}
-                        >
-                          Bajar
-                        </button>
-                        <button
-                          type="button"
-                          className={ownerTone.dangerOutlineButton}
-                          aria-label={`Quitar ${element.name || "el elemento"}`}
-                          onClick={() =>
-                            updateLevel(levelIndex, { elements: level.elements.filter((_, j) => j !== elementIndex) })
-                          }
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {editable ? (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={ownerUi.secondaryButton}
-                  disabled={level.elements.length >= MAX_ELEMENTS_PER_LEVEL}
-                  onClick={() =>
-                    updateLevel(levelIndex, {
-                      elements: [
-                        ...level.elements,
-                        {
-                          key: crypto.randomUUID(),
-                          id: null,
-                          name: "",
-                          apparatus: null,
-                          description: null,
-                          required: true,
-                          catalogLink: null,
-                          linkChanged: false,
-                        },
-                      ],
-                    })
-                  }
-                >
-                  Añadir elemento
-                </button>
-                {libraryEditable ? (
-                  <button
-                    type="button"
-                    className={ownerUi.secondaryButton}
-                    disabled={level.elements.length >= MAX_ELEMENTS_PER_LEVEL}
-                    onClick={() => setPickerLevel(levelIndex)}
-                  >
-                    Añadir desde la biblioteca
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </li>
-        ))}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
       </ol>
 
       {editable ? (
-        <div className="grid gap-3">
-          <div>
-            <button
-              type="button"
-              className={ownerUi.secondaryButton}
-              disabled={levels.length >= MAX_LEVELS_PER_TEMPLATE}
-              onClick={() =>
-                setLevels((list) => [
-                  ...list,
-                  { key: crypto.randomUUID(), id: null, name: `Nivel ${list.length + 1}`, description: null, elements: [] },
-                ])
-              }
-            >
-              Añadir nivel
-            </button>
-          </div>
-          {saveError ? (
-            <p role="alert" className={ownerUi.noticeError}>
-              {saveError}
+        <>
+          <ClubButton
+            tone="soft"
+            className="mt-3"
+            disabled={levels.length >= MAX_LEVELS_PER_TEMPLATE}
+            onClick={() => {
+              const key = crypto.randomUUID();
+              setLevels((list) => [...list, { key, id: null, name: `Nivel ${list.length + 1}`, description: null, elements: [] }]);
+              setOpenLevel(key);
+              setOpenElement(null);
+            }}
+          >
+            Añadir un nivel
+          </ClubButton>
+          <details className="mt-6 rounded-[26px] border border-club-line px-5">
+            <summary className="flex min-h-14 cursor-pointer items-center font-semibold">Cambiar cómo se llaman</summary>
+            <div className="grid gap-4 pb-5 sm:grid-cols-2">
+              <label className="grid gap-1.5 font-semibold">
+                Nombre
+                <input className={fieldClass} value={name} maxLength={TEMPLATE_NAME_MAX} onChange={(event) => setName(event.target.value)} />
+              </label>
+              <label className="grid gap-1.5 font-semibold">
+                Algo más, si quieres
+                <input
+                  className={fieldClass}
+                  value={description}
+                  maxLength={DESCRIPTION_MAX}
+                  disabled={Boolean(template.sourceLabel)}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </label>
+            </div>
+          </details>
+          <div className="sticky bottom-[calc(var(--club-tabs-height,0px)+10px)] z-20 mt-6 grid gap-2 rounded-[22px] bg-club-bg p-3 shadow-[0_0_0_1px_var(--club-line),0_10px_30px_#0b0d2030]">
+            {problems.length ? <p className="font-semibold text-club-due">Falta algún nombre en {problems.map((level) => level.name || "un nivel").join(", ")}.</p> : null}
+            <Alert>{saveError}</Alert>
+            <p className="flex flex-wrap gap-2">
+              <ClubButton disabled={busy || problems.length > 0} onClick={() => void save(false)}>
+                {busy ? "Guardando…" : "Guardar"}
+              </ClubButton>
+              <ClubButton tone="ghost" className="font-medium text-club-soft" disabled={busy} onClick={() => void save(true)}>
+                Dejar de usarlos
+              </ClubButton>
             </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={ownerUi.primaryButton} disabled={busy} onClick={() => void save(false)}>
-              {busy ? "Guardando…" : "Guardar cambios"}
-            </button>
-            <button type="button" className={ownerTone.dangerOutlineButton} disabled={busy} onClick={() => void save(true)}>
-              Archivar plantilla
-            </button>
           </div>
-        </div>
+        </>
       ) : null}
 
       {libraryEditable && pickerLevel !== null && levels[pickerLevel] ? (
@@ -885,7 +930,9 @@ function TemplateEditor({
           onClose={() => setPickerLevel(null)}
           onSelect={(picked) => {
             const levelIndex = pickerLevel;
+            const key = crypto.randomUUID();
             setPickerLevel(null);
+            setOpenElement(key);
             setLevels((list) =>
               list.map((level, i) =>
                 i === levelIndex && level.elements.length < MAX_ELEMENTS_PER_LEVEL
@@ -894,7 +941,7 @@ function TemplateEditor({
                       elements: [
                         ...level.elements,
                         {
-                          key: crypto.randomUUID(),
+                          key,
                           id: null,
                           // El nombre de la academia exige 2 caracteres: si el corto no llega, el largo.
                           name: picked.shortName.trim().length >= 2 ? picked.shortName : picked.name,
@@ -918,6 +965,6 @@ function TemplateEditor({
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }

@@ -301,7 +301,7 @@ export async function eraseBookingMailsInTx(tx: TransactionClient, organizationI
   const { rows } = await tx.execute(sql`
     update zaltyko.trial_bookings set mail = null where organization_id = ${organizationId}::uuid and request_id = ${requestId}::uuid returning id::text as id
   `);
-  for (const { id } of rows as Array<{ id: string }>) await tx.execute(sql`delete from public.email_logs where starts_with(idempotency_key, ${`email:trial-booking:${id}:`})`);
+  for (const { id } of rows as Array<{ id: string }>) await tx.execute(sql`delete from public.email_logs where starts_with(idempotency_key, ${`email:trial-booking:${id}:`}) or starts_with(metadata ->> 'dedupeKey', ${`trial-booking:${id}:`})`);
 }
 
 /** What there is booked for some requests, for the list of the club. `requestIds` are of requests that the caller may see. */
