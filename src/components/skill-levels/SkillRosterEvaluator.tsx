@@ -264,7 +264,7 @@ function RosterContent({
       await onSaved(
         result.data.changed === 0
           ? "Sin cambios: ya estaba así."
-          : `${result.data.changed} marcas guardadas como «${elementStatusLabels[status].toLowerCase()}».`
+          : `${result.data.changed === 1 ? "Una marca guardada" : `${result.data.changed} marcas guardadas`} como «${elementStatusLabels[status].toLowerCase()}».`
       );
     } else {
       setError(result.status === "unavailable" ? SKILL_UNAVAILABLE_MESSAGE : result.message);
